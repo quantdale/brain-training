@@ -103,12 +103,10 @@ export async function runMigrations(
  * trigger) that is currently missing. `IF NOT EXISTS` makes existing guards
  * a cheap no-op, so this is safe on every boot.
  *
- * Why this exists: the replace-import and wipe paths temporarily DROP the
- * append-only triggers at connection level to clear their tables, then
- * recreate them in a `finally`. A process kill between the drop and the
- * recreate leaves the database permanently without its guards, and no
- * migration would ever restore them (schema version unchanged). Re-checking
- * the derived canonical set on startup closes that crash window.
+ * Older builds dropped guards outside the restore transaction. A process exit
+ * between drop and recreation could remove guards without changing the schema
+ * version. Keep this startup check to repair such existing databases; current
+ * clears commit data and guards together.
  */
 export async function ensureSchemaGuards(adapter: SQLiteAdapter): Promise<void> {
   const present = await adapter.all<{ name: string }>(
@@ -236,6 +234,16 @@ export async function isInMemoryDatabase(adapter: SQLiteAdapter): Promise<boolea
   return main.file === null || main.file === undefined || main.file === '';
 }
 
+function browserConnectionInvariant(invariant: ConnectionInvariant): ConnectionInvariant {
+  if (invariant.name === 'journal_mode') {
+    return { ...invariant, apply: 'PRAGMA journal_mode = DELETE', equals: 'delete', inMemoryAccepts: [] };
+  }
+  if (invariant.name === 'synchronous') {
+    return { ...invariant, apply: 'PRAGMA synchronous = FULL', equals: 2 };
+  }
+  return invariant;
+}
+
 /** Read one invariant's effective value; null when the probe returns no row. */
 async function probeInvariant(
   adapter: SQLiteAdapter,
@@ -277,14 +285,23 @@ export function invariantSatisfied(
  * a connection that silently lost foreign-key enforcement or lock tolerance
  * would trade a loud startup failure for a quiet data-integrity bug later.
  */
-export async function initializeConnection(adapter: SQLiteAdapter): Promise<void> {
+export async function initializeConnection(
+  adapter: SQLiteAdapter,
+  runtime: 'native' | 'expo-web' = 'native',
+): Promise<void> {
   const violations: ConnectionInvariantViolation[] = [];
   // Resolved once from the engine itself, before the loop, so a probe failure
   // cannot leave different invariants judged against different notions of what
   // kind of database this is.
   const inMemory = await isInMemoryDatabase(adapter);
 
-  for (const invariant of CONNECTION_INVARIANTS) {
+  for (const nativeInvariant of CONNECTION_INVARIANTS) {
+    // SDK 57's browser OPFS VFS does not provide WAL shared-memory locking.
+    // Require a persistent rollback journal at FULL sync only on this backend;
+    // the native WAL contract and the Node in-memory test policy are unchanged.
+    const invariant = runtime === 'expo-web'
+      ? browserConnectionInvariant(nativeInvariant)
+      : nativeInvariant;
     try {
       await adapter.exec(invariant.apply);
     } catch (error) {

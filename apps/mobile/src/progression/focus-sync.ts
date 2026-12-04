@@ -1,12 +1,9 @@
 /**
  * Focus-time progression-sync throttle (hardening packet, finding 1).
  *
- * `refreshProgression` re-evaluates the bounded 5000-session quest sample and
- * re-runs ~30 idempotent definition upserts. Sessions take minutes, so a tab
- * bounce inside the window cannot hide real progression — the Progress screen
- * already applies the same reasoning (`shouldScheduleFocusReload`, 061). This
- * gate extends that policy to the three reward surfaces (Home, Profile,
- * Rewards) that sync on focus.
+ * Home, Profile, and Rewards share focus-time progression work. Equivalent
+ * reads reuse the bounded quest snapshot; a changed session or calendar day
+ * must not inherit an older in-flight result.
  *
  * Unlike a pure time window, the gate is INPUT-AWARE: the newest persisted
  * session is fingerprinted, and a changed fingerprint always forces a sync.
@@ -19,6 +16,7 @@
  * too. `resetProgressionFocusSyncForTests` keeps unit tests isolated.
  */
 import type { AppDatabase } from '@/db';
+import { localDateForTimestamp } from '@/platform/local-calendar';
 import type { QuestSnapshot } from '@/quests';
 
 /** Minimum age of the last successful sync before a focus schedules another. */
@@ -30,27 +28,16 @@ export interface ProgressionInput {
   readonly completedAt: number;
 }
 
-interface ProgressionFocusSyncState {
-  /** Epoch-ms of the last successful full sync (0 = never). */
-  lastSyncMs: number;
-  /** Newest-session fingerprint recorded by the last successful sync. */
-  fingerprint: string | null;
-  /** Quest snapshot returned by the last successful sync, for throttled reads. */
-  lastSnapshot: QuestSnapshot | null;
+interface SyncInput {
+  nowMs: number;
+  day: string | null;
+  fingerprint: string;
+  revision: number;
 }
 
-function emptyState(): ProgressionFocusSyncState {
-  return { lastSyncMs: 0, fingerprint: null, lastSnapshot: null };
-}
-
-let state = emptyState();
-
-/**
- * In-flight sync shared by concurrent loads (a focus bounce can start a
- * second load before the first settles). Joining the same attempt keeps the
- * gate's promise: one native evaluation per window, not one per load.
- */
-let inFlight: Promise<QuestSnapshot> | null = null;
+let revision = 0;
+let lastSuccess: (SyncInput & { snapshot: QuestSnapshot | null }) | null = null;
+let inFlight: (SyncInput & { promise: Promise<QuestSnapshot> }) | null = null;
 
 /**
  * Stable identity of the newest session. An absent newest session maps to `''`
@@ -76,12 +63,20 @@ export function shouldSyncProgression(
   if (lastFingerprint !== fingerprint) {
     return true;
   }
-  return nowMs - lastSyncMs > FOCUS_PROGRESSION_SYNC_MIN_MS;
+  const elapsed = nowMs - lastSyncMs;
+  return elapsed < 0 || elapsed > FOCUS_PROGRESSION_SYNC_MIN_MS;
+}
+
+function differsFrom(previous: SyncInput, current: SyncInput): boolean {
+  return previous.revision !== current.revision || previous.day !== current.day ||
+    shouldSyncProgression(previous.nowMs, current.nowMs, current.fingerprint, previous.fingerprint);
 }
 
 /** Decision against the shared gate state. */
 export function progressionFocusSyncDue(nowMs: number, fingerprint: string): boolean {
-  return shouldSyncProgression(state.lastSyncMs, nowMs, fingerprint, state.fingerprint);
+  return lastSuccess === null || differsFrom(lastSuccess, {
+    nowMs, fingerprint, day: localDateForTimestamp(nowMs), revision,
+  });
 }
 
 /**
@@ -93,7 +88,13 @@ export function markProgressionSynced(
   fingerprint: string,
   snapshot: QuestSnapshot | null,
 ): void {
-  state = { lastSyncMs: nowMs, fingerprint, lastSnapshot: snapshot };
+  lastSuccess = { nowMs, fingerprint, day: localDateForTimestamp(nowMs), snapshot, revision };
+}
+
+/** A committed reward or restore can change progression without a new session. */
+export function invalidateProgressionFocusSync(): void {
+  revision += 1;
+  lastSuccess = null;
 }
 
 /**
@@ -107,21 +108,27 @@ export async function runProgressionSync(
   now: Date,
   fingerprint: string,
 ): Promise<QuestSnapshot> {
-  if (inFlight !== null) {
-    return inFlight;
+  const nowMs = now.getTime();
+  const input = { nowMs, fingerprint, day: localDateForTimestamp(nowMs), revision };
+  while (inFlight !== null) {
+    const previous = inFlight;
+    if (!differsFrom(previous, input)) return previous.promise;
+    // A newer input cannot consume the old snapshot, but syncs write to the
+    // same database, so wait for the old attempt (even if it failed) first.
+    await previous.promise.catch(() => undefined);
   }
-  const attempt = (async () => {
-    const snapshot = await sync(now);
-    markProgressionSynced(now.getTime(), fingerprint, snapshot);
-    return snapshot;
-  })();
+  if (lastSuccess?.snapshot && !differsFrom(lastSuccess, input)) return lastSuccess.snapshot;
+
+  input.revision = revision;
+  const promise = sync(now);
+  const attempt = { ...input, promise };
   inFlight = attempt;
   try {
-    return await attempt;
+    const snapshot = await promise;
+    if (inFlight === attempt && input.revision === revision) lastSuccess = { ...input, snapshot };
+    return snapshot;
   } finally {
-    if (inFlight === attempt) {
-      inFlight = null;
-    }
+    if (inFlight === attempt) inFlight = null;
   }
 }
 
@@ -130,7 +137,7 @@ export async function runProgressionSync(
  * focus is throttled (the persisted rows are unchanged inside the window).
  */
 export function lastSyncedQuestSnapshot(): QuestSnapshot | null {
-  return state.lastSnapshot;
+  return lastSuccess?.snapshot ?? null;
 }
 
 /**
@@ -157,6 +164,6 @@ export async function readNewestProgressionInput(
 
 /** Test-only: reset the shared gate so suites start from a clean window. */
 export function resetProgressionFocusSyncForTests(): void {
-  state = emptyState();
+  invalidateProgressionFocusSync();
   inFlight = null;
 }

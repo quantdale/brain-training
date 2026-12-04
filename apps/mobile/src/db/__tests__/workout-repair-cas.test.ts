@@ -98,6 +98,18 @@ describe('065: workout repair is compare-and-swapped on the observed row', () =>
     expect(await workouts.getByDate('2026-08-20')).toBeNull();
   });
 
+  it('does not delete a completed all-retired row with an inconsistent historical index', async () => {
+    const day = '2026-08-20';
+    await workouts.getOrCreate(day, { gameIds: ['retired-a', 'retired-b'], seedVersion: 1 });
+    // Older/restored data can contain a terminal status without the final index.
+    await adapter.run("UPDATE workout_instances SET status = 'completed' WHERE date = ?", [day]);
+    const before = await workouts.getByDate(day);
+    expect(before).toMatchObject({ status: 'completed', currentIndex: 0 });
+    expect(await workouts.reconcile(day, ['live'])).toEqual(before);
+    expect(await workouts.getByDate(day)).toEqual(before);
+    expect(await workouts.countCompleted()).toBe(1);
+  });
+
   it('a repair observed at leg n cannot replay a leg advanced to n+1', async () => {
     await workouts.getOrCreate('2026-08-20', {
       gameIds: ['a', 'retired', 'c'],

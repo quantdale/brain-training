@@ -15,6 +15,15 @@ describe("shouldScheduleFocusReload (061)", () => {
     expect(shouldScheduleFocusReload(1_000, 36_000)).toBe(true);
   });
 
+  it("reloads after a backward wall-clock correction even if the newest session is unchanged", () => {
+    expect(shouldScheduleFocusReload(10_000, 9_999, "s1@100", "s1@100")).toBe(true);
+  });
+
+  it("reloads across local midnight inside the window", () => {
+    const midnight = new Date(2026, 11, 3).getTime();
+    expect(shouldScheduleFocusReload(midnight - 20, midnight, "s1@100", "s1@100")).toBe(true);
+  });
+
   it("skips reloads bouncing inside the window", () => {
     expect(shouldScheduleFocusReload(1_000, 3_000)).toBe(false);
     expect(shouldScheduleFocusReload(1_000, 6_000)).toBe(false);

@@ -61,10 +61,28 @@ export function validateRunConsent(serial, qaProfileConfirmed) {
   return /^emulator-\d+$/.test(serial) && qaProfileConfirmed === true;
 }
 
+// JSON.stringify on a sorted object reorders integer-like keys numerically.
+// Emit sorted member text directly to verify the current format independently.
+function canonicalBackupText(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalBackupText).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) =>
+      `${JSON.stringify(key)}:${canonicalBackupText(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 /** Recompute the product's canonical SHA-256 after changing a rejection fixture. */
 function withBackupChecksum(envelope) {
   const { checksum: _oldChecksum, ...payload } = envelope;
-  return { ...payload, checksum: sha256(JSON.stringify(canonicalJson(payload))) };
+  return { ...payload, checksum: sha256(canonicalBackupText(payload)) };
+}
+
+/** Verify actual exported data bytes, not just the presence of a digest. */
+export function exportedBackupChecksumMatches(envelope) {
+  if (!envelope || envelope.checksumAlgorithm !== 'sha256' ||
+      typeof envelope.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(envelope.checksum)) return false;
+  return withBackupChecksum(envelope).checksum === envelope.checksum;
 }
 
 /** Invalid fixtures carry a valid envelope checksum so rejection tests the intended gate. */
@@ -683,16 +701,16 @@ await (async function main() {
       const raw = fs.readFileSync(b1Path, 'utf8');
       envelope = JSON.parse(raw);
       const sections = envelope.data || {};
-      const sectionCounts = Object.fromEntries(Object.entries(sections).map(([k, v]) => [
-        k,
-        Array.isArray(v) ? v.length : (v && typeof v === 'object' ? 1 : 0),
-      ]));
+      const sectionCounts = Object.fromEntries(Object.entries(sections).map(([key, value]) => {
+        if (Array.isArray(value)) return [key, value.length];
+        return [key, Number(value !== null && typeof value === 'object')];
+      }));
       const totalRecords = Object.values(sectionCounts).reduce((s, n2) => s + (n2 || 0), 0);
       integrity = {
         formatOk: envelope.format === 'brain-training-backup',
         schemaVersion: envelope.schemaVersion,
         engineVersion: envelope.engineVersion,
-        checksumPresent: typeof envelope.checksum === 'string' && envelope.checksum.length === 64,
+        checksumVerified: exportedBackupChecksumMatches(envelope),
         checksumAlgorithm: envelope.checksumAlgorithm,
         manifestTotalRecords: envelope.manifest?.totalRecords ?? null,
         actualTotalRecords: totalRecords,
@@ -780,7 +798,7 @@ await (async function main() {
       const afterWipe = snapshotDb('after-wipe');
       // User DATA must be gone. Catalog tables (quests/achievements), the
       // local profile row and a freshly generated workout are APP-RESEEDED by
-      // design (wipe.ts clears FK_DELETE_ORDER then the app reseeds content),
+      // design (wipe clears the local tables, then the app reseeds content),
       // so their presence is not a wipe failure.
       // quest_progress is deliberately excluded from the zero-check: the app
       // RESEEDS zero-progress rows for its shipped quests after a wipe (9 rows
@@ -826,7 +844,7 @@ await (async function main() {
     stepsObserved: steps.filter((s) => s.observed === true).length,
     allStepsObserved: steps.length > 0 && steps.every((s) => s.observed === true),
     exportVerified: !!result.backupFile?.integrity &&
-      result.backupFile.integrity.formatOk && result.backupFile.integrity.checksumPresent &&
+      result.backupFile.integrity.formatOk && result.backupFile.integrity.checksumVerified &&
       result.backupFile.integrity.manifestMatchesContent &&
       Object.values(result.backupFile.integrity.dbAgreement || {}).length === 8 &&
       Object.values(result.backupFile.integrity.dbAgreement || {}).every(Boolean),

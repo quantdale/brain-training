@@ -342,12 +342,13 @@ function validateData(data: unknown): BackupData {
       r.currentIndex < 0 ||
       r.currentIndex > r.gameIds.length ||
       r.rerollAttempt < 0 ||
-      r.seedVersion < 0 ||
-      r.updatedAt < r.createdAt
+      r.seedVersion < 0
     ) {
       issues.push(`workoutInstances entry ${echoId(r.date)} has invalid progress metadata`);
       return false;
     }
+    // Older builds used the wall clock directly for workout revisions, so a
+    // valid row can have updatedAt < createdAt. Import repairs the revision.
     // Optional Workout V3 metadata (engine 3+): must be object-or-null when
     // present; absent (pre-engine-3 backups) is fine.
     if (

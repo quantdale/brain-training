@@ -10,7 +10,6 @@ import type { AppDatabase } from '@/db';
 import { plural } from '@/analytics/format';
 import { echoId, parseAndValidateBackup } from './deserialize';
 import { applyData } from './apply';
-import { captureTriggers, dropTriggers, recreateTriggers } from './triggers';
 import { emptyCounters, type BackupMeta, type ImportPreview } from './report';
 import { detectUnrecognizedContent } from './forward-compat';
 import type { ImportMode } from './types';
@@ -89,15 +88,9 @@ export async function previewImport(
 
   // Run the real apply inside a transaction that we intentionally abort so the
   // database is left completely untouched while we capture exact counters.
-  // For replace, the clear needs the append-only triggers dropped at the
-  // connection level (modern SQLite removed `PRAGMA triggers`). The drop runs
-  // inside the guarded region so a mid-DDL failure still recreates them.
-  let triggers: Awaited<ReturnType<typeof captureTriggers>> | null = null;
+  // Replace uses transactional schema DDL too, so a preview never commits
+  // changes to the data or its guards.
   try {
-    if (mode === 'replace') {
-      triggers = await captureTriggers(db);
-      await dropTriggers(db, triggers);
-    }
     await db.transaction(async (txn) => {
       await applyData(txn, parsed.data, mode, c);
       throw new PreviewRollback();
@@ -107,10 +100,6 @@ export async function previewImport(
       // A genuine failure during the dry-run (should not happen for valid data);
       // surface it as a validation error rather than crashing the preview.
       return reject(mode, 'data-validation', `Preview failed: ${(error as Error).message}`, error);
-    }
-  } finally {
-    if (triggers) {
-      await recreateTriggers(db, triggers);
     }
   }
 

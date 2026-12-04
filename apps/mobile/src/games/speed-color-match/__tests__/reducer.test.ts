@@ -6,6 +6,7 @@ import {
   SPEED_COLOR_MATCH_DIFFICULTY_PARAMS,
   speedColorMatchParamsFromProfile,
 } from '../difficulty';
+import { MAX_CONSECUTIVE_INCONGRUENT, satisfiesStreakConstraint } from '../generator';
 import { speedColorMatchReducer } from '../reducer';
 import { createInitialSpeedColorMatchState } from '../types';
 import type { SpeedColorMatchGameState } from '../types';
@@ -41,6 +42,32 @@ describe('adaptive difficulty', () => {
     expect(speedColorMatchParamsFromProfile(state.profile!).incongruentRatio).toBeCloseTo(0.5);
     state = playCorrect(state);
     expect(speedColorMatchParamsFromProfile(state.profile!).incongruentRatio).toBeCloseTo(0.6);
+  });
+
+  it('never rewrites shown cues when regenerating future trials', () => {
+    let state = startSession('adaptive-ratio', 'adaptive');
+    for (let i = 0; i < state.trials.length - 1; i += 1) {
+      const played = state.trials.slice(0, i + 1);
+      state = playCorrect(state);
+      expect(state.trials.slice(0, i + 1)).toEqual(played);
+    }
+  });
+
+  it('honors the incongruent streak limit on the actual sequence of shown cues', () => {
+    const violated: string[] = [];
+    for (let seed = 0; seed < 128; seed += 1) {
+      let state = startSession(`adaptive-${seed}`, 'adaptive');
+      const shown: boolean[] = [];
+      while (state.phase === 'trial') {
+        const { labelColor, swatchColor } = state.trials[state.trialIndex];
+        shown.push(labelColor !== swatchColor);
+        state = playCorrect(state);
+      }
+      expect(shown).toHaveLength(20);
+      if (!satisfiesStreakConstraint(shown)) violated.push(`${seed}: ${shown.map(Number).join('')}`);
+    }
+    expect(violated).toEqual([]);
+    expect(MAX_CONSECUTIVE_INCONGRUENT).toBe(3);
   });
 });
 

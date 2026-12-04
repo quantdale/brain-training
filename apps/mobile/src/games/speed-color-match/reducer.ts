@@ -228,7 +228,7 @@ export function speedColorMatchReducer(
         }
       }
 
-      // Regenerate remaining trials if adaptive.
+      // Plan only the unshown cues; preserve the played prefix across ratios.
       let trials = state.trials;
       if (state.difficulty === 'adaptive' && incongruentRatio !== params.incongruentRatio) {
         const rng = createRng(state.seed);
@@ -237,6 +237,7 @@ export function speedColorMatchReducer(
           rng,
           totalTrials: params.trials,
           incongruentCount,
+          playedTrials: state.trials.slice(0, nextIndex),
         });
       }
 

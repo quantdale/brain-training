@@ -27,6 +27,7 @@ import { describe, expect, it } from '@jest/globals';
 import { parseAndValidateBackup } from '../deserialize';
 import {
   isPreviousBackupName,
+  pendingBackupName,
   previousBackupName,
   replaceWithRotation,
   sweepRotationLeftovers,
@@ -122,7 +123,7 @@ function createHarness(
   return {
     fs,
     names: () => [...store.keys()].sort(),
-    visible: () => [...store.keys()].filter((n) => !n.startsWith('.') && !n.endsWith('.tmp')).sort(),
+    visible: () => [...store.keys()].filter((n) => !n.includes('/') && !n.startsWith('.') && !n.endsWith('.tmp')).sort(),
     read: (name) => {
       const entry = store.get(name);
       if (entry === undefined) throw new Error(`ENOENT: ${name}`);
@@ -136,7 +137,6 @@ function createHarness(
     run: (name, contents) => {
       const armed = [...remaining];
       return replaceWithRotation(fs, name, contents, {
-        temporaryNameFor: () => `.${name}.pending`,
         beforeStep: (step) => {
           const index = armed.findIndex((f) => f.step === step);
           if (index === -1) return;
@@ -172,14 +172,13 @@ function assertUsable(h: Harness, label: string): void {
 }
 
 describe('rotation naming', () => {
-  it('keeps the previous copy hidden from the user view', () => {
-    expect(previousBackupName('backup.json')).toBe('.backup.json.prev');
-    expect(isPreviousBackupName('.backup.json.prev')).toBe(true);
-    // A dotfile, so the existing listing rule hides it with no new rule needed.
-    expect(previousBackupName('backup.json').startsWith('.')).toBe(true);
-    // The live name is not mistaken for a leftover.
+  it('recognizes only previous copies in the private directory', () => {
+    expect(previousBackupName('backup.json')).toBe('backups-rotation-v1/backup.json.prev');
+    expect(isPreviousBackupName(previousBackupName('backup.json'))).toBe(true);
+    expect(isPreviousBackupName('.backup.json.prev')).toBe(false);
     expect(isPreviousBackupName('backup.json')).toBe(false);
-    expect(isPreviousBackupName('.other.tmp')).toBe(false);
+    expect(isPreviousBackupName(pendingBackupName('backup.json'))).toBe(false);
+    expect(isPreviousBackupName(previousBackupName('../backup.json'))).toBe(false);
   });
 });
 
@@ -261,9 +260,7 @@ describe('crash-safety: interrupted at every step', () => {
       },
     };
     await expect(
-      replaceWithRotation(corrupted, 'backup.json', NEW_CONTENT, {
-        temporaryNameFor: () => '.backup.json.pending',
-      }),
+      replaceWithRotation(corrupted, 'backup.json', NEW_CONTENT),
     ).rejects.toThrow(/did not produce the expected content/);
     // The visible backup is the complete PREVIOUS content, not the corrupt one.
     expect(h.read('backup.json')).toBe(OLD_CONTENT);
@@ -275,7 +272,7 @@ describe('crash-safety: interrupted at every step', () => {
       const h = createHarness({ 'backup.json': OLD_CONTENT }, faultAt(step, `killed at ${step}`));
       await expect(h.run('backup.json', NEW_CONTENT)).rejects.toThrow();
       // A valid live copy justifies reclaiming this writer's default temp.
-      expect(h.has('.backup.json.pending')).toBe(false);
+      expect(h.has(pendingBackupName('backup.json'))).toBe(false);
     }
   });
 
@@ -360,9 +357,7 @@ describe('the rotation is what makes the difference (mutation proof)', () => {
 describe('successful replacement', () => {
   it('leaves exactly one visible backup and no user-visible temp', async () => {
     const h = createHarness({ 'backup.json': OLD_CONTENT });
-    await replaceWithRotation(h.fs, 'backup.json', NEW_CONTENT, {
-      temporaryNameFor: () => '.backup.json.pending',
-    });
+    await replaceWithRotation(h.fs, 'backup.json', NEW_CONTENT);
     expect(h.visible()).toEqual(['backup.json']);
     expect(h.read('backup.json')).toBe(NEW_CONTENT);
     // No temp, no leftover rotation sibling: the happy path leaves the
@@ -407,23 +402,21 @@ describe('successful replacement', () => {
     const guarded: RotationFileSystem = {
       ...h.fs,
       move: async (from, to) => {
-        if (h.fs.exists(to) && from.startsWith('.')) {
+        if (h.fs.exists(to)) {
           sawOverwrite.attempted = true;
           throw new Error('refusing to overwrite an existing destination');
         }
         await h.fs.move(from, to);
       },
     };
-    await replaceWithRotation(guarded, 'backup.json', NEW_CONTENT, {
-      temporaryNameFor: () => '.backup.json.pending',
-    });
+    await replaceWithRotation(guarded, 'backup.json', NEW_CONTENT);
     expect(sawOverwrite.attempted).toBe(false);
   });
 });
 
 describe('rotation leftover sweep', () => {
   it('removes a leftover whose live counterpart exists', async () => {
-    const h = createHarness({ 'backup.json': NEW_CONTENT, '.backup.json.prev': OLD_CONTENT });
+    const h = createHarness({ 'backup.json': NEW_CONTENT, [previousBackupName('backup.json')]: OLD_CONTENT });
     expect(await sweepRotationLeftovers(h.fs)).toEqual([]);
     expect(h.names()).toEqual(['backup.json']);
   });
@@ -435,7 +428,7 @@ describe('rotation leftover sweep', () => {
     // is that a read of the NAME yields complete content, and a missing name
     // fails that outright. The sweep now promotes it — so the user sees their
     // backup again with no manual step.
-    const h = createHarness({ '.backup.json.prev': OLD_CONTENT });
+    const h = createHarness({ [previousBackupName('backup.json')]: OLD_CONTENT });
     expect(await sweepRotationLeftovers(h.fs)).toEqual([]);
     expect(h.read('backup.json')).toBe(OLD_CONTENT);
     expect(h.names()).toEqual(['backup.json']);
@@ -444,7 +437,7 @@ describe('rotation leftover sweep', () => {
   it('promotes the sibling over an EMPTY live file', async () => {
     // An empty file cannot be a backup envelope: it is the truncated tail of a
     // write, and the sibling is the only complete copy.
-    const h = createHarness({ 'backup.json': '', '.backup.json.prev': OLD_CONTENT });
+    const h = createHarness({ 'backup.json': '', [previousBackupName('backup.json')]: OLD_CONTENT });
     expect(await sweepRotationLeftovers(h.fs)).toEqual([]);
     expect(h.read('backup.json')).toBe(OLD_CONTENT);
   });
@@ -468,19 +461,20 @@ describe('rotation leftover sweep', () => {
     // A temp left by an interrupted write is litter once the owner's live name
     // holds content — and is the only trace of an unfinished write while the
     // owner is still unusable.
-    const healthy = createHarness({ 'backup.json': NEW_CONTENT, '.backup.json.abc-123.tmp': 'stale' });
+    const healthy = createHarness({ 'backup.json': NEW_CONTENT, [pendingBackupName('backup.json')]: 'stale' });
     expect(await sweepRotationLeftovers(healthy.fs)).toEqual([]);
     expect(healthy.names()).toEqual(['backup.json']);
 
-    const unfinished = createHarness({ '.other.json.pending': 'never-landed' });
-    expect(await sweepRotationLeftovers(unfinished.fs)).toEqual(['.other.json.pending']);
-    expect(unfinished.has('.other.json.pending')).toBe(true);
+    const pending = pendingBackupName('other.json');
+    const unfinished = createHarness({ [pending]: 'never-landed' });
+    expect(await sweepRotationLeftovers(unfinished.fs)).toEqual([pending]);
+    expect(unfinished.has(pending)).toBe(true);
   });
 
   it('a promoted leftover does not block a later successful write', async () => {
     // The promoted case must remain ordinary input to the next replacement:
     // writing the backup again replaces it normally and leaves nothing behind.
-    const h = createHarness({ '.backup.json.prev': OLD_CONTENT });
+    const h = createHarness({ [previousBackupName('backup.json')]: OLD_CONTENT });
     expect(await sweepRotationLeftovers(h.fs)).toEqual([]);
     await h.run('backup.json', NEW_CONTENT);
     expect(h.read('backup.json')).toBe(NEW_CONTENT);

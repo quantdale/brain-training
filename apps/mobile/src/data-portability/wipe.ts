@@ -7,8 +7,7 @@
  */
 
 import { LOCAL_PROFILE_ID, type AppDatabase } from "@/db";
-import { FK_DELETE_ORDER } from "./apply";
-import { clearTablesIgnoringTriggers } from "./triggers";
+import { clearLocalDataInTransaction } from "./triggers";
 
 export interface LocalDataCounts {
   gameSessions: number;
@@ -43,15 +42,25 @@ export async function countLocalData(
   db: AppDatabase,
 ): Promise<LocalDataCounts> {
   return db.transaction(async (txn) => {
-    const count = async (table: string): Promise<number> => {
-      // Table names are compile-time constants in this module, never user input.
-      const rows = await txn.all<{ c: number }>(`SELECT COUNT(*) AS c FROM ${table}`);
-      return rows[0]?.c ?? 0;
-    };
-    const profileRow = await txn.get<{ id: string }>(
-      "SELECT id FROM profile WHERE id = ?",
-      [LOCAL_PROFILE_ID],
-    );
+    // One native bridge call for the entire count snapshot. Scalar subqueries
+    // keep SQLite's table counts exact without joining or materializing rows.
+    const counts = await txn.get<Omit<LocalDataCounts, 'hasProfile' | 'storageBytes'> & { hasProfile: number }>(`
+      SELECT
+        (SELECT COUNT(*) FROM game_sessions) AS gameSessions,
+        (SELECT COUNT(*) FROM domain_ratings) AS domainRatings,
+        (SELECT COUNT(*) FROM rating_history) AS ratingHistory,
+        (SELECT COUNT(*) FROM currency_ledger) AS currencyLedger,
+        (SELECT COUNT(*) FROM game_favorites) AS gameFavorites,
+        (SELECT COUNT(*) FROM xp_awards) AS xpAwards,
+        (SELECT COUNT(*) FROM tutorial_state) AS tutorialState,
+        (SELECT COUNT(*) FROM workout_instances) AS workoutInstances,
+        (SELECT COUNT(*) FROM quests) AS questDefinitions,
+        (SELECT COUNT(*) FROM quest_progress) AS questProgress,
+        (SELECT COUNT(*) FROM achievements) AS achievementDefinitions,
+        (SELECT COUNT(*) FROM achievement_unlocks) AS achievementUnlocks,
+        EXISTS(SELECT 1 FROM profile WHERE id = ?) AS hasProfile
+    `, [LOCAL_PROFILE_ID]);
+    if (!counts) throw new Error('SQLite did not return the local data counts');
     // Storage visibility (Campaign 014): page metrics never throw the count
     // pass — a backend without PRAGMA support degrades to 0 bytes.
     let storageBytes = 0;
@@ -62,22 +71,7 @@ export async function countLocalData(
     } catch {
       storageBytes = 0;
     }
-    return {
-      gameSessions: await count("game_sessions"),
-      domainRatings: await count("domain_ratings"),
-      ratingHistory: await count("rating_history"),
-      currencyLedger: await count("currency_ledger"),
-      gameFavorites: await count("game_favorites"),
-      xpAwards: await count("xp_awards"),
-      tutorialState: await count("tutorial_state"),
-      workoutInstances: await count("workout_instances"),
-      questDefinitions: await count("quests"),
-      questProgress: await count("quest_progress"),
-      achievementDefinitions: await count("achievements"),
-      achievementUnlocks: await count("achievement_unlocks"),
-      hasProfile: profileRow !== null && profileRow !== undefined,
-      storageBytes,
-    };
+    return { ...counts, hasProfile: counts.hasProfile === 1, storageBytes };
   });
 }
 
@@ -87,11 +81,5 @@ export async function countLocalData(
  * for the clear only and re-enabled even when the transaction rolls back.
  */
 export async function wipeLocalData(db: AppDatabase): Promise<void> {
-  // The append-only DELETE triggers must be removed at the connection level
-  // (modern SQLite removed `PRAGMA triggers` and it is a no-op inside a
-  // transaction). `clearTablesIgnoringTriggers` drops them, clears in a
-  // transaction, then recreates the exact same triggers so the connection is
-  // never left without its append-only guarantees. The table order is the
-  // shared FK-safe order exported by `apply.ts`.
-  await clearTablesIgnoringTriggers(db, [...FK_DELETE_ORDER]);
+  await db.transaction(clearLocalDataInTransaction);
 }

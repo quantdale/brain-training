@@ -1,9 +1,8 @@
 /**
  * Deterministic trial generation for the Speed Color Match game.
  *
- * A session's seed is recorded with its result, so the full session is
- * reproducible from `(RNG_ALGORITHM_VERSION, gameVersion, generatorVersion,
- * seed, difficulty)` per the SDK generator rule.
+ * Fixed trials are reproducible from version, seed and difficulty. Adaptive
+ * play also depends on the recorded-in-memory prefix and the current ratio.
  *
  * Invariants:
  * - Same seed → same trial sequence (deterministic).
@@ -24,6 +23,8 @@ export interface GenerateTrialsInput {
   readonly totalTrials: number;
   /** Number of trials that should be incongruent (clamped to valid range). */
   readonly incongruentCount: number;
+  /** Already shown trials, which must survive any adaptive replan. */
+  readonly playedTrials?: readonly Trial[];
 }
 
 /**
@@ -40,9 +41,17 @@ export function generateTrials(input: GenerateTrialsInput): Trial[] {
   // Generate the incongruent/congruent pattern first, then assign colors.
   const pattern = generateIncongruentPattern(rng, totalTrials, targetIncongruent);
 
-  const trials: Trial[] = [];
-  for (let i = 0; i < totalTrials; i += 1) {
-    const isIncongruent = pattern[i];
+  const trials = input.playedTrials?.slice(0, totalTrials) ?? [];
+  let streak = 0;
+  for (let i = trials.length - 1; i >= 0 && trials[i].swatchColor !== trials[i].labelColor; i -= 1) {
+    streak += 1;
+  }
+  for (let i = trials.length; i < totalTrials; i += 1) {
+    // The generated suffix is valid by itself but can meet a run from the
+    // previous plan at the boundary. Keep the cue's color and make that trial
+    // congruent only when needed to avoid extending the actual shown run.
+    const isIncongruent = pattern[i] && streak < MAX_CONSECUTIVE_INCONGRUENT;
+    streak = isIncongruent ? streak + 1 : 0;
 
     // Generate the swatch color.
     const swatchColor = rng.fork(`trial:${i}:swatch`).pick(COLOR_PALETTE);

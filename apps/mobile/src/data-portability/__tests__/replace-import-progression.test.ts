@@ -115,6 +115,30 @@ describe('replace import × progression (Change 065)', () => {
     expect(daily.length).toBeGreaterThan(0);
   });
 
+  it('repairs a nonempty imported catalog missing canonical IDs despite a current fingerprint', async () => {
+    const db = await makeDb();
+    const { data } = hostileParsedBackup();
+    // A valid, nonempty catalog can still lack all the active definitions.
+    data.questDefinitions = [{ id: 'legacy-quest', kind: 'daily', title: 'Legacy quest',
+      description: 'From an older catalog', criteria: {}, rewardXp: 0, rewardCurrency: 0, version: 1 }];
+    data.achievementDefinitions = [{ id: 'legacy-achievement', title: 'Legacy achievement',
+      description: 'From an older catalog', criteria: {}, rewardXp: 0, rewardCurrency: 0, version: 1 }];
+    const parsed = parseAndValidateBackup(serializeBackup(buildEnvelope(data)));
+    await applyImport(db, parsed, 'merge');
+
+    const outcome = await runBootstrap({
+      initializeDatabase: async () => {},
+      registerCatalog: () => {},
+      initializeProgression: (now) => initializeProgression(db, now),
+      readPreferences: async () => ({}),
+      now: () => SESSION_NOW,
+    });
+    expect(outcome.status).toBe('ready');
+    expect((await db.quests.listDefinitions()).some((d) => d.id === 'legacy-quest')).toBe(true);
+    expect((await db.achievements.listDefinitions()).some((d) => d.id === 'legacy-achievement')).toBe(true);
+    expect((await db.quests.listProgressForPeriod(currentPeriodKey('daily', SESSION_NOW))).length).toBeGreaterThan(0);
+  });
+
   it('merge keeps the imported fingerprint and the seeding safety net repairs the empty catalog', async () => {
     const db = await makeDb();
     await applyImport(db, hostileParsedBackup(), 'merge');

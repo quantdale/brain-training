@@ -14,6 +14,7 @@
  */
 
 import type { WorkoutInstance } from '@/db';
+import { isLocalCalendarDate } from '@/platform/local-calendar';
 import { parseInstanceKey } from '@/workout/metadata';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,9 +85,10 @@ export function buildWorkoutAnalytics(
     gamesCompleted += settled - skipped.size;
   }
 
-  // Completed dates sorted chronologically; runs are consecutive calendar days.
-  const completedDates = [...new Set(completed.map((i) => parseInstanceKey(i.date).date))]
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  // Keep historical instance counts, but legacy/malformed keys cannot provide
+  // a calendar day or interrupt an otherwise consecutive run.
+  const completedDates = [...new Set(completed.map((i) => parseInstanceKey(i.date).date).filter(isLocalCalendarDate))]
+    .sort();
 
   let longestCompletedRun = 0;
   let run = 0;

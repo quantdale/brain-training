@@ -24,6 +24,7 @@ import {
   shareBackupFile,
 } from '../file-transport';
 import { MAX_BACKUP_TEXT_LENGTH, parseAndValidateBackup } from '../deserialize';
+import { pendingBackupName, previousBackupName } from '../replacement';
 import { buildEnvelope, emptyData } from './helpers';
 
 function backupText(label: string): string {
@@ -308,9 +309,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
    * `ensureBackupDirectory`, so its parent gives the document root.
    */
   function plantHiddenFile(fileName: string, content: string): void {
-    const dirKey = [...mockStore.keys()].find((k) => k.endsWith('/backups'));
-    if (!dirKey) throw new Error('backup directory was never created');
-    mockStore.set(`${dirKey}/${fileName}`, { kind: 'file', content });
+    mockStore.set(`file:///mock-documents/backups/${fileName}`, { kind: 'file', content });
   }
 
   it('070: repairs an interrupted replacement by promoting the rotation copy', async () => {
@@ -322,8 +321,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     // the live name is therefore absent. A banner is not a fix here — the
     // contract is that a read of the NAME yields complete content — so the
     // sweep promotes the sibling back to the live name on the next access.
-    const rotationName = '.interrupted.json.prev';
-    plantHiddenFile(rotationName, backupText('PREVIOUS-ONLY-COPY'));
+    plantOwnedArtifact(previousBackupName('interrupted.json'), backupText('PREVIOUS-ONLY-COPY'));
 
     expect(await t.listStrandedArtifacts?.()).toEqual([]);
     // The user's backup is back under the name they saved it as.
@@ -333,11 +331,43 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     expect([...mockStore.values()].filter((e) => e.content === backupText('PREVIOUS-ONLY-COPY'))).toHaveLength(1);
   });
 
+  it('keeps a writer temp private until the write and readback finish, even across transport instances', async () => {
+    const writer = createFileBackupTransport();
+    const observer = createFileBackupTransport();
+    const old = backupText('old');
+    const next = backupText('next');
+    await writer.writeBackup('shared.json', old);
+
+    // Listing runs the real recovery sweep. It must not reclaim a live
+    // writer's temp while the writer is awaiting filesystem readback.
+    const writing = writer.writeBackup('shared.json', next);
+    const listing = observer.listBackups();
+    await expect(listing).resolves.toEqual(['shared.json']);
+    await expect(writing).resolves.toBeUndefined();
+    expect(await observer.readBackup('shared.json')).toBe(next);
+    expect(await observer.listStrandedArtifacts?.()).toEqual([]);
+  });
+
+  it('allocates a single sequence for concurrent writes to the same backup', async () => {
+    const first = createFileBackupTransport();
+    const second = createFileBackupTransport();
+    const middle = backupText('middle');
+    const latest = backupText('latest');
+    await first.writeBackup('shared.json', backupText('old'));
+
+    await expect(Promise.all([
+      first.writeBackup('shared.json', middle),
+      second.writeBackup('shared.json', latest),
+    ])).resolves.toEqual([undefined, undefined]);
+    expect(await first.readBackup('shared.json')).toBe(latest);
+    expect(await first.listStrandedArtifacts?.()).toEqual([]);
+  });
+
   it('D05: recovers a truncated live backup on the transport read/list seams', async () => {
     const t = createFileBackupTransport();
     await t.listBackups();
     plantHiddenFile('interrupted.json', '{"format":');
-    plantHiddenFile('.interrupted.json.prev', backupText('previous'));
+    plantOwnedArtifact(previousBackupName('interrupted.json'), backupText('previous'));
     const restored = await t.readBackup('interrupted.json');
     expect(restored).toBe(backupText('previous'));
     expect(() => parseAndValidateBackup(restored)).not.toThrow();
@@ -349,10 +379,11 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     const t = createFileBackupTransport();
     await t.listBackups();
     plantHiddenFile('interrupted.json', '{"format":');
-    plantHiddenFile('.interrupted.json.abc-123.tmp', backupText('pending'));
-    expect(await t.listStrandedArtifacts?.()).toEqual(['.interrupted.json.abc-123.tmp']);
-    expect(mockStore.get('file:///mock-documents/backups/.interrupted.json.abc-123.tmp')?.content)
-      .toBe(backupText('pending'));
+    const pending = pendingBackupName('interrupted.json');
+    plantOwnedArtifact(pending, backupText('pending'));
+    expect(await t.listStrandedArtifacts?.()).toEqual([pending]);
+    expect(await t.readStrandedArtifact?.(pending)).toBe(backupText('pending'));
+    expect(await t.listStrandedArtifacts?.()).toEqual([pending]);
   });
 
   it('070: reports a file an earlier build saved under a now-hidden name', async () => {
@@ -366,6 +397,26 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
 
     expect(await t.listStrandedArtifacts?.()).toContain(legacy);
     expect(await t.listBackups()).not.toContain(legacy);
+  });
+
+  it('never sweeps or deletes older user backups with rotation-shaped names', async () => {
+    const t = createFileBackupTransport();
+    const old = backupText('legacy export 1');
+    const other = backupText('legacy export 2');
+    await t.writeBackup('training.json', backupText('visible'));
+    plantHiddenFile('.training.json.prev', old);
+    plantHiddenFile('.training.json.abc-123.tmp', other);
+
+    expect(await t.listBackups()).toEqual(['training.json']);
+    expect(await t.listStrandedArtifacts?.()).toEqual(['.training.json.abc-123.tmp', '.training.json.prev']);
+    await t.writeBackup('training.json', backupText('replacement'));
+    await t.deleteBackup('training.json');
+    expect(await t.listBackups()).toEqual([]);
+    expect(await t.readStrandedArtifact?.('.training.json.prev')).toBe(old);
+    expect(await t.readStrandedArtifact?.('.training.json.abc-123.tmp')).toBe(other);
+    // Deletion now requires consent tied to this exact hidden file.
+    await t.deleteStrandedArtifact?.('.training.json.prev');
+    expect(await t.listStrandedArtifacts?.()).toEqual(['.training.json.abc-123.tmp']);
   });
 
   it('070: deletion of a stranded artifact goes through its own seam', async () => {
@@ -384,18 +435,27 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     // normal (two-tap, confirm-guarded) delete control.
     const t = createFileBackupTransport();
     await t.writeBackup('visible.json', backupText('{}'));
-    await expect(t.deleteStrandedArtifact?.('visible.json')).rejects.toThrow(
-      /not a hidden backup artifact/,
-    );
+    for (const name of ['visible.json', 'backups-rotation-v1/../visible.json.prev', '..\\other.tmp']) {
+      await expect(t.readStrandedArtifact?.(name)).rejects.toThrow(/not a hidden backup artifact/);
+      await expect(t.deleteStrandedArtifact?.(name)).rejects.toThrow(/not a hidden backup artifact/);
+    }
     expect(await t.listBackups()).toContain('visible.json');
+  });
+
+  it('does not resurrect a deleted live backup from an owned previous copy', async () => {
+    const t = createFileBackupTransport();
+    await t.writeBackup('live.json', backupText('new'));
+    plantOwnedArtifact(previousBackupName('live.json'), backupText('previous'));
+    await t.deleteBackup('live.json');
+    expect(await t.listBackups()).toEqual([]);
+    expect(await t.listStrandedArtifacts?.()).toEqual([]);
   });
 
   it('070: a pure-litter leftover is reclaimed, not reported', async () => {
     const t = createFileBackupTransport();
     await t.writeBackup('live.json', backupText('NEW'));
-    // A `.prev` whose live counterpart EXISTS is stale litter, not a stranded
-    // copy of anything — the sweep reclaims it instead of asking the user.
-    plantHiddenFile('.live.json.prev', backupText('OLD'));
+    // This `.prev` is in the private directory, not just a matching name.
+    plantOwnedArtifact(previousBackupName('live.json'), backupText('OLD'));
 
     expect(await t.listStrandedArtifacts?.()).toEqual([]);
     // ...and it is actually gone, not merely unreported.
@@ -430,6 +490,12 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
   });
 });
 
+function plantOwnedArtifact(path: string, content: string): void {
+  const uri = `file:///mock-documents/${path}`;
+  mockStore.set(uri.slice(0, uri.lastIndexOf('/')), { kind: 'dir' });
+  mockStore.set(uri, { kind: 'file', content });
+}
+
 describe('write failures (mocked ENOSPC/EACCES)', () => {
   const BACKUPS_DIR = 'file:///mock-documents/backups';
 
@@ -454,9 +520,7 @@ describe('write failures (mocked ENOSPC/EACCES)', () => {
     // no orphaned temp file.
     expect(mockStore.has(`${BACKUPS_DIR}/doomed.json`)).toBe(false);
     expect(await t.listBackups()).toEqual([]);
-    expect(
-      [...mockStore.keys()].filter((uri) => uri.includes('.tmp')),
-    ).toEqual([]);
+    expect(await t.listStrandedArtifacts?.()).toEqual([]);
   });
 
   it('keeps the previous complete backup when the overwrite move fails (EACCES)', async () => {
@@ -476,7 +540,7 @@ describe('write failures (mocked ENOSPC/EACCES)', () => {
       1,
     );
     expect(
-      [...mockStore.keys()].filter((uri) => uri.includes('.tmp')),
+      [...mockStore.keys()].filter((uri) => uri.endsWith('.pending')),
     ).toEqual([]);
   });
 });
@@ -543,6 +607,20 @@ describe('pickBackupFile (mocked expo-document-picker)', () => {
     expect(mockTextReads).toBe(0);
   });
 
+  it('uses the copied file size when picker metadata understates it, before reading any text', async () => {
+    mockStore.set('file:///cache/stale-size.json', {
+      kind: 'file',
+      content: 'x'.repeat(MAX_BACKUP_TEXT_LENGTH + 1),
+    });
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///cache/stale-size.json', name: 'stale-size.json', size: 1 }],
+    });
+
+    await expect(pickBackupFile()).rejects.toThrow(/too large/i);
+    expect(mockTextReads).toBe(0);
+  });
+
   it('062: reads a size-absent file that fits within the cap', async () => {
     mockStore.set('file:///cache/nosize-ok.json', { kind: 'file', content: '{"format":"x"}' });
     mockGetDocumentAsync.mockResolvedValue({
@@ -589,6 +667,18 @@ describe('shareBackupFile (mocked expo-sharing)', () => {
 
     await expect(shareBackupFile('b.json')).resolves.toBe(false);
     expect(mockShareAsync).not.toHaveBeenCalled();
+  });
+
+  it('recovers an interrupted replacement before sharing its saved name', async () => {
+    const transport = createFileBackupTransport();
+    await transport.listBackups();
+    plantOwnedArtifact(previousBackupName('recover.json'), backupText('previous'));
+    mockIsAvailableAsync.mockResolvedValue(true);
+    mockShareAsync.mockResolvedValue(undefined);
+
+    await expect(shareBackupFile('recover.json')).resolves.toBe(true);
+    expect(mockShareAsync).toHaveBeenCalledWith('file:///mock-documents/backups/recover.json', expect.any(Object));
+    expect(await transport.readBackup('recover.json')).toBe(backupText('previous'));
   });
 
   it('hands the saved file URI to the share sheet when available', async () => {

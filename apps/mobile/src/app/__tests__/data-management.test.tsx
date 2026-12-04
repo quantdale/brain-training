@@ -70,6 +70,7 @@ jest.mock('@/data-portability/file-transport', () => {
     }),
     // 070 stranded-artifact seam (optional on the real transport).
     listStrandedArtifacts: jest.fn(async (): Promise<string[]> => []),
+    readStrandedArtifact: jest.fn(async (_name: string): Promise<string> => ''),
     deleteStrandedArtifact: jest.fn(async (_name: string) => {}),
     __resetStore: () => store.clear(),
   };
@@ -134,6 +135,7 @@ interface MockTransport {
   deleteBackup: jest.Mock;
   // 070 stranded-artifact seam (optional on the real transport).
   listStrandedArtifacts: jest.Mock<() => Promise<string[]>>;
+  readStrandedArtifact: jest.Mock<(name: string) => Promise<string>>;
   deleteStrandedArtifact: jest.Mock<(name: string) => Promise<void>>;
   __resetStore: () => void;
 }
@@ -1211,6 +1213,20 @@ describe('data-management honest read states (072)', () => {
     await renderScreen();
     await waitFor(() => expect(screen.getByTestId('data-saved-backups-empty')).toBeTruthy());
     expect(screen.queryByTestId('data-saved-backups-error')).toBeNull();
+  });
+
+  it('loads a legacy hidden backup for preview without deleting or applying it', async () => {
+    const name = '.training.json.prev';
+    const text = '{"hiddenBackup":true}';
+    transport.listStrandedArtifacts.mockResolvedValue([name]);
+    transport.readStrandedArtifact.mockResolvedValue(text);
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId(`data-stranded-load-${name}`));
+    expect(screen.getByTestId('data-import-input')).toHaveProp('value', text);
+    expect(transport.readStrandedArtifact).toHaveBeenCalledWith(name);
+    expect(transport.deleteStrandedArtifact).not.toHaveBeenCalled();
+    expect(mockedApplyImport).not.toHaveBeenCalled();
+    expect(screen.getByTestId('data-import-replace')).toBeDisabled();
   });
 
   it.each([false, true])('refreshes hidden-file inventory only after successful deletion (failure=%s)', async (fails) => {

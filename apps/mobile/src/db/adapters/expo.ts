@@ -227,6 +227,14 @@ export function createExpoSqliteAdapter(
  * connection avoids reusing a handle poisoned by a prior React runtime while
  * preserving the same on-device SQLite file.
  */
-export function openExpoDatabase(databaseName: string): SQLite.SQLiteDatabase {
-  return SQLite.openDatabaseSync(databaseName, { useNewConnection: true });
+export async function openExpoDatabase(
+  databaseName: string,
+  runtime: 'native' | 'expo-web' = 'native',
+): Promise<SQLite.SQLiteDatabase> {
+  const options = { useNewConnection: true };
+  // Browser startup first initializes the WASM worker and OPFS asynchronously.
+  // Blocking the page while the worker opens the database can time out.
+  return runtime === 'expo-web'
+    ? SQLite.openDatabaseAsync(databaseName, options)
+    : SQLite.openDatabaseSync(databaseName, options);
 }

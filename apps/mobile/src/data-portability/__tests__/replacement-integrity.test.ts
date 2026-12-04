@@ -1,14 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { parseAndValidateBackup } from '../deserialize';
-import { replaceWithRotation, sweepRotationLeftovers, type RotationFileSystem } from '../replacement';
+import { pendingBackupName, previousBackupName, replaceWithRotation, sweepRotationLeftovers, type RotationFileSystem } from '../replacement';
 import { buildEnvelope, emptyData, T0 } from './helpers';
 
 const OLD = JSON.stringify(buildEnvelope(emptyData(), { createdAt: T0 }));
 const NEW = JSON.stringify(buildEnvelope(emptyData(), { createdAt: T0 + 1 }));
 const LIVE = 'backup.json';
-const PREV = '.backup.json.prev';
-const TEMP = '.backup.json.pending';
+const PREV = previousBackupName(LIVE);
+const TEMP = pendingBackupName(LIVE);
 
 function filesystem(initial: Record<string, string>) {
   const files = new Map(Object.entries(initial));
@@ -159,6 +159,18 @@ describe('replacement backup integrity and restart recovery (D05)', () => {
     expect([OLD, NEW]).toContain(restored);
     expect(() => parseAndValidateBackup(restored)).not.toThrow();
     expect([...files.keys()]).toEqual([LIVE]);
+  });
+
+  it('never overwrites a live backup it cannot read to establish corruption', async () => {
+    const { fs, files } = filesystem({ [LIVE]: NEW, [PREV]: OLD });
+    const read = fs.read;
+    fs.read = async (name) => {
+      if (name === LIVE) throw new Error('transient read failure');
+      return read(name);
+    };
+    expect(await sweepRotationLeftovers(fs)).toEqual([PREV]);
+    expectBackup(files.get(LIVE), NEW);
+    expectBackup(files.get(PREV), OLD);
   });
 
   it('does not consume an unreadable previous source or the only complete temp', async () => {

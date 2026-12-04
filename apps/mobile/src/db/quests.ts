@@ -1,4 +1,6 @@
 import type { SQLiteAdapter } from './adapter';
+import { buildInPlaceholders, chunk } from './query';
+import type { JsonValue } from './types';
 
 /**
  * Quest definitions + per-period progress (constitution §18: daily/weekly
@@ -92,7 +94,6 @@ const SELECT_QUEST_PROGRESS =
   'SELECT quest_id, period, progress, completed_at, claimed_at FROM quest_progress WHERE quest_id = ? ORDER BY period';
 const SELECT_ALL_PROGRESS =
   'SELECT quest_id, period, progress, completed_at, claimed_at FROM quest_progress ORDER BY quest_id, period';
-const SELECT_DEFINITION_COUNT = 'SELECT COUNT(*) AS count FROM quests';
 
 export class QuestRepository {
   /**
@@ -152,14 +153,15 @@ export class QuestRepository {
     }));
   }
 
-  /**
-   * Cheap existence probe (Change 065): the seeding fingerprint fast path
-   * only trusts a matching version when the catalog is actually populated.
-   * O(1) aggregate — never materializes definition rows.
-   */
-  async countDefinitions(): Promise<number> {
-    const row = await this.adapter.get<{ count: number }>(SELECT_DEFINITION_COUNT);
-    return row?.count ?? 0;
+  /** Verify every required definition exists, without loading its criteria. */
+  async hasAllDefinitionIds(ids: readonly string[]): Promise<boolean> {
+    for (const batch of chunk([...new Set(ids)])) {
+      const found = await this.adapter.get<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM quests WHERE id IN (${buildInPlaceholders(batch.length)})`, batch,
+      );
+      if (found?.count !== batch.length) return false;
+    }
+    return true;
   }
 
   /**
@@ -299,10 +301,10 @@ function mapProgressRow(row: QuestProgressRow): QuestProgress {
   };
 }
 
-/** JSON.parse that degrades to null on corrupt input (never throws). */
-function parseJsonOrNull(raw: string): unknown {
+/** Decode the opaque criteria document; malformed text has no criteria. */
+function parseJsonOrNull(raw: string): JsonValue {
   try {
-    return JSON.parse(raw);
+    return JSON.parse(raw) as JsonValue;
   } catch {
     return null;
   }

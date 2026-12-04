@@ -1,91 +1,31 @@
 {
   "version": 1,
-  "reviewedAt": "2026-11-09",
+  "reviewedAt": "2026-12-04",
   "policy": "Entries waive one package + one GHSA advisory id each. A new advisory on an allowlisted package is NOT inherited and fails the gate. build-dev-toolchain entries are accepted without an expiry only while the vulnerable code never ships; runtime-accepted-debt entries MUST carry a rationale, an expiry, and a tracked follow-up in .agent/KNOWN_ISSUES.md, and are the explicit escalation path when no compatible fix exists. Never silently waived. Stale entries whose GHSA is absent from a fresh production audit are removed so a later reappearance fails closed instead of inheriting an old waiver.",
   "allowlist": [
-    {
-      "package": "image-size",
-      "advisory": "GHSA-w3rx-r6r6-pgpr",
-      "classification": "build-dev-toolchain",
-      "rationale": "ICNS parser infinite loop reached only while Metro parses images on the developer/CI machine; the vulnerable code never ships in the app bundle (no runtime import path). Tracked in .agent/DEPENDENCY_AUDIT.md.",
-      "owner": "release-security (autonomous program 079; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "Metro releases a line resolving image-size >=2.0.3 (advisory fixed 2.0.3+), or Expo upgrades metro past the vulnerable image-size line; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream metro (image-size spec ^1.0.2, fix only in 2.x)"
-    },
-    {
-      "package": "image-size",
-      "advisory": "GHSA-5p2g-fcmc-qvqq",
-      "classification": "build-dev-toolchain",
-      "rationale": "JXL/HEIF parser infinite loops with the same Metro-only reachability as GHSA-w3rx-r6r6-pgpr; build-time image parsing only, not embedded in the shipped binary.",
-      "owner": "release-security (autonomous program 079; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "Metro releases a line resolving image-size >=2.0.3 (advisory fixed 2.0.3+), or Expo upgrades metro past the vulnerable image-size line; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream metro (image-size spec ^1.0.2, fix only in 2.x)"
-    },
-    {
-      "package": "uuid",
-      "advisory": "GHSA-w5hq-g745-h8pq",
-      "classification": "build-dev-toolchain",
-      "rationale": "v3/v5/v6 buffer-bounds advisory for uuid < 11.1.1 reached only through xcode -> @expo/config-plugins -> Expo CLI/prebuild/config toolchain. The vulnerable call pattern (explicit buf argument) is not exercised by first-party code or the toolchain; not runtime-bundled.",
-      "owner": "release-security (autonomous program 079; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "xcode/@expo/config-plugins chain moves to uuid >=11.1.1; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream xcode -> @expo/config-plugins (uuid ^7)"
-    },
     {
       "package": "decode-uri-component",
       "advisory": "GHSA-vcc3-ghjq-m6fr",
       "classification": "runtime-accepted-debt",
-      "rationale": "ReDoS (exponential decoding of malformed percent-encoded input, CWE-400/405/407) reached at runtime via expo-router@57 -> query-string@7.1.3 -> decode-uri-component. Impact is a crafted deep-link query string hanging the JS thread. Campaign 053 re-evaluated the officially compatible remediation envelope: expo-router@57.0.22 (current SDK 57 line, latest 57.x) pins query-string ^7.1.3, and every query-string 7.x release pins decode-uri-component ^0.2.2, so no patch within the supported line can carry the fix; query-string@9.x would supply the patched decode-uri-component@^0.5.0 but 0.5.0 is `\"type\": \"module\"` (ESM-only) while expo-router requires query-string from CommonJS (`__importStar(require(\"query-string\"))` in build/getPathFromState.js), so forcing it would break route parsing at runtime; npm audit's only offered fix remains an expo-router semver-major downgrade to 5.1.11, which is out of scope and would regress SDK 57. App-owned route parameters are additionally bounded by `apps/mobile/src/routing/route-params.ts`, which is defense in depth only and does NOT remediate this upstream decoder advisory. Follow-up: drop this entry when expo-router advances to a query-string major that carries the fix (next planned Expo SDK upgrade); tracked in .agent/KNOWN_ISSUES.md. The separate GHSA-qr28-fpjm-wq7f on the same package is NOT covered by this entry.",
+      "rationale": "Decoder ReDoS remains reachable through the installed Expo Router 57 and query-string 7. Query-string's CommonJS dependency range cannot select the patched ESM-only decoder. Native raw-intent and parameter length limits are defense in depth, not an upstream fix; public web hosting is not qualified. This entry covers only GHSA-vcc3-ghjq-m6fr.",
       "expires": "2027-03-31T00:00:00.000Z",
-      "tracking": ".agent/KNOWN_ISSUES.md -> Runtime dependency advisory (Campaign 027; re-evaluated Campaign 053)",
+      "tracking": ".agent/KNOWN_ISSUES.md: Dependency gate — accepted runtime advisories",
       "owner": "release-security (autonomous program 079; owner-of-record quantdale)",
       "reviewBy": "2027-03-31",
       "exitCondition": "expo-router advances to a query-string major carrying decode-uri-component >=0.5.0 with CommonJS interop (next planned Expo SDK upgrade); drop the entry then.",
       "remediationDependency": "upstream expo-router -> query-string 7.x (CJS) -> decode-uri-component ^0.2.2"
     },
     {
-      "package": "zod",
-      "advisory": "GHSA-mrhx-c7xc-m3w5",
-      "classification": "build-dev-toolchain",
-      "rationale": "Memory exhaustion while validating oversized collections, reached only by Expo CLI config validation on developer/CI machines, which process repository-controlled input. An iOS `expo export --source-maps` on 2026-11-09 found no module from this package among 2,333 bundled sources. Tracked in .agent/DEPENDENCY_AUDIT.md.",
-      "owner": "release-security (owner-delegated disposition 2026-11-09; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "Expo CLI resolves zod >=4.6.6; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream @expo/cli (requires zod 3)"
-    },
-    {
-      "package": "glob",
-      "advisory": "GHSA-3g3m-2fjr-6pw4",
-      "classification": "build-dev-toolchain",
-      "rationale": "AbortSignal bypass in filesystem traversal, reached only by Expo CLI and Metro tooling on developer/CI machines. An iOS `expo export --source-maps` on 2026-11-09 found no module from this package among 2,333 bundled sources. Tracked in .agent/DEPENDENCY_AUDIT.md.",
-      "owner": "release-security (owner-delegated disposition 2026-11-09; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "Expo CLI and Metro resolve glob >=14.0.2; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream @expo/cli and metro (glob ^13)"
-    },
-    {
-      "package": "minimatch",
-      "advisory": "GHSA-g3hv-75wg-m249",
-      "classification": "build-dev-toolchain",
-      "rationale": "Pattern-amplification DoS, reached only through glob@13 and Expo fingerprint tooling on developer/CI machines using repository-controlled patterns. An iOS `expo export --source-maps` on 2026-11-09 found no module from this package among 2,333 bundled sources. Tracked in .agent/DEPENDENCY_AUDIT.md.",
-      "owner": "release-security (owner-delegated disposition 2026-11-09; owner-of-record quantdale)",
-      "reviewBy": "2027-03-31",
-      "exitCondition": "Parents resolve minimatch >=11.0.1; re-verify at the next Expo SDK upgrade.",
-      "remediationDependency": "upstream glob@13 / @expo/fingerprint (minimatch ^10.2.2)"
-    },
-    {
       "package": "decode-uri-component",
       "advisory": "GHSA-qr28-fpjm-wq7f",
       "classification": "runtime-accepted-debt",
-      "rationale": "Quadratic percent-decoding DoS. The code ships through expo-router -> query-string@7, so this is runtime debt. No compatible fix: expo-router requires query-string from CommonJS and the patched decode-uri-component is ESM-only. Exposure is limited to a crafted deep link: the app has no network input, iOS asks the user to confirm custom-scheme links, and the worst outcome is a stalled app that restarts with stored data intact. Tracked in .agent/KNOWN_ISSUES.md.",
+      "rationale": "Decoder DoS remains runtime debt through Expo Router and query-string 7. The patched decoder is outside the installed CommonJS dependency range. Preserve the existing time-bounded acceptance without claiming native deep-link budgeting fixes the decoder or also protects a web deployment.",
       "owner": "release-security (owner-delegated disposition 2026-11-09; owner-of-record quantdale)",
       "reviewBy": "2027-03-31",
       "expires": "2027-03-31T00:00:00.000Z",
       "exitCondition": "Upgrade to an Expo SDK whose expo-router no longer requires query-string@7 through CommonJS (next planned SDK upgrade); drop the entry then.",
       "remediationDependency": "upstream expo-router -> query-string 7.x (CJS) -> decode-uri-component ^0.2.2",
-      "tracking": ".agent/KNOWN_ISSUES.md: Dependency gate — accepted advisories (2026-11-09)"
+      "tracking": ".agent/KNOWN_ISSUES.md: Dependency gate — accepted runtime advisories"
     }
   ]
 }

@@ -4,7 +4,14 @@
 **Status:** ACTIVE
 **Mode:** day
 
-**2026-11-16 hardening overlay (ACTIVE):** owner explicitly requested an
+**2026-12-04 repository audit checkpoint:** Repairs and regression evidence
+are in [the audit register](../docs/audits/2026-12-04-repository-audit.md).
+Chromium preview now starts and retained writes survive reload. Native device
+qualification remains blocked by the unresponsive disposable guest, not
+satisfied by browser, SQLite, or build evidence. Campaign 080 stays ACTIVE;
+this audit schedules no successor and makes no release-acceptance claim.
+
+**2026-11-16 hardening overlay (historical checkpoint):** owner explicitly requested an
 exhaustive repository-wide audit and remediation, then resumed interrupted
 retained reviewer/worker sessions. Unrelated feature development is frozen.
 The six repair packets and progression/settings follow-ups are integrated.

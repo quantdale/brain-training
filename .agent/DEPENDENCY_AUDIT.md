@@ -1,5 +1,27 @@
 # Dependency Audit Triage
 
+## Current production audit — 2026-12-04
+
+The SDK 57 lockfile refresh adopts Expo `57.0.34` (`@expo/cli` `57.0.35`),
+Metro `0.84.5`, and a narrowly scoped `@expo/fingerprint@0.20` override for
+`minimatch@11.0.10`. React and React Native are unchanged. The clean candidate
+install and local alignment check passed. No forced audit fix or new waiver.
+
+The five newly unallowlisted moderate+ advisories at the start of the audit no
+longer appear: `cross-spawn` GHSA-ghv9-86vm-4v8m, `ws` GHSA-37g9-w4hg-h9qr,
+`terser` GHSA-6jpm-p5cq-9q44, `glob` GHSA-qxr8-q827-836c, and `minimatch`
+GHSA-c859-jr93-m5j4. Six obsolete build-tool waivers were removed: two for
+`image-size`, and one each for `uuid`, `zod`, `glob`, and `minimatch`. These
+absences were checked against fresh registry output; they are not re-acceptances.
+
+The gate counts **2 unique accepted runtime advisories**, both through Expo
+Router → `query-string@7` → `decode-uri-component`: GHSA-vcc3-ghjq-m6fr and
+GHSA-qr28-fpjm-wq7f. Raw npm exit 1 is expected; the reviewed gate is separate.
+Both existing acceptances expire 2027-03-31. Native link budgets are defense in
+depth, not a decoder fix. Public web hosting is outside this qualification and
+should not proceed without a compatible decoder fix and an edge URL budget.
+The dated entries below are historical.
+
 ## Owner-delegated disposition — 2026-11-09: PASS with 4 new waivers
 
 Waived 2026-11-09 under the owner's delegation. `zod`, `glob` and `minimatch` are
@@ -39,7 +61,7 @@ Historical rationales below are retained and are not current acceptances.
 Accepted register is now 4 entries (2 image-size, uuid, and the expiring
 decode-uri-component `GHSA-vcc3-ghjq-m6fr`). This is not a green gate.
 
-## Campaign080 current gate — 2026-10-24: FAIL / OWNER DECISION REQUIRED
+## Historical Campaign080 gate — 2026-10-24: FAIL / OWNER DECISION REQUIRED
 
 Fresh `node scripts/validate-dependency-audit.mjs` exits1 for an **unallowlisted
 High: zod / GHSA-mrhx-c7xc-m3w5** via ExpoCLI. The earlier7-advisory accepted
@@ -271,8 +293,8 @@ The historical machine-readable dispositions as of that review were in
 accepted advisories (the original 7 plus the 2026-10-07 braces and
 sprintf-js reviews; shell-quote and source-map-js were removed entirely by
 the Campaign 076 lockfile updates) and no unallowlisted moderate+
-production findings; its self-test passes 41/41. The current gate result is
-the one at the top of this file: PASS, 7 accepted, 0 unallowlisted.
+production findings; its self-test passed 41/41. The current result is the
+one at the top of this file.
 
 **Note on the 2026-09-19 count above:** 19 vulnerabilities (15 moderate,
 4 high) was the pre-069 `npm audit` count. The three `brace-expansion`

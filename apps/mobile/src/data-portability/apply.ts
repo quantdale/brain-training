@@ -39,44 +39,22 @@ import {
   type LossyImportRecord,
 } from "./report";
 import type { ParsedBackup } from "./deserialize";
-import { captureTriggers, dropTriggers, recreateTriggers } from "./triggers";
-
-/**
- * Deletion order honoring foreign keys: children before parents. Single source
- * of truth for BOTH the replace-import clear and the local-data wipe
- * (`wipe.ts` imports this) so the two destructive paths can never drift apart
- * when the schema grows a table.
- */
-export const FK_DELETE_ORDER = [
-  "rating_history",
-  "currency_ledger",
-  "quest_progress",
-  "achievement_unlocks",
-  "xp_awards",
-  "game_favorites",
-  "tutorial_state",
-  "workout_instances",
-  "domain_ratings",
-  "game_sessions",
-  "quests",
-  "achievements",
-  "profile",
-];
+import { clearLocalDataInTransaction } from "./triggers";
 
 function toJson(value: unknown): string {
   return JSON.stringify(value === undefined ? null : value);
 }
 
-function parseJson(
-  text: string | null | undefined,
-  fallback: unknown,
-): unknown {
-  if (text == null) return fallback;
+function parseStoredProfileSettings(text: string): NonNullable<BackupData['profile']>['settings'] {
   try {
-    return JSON.parse(text);
+    const settings: unknown = JSON.parse(text);
+    if (settings !== null && typeof settings === 'object' && !Array.isArray(settings)) {
+      return { ...settings };
+    }
   } catch {
-    return fallback;
+    // A malformed local settings cell cannot contribute to the merge.
   }
+  return {};
 }
 
 /**
@@ -320,11 +298,7 @@ async function writeProfile(
       LOCAL_PROFILE_ID,
     ]);
     if (existing) {
-      const targetSettings = parseJson(existing.settings_json, {}) as Record<
-        string,
-        unknown
-      >;
-      const merged = mergeProfileSettings(targetSettings, settings);
+      const merged = mergeProfileSettings(parseStoredProfileSettings(existing.settings_json), settings);
       const resolvedName = displayName || existing.display_name;
       const updatedAt = Math.max(profile.updatedAt, existing.updated_at);
       await txn.run(
@@ -729,13 +703,16 @@ async function writeWorkouts(
     w.skippedIndices == null ? null : JSON.stringify(w.skippedIndices);
   for (const w of workouts) {
     const json = JSON.stringify(w.gameIds);
+    // Legacy writers could move the modification clock before creation. Its
+    // revision floor is local metadata; do not change any session instant.
+    const updatedAt = Math.max(w.createdAt, w.updatedAt);
     if (mode === "merge") {
       const ex = await txn.get<{ updated_at: number }>(
-        "SELECT updated_at FROM workout_instances WHERE date = ?",
+        "SELECT MAX(created_at, updated_at) AS updated_at FROM workout_instances WHERE date = ?",
         [w.date],
       );
       if (ex) {
-        if (ex.updated_at >= w.updatedAt) {
+        if (ex.updated_at >= updatedAt) {
           continue; // keep the newer/equal existing instance
         }
         await txn.run(
@@ -747,7 +724,7 @@ async function writeWorkouts(
             skippedJson(w),
             w.rerollAttempt,
             w.seedVersion,
-            w.updatedAt,
+            updatedAt,
             metadataJson(w),
             w.date,
           ],
@@ -767,7 +744,7 @@ async function writeWorkouts(
         w.rerollAttempt,
         w.seedVersion,
         w.createdAt,
-        w.updatedAt,
+        updatedAt,
         metadataJson(w),
       ],
     );
@@ -983,15 +960,7 @@ export async function applyData(
   const xpAwards = dedupeNonNullKey(data.xpAwards, xpAwardIdentity);
 
   if (mode === "replace") {
-    // The append-only DELETE triggers are dropped at the CONNECTION level by the
-    // caller (`applyImport` / `clearTablesIgnoringTriggers`) before this
-    // transaction opens — the old `PRAGMA triggers = OFF` approach is a
-    // removed/no-op pragma in modern SQLite and cannot be used inside a
-    // transaction. The clear runs in this same transaction, so any failure
-    // rolls it back and the caller re-creates the triggers.
-    for (const table of FK_DELETE_ORDER) {
-      await txn.exec(`DELETE FROM ${table}`);
-    }
+    await clearLocalDataInTransaction(txn);
   }
 
   // A replace clears the definition tables, so an imported fingerprint must
@@ -1058,26 +1027,7 @@ export async function applyImport(
   acknowledgedLossy?: LossyImportRecord,
 ): Promise<ImportResult> {
   const c = emptyCounters(mode);
-  if (mode === "replace") {
-    // The append-only DELETE triggers must be removed at the connection level
-    // (the legacy `PRAGMA triggers` is gone from modern SQLite and a no-op
-    // inside a transaction). Drop + clear + re-insert all happen inside the
-    // guarded region so the exact same triggers are ALWAYS recreated — even
-    // when the drop DDL itself fails midway (campaign 011 W12 finding).
-    const triggers = await captureTriggers(db);
-    try {
-      await dropTriggers(db, triggers);
-      await db.transaction(async (txn) => {
-        await applyData(txn, parsed.data, mode, c);
-      });
-    } finally {
-      await recreateTriggers(db, triggers);
-    }
-  } else {
-    await db.transaction(async (txn) => {
-      await applyData(txn, parsed.data, mode, c);
-    });
-  }
+  await db.transaction((txn) => applyData(txn, parsed.data, mode, c));
   return {
     ...c,
     totalWritten: summarizeWritten(c),

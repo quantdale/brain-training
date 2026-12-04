@@ -75,12 +75,6 @@ export function reconcileWorkout(
   if (!instance) {
    return { instance: null, changed: false };
   }
-  const eligible =
-   eligibleIds instanceof Set ? eligibleIds : new Set(eligibleIds);
-  const pool: readonly string[] = Array.isArray(eligibleIds)
-   ? eligibleIds
-   : [...eligibleIds];
-
   // Clamp a corrupted persisted index into [0, length] before using it: a
   // negative index would otherwise feed `slice(0, oldIndex)` its negative-
   // from-the-end semantics and mis-place the resume point (Queue A: no crash /
@@ -92,6 +86,21 @@ export function reconcileWorkout(
    Math.max(rawIndex, 0),
    instance.gameIds.length,
   );
+
+  // Preserve terminal records before checking whether any game still exists.
+  // A migrated or restored completed record can have an inconsistent index;
+  // that does not make its history eligible for deletion or regeneration.
+  if (instance.status === "completed") {
+   return oldIndex === instance.currentIndex
+    ? { instance, changed: false }
+    : { instance: { ...instance, currentIndex: oldIndex }, changed: true };
+  }
+
+  const eligible =
+   eligibleIds instanceof Set ? eligibleIds : new Set(eligibleIds);
+  const pool: readonly string[] = Array.isArray(eligibleIds)
+   ? eligibleIds
+   : [...eligibleIds];
 
   // Played history is immutable: positions below the resume point are kept
   // verbatim even when a played game has since been retired. Only unplayed
@@ -121,21 +130,6 @@ export function reconcileWorkout(
    return { instance: null, changed: true };
   }
 
-  // A completed instance is a historical record: its game list is verbatim
-  // and only a corrupted index is clamped. Future legs are NOT substituted
-  // here — rewriting a finished workout's history would mis-report what was
-  // actually played (056 F3).
-  if (instance.status === "completed") {
-   const newIndex = Math.min(oldIndex, instance.gameIds.length);
-   if (newIndex === instance.currentIndex) {
-    return { instance, changed: false };
-   }
-   return {
-    instance: { ...instance, currentIndex: newIndex },
-    changed: true,
-   };
-  }
-
   const present = new Set<string>([...played, ...future]);
   const substitutes = pool
    .filter((id) => !present.has(id))
@@ -145,10 +139,8 @@ export function reconcileWorkout(
   // An active instance completes only when the resume point reaches the end
   // of the repaired list, i.e. every remaining playable leg was played (or
   // no playable leg remains in the degenerate pool-exhausted case).
-  let newIndex: number;
-  let status: WorkoutInstance["status"];
-  newIndex = oldIndex;
-  status = newIndex >= gameIds.length ? "completed" : "active";
+  const newIndex = oldIndex;
+  const status = newIndex >= gameIds.length ? "completed" : "active";
 
   const changed =
    gameIds.length !== instance.gameIds.length ||

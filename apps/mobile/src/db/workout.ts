@@ -134,6 +134,12 @@ interface WorkoutRow {
   skipped_indices_json?: string | null;
 }
 
+/** Keep merge precedence monotonic even when the device clock moves backwards. */
+function nextWorkoutUpdateTime(current: WorkoutInstance, now: number): number {
+  const previous = Math.max(current.createdAt, current.updatedAt);
+  return Math.max(now, Math.min(previous + 1, Number.MAX_SAFE_INTEGER));
+}
+
 function rowToInstance(row: WorkoutRow): WorkoutInstance {
   let gameIds: string[] = [];
   try {
@@ -323,7 +329,7 @@ export async function reconcileWorkoutPositions(
         continue;
       }
       const status: WorkoutStatus = position >= legCount ? "completed" : "active";
-      const updatedAt = now();
+      const updatedAt = nextWorkoutUpdateTime(instance, now());
       const applied = await applyWorkoutPositionCas(
         (sql: string, params: SQLiteValue[]) => adapter.run(sql, params),
         {
@@ -658,7 +664,7 @@ export class WorkoutRepository {
     );
     const status: WorkoutStatus =
       nextIndex >= current.gameIds.length ? "completed" : "active";
-    const updatedAt = this.now();
+    const updatedAt = nextWorkoutUpdateTime(current, this.now());
     await this.adapter.run(
       "UPDATE workout_instances SET current_index = ?, status = ?, updated_at = ? WHERE date = ?",
       [nextIndex, status, updatedAt, date],
@@ -769,7 +775,7 @@ export class WorkoutRepository {
     observation: WorkoutRepairObservation,
     instance: WorkoutInstance,
   ): Promise<boolean> {
-    const updatedAt = this.now();
+    const updatedAt = nextWorkoutUpdateTime(instance, this.now());
     const applied = await this.adapter.run(
       `UPDATE workout_instances
        SET game_ids_json = ?, current_index = ?, status = ?, updated_at = ?
@@ -834,7 +840,7 @@ export class WorkoutRepository {
     const completedPrefix = storedList.slice(0, current.currentIndex);
     const future = incoming.slice(current.currentIndex);
     const merged = [...completedPrefix, ...future];
-    const updatedAt = this.now();
+    const updatedAt = nextWorkoutUpdateTime(current, this.now());
     // Compare-and-swap on the caller's read snapshot when provided (the
     // hook passes the row it selected from), else on this call's fresh
     // read. A concurrent advance shifts the positional merge base and a
@@ -1025,7 +1031,7 @@ export class WorkoutRepository {
       );
       const status: WorkoutStatus =
         nextIndex >= current.gameIds.length ? "completed" : "active";
-      const updatedAt = this.now();
+      const updatedAt = nextWorkoutUpdateTime(current, this.now());
       // 073 (D5): the SAME compare-and-set the reroll uses, so the two writers
       // cannot drift again. The predicate and its binding order come from
       // `workout-cas.ts`; only the SET clause and its values are this writer's.
@@ -1126,7 +1132,7 @@ export class WorkoutRepository {
       const skippedJson = JSON.stringify([...skipped].sort((a, b) => a - b));
       const status: WorkoutStatus =
         targetIndex >= legCount ? "completed" : "active";
-      const updatedAt = this.now();
+      const updatedAt = nextWorkoutUpdateTime(current, this.now());
       // The SAME compare-and-set as every other position write (073 D5), with
       // the skip SET clause: recording the skips and moving the position are
       // one write, so a crash between them cannot lose the skip record.

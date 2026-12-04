@@ -1,5 +1,26 @@
 # Durable Project State
 
+## Repository audit follow-up — 2026-12-04
+
+Continued the authorized audit from clean `acd0ac23`; no new campaign or feature
+scope. The [audit register](../docs/audits/2026-12-04-repository-audit.md) names
+reproductions, regression tests, timings, and evidence limits. The four
+independent data/progression findings were replayed and repaired: inverted
+workout revision clocks, rotation-shaped legacy backup loss, workout leg
+settlement drift across Merge → Replace, and stale XP-earned reward eligibility.
+Also repaired transactional DELETE-guard windows, file-operation races, partial
+catalog bootstrap, calendar focus, retired workout history, Color Match adaptive
+cue/streak continuity, and two misleading QA/security validator signals.
+
+Expo SDK 57 remains aligned; five newly unallowlisted moderate+ advisories were
+cleared, six obsolete waivers removed, and two existing decoder acceptances
+remain. Chromium preview startup was repaired without changing native WAL.
+The browser kept a normal workout skip and a favorite across full reloads.
+The disposable Android guest remained inaccessible to ADB/ARTEMIS, so native
+runtime/backup/performance and Campaign 080 acceptance are **NOT VALIDATED**.
+No owner-device state was touched. Exact pushed-SHA hosted workflow observations
+are a separate delivery record, not inferred from source or browser checks.
+
 ## Repository-wide hardening — 2026-11-16 (SOURCE QUALIFIED; NATIVE BLOCKED)
 
 Owner explicitly authorized exhaustive audit/remediation and resumed interrupted

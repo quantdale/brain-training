@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
 import {
-  applyPreviewedImport, buildFailureFixtures, hasSubstantiveSnapshot, parseDataControls, parseDataViewport,
+  applyPreviewedImport, buildFailureFixtures, exportedBackupChecksumMatches, hasSubstantiveSnapshot, parseDataControls, parseDataViewport,
   portableRows, qualifyImportRoundTrip, safeTapPoint, SNAPSHOT_TABLES, snapshotRowsSql,
   validateRunConsent, visibleDataBoundsHealthy, wipedWorkoutsAreFresh,
 } from './data-management-journey.mjs';
@@ -201,22 +201,32 @@ test('QA destructive journey requires an explicitly selected emulator and dispos
 test('invalid data fixtures retain valid checksums and exercise schema/value rejection gates', () => {
   const raw = JSON.stringify({
     format: 'brain-training-backup', version: 1, schemaVersion: 13, checksumAlgorithm: 'sha256',
-    data: { gameSessions: [{ id: 's1', xp: 1 }] }, checksum: 'discard-me',
+    engineVersion: 3,
+    data: { gameSessions: [{ id: 's1', rawResult: { '2': 'two', '10': 'ten' }, xp: 1 }] }, checksum: 'discard-me',
   });
   const fixtures = buildFailureFixtures(raw);
   assert.deepEqual(fixtures.map(({ expectedKind }) => expectedKind),
     ['malformed', 'malformed', 'unsupported-version', 'data-validation']);
   for (const index of [2, 3]) {
     const fixture = JSON.parse(fixtures[index].content);
-    const { checksum, ...payload } = fixture;
-    const canonical = (value) => Array.isArray(value) ? value.map(canonical) :
-      value && typeof value === 'object'
-        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]))
-        : value;
-    assert.equal(checksum, crypto.createHash('sha256').update(JSON.stringify(canonical(payload))).digest('hex'));
+    // Independent expected wire order, including numeric-looking keys.
+    const payload = '{"checksumAlgorithm":"sha256","data":{"gameSessions":[{"id":"s1",' +
+      `"rawResult":{"10":"ten","2":"two"},"xp":${index === 2 ? 1 : -5}}]},"engineVersion":3,` +
+      `"format":"brain-training-backup","schemaVersion":13,"version":${index === 2 ? 2 : 1}}`;
+    assert.equal(fixture.checksum, crypto.createHash('sha256').update(payload).digest('hex'));
   }
   assert.equal(JSON.parse(fixtures[2].content).version, 2);
   assert.equal(JSON.parse(fixtures[3].content).data.gameSessions[0].xp, -5);
+});
+
+test('native export checksum verification hashes the actual payload and rejects a stale digest', () => {
+  const wire = '{"checksumAlgorithm":"sha256","data":{"10":"brain 🧠","2":"valid"},"format":"brain-training-backup"}';
+  const checksum = crypto.createHash('sha256').update(wire).digest('hex');
+  const parsed = { ...JSON.parse(wire), checksum };
+  assert.equal(exportedBackupChecksumMatches(parsed), true);
+  assert.equal(exportedBackupChecksumMatches({ ...parsed, data: { ...parsed.data, 2: 'changed' } }), false);
+  assert.equal(exportedBackupChecksumMatches({ ...parsed, checksum: '0'.repeat(64) }), false);
+  assert.equal(exportedBackupChecksumMatches({ ...parsed, checksumAlgorithm: 'other' }), false);
 });
 
 test('hierarchy captures descendant preview/message text rather than empty card attributes', () => {

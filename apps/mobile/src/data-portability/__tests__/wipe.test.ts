@@ -1,4 +1,7 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
+import { AppDatabase } from '@/db';
+import type { SQLiteAdapter } from '@/db';
+import { createMigratedDb } from '../../db/__tests__/helpers';
 import { countLocalData, wipeLocalData } from '../index';
 import { makeDb, seedFixture } from './helpers';
 
@@ -20,6 +23,32 @@ describe('local-data deletion workflow', () => {
     expect(counts.achievementDefinitions).toBe(1);
     expect(counts.achievementUnlocks).toBe(1);
     expect(counts.hasProfile).toBe(true);
+  });
+
+  it('reads exact counts in one snapshot query, apart from optional page metrics', async () => {
+    const adapter = await createMigratedDb();
+    try {
+      const db = new AppDatabase(adapter);
+      await seedFixture(db);
+      const transaction = adapter.transaction.bind(adapter);
+      const statements: string[] = [];
+      adapter.transaction = <T,>(fn: (txn: SQLiteAdapter) => Promise<T>) =>
+        transaction(async (txn) => {
+          const get = jest.spyOn(txn, 'get');
+          const all = jest.spyOn(txn, 'all');
+          try {
+            return await fn(txn);
+          } finally {
+            statements.push(...[...get.mock.calls, ...all.mock.calls].map(([q]) => q));
+            get.mockRestore();
+            all.mockRestore();
+          }
+        });
+      expect(await countLocalData(db)).toMatchObject({ gameSessions: 2, hasProfile: true });
+      expect(statements.filter((sql) => !/^PRAGMA\b/.test(sql))).toHaveLength(1);
+    } finally {
+      await adapter.close();
+    }
   });
 
   it('reports allocated database bytes using the actual SQLite PRAGMA column names (D09)', async () => {

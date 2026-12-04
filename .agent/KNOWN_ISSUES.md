@@ -1,3 +1,18 @@
+# Repository audit follow-up — 2026-12-04
+
+See the [audit register](../docs/audits/2026-12-04-repository-audit.md) for repaired
+findings. Device validation remains blocked: the disposable AVD logged a boot
+but did not answer ADB shell, exec-out, or console requests. Requalify native
+workout/gameplay, file picker/share, backup round trips, and physical
+performance on a responsive dedicated target. Browser Home and reload
+persistence do not satisfy a device gate. Browser backup file transport,
+cross-browser behavior and multi-tab coordination were not qualified.
+
+Legacy files hidden in the saved-backup folder are no longer automatically
+consumed; load them from the hidden-files section for a normal import preview.
+Backups written before engine 4 may already have lost the original session
+insertion order; the app cannot infer it retroactively.
+
 # Open audit findings (2026-11-08)
 
 Item repeats within a session: resolved for mental rotation, sequence memory,
@@ -33,19 +48,15 @@ CI builds with Xcode 26.6 and the iOS 26.5 SDK, so the iOS 27 launch crash
 (fixed by ADR-0006) could not appear there. A launch step now catches other
 startup crashes, but CI still does not exercise the iOS 27 SDK.
 
-# Dependency gate — accepted advisories (2026-11-09)
+# Dependency gate — accepted runtime advisories
 
-Waived 2026-11-09 under the owner's delegation. `zod`, `glob` and `minimatch` are
-build-tool only: none of their modules appear in the shipped iOS bundle.
-`decode-uri-component` `GHSA-qr28-fpjm-wq7f` ships through `query-string@7` and
-is accepted runtime debt until 2027-03-31. Exit: the next Expo SDK upgrade.
-
-# Campaign080 — unwaived High dependency advisory (2026-10-24)
-
-Historical checkpoint, superseded in count by the 2026-11-08 section above.
-`zod` GHSA-mrhx-c7xc-m3w5 remains open. Independent review supports
-build-tool-only classification for the inspected ExpoCLI/lint paths, not a
-claim of safety. No compatible patched Zod3/CLI57 resolution found.
+`decode-uri-component` GHSA-vcc3-ghjq-m6fr and GHSA-qr28-fpjm-wq7f still ship
+through Expo Router and `query-string@7`. Existing acceptances expire on
+2027-03-31. Exit: adopt a compatible patched decoder through the Router stack.
+Native raw-link limits are only defense in depth. Do not qualify public web
+hosting without the decoder correction and an edge URL budget. The previous
+build-tool waivers, including `zod`, were removed after the fresh Expo SDK 57
+audit no longer reported them; see [Dependency Audit](DEPENDENCY_AUDIT.md).
 
 # Explore-findings convergence — 2026-10-19 (resolved)
 

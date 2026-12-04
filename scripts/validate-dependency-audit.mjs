@@ -267,22 +267,31 @@ export function classifyAudit(audit, entries, options = {}) {
 }
 
 /** Run the real network audit. Never throws; failures are BLOCKED data. */
-export function runNpmAudit(packageDir) {
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npm, ['audit', '--json', '--omit=dev'], {
+export function runNpmAudit(packageDir, spawn = spawnSync) {
+  const windows = process.platform === 'win32';
+  // Windows needs cmd.exe for npm.cmd. The command text is fixed; the package
+  // path travels only through cwd, never through shell arguments.
+  const result = spawn(windows ? 'cmd.exe' : 'npm', windows
+    ? ['/d', '/s', '/c', 'npm.cmd audit --json --omit=dev']
+    : ['audit', '--json', '--omit=dev'], {
     cwd: packageDir,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     timeout: 180000,
-    shell: process.platform === 'win32',
   });
   if (result.error) {
     return { ok: false, reason: `could not run npm audit: ${result.error.message}` };
+  }
+  if (result.signal || (result.status !== 0 && result.status !== 1)) {
+    return { ok: false, reason: `npm audit did not complete (${result.signal || `exit ${result.status}`})` };
   }
   const parsed = parseAuditJson(result.stdout || '');
   if (!parsed.ok) {
     const stderr = (result.stderr || '').trim().split(/\r?\n/).slice(-3).join(' ');
     return { ok: false, reason: `${parsed.reason}${stderr ? ` (stderr: ${stderr})` : ''}` };
+  }
+  if (result.status === 1 && Object.keys(parsed.audit.vulnerabilities).length === 0) {
+    return { ok: false, reason: 'npm audit exited 1 without reporting any findings' };
   }
   return parsed;
 }
@@ -415,6 +424,17 @@ function selfTest() {
   expect(parseAllowlist(allowDoc([debtEntry({ expires: 'soon' })])).ok === false, 'unparseable expiry blocked');
   expect(parseAllowlist(allowDoc([devEntry])).ok === true, 'well-formed allowlist ok');
   expect(parseAllowlist(allowDoc([debtEntry()])).ok === true, 'well-formed accepted-debt allowlist ok');
+
+  // A success-looking report is insufficient if the process was interrupted.
+  const cleanAudit = JSON.stringify(auditOf({}));
+  const resultFrom = (status, stdout = cleanAudit, signal = null) =>
+    runNpmAudit(DEFAULT_PACKAGE_DIR, () => ({ status, stdout, signal }));
+  expect(resultFrom(0).ok, 'clean completed npm audit is accepted');
+  expect(resultFrom(1, JSON.stringify(auditOf({ debtpkg: { via: [adv(NEW, 'debtpkg', 'high')] } }))).ok,
+    'npm exit 1 is expected when a completed report has findings');
+  expect(!resultFrom(1).ok, 'npm failure with an empty report is blocked');
+  expect(!resultFrom(2).ok, 'unexpected npm process failure is blocked even with clean-looking JSON');
+  expect(!resultFrom(null, cleanAudit, 'SIGTERM').ok, 'interrupted npm process is blocked even with clean-looking JSON');
 
   // Expiry semantics: an unexpired waiver accepts; an expired waiver is a
   // violation (never an acceptance), so the gate fails closed after expiry.

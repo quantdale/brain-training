@@ -21,9 +21,11 @@ export const BACKUP_FORMAT_VERSION = 1;
  *       checksum, `engineVersion` + `manifest` metadata on export.
  *   3 — campaign 012/013: workout instances carry optional parsed `metadata`
  *       (Workout V3 provenance/reasons). Additive + backward compatible.
+ *   4 — preserve session insertion order for workout settlement and normalize
+ *       legacy workout revision clocks. The envelope format is unchanged.
  * Readers never reject on this value; it is provenance only.
  */
-export const BACKUP_ENGINE_VERSION = 3;
+export const BACKUP_ENGINE_VERSION = 4;
 
 /** Envelope `format` discriminator — rejects anything that is not our backup. */
 export const BACKUP_FORMAT = 'brain-training-backup';

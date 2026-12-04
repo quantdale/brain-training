@@ -150,6 +150,15 @@ describe("reconcileWorkout", () => {
     expect(changed).toBe(false);
   });
 
+  it('keeps terminal history when all catalog IDs retired and its stored index is malformed', () => {
+    const completed = makeInstance({
+      status: 'completed', currentIndex: -2, gameIds: ['retired-a', 'retired-b'],
+    });
+    const repaired = reconcileWorkout(completed, ['live']);
+    expect(repaired).toEqual({ instance: { ...completed, currentIndex: 0 }, changed: true });
+    expect(reconcileWorkout(repaired.instance, ['live'])).toEqual({ instance: repaired.instance, changed: false });
+  });
+
   it("substitution is deterministic: re-running converges without churning", () => {
     const inst = makeInstance({
       gameIds: ["a", "b", "c", "d"],

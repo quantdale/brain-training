@@ -5,6 +5,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 jest.unmock('@/db/adapters/expo');
 jest.mock('expo-sqlite', () => ({
   openDatabaseSync: jest.fn(),
+  openDatabaseAsync: jest.fn(async () => ({})),
 }));
 
 // Keep these production imports after the mock/unmock declarations so the test
@@ -166,17 +167,25 @@ describe('Expo SQLite adapter serialization', () => {
     await expect(adapter.get('SELECT recovered')).resolves.toEqual({ id: 2 });
   });
 
-  it('opens the app database with a fresh native connection', () => {
+  it('opens the app database with a fresh native connection', async () => {
     const sqliteMock = jest.requireMock('expo-sqlite') as {
       openDatabaseSync: jest.Mock;
     };
     const db = createFakeDatabase();
     sqliteMock.openDatabaseSync.mockReturnValueOnce(db);
 
-    expect(openExpoDatabase('brain-training.db')).toBe(db);
+    await expect(openExpoDatabase('brain-training.db')).resolves.toBe(db);
     expect(sqliteMock.openDatabaseSync).toHaveBeenCalledWith('brain-training.db', {
       useNewConnection: true,
     });
+  });
+
+  it('opens the same persistent filename asynchronously on Expo web', async () => {
+    const sqliteMock = jest.requireMock('expo-sqlite') as { openDatabaseAsync: jest.Mock };
+    const db = createFakeDatabase();
+    sqliteMock.openDatabaseAsync.mockReturnValueOnce(Promise.resolve(db));
+    await expect(openExpoDatabase('brain-training.db', 'expo-web')).resolves.toBe(db);
+    expect(sqliteMock.openDatabaseAsync).toHaveBeenCalledWith('brain-training.db', { useNewConnection: true });
   });
 
   // ——— Change 068: the device half of the re-entrancy contract ———

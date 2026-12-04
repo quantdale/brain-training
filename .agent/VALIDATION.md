@@ -1,3 +1,37 @@
+# Repository audit follow-up — 2026-12-04
+
+Baseline `acd0ac23`: four hosted push workflows passed (App 43887041008,
+Integrity 43887040892, Android 43887041125, iOS 43887040922). They qualify the
+baseline only, not these changes.
+
+- Final app-source Node 22.23.2 coverage at the unchanged 15 s timeout:
+  **758 suites, 8,499 tests, 5 snapshots passed**, all configured floors and
+  the Jest signal classifier pass, five classified opt-in skips. External
+  receipts: `ending-node22-coverage.log`, `ending-jest.json`, and exit files.
+  Final TypeScript and whole-package zero-warning ESLint passed.
+- All local hermetic gates, validator self-tests and allowlist freshness checks
+  passed. Strict affected-area coverage matched every changed production source
+  path; OpenSpec 1.9.0 passed **207/207**; whitespace and secret checks passed.
+- Node 22 script tests **330/330** at concurrency 2. An earlier unrestricted
+  host run timed out in an AVD launcher test; its isolated five tests also
+  pass. Dependency runner self-test **52/52**; fresh reviewed audit **PASS**
+  with two existing accepted decoder advisories (raw npm exit 1).
+- All five opted-in performance probes: **22/22**. `countLocalData` 1,200
+  paired host runs: exact result parity, 15 → 3 SQLite reads with page metrics,
+  medians 0.108 → 0.047 ms and p95 0.179 → 0.102 ms. Not native latency.
+- Web export: 23 routes. Chromium loaded Home, persisted a workout skip and a
+  favorite across full reload, and displayed the 42-title Games inventory and
+  Color Match detail. Wasm/OPFS ran against a disposable isolated origin; this
+  is scoped browser evidence, not a native run or a public web release check.
+- Android disposable AVD boot log and `adb devices` did not imply a ready
+  guest: shell, logcat, exec-out, and console timed out; ARTEMIS doctor blocked
+  on `android_adb`. **Native runtime NOT VALIDATED**; no APK installed and no
+  owner data touched. The audit does not close Campaign 080.
+
+Reproduction and evidence index: [audit register](../docs/audits/2026-12-04-repository-audit.md).
+Exact ending-SHA hosted results are observed after publication, separately
+from this local validation record.
+
 # Repository-wide hardening — 2026-11-16 (SOURCE QUALIFIED; NATIVE BLOCKED)
 
 Post-publication Node22 follow-up:

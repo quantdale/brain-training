@@ -8,25 +8,51 @@
  *
  * Keep the original live file while writing and verifying its `.prev` copy.
  * Only then remove the live name and move the verified temp into place. Recovery
- * likewise copies `.prev` without consuming it until the live bytes read back
- * exactly and pass the real backup reader's checksum/format/data validation.
- * Inconclusive recovery retains hidden artifacts for the transport to report.
+ * likewise verifies the restored bytes before consuming the previous copy.
+ * Only the private rotation directory proves ownership. Legacy dotfiles in
+ * the user backup directory are ambiguous and must never be swept.
  *
  * This is logical recovery, NOT physical durability: Expo exposes no fsync.
  */
 import { parseAndValidateBackup } from './deserialize';
 
-/** The rotation sibling of a backup name: a dotfile, so listing hides it. */
+/** A sibling of the user backup directory, not a reserved user filename. */
+export const ROTATION_DIRECTORY_NAME = 'backups-rotation-v1';
+const ROTATION_PREFIX = `${ROTATION_DIRECTORY_NAME}/`;
+
+export function isStructurallyValidBackupName(name: string): boolean {
+  return typeof name === 'string' && name.length > 0 && name !== '.' && name !== '..' &&
+    !name.includes('/') && !name.includes('\\') && !name.includes('\u0000');
+}
+
+/** Legacy user filenames can be hidden, but that says nothing about ownership. */
+export function isInternalBackupArtifact(name: string): boolean {
+  return name.startsWith('.') || name.endsWith('.tmp');
+}
+
 export function previousBackupName(name: string): string {
-  return `.${name}.prev`;
+  return `${ROTATION_PREFIX}${name}.prev`;
 }
 
-/** True when `fileName` is a rotation leftover this module owns. */
+export function pendingBackupName(name: string): string {
+  return `${ROTATION_PREFIX}${name}.pending`;
+}
+
+function rotationArtifactOwner(fileName: string, suffix: '.prev' | '.pending'): string | null {
+  if (!fileName.startsWith(ROTATION_PREFIX) || !fileName.endsWith(suffix)) return null;
+  const owner = fileName.slice(ROTATION_PREFIX.length, -suffix.length);
+  return isStructurallyValidBackupName(owner) && !isInternalBackupArtifact(owner) ? owner : null;
+}
+
 export function isPreviousBackupName(fileName: string): boolean {
-  return fileName.startsWith('.') && fileName.endsWith('.prev');
+  return rotationArtifactOwner(fileName, '.prev') !== null;
 }
 
-/** Minimal storage port, shared by the native adapter and fault-injection tests. */
+export function isRotationArtifact(fileName: string): boolean {
+  return isPreviousBackupName(fileName) || rotationArtifactOwner(fileName, '.pending') !== null;
+}
+
+/** Live basenames and explicitly owned rotation paths; see `rotationFsFor`. */
 export interface RotationFileSystem {
   exists(name: string): boolean;
   write(name: string, contents: string): void;
@@ -47,13 +73,12 @@ export type ReplacementStep =
 /** Caught-fault hooks. Process-death tests must instead plant restart states. */
 export interface ReplacementHooks {
   beforeStep?(step: ReplacementStep): void;
-  temporaryNameFor?(name: string): string;
 }
 
 /**
  * Replace a backup, verifying every copy before discarding its alternative.
- * Failed cleanup never masks the original storage error. Calls are sequential
- * in the UI; this port does not provide inter-process or concurrent-writer locks.
+ * Failed cleanup never masks the original storage error. The file transport
+ * serializes its calls; this port does not provide inter-process locks.
  */
 export async function replaceWithRotation(
   fs: RotationFileSystem,
@@ -62,7 +87,7 @@ export async function replaceWithRotation(
   hooks: ReplacementHooks = {},
 ): Promise<void> {
   const previous = previousBackupName(name);
-  const temporary = hooks.temporaryNameFor?.(name) ?? `.${name}.pending`;
+  const temporary = pendingBackupName(name);
 
   // Never rotate a truncated live file over an unresolved complete `.prev`.
   // The transport normally sweeps first, but the sequence defends itself too.
@@ -161,8 +186,11 @@ async function verifyBackupContent(
 /** Positive validation, never a presence/nonempty heuristic. Unknown means retain. */
 async function liveIsUsable(fs: RotationFileSystem, name: string): Promise<boolean> {
   if (!fs.exists(name)) return false;
+  // Propagate read errors. An unreadable file isn't proof that it is corrupt;
+  // the caller must retain both copies rather than writing over either one.
+  const text = await fs.read(name);
   try {
-    parseAndValidateBackup(await fs.read(name));
+    parseAndValidateBackup(text);
     return true;
   } catch {
     return false;
@@ -198,12 +226,8 @@ async function restorePrevious(
 export async function sweepRotationLeftovers(fs: RotationFileSystem): Promise<string[]> {
   const unreclaimed: string[] = [];
   for (const fileName of [...fs.listNames()]) {
-    if (!isPreviousBackupName(fileName)) continue;
-    const owner = fileName.slice(1, -'.prev'.length);
-    if (owner.length === 0) {
-      unreclaimed.push(fileName);
-      continue;
-    }
+    const owner = rotationArtifactOwner(fileName, '.prev');
+    if (owner === null) continue;
     try {
       if (await liveIsUsable(fs, owner)) {
         fs.delete(fileName);
@@ -217,7 +241,7 @@ export async function sweepRotationLeftovers(fs: RotationFileSystem): Promise<st
   }
   // A restored sibling can now justify removal of its owner's abandoned temp.
   for (const fileName of [...fs.listNames()]) {
-    const owner = temporaryArtifactOwner(fileName);
+    const owner = rotationArtifactOwner(fileName, '.pending');
     if (owner === null) continue;
     try {
       if (await liveIsUsable(fs, owner)) {
@@ -230,21 +254,4 @@ export async function sweepRotationLeftovers(fs: RotationFileSystem): Promise<st
     }
   }
   return unreclaimed;
-}
-
-/** Recognize writer-owned temp names, never foreign dotfiles. */
-function temporaryArtifactOwner(fileName: string): string | null {
-  if (!fileName.startsWith('.')) return null;
-  if (fileName.endsWith('.pending')) {
-    const owner = fileName.slice(1, -'.pending'.length);
-    return owner.length > 0 ? owner : null;
-  }
-  if (fileName.endsWith('.tmp')) {
-    const stem = fileName.slice(1, -'.tmp'.length);
-    const dot = stem.lastIndexOf('.');
-    if (dot <= 0) return null;
-    const nonce = stem.slice(dot + 1);
-    return nonce.length > 0 ? stem.slice(0, dot) : null;
-  }
-  return null;
 }

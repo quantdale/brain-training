@@ -61,6 +61,7 @@ import {
 import { getDb } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { refreshProgression } from "@/progression";
+import { invalidateProgressionFocusSync } from "@/progression/focus-sync";
 import { emitWorkoutChanged } from "@/workout/events";
 // Imported directly rather than via the barrel: this module pulls in native
 // filesystem modules that Node-side engine tests must not load transitively.
@@ -261,13 +262,8 @@ export default function DataManagementScreen() {
     label: 'data-management/backups',
   });
 
-  // 070: files the transport hides but cannot safely delete. Either an
-  // interrupted backup replacement that left only its rotation copy, or a
-  // backup an EARLIER build saved under a name the current listing rule hides —
-  // in both cases a file the app once reported as saved and can now neither
-  // show nor restore. Reported with an explicit delete control rather than
-  // cleaned up silently, because the only remaining copy of a backup is not the
-  // app's to destroy.
+  // Hidden legacy backups and unresolved rotation files may hold the only
+  // copy of earlier history. Offer normal import preview without consuming them.
   const loadStrandedArtifacts = useCallback(async (): Promise<string[]> => {
     // Same reasoning as `loadSavedBackups`: a failure here is reported, not
     // converted into "there are no stranded files", which would tell a user
@@ -361,7 +357,7 @@ export default function DataManagementScreen() {
   }, [busy]);
 
   const onLoadBackup = useCallback(
-    async (name: string) => {
+    async (name: string, hidden = false) => {
       if (busy) {
         return;
       }
@@ -369,7 +365,10 @@ export default function DataManagementScreen() {
       setBusy(true);
       setMessage(null);
       try {
-        const text = await backupTransport.readBackup(name);
+        const text = hidden
+          ? await backupTransport.readStrandedArtifact?.(name)
+          : await backupTransport.readBackup(name);
+        if (text === undefined) throw new Error("Reading hidden backups is unavailable.");
         updateImportText(text);
         setMessage(
           `Loaded "${name}" into the import box. Preview before applying.`,
@@ -543,6 +542,7 @@ export default function DataManagementScreen() {
                 }
               : undefined;
             const result = await applyImport(getDb(), parsed, mode, acknowledgedLossy);
+            invalidateProgressionFocusSync();
             // 065: the import rewrote (replace) or added to (merge) persisted
             // workout rows behind mounted consumers' backs. Emit the existing
             // workout-changed signal so Home refetches instead of rendering a
@@ -596,6 +596,7 @@ export default function DataManagementScreen() {
     try {
       await changePreferences(async () => {
       await wipeLocalData(getDb());
+      invalidateProgressionFocusSync();
       // 065: every workout row is gone; mounted workout consumers must drop
       // the deleted instance and render the durable (empty) state.
       emitWorkoutChanged();
@@ -981,13 +982,7 @@ export default function DataManagementScreen() {
               accessibilityLiveRegion="polite"
             >
               <ThemedText type="caption" themeColor="warning">
-                {strandedArtifacts.length === 1
-                  ? "1 hidden backup file was found that this list cannot show. "
-                  : `${strandedArtifacts.length} hidden backup files were found that this list cannot show. `}
-                It may be the only remaining copy of a backup whose replacement
-                was interrupted. This list can only delete it — if you want to
-                keep what it holds, export a fresh backup now (from the current
-                data) and then delete this file.
+                Hidden backup files may contain earlier history. Preview before deleting the only copy.
               </ThemedText>
               {strandedArtifacts.map((name) => (
                 <View
@@ -1004,18 +999,30 @@ export default function DataManagementScreen() {
                       showChevron={false}
                     />
                   </View>
-                  {/* Destructive and irreversible — the shared two-tap
-                      confirm, same as deleting a visible backup. */}
-                  <ConfirmButton
-                    testID={`data-stranded-delete-${name}`}
-                    label="Delete"
-                    confirmLabel="Tap to confirm"
-                    accessibilityLabel={`Delete hidden backup file ${name}`}
-                    variant="danger"
-                    size="small"
-                    disabled={busy}
-                    onConfirm={() => void onDeleteStranded(name)}
-                  />
+                  <View style={styles.row}>
+                    {backupTransport.readStrandedArtifact ? (
+                      <Button
+                        label="Load"
+                        variant="secondary"
+                        size="sm"
+                        fullWidth={false}
+                        testID={`data-stranded-load-${name}`}
+                        accessibilityLabel={`Load hidden backup file ${name} into the import box`}
+                        disabled={busy}
+                        onPress={() => void onLoadBackup(name, true)}
+                      />
+                    ) : null}
+                    <ConfirmButton
+                      testID={`data-stranded-delete-${name}`}
+                      label="Delete"
+                      confirmLabel="Tap to confirm"
+                      accessibilityLabel={`Delete hidden backup file ${name}`}
+                      variant="danger"
+                      size="small"
+                      disabled={busy}
+                      onConfirm={() => void onDeleteStranded(name)}
+                    />
+                  </View>
                 </View>
               ))}
             </View>

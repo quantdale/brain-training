@@ -179,9 +179,9 @@ describe('SpeedColorMatchScreen', () => {
     expect(raw.trialsCorrect).toBe(15);
     expect(raw.difficulty).toBe('easy');
     expect(raw.forced).toBe(false);
-    expect(raw.gameVersion).toBe('1.1.1');
+    expect(raw.gameVersion).toBe('1.1.2');
     expect(raw.scoringVersion).toBe('1.2.0');
-    expect(raw.generatorVersion).toBe('1.0.0');
+    expect(raw.generatorVersion).toBe('1.1.0');
   });
 
   it('fails the trial on a wrong tap and continues', async () => {

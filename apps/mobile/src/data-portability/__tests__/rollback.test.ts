@@ -33,9 +33,8 @@ import { buildEnvelope , emptyData , makeDb, seedFixture, T0 } from './helpers';
  * budget expresses "fail after N writes inside the import transaction" —
  * a genuine mid-import failure, not a pre-flight one.
  *
- * `countExec` extends counting to `exec` statements: `wipeLocalData` clears
- * tables via `txn.exec("DELETE ...")`, so its midway failures must be aimed
- * at the clear itself.
+ * `countExec` extends counting to `exec` statements, including trigger DDL
+ * and the deletes used by `wipeLocalData`.
  */
 class FaultInjectingAdapter implements SQLiteAdapter {
   private mutations = 0;
@@ -46,9 +45,7 @@ class FaultInjectingAdapter implements SQLiteAdapter {
     private readonly countExec = false,
   ) {}
   private gate(): void {
-    // ONE-SHOT fault: once fired, later calls (notably the trigger
-    // recreation inside `finally`) pass through — otherwise the injected
-    // error would destroy the very recovery mechanism under test.
+    // One-shot: observe the fault at the selected write boundary only.
     if (this.fired) {
       return;
     }
@@ -185,11 +182,9 @@ describe('midway-failure restore leaves the database byte-identical', () => {
     expect(dumpText(await dumpDb(target))).toBe(before);
   });
 
-  it('a wipe that fails midway — even mid-trigger-DDL — keeps data AND guards intact', async () => {
-    // Budget 6 lands INSIDE dropTriggers (11 trigger DDL statements run before
-    // any DELETE). Pre-fix, that skipped recreation entirely and permanently
-    // stripped append-only guards; the byte-identical dump below proves both
-    // data and trigger definitions survive ANY midway failure point.
+  it('a wipe failing after some deletes keeps data AND guards intact', async () => {
+    // The three guard drops and first three deletes succeed before the fault.
+    // Both the schema and data must roll back together.
     const real = await createMigratedDb();
     const db = new AppDatabase(real);
     await db.profile.ensureExists();

@@ -134,6 +134,34 @@ describe('connection invariants on the file-backed backend (the device shape)', 
   });
 });
 
+describe('Expo web connection policy', () => {
+  it('uses a durable rollback journal on file-backed storage without relaxing the native policy', async () => {
+    const { file, cleanup } = tempDbPath();
+    const adapter = createNodeSqliteAdapter(file);
+    try {
+      await initializeConnection(adapter, 'expo-web');
+      expect(await probeText(adapter, SQL.journalModeProbe)).toBe('delete');
+      expect(await probeNumber(adapter, SQL.synchronousProbe)).toBe(2);
+      expect(await probeNumber(adapter, SQL.foreignKeysProbe)).toBe(1);
+      expect(await probeNumber(adapter, SQL.busyTimeoutProbe)).toBeGreaterThan(0);
+      await initializeConnection(adapter);
+      expect(await probeText(adapter, SQL.journalModeProbe)).toBe('wal');
+    } finally {
+      await adapter.close();
+      cleanup();
+    }
+  });
+
+  it('refuses an in-memory fallback even if it can execute SQL successfully', async () => {
+    const adapter = createNodeSqliteAdapter(':memory:');
+    try {
+      await expect(initializeConnection(adapter, 'expo-web')).rejects.toThrow(/journal_mode/);
+    } finally {
+      await adapter.close();
+    }
+  });
+});
+
 describe('initializeConnection fails closed on a connection that drops an invariant', () => {
   /**
    * Wrap a healthy adapter so one `exec` swallows a specific statement. This

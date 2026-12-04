@@ -6,6 +6,7 @@
  * All persistence code lives under src/db; games and the Game SDK interact
  * only through this facade's typed repositories.
  */
+import { Platform } from 'react-native';
 import type { SQLiteAdapter } from './adapter';
 import { AchievementRepository } from './achievements';
 import { createExpoSqliteAdapter, openExpoDatabase } from './adapters/expo';
@@ -169,13 +170,9 @@ export class AppDatabase {
   }
 
   /**
-   * Run a single statement directly on the underlying connection, OUTSIDE any
-   * transaction. Used by the data-portability reset/restore path to toggle
-   * connection-level schema operations that are intentionally unsafe or
-   * ineffective when attempted *inside* a transaction. The data-portability
-   * replace path uses this seam to drop append-only DELETE triggers before its
-   * wipe transaction and recreates the exact captured definitions afterward.
-   * Added as an isolated, intentional core-DB API convenience.
+   * Run a statement directly on the underlying connection, outside any
+   * transaction (for example, connection-level diagnostics). Use the supplied
+   * transaction adapter for statements inside a transaction, including DDL.
    *
    * 068 — this is a CONNECTION-level entry point, so reaching it from inside
    * an open transaction body is precisely the defect class that used to hang
@@ -183,8 +180,7 @@ export class AppDatabase {
    * transaction is holding) and silently join the transaction in tests. It now
    * inherits the adapters' explicit re-entrancy rejection on both backends, so
    * the mistake is a typed programming error rather than a freeze or a silent
-   * rollback. The three data-portability callers all run outside a transaction
-   * by construction, so no legitimate call changes.
+   * rollback.
    */
   rawExec(sql: string): Promise<void> {
     return this.adapter.exec(sql);
@@ -228,12 +224,11 @@ export async function initDatabase(options: AppDatabaseOptions = {}): Promise<Ap
 
 /** Perform one startup pass; concurrent callers are coalesced by initDatabase. */
 async function initializeDatabase(options: AppDatabaseOptions): Promise<AppDatabase> {
-  const createAdapter =
-    options.createAdapter ??
-    (() => createExpoSqliteAdapter(openExpoDatabase(APP_DATABASE_NAME)));
-  const adapter = createAdapter();
+  const runtime = !options.createAdapter && Platform.OS === 'web' ? 'expo-web' : 'native';
+  const adapter = options.createAdapter?.() ??
+    createExpoSqliteAdapter(await openExpoDatabase(APP_DATABASE_NAME, runtime));
   try {
-    await initializeConnection(adapter);
+    await initializeConnection(adapter, runtime);
     await runMigrations(adapter);
     // Self-heal any schema guard lost to a crash during a previous
     // replace-import/wipe (drop-then-recreate window). No-op on healthy DBs.

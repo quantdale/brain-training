@@ -90,6 +90,7 @@ import {
   readNewestProgressionInput,
 } from "@/progression/focus-sync";
 import { useTheme } from '@/hooks/use-theme';
+import { localDateForTimestamp } from '@/platform/local-calendar';
 import { GAME_CATEGORIES as DOMAINS } from '@/sdk';
 import { levelForXp, levelProgress, xpIntoLevel, xpForNextLevel } from '@/rating';
 import { getGameDefinition } from '@/registry/registry';
@@ -156,7 +157,9 @@ export function shouldScheduleFocusReload(
   if (lastFingerprint !== null && lastFingerprint !== fingerprint) {
     return true;
   }
-  return nowMs - lastLoadMs > FOCUS_RELOAD_MIN_MS;
+  const elapsed = nowMs - lastLoadMs;
+  return lastLoadMs === 0 || elapsed < 0 || elapsed > FOCUS_RELOAD_MIN_MS ||
+    localDateForTimestamp(lastLoadMs) !== localDateForTimestamp(nowMs);
 }
 
 async function load(db: AppDatabase): Promise<ProgressData> {

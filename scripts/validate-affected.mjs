@@ -211,7 +211,7 @@ const RULES = [
   {
     name: 'currency / progression',
     impact: 'currency/progression',
-    match: ['apps/mobile/src/currency/**', 'apps/mobile/src/progression/**', 'apps/mobile/src/ledger/**'],
+    match: ['apps/mobile/src/currency/**', 'apps/mobile/src/progression/**', 'apps/mobile/src/ledger/**', 'apps/mobile/src/rewards/**'],
     checks: [
       'cd apps/mobile && npm run test:ci  # transaction-ledger/progression tests',
       'Persistence reload smoke',
@@ -481,7 +481,7 @@ function buildPlan(changedPaths) {
   };
 }
 
-function printHuman(plan, opts) {
+function printHuman(plan) {
   console.log('Affected-area validation plan');
   console.log('============================');
   console.log(`Changed paths (${plan.changedPaths.length}):`);
@@ -580,7 +580,7 @@ plan.syncWarning = syncWarning();
 if (opts.json) {
   console.log(JSON.stringify({ version: 1, ...plan, strict: opts.strict, ok: !(opts.strict && plan.unmatched.length > 0) }, null, 2));
 } else {
-  printHuman(plan, opts);
+  printHuman(plan);
 }
 
 process.exit(strictFailure(plan, opts.strict) ? 1 : 0);

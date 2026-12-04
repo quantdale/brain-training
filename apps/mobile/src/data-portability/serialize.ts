@@ -52,7 +52,9 @@ export interface ExportOptions {
 
 const RAW_SELECT = {
   profile: `SELECT id, display_name, settings_json, created_at, updated_at FROM profile WHERE id = ?`,
-  sessions: `SELECT * FROM game_sessions ORDER BY completed_at ASC, id ASC`,
+  // Restore inserts in array order. Workout ownership uses first persisted,
+  // not earliest wall time, so preserve relative row order across devices.
+  sessions: `SELECT * FROM game_sessions ORDER BY rowid ASC`,
   domainRatings: `SELECT domain, rating, sessions, updated_at FROM domain_ratings ORDER BY domain ASC`,
   ratingHistory: `SELECT session_id, domain, delta, rating_after, created_at FROM rating_history ORDER BY id ASC`,
   ledger: `SELECT amount, reason, session_id, created_at, operation_id FROM currency_ledger ORDER BY id ASC`,
@@ -274,7 +276,7 @@ export async function readSnapshot(db: AppDatabase): Promise<BackupData> {
         rerollAttempt: r.reroll_attempt,
         seedVersion: r.seed_version,
         createdAt: r.created_at,
-        updatedAt: r.updated_at,
+        updatedAt: Math.max(r.created_at, r.updated_at),
         metadata,
       };
     });

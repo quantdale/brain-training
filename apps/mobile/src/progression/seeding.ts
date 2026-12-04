@@ -26,6 +26,9 @@ import { syncAchievements, syncQuestProgress } from './sync';
  */
 export const PROGRESSION_SEED_VERSION_KEY = 'progressionSeedVersion';
 
+const CANONICAL_QUEST_IDS = QUEST_DEFINITIONS_V1.map(({ id }) => id);
+const CANONICAL_ACHIEVEMENT_IDS = ACHIEVEMENT_DEFINITIONS_V1.map(({ id }) => id);
+
 /**
  * Deterministic fingerprint of the versioned definition catalogs. Bumping any
  * definition's `version` (or adding/removing one) changes the fingerprint and
@@ -79,20 +82,16 @@ async function ensureProgressionDefinitions(db: AppDatabase): Promise<void> {
     // Fail-closed: an unreadable profile must not skip the seed pass.
     stored = undefined;
   }
-  // Safety net (Change 065): a matching fingerprint only proves the PRODUCER
-  // seeded this version — never that the catalogs exist in THIS database. A
-  // replace import can persist a profile fingerprint alongside empty
-  // definition tables (the backup carried no catalogs); trusting the
-  // fingerprint would skip seeding and the next sync would insert
-  // quest_progress/achievement_unlocks rows whose parent definitions are
-  // missing (FK failure -> BootstrapRecovery loop). Two O(1) count probes keep
-  // the steady-state fast path when the rows are actually present.
+  // A matching fingerprint does not prove this database has every parent
+  // required by the current evaluator. Even a nonempty imported catalog can
+  // lack active IDs, causing a foreign-key failure during bootstrap. Check the
+  // small, canonical ID sets; unrelated historical definitions are preserved.
   let catalogsPresent = false;
   if (stored === target) {
     try {
       catalogsPresent =
-        (await db.quests.countDefinitions()) > 0 &&
-        (await db.achievements.countDefinitions()) > 0;
+        (await db.quests.hasAllDefinitionIds(CANONICAL_QUEST_IDS)) &&
+        (await db.achievements.hasAllDefinitionIds(CANONICAL_ACHIEVEMENT_IDS));
     } catch {
       // Fail-closed: an unreadable catalog must not skip the seed pass.
       catalogsPresent = false;

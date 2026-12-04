@@ -15,6 +15,7 @@
  */
 import type { AppDatabase } from '@/db';
 import { isReentrantTransactionError } from '@/db/transaction-scope';
+import { invalidateProgressionFocusSync } from '@/progression/focus-sync';
 import {
   ACHIEVEMENT_DEFINITIONS_V1,
   claimAchievementReward,
@@ -186,6 +187,14 @@ export async function claimReward(
   item: RewardInboxItem,
   now: Date = new Date(),
 ): Promise<ClaimOutcome> {
+  const outcome = await claimInboxItem(db, item, now);
+  // Award XP can complete another quest without changing the newest session.
+  // Invalidate after each committed claim, including a partially failed batch.
+  if (outcome.status === 'claimed' && outcome.xp > 0) invalidateProgressionFocusSync();
+  return outcome;
+}
+
+async function claimInboxItem(db: AppDatabase, item: RewardInboxItem, now: Date): Promise<ClaimOutcome> {
   switch (item.kind) {
     case 'achievement': {
       const def = ACHIEVEMENT_DEFINITIONS_V1.find((d) => d.id === item.id);
