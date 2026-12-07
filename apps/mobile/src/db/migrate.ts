@@ -1,6 +1,8 @@
 import type { SQLiteAdapter } from './adapter';
 import {
   CANONICAL_TRIGGER_DDL,
+  FIRST_BACKFILLING_MIGRATION_VERSION,
+  LEGACY_INTEGER_COLUMNS,
   MIGRATIONS,
   REQUIRED_JOURNAL_MODE,
   SCHEMA_VERSION,
@@ -21,6 +23,139 @@ import {
 export async function getSchemaVersion(adapter: SQLiteAdapter): Promise<number> {
   const row = await adapter.get<{ user_version: number }>('PRAGMA user_version');
   return row?.user_version ?? 0;
+}
+
+/** Rows this repair normalized, for sanitized diagnostics (never row contents). */
+export interface LegacyIntegerStorageReport {
+  /** True when the database's recorded version made the repair reachable. */
+  applicable: boolean;
+  /** Count of rows whose INTEGER-declared columns held a REAL storage class. */
+  normalizedRows: number;
+}
+
+/**
+ * Lexical shape every interpolated column identifier must match before it is
+ * placed into a statement. The repair also re-checks membership in
+ * `LEGACY_INTEGER_COLUMNS`, so this is a second, independent barrier.
+ */
+const SAFE_IDENTIFIER = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * The three statements the repair issues, built ONCE at module load from the
+ * frozen `LEGACY_INTEGER_COLUMNS` constant.
+ *
+ * SQL identifiers cannot be bound as parameters, so the only sound way to
+ * avoid runtime string building is to keep the column list fixed and compile
+ * the statements ahead of time. Module load throws if any identifier is not a
+ * plain lowercase identifier, so a bad edit fails at import rather than at
+ * first use against a user database.
+ */
+const LEGACY_STORAGE_SQL = (() => {
+  for (const column of LEGACY_INTEGER_COLUMNS) {
+    if (!SAFE_IDENTIFIER.test(column)) {
+      throw new Error(`Unsafe column identifier in LEGACY_INTEGER_COLUMNS: ${column}`);
+    }
+  }
+  const realAny = LEGACY_INTEGER_COLUMNS.map((c) => `typeof(${c}) = 'real'`).join(' OR ');
+  const notNumeric = LEGACY_INTEGER_COLUMNS.map(
+    (c) => `typeof(${c}) NOT IN ('integer', 'real')`,
+  ).join(' OR ');
+  const normalize = LEGACY_INTEGER_COLUMNS.map(
+    (c) => `${c} = CAST(FLOOR(${c} + 0.5) AS INTEGER)`,
+  ).join(', ');
+  return Object.freeze({
+    corruptCount: `SELECT COUNT(*) AS n FROM game_sessions WHERE ${notNumeric}`,
+    normalize: `UPDATE game_sessions SET ${normalize} WHERE ${realAny}`,
+  });
+})();
+
+/**
+ * Normalize the one documented legacy storage shape that strands the v14
+ * backfill (WP-02 / PR-03).
+ *
+ * ## Why this must run before v14
+ *
+ * v11 added `trg_game_sessions_integer_storage_update`, a `BEFORE UPDATE`
+ * trigger that aborts unless every INTEGER-declared column of the NEW row has
+ * integer storage. It validates writes, not the rows already on disk, so the
+ * REAL rows written before `e8afabfe` survived it untouched.
+ *
+ * v14 then runs an unconditional
+ * `UPDATE game_sessions SET completed_local_date = ... WHERE
+ * completed_local_date IS NULL`. SQLite evaluates the BEFORE UPDATE trigger
+ * with the untouched NEW row, `typeof(NEW.duration_ms)` is still `'real'`, the
+ * trigger raises ABORT, the migration transaction rolls back and the database
+ * stays at v13 — readable, but permanently unable to upgrade. A repair
+ * appended at v16 could never reach that installation.
+ *
+ * ## Why no trigger is dropped
+ *
+ * The repair normalizes in the same statement that satisfies the guard: the
+ * `SET` clause rewrites each INTEGER-declared column to an integer storage
+ * class, so the trigger sees a compliant NEW row. Dropping the trigger would
+ * open a window in which an unrelated write could persist a non-integer value
+ * and would leave `ensureSchemaGuards` to recreate it on the next boot.
+ *
+ * ## What is preserved
+ *
+ * Only the storage class changes. `FLOOR(x + 0.5)` reproduces the write
+ * boundary's `Math.round` for the non-negative values these columns hold
+ * (durations, monotonic instants, versions, seeds, XP), so the logical value is
+ * the one the fixed writer would have stored. Instants, keys, totals and row
+ * identity are untouched, and `completed_at >= started_at` /
+ * `duration_ms >= 0` are re-evaluated against the rounded pair by SQLite.
+ *
+ * Rows whose storage class is already `integer` are not matched by the WHERE
+ * clause, so a clean database and a replayed migration are both no-ops.
+ */
+export async function normalizeLegacyIntegerStorage(
+  adapter: SQLiteAdapter,
+): Promise<LegacyIntegerStorageReport> {
+  const version = await getSchemaVersion(adapter);
+
+  // Fresh and already-upgraded databases cannot hold the legacy shape: the
+  // triggers exist from v11 onward and every v14+ row was written under them.
+  if (version < 1 || version >= FIRST_BACKFILLING_MIGRATION_VERSION) {
+    return { applicable: false, normalizedRows: 0 };
+  }
+
+  // A database at v1..v10 predates the storage triggers, so a legacy REAL row
+  // is expected there too — but only if the table exists yet.
+  const table = await adapter.get<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'game_sessions'",
+  );
+  if (!table) return { applicable: false, normalizedRows: 0 };
+
+  // Prove the frozen column list matches this database's actual shape before
+  // issuing the repair. `PRAGMA table_info` is the authority; a mismatch means
+  // the schema is not the one this repair was written for.
+  const columns = await adapter.all<{ name: string }>('PRAGMA table_info(game_sessions)');
+  const present = new Set(columns.map((column) => column.name));
+  const missing = LEGACY_INTEGER_COLUMNS.filter((column) => !present.has(column));
+  if (missing.length > 0) {
+    throw new Error(
+      `Cannot normalize legacy game_sessions storage: expected columns missing (${missing.join(', ')}).`,
+    );
+  }
+
+  // Guard against a shape this repair does not understand: a legacy row may be
+  // REAL, but a TEXT value in an INTEGER-declared column is corruption that a
+  // numeric cast would silently rewrite as 0. Refuse and let the caller fail
+  // explicitly rather than invent data.
+  const unexpected = await adapter.get<{ n: number }>(LEGACY_STORAGE_SQL.corruptCount);
+  if ((unexpected?.n ?? 0) > 0) {
+    throw new Error(
+      'Cannot upgrade: game_sessions holds a non-numeric value in an ' +
+        'INTEGER-declared column. This is not the documented legacy shape; ' +
+        'export a backup and repair the database before retrying.',
+    );
+  }
+
+  // Atomic with respect to the statement: SQLite applies row-by-row within one
+  // statement, and the BEFORE UPDATE trigger sees the already-normalized NEW
+  // row. The CHECK constraints are re-evaluated against the rounded pair.
+  const result = await adapter.run(LEGACY_STORAGE_SQL.normalize);
+  return { applicable: true, normalizedRows: result.changes };
 }
 
 export interface RunMigrationsOptions {
@@ -89,6 +224,14 @@ export async function runMigrations(
   }
 
   for (const migration of pending) {
+    // WP-02 / PR-03: the v14 backfill's unconditional UPDATE cannot commit
+    // against a legacy REAL-storage row, and the abort rolls the whole step
+    // back. Repair the storage class immediately before the first backfilling
+    // migration would run, so the upgrade is reachable from any earlier
+    // version. A no-op on clean and already-upgraded databases.
+    if (migration.version === FIRST_BACKFILLING_MIGRATION_VERSION) {
+      await normalizeLegacyIntegerStorage(adapter);
+    }
     await adapter.transaction(async (txn) => {
       await migration.up(txn);
       // user_version lives in the database header, so the bump is part of the

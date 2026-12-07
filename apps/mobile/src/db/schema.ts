@@ -12,6 +12,41 @@ import type { SQLiteAdapter } from "./adapter";
 export const SCHEMA_VERSION = 15;
 
 /**
+ * Ordered `user_version` of the migration that first backfills
+ * `game_sessions.completed_local_date`.
+ *
+ * Any database whose recorded version is below this value can still hold the
+ * legacy REAL-storage shape described in `normalizeLegacyIntegerStorage`, and
+ * that shape makes the backfill's `UPDATE` abort. The repair therefore has to
+ * run before the runner reaches this version, not after it — a new migration
+ * appended at v16 could never reach an installation that fails at v14.
+ */
+export const FIRST_BACKFILLING_MIGRATION_VERSION = 14;
+
+/**
+ * INTEGER-declared `game_sessions` columns that historical writers could store
+ * with a REAL storage class.
+ *
+ * `e8afabfe` ("coerce INTEGER-declared session columns at the persistence
+ * boundary") rounded these at the write boundary. Before that commit the SDK
+ * monotonic clock is fractional-millisecond, so `duration_ms` (and, on the
+ * same code path, the other listed columns) reached SQLite as REAL and were
+ * stored losslessly in the INTEGER-affinity columns. v11 added the storage
+ * triggers that prevent this going forward, but it deliberately left existing
+ * rows untouched, so a database frozen at v11..v13 can still carry them.
+ */
+export const LEGACY_INTEGER_COLUMNS = [
+  'game_version',
+  'generator_version',
+  'scoring_version',
+  'seed',
+  'xp',
+  'started_at',
+  'completed_at',
+  'duration_ms',
+] as const;
+
+/**
  * Connection-level invariant: how long a statement waits for a lock held by
  * another connection before failing.
  *

@@ -521,7 +521,6 @@ function planFromUi(nodes) {
     dbPlan: plannedLegs,
     uiWindowMatchesPlanHead: uiPlanIds.every((id, i) => plannedLegs[i] === id) && uiPlanIds.length > 0,
   };
-  void planObs;
 
   const startTargets = ['home-workout-continue', 'home-workout-cta', 'home-workout-template-start'];
   await step('workout-start', async (n) => {
