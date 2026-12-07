@@ -1,5 +1,49 @@
 # Durable Project State
 
+## WP-03 backup-overwrite repair — 2026-12-07 (PUSHED `70d37e87`)
+
+`fix(backup): refuse to silently overwrite an existing backup name`. Pushed to
+`origin/main` at `70d37e877ae6056cb92245ac103272e3e11b31cb` (fast-forward, no
+force). Campaign 080 remains **ACTIVE**; native and release acceptance are
+still unverified.
+
+**PR-04 — a typed export name no longer destroys an earlier backup.** Only the
+GENERATED name was collision-checked (`defaultBackupName` skips names in the
+inventory), so a user-typed name that already existed was replaced with no
+warning: `replaceWithRotation` rotates the old bytes to a private `.prev`,
+renames the new content into place, and deletes `.prev` once the new content
+verifies. The earlier backup was gone and nothing reported a collision, which
+robustness spec P4 forbids. Reproduced before the fix: a second export under
+the same name left one listing entry holding only the new bytes.
+
+`writeBackup` now refuses an existing name unless the caller passes
+`{ overwrite: true }`, and decides that INSIDE its own serialized operation by
+reading the directory — so a stale UI inventory, a same-second concurrent save,
+or a backup written by an earlier session cannot authorize the destruction. The
+rotation-leftover sweep runs first, so an interrupted rotation is repaired
+before the collision is judged. Rotation, verification and crash-recovery
+guarantees are unchanged. The screen turns the refusal into a second,
+deliberate `Replace <name>` action bound to that exact file, cleared when the
+name field is edited so it cannot be redirected.
+
+`BackupNameCollisionError` exposes the filename as `backupName`, not `name`:
+`name` on an `Error` is the error type by convention, and shadowing it with
+data would make the error misreport itself in logs and break generic `err.name`
+handling. A test pins both — this was caught by the test suite and corrected
+rather than accommodated.
+
+Five existing file-transport tests and one data-management assertion exercised
+deliberate overwrite or same-name rotation and now state that intent
+explicitly. No rotation or recovery behaviour was weakened.
+
+**Verification.** Full Jest **760 suites / 8,519 tests, 0 failed**, 5 classified
+skips (previous 759 / 8,510 — delta is this change's 9 new tests). Typecheck,
+whole-package zero-warning ESLint, OpenSpec strict 207/207, Node QA 149/149,
+and all 13 repository gates (provenance, registry, spec-store, offline, secrets,
+workflows, task-ownership, repo-state, affected-sync, expo-alignment, cover
+bytes, runtime-QA contract, dependency audit) exit 0. Hosted Repository
+Integrity **SUCCESS** at the exact SHA.
+
 ## Production-readiness Wave A implementation — 2026-12-07 (PUSHED `31c4e722`)
 
 Owner-authorized implementation of the existing production-readiness plan. Wave A

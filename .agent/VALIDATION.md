@@ -1,3 +1,31 @@
+# WP-03 backup-overwrite repair — 2026-12-07 (pushed `70d37e87`)
+
+Implemented WP-03 / PR-04 at `70d37e877ae6056cb92245ac103272e3e11b31cb`.
+Details: [STATE.md](STATE.md). Evidence below is actual run output.
+
+- `npx jest --ci --maxWorkers=2 --json` → **760 suites / 8,519 tests passed,
+  0 failed**, 5 classified skips, 5 snapshots. Previous run was 759 / 8,510;
+  the delta is the 9 new `backup-name-collision` tests.
+- `npm run typecheck` → exit 0. `npx eslint . --no-cache --max-warnings=0` →
+  exit 0.
+- `npx jest src/data-portability/__tests__` → 25 suites, **305 passed**,
+  1 classified skip.
+- `npx jest src/app/__tests__/data-management.test.tsx` → **56 passed**.
+- OpenSpec strict 1.9.0 → **207 passed, 0 failed**. Node QA suites → **149/149**.
+- All 13 repository gates exit 0: `validate-repo-state`,
+  `generate-game-registry --check`, `generate-spec-store --check`,
+  `validate-task-ownership`, `validate-offline --check`,
+  `validate-secrets --check`, `validate-workflows`,
+  `validate-affected --check-sync`, `validate-expo-alignment`,
+  `qa/validate-runtime-qa-contract`, `artwork/generate-covers --check`,
+  `validate-dependency-audit`, `validate-provenance --check` (base `95f6e717`).
+- Hosted Repository Integrity **SUCCESS** at the exact SHA.
+
+Red-before / green-after: against the pre-fix transport a second export under
+an existing typed name silently replaced the stored bytes and left one listing
+entry; after the fix it throws `BackupNameCollisionError`, the original bytes
+and single listing entry are preserved, and only `{ overwrite: true }` replaces.
+
 # Production-readiness Wave A implementation — 2026-12-07 (pushed `31c4e722`)
 
 Implemented and verified WP-00, WP-01, WP-02 and the P0 half of WP-04 at
