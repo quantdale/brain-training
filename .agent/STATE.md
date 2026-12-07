@@ -1,5 +1,90 @@
 # Durable Project State
 
+## Production-readiness Wave A implementation — 2026-12-07 (PUSHED `31c4e722`)
+
+Owner-authorized implementation of the existing production-readiness plan. Wave A
+(WP-00, WP-01, WP-02 and the P0 half of WP-04) is implemented, verified and
+pushed to `origin/main` at `31c4e72242ced035a8b1ecbdf21dfd98fc3f7c4f`
+(fast-forward, no force). Four independent changes; no product behaviour,
+scoring, generator or dependency version changed. Campaign 080 remains
+**ACTIVE** — native and release acceptance are still unverified.
+
+**WP-02 / PR-03 — legacy upgrade no longer strands data.** The v11
+integer-storage trigger validates NEW rows only, so the REAL `duration_ms` rows
+written before `e8afabfe` survived it. v14's unconditional
+`completed_local_date` backfill then trips the BEFORE UPDATE trigger, aborts and
+rolls the step back, leaving a readable database permanently stuck at v13; a
+repair appended at v16 could never reach it. `normalizeLegacyIntegerStorage()`
+therefore runs immediately before the first backfilling migration. It rewrites
+each INTEGER-declared column in the same statement that satisfies the guard, so
+**no trigger is dropped**, and `FLOOR(x + 0.5)` reproduces the write boundary's
+`Math.round` — preserving the exact logical value, instants, keys and totals. A
+non-numeric value fails explicitly instead of being cast to 0. Reproduced
+red-before (migration threw, version stayed 13) / green-after (reaches 15);
+11 new tests cover v1–v13 starts, half-way rounding, clean no-op, guard
+retention, interrupted retry and the corruption refusal.
+
+**WP-01 / PR-02 — dependency gate restored to exit 0.** `glob`
+GHSA-c6wh-w8c3-cv3g is accepted as `build-dev-toolchain` on reproduced
+evidence: the Android production bundle carries 2,474 modules and **zero**
+glob/minimatch/brace-expansion/micromatch/jest/test-exclude sources; no
+glob@7.2.3 consumer can build the absolute `ignore` pattern the advisory
+requires (three call `glob.sync()` with no `ignore` option at all, and
+test-exclude passes only relative istanbul defaults); and the bypass was
+reproduced against 7.2.3 while 14.0.7 did not leak. No in-range fix exists —
+every consumer pins `^7.1.x` and the patch is 14.0.6. Entry is time-boxed
+(`reviewBy` 2027-06-30) with an explicit exit condition. Raw `npm audit` still
+reports the Jest tree because expo-router's optional
+`@testing-library/react-native` peer and react-native's `@react-native/jest-preset`
+peer place it in the `--omit=dev` graph; that is tree membership, not bundle
+reachability.
+
+**WP-00 / PR-01 — no installable binary published on routine events.** This
+repository is public while `LICENSE` is proprietary, so uploading the release
+APK on every push/PR made a fresh installable build downloadable by any
+signed-in user. The publish step is now restricted to `workflow_dispatch`; the
+build, ABI, permission and packaging gates are unchanged and still run on push
+and pull_request. **Verified in production:** the `31c4e722` push produced only
+`jest-summary-47817735000` and no new `android-release-apk-*` artifact — the
+only APK is the pre-existing 2026-12-04 one from `b562214e`. Repository
+visibility remains an owner decision and is NOT changed by this work.
+
+**WP-04 (P0 half) / PR-22, PR-23.** `workout-journey.mjs` referenced an
+undeclared `planObs` in strict-mode ESM — an unconditional `ReferenceError`
+that made the driver unrunnable past line 524; removed. `install.sh` no longer
+lets `expo run:android` both build and choose an install target: it builds with
+`--no-install`, then installs against the resolved serial and records the APK
+digest. ARTEMIS remains the runtime authority; `planObs` and the lenient exit
+must not qualify a candidate.
+
+**Verification.** Local: full Jest **759 suites / 8,510 tests, 0 failed**, 5
+classified skips (baseline 758 / 8,499 — delta is this change's 11 tests);
+typecheck; whole-package zero-warning ESLint; OpenSpec strict 207/207; Node QA
+149/149; provenance, registry, spec-store, offline, secrets, workflows,
+task-ownership, repo-state, affected-sync, expo-alignment and 42-cover byte
+checks all pass; dependency audit exit 0 with self-test 52/52. Hosted at the
+exact SHA: App CI `47817735000`, Android Build Smoke `47817735041` and
+Repository Integrity `47817735020` all **SUCCESS**; hosted Jest independently
+reports 759 / 8,510, matching local.
+
+**iOS Build Smoke `47817735056` — CANCELLED by the 45-minute job cap, not a
+failure.** Every gate this change touches passed on iOS: repository state,
+registry and provenance, typecheck, clean prebuild, CocoaPods, and the full
+`Build iOS Simulator target` (12:16:20→12:44:40, success). The job was then cut
+at 45m39s during `Launch iOS Simulator app`, which had already run 14 minutes —
+its own logic is a 20-second liveness poll, so the excess was Simulator
+boot/install contention on the shared macOS runner. The iOS workflow is
+**byte-identical** to `b562214e` (`git diff` empty) and no iOS or native file
+was touched, so this is host timing, not a product or workflow regression.
+Re-dispatched as `47825893511` at the same SHA to confirm it is transient.
+iOS launch evidence remains **NOT VALIDATED** either way: the workflow's own
+contract is Debug process-liveness without Metro, not a bundled Release
+Home paint or a physical-device run (Q-02/Q-03).
+
+Still open and NOT claimed: WP-03, WP-05–WP-16, the artifact-integrity
+commit-binding half of PR-22, and all native/physical qualification (Q-02–Q-10).
+Native runtime evidence remains unavailable in this environment.
+
 ## Documentation-only production-readiness audit — 2026-12-07
 
 The [handoff and completion plan](../docs/audits/production-readiness/README.md)

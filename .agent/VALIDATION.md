@@ -1,3 +1,58 @@
+# Production-readiness Wave A implementation — 2026-12-07 (pushed `31c4e722`)
+
+Implemented and verified WP-00, WP-01, WP-02 and the P0 half of WP-04 at
+`31c4e72242ced035a8b1ecbdf21dfd98fc3f7c4f`. Details and rationale:
+[STATE.md](STATE.md). Evidence below is actual run output.
+
+Local (`apps/mobile`, Node 24.3.0 / npm 11.4.2):
+- `npx jest --ci --maxWorkers=2 --json` → **759 suites / 8,510 tests passed,
+  0 failed**, 5 classified skips, 5 snapshots. Baseline before this change was
+  758 / 8,499; the delta is the 11 new WP-02 tests, all passing.
+- `npm run typecheck` → exit 0. `npx eslint . --no-cache --max-warnings=0` →
+  exit 0.
+- `node --test` on the four certification-engine suites → **149/149** pass.
+- `node scripts/validate-dependency-audit.mjs` → **exit 0** (3 accepted
+  advisories, 0 unallowlisted); `--self-test` **52/52**.
+- `node scripts/validate-workflows.mjs` → PASS (4 files); `--self-test` 44/44.
+- OpenSpec strict 1.9.0 → **207 passed, 0 failed**. `validate-repo-state`,
+  `generate-game-registry --check`, `generate-spec-store --check`,
+  `validate-provenance --check` (base `b562214e`, no drift),
+  `validate-task-ownership`, `validate-offline --check`,
+  `validate-secrets --check`, `qa/validate-runtime-qa-contract`,
+  `validate-affected --check-sync`, `validate-expo-alignment` and
+  `artwork/generate-covers --check` all exit 0.
+
+WP-02 red-before / green-after: against the pre-repair runner a v13 database
+carrying a REAL `duration_ms` threw and stayed at `user_version` 13; after the
+repair it reaches 15 with every INTEGER-declared column normalized and all
+storage guards still present. 11 tests in
+`src/db/__tests__/legacy-integer-storage.test.ts`.
+
+WP-01 reachability evidence: Android production bundle export with source maps
+= 2,474 modules with **zero** glob/minimatch/brace-expansion/micromatch/jest/
+test-exclude/istanbul sources; no glob@7.2.3 consumer builds an absolute
+`ignore` pattern; bypass reproduced on 7.2.3 and absent on 14.0.7.
+
+Hosted at exact SHA `31c4e722`: App CI `47817735000` **SUCCESS**, Android Build
+Smoke `47817735041` **SUCCESS**, Repository Integrity `47817735020` **SUCCESS**.
+Hosted Jest independently reports 759 suites / 8,510 tests. WP-00 confirmed in
+production: the push created only `jest-summary-47817735000` and **no** new
+`android-release-apk-*`; the only APK remains the 2026-12-04 artifact from
+`b562214e`.
+
+iOS Build Smoke `47817735056` **CANCELLED** at the 45-minute job cap during
+`Launch iOS Simulator app`, after repository-state, registry/provenance,
+typecheck, clean prebuild, CocoaPods and the full Simulator **build** all
+succeeded. The iOS workflow is byte-identical to `b562214e`, so this is shared
+macOS-runner timing, not a regression. Re-dispatched as `47825893511`.
+iOS launch evidence remains **NOT VALIDATED**: the lane proves Debug
+process-liveness without Metro, not a bundled Release Home paint or physical
+device (Q-02/Q-03).
+
+NOT VALIDATED / unchanged: all native runtime, physical-device, accessibility,
+performance and release qualification (Q-02–Q-10); WP-03, WP-05–WP-16; the
+artifact-integrity commit-binding half of PR-22.
+
 # Documentation-only due diligence — 2026-12-07
 
 Audited product `b562214e`: exact-SHA hosted App CI `47300056661`, Repository
