@@ -1,5 +1,27 @@
 # Durable Project State
 
+## Save New and CI artifact containment follow-up
+
+Campaign 080 remains **ACTIVE**. The preceding `d74201c1` push passed App CI
+`47854464873`, Android Build Smoke `47854464928`, iOS Build Smoke `47854464862`
+and Repository Integrity `47854464838`; the cancelled earlier iOS attempts are
+historical, not evidence of a compile defect.
+
+WP-03: product exports always save a new copy. The transport reserves names
+inside the serialized operation, including unresolved recovery siblings; the
+screen reports and shares the actual saved name. This replaces the previous
+name-only overwrite offer rather than pretending it proved file identity.
+Picker hints/stat, parser and file writer enforce the same 64 MiB UTF-8 limit.
+Existing recovery rotation and explicit saved-file deletion remain available.
+Picker-cache ownership, Merge inventory/preview and native crash/recovery proof
+remain open. Do not label WP-03 or production qualification complete.
+
+WP-00: GitHub Actions no longer uploads an Android APK on any event or a web
+bundle on failure. Native build, permission/ABI and web export gates still run.
+Use a controlled build for device installation; repository visibility and
+historical artifacts were not changed. Next: finish WP-03 preview/cache and
+WP-04 evidence identity, then committed-read and workout intent work (WP-06/07).
+
 ## WP-03 backup-overwrite repair — 2026-12-07 (PUSHED `70d37e87`)
 
 `fix(backup): refuse to silently overwrite an existing backup name`. Pushed to

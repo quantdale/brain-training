@@ -32,10 +32,17 @@ import {
   MalformedBackupError,
   BackupDataValidationError,
 } from '../index';
+import { assertBackupTextFits } from '../deserialize';
 import { makeDb, seedFixture, buildEnvelope, emptyData, T0 } from './helpers';
 import { MAX_WORKOUT_GAME_IDS } from '@/workout/templates';
 
 describe('oversized backup text', () => {
+  it.each(['ascii', 'café', '界', '🧠', 'a\ud800b', 'a\udc00b'])('counts UTF-8 bytes for %p', (text) => {
+    const maximum = Buffer.byteLength(text, 'utf8');
+    expect(() => assertBackupTextFits(text, maximum)).not.toThrow();
+    expect(() => assertBackupTextFits(text, maximum - 1)).toThrow(/too large.*bytes/i);
+  });
+
   it('rejects text above MAX_BACKUP_TEXT_LENGTH before parsing', () => {
     const huge = 'x'.repeat(MAX_BACKUP_TEXT_LENGTH + 1);
     expect(() => parseAndValidateBackup(huge)).toThrow(MalformedBackupError);

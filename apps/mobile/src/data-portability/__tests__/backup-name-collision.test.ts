@@ -18,8 +18,8 @@
  * `{ overwrite: true }`, and it decides that inside its own serialized
  * operation by reading the directory — so a stale UI inventory, a same-second
  * concurrent save, or a backup written by an earlier session cannot authorize
- * the destruction. The UI turns the refusal into a separate, name-bound
- * "Replace <name>" action.
+ * the destruction. The export screen requests a new copy instead of making
+ * a decision to overwrite based on a filename alone.
  */
 import { describe, expect, it } from '@jest/globals';
 
@@ -39,7 +39,7 @@ describe('WP-03: export name collision', () => {
     expect(await transport.listBackups()).toEqual(['my-backup.json']);
   });
 
-  it('names the colliding file so the UI can bind its replace offer', async () => {
+  it('identifies the colliding file without overriding the error type', async () => {
     const transport = createMemoryTransport();
     await transport.writeBackup('chosen.json', 'original');
     const error = await transport
@@ -47,7 +47,6 @@ describe('WP-03: export name collision', () => {
       .then(() => null, (e: unknown) => e);
     expect(error).toBeInstanceOf(BackupNameCollisionError);
     const collision = error as BackupNameCollisionError;
-    // The UI binds its "Replace <name>" offer to this exact value.
     expect(collision.backupName).toBe('chosen.json');
     // `name` stays the error type: shadowing it with data would make the error
     // misreport itself in logs and break generic `err.name` handling.
@@ -93,7 +92,7 @@ describe('WP-03: export name collision', () => {
     await transport.deleteBackup('recycled.json');
 
     // A name the user removed is free again; refusing here would be wrong.
-    await expect(transport.writeBackup('recycled.json', 'new')).resolves.toBeUndefined();
+    await expect(transport.writeBackup('recycled.json', 'new')).resolves.toBe('recycled.json');
     expect(await transport.readBackup('recycled.json')).toBe('new');
   });
 

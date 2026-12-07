@@ -170,17 +170,7 @@ jobs:
       - name: Web export build smoke
         run: npx expo export --platform web
 
-      # Failure diagnostics: keep the exported bundle for debugging export
-      # regressions. Short retention; never needed on green runs.
-      - name: Upload web-export output on failure
-        if: failure()
-        # actions/upload-artifact v7
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: web-export-dist-${{ github.run_id }}
-          path: apps/mobile/dist
-          retention-days: 7
-          if-no-files-found: ignore
+      # Keep generated app bundles runner-local, including on failure.
 
       # NOTE (Change 069): the network-dependent `npx expo-doctor` run was
       # removed from this job. `expo-doctor` resolves its expected versions

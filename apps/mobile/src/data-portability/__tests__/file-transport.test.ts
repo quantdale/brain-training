@@ -201,6 +201,35 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     expect(await t.listBackups()).toEqual(['b1.json']);
   });
 
+  it('allocates separate copies for concurrent saves without using a cached inventory', async () => {
+    const first = createFileBackupTransport();
+    const second = createFileBackupTransport();
+    const original = backupText('original');
+    const one = backupText('one');
+    const two = backupText('two');
+    await first.writeBackup('training.json', original);
+
+    await expect(Promise.all([
+      first.writeBackup('training.json', one, { saveNew: true }),
+      second.writeBackup('training.json', two, { saveNew: true }),
+    ])).resolves.toEqual(['training-2.json', 'training-3.json']);
+    expect(await first.readBackup('training.json')).toBe(original);
+    expect(await first.readBackup('training-2.json')).toBe(one);
+    expect(await first.readBackup('training-3.json')).toBe(two);
+  });
+
+  it('rejects an over-budget Unicode export before creating or replacing any backup', async () => {
+    const transport = createFileBackupTransport();
+    const original = backupText('original');
+    await transport.writeBackup('training.json', original);
+    const text = '界'.repeat(Math.floor(MAX_BACKUP_TEXT_LENGTH / 3) + 1);
+    await expect(transport.writeBackup('training.json', text, { saveNew: true }))
+      .rejects.toThrow(/too large.*bytes/i);
+    expect(await transport.listBackups()).toEqual(['training.json']);
+    expect(await transport.readBackup('training.json')).toBe(original);
+    expect(await transport.listStrandedArtifacts?.()).toEqual([]);
+  });
+
   it('overwrite replaces content and keeps a single listing entry', async () => {
     const t = createFileBackupTransport();
     await t.writeBackup('same.json', backupText('first'));
@@ -344,7 +373,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     const writing = writer.writeBackup('shared.json', next, { overwrite: true });
     const listing = observer.listBackups();
     await expect(listing).resolves.toEqual(['shared.json']);
-    await expect(writing).resolves.toBeUndefined();
+    await expect(writing).resolves.toBe('shared.json');
     expect(await observer.readBackup('shared.json')).toBe(next);
     expect(await observer.listStrandedArtifacts?.()).toEqual([]);
   });
@@ -359,7 +388,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     await expect(Promise.all([
       first.writeBackup('shared.json', middle, { overwrite: true }),
       second.writeBackup('shared.json', latest, { overwrite: true }),
-    ])).resolves.toEqual([undefined, undefined]);
+    ])).resolves.toEqual(['shared.json', 'shared.json']);
     expect(await first.readBackup('shared.json')).toBe(latest);
     expect(await first.listStrandedArtifacts?.()).toEqual([]);
   });

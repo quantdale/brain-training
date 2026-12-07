@@ -4,6 +4,10 @@
 **Status:** ACTIVE
 **Mode:** day
 
+**Continuation checkpoint:** See [STATE.md](STATE.md) for current backup,
+artifact policy and hosted CI evidence. WP-03 and WP-04 still have open
+acceptance criteria; Campaign 080 is not production-qualified.
+
 **2026-12-07 continuation reference (audit only):** The [production-readiness
 handoff](../docs/audits/production-readiness/README.md) is the latest planning
 entry point. It corrects old source and platform claims, lists current

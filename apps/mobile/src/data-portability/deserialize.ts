@@ -48,15 +48,28 @@ export interface ParsedBackup {
   raw: { envelope: Record<string, unknown>; data: Record<string, unknown> };
 }
 
-/**
- * Upper bound on accepted backup text size, in UTF-16 code units (the portable
- * proxy for bytes: UTF-8 byte length is always >= code-unit length, so any
- * rejection here is guaranteed to be a genuinely huge input). Our own exports
- * stay orders of magnitude below this even with years of sessions; the gate
- * exists so a hostile/mis-picked multi-hundred-MB file fails fast with a clear
- * error instead of OOM-ing the JS runtime inside JSON.parse.
- */
+/** Maximum backup size in UTF-8 bytes, including the envelope. */
 export const MAX_BACKUP_TEXT_LENGTH = 64 * 1024 * 1024;
+
+export function assertBackupTextFits(text: string, maxBytes = MAX_BACKUP_TEXT_LENGTH): void {
+  // UTF-8 needs at most three bytes per UTF-16 code unit. Most backups need
+  // no scan; near the limit, count without allocating a second full buffer.
+  if (text.length * 3 <= maxBytes) return;
+  let bytes = text.length;
+  for (let i = 0; i < text.length && bytes <= maxBytes; i++) {
+    const unit = text.charCodeAt(i);
+    if (unit < 0x80) continue;
+    if (unit < 0x800) bytes += 1;
+    else {
+      bytes += 2;
+      const next = text.charCodeAt(i + 1);
+      if (unit >= 0xd800 && unit <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) i++;
+    }
+  }
+  if (bytes > maxBytes) {
+    throw new MalformedBackupError(`Backup is too large; the maximum supported size is ${maxBytes} bytes.`);
+  }
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -565,11 +578,7 @@ function validateData(data: unknown): BackupData {
  * rejection gate. Returns the validated envelope + normalized data.
  */
 export function parseAndValidateBackup(text: string): ParsedBackup {
-  if (text.length > MAX_BACKUP_TEXT_LENGTH) {
-    throw new MalformedBackupError(
-      `Backup is too large (${text.length} characters; the maximum supported size is ${MAX_BACKUP_TEXT_LENGTH}).`,
-    );
-  }
+  assertBackupTextFits(text);
 
   let parsed: unknown;
   try {
