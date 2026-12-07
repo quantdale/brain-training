@@ -23,11 +23,12 @@
  * (`npx expo run:android`) after adding native-backed dependencies.
  */
 
-import { MAX_BACKUP_TEXT_LENGTH } from "./deserialize";
+import { assertBackupTextFits, MAX_BACKUP_TEXT_LENGTH } from "./deserialize";
 import {
   isInternalBackupArtifact,
   isRotationArtifact,
   isStructurallyValidBackupName,
+  pendingBackupName,
   previousBackupName,
   replaceWithRotation,
   ROTATION_DIRECTORY_NAME,
@@ -35,7 +36,7 @@ import {
   type RotationFileSystem,
 } from "./replacement";
 import type { BackupTransport, WriteBackupOptions } from "./transport";
-import { BackupNameCollisionError } from "./transport";
+import { allocateBackupName, BackupNameCollisionError } from "./transport";
 import { MalformedBackupError } from "./types";
 
 /** Backups live in a dedicated folder so listing/deleting stays scoped. */
@@ -202,7 +203,9 @@ async function readPickedBackupFile(file: FsFile, name: string, reportedSize?: n
   if (bytes > MAX_BACKUP_TEXT_LENGTH) {
     throw new MalformedBackupError(`Picked backup "${name}" is too large (${bytes} bytes; the maximum file size is ${MAX_BACKUP_TEXT_LENGTH} bytes).`);
   }
-  return file.text();
+  const text = await file.text();
+  assertBackupTextFits(text);
+  return text;
 }
 
 /**
@@ -225,28 +228,30 @@ async function readPickedBackupFile(file: FsFile, name: string, reportedSize?: n
  */
 export function createFileBackupTransport(): BackupTransport {
  return {
-  writeBackup: serializeBackupOperation(
-   async (name: string, contents: string, options?: WriteBackupOptions) => {
+  writeBackup: serializeBackupOperation(async (name: string, contents: string, options?: WriteBackupOptions) => {
    validateBackupName(name);
+   assertBackupTextFits(contents);
    const fs = fileSystem();
    const dir = ensureBackupDirectory();
    const rotationFs = rotationFsFor(fs, dir);
-
    await sweepRotationLeftovers(rotationFs);
 
-   // WP-03 / PR-04: refuse to destroy an existing backup unless the caller
-   // stated an explicit replace intent. This runs INSIDE the serialized
-   // operation and reads the directory itself, so it cannot be defeated by a
-   // stale UI inventory, a same-second concurrent save, or a backup written by
-   // an earlier session. The sweep above runs first, so an interrupted
-   // rotation is repaired before the collision is judged.
-   if (options?.overwrite !== true && rotationFs.exists(name)) {
-     throw new BackupNameCollisionError(name);
+   // An unresolved private recovery copy reserves the basename too.
+   const target = options?.saveNew ? allocateBackupName(name, (candidate) =>
+    rotationFs.exists(candidate) || rotationFs.exists(previousBackupName(candidate)) ||
+    rotationFs.exists(pendingBackupName(candidate))) : name;
+   if (options?.overwrite !== true && rotationFs.exists(target)) {
+    throw new BackupNameCollisionError(target);
    }
-
-   await replaceWithRotation(rotationFs, name, contents);
-   },
-  ),
+   await replaceWithRotation(rotationFs, target, contents, {
+    beforeStep(step) {
+     if (step === 'rotate-existing' && options?.overwrite !== true) {
+      throw new BackupNameCollisionError(target);
+     }
+    },
+   });
+   return target;
+  }),
 
   readBackup: serializeBackupOperation(async (name: string) => {
    validateBackupName(name);

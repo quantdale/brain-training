@@ -1,3 +1,16 @@
+# Save New and CI artifact containment follow-up
+
+Windows/Node 24: `node node_modules/jest/bin/jest.js --ci --maxWorkers=2 --json`
+from `apps/mobile` passed **760 suites / 8,528 tests**, five classified skips
+and five snapshots. Regression cases cover concurrent same-name saves, prior
+bytes and actual shared path, Unicode export rejection before any write, and
+exact byte boundaries against Node UTF-8 for ASCII, BMP, surrogate pairs and
+unpaired surrogates. `npm run typecheck` and ESLint `--max-warnings=0` on the
+changed screen and portability subtree passed. Repo-state, workflow hygiene,
+tracked-text secret, offline boundary and dependency audit gates passed (three
+previously accepted advisories, no new waiver). No native picker, physical
+device, or Release acceptance claim; see [STATE.md](STATE.md).
+
 # WP-03 backup-overwrite repair — 2026-12-07 (pushed `70d37e87`)
 
 Implemented WP-03 / PR-04 at `70d37e877ae6056cb92245ac103272e3e11b31cb`.

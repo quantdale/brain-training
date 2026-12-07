@@ -1,38 +1,4 @@
-/**
- * Backup transport abstraction.
- *
- * The serialization/import engine is backend-agnostic and produces/consumes a
- * plain string. How that string reaches disk, the cloud-share sheet, or a file
- * picker is deliberately OUT of scope for this branch: native file-picker /
- * sharing dependencies are a shared convergence surface (package manifest) that
- * this wave must not touch. We define a clean `BackupTransport` seam and ship
- * an in-memory implementation for production wiring + tests.
- *
- * PRODUCTION INTEGRATION (owner: merge session) — to make export/import reach
- * the filesystem on device, implement `BackupTransport` with:
- *   - `writeBackup`  -> expo-file-system write to the app's document/backup dir
- *                       (or expo-sharing / DocumentPicker for user-chosen files)
- *   - `readBackup`   -> expo-file-system read, or DocumentPicker.getDocumentAsync
- *   - `listBackups`  -> expo-file-system readdir of the backup dir
- *   - `deleteBackup` -> expo-file-system delete
- * No new npm dependency is required if `expo-file-system`/`expo-sharing`/
- * `expo-document-picker` are already in the Expo SDK; otherwise add them via a
- * dedicated manifest commit (see handoff).
- */
-
-/**
- * Raised when `writeBackup` is asked to save a name that already exists
- * without an explicit replace intent.
- *
- * A distinct error type (not a generic `Error`) is what lets the Data
- * Management screen offer "Replace <name>" as a second, deliberate action
- * while every other caller keeps failing closed.
- *
- * The colliding filename is exposed as `backupName`, NOT as `name`: `name` on
- * an `Error` is the error type by convention, and shadowing it with data
- * makes the error misreport itself in logs and break `err.name === 'Error'`
- * checks in generic handlers.
- */
+/** Exact-name write refused because an existing backup owns the basename. */
 export class BackupNameCollisionError extends Error {
   constructor(readonly backupName: string) {
     super(`A backup named "${backupName}" already exists.`);
@@ -42,16 +8,11 @@ export class BackupNameCollisionError extends Error {
 
 export interface BackupTransport {
   /**
-   * Persist backup text under `name` (caller-chosen, e.g. generated filename).
-   *
-   * WP-03 / PR-04: a name that already exists is REFUSED unless the caller
-   * passes `options.overwrite === true`. Previously any caller-supplied name was
-   * written unconditionally, so a typed name silently replaced the user's
-   * earlier backup. The check runs inside the transport's serialized operation
-   * against actual directory state, never against a UI inventory snapshot that
-   * may be stale by the time the write runs.
+   * Persist backup text and return its actual basename. `saveNew` allocates
+   * a free sibling inside the write queue. Otherwise a collision is refused
+   * unless a low-level caller explicitly requests rotation with `overwrite`.
    */
-  writeBackup(name: string, contents: string, options?: WriteBackupOptions): Promise<void>;
+  writeBackup(name: string, contents: string, options?: WriteBackupOptions): Promise<string>;
   /** Read previously-written backup text by `name`. */
   readBackup(name: string): Promise<string>;
   /** List available backup names (newest-first ordering is up to the impl). */
@@ -73,24 +34,33 @@ export interface BackupTransport {
 }
 
 /** Explicit intent for a write that targets an existing backup name. */
-export interface WriteBackupOptions {
-  /**
-   * Replace an existing backup with the same name. Defaults to `false`: the
-   * transport refuses the write and throws `BackupNameCollisionError` instead
-   * of destroying the bytes already stored under that name.
-   */
-  overwrite?: boolean;
+export type WriteBackupOptions =
+  | { overwrite?: boolean; saveNew?: false }
+  | { overwrite?: false; saveNew: true };
+
+/** Choose a free sibling without guessing from a potentially stale listing. */
+export function allocateBackupName(base: string, exists: (name: string) => boolean): string {
+  if (!exists(base)) return base;
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const extension = dot > 0 ? base.slice(dot) : '';
+  for (let index = 2; ; index += 1) {
+    const candidate = `${stem}-${index}${extension}`;
+    if (!exists(candidate)) return candidate;
+  }
 }
 
-/** In-memory transport — used by tests and as a placeholder default in the UI. */
+/** In-memory implementation for tests; the app uses the serialized file transport. */
 export function createMemoryTransport(): BackupTransport {
   const store = new Map<string, string>();
   return {
     async writeBackup(name, contents, options) {
-      if (store.has(name) && options?.overwrite !== true) {
-        throw new BackupNameCollisionError(name);
+      const target = options?.saveNew ? allocateBackupName(name, store.has.bind(store)) : name;
+      if (store.has(target) && options?.overwrite !== true) {
+        throw new BackupNameCollisionError(target);
       }
-      store.set(name, contents);
+      store.set(target, contents);
+      return target;
     },
     async readBackup(name) {
       const found = store.get(name);

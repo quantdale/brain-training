@@ -47,7 +47,6 @@ import {
 } from "@/components/ui";
 import {
   applyImport,
-  BackupNameCollisionError,
   countLocalData,
   defaultBackupName,
   exportLocalDataBundle,
@@ -168,13 +167,6 @@ export default function DataManagementScreen() {
   const [backupName, setBackupName] = useState("");
   const [exportText, setExportText] = useState<string | null>(null);
   const [lastExportName, setLastExportName] = useState<string | null>(null);
-  /**
-   * WP-03 / PR-04: a typed name that already exists is never replaced without
-   * a second, explicit action. Holding the pending name (rather than a boolean)
-   * binds the confirmation to the exact file it was offered for, so editing the
-   * name field afterwards cannot silently redirect the replacement.
-   */
-  const [pendingReplaceName, setPendingReplaceName] = useState<string | null>(null);
   const [importText, setImportText] = useState("");
   const [previewSnapshot, setPreviewSnapshot] = useState<PreviewSnapshot | null>(
     null,
@@ -310,72 +302,31 @@ export default function DataManagementScreen() {
     [busy, refresh],
   );
 
-  /**
-   * Write the export under `name`.
-   *
-   * `overwrite` is the ONLY way an existing backup is replaced, and it is
-   * passed only by `onConfirmReplace`, which the user reaches through a
-   * separate explicit action bound to that exact name.
-   */
-  const runExport = useCallback(
-    async (name: string, overwrite: boolean) => {
-      if (busy) {
-        return;
-      }
-      setMessageTarget('export');
-      setBusy(true);
-      setMessage(null);
-      try {
-        // Single-pass export: snapshot + canonical serialization happen in ONE
-        // walk of the data (`exportLocalDataBundle`), not export-then-serialize.
-        const { envelope, text } = await exportLocalDataBundle(getDb());
-        setExportText(text);
-        // Also park the envelope in the durable transport so a copy survives
-        // even if the user never shares it off-device. The transport itself
-        // decides whether `name` is free, against real directory state, so a
-        // stale inventory can never authorize destroying an existing backup.
-        await backupTransport.writeBackup(name, text, { overwrite });
-        setLastExportName(name);
-        setPendingReplaceName(null);
-        refresh();
-        setMessage(
-          `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. Saved on this phone as ${name}.`,
-        );
-      } catch (e) {
-        setLastExportName(null);
-        if (e instanceof BackupNameCollisionError) {
-          // Do not retry and do not pick another name: the user already chose
-          // this one, and only they can decide whether to replace it.
-          setPendingReplaceName(e.backupName);
-          setMessage(
-            `A backup named "${e.name}" already exists. Nothing was changed. Use "Replace ${e.name}" to overwrite it, or choose a different name.`,
-          );
-          return;
-        }
-        setPendingReplaceName(null);
-        setMessage(`Export failed: ${(e as Error).message}`);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [busy, refresh],
-  );
-
-  const onExport = useCallback(() => {
-    // A typed name wins; blank falls back to the generated default. The
-    // current inventory is passed in so a generated name can never silently
-    // overwrite an earlier export taken within the same clock second.
-    const name = backupName.trim() || defaultBackupName(new Date(), savedBackups);
-    void runExport(name, false);
-  }, [backupName, runExport, savedBackups]);
-
-  /** Explicit second action for the exact name that collided. */
-  const onConfirmReplace = useCallback(() => {
-    if (!pendingReplaceName) {
-      return;
+  const onExport = useCallback(async () => {
+    if (busy) return;
+    setMessageTarget('export');
+    setBusy(true);
+    setMessage(null);
+    setLastExportName(null);
+    setExportText(null);
+    try {
+      const { envelope, text } = await exportLocalDataBundle(getDb());
+      const preferredName = backupName.trim() || defaultBackupName(new Date(), savedBackups);
+      // Export never uses rotation to overwrite another user backup. Share
+      // must point to the actual committed file, not the requested name.
+      const name = await backupTransport.writeBackup(preferredName, text, { saveNew: true });
+      setExportText(text);
+      setLastExportName(name);
+      refresh();
+      setMessage(
+        `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. Saved on this phone as ${name}.`,
+      );
+    } catch (e) {
+      setMessage(`Export failed: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
     }
-    void runExport(pendingReplaceName, true);
-  }, [pendingReplaceName, runExport]);
+  }, [backupName, busy, refresh, savedBackups]);
 
   /** Offer the fresh/saved export to the system share sheet when present. */
   const onShareBackup = useCallback(async (name: string, target: 'export' | 'backups' = 'backups') => {
@@ -833,18 +784,10 @@ export default function DataManagementScreen() {
           <TextField
             label="Backup name"
             value={backupName}
-            onChangeText={(text) => {
-              setBackupName(text);
-              // The replace offer is bound to one exact name; editing the
-              // field must not leave it armed for a different file.
-              setPendingReplaceName(null);
-            }}
+            onChangeText={setBackupName}
             placeholder="Optional"
             hint="Leave blank for an automatic name. Saved in this app's backups folder on your phone."
-            onClear={() => {
-              setBackupName("");
-              setPendingReplaceName(null);
-            }}
+            onClear={() => setBackupName("")}
             testID="data-export-name"
           />
           <View style={styles.row}>
@@ -868,21 +811,6 @@ export default function DataManagementScreen() {
                 testID={`data-export-share-${lastExportName}`}
                 accessibilityLabel={`Share the exported backup ${lastExportName}`}
                 onPress={() => void onShareBackup(lastExportName, 'export')}
-              />
-            ) : null}
-            {/* WP-03 / PR-04: replacing is a separate, deliberate action that
-                appears only after the transport refused the name. It names the
-                exact file it will overwrite. */}
-            {pendingReplaceName && !busy ? (
-              <Button
-                label={`Replace ${pendingReplaceName}`}
-                variant="danger"
-                size="md"
-                fullWidth={false}
-                testID="data-export-replace"
-                accessibilityLabel={`Replace the existing backup ${pendingReplaceName}`}
-                accessibilityHint="Overwrites the backup already saved under this name"
-                onPress={() => void onConfirmReplace()}
               />
             ) : null}
           </View>

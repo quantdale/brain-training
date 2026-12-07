@@ -177,28 +177,5 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      # WP-00 / PR-01 — no installable binary is published on routine events.
-      #
-      # This repository is PUBLIC while LICENSE is proprietary ("no permission
-      # is granted to ... distribute ... this software"). Uploading the release
-      # APK on every push/PR therefore made a fresh installable build
-      # downloadable by any signed-in GitHub user, which is distribution and
-      # is not authorized. Retaining or renaming the artifact cannot change
-      # who can read it; only removing the upload from automatic events does.
-      #
-      # The build, ABI, permission and packaging gates above are unchanged and
-      # still run on push and pull_request — only the publish step is removed.
-      #
-      # An owner-authorized internal candidate is produced by dispatching this
-      # workflow explicitly (`workflow_dispatch`), which is the one event that
-      # still uploads. Note that dispatch alone does not confine readers on a
-      # public repository: a repository-visibility change is the only real
-      # access control, and that remains an owner decision (WP-00).
-      - name: Upload APK on authorized dispatch
-        if: success() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: android-release-apk-${{ github.run_id }}
-          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 14
-          if-no-files-found: error
+      # Even a manual dispatch has the repository's public artifact audience.
+      # Keep the APK runner-local; use a separate controlled build for devices.

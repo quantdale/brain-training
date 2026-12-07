@@ -50,29 +50,22 @@ jest.mock('@/data-portability/file-transport', () => {
   // In-memory stand-in for the real file transport. Every
   // `createFileBackupTransport()` call hands back this one singleton, so the
   // screen and the assertions below observe the same store.
-  const store = new Map<string, string>();
+  const memory = jest.requireActual<typeof import('@/data-portability/transport')>(
+    '@/data-portability/transport',
+  );
+  let store = memory.createMemoryTransport();
   const transport = {
-    writeBackup: jest.fn(async (name: string, contents: string) => {
-      store.set(name, contents);
-    }),
-    readBackup: jest.fn(async (name: string) => {
-      const text = store.get(name);
-      if (text === undefined) {
-        throw new Error(`No backup named "${name}" found in app backups`);
-      }
-      return text;
-    }),
+    writeBackup: jest.fn<typeof store.writeBackup>((...args) => store.writeBackup(...args)),
+    readBackup: jest.fn<typeof store.readBackup>((...args) => store.readBackup(...args)),
     listBackups: jest.fn(async (): Promise<string[]> =>
-      [...store.keys()].sort((a, b) => b.localeCompare(a)),
+      (await store.listBackups()).sort((a, b) => b.localeCompare(a)),
     ),
-    deleteBackup: jest.fn(async (name: string) => {
-      store.delete(name);
-    }),
+    deleteBackup: jest.fn<typeof store.deleteBackup>((...args) => store.deleteBackup(...args)),
     // 070 stranded-artifact seam (optional on the real transport).
     listStrandedArtifacts: jest.fn(async (): Promise<string[]> => []),
     readStrandedArtifact: jest.fn(async (_name: string): Promise<string> => ''),
     deleteStrandedArtifact: jest.fn(async (_name: string) => {}),
-    __resetStore: () => store.clear(),
+    __resetStore: () => { store = memory.createMemoryTransport(); },
   };
   return {
     createFileBackupTransport: jest.fn(() => transport),
@@ -366,6 +359,21 @@ describe('data-management UX contract', () => {
     });
   });
 
+  it('shares the new copy when a requested name already exists', async () => {
+    await renderScreen();
+    // Simulate a backup saved after the screen loaded its inventory.
+    await transport.writeBackup('training.json', '{"older":true}');
+    await fireEvent.changeText(screen.getByTestId('data-export-name'), 'training.json');
+    await waitFor(() => expect(screen.getByTestId('data-export-name').props.value).toBe('training.json'));
+    await fireEvent.press(screen.getByTestId('data-export-button'));
+
+    const share = await screen.findByTestId('data-export-share-training-2.json');
+    expect(await transport.readBackup('training.json')).toBe('{"older":true}');
+    expect(screen.getByTestId('data-message')).toHaveTextContent(/Saved on this phone as training-2\.json\./);
+    await fireEvent.press(share);
+    expect(mockedShareBackupFile).toHaveBeenCalledWith('training-2.json');
+  });
+
   it('export saves to the transport, lists it, and offers Share', async () => {
     await renderScreen();
 
@@ -385,9 +393,7 @@ describe('data-management UX contract', () => {
     expect(transport.writeBackup).toHaveBeenCalledWith(
       'backup-test.json',
       '{"format":"brain-training-backup"}',
-      // WP-03 / PR-04: a first export of a free name states no replace intent,
-      // so the transport refuses rather than destroys an existing backup.
-      { overwrite: false },
+      { saveNew: true },
     );
     // One single-pass bundle call produced BOTH the text and the counts —
     // no separate export-then-serialize walk.
