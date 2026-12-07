@@ -2,7 +2,13 @@
 
 Campaign: `080-native-product-quality`
 Date: 2026-10-21
-Purpose: give the next operator / owner everything needed to continue safely.
+Purpose: dated Campaign 080 snapshot.
+
+> **Historical checkpoint.** For current continuation read the
+> [production-readiness handoff](../../audits/production-readiness/README.md) and
+> [Campaign 080 state](../../../.agent/CURRENT_CAMPAIGN.md). App source and
+> hosted iOS smoke have changed since this record. Do not treat the commands
+> below as current device instructions or the results as current build proof.
 
 ---
 

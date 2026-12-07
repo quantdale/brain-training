@@ -1,3 +1,11 @@
+# Production-readiness audit — 2026-12-07
+
+See the [current findings register](../docs/audits/production-readiness/FINDINGS.md)
+for new delivery, legacy upgrade, portability, progression, gameplay and proof
+gaps. Entries distinguish source reasoning, historical outcomes, and newly
+observed results. The related plan does not reopen the prior bounded fixes or
+qualify the current build on native devices.
+
 # Repository audit follow-up — 2026-12-04
 
 See the [audit register](../docs/audits/2026-12-04-repository-audit.md) for repaired

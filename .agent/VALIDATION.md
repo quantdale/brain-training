@@ -1,3 +1,20 @@
+# Documentation-only due diligence — 2026-12-07
+
+Audited product `b562214e`: exact-SHA hosted App CI `47300056661`, Repository
+Integrity `47300056617`, Android Build Smoke `47300056715`, and iOS Build Smoke
+`47300056605` independently read back as SUCCESS. Hosted Jest 758 suites / 8,499
+tests / five snapshots passed, five classified skips. That Android job uploads
+a downloadable APK; no new hosted run was triggered by this audit. Debug iOS
+process liveness and Android packaging are not native gameplay evidence.
+
+Local Windows Node 24 typecheck and whole-package lint passed. Focused existing
+Jest 15 suites / 203 tests, three Node fixture files / 129 tests, eleven
+baseline repository checks and all 42 cover byte checks passed. Fresh dependency
+audit **FAILS** on unwaived `glob` GHSA-c6wh-w8c3-cv3g (exit 1); self-test 52/52.
+No dependency, migration, app code, test, configuration or device changes.
+Full local Jest/DB suites and current native runtime **NOT VALIDATED** here.
+[Exact commands, review depth and exclusions](../docs/audits/production-readiness/EVIDENCE.md).
+
 # Repository audit follow-up — 2026-12-04
 
 Baseline `acd0ac23`: four hosted push workflows passed (App 43887041008,

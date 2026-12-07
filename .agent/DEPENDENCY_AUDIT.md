@@ -1,6 +1,17 @@
 # Dependency Audit Triage
 
-## Current production audit — 2026-12-04
+## Current production audit — 2026-12-07: FAIL / unwaived Glob advisory
+
+The fresh reviewed gate at `b562214e` exits 1 on `glob`
+[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), moderate,
+via `@jest/core`. The installed `--omit=dev` graph includes `glob@7.2.3` on
+Jest paths through Expo Router, despite the separate patched `glob@14.0.7`.
+The graph alone does not establish mobile-bundle reachability. Publication on
+December 4 followed the exact-SHA green hosted check. No dependency or waiver
+changed here; classifier self-test 52/52. See [PR-02 and WP-01](../docs/audits/production-readiness/FINDINGS.md).
+The two existing decoder acceptances remain separate and time-limited.
+
+## Previous production audit — 2026-12-04
 
 The SDK 57 lockfile refresh adopts Expo `57.0.34` (`@expo/cli` `57.0.35`),
 Metro `0.84.5`, and a narrowly scoped `@expo/fingerprint@0.20` override for

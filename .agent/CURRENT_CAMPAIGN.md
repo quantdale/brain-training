@@ -4,6 +4,14 @@
 **Status:** ACTIVE
 **Mode:** day
 
+**2026-12-07 continuation reference (audit only):** The [production-readiness
+handoff](../docs/audits/production-readiness/README.md) is the latest planning
+entry point. It corrects old source and platform claims, lists current
+findings and candidate gates, and does not change this campaign's authority,
+tasks, or closure status. Native exact-build acceptance is still open. A
+new unallowlisted Glob advisory and public Actions APK artifact policy need
+disposition; do not infer either from the prior green workflows.
+
 **2026-12-04 repository audit checkpoint:** Repairs and regression evidence
 are in [the audit register](../docs/audits/2026-12-04-repository-audit.md).
 Chromium preview now starts and retained writes survive reload. Native device
@@ -33,7 +41,7 @@ completion is claimed. Live register:
 `docs/audits/2026-11-16-repository-audit.md`. No new top-level campaign or
 historical certification relabeling; Campaign080 remains ACTIVE.
 
-**Dependency gate (2026-11-09):** the owner delegated the decision. All four
+**Dependency gate (2026-11-09, historical):** the owner delegated the decision. All four
 advisories are waived with evidence; see `.agent/DEPENDENCY_AUDIT.md`.
 
 **2026-11-08:** owner-directed macOS/iOS readiness work merged to `main` as

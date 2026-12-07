@@ -4,14 +4,18 @@
 
 Legend: `DEFERRED`, `PLANNED`, `FOUNDATION`, `IMPLEMENTED`, `HARDENED`, `RETIRED`.
 
+`IMPLEMENTED` denotes a shipping source path, not release acceptance or full
+fulfillment of a requirement. See the [production-readiness handoff](audits/production-readiness/README.md)
+for evidence limits and remaining work.
+
 | Area | Capability | Status | Notes |
 | --- | --- | ---: | --- |
 | Core | Offline-first gameplay | IMPLEMENTED | Offline-boundary suite + `scripts/validate-offline.mjs` (985 files clean, re-verified 2026-09-30 at `47fffee`) |
 | Core | Optional account | DEFERRED | Local profile first |
 | Core | Cross-device sync | DEFERRED | Local-first future Supabase direction |
 | Training | Daily Workout | IMPLEMENTED | Deterministic 4-game daily + rerolls; **V3** signal-ranked selection (base set stays pinned-deterministic, ordering re-ranked by weighted signals: weak/undertrained/stale domain, novelty, trend, PB-proximity, difficulty-fit, overexposure) with truthful per-game reasons (metadata v2) |
-| Training | Adaptive difficulty | IMPLEMENTED | Hidden continuous rating + named modes |
-| Training | Manual difficulty | IMPLEMENTED | Easy/Normal/Hard/Expert/Adaptive |
+| Training | Adaptive difficulty | IMPLEMENTED | Named Adaptive mode and per-game parameter adjustment; some effective-difficulty wiring and calibration are incomplete |
+| Training | Manual difficulty | IMPLEMENTED | Easy/Normal/Hard/Expert; Adaptive is a separate mode |
 | Training | Personalized recommendations | IMPLEMENTED | **V3** explainable weighted signals (weak/undertrained/stale, novelty, trend, PB-proximity, difficulty-fit, overexposure) + recency avoidance + reroll economics (1 free + 25-coin paid, ledger -25) |
 | Training | Mastery ladder (per-game capability) | IMPLEMENTED | Versioned ladder unplayed→developing→proficient→advanced→mastered (MASTERY_VERSION=1, one GROUP BY pushdown per load via getMasteryInputs, pure engine with next-milestone text); Game Detail card + Progress distribution/closest-milestones + Home strip |
 | Training | Daily Spotlight (deterministic daily featured game) | IMPLEMENTED | Offline deterministic daily rotation (v1) with Home card + completion state, per-date determinism + rotation; `src/spotlight` |
@@ -23,8 +27,8 @@ Legend: `DEFERRED`, `PLANNED`, `FOUNDATION`, `IMPLEMENTED`, `HARDENED`, `RETIRED
 | Games | Logic & Problem Solving catalog | IMPLEMENTED | Next in Sequence (Phase 2) + Code Cracker (Phase 4) + Rule Grid (Wave 01) + Deduction Table + Order Path (Wave 02) — 5 games |
 | Games | Flexibility catalog | IMPLEMENTED | Card Sort (Phase 2) + Color Stroop (Phase 4) + Cue Shift (Wave 01) + Rule Flip + Task Switch (Wave 02) — 5 games |
 | Games | Spatial catalog | IMPLEMENTED | Mental Rotation (Phase 2) + Transform Match (Phase 4) + Grid Navigator (Wave 01) + Coordinate Turn + Fold Match (Wave 02) — 5 games |
-| Progress | Overall performance score | IMPLEMENTED | Transparent composite via `analytics/composite-explainer` (canonical rating logic, freshness-weighted) |
-| Progress | Domain ratings | IMPLEMENTED | Stale-marked, no decay; 7d/30d/90d/all windows + activity calendar in Progress |
+| Progress | Overall performance score | IMPLEMENTED | Equal-weight composite with baseline values for untrained domains; staleness is reported, not used to reduce a domain's weight |
+| Progress | Domain ratings | IMPLEMENTED | Stale-marked, no inactivity decay; domain progression currently adds per-session deltas, not a lifetime/recent hybrid |
 | Progress | Per-game analytics/records | IMPLEMENTED | Per-game drill-down (`/progress-game`) with score/accuracy/reaction trends, personal records, recent vs lifetime |
 | Progression | XP/global player level | IMPLEMENTED | 50·L·(L−1) curve; sessions + awards compose lifetime XP |
 | Progression | Achievements | IMPLEMENTED | Expanded catalog (milestone/volume/streak/perfect + Wave 02: depth/breadth/consistency/accuracy/personal-best/workout-completion families, aggregation snapshot builders) with progress, claim, celebration |
@@ -53,5 +57,5 @@ Legend: `DEFERRED`, `PLANNED`, `FOUNDATION`, `IMPLEMENTED`, `HARDENED`, `RETIRED
 | Commercial | Ads | DEFERRED | Possible future option |
 | Commercial | AI credits | DEFERRED | Separate from normal currency |
 | Platform | Android autonomous QA | IMPLEMENTED | External Google ARTEMIS runtime at `D:\Tools\artemis` with Flash/Pro task traces; repository `scripts/android/` is setup/evidence only |
-| Platform | iOS compatibility | PLANNED | Static audit PASS 2026-08-17; real build blocked on Windows host |
+| Platform | iOS compatibility | IMPLEMENTED | Hosted Debug Simulator compile and process liveness; dated Release Simulator UI and unsigned device build evidence in [App Store readiness](release/APP_STORE_READINESS.md). Current bundled runtime, physical device and signing are not qualified. |
 | Platform | iOS autonomous QA | DEFERRED | Later |

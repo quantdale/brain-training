@@ -7,11 +7,13 @@ Closed-source, offline-first brain-training application for Android and iOS
 > GameHost architecture, with Workout V3 (signal-ranked selection over
 > short/standard/extended/domain-focus templates, truthful per-game reasons,
 > reroll economics), adaptive progression, achievements, quests, rewards/cosmetics, analytics,
-> and backup/data-portability. Android is the primary validated platform. iOS
-> builds, launches and runs on the Simulator (ADR-0006; iOS Build Smoke CI
-> compiles AND launches it), and a physical-device Release build compiles
-> unsigned. Physical-iPhone runtime, signing, TestFlight and physical
-> performance are NOT VALIDATED — see `docs/release/APP_STORE_READINESS.md`.
+> and backup/data-portability. Android is the primary implementation and QA
+> target. Current hosted evidence covers Android x86_64 packaging and iOS
+> Debug Simulator compile/process liveness; historical Android and iOS UI
+> runs are separately scoped. Current native runtime, physical performance,
+> signing and store readiness are not qualified. Start with the
+> [production-readiness handoff](docs/audits/production-readiness/README.md)
+> for the audited baseline, release blockers and completion plan.
 
 ## Repository layout
 
@@ -61,7 +63,7 @@ A fresh agent must be able to recover without prior conversation history.
 
 ## Current phase
 
-See `.agent/STATE.md` and `.agent/CURRENT_CAMPAIGN.md`.
+See [durable state](.agent/STATE.md) and the [current campaign](.agent/CURRENT_CAMPAIGN.md) for execution authority. The [production-readiness handoff](docs/audits/production-readiness/README.md) is the completion-planning entry point; it does not activate or close a campaign.
 
 ## Validation
 

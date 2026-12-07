@@ -1,5 +1,21 @@
 # Durable Project State
 
+## Documentation-only production-readiness audit — 2026-12-07
+
+The [handoff and completion plan](../docs/audits/production-readiness/README.md)
+reconcile the audited `b562214e` product, all advertised branches, exact-SHA
+hosted CI, and independent source reviews. No app source, spec status, test,
+config or campaign binding changed. Campaign 080 remains **ACTIVE**; native and
+release acceptance are unverified. First actions after authorization: resolve
+public Actions APK distribution, triage the fresh Glob advisory, qualify legacy
+upgrade safety, and establish trustworthy disposable device evidence.
+
+Normal push is **blocked** by the public APK upload on push/PR and this
+assignment's no-distribution constraint. The docs are a local checkpoint, not
+an integration, deployment, or green-source claim. Prior untracked drafts were
+preserved; their status and evidence are not inferred. See [baseline and push
+review](../docs/audits/production-readiness/BASELINE.md).
+
 ## Repository audit follow-up — 2026-12-04
 
 Continued the authorized audit from clean `acd0ac23`; no new campaign or feature
@@ -750,7 +766,7 @@ do not infer their success from this pre-commit record. Historical078 stays clos
 ### Campaign 078 terminal record (2026-10-20, historical)
 
 The fields below describe Campaign 078 **at close**; they are not current
-state. Current state is the active Campaign 079 declared above and in
+state. The currently active campaign is declared above and in
 CURRENT_CAMPAIGN.md.
 
 **Status at 078 close:** VALIDATED
