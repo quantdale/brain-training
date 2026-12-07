@@ -385,6 +385,9 @@ describe('data-management UX contract', () => {
     expect(transport.writeBackup).toHaveBeenCalledWith(
       'backup-test.json',
       '{"format":"brain-training-backup"}',
+      // WP-03 / PR-04: a first export of a free name states no replace intent,
+      // so the transport refuses rather than destroys an existing backup.
+      { overwrite: false },
     );
     // One single-pass bundle call produced BOTH the text and the counts —
     // no separate export-then-serialize walk.

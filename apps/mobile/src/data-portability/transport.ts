@@ -20,9 +20,38 @@
  * dedicated manifest commit (see handoff).
  */
 
+/**
+ * Raised when `writeBackup` is asked to save a name that already exists
+ * without an explicit replace intent.
+ *
+ * A distinct error type (not a generic `Error`) is what lets the Data
+ * Management screen offer "Replace <name>" as a second, deliberate action
+ * while every other caller keeps failing closed.
+ *
+ * The colliding filename is exposed as `backupName`, NOT as `name`: `name` on
+ * an `Error` is the error type by convention, and shadowing it with data
+ * makes the error misreport itself in logs and break `err.name === 'Error'`
+ * checks in generic handlers.
+ */
+export class BackupNameCollisionError extends Error {
+  constructor(readonly backupName: string) {
+    super(`A backup named "${backupName}" already exists.`);
+    this.name = 'BackupNameCollisionError';
+  }
+}
+
 export interface BackupTransport {
-  /** Persist backup text under `name` (caller-chosen, e.g. generated filename). */
-  writeBackup(name: string, contents: string): Promise<void>;
+  /**
+   * Persist backup text under `name` (caller-chosen, e.g. generated filename).
+   *
+   * WP-03 / PR-04: a name that already exists is REFUSED unless the caller
+   * passes `options.overwrite === true`. Previously any caller-supplied name was
+   * written unconditionally, so a typed name silently replaced the user's
+   * earlier backup. The check runs inside the transport's serialized operation
+   * against actual directory state, never against a UI inventory snapshot that
+   * may be stale by the time the write runs.
+   */
+  writeBackup(name: string, contents: string, options?: WriteBackupOptions): Promise<void>;
   /** Read previously-written backup text by `name`. */
   readBackup(name: string): Promise<string>;
   /** List available backup names (newest-first ordering is up to the impl). */
@@ -43,11 +72,24 @@ export interface BackupTransport {
   deleteStrandedArtifact?(name: string): Promise<void>;
 }
 
+/** Explicit intent for a write that targets an existing backup name. */
+export interface WriteBackupOptions {
+  /**
+   * Replace an existing backup with the same name. Defaults to `false`: the
+   * transport refuses the write and throws `BackupNameCollisionError` instead
+   * of destroying the bytes already stored under that name.
+   */
+  overwrite?: boolean;
+}
+
 /** In-memory transport — used by tests and as a placeholder default in the UI. */
 export function createMemoryTransport(): BackupTransport {
   const store = new Map<string, string>();
   return {
-    async writeBackup(name, contents) {
+    async writeBackup(name, contents, options) {
+      if (store.has(name) && options?.overwrite !== true) {
+        throw new BackupNameCollisionError(name);
+      }
       store.set(name, contents);
     },
     async readBackup(name) {

@@ -204,7 +204,8 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
   it('overwrite replaces content and keeps a single listing entry', async () => {
     const t = createFileBackupTransport();
     await t.writeBackup('same.json', backupText('first'));
-    await t.writeBackup('same.json', backupText('second'));
+    // WP-03 / PR-04: replacing an existing name now requires explicit intent.
+    await t.writeBackup('same.json', backupText('second'), { overwrite: true });
 
     expect(await t.readBackup('same.json')).toBe(backupText('second'));
     expect(await t.listBackups()).toEqual(['same.json']);
@@ -340,7 +341,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
 
     // Listing runs the real recovery sweep. It must not reclaim a live
     // writer's temp while the writer is awaiting filesystem readback.
-    const writing = writer.writeBackup('shared.json', next);
+    const writing = writer.writeBackup('shared.json', next, { overwrite: true });
     const listing = observer.listBackups();
     await expect(listing).resolves.toEqual(['shared.json']);
     await expect(writing).resolves.toBeUndefined();
@@ -356,8 +357,8 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
     await first.writeBackup('shared.json', backupText('old'));
 
     await expect(Promise.all([
-      first.writeBackup('shared.json', middle),
-      second.writeBackup('shared.json', latest),
+      first.writeBackup('shared.json', middle, { overwrite: true }),
+      second.writeBackup('shared.json', latest, { overwrite: true }),
     ])).resolves.toEqual([undefined, undefined]);
     expect(await first.readBackup('shared.json')).toBe(latest);
     expect(await first.listStrandedArtifacts?.()).toEqual([]);
@@ -409,7 +410,7 @@ describe('createFileBackupTransport (mocked expo-file-system)', () => {
 
     expect(await t.listBackups()).toEqual(['training.json']);
     expect(await t.listStrandedArtifacts?.()).toEqual(['.training.json.abc-123.tmp', '.training.json.prev']);
-    await t.writeBackup('training.json', backupText('replacement'));
+    await t.writeBackup('training.json', backupText('replacement'), { overwrite: true });
     await t.deleteBackup('training.json');
     expect(await t.listBackups()).toEqual([]);
     expect(await t.readStrandedArtifact?.('.training.json.prev')).toBe(old);
@@ -531,7 +532,9 @@ describe('write failures (mocked ENOSPC/EACCES)', () => {
     });
     mockFsFault = { op: 'move', error: fault };
 
-    await expect(t.writeBackup('keep.json', backupText('new-partial'))).rejects.toBe(fault);
+    await expect(
+      t.writeBackup('keep.json', backupText('new-partial'), { overwrite: true }),
+    ).rejects.toBe(fault);
 
     // Atomicity contract: the prior complete backup is untouched, listed
     // exactly once, and the failed write's temp file was cleaned up.

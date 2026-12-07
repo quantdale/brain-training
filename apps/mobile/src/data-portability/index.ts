@@ -57,7 +57,9 @@ export { wipeLocalData, countLocalData, type LocalDataCounts } from './wipe';
 export {
   createMemoryTransport,
   defaultBackupName,
+  BackupNameCollisionError,
   type BackupTransport,
+  type WriteBackupOptions,
 } from './transport';
 export {
   canonicalString,
