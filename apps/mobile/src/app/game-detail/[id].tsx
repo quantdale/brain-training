@@ -59,7 +59,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
-import type { DifficultyLevel } from "@/sdk";
+import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -99,7 +99,13 @@ const EMPTY_DETAIL: DetailData = {
 
 export default function GameDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
+    id: string;
+    difficulty?: string | string[];
+  }>();
+  const rawDiff = Array.isArray(rawDifficulty) ? rawDifficulty[0] : rawDifficulty;
+  const initialDifficulty: DifficultyLevel =
+    typeof rawDiff === "string" && isDifficultyLevel(rawDiff) ? rawDiff : "normal";
   // App-owned input envelope (Campaign 053): malformed or oversized ids never
   // reach catalog lookup or persistence and fall through to the unknown-game
   // fallback below.
@@ -124,15 +130,20 @@ export default function GameDetailScreen() {
   );
   const [favoriteOverride, setFavoriteOverride] = useState<{ gameId: string; value: boolean } | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
-  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>("normal");
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>(initialDifficulty);
   const [favoriteIdentity, setFavoriteIdentity] = useState(routeGameId);
+  const routeDifficultyKey = `${routeGameId ?? ""}:${initialDifficulty}`;
+  const [difficultyIdentity, setDifficultyIdentity] = useState(routeDifficultyKey);
   if (favoriteIdentity !== routeGameId) {
     // Drop old identity state in this render, including A → B → A navigation
     // while A's write is still pending. Its eventual callback is invalidated below.
     setFavoriteIdentity(routeGameId);
     setFavoriteOverride(null);
     setToggleError(null);
-    setSelectedDifficulty("normal");
+  }
+  if (difficultyIdentity !== routeDifficultyKey) {
+    setDifficultyIdentity(routeDifficultyKey);
+    setSelectedDifficulty(initialDifficulty);
   }
   const favoriteGeneration = useRef(0);
   useLayoutEffect(() => () => {
