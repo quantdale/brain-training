@@ -11,15 +11,16 @@
  * success-soft fill with a success border plus a ✓ badge (the rank badge
  * stays, so the submitted order remains readable), the wrong pick takes the
  * danger pair plus a ✕ badge, and untouched tiles dim to read as locked.
- * Badges are decorative for screen readers; each tile's accessible name
- * carries the verdict ("Correct pick …" / "Wrong pick …").
+ * Expression tiles flip-to-reveal their evaluated answer (`= <value>`) on
+ * verdict so the player learns immediately without ever spoiling live play.
  *
  * Accessibility: every live tile exposes only what is already visible on
  * screen (its own display text) — the relative order of values is never
  * announced, so the accessibility tree cannot leak the solution. Locked
  * tiles are disabled and announce their rank.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
 import { AppIcon } from '@/components/ui/app-icon';
@@ -50,8 +51,9 @@ export interface ValueGridProps {
   readonly columns?: number;
   /**
    * Resolved outcome from the reducer. When set, tiles render read-only
-   * verdict states (correct taps / wrong pick / dimmed rest). Null/omitted
-   * while the round is open.
+   * verdict states (correct taps / wrong pick / dimmed rest) and expression
+   * tiles flip-to-reveal their evaluated numeric answer. Null/omitted while
+   * the round is open.
    */
   readonly outcome?: RoundOutcome | null;
   /** The wrong tile on a mistake round (feedback reveal); else null. */
@@ -68,6 +70,26 @@ export function ValueGrid({
   mistakeTileId = null,
 }: ValueGridProps) {
   const theme = useTheme();
+  const [revealAnim] = useState(() => new Animated.Value(outcome !== null ? 1 : 0));
+
+  useEffect(() => {
+    if (outcome !== null) {
+      revealAnim.setValue(0);
+      Animated.timing(revealAnim, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      revealAnim.setValue(0);
+    }
+  }, [outcome, revealAnim]);
+
+  const flipScaleY = revealAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.85, 1.04, 1],
+  });
+
   // Leave slack for the inter-tile gaps so wrapped rows never overflow. The
   // percentage template stays inline so TS contextually types it as
   // `${number}%` (DimensionValue).
@@ -101,13 +123,17 @@ export function ValueGrid({
             : locked
               ? theme.accentSoft
               : theme.surface;
+        const evalSuffix =
+          outcome !== null && tile.kind === 'expression'
+            ? `, equals ${tile.value}`
+            : '';
         const accessibilityLabel =
           isCorrectPick
-            ? `Correct pick: ${tile.display}, position ${rank} of ${round.tiles.length}`
+            ? `Correct pick: ${tile.display}${evalSuffix}, position ${rank} of ${round.tiles.length}`
             : isMistake
-              ? `Wrong pick: ${tile.display}`
+              ? `Wrong pick: ${tile.display}${evalSuffix}`
               : outcome !== null
-                ? `Tile showing ${tile.display}, not placed`
+                ? `Tile showing ${tile.display}${evalSuffix}, not placed`
                 : `Tile showing ${tile.display}`;
         return (
           <Pressable
@@ -138,6 +164,23 @@ export function ValueGrid({
               numberOfLines={1}>
               {tile.display}
             </Text>
+            {outcome !== null && tile.kind === 'expression' ? (
+              <Animated.View
+                pointerEvents="none"
+                testID={testId(GAME_ID, 'tile-eval', tile.id)}
+                style={[
+                  styles.evalReveal,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    opacity: revealAnim,
+                    transform: [{ scaleY: flipScaleY }],
+                  },
+                ]}>
+                <Text style={[styles.evalText, { color: theme.textSecondary }]}>
+                  = {tile.value}
+                </Text>
+              </Animated.View>
+            ) : null}
             {locked ? (
               <View
                 pointerEvents="none"
@@ -182,10 +225,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.one,
+    gap: 4,
   },
   tileText: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  evalReveal: {
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  evalText: {
+    fontSize: 12,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   rankBadge: {

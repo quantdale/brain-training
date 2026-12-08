@@ -57,14 +57,32 @@ export interface MathMissingOperatorDifficultyParams {
 
 export type MathMissingOperatorPhase = 'intro' | 'answer' | 'roundResult' | 'results';
 
+/** Equation structural form: single-op, 2-op precedence, or balanced sides. */
+export type EquationKind = 'simple' | 'precedence' | 'balance';
+
 /** One generated equation; `answerOperator` is the unique correct operator. */
 export interface Equation {
   readonly a: number;
   readonly b: number;
-  /** Result: `a answerOperator b === c`. */
+  /**
+   * For `'simple'`: result `a op b === c`.
+   * For `'precedence'`: third left-hand operand in `a op0 b op1 c = d`.
+   * For `'balance'`: first right-hand operand in `a op0 b = c op1 d`.
+   */
   readonly c: number;
   /** The one operator among all four that makes the equation true. */
   readonly answerOperator: Operator;
+  /** Equation form; omitted/undefined is treated as `'simple'`. */
+  readonly kind?: EquationKind;
+  /**
+   * For `'precedence'`: right-hand target `d` in `a op0 b op1 c = d`.
+   * For `'balance'`: second right-hand operand `d` in `a op0 b = c op1 d`.
+   */
+  readonly d?: number;
+  /** For `'precedence'` / `'balance'`: visible fixed operator in the other slot. */
+  readonly fixedOperator?: Operator;
+  /** For `'precedence'` / `'balance'`: which slot is missing (`0` = left, `1` = right). */
+  readonly missingSlot?: 0 | 1;
 }
 
 export type MathMissingOperatorRoundOutcome = 'correct' | 'wrong' | 'timeout';
@@ -76,7 +94,7 @@ export interface MathMissingOperatorStats {
   readonly roundsCorrect: number;
   readonly bestStreak: number;
   readonly streak: number;
-  /** Sum of response times (ms) over all answered rounds (correct + wrong). */
+  /** Sum of response times (ms) over correct rounds only (AT-08). */
   readonly totalResponseMs: number;
   /** Rounds that expired without an answer. */
   readonly timeouts: number;

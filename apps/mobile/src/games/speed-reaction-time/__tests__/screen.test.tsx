@@ -15,7 +15,7 @@ import { createFakeClock, createInMemoryTutorialStore, createRng, testId } from 
 import type { CompleteSessionInput } from '@/db';
 import { computeXp } from '@/rating/pipeline';
 
-import { TUTORIAL_DEMO_DELAY_MS } from '../components/tutorial';
+import { TUTORIAL_DEMO_DELAY_MS, TUTORIAL_HOLD_WINDOW_MS } from '../components/tutorial';
 import { generateRoundDelay, isNoGoRound } from '../generator';
 import SpeedScreen from '../screen';
 import { seedToNumber } from '../session';
@@ -187,6 +187,15 @@ describe('SpeedScreen', () => {
       /Tap the button now/,
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-trigger')));
+    // Trial 2 (No-Go): wait for red ✕, then hold still until the hold window completes.
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-demo-status'))).toHaveTextContent(
+      /Watch the button/,
+    );
+    await advanceTime(clock, TUTORIAL_DEMO_DELAY_MS);
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-demo-status'))).toHaveTextContent(
+      /Hold still/,
+    );
+    await advanceTime(clock, TUTORIAL_HOLD_WINDOW_MS);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
 
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
@@ -208,10 +217,10 @@ describe('SpeedScreen', () => {
     const { clock } = await renderScreen({ seed: 'tut-fs', store: createInMemoryTutorialStore() });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
 
-    // Tapping before the demo GO resets the demo (attempt remount).
+    // Tapping before the demo GO resets trial 1 with feedback.
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-trigger')));
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-demo-status'))).toHaveTextContent(
-      /Watch the button/,
+      /Too early/,
     );
 
     await advanceTime(clock, TUTORIAL_DEMO_DELAY_MS + 1);
@@ -219,6 +228,15 @@ describe('SpeedScreen', () => {
       /Tap the button now/,
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-trigger')));
+
+    // Trial 2 (No-Go): tapping red ✕ restarts trial 2 with hold feedback.
+    await advanceTime(clock, TUTORIAL_DEMO_DELAY_MS);
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-trigger')));
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-demo-status'))).toHaveTextContent(
+      /hold still/i,
+    );
+    await advanceTime(clock, TUTORIAL_DEMO_DELAY_MS);
+    await advanceTime(clock, TUTORIAL_HOLD_WINDOW_MS);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
   });
@@ -301,9 +319,9 @@ describe('SpeedScreen', () => {
     expect(raw.bestReactionMs).toBe(goTrials > 0 ? 400 : null);
     expect(raw.reactions).toHaveLength(goTrials);
     expect(raw.noGoWithheld).toBe(withholds);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.0');
-    expect(raw.scoringVersion).toBe('1.3.0');
-    expect(raw.generatorVersion).toBe('1.1.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('1.4.0');
+    expect(raw.scoringVersion).toBe('1.4.0');
+    expect(raw.generatorVersion).toBe('1.2.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -536,5 +554,53 @@ describe('SpeedScreen', () => {
     await reactFast(clock, 400);
     await act(async () => {});
     expect(persister.completeSession).toHaveBeenCalledTimes(0); // still in session
+  });
+
+  it('PR-15 negative control: wait-phase copy and accessibility labels are byte-identical across Go and No-Go trials', async () => {
+    const goSeed = findPlainGoSeed('pr15-go', 1);
+    const noGoSeed = findNoGoSeed('pr15-nogo');
+
+    const first = await renderScreen({ seed: goSeed });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    const goWaitNode = screen.getByTestId(testId(GAME_ID, 'wait-status'));
+    const goWaitText = String(goWaitNode.props.children);
+    const goWaitA11y = goWaitNode.props.accessibilityLabel;
+    const goTriggerNode = screen.getByTestId(testId(GAME_ID, 'trigger'));
+    const goTriggerA11y = goTriggerNode.props.accessibilityLabel;
+    expect(
+      screen.getByTestId(`${testId(GAME_ID, 'trigger')}.tension-ring`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    await first.result.unmount();
+
+    await renderScreen({ seed: noGoSeed });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    const noGoWaitNode = screen.getByTestId(testId(GAME_ID, 'wait-status'));
+    const noGoWaitText = String(noGoWaitNode.props.children);
+    const noGoWaitA11y = noGoWaitNode.props.accessibilityLabel;
+    const noGoTriggerNode = screen.getByTestId(testId(GAME_ID, 'trigger'));
+    const noGoTriggerA11y = noGoTriggerNode.props.accessibilityLabel;
+
+    expect(noGoWaitText).toBe(goWaitText);
+    expect(noGoWaitA11y).toBe(goWaitA11y);
+    expect(noGoTriggerA11y).toBe(goTriggerA11y);
+  });
+
+  it('triggers graded reaction on onPressIn and deduplicates subsequent onPress', async () => {
+    const seed = findPlainGoSeed('pressin-rt', 1);
+    const { clock } = await renderScreen({ seed });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    await reachGo(clock, seed, 0);
+    await advanceClock(clock, 320);
+    const trigger = screen.getByTestId(testId(GAME_ID, 'trigger'));
+    await fireEvent(trigger, 'pressIn');
+    await fireEvent.press(trigger);
+
+    expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'reaction-ms'))).toHaveTextContent(
+      /Reaction 320 ms/,
+    );
   });
 });

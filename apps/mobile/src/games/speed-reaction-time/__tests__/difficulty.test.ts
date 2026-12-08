@@ -169,20 +169,26 @@ describe('nextDelayMinMs', () => {
 describe('sessionChallengeRating', () => {
   it('reports the SDK default rating for fixed levels', () => {
     const profile = resolveSpeedDifficulty('hard');
-    expect(sessionChallengeRating('hard', profile, 400)).toBe(profile.challengeRating);
+    expect(sessionChallengeRating('hard', profile, 800)).toBe(profile.challengeRating);
   });
 
-  it('maps the adaptive median reaction time linearly into [0, 1]', () => {
+  it('maps adaptive finalDelayMinMs piecewise-linearly into [0, 1] around neutral 1000 ms', () => {
     const profile = resolveSpeedDifficulty('adaptive');
-    expect(sessionChallengeRating('adaptive', profile, 400)).toBe(1); // at target
-    expect(sessionChallengeRating('adaptive', profile, 800)).toBe(0); // at fail
-    expect(sessionChallengeRating('adaptive', profile, 600)).toBe(0.5);
-    expect(sessionChallengeRating('adaptive', profile, 350)).toBe(1); // clamps above
-    expect(sessionChallengeRating('adaptive', profile, 900)).toBe(0); // clamps below
+    // Bounds: 600 ms (hardest) → 1, 1000 ms (neutral start) → 0.5, 2200 ms (easiest) → 0.
+    expect(sessionChallengeRating('adaptive', profile, 600)).toBe(1);
+    expect(sessionChallengeRating('adaptive', profile, 1000)).toBe(0.5);
+    expect(sessionChallengeRating('adaptive', profile, 2200)).toBe(0);
+    // 1 step harder (850 ms): 0.5 + 0.5 * (150 / 400) = 0.6875.
+    expect(sessionChallengeRating('adaptive', profile, 850)).toBeCloseTo(0.6875);
+    // 1 step easier (1150 ms): 0.5 * ((2200 - 1150) / 1200) = 0.4375.
+    expect(sessionChallengeRating('adaptive', profile, 1150)).toBeCloseTo(0.4375);
+    expect(sessionChallengeRating('adaptive', profile, 400)).toBe(1); // clamps above
+    expect(sessionChallengeRating('adaptive', profile, 3000)).toBe(0); // clamps below
   });
 
-  it('rates a session with no valid reaction at 0 (adaptive)', () => {
+  it('falls back to profile baseline when finalDelayMinMs is null or non-finite (adaptive)', () => {
     const profile = resolveSpeedDifficulty('adaptive');
-    expect(sessionChallengeRating('adaptive', profile, null)).toBe(0);
+    expect(sessionChallengeRating('adaptive', profile, null)).toBe(0.5);
+    expect(sessionChallengeRating('adaptive', profile, Number.NaN)).toBe(0.5);
   });
 });

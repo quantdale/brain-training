@@ -13,7 +13,10 @@ import type { CompleteSessionInput } from '@/db';
 
 import { quickCompareParamsForLevel } from '../difficulty';
 import { generateRound } from '../generator';
-import QuickCompareScreen from '../screen';
+import QuickCompareScreen, {
+  AUTO_ADVANCE_CORRECT_MS,
+  AUTO_ADVANCE_OTHER_MS,
+} from '../screen';
 import type { SessionPersistence } from '../session';
 import { GAME_ID } from '../types';
 import type { QuickCompareRawResult } from '../types';
@@ -89,26 +92,39 @@ describe('QuickCompareScreen', () => {
     expect(screen.queryByTestId(testId(GAME_ID, 'option', String(firstRound.optionLabels.length)))).toBeNull();
   });
 
-  it('opens the tutorial on first play and can skip it', async () => {
+  it('opens the tutorial on first play, completes interactive practice, and can skip it', async () => {
     const store = createInMemoryTutorialStore();
     await renderScreen({ store });
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial'))).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-skip')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
+    // Practice 1: 8 vs 14 -> wrong tap shows hint, right card advances
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', '0')));
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-hint'))).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', '1')));
+    // Practice 2: 9 vs 9 -> centered = pill completes practice
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', '2')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
   });
 
-  it('answers a round correctly and advances', async () => {
+  it('answers a round correctly and auto-advances after the feedback pulse', async () => {
     await renderScreen();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    // Duplicate in-stage score strip is removed; SessionHeader owns Score.
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', String(correctIndex(0)))));
 
     expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Correct!');
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next')));
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS);
+    });
     expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
   });
 
-  it('plays a full normal session end-to-end and persists the record', async () => {
+  it('plays a full normal session end-to-end via auto-advance and persists the record', async () => {
     const { persister } = await renderScreen();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
@@ -116,13 +132,11 @@ describe('QuickCompareScreen', () => {
       expect(screen.getByTestId(testId(GAME_ID, 'round', String(round + 1)))).toBeOnTheScreen();
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', String(correctIndex(round)))));
       expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toBeOnTheScreen();
-      if (round < ROUNDS - 1) {
-        await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next')));
-      }
+      await act(async () => {
+        jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS);
+      });
     }
 
-    // last round answered -> feedback; advance to results
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next')));
     expect(screen.getByTestId(testId(GAME_ID, 'results'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'accuracy'))).toHaveTextContent('100%');
     expect(screen.getByTestId(testId(GAME_ID, 'correct'))).toHaveTextContent(`${ROUNDS}/${ROUNDS}`);
@@ -150,7 +164,9 @@ describe('QuickCompareScreen', () => {
     // Answer round 0 correctly so the adaptive window shrinks 2200 → 2000 ms.
     const round0 = generateRound(createRng(SEED), 0, quickCompareParamsForLevel('adaptive'));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', String(round0.correctIndex))));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next')));
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS);
+    });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));
     await act(async () => {});
@@ -212,8 +228,10 @@ describe('QuickCompareScreen', () => {
     });
 
     expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Too slow');
-    // Exactly one miss recorded for round 1.
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next')));
+    // Exactly one miss recorded for round 1; auto-advances after feedback pulse.
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_ADVANCE_OTHER_MS);
+    });
     expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
   });
 
@@ -231,11 +249,13 @@ describe('QuickCompareScreen', () => {
     );
     expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Too slow');
 
-    // The expiry timer fires afterwards but is a no-op (round already resolved).
+    // The expiry timer fires afterwards but is a no-op; auto-advance moves
+    // cleanly to Round 2 without double-resolving Round 2.
     await act(async () => {
       jest.advanceTimersByTime(PARAMS.windowMs);
     });
-    expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Too slow');
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'verdict'))).toBeNull();
   });
 
   it('an answer strictly AFTER the deadline resolves the miss even while the expiry callback is stalled', async () => {
@@ -251,11 +271,13 @@ describe('QuickCompareScreen', () => {
     // The answer is rejected and the overdue window closes immediately.
     expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Too slow');
 
-    // The pending expiry cannot resolve the same round twice.
+    // The pending expiry cannot resolve the same round twice; auto-advance
+    // moves cleanly to Round 2 without resolving it.
     await act(async () => {
       jest.advanceTimersByTime(PARAMS.windowMs + 10);
     });
-    expect(screen.getByTestId(testId(GAME_ID, 'verdict'))).toHaveTextContent('Too slow');
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'verdict'))).toBeNull();
   });
 
   it('pausing at zero remaining then resuming still expires promptly (never buys time)', async () => {

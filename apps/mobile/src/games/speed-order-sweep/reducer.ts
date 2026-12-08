@@ -123,6 +123,7 @@ function reduceGameState(
         round,
         clearedCount: 0,
         roundStartedAtMs: action.roundStartedAtMs,
+        onsetCommitted: false,
         deadlineMs: action.roundStartedAtMs + params.initialWindowMs,
         lastClearAtMs: action.roundStartedAtMs,
         lastVerdict: null,
@@ -137,6 +138,25 @@ function reduceGameState(
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
+      };
+    }
+
+    case 'commit-round-onset': {
+      if (
+        state.phase !== 'active' ||
+        state.paused ||
+        state.onsetCommitted ||
+        state.clearedCount > 0 ||
+        state.round === null
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        roundStartedAtMs: action.roundStartedAtMs,
+        deadlineMs: action.roundStartedAtMs + state.windowMs,
+        lastClearAtMs: action.roundStartedAtMs,
+        onsetCommitted: true,
       };
     }
 
@@ -262,6 +282,7 @@ function reduceGameState(
         round,
         clearedCount: 0,
         roundStartedAtMs: action.roundStartedAtMs,
+        onsetCommitted: false,
         deadlineMs: action.roundStartedAtMs + windowMs,
         lastClearAtMs: action.roundStartedAtMs,
         lastVerdict: null,

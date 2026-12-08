@@ -90,6 +90,11 @@ export interface MathStats {
   readonly fastestMs: number | null;
   /** Sum of response times of correct answers (speed/avg-correct derivation). */
   readonly totalCorrectMs: number;
+  /**
+   * Sum of per-problem speed factors `clamp01(1 - elapsedMs / problemBudgetMs)`
+   * across correct answers (PR-17: preserves per-problem adaptive budgets).
+   */
+  readonly totalSpeedFactor: number;
 }
 
 export const INITIAL_STATS: Readonly<MathStats> = Object.freeze({
@@ -100,6 +105,7 @@ export const INITIAL_STATS: Readonly<MathStats> = Object.freeze({
   streak: 0,
   fastestMs: null,
   totalCorrectMs: 0,
+  totalSpeedFactor: 0,
 });
 
 /**
@@ -117,6 +123,12 @@ export interface MathRawResult extends GameRawResult {
   readonly fastestMs: number | null;
   /** Average response time of correct answers in ms; null when none. */
   readonly avgCorrectMs: number | null;
+  /**
+   * Mean per-problem speed factor `1 - elapsedMs / problemBudgetMs` across
+   * correct answers (PR-17: normalizes Adaptive rounds against each problem's
+   * actual budget). Null when no problems were answered correctly.
+   */
+  readonly meanSpeedFactor?: number | null;
   /** Per-problem time budget in ms (0 = untimed). */
   readonly timeBudgetMs: number;
   readonly challengeRating: number;

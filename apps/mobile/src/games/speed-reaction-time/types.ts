@@ -185,6 +185,8 @@ export type SpeedAction =
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number; nowMs?: number }
   /** GO signal displayed; `goAtMs` is the monotonic clock reading at display time. */
   | { type: 'go'; goAtMs: number; stamp?: SpeedRoundStamp }
+  /** Committed presentation onset from `useLayoutEffect` right after GO renders. */
+  | { type: 'commit-go-onset'; goAtMs: number; stamp?: SpeedRoundStamp }
   /** Valid reaction: `rtMs` was measured with the monotonic clock. */
   | { type: 'tap'; rtMs: number; stamp?: SpeedRoundStamp }
   /** Tap before the GO signal. */
@@ -249,6 +251,8 @@ export interface SpeedGameState {
   isNoGoRound: boolean;
   /** Monotonic clock reading when GO was displayed; null before GO. */
   goAtMs: number | null;
+  /** True once `useLayoutEffect` has anchored `goAtMs` to committed presentation. */
+  goOnsetCommitted: boolean;
   roundOutcome: RoundOutcome | null;
   stats: SpeedStats;
   forced: boolean;
@@ -286,6 +290,7 @@ export function createInitialSpeedState(): SpeedGameState {
     delayMs: 0,
     isNoGoRound: false,
     goAtMs: null,
+    goOnsetCommitted: false,
     roundOutcome: null,
     stats: { ...INITIAL_STATS },
     forced: false,

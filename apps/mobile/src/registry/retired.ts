@@ -47,6 +47,13 @@ export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>
       retiredAtVersion: '2.0.0',
       supersededByGameId: 'memory',
     },
+    'speed-color-match': {
+      id: 'speed-color-match',
+      name: 'Color Match',
+      primaryCategory: 'Speed',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.0.0',
+    },
   });
 
 /** Test-only override installed by unit tests to simulate retired games. */

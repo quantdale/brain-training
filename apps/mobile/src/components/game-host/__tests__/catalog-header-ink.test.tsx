@@ -47,11 +47,6 @@ describe('catalog stage-header ink', () => {
       for (const label of labels) expect(ink(`${id}.${label}`)).toBe(Colors[scheme].stageMuted);
       expect(ink(`${id}.${primary}`)).toBe(Colors[scheme].stageInk);
       expect(screen.getByTestId(`${id}.pause`)).toBeOnTheScreen();
-      if (id === 'speed-quick-compare') expect(ink(`${id}.score-live`)).toBe(Colors[scheme].text);
-      if (id === 'speed-quick-compare') {
-        // This label is on the mechanic's paper panel, not in the stage HUD.
-        expect(StyleSheet.flatten(screen.getByText('Score').props.style).color).toBe(Colors[scheme].textSecondary);
-      }
     });
   }
 

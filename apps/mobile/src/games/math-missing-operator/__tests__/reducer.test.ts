@@ -52,8 +52,7 @@ describe('mathMissingOperatorGameReducer', () => {
         let state = startedState(level, `no-repeat-${seed}`);
         const seen: string[] = [];
         while (state.phase === 'answer' && state.equation !== null) {
-          const { a, b, c } = state.equation;
-          seen.push(`${a},${b},${c}`);
+          seen.push(equationKey(state.equation));
           state = mathMissingOperatorGameReducer(state, { type: 'round-timeout' });
           state = mathMissingOperatorGameReducer(state, {
             stamp: continuationStamp(state),
@@ -131,12 +130,13 @@ describe('mathMissingOperatorGameReducer', () => {
     const slow = mathMissingOperatorGameReducer(state, {
       type: 'answer-round',
       operator: state.equation!.answerOperator,
-      responseMs: budget,
+      responseMs: budget - 1,
     });
-    expect(slow.stats.score).toBe(100); // at budget → base only
+    expect(slow.roundOutcome).toBe('correct');
+    expect(slow.stats.score).toBe(100); // just inside budget → base only
   });
 
-  it('records a wrong answer without a score and breaks the streak', () => {
+  it('AT-08: records a wrong answer without score or RT contribution and breaks the streak', () => {
     const state = startedState();
     const wrongOp =
       state.equation!.answerOperator === '+' ? '-' : '+';
@@ -149,7 +149,23 @@ describe('mathMissingOperatorGameReducer', () => {
     expect(next.stats.roundsCorrect).toBe(0);
     expect(next.stats.score).toBe(0);
     expect(next.stats.streak).toBe(0);
-    expect(next.stats.totalResponseMs).toBe(100);
+    // Wrong-answer RT must NOT enter totalResponseMs (AT-08).
+    expect(next.stats.totalResponseMs).toBe(0);
+
+    // Subsequent correct answer in 6000ms must keep avgResponseMs at 6000ms,
+    // uninflated by the fast 100ms wrong tap.
+    const round2 = mathMissingOperatorGameReducer(next, {
+      stamp: continuationStamp(next),
+      type: 'next-round',
+      roundStartedAtMs: 200,
+    });
+    const afterCorrect = mathMissingOperatorGameReducer(round2, {
+      type: 'answer-round',
+      operator: round2.equation!.answerOperator,
+      responseMs: 6000,
+    });
+    expect(afterCorrect.stats.roundsCorrect).toBe(1);
+    expect(afterCorrect.stats.totalResponseMs).toBe(6000);
   });
 
   it('ignores answers while paused or outside the answer phase', () => {
@@ -386,20 +402,22 @@ describe('restart state hygiene', () => {
 });
 
 describe('answer-round budget convergence', () => {
-  it('scores an answer strictly past the round budget as a timeout, not a correct answer', () => {
+  it('scores an answer at or past the round budget as a timeout (aligned <= deadline boundary)', () => {
     const state = startedState();
     const equation = expectedEquation(0);
     const budget = budgetForRound(PARAMS, 0);
-    const resolved = mathMissingOperatorGameReducer(state, {
-      type: 'answer-round',
-      operator: equation.answerOperator,
-      responseMs: budget + 1,
-    });
-    expect(resolved.phase).toBe('roundResult');
-    expect(resolved.roundOutcome).toBe('timeout');
-    expect(resolved.lastAnsweredOperator).toBeNull();
-    expect(resolved.stats.roundsCorrect).toBe(0);
-    expect(resolved.stats.timeouts).toBe(1);
-    expect(resolved.stats.score).toBe(0);
+    for (const responseMs of [budget, budget + 1]) {
+      const resolved = mathMissingOperatorGameReducer(state, {
+        type: 'answer-round',
+        operator: equation.answerOperator,
+        responseMs,
+      });
+      expect(resolved.phase).toBe('roundResult');
+      expect(resolved.roundOutcome).toBe('timeout');
+      expect(resolved.lastAnsweredOperator).toBeNull();
+      expect(resolved.stats.roundsCorrect).toBe(0);
+      expect(resolved.stats.timeouts).toBe(1);
+      expect(resolved.stats.score).toBe(0);
+    }
   });
 });

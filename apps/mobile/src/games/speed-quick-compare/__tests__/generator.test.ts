@@ -4,7 +4,6 @@ import { createRng } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
 
 import {
-  DECOY_BAND,
   buildDecoyValues,
   generateRound,
   generateSessionRounds,
@@ -19,15 +18,14 @@ function sumOf(round: QuickCompareRound, side: 'left' | 'right'): number {
   return round[side].numbers.reduce((a, b) => a + b, 0);
 }
 
-/** The canonical correct value/label of a round (mirrors the generator rule). */
+/** The canonical correct direct-tap label of a round (mirrors the generator rule). */
 function correctAnswerOf(round: QuickCompareRound): string {
-  if (round.promptType === 'same-different') {
-    return round.left.numbers[0] === round.right.numbers[0] ? 'Same' : 'Different';
+  const leftVal = sumOf(round, 'left');
+  const rightVal = sumOf(round, 'right');
+  if (leftVal === rightVal) {
+    return '=';
   }
-  if (round.promptType === 'magnitude') {
-    return String(Math.max(round.left.numbers[0], round.right.numbers[0]));
-  }
-  return String(Math.max(sumOf(round, 'left'), sumOf(round, 'right')));
+  return leftVal > rightVal ? 'Left' : 'Right';
 }
 
 describe('generateRound', () => {
@@ -65,12 +63,17 @@ describe('generateRound', () => {
     for (let seed = 0; seed < 100; seed += 1) {
       const round = generateRound(createRng(`inv-${seed}`), seed, normal);
       if (round.promptType === 'same-different') {
+        expect(round.hasTieOption).toBe(true);
+        expect(round.optionLabels).toEqual(['Left', 'Right', '=']);
         const same = round.left.numbers[0] === round.right.numbers[0];
-        // Either both equal (answer Same) or both distinct (answer Different).
-        expect(round.correctIndex === round.optionLabels.indexOf('Same')).toBe(same);
+        expect(round.correctIndex === 2).toBe(same);
       } else if (round.promptType === 'magnitude') {
+        expect(round.hasTieOption).toBe(false);
+        expect(round.optionLabels).toEqual(['Left', 'Right']);
         expect(round.left.numbers[0]).not.toBe(round.right.numbers[0]);
       } else {
+        expect(round.hasTieOption).toBe(false);
+        expect(round.optionLabels).toEqual(['Left', 'Right']);
         expect(sumOf(round, 'left')).not.toBe(sumOf(round, 'right'));
       }
     }
@@ -84,75 +87,36 @@ describe('generateRound', () => {
   });
 });
 
-describe('v2 numeric decoys', () => {
-  it('gives same/different rounds exactly the binary pair at every optionCount', () => {
+describe('direct-tap split-card options & boundary-tie repair', () => {
+  it('gives tie-capable rounds Left/Right/= and strict rounds Left/Right', () => {
     for (const level of LEVELS) {
       const params = quickCompareParamsForLevel(level);
       for (let seed = 0; seed < 60; seed += 1) {
-        const round = generateRound(createRng(`bin-${seed}`), seed % 6, params);
-        if (round.promptType !== 'same-different') {
-          continue;
+        const round = generateRound(createRng(`duel-${seed}`), seed % 6, params);
+        if (round.promptType === 'same-different') {
+          expect(round.hasTieOption).toBe(true);
+          expect(round.optionLabels).toEqual(['Left', 'Right', '=']);
+        } else {
+          expect(round.hasTieOption).toBe(false);
+          expect(round.optionLabels).toEqual(['Left', 'Right']);
         }
-        expect([...round.optionLabels].sort()).toEqual(['Different', 'Same']);
       }
     }
   });
 
-  it('numeric prompts carry optionCount plausible values including the true answer', () => {
-    for (const level of ['normal', 'hard', 'expert'] as const) {
-      const params = quickCompareParamsForLevel(level);
-      let sawNumeric = false;
-      for (let seed = 0; seed < 120 && !sawNumeric; seed += 1) {
-        const round = generateRound(createRng(`num-${seed}`), seed % 6, params);
-        if (round.promptType === 'same-different') {
-          continue;
-        }
-        sawNumeric = true;
-        expect(round.optionLabels).toHaveLength(params.optionCount);
-        const correct = Number(correctAnswerOf(round));
-        const numbers = round.optionLabels.map(Number);
-        expect(numbers.filter((n) => n === correct)).toHaveLength(1); // uniqueness
-        for (const n of numbers) {
-          expect(Number.isInteger(n)).toBe(true);
-          expect(n).toBeGreaterThanOrEqual(1);
-        }
-      }
-      expect(sawNumeric).toBe(true);
-    }
-  });
-
-  it('keeps decoys inside the ±15% plausibility band whenever the band can supply them', () => {
-    const levels: DifficultyLevel[] = ['normal', 'hard', 'expert', 'adaptive'];
-    for (const level of levels) {
-      const params = quickCompareParamsForLevel(level);
-      for (let seed = 0; seed < 120; seed += 1) {
-        const round = generateRound(createRng(`band-${seed}`), seed % 6, params);
-        if (round.promptType === 'same-different') {
-          continue;
-        }
-        const correct = Number(correctAnswerOf(round));
-        const shown =
-          round.promptType === 'magnitude'
-            ? [round.left.numbers[0], round.right.numbers[0]]
-            : [sumOf(round, 'left'), sumOf(round, 'right')];
-        const lo = Math.min(...shown);
-        const hi = Math.max(...shown);
-        const bandLo = Math.max(1, Math.ceil(lo * (1 - DECOY_BAND)));
-        const bandHi = Math.floor(hi * (1 + DECOY_BAND));
-        // In-band supply excluding the correct value itself:
-        const supply = Math.max(0, bandHi - bandLo + 1) - (correct >= bandLo && correct <= bandHi ? 1 : 0);
-        const needed = params.optionCount - 1;
-        if (supply >= needed) {
-          for (const label of round.optionLabels) {
-            const n = Number(label);
-            if (n === correct) {
-              continue;
-            }
-            expect(n).toBeGreaterThanOrEqual(bandLo);
-            expect(n).toBeLessThanOrEqual(bandHi);
-          }
-        }
-      }
+  it('repairs sum-compare ties even at tight upper/lower boundaries (maxValue=2)', () => {
+    const tightParams: QuickCompareDifficultyParams = {
+      rounds: 10,
+      windowMs: 2000,
+      promptTypes: ['sum-compare'],
+      maxValue: 2,
+      optionCount: 2,
+      spreadPct: 15,
+    };
+    for (let seed = 0; seed < 200; seed += 1) {
+      const round = generateRound(createRng(`tie-repair-${seed}`), seed, tightParams);
+      expect(sumOf(round, 'left')).not.toBe(sumOf(round, 'right'));
+      expect(validateRound(round).ok).toBe(true);
     }
   });
 

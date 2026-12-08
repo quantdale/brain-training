@@ -119,12 +119,17 @@ describe('NumberLineScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'line-label-max'))).toHaveTextContent('100');
   });
 
-  it('opens the tutorial on first play and completes it', async () => {
+  it('opens the tutorial on first play and completes interactive placement practice', async () => {
     const store = createInMemoryTutorialStore();
     await renderScreen({ seed: 'tut', store });
 
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial'))).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
+    // Interactive practice: place 7 on [0, 10] (fraction 0.7 -> x = 70 on width 100).
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'number-line')), {
+      nativeEvent: { locationX: 70 },
+    });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit-estimate')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
   });

@@ -14,7 +14,7 @@
  * `PauseOverlay` and hidden from the accessibility tree while paused, so the
  * board cannot be studied during a pause.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import {
@@ -47,12 +47,12 @@ import {
 } from '@/components/game-host';
 import type { GameHostView } from '@/components/game-host';
 
-import { GameButton } from './components/button';
 import { QaPanel } from './components/qa-panel';
 import { RoundWindow } from './components/round-window';
 import { TokenGrid } from './components/token-grid';
 import { Tutorial } from './components/tutorial';
 import {
+  nextWindowMs,
   orderSweepParamsFromProfile,
   sessionChallengeRating,
 } from './difficulty';
@@ -72,6 +72,11 @@ import type { SessionPersistence } from './session';
 import { GAME_ID, createInitialOrderSweepState } from './types';
 import type { OrderSweepAction, OrderSweepCueStamp } from './types';
 import { SCORING_VERSION } from './versions';
+
+/** Auto-advance delay after a cleared/perfect round (non-blocking pulse). */
+export const ROUND_ADVANCE_DELAY_MS = 900;
+/** Auto-advance delay after an expired round so the player reads the miss. */
+export const EXPIRED_ADVANCE_DELAY_MS = 1200;
 
 /** Verdict kinds for the tap/round cue. */
 type SweepCueVerdict = 'hit' | 'wrong' | 'perfect' | 'cleared' | 'missed';
@@ -130,7 +135,7 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
           edge: theme.success,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successText' as const,
         }
       : verdict === 'wrong'
         ? {
@@ -141,7 +146,7 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
             edge: theme.danger,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerText' as const,
           }
         : verdict === 'perfect'
           ? {
@@ -152,7 +157,7 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
               edge: theme.success,
               badge: theme.success,
               glyphColor: theme.successOn,
-              text: 'success' as const,
+              text: 'successText' as const,
             }
           : verdict === 'cleared'
             ? {
@@ -163,7 +168,7 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
                 edge: theme.success,
                 badge: theme.success,
                 glyphColor: theme.successOn,
-                text: 'success' as const,
+                text: 'successText' as const,
               }
             : {
                 label: 'Missed',
@@ -173,7 +178,7 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
                 edge: theme.warning,
                 badge: theme.warning,
                 glyphColor: theme.warningOn,
-                text: 'warning' as const,
+                text: 'warningText' as const,
               };
 
   return (
@@ -277,6 +282,30 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
   const rounds = params?.rounds ?? 5;
   const inSession = state.phase === 'active' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
+
+  // ---- Committed presentation onset: anchor roundStartedAtMs & deadlineMs
+  // once the new board has actually committed to the screen.
+  useLayoutEffect(() => {
+    if (state.phase !== 'active' || state.paused || state.onsetCommitted) return;
+    if (readStatus() !== 'active') return;
+    dispatch({ type: 'commit-round-onset', roundStartedAtMs: readActiveTime(), cue });
+  }, [state.phase, state.paused, state.onsetCommitted, cue, readActiveTime, readStatus, dispatch]);
+
+  // ---- Short non-blocking auto-advance between rounds (no manual "Next").
+  useEffect(() => {
+    if (state.phase !== 'roundResult' || state.paused) return;
+    const delayMs =
+      state.roundOutcome === 'expired' ? EXPIRED_ADVANCE_DELAY_MS : ROUND_ADVANCE_DELAY_MS;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled || readStatus() !== 'active') return;
+      dispatch({ type: 'next-round', roundStartedAtMs: readActiveTime(), cue });
+    }, delayMs);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.roundOutcome, cue, readActiveTime, readStatus, dispatch]);
 
   // ---- Window expiry: one timer per round, scheduled from the monotonic
   // deadline. Pause deactivates the timer; resume re-schedules with the
@@ -441,7 +470,7 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
         return;
       }
       const nowMs = readActiveTime();
-      if (current.deadlineMs !== null && nowMs > current.deadlineMs) {
+      if (current.deadlineMs !== null && nowMs >= current.deadlineMs) {
         dispatch({ type: 'round-expired', nowMs, cue });
         return;
       }
@@ -452,11 +481,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
     },
     [readActiveTime, readStatus, cue, dispatch],
   );
-
-  const handleNextRound = useCallback(() => {
-    if (readStatus() !== 'active') return;
-    dispatch({ type: 'next-round', roundStartedAtMs: readActiveTime(), cue });
-  }, [readActiveTime, readStatus, cue, dispatch]);
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -511,6 +535,11 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
         ? 'hit'
         : state.lastVerdict;
 
+  const nextRoundWindowMs =
+    params !== null && state.difficulty !== null && !isLastRound
+      ? nextWindowMs(state.windowMs, state.roundOutcome === 'perfect', state.difficulty, params)
+      : null;
+
   const view: GameHostView =
     state.phase === 'intro' ? 'intro' : state.phase === 'results' ? 'results' : 'session';
 
@@ -545,20 +574,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. The
-          GameHost `score` prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
-
           {/* The prompt and the board stay mounted while feedback shows: the
           round verdict must never cover the stem. The cue remounts per tap /
           per round so its pop replays; it is fixed-size and inert. */}
@@ -624,23 +639,26 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
                 {state.roundWrongTaps} wrong tap{state.roundWrongTaps === 1 ? '' : 's'}
               </ThemedText>
               {state.roundOutcome === 'perfect' ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Flawless — the next window shrinks to {state.windowMs} ms.
+                <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'round-window-note')}>
+                  {isLastRound
+                    ? 'Flawless final sweep.'
+                    : nextRoundWindowMs !== null && nextRoundWindowMs < state.windowMs
+                      ? `Flawless — next window ${nextRoundWindowMs} ms.`
+                      : `Flawless — window at minimum ${state.windowMs} ms.`}
                 </ThemedText>
               ) : state.roundOutcome === 'cleared' ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Cleared with mistakes — the window holds at {state.windowMs} ms.
+                <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'round-window-note')}>
+                  {isLastRound
+                    ? 'Final board cleared.'
+                    : nextRoundWindowMs !== null && nextRoundWindowMs > state.windowMs
+                      ? `Cleared with mistakes — next window ${nextRoundWindowMs} ms.`
+                      : `Cleared with mistakes — window holds at ${state.windowMs} ms.`}
                 </ThemedText>
               ) : (
-                <ThemedText type="small" themeColor="textSecondary">
+                <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'round-window-note')}>
                   Sweep the whole board before the bar empties.
                 </ThemedText>
               )}
-              <GameButton
-                testID={testId(GAME_ID, 'next-round')}
-                label={isLastRound ? 'See results' : 'Next round'}
-                onPress={handleNextRound}
-              />
             </View>
           ) : null}
         </>
@@ -729,11 +747,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

@@ -12,7 +12,9 @@ import { packVersion } from '@/sdk/version-pack';
 // 077: accepted hits share the rendered dp floor and each target receives its
 // full deadline. Historical scores retain the previous input/timing rules.
 // Only the current, unpaused result continuation can advance a round.
-export const SCORING_VERSION = '1.3.0';
+// 2.0 (085): Go-orb vs X-decoy discrimination at Normal+, 44dp physical edge
+// clearance, post-layout committed onset, onPressIn timing, accessible grid.
+export const SCORING_VERSION = '2.0.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

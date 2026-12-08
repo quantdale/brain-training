@@ -144,7 +144,8 @@ describe('ReactionTimeScreen verdict cue', () => {
     const { clock } = await renderScreen(seed);
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
     await reachGo(clock, seed, 0);
     await advanceClock(clock, 400);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'trigger')));
@@ -243,11 +244,12 @@ describe('ReactionTimeScreen verdict cue', () => {
     expect(within(cue).queryByTestId('status-icon-check', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('animates the score live in session and in results', async () => {
+  it('displays live score in the session header without a duplicate strip and animates in results', async () => {
     await renderScreen('verdict-score');
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

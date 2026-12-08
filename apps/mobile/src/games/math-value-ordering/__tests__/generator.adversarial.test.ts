@@ -7,15 +7,14 @@ import { createRng } from '@/sdk';
 
 import { ADAPTIVE_PARAMS, VALUE_ORDERING_DIFFICULTY_PARAMS } from '../difficulty';
 import {
-  EXPRESSION_OPERATORS,
   evaluateExpression,
+  evaluateTileExpression,
   formatExpression,
   generateRound,
   generateSessionRounds,
   sortedValuesOf,
   validateRound,
 } from '../generator';
-import type { ExpressionOperator } from '../generator';
 import type { ValueOrderingDifficultyParams, ValueOrderingRound } from '../types';
 
 const LEVELS = ['easy', 'normal', 'hard', 'expert'] as const;
@@ -27,12 +26,6 @@ function allParams(): { label: string; params: ValueOrderingDifficultyParams }[]
     ...LEVELS.map((level) => ({ label: level, params: VALUE_ORDERING_DIFFICULTY_PARAMS[level] })),
     { label: 'adaptive', params: ADAPTIVE_PARAMS },
   ];
-}
-
-/** Parse an expression display back into (a, operator, b). */
-function parseExpression(display: string): { a: number; op: ExpressionOperator; b: number } {
-  const [a, op, b] = display.split(' ');
-  return { a: Number(a), op: op as ExpressionOperator, b: Number(b) };
 }
 
 describe('generator property sweep (seeds × difficulties)', () => {
@@ -78,10 +71,8 @@ describe('generator property sweep (seeds × difficulties)', () => {
             if (tile.kind !== 'expression') {
               continue;
             }
-            const { a, op, b } = parseExpression(tile.display);
-            expect(EXPRESSION_OPERATORS).toContain(op);
-            expect(evaluateExpression(op, a, b)).toBe(tile.value);
-            // The subtraction swap guarantees non-negative results.
+            expect(evaluateTileExpression(tile.display)).toBe(tile.value);
+            // Expression values are always non-negative integers.
             expect(tile.value).toBeGreaterThanOrEqual(0);
           }
         }
@@ -176,8 +167,7 @@ describe('collision-forced generation (fallback paths)', () => {
       expect(validation.ok).toBe(true);
       for (const tile of round.tiles) {
         if (tile.kind === 'expression') {
-          const { a, op, b } = parseExpression(tile.display);
-          expect(evaluateExpression(op, a, b)).toBe(tile.value);
+          expect(evaluateTileExpression(tile.display)).toBe(tile.value);
         } else {
           expect(tile.display).toBe(String(tile.value));
         }

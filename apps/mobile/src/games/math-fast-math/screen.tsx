@@ -64,6 +64,10 @@ import { SCORING_VERSION } from './versions';
 /** Budget ticker granularity in ms (drives both display and timeout checks). */
 export const TIMER_TICK_MS = 100;
 
+/** Crisp auto-advance sprint cadence after feedback (PR-17). */
+export const AUTO_ADVANCE_HIT_MS = 450;
+export const AUTO_ADVANCE_MISS_MS = 1100;
+
 export interface MathScreenProps {
   /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
@@ -127,19 +131,19 @@ export default function MathScreen(props: MathScreenProps = {}) {
   const ownsRenderedInput = useCallback(() =>
     readStatus() === 'active' && isCurrentSession(renderedContinuation.sessionId) &&
     ownsContinuation(stateRef.current, renderedContinuation), [renderedContinuation, readStatus, isCurrentSession]);
-  const handleContinue = () => {
-    if (session.status() !== 'active' || !session.isCurrentSession(renderedContinuation.sessionId)) {
+  const handleContinue = useCallback(() => {
+    if (readStatus() !== 'active' || !isCurrentSession(renderedContinuation.sessionId)) {
       return;
     }
     const current = stateRef.current;
     const action: MathAction = {
-      type: 'next-problem', stamp: renderedContinuation, startedAtActiveMs: session.elapsedMs(),
+      type: 'next-problem', stamp: renderedContinuation, startedAtActiveMs: readElapsedMs(),
     };
     const next = mathGameReducer(current, action);
     if (next === current) return;
     stateRef.current = next;
     dispatch(action);
-  };
+  }, [readStatus, isCurrentSession, renderedContinuation, readElapsedMs, dispatch]);
 
   const tutorial = useMemo(() => createMathTutorialLifecycle(tutorialStore), [tutorialStore]);
   const qaHooks = useMemo(() => createMathQaForceStateHooks(dispatch), [dispatch]);
@@ -177,6 +181,27 @@ export default function MathScreen(props: MathScreenProps = {}) {
     return () => { cancelled = true; clearInterval(timer); clearTimeout(deadline); };
   }, [state.phase, state.paused, state.tutorialOpen, state.problemBudgetMs,
     state.problemStartActiveMs, ownsRenderedInput, readElapsedMs, dispatchContinuation]);
+
+  // ---- Auto-advance sprint cadence: after brief feedback (450ms hit / 1100ms
+  // miss), advance automatically to the next problem or results. Pauses,
+  // tutorial overlays, and manual Next taps cancel the timer cleanly.
+  useEffect(() => {
+    if (state.phase !== 'feedback' || state.paused || state.tutorialOpen || state.outcome === null) {
+      return;
+    }
+    let cancelled = false;
+    const delayMs =
+      state.outcome === 'correct' ? AUTO_ADVANCE_HIT_MS : AUTO_ADVANCE_MISS_MS;
+    const timer = setTimeout(() => {
+      if (!cancelled && ownsRenderedInput()) {
+        handleContinue();
+      }
+    }, delayMs);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.tutorialOpen, state.outcome, ownsRenderedInput, handleContinue]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {

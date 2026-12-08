@@ -7,8 +7,8 @@
   ],
   "description": "Targets pop up one at a time — tap each one before its window closes to keep the streak alive.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.1.1",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true
 }

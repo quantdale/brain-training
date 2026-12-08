@@ -122,8 +122,6 @@ import * as transformMatchGen from '@/games/spatial-transform-match/generator';
 import { DIFFICULTY_PARAMS as TRANSFORM_MATCH_PARAMS } from '@/games/spatial-transform-match/difficulty';
 
 // ------------------------- SPEED -------------------------
-import * as colorMatchGen from '@/games/speed-color-match/generator';
-import { SPEED_COLOR_MATCH_DIFFICULTY_PARAMS } from '@/games/speed-color-match/difficulty';
 import * as orderSweepGen from '@/games/speed-order-sweep/generator';
 import { ORDER_SWEEP_DIFFICULTY_PARAMS } from '@/games/speed-order-sweep/difficulty';
 import * as quickCompareGen from '@/games/speed-quick-compare/generator';
@@ -822,20 +820,6 @@ const GAMES_SPATIAL: GameAdapter[] = [
 ];
 
 const GAMES_SPEED: GameAdapter[] = [
-  {
-    id: 'speed-color-match',
-    build: (seed, level) => {
-      const p = (SPEED_COLOR_MATCH_DIFFICULTY_PARAMS as any)[level];
-      const trials = (colorMatchGen as any).generateTrials({
-        rng: createRng(seed),
-        totalTrials: p.trials,
-        incongruentCount: Math.round(p.trials * p.incongruentRatio),
-      });
-      return trials as unknown[];
-    },
-    branch: (r) => [r.swatchColor === r.labelColor ? 'congruent' : 'incongruent'],
-    expectedBranches: () => ['congruent', 'incongruent'],
-  },
   {
     id: 'speed-order-sweep',
     build: (seed, level) => {

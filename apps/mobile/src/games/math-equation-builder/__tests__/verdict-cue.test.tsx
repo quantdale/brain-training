@@ -89,8 +89,9 @@ describe('MathEquationBuilderScreen verdict cue', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'equation'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'target'))).toBeOnTheScreen();
 
-    // The live score readout is visible during the session.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // The live score readout is visible in SessionHeader (no duplicate in-stage score strip).
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
   });
 
   it('differs the correct display from the wrong display by fill and icon', async () => {

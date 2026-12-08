@@ -46,7 +46,7 @@ export function FeedbackPanel({
           soft: theme.successSoft,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successText' as const,
           testID: 'feedback-correct',
         }
       : outcome === 'incorrect'
@@ -56,7 +56,7 @@ export function FeedbackPanel({
             soft: theme.dangerSoft,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerText' as const,
             testID: 'feedback-incorrect',
           }
         : {
@@ -65,7 +65,7 @@ export function FeedbackPanel({
             soft: theme.warningSoft,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warning' as const,
+            text: 'warningText' as const,
             testID: 'feedback-timeout',
           };
   const expected =

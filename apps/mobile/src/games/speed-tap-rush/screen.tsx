@@ -16,8 +16,8 @@
  * (`deadlineMs - clock.now()`). The field is covered by the opaque shared
  * `PauseOverlay` and hidden from the accessibility tree while paused.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
@@ -46,7 +46,7 @@ import { sessionChallengeRating, tapRushParamsFromProfile } from './difficulty';
 import { gameDefinition } from './game-definition';
 import { createTapRushQaForceStateHooks, createTapRushTutorialLifecycle } from './hooks';
 import { tapRushGameReducer } from './reducer';
-import { normalizeTapRushResult } from './scoring';
+import { bestOf, normalizeTapRushResult } from './scoring';
 import {
   buildSessionRecord,
   buildTapRushRawResult,
@@ -68,6 +68,8 @@ export interface TapRushScreenProps {
   persistSession?: SessionPersistence;
   /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
+  /** Optional override for screen-reader accessible grid mode (tests/QA). */
+  accessibleGridMode?: boolean;
 }
 /**
  * TapVerdictCue — instant multi-channel verdict for the just-resolved target.
@@ -112,22 +114,28 @@ function TapVerdictCue({ verdict }: { verdict: TargetVerdict | null }) {
     );
   }
 
-  const hit = verdict === 'hit';
+  const positive = verdict === 'hit' || verdict === 'avoid';
   return (
     <View
       testID={testId(GAME_ID, 'verdict')}
-      style={[styles.cue, { backgroundColor: hit ? theme.success : theme.danger }]}
+      style={[styles.cue, { backgroundColor: positive ? theme.success : theme.danger }]}
       accessible
       accessibilityLabel={
-        hit ? 'Last tap: hit' : verdict === 'wrong' ? 'Last tap: wrong' : 'Last tap: missed'
+        verdict === 'hit'
+          ? 'Last tap: hit'
+          : verdict === 'avoid'
+            ? 'Last tap: decoy avoided'
+            : verdict === 'wrong'
+              ? 'Last tap: wrong'
+              : 'Last tap: missed'
       }
       accessibilityLiveRegion="polite">
       <Animated.View style={{ transform: [{ scale }] }}>
         <AppIcon
-          name={hit ? 'check' : 'close'}
+          name={positive ? 'check' : 'close'}
           size={24}
-          tone={hit ? 'successOn' : 'dangerOn'}
-          testID={`status-icon-${hit ? 'check' : 'close'}`}
+          tone={positive ? 'successOn' : 'dangerOn'}
+          testID={`status-icon-${positive ? 'check' : 'close'}`}
         />
       </Animated.View>
     </View>
@@ -141,9 +149,37 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
     sessionSeed,
     persistSession = dbSessionPersister,
     xpHook = pipelineXpRatingHook,
+    accessibleGridMode: accessibleGridOverride,
   } = props;
   const goBack = useSafeBack('/games');
   const [state, dispatch] = useReducer(tapRushGameReducer, undefined, createInitialTapRushState);
+  const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
+  const [layoutReadyRoundKey, setLayoutReadyRoundKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (accessibleGridOverride !== undefined) {
+      return;
+    }
+    let mounted = true;
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((enabled) => {
+        if (mounted) {
+          setScreenReaderEnabled(enabled);
+        }
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', (enabled) => {
+      if (mounted) {
+        setScreenReaderEnabled(enabled);
+      }
+    });
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, [accessibleGridOverride]);
+
+  const useGridMode = accessibleGridOverride ?? screenReaderEnabled;
 
   const stateRef = useRef(state);
   /** Window time left when pausing; the resume action re-anchors from it. */
@@ -206,6 +242,40 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
   }), [
     state.sessionId, state.roundIndex, state.targetIndex, state.inputEpoch,
   ]);
+  const currentRoundLayoutKey = `${state.sessionId ?? 'idle'}:${state.roundIndex}`;
+  const fieldLayoutReady = layoutReadyRoundKey === currentRoundLayoutKey;
+
+  const handleFieldLayoutReady = useCallback((_geometry: FieldGeometry) => {
+    const current = stateRef.current;
+    setLayoutReadyRoundKey(`${current.sessionId ?? 'idle'}:${current.roundIndex}`);
+  }, []);
+
+  // Gate clock start on `onLayout` + committed presentation onset (PR-17).
+  useLayoutEffect(() => {
+    if (
+      state.phase !== 'active' ||
+      state.paused ||
+      state.spawnedAtMs !== null ||
+      (!fieldLayoutReady && !useGridMode)
+    ) {
+      return;
+    }
+    applyGameplayAction({
+      type: 'commit-onset',
+      nowMs: clock.now(),
+      stamp: liveStamp,
+    });
+  }, [
+    state.phase,
+    state.paused,
+    state.spawnedAtMs,
+    fieldLayoutReady,
+    useGridMode,
+    clock,
+    liveStamp,
+    applyGameplayAction,
+  ]);
+
   // Native timer delays are integer milliseconds. Round up, and refresh the
   // absolute budget on rerender, so an early fractional wakeup cannot be the
   // only expiry attempt for a still-live target.
@@ -381,9 +451,9 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
       seed,
       sessionId: identity.sessionId,
       startedAtMs: identity.startedAtMs,
-      spawnedAtMs: clock.now(),
+      spawnedAtMs: null,
     });
-  }, [session, sessionSeed, clock, state.inputEpoch, applyGameplayAction]);
+  }, [session, sessionSeed, state.inputEpoch, applyGameplayAction]);
 
   const handleRestart = handleStart;
 
@@ -430,7 +500,7 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
           Round {state.roundIndex + 1}/{rounds}
         </ThemedText>
       }
-      score={String(state.stats.score)}
+      score={String(Math.round(state.stats.score))}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       qaPanel={<QaPanel onForceWin={forceWin} onForceLose={forceLose} />}
       tutorialOpen={state.tutorialOpen}
@@ -439,27 +509,14 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. The
-          GameHost `score` prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'active' ? (
             <>
               <View style={styles.statusRow}>
                 <ThemedText
                   type="bodyLarge"
-                  themeColor="text"
+                  themeColor={liveTarget?.kind === 'decoy' ? 'dangerText' : 'text'}
                   testID={testId(GAME_ID, 'active-status')}>
-                  Tap the target!
+                  {liveTarget?.kind === 'decoy' ? 'Hold off — X decoy!' : 'Tap the target!'}
                 </ThemedText>
                 {/* Instant per-tap verdict: remounts every target so the pop
                 replays; the prompt above stays visible at all times. */}
@@ -471,16 +528,26 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
                   Streak {state.stats.streak}
                 </ThemedText>
               </View>
-              <Countdown
-                deadlineMs={state.deadlineMs ?? clock.now()}
-                windowMs={state.windowMs}
-                clock={clock}
-                testID={testId(GAME_ID, 'countdown')}
-              />
+              {state.deadlineMs !== null ? (
+                <Countdown
+                  deadlineMs={state.deadlineMs}
+                  windowMs={state.windowMs}
+                  clock={clock}
+                  testID={testId(GAME_ID, 'countdown')}
+                />
+              ) : null}
               <Playfield
                 target={liveTarget}
                 radius={radius}
                 disabled={state.paused}
+                deadlineMs={state.deadlineMs}
+                windowMs={state.windowMs}
+                clock={clock}
+                accessibleGridMode={useGridMode}
+                gridSize={
+                  state.difficulty === 'hard' || state.difficulty === 'expert' ? 4 : 3
+                }
+                onLayoutReady={handleFieldLayoutReady}
                 targetTestID={testId(GAME_ID, 'target', String(state.targetIndex))}
                 testID={testId(GAME_ID, 'field')}
                 onTap={handleFieldTap}
@@ -511,7 +578,7 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
               <GameButton
                 testID={testId(GAME_ID, 'next-round')}
                 label={isLastRound ? 'See results' : 'Next round'}
-                onPress={() => applyGameplayAction({ type: 'next-round', spawnedAtMs: clock.now(), stamp: liveStamp })}
+                onPress={() => applyGameplayAction({ type: 'next-round', spawnedAtMs: null, stamp: liveStamp })}
               />
             </View>
           ) : null}
@@ -571,7 +638,7 @@ export default function TapRushScreen(props: TapRushScreenProps = {}) {
             label="Best reaction"
             value={
               state.stats.reactions.length > 0
-                ? `${Math.round(Math.min(...state.stats.reactions))} ms`
+                ? `${Math.round(bestOf(state.stats.reactions) ?? Number.NaN)} ms`
                 : '—'
             }
             testID={testId(GAME_ID, 'best-reaction')}
@@ -592,11 +659,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

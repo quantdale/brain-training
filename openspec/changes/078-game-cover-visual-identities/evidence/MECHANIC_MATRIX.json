@@ -385,17 +385,6 @@
     "source": "apps/mobile/src/games/spatial-transform-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "speed-color-match",
-    "name": "Color Match",
-    "category": "Speed",
-    "mechanic": "Choose the response matching the swatch color while ignoring the ink color of the accompanying word.",
-    "interaction": "Tap the button with the swatch’s hue as quickly as possible.",
-    "object": "A large color swatch above three color response chips.",
-    "distinction": "Match a visible swatch; do not solve Color Stroop’s changing word-versus-ink task.",
-    "concept": "A large physical blue swatch connects directly to its matching blue response chip.",
-    "source": "apps/mobile/src/games/speed-color-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "category": "Speed",

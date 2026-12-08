@@ -58,6 +58,10 @@ export function buildMathRawResult(input: BuildRawResultInput): MathRawResult {
     input.stats.problemsCorrect > 0
       ? input.stats.totalCorrectMs / input.stats.problemsCorrect
       : null;
+  const meanSpeedFactor =
+    input.stats.problemsCorrect > 0
+      ? input.stats.totalSpeedFactor / input.stats.problemsCorrect
+      : null;
   const generatorInfo = {
     rounds: input.params.rounds,
     timeBudgetMs: input.params.timeBudgetMs ?? 0,
@@ -96,6 +100,7 @@ export function buildMathRawResult(input: BuildRawResultInput): MathRawResult {
     bestStreak: input.stats.bestStreak,
     fastestMs: input.stats.fastestMs,
     avgCorrectMs,
+    meanSpeedFactor,
     timeBudgetMs: input.params.timeBudgetMs ?? 0,
     challengeRating: input.challengeRating,
     difficulty: input.difficulty,

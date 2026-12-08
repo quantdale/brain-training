@@ -97,6 +97,7 @@ function targetsFor(seed: string, roundIndex: number) {
     roundIndex,
     count: NORMAL.count,
     radius: NORMAL.targetRadius,
+    decoyRate: NORMAL.decoyRate ?? 0,
   });
 }
 
@@ -116,7 +117,9 @@ describe('TapRushScreen tap verdict cue', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
     const field = screen.getByTestId(testId(GAME_ID, 'field'));
     await setFieldSize(field);
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Duplicate in-stage score strip is removed; SessionHeader owns Score.
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     // No resolution yet: the cue slot is present but carries no verdict glyph.
     expect(screen.queryByTestId(testId(GAME_ID, 'verdict'))).toBeNull();

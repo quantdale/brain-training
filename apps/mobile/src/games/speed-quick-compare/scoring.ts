@@ -16,12 +16,14 @@
  *
  * Normalization rule (documented, deterministic):
  *
- *   accuracy = roundsCorrect / roundsTotal         (0 when nothing resolved)
- *   speed    = mean(answerSpeed) over answered rounds (0 when none answered)
+ *   accuracy = roundsCorrect / roundsTotal            (0 when nothing resolved)
+ *   speed    = mean(answerSpeed) over CORRECT rounds  (0 when none correct)
  *   value    = accuracy × (0.5 + 0.5 × speed)
  *
- * Accuracy dominates (did you pick the right relationship); speed rewards
- * fast, confident answers inside the window. A perfect, instant session
+ * Wrong answers are intentionally excluded from `speedFactors` (AT-08) so
+ * spamming fast incorrect taps can never inflate the speed score. Accuracy
+ * dominates (did you pick the right relationship); speed rewards fast,
+ * confident correct answers inside the window. A perfect, instant session
  * reaches 1.0, an all-miss session reaches 0. Difficulty is deliberately NOT
  * folded into the value — it is recorded on the raw result / diagnostic
  * metadata so the Phase-2 rating pipeline can weight it.
@@ -142,12 +144,12 @@ export function applyRoundOutcome(
     };
   }
   if (outcome === 'incorrect') {
-    const factor = answerSpeed(windowMs, reactionMs);
+    // AT-08: exclude wrong taps from `speedFactors` so spamming fast wrong
+    // answers never inflates the speed component of normalized performance.
     return {
       ...stats,
       roundsWrong: stats.roundsWrong + 1,
       reactions: [...stats.reactions, reactionMs],
-      speedFactors: [...stats.speedFactors, factor],
       streak: 0,
     };
   }

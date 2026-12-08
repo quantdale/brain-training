@@ -188,6 +188,8 @@ export interface MathEquationBuilderGameState {
   usedNumberIndices: readonly number[];
   /** Whether the next expected input is an operator (true) or a number (false). */
   expectOperator: boolean;
+  /** Actionable validation feedback when Submit rejects an incomplete or invalid equation. */
+  validationHint: string | null;
   /** Whether the submitted equation evaluated correctly. */
   roundCorrect: boolean;
   /** Result of the submitted equation (null if not submitted). */
@@ -239,6 +241,7 @@ export function createInitialMathEquationBuilderState(): MathEquationBuilderGame
     equationTokens: [],
     usedNumberIndices: [],
     expectOperator: false,
+    validationHint: null,
     roundCorrect: false,
     roundResult: null,
     timeRemainingMs: 0,

@@ -76,18 +76,19 @@ describe('accuracyOf / avgResponseMs / clamp01', () => {
     expect(accuracyOf(3, 4)).toBe(0.75);
   });
 
-  it('averages over answered (non-timeout) rounds only', () => {
+  it('AT-08: averages over correct rounds only (excluding wrong answers and timeouts)', () => {
     const stats: MathMissingOperatorStats = {
       score: 0,
       roundsPlayed: 6,
-      roundsCorrect: 4,
+      roundsCorrect: 3,
       bestStreak: 0,
       streak: 0,
       totalResponseMs: 3000,
-      timeouts: 2,
+      timeouts: 1,
     };
-    expect(avgResponseMs(stats)).toBe(750); // 3000 / (6 − 2)
-    expect(avgResponseMs({ ...stats, roundsPlayed: 2, timeouts: 2 })).toBe(0);
+    expect(avgResponseMs(stats)).toBe(1000); // 3000 / 3 correct rounds (2 wrong + 1 timeout excluded)
+    expect(avgResponseMs({ ...stats, roundsPlayed: 4, roundsCorrect: 0, timeouts: 1 })).toBe(0);
+    expect(avgResponseMs({ ...stats, roundsPlayed: 2, roundsCorrect: 0, timeouts: 2 })).toBe(0);
   });
 
   it('clamps to [0, 1] and collapses non-finite DATA to 0 (057)', () => {

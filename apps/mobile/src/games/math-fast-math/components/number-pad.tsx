@@ -10,11 +10,11 @@
  * `onBackspace`, `onSubmit` stable across the 100 ms budget ticks, so the
  * keypad does not re-render on every tick (only when the problem changes).
  */
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
-import { testId } from '@/sdk';
+import { liveAudioHaptics, testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
 import { Radii, Spacing } from '@/constants/theme';
@@ -111,15 +111,41 @@ export const Key = memo(function Key({
   theme,
   accent = false,
 }: KeyProps) {
-  const handlePress = onPressDigit !== undefined && digit !== undefined
-    ? (event: GestureResponderEvent) => onPressDigit(digit, event)
-    : onPress;
+  // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
+  // and backspace keys, with an `onPress` fallback when `onPressIn` was not
+  // delivered (e.g. programmatic/accessibility activation). Submit (`accent`)
+  // keeps authoritative verdict haptics in `handleSubmit`.
+  const pressInHapticFired = useRef(false);
+  const handlePressIn = accent
+    ? undefined
+    : () => {
+        pressInHapticFired.current = true;
+        liveAudioHaptics.haptic('light');
+      };
+  const handlePressOut = accent
+    ? undefined
+    : () => {
+        pressInHapticFired.current = false;
+      };
+  const handlePress = (event: GestureResponderEvent) => {
+    if (!accent && !pressInHapticFired.current) {
+      liveAudioHaptics.haptic('light');
+    }
+    pressInHapticFired.current = false;
+    if (onPressDigit !== undefined && digit !== undefined) {
+      onPressDigit(digit, event);
+    } else {
+      onPress?.(event);
+    }
+  };
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: false }}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       onPress={handlePress}
       style={({ pressed }) => [
         styles.key,

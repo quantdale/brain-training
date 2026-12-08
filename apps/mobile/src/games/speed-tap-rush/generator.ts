@@ -25,7 +25,11 @@
  */
 import type { Rng } from '@/sdk';
 
-import type { TargetPosition } from './types';
+import { effectiveEdgeInset } from './geometry';
+import type { TargetKind, TargetPosition } from './types';
+
+/** Default reference arena width (dp) used for physical 44dp edge clearance. */
+export const DEFAULT_ARENA_WIDTH_DP = 300;
 
 /** Upper bound on position re-draws before the last candidate is accepted. */
 export const MAX_POSITION_ATTEMPTS = 32;
@@ -47,6 +51,10 @@ export interface GenerateRoundInput {
   readonly count: number;
   /** Target radius as a fraction of the field width (normalized 0..1). */
   readonly radius: number;
+  /** Probability [0..1] of spawning an X-decoy instead of a Go-orb (default 0). */
+  readonly decoyRate?: number;
+  /** Measured arena width in dp for physical 44dp edge clearance (default 300). */
+  readonly arenaWidth?: number;
 }
 
 /** Minimum center-to-center distance between consecutive targets. */
@@ -60,12 +68,13 @@ function drawPosition(
   roundIndex: number,
   targetIndex: number,
   attempt: number,
-  radius: number,
+  edgeInset: number,
+  kind: TargetKind,
 ): TargetPosition {
   const fork = rng.fork(`round:${roundIndex}:target:${targetIndex}:attempt:${attempt}`);
-  const x = radius + fork.next() * (1 - 2 * radius);
-  const y = radius + fork.next() * (1 - 2 * radius);
-  return { x, y };
+  const x = edgeInset + fork.next() * (1 - 2 * edgeInset);
+  const y = edgeInset + fork.next() * (1 - 2 * edgeInset);
+  return { x, y, kind };
 }
 
 /** Squared euclidean distance between two normalized positions. */
@@ -80,21 +89,36 @@ export function distanceSq(a: TargetPosition, b: TargetPosition): number {
  * seed/round/count/radius always yields the same placement.
  */
 export function generateRoundTargets(input: GenerateRoundInput): TargetPosition[] {
-  const { rng, roundIndex, count, radius } = input;
+  const {
+    rng,
+    roundIndex,
+    count,
+    radius,
+    decoyRate = 0,
+    arenaWidth = DEFAULT_ARENA_WIDTH_DP,
+  } = input;
+  const edgeInset = effectiveEdgeInset(radius, arenaWidth);
   const separation = minSeparation(radius);
   const separationSq = separation * separation;
   const targets: TargetPosition[] = [];
 
   let previous: TargetPosition | null = null;
   for (let i = 0; i < count; i += 1) {
-    let candidate = drawPosition(rng, roundIndex, i, 0, radius);
+    // First target is always a Go-orb and never two X-decoys back-to-back.
+    const canBeDecoy = decoyRate > 0 && i > 0 && previous?.kind !== 'decoy';
+    const kind: TargetKind =
+      canBeDecoy && rng.fork(`round:${roundIndex}:target:${i}:kind`).next() < decoyRate
+        ? 'decoy'
+        : 'go';
+
+    let candidate = drawPosition(rng, roundIndex, i, 0, edgeInset, kind);
     let attempt = 1;
     while (
       attempt < MAX_POSITION_ATTEMPTS &&
       previous !== null &&
       distanceSq(candidate, previous) < separationSq
     ) {
-      candidate = drawPosition(rng, roundIndex, i, attempt, radius);
+      candidate = drawPosition(rng, roundIndex, i, attempt, edgeInset, kind);
       attempt += 1;
     }
     targets.push(candidate);

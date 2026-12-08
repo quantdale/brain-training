@@ -11,9 +11,12 @@ import {
 import {
   MAX_EQUATION_ATTEMPTS,
   evaluate,
+  evaluateEquation,
+  evaluatePrecedence,
   generateEquation,
+  isUniqueEquationSolution,
   isUniqueSolution,
-  uniqueSolutionCount,
+  uniqueEquationSolutionCount,
 } from '../generator';
 import type { Equation } from '../types';
 import { OPERATORS } from '../types';
@@ -43,29 +46,34 @@ describe('generateEquation', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('keeps every equation within the round ranges and exact for division', () => {
+  it('keeps every equation valid, positive, and exact for division across all forms', () => {
     for (const level of ['easy', 'normal', 'hard', 'expert', 'adaptive'] as const) {
       const params = mathMissingOperatorParamsForLevel(level);
       for (let seed = 1; seed <= 30; seed += 1) {
         const equations = fullSession(String(seed), level);
         for (let round = 0; round < equations.length; round += 1) {
-          const { a, b, c } = equations[round];
-          const aMax = aMaxForRound(params, round, level, 0.5);
-          expect(a).toBeGreaterThanOrEqual(params.minA);
-          expect(a).toBeLessThanOrEqual(aMax);
-          expect(b).toBeGreaterThanOrEqual(params.minB);
-          expect(b).toBeLessThanOrEqual(params.maxB);
-          expect(c).toBeGreaterThan(0);
-          // Division is always exact and never ÷1: the divisor and the
-          // quotient are both ≥ 2.
-          expect(evaluate(equations[round].answerOperator, a, b)).toBe(c);
-          if (equations[round].answerOperator === '/') {
-            expect(a % b).toBe(0);
-            expect(b).toBeGreaterThanOrEqual(2);
-            expect(c).toBeGreaterThanOrEqual(2);
-          }
-          if (equations[round].answerOperator === '*') {
-            expect(b).toBeGreaterThanOrEqual(2); // no trivial ×1
+          const eq = equations[round];
+          const kind = eq.kind ?? 'simple';
+          expect(evaluateEquation(eq, eq.answerOperator)).toBe(true);
+          if (kind === 'simple') {
+            const aMax = aMaxForRound(params, round, level, 0.5);
+            expect(eq.a).toBeGreaterThanOrEqual(params.minA);
+            expect(eq.a).toBeLessThanOrEqual(aMax);
+            expect(eq.b).toBeGreaterThanOrEqual(params.minB);
+            expect(eq.b).toBeLessThanOrEqual(params.maxB);
+            expect(eq.c).toBeGreaterThan(0);
+            if (eq.answerOperator === '/') {
+              expect(eq.a % eq.b).toBe(0);
+              expect(eq.b).toBeGreaterThanOrEqual(2);
+              expect(eq.c).toBeGreaterThanOrEqual(2);
+            }
+            if (eq.answerOperator === '*') {
+              expect(eq.b).toBeGreaterThanOrEqual(2);
+            }
+          } else {
+            expect(eq.d).toBeDefined();
+            expect(eq.fixedOperator).toBeDefined();
+            expect(eq.missingSlot === 0 || eq.missingSlot === 1).toBe(true);
           }
         }
       }
@@ -76,13 +84,37 @@ describe('generateEquation', () => {
     for (const level of ['easy', 'normal', 'hard', 'expert', 'adaptive'] as const) {
       for (let seed = 1; seed <= 40; seed += 1) {
         for (const equation of fullSession(String(seed), level)) {
-          expect(uniqueSolutionCount(equation.a, equation.b, equation.c)).toBe(1);
+          expect(uniqueEquationSolutionCount(equation)).toBe(1);
           expect(equation.answerOperator).toBe(
-            OPERATORS.find((op) => evaluate(op, equation.a, equation.b) === equation.c),
+            OPERATORS.find((op) => evaluateEquation(equation, op)),
           );
         }
       }
     }
+  });
+
+  it('escalates Normal+ rounds to multi-operator precedence and balanced equations', () => {
+    for (const level of ['normal', 'hard', 'expert', 'adaptive'] as const) {
+      const kinds = new Set<string>();
+      for (let seed = 1; seed <= 10; seed += 1) {
+        for (const eq of fullSession(String(seed), level)) {
+          kinds.add(eq.kind ?? 'simple');
+        }
+      }
+      expect(kinds.has('precedence')).toBe(true);
+      expect(kinds.has('balance')).toBe(true);
+    }
+    // Easy remains simple single-operator equations.
+    for (const eq of fullSession('easy-check', 'easy')) {
+      expect(eq.kind ?? 'simple').toBe('simple');
+    }
+  });
+
+  it('evaluates standard operator precedence accurately', () => {
+    expect(evaluatePrecedence(4, '+', 6, '*', 2)).toBe(16); // 4 + (6 × 2)
+    expect(evaluatePrecedence(20, '-', 12, '/', 3)).toBe(16); // 20 − (12 ÷ 3)
+    expect(evaluatePrecedence(18, '/', 3, '+', 5)).toBe(11); // (18 ÷ 3) + 5
+    expect(evaluatePrecedence(10, '+', 5, '/', 2)).toBeNull(); // inexact division
   });
 
   it('draws the answer only from the level’s candidate operator set', () => {
@@ -116,7 +148,8 @@ describe('generateEquation', () => {
     const a = generateEquation({ rng: createRng('budget'), roundIndex: 0, params, level: 'adaptive' });
     const b = generateEquation({ rng: createRng('budget'), roundIndex: 0, params, level: 'adaptive' });
     expect(a).toEqual(b);
-    expect(isUniqueSolution(a.a, a.b, a.c)).toBe(true);
+    expect(isUniqueEquationSolution(a)).toBe(true);
+    expect(isUniqueSolution(8, 2, 16)).toBe(true);
   });
 });
 

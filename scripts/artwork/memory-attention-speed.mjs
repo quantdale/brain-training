@@ -328,7 +328,6 @@ export const SCENES = {
   'attention-symbol-tracker': symbolTracker(),
   'attention-target-count': targetCount(),
   'attention-visual-search': visualSearch(),
-  'speed-color-match': colorMatch(),
   'speed-order-sweep': orderSweep(),
   'speed-quick-compare': quickCompare(),
   'speed-reaction-time': reactionTime(),

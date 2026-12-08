@@ -1014,15 +1014,6 @@
       "sha256": "d42047356f2b118d35294e444995d8fffb7b9c5edff11307f852b804bcc15b90"
     },
     {
-      "id": "speed-color-match",
-      "name": "Color Match",
-      "domain": "speed",
-      "concept": "A large physical blue swatch connects directly to its matching blue response chip.",
-      "labels": [],
-      "bytes": 12943,
-      "sha256": "d674612dbb4000b9863519eca77a242e6ddc84d04e0dc1ff20c590ea6ad542d6"
-    },
-    {
       "id": "speed-order-sweep",
       "name": "Order Sweep",
       "domain": "speed",

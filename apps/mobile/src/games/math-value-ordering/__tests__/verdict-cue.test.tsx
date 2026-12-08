@@ -176,11 +176,12 @@ describe('ValueOrderingScreen verdict cues', () => {
     expect(within(grid).queryByTestId('status-icon-check', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('animates the score live in session and in results', async () => {
+  it('shows the score in SessionHeader without a duplicate stage strip and animates final score', async () => {
     await renderScreen({ seed: 'verdict-score' });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

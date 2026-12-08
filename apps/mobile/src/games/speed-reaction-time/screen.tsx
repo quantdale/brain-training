@@ -26,7 +26,7 @@
  * manufacture reaction time. The trigger is covered by the opaque
  * `PauseOverlay` and hidden from the accessibility tree while paused.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -141,6 +141,20 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
     sessionId: state.sessionId, roundIndex: state.roundIndex, inputEpoch: state.inputEpoch,
   }), [state.sessionId, state.roundIndex, state.inputEpoch]);
 
+  // ---- Committed presentation onset: anchor `goAtMs` to the exact monotonic
+  // timestamp when the GO/HOLD stimulus finishes committing to the screen.
+  useLayoutEffect(() => {
+    if (state.phase !== 'go' || state.paused || state.goOnsetCommitted) {
+      return;
+    }
+    if (sessionStatus() !== 'active') return;
+    applyGameplayAction({
+      type: 'commit-go-onset',
+      goAtMs: clock.now(),
+      stamp: liveStamp,
+    });
+  }, [state.phase, state.paused, state.goOnsetCommitted, clock, liveStamp, applyGameplayAction, sessionStatus]);
+
   // Capture this exact window, including its pause epoch. clearTimeout alone
   // cannot retract a native callback already queued for delivery to JS.
   useEffect(() => {
@@ -191,7 +205,7 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
     const challengeRating = sessionChallengeRating(
       difficulty,
       state.profile,
-      state.stats.medianReactionMs,
+      state.delayMinMs,
     );
 
     const raw = buildSpeedRawResult({
@@ -257,6 +271,7 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
     state.startedAtMs,
     state.seed,
     state.stats,
+    state.delayMinMs,
     state.forced,
     state.difficulty,
     session,
@@ -405,29 +420,20 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase, so a
-          resolved round reads as movement. The GameHost `score` prop above is
-          untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'wait' ? (
             <View style={styles.section}>
               <ThemedText
                 type="bodyLarge"
                 themeColor="text"
+                accessibilityLabel={
+                  params !== null && params.noGoProbability > 0
+                    ? 'Wait for green — hold on red X'
+                    : 'Wait for green — tap fast'
+                }
                 testID={testId(GAME_ID, 'wait-status')}>
-                {state.isNoGoRound
-                  ? 'Get ready — if the button flashes red with an ✕, do NOT tap'
-                  : 'Get ready — tap the instant it turns green'}
+                {params !== null && params.noGoProbability > 0
+                  ? 'Wait for green — hold on red ✕'
+                  : 'Wait for green — tap fast'}
               </ThemedText>
               <ThemedText
                 type="caption"
@@ -626,11 +632,6 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

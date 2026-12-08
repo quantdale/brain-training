@@ -9,7 +9,8 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-export const SCORING_VERSION = '1.1.0';
+// 2.0.0 excludes wrong-answer reaction times from avgResponseMs / speed bonus (AT-08).
+export const SCORING_VERSION = '2.0.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

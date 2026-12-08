@@ -436,20 +436,6 @@ export default function MathMissingOperatorScreen(props: MathMissingOperatorScre
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout beside the HUD score in every session
-          phase, so a correct answer reads as movement. The GameHost `score`
-          prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'answer' && state.equation !== null ? (
             <>
               <ThemedText
@@ -592,11 +578,6 @@ function formatAvgResponse(avgMs: number): string {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

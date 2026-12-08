@@ -49,7 +49,7 @@ import {
   createMathEquationBuilderQaForceStateHooks,
   createMathEquationBuilderTutorialLifecycle,
 } from './hooks';
-import { equationRoundKey, mathEquationBuilderGameReducer } from './reducer';
+import { canGroupTokens, equationRoundKey, mathEquationBuilderGameReducer } from './reducer';
 import { normalizeMathEquationBuilderResult } from './scoring';
 import {
   buildMathEquationBuilderRawResult,
@@ -282,7 +282,15 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
     if (
       (input.type === 'add-number' || input.type === 'add-operator') &&
       next.phase === 'playing' && next.equationTokens !== current.equationTokens
-    ) liveAudioHaptics.feedback('tap');
+    ) {
+      liveAudioHaptics.feedback('tap');
+    } else if (
+      input.type === 'submit' &&
+      next.phase === 'playing' &&
+      next.validationHint !== null
+    ) {
+      liveAudioHaptics.feedback('wrong');
+    }
     dispatch(action);
   }, [roundKey, session]);
 
@@ -347,7 +355,7 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
   }, [tutorial, dispatch]);
 
   const canInteract = state.phase === 'playing' && !state.paused;
-  const canGroup = canInteract && state.equationTokens.length >= 3;
+  const canGroup = canInteract && canGroupTokens(state.equationTokens);
 
   // Campaign 014: on a failed/timeout round, reveal one valid solution so the
   // failure state actually teaches. The equation is reconstructed by the
@@ -380,8 +388,8 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       header={
         // Change 076: the chip rides the stage instrument strip (charcoal in
-        // both schemes), so its copy reads in stageInk; the urgent-timer
-        // danger tint stays for the last-ten-seconds state.
+        // both schemes), so its copy reads in stageInk; SessionHeader renders
+        // the live score once so we avoid duplicating a second Score strip here.
         <>
           <ThemedText
             type="subtitle"
@@ -389,19 +397,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
             testID={testId(GAME_ID, 'round', String(state.roundIndex + 1))}>
             Round {state.roundIndex + 1}/{rounds}
           </ThemedText>
-          <View
-            style={styles.scoreRow}
-            accessibilityLabel={`Score ${state.stats.score}`}>
-            <ThemedText type="small" themeColor="stageInk">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="stageInk"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           <ThemedText
             type="small"
             // Review fix: urgent state on the charcoal stage uses the
@@ -427,6 +422,7 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
             tokens={state.equationTokens}
             result={state.phase === 'roundResult' ? state.roundResult : null}
             isCorrect={state.phase === 'roundResult' ? state.roundCorrect : null}
+            validationHint={state.phase === 'playing' ? state.validationHint : null}
           />
 
           {state.phase === 'playing' ? (
@@ -470,10 +466,7 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
                 <GameButton
                   testID={testId(GAME_ID, 'submit')}
                   label="Submit"
-                  disabled={
-                    !canInteract ||
-                    state.usedNumberIndices.length !== state.availableNumbers.length
-                  }
+                  disabled={!canInteract || state.equationTokens.length === 0}
                   onPress={handleSubmit}
                 />
               </View>
@@ -579,11 +572,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.two,
     justifyContent: 'center',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
   },
   scoreHero: {
     alignItems: 'center',

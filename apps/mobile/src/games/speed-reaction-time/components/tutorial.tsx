@@ -29,8 +29,11 @@ import { TriggerButton } from './trigger';
 
 /** Fixed demo wait so the tutorial is identical on every device. */
 export const TUTORIAL_DEMO_DELAY_MS = 1200;
+/** Fixed hold window for the No-Go practice trial in the tutorial. */
+export const TUTORIAL_HOLD_WINDOW_MS = 1200;
 
 type TutorialStep = 'intro' | 'demo' | 'done';
+type DemoTrial = 'go' | 'nogo';
 
 export interface TutorialProps {
   onComplete: () => void;
@@ -40,7 +43,9 @@ export interface TutorialProps {
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [step, setStep] = useState<TutorialStep>('intro');
+  const [trial, setTrial] = useState<DemoTrial>('go');
   const [attempt, setAttempt] = useState(0);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   return (
     <TutorialFrame gameId={GAME_ID}>
@@ -48,19 +53,17 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Watch the big button. After a random wait it turns green — tap it the instant it
-            does. Your reaction time is measured in milliseconds. Tap too early and the round
-            is a false start: too many and the session ends.
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            From Normal upward some rounds flash red with an ✕ instead: that one asks you to
-            HOLD — keep perfectly still until it fades. Tapping it costs a false start;
-            withholding it scores like a fast round.
+            Tap fast on green GO. Hold still on red ✕. Early taps or tapping red ✕ count as false starts.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
-            label="Try a demo"
-            onPress={() => setStep('demo')}
+            label="Practice Go & Hold"
+            onPress={() => {
+              setTrial('go');
+              setAttempt(0);
+              setFeedback(null);
+              setStep('demo');
+            }}
           />
           {onSkip !== undefined ? (
             <GameButton
@@ -75,9 +78,22 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 
       {step === 'demo' ? (
         <DemoTrigger
-          key={attempt}
-          onFalseStart={() => setAttempt((value) => value + 1)}
-          onDone={() => setStep('done')}
+          key={`${trial}-${attempt}`}
+          trial={trial}
+          feedback={feedback}
+          onMistake={(reason) => {
+            setFeedback(reason);
+            setAttempt((value) => value + 1);
+          }}
+          onTrialPassed={() => {
+            setFeedback(null);
+            if (trial === 'go') {
+              setTrial('nogo');
+              setAttempt(0);
+            } else {
+              setStep('done');
+            }
+          }}
           onSkip={onSkip}
         />
       ) : null}
@@ -86,8 +102,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">You’ve got it</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Ready to play for real — remember: early taps are false starts, red ✕ signals mean
-            hold still, and the challenge hides during pauses, so keep your finger close.
+            Green GO means tap immediately; red ✕ means hold still.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-done')}
@@ -101,40 +116,61 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 }
 
 interface DemoTriggerProps {
-  onFalseStart: () => void;
-  onDone: () => void;
+  trial: DemoTrial;
+  feedback: string | null;
+  onMistake: (reason: string) => void;
+  onTrialPassed: () => void;
   onSkip?: () => void;
 }
 
-/** One demo run: shows the GO after a fixed delay, then validates the tap. */
-function DemoTrigger({ onFalseStart, onDone, onSkip }: DemoTriggerProps) {
-  const [goShown, setGoShown] = useState(false);
+/**
+ * Interactive 2-trial Go/No-Go practice:
+ * - Trial 1 (`go`): wait for green GO, then tap.
+ * - Trial 2 (`nogo`): wait for red ✕, then hold still until the window completes.
+ */
+function DemoTrigger({ trial, feedback, onMistake, onTrialPassed, onSkip }: DemoTriggerProps) {
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setGoShown(true), TUTORIAL_DEMO_DELAY_MS);
-    return () => clearTimeout(timer);
-    // The `attempt` key remounts this component on every false start, so the
-    // timer always runs exactly once per attempt.
+    const revealTimer = setTimeout(() => setRevealed(true), TUTORIAL_DEMO_DELAY_MS);
+    return () => clearTimeout(revealTimer);
   }, []);
 
+  useEffect(() => {
+    if (!revealed || trial !== 'nogo') return;
+    const holdTimer = setTimeout(() => onTrialPassed(), TUTORIAL_HOLD_WINDOW_MS);
+    return () => clearTimeout(holdTimer);
+  }, [revealed, trial, onTrialPassed]);
+
   const handlePress = () => {
-    if (goShown) {
-      onDone();
+    if (!revealed) {
+      onMistake('Too early — wait for the signal.');
+      return;
+    }
+    if (trial === 'go') {
+      onTrialPassed();
     } else {
-      onFalseStart(); // parent bumps `attempt` → remount restarts the demo
+      onMistake('Red ✕ means hold still — try again.');
     }
   };
 
-  const statusText = goShown ? 'Tap the button now!' : 'Watch the button…';
+  const statusText = !revealed
+    ? feedback ?? 'Watch the button…'
+    : trial === 'go'
+      ? 'Tap the button now!'
+      : 'Hold still — do not tap!';
 
   return (
     <View style={styles.body}>
-      <ThemedText type="headline">Demo</ThemedText>
+      <ThemedText type="headline">
+        {trial === 'go' ? 'Practice 1/2: GO' : 'Practice 2/2: HOLD'}
+      </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-demo-status')}>
         {statusText}
       </ThemedText>
       <TriggerButton
-        active={goShown}
+        active={revealed}
+        hold={trial === 'nogo'}
         testID={testId(GAME_ID, 'tutorial-trigger')}
         onPress={handlePress}
       />
