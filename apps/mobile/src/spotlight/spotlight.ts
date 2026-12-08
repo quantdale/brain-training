@@ -16,7 +16,9 @@
  * - Versioned via {@link SPOTLIGHT_VERSION} so historical attribution stays
  *   honest if the selection scheme ever changes.
  */
-import { createRng } from "@/sdk";
+import { createRng, DIFFICULTY_LABELS, type GameDefinition } from "@/sdk";
+import { getPlayableGames } from "@/registry/registry";
+import { EXCLUDED_FROM_WORKOUT } from "@/workout/reconcile";
 
 /** Version of the selection scheme. */
 export const SPOTLIGHT_VERSION = 1;
@@ -57,6 +59,39 @@ export function dailySpotlight(
       DIFFICULTY_ROTATION.length
   ];
   return { gameId, difficulty, date };
+}
+
+/**
+ * Eligible playable game ids for Today's Spotlight (Change 081 / AT-14, PR-21).
+ *
+ * Draws ONLY from active playable games (`getPlayableGames()`) and excludes
+ * workout-frozen games (e.g. `language-word-match`), so retired or ineligible
+ * games can never be selected as the daily challenge.
+ */
+export function eligibleSpotlightGameIds(
+  games: readonly GameDefinition[] = getPlayableGames(),
+  excludedIds: ReadonlySet<string> = EXCLUDED_FROM_WORKOUT,
+): string[] {
+  return games
+    .filter((game) => !excludedIds.has(game.id))
+    .map((game) => game.id);
+}
+
+/** Human-readable label for a spotlight difficulty ("Normal", "Hard", …). */
+export function formatSpotlightDifficulty(
+  difficulty: SpotlightDifficulty,
+): string {
+  return DIFFICULTY_LABELS[difficulty] ?? difficulty;
+}
+
+/**
+ * Route href for launching a daily spotlight challenge, carrying the featured
+ * difficulty so the destination honors it (Change 081 / PR-21).
+ */
+export function spotlightLaunchHref(
+  spotlight: Pick<DailySpotlight, "gameId" | "difficulty">,
+): string {
+  return `/game-detail/${encodeURIComponent(spotlight.gameId)}?difficulty=${encodeURIComponent(spotlight.difficulty)}`;
 }
 
 /** Inclusive local-day epoch window for completion checks. */

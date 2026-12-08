@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import type { SQLiteAdapter } from '../adapter';
+import { getSchemaVersion, runMigrations } from '../migrate';
+import { SCHEMA_VERSION } from '../schema';
 import type { SQLiteValue } from '../types';
 import { WorkoutRepository, reconcileWorkoutPositions } from '../workout';
 import { SessionRepository } from '../sessions';
@@ -72,5 +74,101 @@ describe('workout progression audit regressions', () => {
     // The bounded same-day candidate branch may include a foreign owner;
     // summary matching still rejects it. Without JSON1 only time is available.
     expect(projected).toEqual([withoutJson ? 2 : 3]);
+  });
+
+  it('reconciles active workout legs accurately on deep histories (>550 sessions) using the v16 provenance index', async () => {
+    // Verify schema v16 migration & replay safety.
+    expect(SCHEMA_VERSION).toBe(16);
+    expect(await getSchemaVersion(adapter)).toBe(16);
+    await adapter.exec('PRAGMA user_version = 15');
+    await runMigrations(adapter);
+    expect(await getSchemaVersion(adapter)).toBe(16);
+
+    // Verify the v16 expression index exists and is used by EXPLAIN QUERY PLAN.
+    const indexRow = await adapter.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_game_sessions_workout_instance'",
+    );
+    expect(indexRow?.name).toBe('idx_game_sessions_workout_instance');
+
+    const planRows = await adapter.all<{ detail: string }>(
+      `EXPLAIN QUERY PLAN
+       SELECT json_extract(raw_result_json, '$.workoutProvenance.legIndex') AS leg_index,
+              game_id,
+              json_extract(raw_result_json, '$.workoutProvenance.gameId') AS provenance_game_id
+         FROM game_sessions
+        WHERE (CASE
+                 WHEN json_valid(raw_result_json) THEN json_extract(raw_result_json, '$.workoutProvenance.instanceKey')
+                 ELSE NULL
+               END) = ?`,
+      [DAY],
+    );
+    const planText = planRows.map((r) => r.detail).join(' | ');
+    expect(planText).toContain('idx_game_sessions_workout_instance');
+
+    // Create an active 3-leg workout, insert >550 sessions carrying the SAME
+    // instanceKey (e.g. legacy retries/noise plus valid legs placed after row 550)
+    // so an old `LIMIT 500` query would have dropped the valid settlements.
+    await workouts.getOrCreate(DAY, { gameIds: ['a', 'b', 'c'] });
+    await adapter.transaction(async (txn) => {
+      for (let i = 0; i < 560; i += 1) {
+        const ts = T0 + i * 10;
+        await txn.run(
+          `INSERT INTO game_sessions
+            (id, game_id, game_version, generator_version, scoring_version, seed,
+             difficulty_json, raw_result_json, normalized_result, xp, started_at,
+             completed_at, duration_ms)
+           VALUES (?, ?, 1, 1, 1, ?, '{}', ?, 0.5, 5, ?, ?, 10)`,
+          [
+            `noise-${i}`,
+            'other-game',
+            i + 1,
+            JSON.stringify({
+              workoutProvenance: { instanceKey: DAY, legIndex: 99, gameId: 'other-game' },
+            }),
+            ts - 10,
+            ts,
+          ],
+        );
+      }
+      // Valid owning sessions for legs 0 and 1 placed AFTER 560 earlier rows.
+      await txn.run(
+        `INSERT INTO game_sessions
+          (id, game_id, game_version, generator_version, scoring_version, seed,
+           difficulty_json, raw_result_json, normalized_result, xp, started_at,
+           completed_at, duration_ms)
+         VALUES (?, ?, 1, 1, 1, ?, '{}', ?, 0.8, 10, ?, ?, 10)`,
+        [
+          'valid-leg-0',
+          'a',
+          1000,
+          JSON.stringify({
+            workoutProvenance: { instanceKey: DAY, legIndex: 0, gameId: 'a' },
+          }),
+          T0 + 10_000,
+          T0 + 10_010,
+        ],
+      );
+      await txn.run(
+        `INSERT INTO game_sessions
+          (id, game_id, game_version, generator_version, scoring_version, seed,
+           difficulty_json, raw_result_json, normalized_result, xp, started_at,
+           completed_at, duration_ms)
+         VALUES (?, ?, 1, 1, 1, ?, '{}', ?, 0.9, 10, ?, ?, 10)`,
+        [
+          'valid-leg-1',
+          'b',
+          1001,
+          JSON.stringify({
+            workoutProvenance: { instanceKey: DAY, legIndex: 1, gameId: 'b' },
+          }),
+          T0 + 10_020,
+          T0 + 10_030,
+        ],
+      );
+    });
+
+    expect(await reconcileWorkoutPositions(adapter, () => T0 + 20_000)).toBe(1);
+    const after = await workouts.getByDate(DAY);
+    expect(after).toMatchObject({ status: 'active', currentIndex: 2 });
   });
 });

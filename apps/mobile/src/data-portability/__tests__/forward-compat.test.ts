@@ -204,4 +204,46 @@ describe('preview surfaces the signal without blocking the import', () => {
     expect(preview.error?.kind).toBeDefined();
     expect(preview.forwardCompatibility).toBeUndefined();
   });
+
+  it('detects a newer envelope schemaVersion even when data.schemaVersion is current', async () => {
+    const db = await makeDb();
+    const base = emptyData() as unknown as Record<string, unknown>;
+    const envelope: Record<string, unknown> = {
+      ...(buildEnvelope(base as unknown as BackupDataForTest) as unknown as Record<string, unknown>),
+      schemaVersion: SCHEMA_VERSION + 5,
+    };
+    const report = detectUnrecognizedContent({
+      envelope,
+      data: envelope.data as Record<string, unknown>,
+    });
+    expect(report.lossy).toBe(true);
+    expect(report.items).toContainEqual({
+      kind: 'schema-version',
+      path: `data.schemaVersion=${SCHEMA_VERSION + 5} (this app supports ${SCHEMA_VERSION})`,
+    });
+
+    // Also verify previewImport surfaces unknown future fields, tables, and schema version together.
+    const futureEnvelope = buildEnvelope({
+      ...base,
+      schemaVersion: SCHEMA_VERSION + 2,
+      futureTable: [{ id: 'f1' }],
+      profile: {
+        id: 'local',
+        displayName: 'Player',
+        settings: {},
+        createdAt: 1,
+        updatedAt: 2,
+        futureBadge: 'gold',
+      },
+    } as unknown as BackupDataForTest);
+    const preview = await previewImport(db, JSON.stringify(futureEnvelope), 'merge');
+    expect(preview.valid).toBe(true);
+    expect(preview.forwardCompatibility?.lossy).toBe(true);
+    expect(preview.forwardCompatibility?.items.map((i) => i.kind)).toEqual(
+      expect.arrayContaining(['section', 'data-field', 'schema-version']),
+    );
+    expect(preview.notes.join(' ')).toContain('data.futureTable');
+    expect(preview.notes.join(' ')).toContain('data.profile.futureBadge');
+    expect(preview.notes.join(' ')).toContain(`data.schemaVersion=${SCHEMA_VERSION + 2}`);
+  });
 });

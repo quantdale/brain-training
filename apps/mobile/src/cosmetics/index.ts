@@ -32,3 +32,24 @@ export type {
   ProvenanceEvidence,
   CosmeticProvenance,
 } from './collection';
+// Change 081 (PR-21): wired visual effects for accent & celebration cosmetics.
+export {
+  ACCENT_COSMETIC_PALETTES,
+  applyAccentCosmetic,
+  CELEBRATION_COSMETIC_STYLES,
+  DEFAULT_CELEBRATION_STYLE,
+  resolveCelebrationCosmeticStyle,
+} from './effects';
+export type {
+  AccentCosmeticPalette,
+  AccentCosmeticThemePair,
+  CelebrationCosmeticStyle,
+} from './effects';
+export {
+  getActiveCosmetics,
+  resetActiveCosmeticsForTests,
+  setActiveCosmetics,
+  setActiveCosmeticSlot,
+  useActiveCosmetics,
+} from './active';
+export type { ActiveCosmeticsSnapshot } from './active';

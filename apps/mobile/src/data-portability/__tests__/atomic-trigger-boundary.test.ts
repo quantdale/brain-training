@@ -37,8 +37,11 @@ describe('atomic append-only guard handling during destructive data operations',
         const rootExec = jest.spyOn(adapter, 'exec');
         const transaction = adapter.transaction.bind(adapter);
         const clearScopes: string[][] = [];
-        adapter.transaction = <T,>(fn: (txn: SQLiteAdapter) => Promise<T>) =>
-          transaction(async (txn) => {
+        const wrapTransaction = <T,>(
+          runner: (fn: (txn: SQLiteAdapter) => Promise<T>) => Promise<T>,
+          fn: (txn: SQLiteAdapter) => Promise<T>,
+        ) =>
+          runner(async (txn) => {
             const exec = jest.spyOn(txn, 'exec');
             try {
               return await fn(txn);
@@ -50,6 +53,11 @@ describe('atomic append-only guard handling during destructive data operations',
               exec.mockRestore();
             }
           });
+        adapter.transaction = <T,>(fn: (txn: SQLiteAdapter) => Promise<T>) =>
+          wrapTransaction(transaction, fn);
+        const readFenced = db.readFencedTransaction.bind(db);
+        db.readFencedTransaction = <T,>(fn: (txn: SQLiteAdapter) => Promise<T>) =>
+          wrapTransaction(readFenced, fn);
 
         const result = await operations[name](db);
         if (name === 'preview') expect(result).toMatchObject({ valid: true });

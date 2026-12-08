@@ -61,7 +61,10 @@ function mockBaseName(uri: string): string {
 }
 
 jest.mock('expo-file-system', () => {
-  const Paths = { document: { uri: 'file:///mock-documents' } };
+  const Paths = {
+    document: { uri: 'file:///mock-documents' },
+    cache: { uri: 'file:///cache' },
+  };
 
   class Directory {
     uri: string;
@@ -681,6 +684,108 @@ describe('pickBackupFile (mocked expo-document-picker)', () => {
       text: '{"format":"x"}',
     });
     expect(mockTextReads).toBe(1);
+    expect(mockStore.has('file:///cache/ok.json')).toBe(false);
+  });
+
+  it('PR-24: deletes app-owned cache copy after successful read', async () => {
+    mockStore.set('file:///cache/DocumentPicker/copied.json', {
+      kind: 'file',
+      content: '{"format":"ok"}',
+    });
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: 'file:///cache/DocumentPicker/copied.json',
+          name: 'copied.json',
+        },
+      ],
+    });
+
+    await expect(pickBackupFile()).resolves.toEqual({
+      name: 'copied.json',
+      text: '{"format":"ok"}',
+    });
+    expect(mockStore.has('file:///cache/DocumentPicker/copied.json')).toBe(false);
+  });
+
+  it('PR-24: deletes app-owned cache copy when picker returns canceled with leftover assets', async () => {
+    mockStore.set('file:///cache/DocumentPicker/canceled.json', {
+      kind: 'file',
+      content: '{"format":"canceled"}',
+    });
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: true,
+      assets: [
+        {
+          uri: 'file:///cache/DocumentPicker/canceled.json',
+          name: 'canceled.json',
+        },
+      ],
+    });
+
+    await expect(pickBackupFile()).resolves.toBeNull();
+    expect(mockStore.has('file:///cache/DocumentPicker/canceled.json')).toBe(false);
+  });
+
+  it('PR-24: deletes app-owned cache copy when reading or size validation throws', async () => {
+    mockStore.set('file:///cache/DocumentPicker/too-big.json', {
+      kind: 'file',
+      content: '{}',
+    });
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: 'file:///cache/DocumentPicker/too-big.json',
+          name: 'too-big.json',
+          size: MAX_BACKUP_TEXT_LENGTH + 1,
+        },
+      ],
+    });
+
+    await expect(pickBackupFile()).rejects.toThrow(/too large/i);
+    expect(mockStore.has('file:///cache/DocumentPicker/too-big.json')).toBe(false);
+  });
+
+  it('PR-24: never deletes user-owned external URIs or path-traversal targets', async () => {
+    const externalUris = [
+      'file:///storage/emulated/0/Download/backup.json',
+      'file:///mock-documents/backups/user-backup.json',
+      'file:///cache-sibling/backup.json',
+      'file:///cache/../mock-documents/backups/traversal.json',
+      'content://com.android.providers.downloads/document/42',
+    ];
+
+    for (const uri of externalUris) {
+      mockStore.set(uri, { kind: 'file', content: '{"format":"external"}' });
+      mockGetDocumentAsync.mockResolvedValue({
+        canceled: false,
+        assets: [{ uri, name: 'external.json' }],
+      });
+
+      await expect(pickBackupFile()).resolves.toEqual({
+        name: 'external.json',
+        text: '{"format":"external"}',
+      });
+      expect(mockStore.has(uri)).toBe(true);
+    }
+
+    // Also verify external URI is never deleted on error path.
+    const oversizedExternal = 'file:///storage/emulated/0/Download/huge.json';
+    mockStore.set(oversizedExternal, { kind: 'file', content: '{}' });
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: oversizedExternal,
+          name: 'huge.json',
+          size: MAX_BACKUP_TEXT_LENGTH + 1,
+        },
+      ],
+    });
+    await expect(pickBackupFile()).rejects.toThrow(/too large/i);
+    expect(mockStore.has(oversizedExternal)).toBe(true);
   });
 });
 

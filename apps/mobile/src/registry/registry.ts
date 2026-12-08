@@ -15,9 +15,34 @@
  */
 
 import { assertGameModuleSurface, defineGame } from '@/sdk';
-import type { GameDefinition, GameModuleSurface } from '@/sdk';
+import type { GameCategory, GameDefinition, GameModuleSurface } from '@/sdk';
+import {
+  getRetiredGameMetadata,
+  RETIRED_GAME_METADATA,
+  setRetiredGameMetadataForTests,
+  type RetiredGameMetadata,
+} from './retired';
 
 export type { GameCategory, GameDefinition } from '@/sdk';
+export {
+  getRetiredGameMetadata,
+  RETIRED_GAME_METADATA,
+  setRetiredGameMetadataForTests,
+};
+export type { RetiredGameMetadata };
+
+/** Unified metadata resolved from either the active catalog or retired tombstones. */
+export interface ResolvedGameMetadata {
+  readonly id: string;
+  readonly name: string;
+  readonly primaryCategory: GameCategory;
+  readonly secondaryDomains: readonly GameCategory[];
+  readonly retired: boolean;
+  readonly retiredAtVersion?: string;
+  readonly supersededByGameId?: string;
+  /** Present for active playable games; undefined for retired tombstones. */
+  readonly definition?: GameDefinition;
+}
 
 /** Games currently registered. Starts empty until startup wiring runs. */
 let registeredGames: readonly GameDefinition[] = [];
@@ -213,7 +238,57 @@ export function getAllGameDefinitions(): readonly GameDefinition[] {
   return registeredGames;
 }
 
+/**
+ * Active playable games, in registry order (Change 081 / AT-14).
+ *
+ * Playable surfaces (Games Library, Discovery, Workouts, Spotlight, `/game/[id]`)
+ * read from here so retired/merged games are never offered for new play.
+ * Historical surfaces (progression sync, Progress analytics, Results) should
+ * use {@link resolveGameMetadata} instead.
+ */
+export function getPlayableGames(): readonly GameDefinition[] {
+  return registeredGames;
+}
+
 /** Look up a game by stable id; `undefined` when not registered. */
 export function getGameDefinition(id: string): GameDefinition | undefined {
   return registeredGames.find((game) => game.id === id);
+}
+
+/**
+ * Resolve metadata for any active OR retired/merged game id (Change 081 / AT-14).
+ *
+ * Active games take precedence over tombstones. When `id` is no longer in the
+ * active catalog, falls back to `RETIRED_GAME_METADATA` (or `retiredOverride`
+ * in tests) so historical sessions preserve their display name and domain
+ * attribution without mutating stored `game_sessions.game_id` rows.
+ */
+export function resolveGameMetadata(
+  id: string,
+  retiredOverride?: Readonly<Record<string, RetiredGameMetadata>>,
+): ResolvedGameMetadata | undefined {
+  const active = getGameDefinition(id);
+  if (active) {
+    return {
+      id: active.id,
+      name: active.name,
+      primaryCategory: active.primaryCategory,
+      secondaryDomains: active.secondaryDomains ?? [],
+      retired: false,
+      definition: active,
+    };
+  }
+  const retired = getRetiredGameMetadata(id, retiredOverride);
+  if (retired) {
+    return {
+      id: retired.id,
+      name: retired.name,
+      primaryCategory: retired.primaryCategory,
+      secondaryDomains: retired.secondaryDomains ?? [],
+      retired: true,
+      retiredAtVersion: retired.retiredAtVersion,
+      supersededByGameId: retired.supersededByGameId,
+    };
+  }
+  return undefined;
 }

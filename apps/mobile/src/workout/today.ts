@@ -40,10 +40,27 @@ export const MAX_OVERLAP_WITH_YESTERDAY = 1;
  * catalog still yields a full 4-game set). When the pool is smaller than
  * `count`, the whole pool is returned.
  */
+export interface PickWorkoutOptions {
+ /**
+  * Optional per-domain membership weights (Workout Engine v4, ADR-0009).
+  * Domains with higher weights (> 1) are deterministically prioritized when
+  * choosing which categories enter the daily workout member set, while equal
+  * weights keep seeded RNG tie-breaking and maximum domain diversity.
+  */
+ categoryWeights?: ReadonlyMap<string, number>;
+ /**
+  * Optional precomputed previous-day games for soft consecutive-day avoidance.
+  * When omitted in `dailyWorkout`, yesterday's workout is derived from the
+  * deterministic chain.
+  */
+ previousGames?: readonly GameDefinition[];
+}
+
 export function pickDiverse(
  pool: readonly GameDefinition[],
  count: number,
  rng: Rng,
+ categoryWeights?: ReadonlyMap<string, number>,
 ): GameDefinition[] {
  if (pool.length <= count) {
   return pool.slice();
@@ -70,7 +87,18 @@ export function pickDiverse(
   );
  }
 
- const categoryOrder = rng.shuffle([...byCategory.keys()]);
+ const shuffledCategories = rng.shuffle([...byCategory.keys()]);
+ const hasWeights = categoryWeights !== undefined && categoryWeights.size > 0;
+ const categoryOrder = hasWeights
+  ? shuffledCategories
+     .map((category, index) => {
+      const raw = categoryWeights.get(category);
+      const weight = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 1;
+      return { category, weight, index };
+     })
+     .sort((a, b) => b.weight - a.weight || a.index - b.index)
+     .map((entry) => entry.category)
+  : shuffledCategories;
  const result: GameDefinition[] = [];
  // Round-robin until we have `count` games or every category is exhausted.
  for (let round = 0; result.length < count; round += 1) {
@@ -122,6 +150,7 @@ export function pickWorkoutGames(
  previousGames: readonly GameDefinition[] = [],
  attempt = 0,
  exclude: readonly string[] = [],
+ options?: PickWorkoutOptions,
 ): GameDefinition[] {
  if (games.length === 0) {
   return [];
@@ -146,6 +175,7 @@ export function pickWorkoutGames(
  const previousSet = new Set(previousGames);
  const fresh = eligible.filter((game) => !previousSet.has(game));
  const rng = createRng(`workout::${date}::${attempt}`);
+ const categoryWeights = options?.categoryWeights;
 
  // Leave `cap` slots for yesterday's games (variety + soft avoidance by
  // construction). When the fresh pool is smaller, take all of it.
@@ -153,11 +183,26 @@ export function pickWorkoutGames(
   fresh.length,
   size - MAX_OVERLAP_WITH_YESTERDAY,
  );
- const fromFresh = pickDiverse(fresh, fromFreshCount, rng);
+ const fromFresh = pickDiverse(fresh, fromFreshCount, rng, categoryWeights);
 
  const fromFreshSet = new Set(fromFresh);
  const fillPool = eligible.filter((game) => !fromFreshSet.has(game));
- const fill = pickDiverse(fillPool, size - fromFresh.length, rng);
+ let fillWeights = categoryWeights;
+ if (categoryWeights && categoryWeights.size > 0 && fromFresh.length > 0) {
+  // Keep domain diversity across the fill slot: already-picked categories
+  // demote below unpicked ones while preserving relative priority among
+  // unpicked domains.
+  const pickedCategories = new Set(fromFresh.map((g) => g.primaryCategory));
+  const adjusted = new Map<string, number>();
+  for (const game of fillPool) {
+   const cat = game.primaryCategory;
+   if (adjusted.has(cat)) continue;
+   const base = categoryWeights.get(cat) ?? 1;
+   adjusted.set(cat, pickedCategories.has(cat) ? base * 0.01 : base);
+  }
+  fillWeights = adjusted;
+ }
+ const fill = pickDiverse(fillPool, size - fromFresh.length, rng, fillWeights);
 
  return [...fromFresh, ...fill];
 }
@@ -197,6 +242,7 @@ export function dailyWorkout(
  date: string,
  attempt = 0,
  exclude: readonly string[] = [],
+ options?: PickWorkoutOptions,
 ): GameDefinition[] {
  if (games.length === 0) {
   return [];
@@ -204,8 +250,29 @@ export function dailyWorkout(
  if (games.length <= WORKOUT_SIZE) {
   return games.slice();
  }
+ const hasWeights =
+  options?.categoryWeights !== undefined && options.categoryWeights.size > 0;
  if (date < WORKOUT_CHAIN_BASE) {
-  return pickWorkoutGames(games, date, [], attempt, exclude);
+  return pickWorkoutGames(
+   games,
+   date,
+   options?.previousGames ?? [],
+   attempt,
+   exclude,
+   options,
+  );
+ }
+
+ if (hasWeights) {
+  // Workout Engine v4 (ADR-0009): derive yesterday's reference set for soft
+  // consecutive-day avoidance, then apply deterministic weak/undertrained
+  // domain membership weighting for today's unpersisted plan.
+  const yesterday =
+   options?.previousGames ??
+   (date === WORKOUT_CHAIN_BASE
+    ? []
+    : dailyWorkout(games, previousDate(date)));
+  return pickWorkoutGames(games, date, yesterday, attempt, exclude, options);
  }
 
  let cursor = WORKOUT_CHAIN_BASE;

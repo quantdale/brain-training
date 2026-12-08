@@ -47,7 +47,7 @@ import { Radii, Spacing } from '@/constants/theme';
 import type { AppDatabase, GameSessionRecord } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
-import { getGameDefinition } from "@/registry/registry";
+import { getGameDefinition, resolveGameMetadata } from "@/registry/registry";
 import { DIFFICULTY_LABELS, liveAudioHaptics } from "@/sdk";
 import { useWorkoutResultAdvance } from "@/workout/use-workout-result-advance";
 import { gameHref } from "@/workout/routing";
@@ -229,7 +229,12 @@ export default function ResultsScreen() {
     });
   }, [workoutAdvanceError]);
 
-  const game = session ? getGameDefinition(session.gameId) : undefined;
+  const gameMeta = session ? resolveGameMetadata(session.gameId) : undefined;
+  const game = gameMeta?.definition;
+  const successorGame =
+    gameMeta?.retired && gameMeta.supersededByGameId
+      ? getGameDefinition(gameMeta.supersededByGameId)
+      : undefined;
   // Task 9.4: ratingHistory is already filtered to the selected session
 
   const scorePercent = session ? Math.round(session.normalizedResult * 100) : 0;
@@ -305,7 +310,7 @@ export default function ResultsScreen() {
               <View style={styles.summaryRow}>
                 {game && showArtwork ? <View style={styles.summaryArt} pointerEvents="none"><GameWorldArt game={game} size="thumbnail" testID="results-world" /></View> : null}
                 <View style={styles.scoreMeta}>
-                  <ThemedText type="bodySmall" themeColor="textSecondary" testID="results-game">{game?.name ?? session.gameId}</ThemedText>
+                  <ThemedText type="bodySmall" themeColor="textSecondary" testID="results-game">{gameMeta?.name ?? session.gameId}</ThemedText>
                   <ThemedText type="resultHeadline" testID="results-band">{band.label}</ThemedText>
                   {/* Retain the external metric anchor; a direct labeled
                       value now replaces the old decorative score ring. */}
@@ -316,6 +321,14 @@ export default function ResultsScreen() {
                 </View>
               </View>
               {showPersonalBest ? <Badge label="New personal best" tone="streak" icon={<Spark size={14} color={theme.streakSoftText} />} testID="results-personal-best" /> : null}
+              {gameMeta?.retired ? (
+                <Badge
+                  label={successorGame ? `Retired · succeeded by ${successorGame.name}` : "Retired"}
+                  tone="info"
+                  size="sm"
+                  testID="results-retired-badge"
+                />
+              ) : null}
               <ThemedText type="caption" themeColor="textSecondary" testID="results-timestamp">Played {formatRelativeDay(session.completedAt, mountedAt)}</ThemedText>
             </Card>
           </Entrance>
@@ -441,14 +454,25 @@ export default function ResultsScreen() {
                   onPress={finishWorkout}
                 />
               ) : null}
-              <Button
-                variant={!workoutCompleted && nextGameId ? "secondary" : workoutCompleted ? "secondary" : "primary"}
-                label="Play again"
-                sublabel={game?.name ?? session.gameId}
-                testID="results-play-again"
-                accessibilityHint={`Start a new session of ${game?.name ?? session.gameId}`}
-                onPress={() => router.push(gameHref(session.gameId))}
-              />
+              {!gameMeta?.retired ? (
+                <Button
+                  variant={!workoutCompleted && nextGameId ? "secondary" : workoutCompleted ? "secondary" : "primary"}
+                  label="Play again"
+                  sublabel={gameMeta?.name ?? session.gameId}
+                  testID="results-play-again"
+                  accessibilityHint={`Start a new session of ${gameMeta?.name ?? session.gameId}`}
+                  onPress={() => router.push(gameHref(session.gameId))}
+                />
+              ) : successorGame ? (
+                <Button
+                  variant={!workoutCompleted && nextGameId ? "secondary" : workoutCompleted ? "secondary" : "primary"}
+                  label={`Play ${successorGame.name}`}
+                  sublabel={`Succeeded ${gameMeta.name}`}
+                  testID="results-play-successor"
+                  accessibilityHint={`Start a new session of ${successorGame.name}`}
+                  onPress={() => router.push(gameHref(successorGame.id))}
+                />
+              ) : null}
             </View>
           </Entrance>
 
@@ -520,7 +544,7 @@ export default function ResultsScreen() {
                     <Pressable
                       testID={`results-session-${s.id}`}
                       accessibilityRole="button"
-                      accessibilityLabel={`${getGameDefinition(s.gameId)?.name ?? s.gameId} result from ${formatDayLabel(s.completedAt)}, ${Math.round(s.normalizedResult * 100)} percent`}
+                      accessibilityLabel={`${resolveGameMetadata(s.gameId)?.name ?? s.gameId} result from ${formatDayLabel(s.completedAt)}, ${Math.round(s.normalizedResult * 100)} percent`}
                       accessibilityHint="Shows this session's results"
                       accessibilityState={{ selected: active }}
                       // Flattened: expo-router's <Link asChild> (Radix Slot) THROWS
@@ -538,7 +562,7 @@ export default function ResultsScreen() {
                     >
                       <View style={styles.recentText}>
                         <ThemedText type="body">
-                          {getGameDefinition(s.gameId)?.name ?? s.gameId}
+                          {resolveGameMetadata(s.gameId)?.name ?? s.gameId}
                         </ThemedText>
                         <ThemedText type="caption" themeColor="textSecondary">
                           {formatDayLabel(s.completedAt)}

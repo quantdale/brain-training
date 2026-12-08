@@ -68,7 +68,7 @@ import type { AppDatabase, GameSessionRecord, RatingHistoryEntry } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
-import { getGameDefinition } from '@/registry/registry';
+import { resolveGameMetadata } from '@/registry/registry';
 import { parseCanonicalDomain } from '@/routing/route-params';
 import {
   directionArrow,
@@ -98,7 +98,7 @@ function sessionsForDomain(
   domain: string,
 ): GameSessionRecord[] {
   return sessions.filter((s) => {
-    const def = getGameDefinition(s.gameId);
+    const def = resolveGameMetadata(s.gameId);
     if (!def) return false;
     return (
       String(def.primaryCategory) === domain ||
@@ -525,10 +525,10 @@ export default function ProgressDomainScreen() {
               return (
                 <ListRow
                   key={gameId}
-                  title={getGameDefinition(gameId)?.name ?? gameId}
+                  title={resolveGameMetadata(gameId)?.name ?? gameId}
                   meta={`${count}×${aggregate ? ` · best ${Math.round(aggregate.bestNormalized * 100)}%` : ''}`}
                   onPress={() => router.push(`/progress-game?gameId=${encodeURIComponent(gameId)}`)}
-                  accessibilityHint={`Open ${getGameDefinition(gameId)?.name ?? gameId} analytics`}
+                  accessibilityHint={`Open ${resolveGameMetadata(gameId)?.name ?? gameId} analytics`}
                   testID={`progress-domain-game-${gameId}`}
                 />
               );
@@ -548,7 +548,7 @@ export default function ProgressDomainScreen() {
             {domainSessions.slice(0, 10).map((s) => (
               <ListRow
                 key={s.id}
-                title={`${getGameDefinition(s.gameId)?.name ?? s.gameId} · ${formatDayLabel(s.completedAt)}`}
+                title={`${resolveGameMetadata(s.gameId)?.name ?? s.gameId} · ${formatDayLabel(s.completedAt)}`}
                 meta={formatPercent(s.normalizedResult)}
                 onPress={() => router.push(`/results?id=${s.id}`)}
                 accessibilityHint="Open session results"

@@ -2,9 +2,13 @@ import { describe, expect, it } from "@jest/globals";
 
 import {
   dailySpotlight,
+  eligibleSpotlightGameIds,
+  formatSpotlightDifficulty,
   localDayWindow,
   SPOTLIGHT_VERSION,
+  spotlightLaunchHref,
 } from "../spotlight";
+import type { GameDefinition } from "@/sdk";
 
 const IDS = ["memory", "speed-tap-rush", "logic-code-cracker", "math-fast-math"];
 
@@ -74,5 +78,38 @@ describe('localDayWindow across daylight saving', () => {
   it('ends at the next local midnight on a 25-hour day', () => {
     const { toMs } = localDayWindow('2026-11-01');
     expect(toMs + 1).toBe(new Date(2026, 10, 2).getTime());
+  });
+});
+
+describe('spotlight eligibility and difficulty launch (AT-14, PR-21)', () => {
+  const sampleGame = (id: string): GameDefinition => ({
+    id,
+    name: id,
+    primaryCategory: 'Memory',
+    sdkVersion: '0.1.0',
+    gameVersion: '1.0.0',
+    generatorVersion: '1.0.0',
+    contentVersion: null,
+    hasTutorial: true,
+  });
+
+  it('excludes frozen/ineligible games such as language-word-match from spotlight selection', () => {
+    const playable = [
+      sampleGame('memory'),
+      sampleGame('language-word-match'),
+      sampleGame('math-fast-math'),
+    ];
+    expect(eligibleSpotlightGameIds(playable)).toEqual([
+      'memory',
+      'math-fast-math',
+    ]);
+  });
+
+  it('passes the featured difficulty in spotlightLaunchHref and formats human labels', () => {
+    expect(
+      spotlightLaunchHref({ gameId: 'memory', difficulty: 'expert' }),
+    ).toBe('/game-detail/memory?difficulty=expert');
+    expect(formatSpotlightDifficulty('hard')).toBe('Hard');
+    expect(formatSpotlightDifficulty('easy')).toBe('Easy');
   });
 });

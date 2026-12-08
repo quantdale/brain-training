@@ -100,6 +100,23 @@ export interface LossyImportRecord {
   paths: string[];
 }
 
+/** Streak protection item kinds whose counts can conflict on merge. */
+export type StreakInventoryKind = 'freeze' | 'shield' | 'recovery';
+
+/** Per-kind streak-inventory conflict computed for a merge preview. */
+export interface StreakInventoryConflict {
+  kind: StreakInventoryKind;
+  deviceCount: number;
+  backupCount: number;
+  mergedCount: number;
+  /** True when the merge reduces the device's current count. */
+  reducesDeviceCount: boolean;
+  /** True when the merge reduces the incoming backup's count. */
+  reducesBackupCount: boolean;
+  /** True when streak protection coverage dates caused conservative min() resolution. */
+  conservativeDueToCoverage: boolean;
+}
+
 /** A dry-run preview: validation status + what the import would do. */
 export interface ImportPreview {
   valid: boolean;
@@ -120,6 +137,12 @@ export interface ImportPreview {
    * proceeding import is permanently lossy.
    */
   forwardCompatibility?: ForwardCompatibilityReport;
+  /**
+   * Present for merge previews when device and backup streak item counts differ
+   * (Change 081, PR-11). Discloses per-kind conservative count reduction or
+   * higher-count overwrite behavior truthfully before apply consent.
+   */
+  streakInventoryConflicts?: StreakInventoryConflict[];
   /** Human-readable notes, e.g. destructive replace warning. */
   notes: string[];
   /**

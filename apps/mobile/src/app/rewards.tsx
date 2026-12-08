@@ -38,6 +38,7 @@ import {
   isCosmeticOwned,
   purchaseCosmetic,
   resolveEquipped,
+  setActiveCosmetics,
   type CosmeticDef,
   type CosmeticProgression,
   type CosmeticSlot,
@@ -171,6 +172,7 @@ async function loadRewards(
       equippedIds[slot] = equipped[slot]!.id;
     }
   }
+  setActiveCosmetics(equippedIds);
 
   return {
     balance,

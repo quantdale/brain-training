@@ -20,6 +20,7 @@ export {
   type ParsedBackup,
 } from './deserialize';
 export {
+  analyzeStreakInventoryMerge,
   applyImport,
   buildDatabaseFromBackup,
   mergeProfileSettings,
@@ -97,4 +98,6 @@ export {
   type ImportResult,
   type ImportPreview,
   type BackupMeta,
+  type StreakInventoryConflict,
+  type StreakInventoryKind,
 } from './report';

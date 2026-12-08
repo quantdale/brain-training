@@ -3,8 +3,10 @@ import type { SQLiteAdapter } from '../adapter';
 import { SQL } from '../schema';
 import {
   TransactionScopeRegistry,
+  type TransactionScopeOptions,
   connectionKeyOf,
   reentrantTransactionError,
+  registerReadFencedTransactionRunner,
   runInTransactionScope,
 } from '../transaction-scope';
 
@@ -112,7 +114,51 @@ export function createExpoSqliteAdapter(
   // inside migration bodies rely on. The root adapter must NOT have that
   // exemption, which is the entire point of the guard.
   const isScopeLocal = options.scopeLocal === true;
-  return {
+  const key = nativeKey(db);
+
+  const runTransaction = <T>(
+    fn: (txn: SQLiteAdapter) => Promise<T>,
+    scopeOptions: TransactionScopeOptions = {},
+  ): Promise<T> => {
+    transactionScopes.assertNotPoisoned(key);
+    // Pre-enqueue rejection: see the note on `exec` above. Without this the
+    // nested call is already deadlocked the moment it is enqueued.
+    if (transactionScopes.isOpen(key)) {
+      throw reentrantTransactionError('transaction');
+    }
+    // The body does NOT hold the statement queue (Change 068 refinement):
+    // statements serialize one at a time, so a read issued while a normal
+    // transaction is open executes instead of queueing behind a slot the
+    // transaction itself occupies. For read-fenced transactions (e.g.
+    // `previewImport`), external root reads wait on the read fence until the
+    // transaction commits or rolls back, while `txn` bypasses the fence.
+    // Writes and DDL through the root adapter still reject above, and `txn`
+    // shares this same queue, so no two native statements ever overlap (the
+    // `ERR_USING_RELEASED_SHARED_OBJECT` contract this queue exists for).
+    const txn = createExpoSqliteAdapter(db, queue, { scopeLocal: true });
+    return runInTransactionScope(
+      transactionScopes,
+      key,
+      txn,
+      async () => {
+        // Re-assert FK enforcement through the scope adapter BEFORE
+        // BEGIN: SQLite ignores `PRAGMA foreign_keys` while a transaction
+        // is pending, so this is the only window in which it applies.
+        await txn.exec(SQL.foreignKeysOn);
+        await txn.exec('BEGIN');
+      },
+      fn,
+      {
+        commit: () => txn.exec('COMMIT'),
+        // Propagate ROLLBACK failures to `runInTransactionScope` so uncertain
+        // rollback marks the connection poisoned (fail closed).
+        rollback: () => txn.exec('ROLLBACK'),
+      },
+      scopeOptions,
+    );
+  };
+
+  const adapter: SQLiteAdapter = {
     // `exec` is a CONNECTION-level entry point (DDL, `PRAGMA`, and the
     // import/export truncation paths all use it) and is reachable from inside
     // a transaction body. A connection-level statement issued through the
@@ -120,23 +166,26 @@ export function createExpoSqliteAdapter(
     // forever, exactly like a nested `transaction()` does, so it is rejected
     // by the same guard. Root DML `run` rejects too (a write that silently
     // joins another transaction and vanishes on its rollback is data loss);
-    // `get`/`all` PARTICIPATE instead (see their notes below). The scope-local
-    // adapter is a different object, so DDL and reads inside a body keep working.
+    // `get`/`all` PARTICIPATE in normal transactions and wait on the read fence
+    // for isolated/preview transactions. The scope-local adapter is a different
+    // object, so DDL and reads inside a body keep working.
     // Reject BEFORE enqueueing. Enqueueing first would be the original defect:
     // the nested call would sit behind the very queue slot its own transaction
     // is holding and never settle.
     async exec(sql) {
-      if (!isScopeLocal && transactionScopes.isOpen(nativeKey(db))) {
+      transactionScopes.assertNotPoisoned(key);
+      if (!isScopeLocal && transactionScopes.isOpen(key)) {
         throw reentrantTransactionError('exec');
       }
       await queue.enqueue(() => db.execAsync(sql));
     },
 
     async run(sql, params = []) {
+      transactionScopes.assertNotPoisoned(key);
       // Same pre-enqueue rejection as `exec`/`transaction`: a forgotten `txn`
       // reaches the outer adapter through `run` far more often than through
       // `exec`, and enqueueing here is already the permanent freeze.
-      if (!isScopeLocal && transactionScopes.isOpen(nativeKey(db))) {
+      if (!isScopeLocal && transactionScopes.isOpen(key)) {
         throw reentrantTransactionError('run');
       }
       const result = await queue.enqueue(() => db.runAsync(sql, ...params));
@@ -144,15 +193,23 @@ export function createExpoSqliteAdapter(
     },
 
     async get(sql, params = []) {
-      // Reads PARTICIPATE in the connection's current transaction instead of
-      // rejecting (see the node backend's note): no side effects, the body's
-      // own root reads return the view it wants, and independent concurrent
-      // readers are advisory. Rejecting reads broke a claim-all racing a
-      // single claim — every reward behind one refused read was stranded.
+      transactionScopes.assertNotPoisoned(key);
+      if (!isScopeLocal) {
+        await transactionScopes.waitForReadFence(key);
+        transactionScopes.assertNotPoisoned(key);
+      }
+      // Reads PARTICIPATE in normal transactions instead of rejecting (see the
+      // node backend's note), and wait on the read fence during isolated
+      // dry-run transactions so uncommitted preview writes are never observed.
       return queue.enqueue(() => db.getFirstAsync(sql, ...params));
     },
 
     async all(sql, params = []) {
+      transactionScopes.assertNotPoisoned(key);
+      if (!isScopeLocal) {
+        await transactionScopes.waitForReadFence(key);
+        transactionScopes.assertNotPoisoned(key);
+      }
       return queue.enqueue(() => db.getAllAsync(sql, ...params));
     },
 
@@ -178,45 +235,21 @@ export function createExpoSqliteAdapter(
     // the scope-local adapter (a different object with a private queue) can
     // still run `Promise.all` and DDL inside the body.
     async transaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
-      // Pre-enqueue rejection: see the note on `exec` above. Without this the
-      // nested call is already deadlocked the moment it is enqueued.
-      if (transactionScopes.isOpen(nativeKey(db))) {
-        throw reentrantTransactionError('transaction');
-      }
-      // The body does NOT hold the statement queue (Change 068 refinement):
-      // statements serialize one at a time, so a read issued while the
-      // transaction is open — by the body through the root adapter or by an
-      // independent task — executes instead of queueing behind a slot the
-      // transaction itself occupies (the permanent freeze). Writes and DDL
-      // through the root adapter still reject above, and `txn` shares this
-      // same queue, so no two native statements ever overlap (the
-      // `ERR_USING_RELEASED_SHARED_OBJECT` contract this queue exists for).
-      const txn = createExpoSqliteAdapter(db, queue, { scopeLocal: true });
-      return runInTransactionScope(
-        transactionScopes,
-        nativeKey(db),
-        txn,
-        async () => {
-          // Re-assert FK enforcement through the scope adapter BEFORE
-          // BEGIN: SQLite ignores `PRAGMA foreign_keys` while a transaction
-          // is pending, so this is the only window in which it applies.
-          await txn.exec(SQL.foreignKeysOn);
-          await txn.exec('BEGIN');
-        },
-        fn,
-        {
-          commit: () => txn.exec('COMMIT'),
-          rollback: async () => {
-            await txn.exec('ROLLBACK').catch(() => {});
-          },
-        },
-      );
+      return runTransaction(fn);
     },
 
     async close() {
       await queue.enqueue(() => db.closeAsync());
     },
   };
+
+  if (!isScopeLocal) {
+    registerReadFencedTransactionRunner(adapter, (fn) =>
+      runTransaction(fn, { isolateReads: true }),
+    );
+  }
+
+  return adapter;
 }
 
 /**

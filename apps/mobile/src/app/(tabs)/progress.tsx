@@ -93,7 +93,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { localDateForTimestamp } from '@/platform/local-calendar';
 import { GAME_CATEGORIES as DOMAINS } from '@/sdk';
 import { levelForXp, levelProgress, xpIntoLevel, xpForNextLevel } from '@/rating';
-import { getGameDefinition } from '@/registry/registry';
+import { resolveGameMetadata } from '@/registry/registry';
 import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural } from '@/analytics/format';
 import { localDateString } from '@/workout/today';
 
@@ -274,7 +274,7 @@ export default function ProgressScreen() {
     () =>
       buildTrainingBalance(
         data.sessions,
-        (gameId) => getGameDefinition(gameId)?.primaryCategory ?? null,
+        (gameId) => resolveGameMetadata(gameId)?.primaryCategory ?? null,
         DOMAINS,
         nowMs,
         windowKey,
@@ -323,7 +323,7 @@ export default function ProgressScreen() {
 
   // V2: cross-category comparison (ratings + in-window per-category activity).
   const resolveDomain = useCallback(
-    (gameId: string) => getGameDefinition(gameId)?.primaryCategory ?? null,
+    (gameId: string) => resolveGameMetadata(gameId)?.primaryCategory ?? null,
     [],
   );
   const categoryComparison = useMemo(
@@ -559,7 +559,7 @@ export default function ProgressScreen() {
         <View style={styles.reportBody}>
           {data.aggregates.length > 0 ? (
             data.aggregates.map((a, index) => {
-              const def = getGameDefinition(a.gameId);
+              const def = resolveGameMetadata(a.gameId);
               const delta = perGameDelta.get(a.gameId);
               return (
                 <ReportRow
@@ -602,7 +602,7 @@ export default function ProgressScreen() {
               return (
                 <ReportRow
                   key={session.id}
-                  label={`${getGameDefinition(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
+                  label={`${resolveGameMetadata(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
                   hint={isPb ? 'Personal best' : undefined}
                   value={`${Math.round(session.normalizedResult * 100)}%`}
                   onPress={() => router.push(`/results?id=${encodeURIComponent(session.id)}`)}

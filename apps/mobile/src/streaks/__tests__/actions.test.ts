@@ -150,6 +150,7 @@ describe('claimStreakMilestoneReward', () => {
 
   it('grants the reward exactly once for a reached milestone', async () => {
     const db = await makeDb();
+    await seedActivity(db, ['2026-08-14', '2026-08-15', '2026-08-16']);
     const first = await claimStreakMilestoneReward(db, milestone, 5, NOW);
     expect(first).toBe('claimed');
     expect(await db.xpAwards.getTotalAwardedXp()).toBe(milestone.rewardXp ?? 0);
@@ -160,6 +161,16 @@ describe('claimStreakMilestoneReward', () => {
     // No double grant.
     expect(await db.xpAwards.getTotalAwardedXp()).toBe(milestone.rewardXp ?? 0);
     expect(await db.ledger.getBalance()).toBe(milestone.rewardCurrency ?? 0);
+  });
+
+  it('re-verifies streak evidence inside the transaction and refuses a stale pre-transaction bestStreak', async () => {
+    const db = await makeDb();
+    // Only 1 active day in the database — even if a caller passes a stale
+    // `bestStreak = 10`, the committing transaction must refuse to claim mil-3.
+    await seedActivity(db, ['2026-08-16']);
+    expect(await claimStreakMilestoneReward(db, milestone, 10, NOW)).toBe('not-reached');
+    expect(await db.xpAwards.getTotalAwardedXp()).toBe(0);
+    expect(await db.ledger.getBalance()).toBe(0);
   });
 
   it('refuses when the milestone is not yet reached', async () => {

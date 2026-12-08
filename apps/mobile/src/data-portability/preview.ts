@@ -6,13 +6,49 @@
  * precise and the database is guaranteed untouched.
  */
 
-import type { AppDatabase } from '@/db';
+import { LOCAL_PROFILE_ID, type AppDatabase } from '@/db';
 import { plural } from '@/analytics/format';
 import { echoId, parseAndValidateBackup } from './deserialize';
-import { applyData } from './apply';
-import { emptyCounters, type BackupMeta, type ImportPreview } from './report';
+import { analyzeStreakInventoryMerge, applyData } from './apply';
+import {
+  emptyCounters,
+  type BackupMeta,
+  type ImportPreview,
+  type StreakInventoryConflict,
+} from './report';
 import { detectUnrecognizedContent } from './forward-compat';
 import type { ImportMode } from './types';
+
+function parseProfileSettingsJson(text: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Malformed local settings JSON cannot contribute to conflict analysis.
+  }
+  return {};
+}
+
+function formatStreakInventoryConflict(conflict: StreakInventoryConflict): string {
+  if (conflict.conservativeDueToCoverage) {
+    if (conflict.reducesDeviceCount) {
+      return (
+        `${conflict.kind}: device ${conflict.deviceCount} → ${conflict.mergedCount} ` +
+        `(backup has ${conflict.backupCount}; conservatively reduced by ${conflict.deviceCount - conflict.mergedCount})`
+      );
+    }
+    return (
+      `${conflict.kind}: device ${conflict.deviceCount} vs backup ${conflict.backupCount} → ${conflict.mergedCount} ` +
+      `(backup count conservatively reduced by ${conflict.backupCount - conflict.mergedCount})`
+    );
+  }
+  return (
+    `${conflict.kind}: device ${conflict.deviceCount} vs backup ${conflict.backupCount} → ${conflict.mergedCount} ` +
+    `(higher count kept; counts are not summed)`
+  );
+}
 
 class PreviewRollback extends Error {
   constructor() {
@@ -90,8 +126,21 @@ export async function previewImport(
   // database is left completely untouched while we capture exact counters.
   // Replace uses transactional schema DDL too, so a preview never commits
   // changes to the data or its guards.
+  let existingProfile: { displayName: string; settings: Record<string, unknown> } | null = null;
   try {
-    await db.transaction(async (txn) => {
+    await db.readFencedTransaction(async (txn) => {
+      if (parsed.data.profile) {
+        const row = await txn.get<{ display_name: string; settings_json: string }>(
+          'SELECT display_name, settings_json FROM profile WHERE id = ?',
+          [LOCAL_PROFILE_ID],
+        );
+        if (row) {
+          existingProfile = {
+            displayName: row.display_name,
+            settings: parseProfileSettingsJson(row.settings_json),
+          };
+        }
+      }
       await applyData(txn, parsed.data, mode, c);
       throw new PreviewRollback();
     });
@@ -103,6 +152,7 @@ export async function previewImport(
     }
   }
 
+  let streakInventoryConflicts: StreakInventoryConflict[] | undefined;
   if (mode === 'replace') {
     notes.push(
       `Replace will overwrite ALL local data with the backup (${plural(meta.counts.gameSessions, 'session')}, ` +
@@ -111,20 +161,34 @@ export async function previewImport(
     );
   } else {
     notes.push(
-      'Merge will add new data and reconcile conflicts (sessions by id, economy by natural key, ' +
-        'ratings/progress by best/latest). Existing data you did not export is preserved.',
+      'Merge adds missing sessions and history and reconciles conflicts (sessions by id, economy by natural key, ' +
+        'ratings/progress by best/latest). Conflicting profile settings and streak item counts may be overwritten or conservatively reduced.',
     );
   }
 
-  if (parsed.data.profile && meta.counts.hasProfile) {
-    const targetProfile = await db.profile.get();
-    if (targetProfile && targetProfile.displayName && parsed.data.profile.displayName !== targetProfile.displayName) {
+  if (parsed.data.profile && meta.counts.hasProfile && existingProfile) {
+    const targetProfile: { displayName: string; settings: Record<string, unknown> } = existingProfile;
+    if (targetProfile.displayName && parsed.data.profile.displayName !== targetProfile.displayName) {
       notes.push(
         `Profile name differs: device ${echoId(targetProfile.displayName || '(none)')} vs backup ${echoId(parsed.data.profile.displayName)}. ` +
           // R1 residual: an empty backup name keeps the device name (apply.ts
           // resolves `displayName || existing`), so qualify the merge claim.
           `Merge keeps the backup name when it is non-empty (otherwise the device name is kept); replace overwrites it.`,
       );
+    }
+    if (mode === 'merge') {
+      const conflicts = analyzeStreakInventoryMerge(
+        targetProfile.settings,
+        parsed.data.profile.settings,
+      );
+      if (conflicts.length > 0) {
+        streakInventoryConflicts = conflicts;
+        const conservative = conflicts.some((item) => item.conservativeDueToCoverage);
+        const prefix = conservative
+          ? 'Streak inventory conflict (conservative reduction because streak protection dates are present): '
+          : 'Streak inventory conflict: ';
+        notes.push(`${prefix}${conflicts.map(formatStreakInventoryConflict).join('; ')}.`);
+      }
     }
   }
 
@@ -142,7 +206,16 @@ export async function previewImport(
     notes.push(forwardCompatibility.summary);
   }
 
-  return { valid: true, mode, meta, counters: c, notes, parsed, forwardCompatibility };
+  return {
+    valid: true,
+    mode,
+    meta,
+    counters: c,
+    notes,
+    parsed,
+    forwardCompatibility,
+    ...(streakInventoryConflicts ? { streakInventoryConflicts } : {}),
+  };
 }
 
 function reject(

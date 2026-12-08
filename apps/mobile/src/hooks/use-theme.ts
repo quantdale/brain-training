@@ -5,6 +5,7 @@
 
 import { useOptionalSettings } from '@/components/settings/settings-provider';
 import { Colors } from '@/constants/theme';
+import { applyAccentCosmetic, useActiveCosmetics } from '@/cosmetics';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { DEFAULT_THEME_ID, resolveThemeMode } from '@/theme/registry';
 
@@ -23,6 +24,7 @@ export function useTheme() {
   // consumer that reads `theme.text`. Resolve positively instead: only an
   // explicit `dark` selects the dark palette; everything else is light.
   const theme = resolveThemeMode(themeId, scheme === 'dark' ? 'dark' : 'light');
+  const activeCosmetics = useActiveCosmetics();
 
   // Native system surfaces (keyboard, OS dialogs, native pickers) still
   // follow the OS appearance; the app's own kit and screens are fully driven
@@ -30,5 +32,8 @@ export function useTheme() {
   // `Appearance.setColorScheme` is intentionally not done: it would mutate
   // the global `useColorScheme` reading used as the system-follow input, and
   // the JS palette already covers every shipped surface.
-  return Colors[theme];
+  // Change 081 (PR-21): equipped `accent` cosmetics tint the accent family
+  // using contrast-verified palettes (default indigo returns `Colors[theme]`
+  // untouched).
+  return applyAccentCosmetic(Colors[theme], theme, activeCosmetics.accent);
 }

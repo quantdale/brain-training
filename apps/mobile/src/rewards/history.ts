@@ -38,6 +38,7 @@ export function describeXpSource(source: string): { label: string; detail?: stri
     case 'achievement':
       return { label: 'Achievement reward', detail: id || undefined };
     case 'streak-milestone':
+    case 'milestone':
       return { label: 'Streak milestone', detail: id || undefined };
     default:
       return { label: 'XP award', detail: source || undefined };

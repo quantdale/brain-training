@@ -7,10 +7,14 @@
  * around jest's fake clock, so all tests here run on real timers and the
  * dismissal test waits out the real window once.
  */
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import {
+  resetActiveCosmeticsForTests,
+  setActiveCosmeticSlot,
+} from '@/cosmetics';
 import { celebrateReward, RewardCelebrationHost } from '../celebration';
 
 /** Emit inside async act, then settle real timers so React flushes. */
@@ -22,6 +26,23 @@ async function emit(payload: Parameters<typeof celebrateReward>[0]): Promise<voi
 }
 
 describe('RewardCelebrationHost', () => {
+  afterEach(async () => {
+    await act(async () => {
+      resetActiveCosmeticsForTests();
+    });
+  });
+
+  it('renders equipped celebration cosmetic flourish, emoji, and border visibly (PR-21)', async () => {
+    setActiveCosmeticSlot('celebration', 'cos-celebrate-fireworks');
+    const { getByTestId } = await render(<RewardCelebrationHost />);
+
+    await emit({ title: 'Streak milestone', xp: 50, coins: 25 });
+    expect(getByTestId('reward-celebration-cosmetic').props.children).toContain('🎆');
+    expect(getByTestId('reward-celebration-emoji').props.children).toBe('🎆');
+    const cardStyle = getByTestId('reward-celebration-card').props.style;
+    expect(JSON.stringify(cardStyle)).toContain('#F16B7C');
+  });
+
   it('renders nothing until a reward is celebrated', async () => {
     const { queryByTestId, getByText } = await render(
       <>

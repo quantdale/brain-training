@@ -552,3 +552,26 @@ describe('explainMetric', () => {
     expect(explainMetric('recency')).toBe(explainMetric('recency'));
   });
 });
+
+describe('buildDomainInsights — equal-timestamp deterministic tie-breaking (Change 081 PR-12)', () => {
+  it('orders equal-timestamp rating history deterministically by id regardless of input order', () => {
+    const sameTimestamp = T0 - DAY;
+    const entriesAsc = [
+      history({ id: 10, sessionId: 's-1', domain: 'Memory', ratingAfter: 1010, createdAt: sameTimestamp }),
+      history({ id: 11, sessionId: 's-2', domain: 'Memory', ratingAfter: 1025, createdAt: sameTimestamp }),
+      history({ id: 12, sessionId: 's-3', domain: 'Memory', ratingAfter: 1040, createdAt: sameTimestamp }),
+    ];
+    const entriesShuffled = [entriesAsc[2], entriesAsc[0], entriesAsc[1]];
+    const ratings = [domainRating({ domain: 'Memory', rating: 1040, sessions: 3, updatedAt: sameTimestamp })];
+
+    const fromAsc = buildDomainInsights(ratings, ['Memory'], entriesAsc, T0, '30d')[0];
+    const fromShuffled = buildDomainInsights(ratings, ['Memory'], entriesShuffled, T0, '30d')[0];
+
+    expect(fromAsc.windowSeries.map((p) => p.value)).toEqual([1010, 1025, 1040]);
+    expect(fromShuffled.windowSeries.map((p) => p.value)).toEqual([1010, 1025, 1040]);
+    expect(fromAsc.windowMovement).toBe(30);
+    expect(fromShuffled.windowMovement).toBe(30);
+    expect(fromAsc.direction).toBe('up');
+    expect(fromShuffled.direction).toBe('up');
+  });
+});

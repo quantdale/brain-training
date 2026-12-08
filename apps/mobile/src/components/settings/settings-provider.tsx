@@ -25,6 +25,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { readCosmeticSettings, setActiveCosmetics } from '@/cosmetics';
 import { DEFAULT_THEME_ID, getThemeOption, THEME_SETTINGS_KEY } from '@/theme/registry';
 import {
   completePreferenceHydration,
@@ -113,6 +114,7 @@ export function SettingsProvider({
     setSettings(next);
     const theme = profileSettings[THEME_SETTINGS_KEY];
     updateThemeId(getThemeOption(typeof theme === 'string' ? theme : DEFAULT_THEME_ID).id);
+    setActiveCosmetics(readCosmeticSettings(profileSettings).equipped);
     completePreferenceHydration();
   }, []);
 

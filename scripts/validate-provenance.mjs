@@ -157,6 +157,168 @@ function compareSemver(a, b) {
   return 0;
 }
 
+/**
+ * Pack a semantic version into the exact integer stored in SQLite
+ * (`MAJOR * 1_000_000 + MINOR * 1_000 + PATCH`, matching `@/sdk/version-pack`).
+ * Rejects components >= 1000 so minor/patch bumps can never collide across lanes.
+ */
+function packSemver(value) {
+  const parts = parseSemver(value);
+  if (!parts) return null;
+  const [major, minor, patch] = parts;
+  if (minor >= 1000 || patch >= 1000) return null;
+  return major * 1_000_000 + minor * 1_000 + patch;
+}
+
+/**
+ * Extract relative ES/TS import specifiers from a source file so helper modules
+ * imported by `generator.ts`, `difficulty.ts`, `scoring.ts`, or `content/*`
+ * cannot mutate challenge/scoring behavior without a version bump.
+ */
+function extractRelativeImports(sourceText) {
+  const imports = [];
+  const pattern = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/g;
+  let match;
+  while ((match = pattern.exec(sourceText)) !== null) {
+    imports.push(match[1]);
+  }
+  return imports;
+}
+
+/**
+ * Resolve transitive local helper dependencies inside `apps/mobile/src/games/<gameId>/`
+ * for each provenance domain (`generator`, `scoring`, `content`).
+ */
+function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
+  const gameDir = join(GAMES_DIR, gameId);
+  const readRel =
+    readLocalFile ??
+    ((relPath) => {
+      const full = join(gameDir, ...relPath.split('/'));
+      return existsSync(full) ? readFileSync(full, 'utf8') : null;
+    });
+
+  const resolveImportTarget = (fromRel, spec) => {
+    const fromDir = dirname(fromRel);
+    const joined = (fromDir === '.' ? spec : `${fromDir}/${spec}`)
+      .replace(/\\/g, '/');
+    // Normalize `./` and `../` segments while refusing escapes above the game dir.
+    const segments = [];
+    for (const part of joined.split('/')) {
+      if (part === '' || part === '.') continue;
+      if (part === '..') {
+        if (segments.length === 0) return null;
+        segments.pop();
+      } else {
+        segments.push(part);
+      }
+    }
+    const base = segments.join('/');
+    const candidates = [
+      base,
+      `${base}.ts`,
+      `${base}.tsx`,
+      `${base}.json`,
+      `${base}/index.ts`,
+      `${base}/index.tsx`,
+    ];
+    for (const candidate of candidates) {
+      if (readRel(candidate) !== null) return candidate;
+    }
+    return null;
+  };
+
+  const traceDomain = (entryFiles) => {
+    const visited = new Set();
+    const queue = [...entryFiles];
+    while (queue.length > 0) {
+      const rel = queue.shift();
+      if (visited.has(rel)) continue;
+      const content = readRel(rel);
+      if (content === null) continue;
+      visited.add(rel);
+      if (rel.endsWith('.json')) continue;
+      for (const spec of extractRelativeImports(content)) {
+        const target = resolveImportTarget(rel, spec);
+        if (target && !visited.has(target)) {
+          queue.push(target);
+        }
+      }
+    }
+    return visited;
+  };
+
+  const contentEntries = ['content/pack.json', 'content-validation.ts'];
+  if (!readLocalFile && existsSync(join(gameDir, 'content'))) {
+    for (const entry of readdirSync(join(gameDir, 'content'))) {
+      if (entry.endsWith('.ts')) contentEntries.push(`content/${entry}`);
+    }
+  }
+
+  return {
+    generator: traceDomain(['generator.ts', 'difficulty.ts']),
+    scoring: traceDomain(['scoring.ts']),
+    content: traceDomain(contentEntries),
+  };
+}
+
+/**
+ * Behavior-level provenance verification across the shipped game catalog:
+ * verifies every game's `game.json` and `versions.ts` produce valid,
+ * collision-free packed SQLite version integers and export `versionToNumber`.
+ */
+function verifyCatalogProvenanceBehavior() {
+  const errors = [];
+  if (!existsSync(GAMES_DIR)) {
+    return { ok: true, gamesChecked: 0, errors };
+  }
+  const gameDirs = readdirSync(GAMES_DIR, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+
+  let gamesChecked = 0;
+  for (const gameId of gameDirs) {
+    const gameJsonPath = join(GAMES_DIR, gameId, 'game.json');
+    const versionsPath = join(GAMES_DIR, gameId, 'versions.ts');
+    if (!existsSync(gameJsonPath)) continue;
+    gamesChecked += 1;
+
+    let gameJson;
+    try {
+      gameJson = JSON.parse(readFileSync(gameJsonPath, 'utf8'));
+    } catch {
+      errors.push(`${gameId}: game.json is not valid JSON`);
+      continue;
+    }
+    if (gameJson.id !== gameId) {
+      errors.push(`${gameId}: game.json id '${gameJson.id}' does not match directory name`);
+    }
+    const versions = getGameVersions(gameId, 'current');
+    if (!versions) {
+      errors.push(`${gameId}: missing or malformed version metadata`);
+      continue;
+    }
+    for (const [label, value] of [
+      ['gameVersion', versions.gameVersion],
+      ['generatorVersion', versions.generatorVersion],
+      ['scoringVersion', versions.scoringVersion],
+      ...(versions.contentVersion !== null ? [['contentVersion', versions.contentVersion]] : []),
+    ]) {
+      const packed = packSemver(value);
+      if (packed === null || packed <= 0) {
+        errors.push(`${gameId}: ${label} '${value}' does not pack to a positive collision-free SQLite integer`);
+      }
+    }
+    const versionsText = readFileSync(versionsPath, 'utf8');
+    if (!/export\s+function\s+versionToNumber\b/.test(versionsText)) {
+      errors.push(`${gameId}: versions.ts must export versionToNumber`);
+    }
+  }
+
+  return { ok: errors.length === 0, gamesChecked, errors };
+}
+
 /** Get version info for a game from the current checkout or a base snapshot. */
 function getGameVersions(gameId, source = 'current', baseRef = null) {
   const gameJsonPath = join(GAMES_DIR, gameId, 'game.json');
@@ -326,11 +488,26 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
   const loadAllowlistFn = overrides.loadAllowlist ?? loadAllowlist;
   const getChangedFilesFn = overrides.getChangedFiles ?? getChangedFiles;
   const getGameVersionsFn = overrides.getGameVersions ?? getGameVersions;
+  const resolveIdentityGraphFn = overrides.resolveIdentityGraph ?? resolveTransitiveIdentityGraph;
+  const runBehaviorCheck = overrides.runBehaviorCheck ?? (Object.keys(overrides).length === 0);
   const now = overrides.now ?? new Date();
 
   const allowlist = loadAllowlistFn();
   if (allowlist === null) {
     return { valid: false, drifts: [], message: 'Allowlist is malformed or unreadable' };
+  }
+
+  if (runBehaviorCheck) {
+    const behavior = verifyCatalogProvenanceBehavior();
+    if (!behavior.ok) {
+      return {
+        valid: false,
+        drifts: [],
+        behaviorErrors: behavior.errors,
+        message: `Behavior-level provenance check failed (${behavior.errors.length} error(s) across ${behavior.gamesChecked} game(s))`,
+        baseRef,
+      };
+    }
   }
 
   const changed = getChangedFilesFn(baseRef);
@@ -361,8 +538,19 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
   const drifts = [];
 
   for (const [gameId, files] of Object.entries(changedByGame)) {
-    // Check if any challenge identity files changed
-    const challengeFiles = files.filter(f => isChallengeIdentityFile(f, gameId));
+    const prefix = `apps/mobile/src/games/${gameId}/`;
+    const graph = resolveIdentityGraphFn(gameId);
+    const relOf = (f) => (f.startsWith(prefix) ? f.slice(prefix.length) : f);
+    // Check if any direct OR transitively-imported challenge identity files changed
+    const challengeFiles = files.filter((f) => {
+      const rel = relOf(f);
+      return (
+        isChallengeIdentityFile(f, gameId) ||
+        graph.generator.has(rel) ||
+        graph.scoring.has(rel) ||
+        graph.content.has(rel)
+      );
+    });
     if (challengeFiles.length === 0) continue;
 
     const versions = getGameVersionsFn(gameId, 'current');
@@ -386,15 +574,20 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     );
     if (unlistedFiles.length === 0) continue;
 
-    // difficulty.ts shapes which challenges appear → generatorVersion domain.
-    const hasGeneratorChange = unlistedFiles.some(
-      f => f.endsWith('/generator.ts') || f.endsWith('/difficulty.ts'),
-    );
-    const hasContentChange = unlistedFiles.some(f =>
-      f.includes('content/') || f.endsWith('content-validation.ts')
-    );
-    // scoring.ts changes normalization semantics → SCORING_VERSION domain.
-    const hasScoringChange = unlistedFiles.some(f => f.endsWith('/scoring.ts'));
+    // difficulty.ts and any local helper imported by generator/difficulty → generatorVersion domain.
+    const hasGeneratorChange = unlistedFiles.some((f) => {
+      const rel = relOf(f);
+      return rel === 'generator.ts' || rel === 'difficulty.ts' || graph.generator.has(rel);
+    });
+    const hasContentChange = unlistedFiles.some((f) => {
+      const rel = relOf(f);
+      return rel.includes('content/') || rel === 'content-validation.ts' || graph.content.has(rel);
+    });
+    // scoring.ts and any local helper imported by scoring.ts → SCORING_VERSION domain.
+    const hasScoringChange = unlistedFiles.some((f) => {
+      const rel = relOf(f);
+      return rel === 'scoring.ts' || graph.scoring.has(rel);
+    });
 
     const generatorComparison = baseVersions
       ? compareSemver(versions.generatorVersion, baseVersions.generatorVersion)
@@ -406,9 +599,19 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     const scoringComparison = baseVersions
       ? compareSemver(versions.scoringVersion, baseVersions.scoringVersion)
       : null;
+    const generatorPackedIncrease =
+      baseVersions &&
+      packSemver(versions.generatorVersion) !== null &&
+      packSemver(baseVersions.generatorVersion) !== null &&
+      packSemver(versions.generatorVersion) > packSemver(baseVersions.generatorVersion);
+    const scoringPackedIncrease =
+      baseVersions &&
+      packSemver(versions.scoringVersion) !== null &&
+      packSemver(baseVersions.scoringVersion) !== null &&
+      packSemver(versions.scoringVersion) > packSemver(baseVersions.scoringVersion);
     const needsGeneratorBump =
       hasGeneratorChange &&
-      (!baseVersions || generatorComparison === null || generatorComparison <= 0);
+      (!baseVersions || generatorComparison === null || generatorComparison <= 0 || !generatorPackedIncrease);
     const needsContentBump =
       hasContentChange &&
       (versions.contentVersion === null ||
@@ -422,7 +625,8 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
         !baseVersions ||
         baseVersions.scoringVersion === null ||
         scoringComparison === null ||
-        scoringComparison <= 0);
+        scoringComparison <= 0 ||
+        !scoringPackedIncrease);
 
     if (needsGeneratorBump || needsContentBump || needsScoringBump) {
       drifts.push({
@@ -665,6 +869,65 @@ function selfTest() {
         (typeof shippedFreshness.earliestExpiry === 'string' &&
           !Number.isNaN(Date.parse(shippedFreshness.earliestExpiry)))),
     JSON.stringify(shippedFreshness),
+  );
+
+  // Behavior-level provenance checks (PR-14 / PR-22 / PR-23):
+  // 1. Editing a local helper transitively imported by generator.ts without
+  //    bumping generatorVersion must fail closed.
+  const helperGraph = resolveTransitiveIdentityGraph('synthetic', (rel) => {
+    const files = {
+      'generator.ts': "import { buildSeededBoard } from './puzzle-helper';\n",
+      'puzzle-helper.ts': 'export function buildSeededBoard() { return []; }\n',
+      'scoring.ts': "import { normalizeScore } from './score-helper';\n",
+      'score-helper.ts': 'export function normalizeScore(x: number) { return x; }\n',
+    };
+    return files[rel] ?? null;
+  });
+  const transitiveGenDrift = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic/puzzle-helper.ts']),
+    getGameVersions: versions('1.0.0', '1.0.0'),
+    resolveIdentityGraph: () => helperGraph,
+  });
+  check(
+    'transitive generator helper edit without bump fails closed',
+    transitiveGenDrift.valid === false &&
+      transitiveGenDrift.drifts.length === 1 &&
+      transitiveGenDrift.drifts[0].needsGeneratorBump === true,
+    JSON.stringify(transitiveGenDrift),
+  );
+
+  // 2. Editing a local helper transitively imported by scoring.ts without
+  //    bumping SCORING_VERSION must fail closed.
+  const transitiveScoringDrift = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic/score-helper.ts']),
+    getGameVersions: versions('1.0.0', '1.0.0'),
+    resolveIdentityGraph: () => helperGraph,
+  });
+  check(
+    'transitive scoring helper edit without bump fails closed',
+    transitiveScoringDrift.valid === false &&
+      transitiveScoringDrift.drifts.length === 1 &&
+      transitiveScoringDrift.drifts[0].needsScoringBump === true,
+    JSON.stringify(transitiveScoringDrift),
+  );
+
+  // 3. Packed SQLite version monotonicity: minor/patch overflow (>= 1000) fails closed.
+  check(
+    'packSemver preserves strict monotonicity and rejects lane overflow',
+    packSemver('1.0.0') === 1_000_000 &&
+      packSemver('1.1.0') > packSemver('1.0.999') &&
+      packSemver('1.1000.0') === null,
+    JSON.stringify({ v1: packSemver('1.0.0'), overflow: packSemver('1.1000.0') }),
+  );
+
+  // 4. Shipped catalog behavior-level provenance check passes across all games.
+  const catalogBehavior = verifyCatalogProvenanceBehavior();
+  check(
+    'shipped game catalog passes behavior-level version packing and export checks',
+    catalogBehavior.ok === true && catalogBehavior.gamesChecked > 0,
+    JSON.stringify(catalogBehavior),
   );
 
   if (failures.length > 0) {

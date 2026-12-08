@@ -1,15 +1,25 @@
 import { describe, expect, it } from '@jest/globals';
 import type { GameSessionRecord } from '@/db';
 import {
+  computeConfidenceK,
   computeCurrency,
+  computeExpectedPerformance,
   computeRatingDelta,
   computeRatingOutcome,
   computeXp,
   createRatingPipeline,
+  difficultyAnchorFromChallenge,
   DIFFICULTY_EXPECTED_PERFORMANCE,
+  DIFFICULTY_RATING_ANCHOR,
   DIFFICULTY_XP_MULTIPLIER,
   expectedPerformanceFromChallenge,
   MAX_RATING_DELTA_PER_SESSION,
+  RATING_ENGINE_VERSION,
+  RATING_INITIAL_ANCHOR,
+  RATING_K_FLOOR,
+  RATING_K_INITIAL,
+  RATING_SCALE,
+  sigmoid,
 } from '../pipeline';
 
 const T0 = 1_700_000_000_000;
@@ -55,25 +65,33 @@ describe('computeXp', () => {
 });
 
 describe('computeRatingDelta', () => {
-  it('moves toward the difficulty-expected baseline', () => {
-    // Normal expects 0.6: above baseline gains, below loses, at baseline 0.
-    expect(computeRatingDelta(1, 'normal')).toBe(Math.round(24 * (1 - 0.6)));
-    expect(computeRatingDelta(0.6, 'normal')).toBe(0);
-    expect(computeRatingDelta(0, 'normal')).toBe(Math.round(24 * (0 - 0.6)));
+  it('moves toward the calibrated logistic expected performance (Rating Engine v2)', () => {
+    expect(RATING_ENGINE_VERSION).toBe(2);
+    // At initial rating 1000 vs Normal anchor 1000, expected = sigmoid(0) = 0.5.
+    expect(computeExpectedPerformance(RATING_INITIAL_ANCHOR, 'normal')).toBeCloseTo(0.5, 10);
+    expect(computeRatingDelta(1, 'normal')).toBe(MAX_RATING_DELTA_PER_SESSION);
+    expect(computeRatingDelta(0.5, 'normal')).toBe(0);
+    expect(computeRatingDelta(0, 'normal')).toBe(-MAX_RATING_DELTA_PER_SESSION);
+    // At 0.80 Normal from 1000 (sessions = 0, K = 32): round(32 * 0.3) = 10.
+    expect(computeRatingDelta(0.8, 'normal')).toBe(Math.round(RATING_K_INITIAL * (0.8 - 0.5)));
   });
 
-  it('harder difficulties reward high performance more (expected baseline drops)', () => {
+  it('harder difficulties reward high performance more (higher monotonic anchor)', () => {
     const easy = computeRatingDelta(1, 'easy');
     const expert = computeRatingDelta(1, 'expert');
     expect(expert).toBeGreaterThan(easy);
     expect(easy).toBe(0);
+    expect(DIFFICULTY_RATING_ANCHOR.easy).toBeLessThan(DIFFICULTY_RATING_ANCHOR.normal);
+    expect(DIFFICULTY_RATING_ANCHOR.normal).toBeLessThan(DIFFICULTY_RATING_ANCHOR.hard);
+    expect(DIFFICULTY_RATING_ANCHOR.hard).toBeLessThan(DIFFICULTY_RATING_ANCHOR.expert);
     expect(DIFFICULTY_EXPECTED_PERFORMANCE.easy).toBeGreaterThan(DIFFICULTY_EXPECTED_PERFORMANCE.normal);
   });
 
-  it('manual Easy never raises a rating but can still lower it (constitution section 9)', () => {
+  it('manual Easy never raises a rating at any current rating but can still lower it (constitution section 9)', () => {
     expect(computeRatingDelta(1, 'easy')).toBe(0);
     expect(computeRatingDelta(1, 'easy', 1, 0.2)).toBe(0);
     expect(computeRatingDelta(1, 'easy', 0.5)).toBe(0);
+    expect(computeRatingDelta(1, 'easy', 1, undefined, { currentRating: 500, sessionsPlayed: 0 })).toBe(0);
     expect(computeRatingDelta(0, 'easy')).toBeLessThan(0);
   });
 
@@ -88,9 +106,27 @@ describe('computeRatingDelta', () => {
   });
 
   it('applies the secondary-domain half weight', () => {
-    const primary = computeRatingDelta(1, 'normal', 1);
-    const secondary = computeRatingDelta(1, 'normal', 0.5);
+    const primary = computeRatingDelta(0.8, 'normal', 1);
+    const secondary = computeRatingDelta(0.8, 'normal', 0.5);
     expect(secondary).toBe(Math.round(primary / 2));
+  });
+
+  it('shrinks confidence-weighted K smoothly toward RATING_K_FLOOR as sessions increase', () => {
+    const k0 = computeConfidenceK(0);
+    const k10 = computeConfidenceK(10);
+    const k100 = computeConfidenceK(100);
+    expect(k0).toBe(RATING_K_INITIAL);
+    expect(k10).toBeLessThan(k0);
+    expect(k100).toBeLessThan(k10);
+    expect(k100).toBeGreaterThan(RATING_K_FLOOR);
+  });
+
+  it('maps challengeRating monotonically onto difficulty anchors', () => {
+    expect(difficultyAnchorFromChallenge(0.2)).toBe(DIFFICULTY_RATING_ANCHOR.easy);
+    expect(difficultyAnchorFromChallenge(0.5)).toBe(DIFFICULTY_RATING_ANCHOR.normal);
+    expect(difficultyAnchorFromChallenge(0.8)).toBe(DIFFICULTY_RATING_ANCHOR.hard);
+    expect(difficultyAnchorFromChallenge(0.95)).toBe(DIFFICULTY_RATING_ANCHOR.expert);
+    expect(sigmoid((1200 - 1000) / RATING_SCALE)).toBeGreaterThan(0.5);
   });
 });
 
@@ -114,8 +150,8 @@ describe('computeRatingOutcome', () => {
     expect(outcome.xp).toBe(42); // round((10 + 32) * 1)
     expect(outcome.currency).toBe(8); // floor(42 / 5)
     expect(outcome.deltas).toEqual([
-      { domain: 'Memory', delta: 5 }, // round(24 * 0.2)
-      { domain: 'Attention', delta: 2 }, // round(24 * 0.2 * 0.5)
+      { domain: 'Memory', delta: computeRatingDelta(0.8, 'normal', 1) },
+      { domain: 'Attention', delta: computeRatingDelta(0.8, 'normal', 0.5) },
     ]);
   });
 

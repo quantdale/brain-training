@@ -86,7 +86,7 @@ describe('useWorkoutTemplates (shipped schema v10)', () => {
     );
     expect(instance).not.toBeNull();
     expect(instance!.date).toBe(`${date}::focus-memory::short`);
-    expect(instance!.seedVersion).toBe(3);
+    expect(instance!.seedVersion).toBe(4);
     expect(instance!.gameIds).toHaveLength(2); // short = 2 games
     expect(new Set(instance!.gameIds).size).toBe(2);
 

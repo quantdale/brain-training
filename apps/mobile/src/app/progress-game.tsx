@@ -56,7 +56,7 @@ import type { AppDatabase, GameSessionRecord } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
-import { getGameDefinition } from '@/registry/registry';
+import { getGameDefinition, resolveGameMetadata } from '@/registry/registry';
 import { parseCanonicalGameId } from '@/routing/route-params';
 import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural } from '@/analytics/format';
 
@@ -152,7 +152,25 @@ export default function ProgressGameScreen() {
     [data],
   );
 
-  const def = gameId ? getGameDefinition(gameId) : undefined;
+  const def = gameId ? resolveGameMetadata(gameId) : undefined;
+  const successor =
+    def?.retired && def.supersededByGameId
+      ? getGameDefinition(def.supersededByGameId)
+      : undefined;
+  const emptyAction =
+    !gameId
+      ? undefined
+      : def?.retired
+        ? successor
+          ? {
+              label: `View ${successor.name}`,
+              onPress: () => router.push(`/game-detail/${successor.id}`),
+            }
+          : undefined
+        : {
+            label: 'View game details',
+            onPress: () => router.push(`/game-detail/${gameId}`),
+          };
 
   if (!gameId || !insight) {
     return (
@@ -177,7 +195,7 @@ export default function ProgressGameScreen() {
         ) : (
           <StateCard variant="empty" title="No sessions yet"
             message="Complete a session to start tracking this game's results."
-            testID="progress-game-empty" action={gameId ? { label: 'View game details', onPress: () => router.push(`/game-detail/${gameId}`) } : undefined} />
+            testID="progress-game-empty" action={emptyAction} />
         )}
       </ScreenShell>
     );
@@ -205,6 +223,15 @@ export default function ProgressGameScreen() {
           {formatDayLabel(insight.firstCompletedAt)}
         </ThemedText>
       </View>
+
+      {def?.retired ? (
+        <Badge
+          label={successor ? `Retired · succeeded by ${successor.name}` : 'Retired'}
+          tone="info"
+          size="sm"
+          testID="progress-game-retired-badge"
+        />
+      ) : null}
 
       <View style={styles.scope}>
       <ThemedText type="label" themeColor="textSecondary">Recent comparison window</ThemedText>

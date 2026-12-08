@@ -21,6 +21,7 @@ import {
 } from "react-native";
 
 import { Elevation, Radii, Spacing } from "@/constants/theme";
+import { resolveCelebrationCosmeticStyle, useActiveCosmetics } from "@/cosmetics";
 import { ThemedText } from "@/components/themed-text";
 import { launchAnimation } from "@/components/ui/motion";
 import { useTheme } from "@/hooks/use-theme";
@@ -51,14 +52,25 @@ export function celebrateReward(payload: RewardCelebrationPayload): void {
     xp: payload.xp ?? 0,
     coins: payload.coins ?? 0,
     cosmeticName: payload.cosmeticName ?? "",
-    emoji: payload.emoji ?? "🎉",
+    emoji: payload.emoji ?? "",
   };
   listeners.forEach((listener) => listener(full));
 }
 
+export interface RewardCelebrationHostProps {
+  /** Optional override for the equipped celebration cosmetic id (used in tests). */
+  celebrationCosmeticId?: string;
+}
+
 /** Render this once (e.g. at the top of a screen) to show celebrations. */
-export function RewardCelebrationHost() {
+export function RewardCelebrationHost({
+  celebrationCosmeticId,
+}: RewardCelebrationHostProps = {}) {
   const theme = useTheme();
+  const activeCosmetics = useActiveCosmetics();
+  const celebrationStyle = resolveCelebrationCosmeticStyle(
+    celebrationCosmeticId ?? activeCosmetics.celebration,
+  );
   const [current, setCurrent] =
     useState<Required<RewardCelebrationPayload> | null>(null);
   const opacity = useMemo(() => new Animated.Value(0), []);
@@ -129,6 +141,12 @@ export function RewardCelebrationHost() {
     current.cosmeticName ? `Unlocked ${current.cosmeticName}` : null,
   ].filter(Boolean);
 
+  const displayEmoji = current.emoji || celebrationStyle.defaultEmoji;
+  const borderColor =
+    celebrationStyle.id === "cos-celebrate-classic"
+      ? theme.accent
+      : celebrationStyle.borderColor;
+
   return (
     <Animated.View
       style={[styles.overlay, { opacity }]}
@@ -136,12 +154,27 @@ export function RewardCelebrationHost() {
       testID="reward-celebration"
     >
       <View
+        testID="reward-celebration-card"
         style={[
           styles.card,
-          { backgroundColor: theme.overlaySurface },
+          {
+            backgroundColor: theme.overlaySurface,
+            borderColor,
+          },
           Elevation.raised,
         ]}>
-        <Text style={[styles.emoji, { color: theme.overlayText }]}>{current.emoji}</Text>
+        {celebrationStyle.flourish ? (
+          <ThemedText
+            type="caption"
+            testID="reward-celebration-cosmetic"
+            accessibilityLabel={`${celebrationStyle.name} celebration`}
+            style={[styles.flourish, { color: celebrationStyle.borderColor }]}>
+            {celebrationStyle.flourish}
+          </ThemedText>
+        ) : null}
+        <Text style={[styles.emoji, { color: theme.overlayText }]} testID="reward-celebration-emoji">
+          {displayEmoji}
+        </Text>
         <ThemedText type="bodyLarge" style={[styles.title, { color: theme.overlayText }]}>{current.title}</ThemedText>
         {rewardBits.length > 0 && (
           <ThemedText type="caption" style={[styles.sub, { color: theme.overlayTextMuted }]}>{
@@ -170,6 +203,7 @@ const styles = StyleSheet.create({
   card: {
     maxWidth: "100%",
     borderRadius: Radii.medium,
+    borderWidth: 1.5,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     alignItems: "center",
@@ -179,6 +213,10 @@ const styles = StyleSheet.create({
     // 013 certification run). boxShadow is the cross-platform replacement;
     // elevation stays as the legacy Android separation guarantee.
     elevation: 4,
+  },
+  flourish: {
+    marginBottom: 2,
+    textAlign: "center",
   },
   emoji: {
     fontSize: 28,

@@ -22,12 +22,17 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { SQLiteAdapter } from '../adapter';
 import {
+  POISONED_CONNECTION_ERROR_NAME,
   REENTRANT_SQLITE_ERROR_NAME,
+  ROLLBACK_FAILED_ERROR_NAME,
   TransactionScopeRegistry,
   connectionKeyOf,
+  isPoisonedConnectionError,
   isReentrantTransactionError,
+  isRollbackFailedError,
   reentrantTransactionError,
   runInTransactionScope,
+  runReadFencedTransaction,
 } from '../transaction-scope';
 import { createMigratedDb as createMigrated } from './helpers';
 
@@ -437,5 +442,172 @@ describe('scope registry semantics (unit)', () => {
     expect(registry.isOpen(b)).toBe(false);
     expect(() => registry.claim(b)).not.toThrow();
     release();
+  });
+});
+
+describe('fail-closed rollback and read-fenced isolation (Change 081 PR-05)', () => {
+  it('marks the connection poisoned when ROLLBACK fails and rejects subsequent operations', async () => {
+    const registry = new TransactionScopeRegistry();
+    const key = connectionKeyOf({});
+    const fake: SQLiteAdapter = {
+      exec: async () => {},
+      run: async () => ({ changes: 0, lastInsertRowId: 0 }),
+      get: async () => null,
+      all: async () => [],
+      transaction: async <T,>(_fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> =>
+        undefined as T,
+      close: async () => {},
+    };
+
+    const error = await rejection(
+      runInTransactionScope(
+        registry,
+        key,
+        fake,
+        async () => {},
+        async () => {
+          throw new Error('original body failure');
+        },
+        {
+          commit: async () => {},
+          rollback: async () => {
+            throw new Error('disk I/O error during rollback');
+          },
+        },
+      ),
+    );
+
+    expect(isRollbackFailedError(error)).toBe(true);
+    expect((error as Error).name).toBe(ROLLBACK_FAILED_ERROR_NAME);
+    expect((error as Error).message).toContain('original body failure');
+    expect((error as Error).message).toContain('disk I/O error during rollback');
+    expect((error as Error).message).toMatch(/poisoned/i);
+    expect(registry.isOpen(key)).toBe(false);
+    expect(registry.isPoisoned(key)).toBe(true);
+
+    // Subsequent claims fail closed with SQLitePoisonedConnectionError rather
+    // than silently reusing a connection in an uncertain transaction state.
+    let claimError: unknown;
+    try {
+      registry.claim(key);
+    } catch (err) {
+      claimError = err;
+    }
+    expect(isPoisonedConnectionError(claimError)).toBe(true);
+    expect((claimError as Error).name).toBe(POISONED_CONNECTION_ERROR_NAME);
+    expect((claimError as Error).message).toMatch(/Close and reopen/);
+  });
+
+  it('does not poison the connection when BEGIN itself fails before a transaction starts', async () => {
+    const registry = new TransactionScopeRegistry();
+    const key = connectionKeyOf({});
+    let rollbackCalls = 0;
+    const fake: SQLiteAdapter = {
+      exec: async () => {},
+      run: async () => ({ changes: 0, lastInsertRowId: 0 }),
+      get: async () => null,
+      all: async () => [],
+      transaction: async <T,>(_fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> =>
+        undefined as T,
+      close: async () => {},
+    };
+
+    await expect(
+      runInTransactionScope(
+        registry,
+        key,
+        fake,
+        async () => {
+          throw new Error('BEGIN failed: SQLITE_BUSY');
+        },
+        async () => undefined,
+        {
+          commit: async () => {},
+          rollback: async () => {
+            rollbackCalls += 1;
+            throw new Error('cannot rollback - no transaction is active');
+          },
+        },
+      ),
+    ).rejects.toThrow('BEGIN failed: SQLITE_BUSY');
+
+    expect(rollbackCalls).toBe(0);
+    expect(registry.isPoisoned(key)).toBe(false);
+    expect(registry.isOpen(key)).toBe(false);
+  });
+
+  it('isolates concurrent root reads during a read-fenced preview transaction', async () => {
+    const adapter = await createMigrated();
+    await adapter.run(
+      'INSERT INTO game_favorites (game_id, created_at) VALUES (?, ?)',
+      ['committed-row', 1],
+    );
+
+    let enteredPreview!: () => void;
+    const previewReady = new Promise<void>((resolve) => {
+      enteredPreview = resolve;
+    });
+    let releasePreview!: () => void;
+    const previewContinue = new Promise<void>((resolve) => {
+      releasePreview = resolve;
+    });
+
+    const previewPromise = runReadFencedTransaction(adapter, async (txn) => {
+      // Uncommitted mutation inside dry-run/preview transaction.
+      await txn.run(
+        'INSERT INTO game_favorites (game_id, created_at) VALUES (?, ?)',
+        ['uncommitted-preview-row', 2],
+      );
+      // Scope-local reads inside the transaction MUST still see uncommitted rows.
+      const insideRows = await txn.all<{ game_id: string }>(
+        'SELECT game_id FROM game_favorites ORDER BY game_id',
+      );
+      expect(insideRows.map((r) => r.game_id)).toEqual([
+        'committed-row',
+        'uncommitted-preview-row',
+      ]);
+      enteredPreview();
+      await previewContinue;
+      throw new Error('preview-rollback');
+    }).catch((err: unknown) => {
+      if (err instanceof Error && err.message === 'preview-rollback') {
+        return 'rolled-back';
+      }
+      throw err;
+    });
+
+    await previewReady;
+
+    // Issue concurrent external root reads while the preview transaction holds
+    // uncommitted writes. They must wait for the read fence to lift and observe
+    // ONLY committed state.
+    let readSettledDuringPreview = false;
+    const concurrentAll = adapter
+      .all<{ game_id: string }>('SELECT game_id FROM game_favorites ORDER BY game_id')
+      .then((rows) => {
+        readSettledDuringPreview = true;
+        return rows;
+      });
+    const concurrentGet = adapter.get<{ game_id: string }>(
+      "SELECT game_id FROM game_favorites WHERE game_id = 'uncommitted-preview-row'",
+    );
+
+    // Yield microtasks: concurrent root reads must remain fenced while preview runs.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(readSettledDuringPreview).toBe(false);
+
+    releasePreview();
+
+    const [previewResult, observedAll, observedGet] = await Promise.all([
+      previewPromise,
+      concurrentAll,
+      concurrentGet,
+    ]);
+    expect(previewResult).toBe('rolled-back');
+    expect(observedAll.map((r) => r.game_id)).toEqual(['committed-row']);
+    expect(observedGet).toBeNull();
+
+    await adapter.close();
   });
 });

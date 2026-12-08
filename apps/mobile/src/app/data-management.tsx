@@ -1040,7 +1040,7 @@ export default function DataManagementScreen() {
           <Card variant="outlined" padding="sm" testID="data-import-modes">
             <ListRow
               title="Merge"
-              subtitle="Adds what the backup contains that your phone is missing. Nothing currently on the phone is deleted or overwritten."
+              subtitle="Adds missing sessions and history from the backup. Conflicting profile settings or streak item counts may be overwritten or conservatively reduced — check preview notes first."
               icon={<AppIcon name="layers" size={18} color={theme.successText} />}
               tone="successSoft"
             />
@@ -1165,6 +1165,21 @@ export default function DataManagementScreen() {
                   />
                 </View>
               )}
+              {preview.valid &&
+                preview.mode === "merge" &&
+                preview.streakInventoryConflicts &&
+                preview.streakInventoryConflicts.length > 0 && (
+                  <ThemedText
+                    type="caption"
+                    themeColor="warning"
+                    testID="data-preview-streak-conflict"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {preview.streakInventoryConflicts.some((c) => c.conservativeDueToCoverage)
+                      ? "Streak item counts will be conservatively reduced to the lower count where streak protection dates were used (see details below)."
+                      : "Streak item counts differ between this device and the backup; the higher count per item will be kept (counts are not summed)."}
+                  </ThemedText>
+                )}
               {preview.notes.map((n, i) => (
                 <ThemedText key={i} type="caption" themeColor="textSecondary">
                   • {n}
@@ -1200,7 +1215,8 @@ export default function DataManagementScreen() {
           {operationMessage('import')}
           <ThemedText type="caption" themeColor="warning">
             Replace cannot be undone except by restoring another backup. Not
-            sure which mode you need? Merge is always safe.
+            sure which mode you need? Merge keeps your sessions and history,
+            reconciling conflicting settings and streak items.
           </ThemedText>
         </Card>
       </Entrance>

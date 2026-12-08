@@ -17,7 +17,7 @@ import {
 } from "@/achievements";
 import type { AchievementSnapshot } from "@/achievements";
 import type { AppDatabase } from "@/db";
-import { getGameDefinition } from "@/registry/registry";
+import { resolveGameMetadata } from "@/registry/registry";
 import { reconstructStreak, readCoveredDates } from "@/streaks";
 import {
   currentPeriodKey,
@@ -71,7 +71,7 @@ export async function buildQuestSamples(
     completedAt: row.completedAt,
     completedLocalDate: row.completedLocalDate,
     gameId: row.gameId,
-    domain: getGameDefinition(row.gameId)?.primaryCategory ?? "Unknown",
+    domain: resolveGameMetadata(row.gameId)?.primaryCategory ?? "Unknown",
     xp: row.xp,
   }));
 }
@@ -107,7 +107,7 @@ export async function syncQuestProgress(
       completedAt: row.completedAt,
       completedLocalDate: row.completedLocalDate,
       gameId: row.gameId,
-      domain: getGameDefinition(row.gameId)?.primaryCategory ?? "Unknown",
+      domain: resolveGameMetadata(row.gameId)?.primaryCategory ?? "Unknown",
       xp: row.xp,
     })),
     lifetime: { sessionCount, totalXp: sessionXp + rewardXp },
@@ -239,7 +239,7 @@ export async function buildAchievementSnapshot(
   const domainSessions: Record<string, number> = {};
   const domainSet = new Set<string>();
   for (const [gameId, count] of Object.entries(gameIdCounts)) {
-    const domain = getGameDefinition(gameId)?.primaryCategory;
+    const domain = resolveGameMetadata(gameId)?.primaryCategory;
     if (!domain) {
       continue;
     }

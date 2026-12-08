@@ -30,15 +30,19 @@ BT_APK_OVERRIDE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --skip-build) BT_SKIP_BUILD=1 ;;
-    --apk) BT_APK_OVERRIDE="${2:?--apk requires a path}"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) bt_die "unknown option '$1' (see install.sh --help)" ;;
+  --skip-build) BT_SKIP_BUILD=1 ;;
+  --apk)
+    BT_APK_OVERRIDE="${2:?--apk requires a path}"; shift
+    ;;
+  -h | --help)
+    usage; exit 0
+    ;;
+  *) bt_die "unknown option '$1' (see install.sh --help)" ;;
   esac
   shift
 done
 
-serial="$(bt_require_device)"  # clear error if AVD is not running
+serial="$(bt_require_device)" # clear error if AVD is not running
 
 if [ "$BT_SKIP_BUILD" -eq 1 ] || [ -n "$BT_APK_OVERRIDE" ]; then
   apk_path="${BT_APK_OVERRIDE:-$BT_REPO_ROOT/$BT_APK_PATH}"
@@ -72,10 +76,21 @@ bt_log "installing $apk_path on AVD '$BT_AVD_NAME' (serial $serial)"
 bt_log "apk sha256 $apk_sha_before"
 bt_adb -s "$serial" install -r "$apk_path"
 
-# Verify the install landed on the SAME device, and that the running package
-# really is the build just installed rather than a stale one.
-if bt_shell "$serial" 30 pm path "$BT_APP_ID" | grep -q "$BT_APP_ID"; then
-  bt_log "INSTALLED: $BT_APP_ID is present on AVD '$BT_AVD_NAME' (serial $serial)"
-else
-  bt_warn "pm path reports no package for $BT_APP_ID after install — check app.json android.package and the build output"
+# Verify the install landed on the SAME device, and that the installed APK's
+# SHA-256 digest matches the artifact we just pushed (PR-23).
+pm_path_output="$(bt_shell "$serial" 30 pm path "$BT_APP_ID" | tr -d '\r')"
+installed_apk_path="$(printf '%s\n' "$pm_path_output" | sed -n 's/^package://p' | head -n 1)"
+if [ -z "$installed_apk_path" ]; then
+  bt_die "pm path reports no package for $BT_APP_ID on serial $serial after install — check app.json android.package and the build output"
 fi
+
+installed_sha="$(bt_shell "$serial" 30 sha256sum "$installed_apk_path" | tr -d '\r' | awk '{print $1}')"
+if [ -z "$installed_sha" ]; then
+  bt_die "unable to compute sha256sum for installed APK $installed_apk_path on serial $serial"
+fi
+
+if [ "$installed_sha" != "$apk_sha_before" ]; then
+  bt_die "installed APK digest mismatch on serial $serial (expected $apk_sha_before, got $installed_sha)"
+fi
+
+bt_log "INSTALLED: $BT_APP_ID verified on AVD '$BT_AVD_NAME' (serial $serial, sha256 $installed_sha)"

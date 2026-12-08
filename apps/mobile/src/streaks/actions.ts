@@ -131,9 +131,6 @@ export async function claimStreakMilestoneReward(
   if (!Number.isSafeInteger(bestStreak) || bestStreak < 0) {
     throw new RangeError('claimStreakMilestoneReward: bestStreak must be a non-negative safe integer');
   }
-  if (bestStreak < milestone.days) {
-    return 'not-reached';
-  }
   if (milestone.rewardXp == null && milestone.rewardCurrency == null) {
     return 'no-reward';
   }
@@ -142,6 +139,18 @@ export async function claimStreakMilestoneReward(
     const settings = (await db.profile.get(txn))?.settings ?? {};
     if (readClaimedMilestones(settings).includes(milestone.id)) {
       return 'already-claimed' as const;
+    }
+    // PR-05: Re-derive the authoritative longest streak inside the committing
+    // transaction rather than trusting a stale pre-transaction `bestStreak`
+    // snapshot from the caller.
+    const activityDates = await db.sessions.getDistinctActivityDates(nowMs, txn);
+    const verifiedBestStreak = reconstructStreak(
+      activityDates,
+      localDateString(now),
+      readCoveredDates(settings),
+    ).longest;
+    if (verifiedBestStreak < milestone.days) {
+      return 'not-reached' as const;
     }
     await db.profile.update({ settings: markMilestoneClaimed(settings, milestone.id) }, txn);
     if (milestone.rewardXp != null) {

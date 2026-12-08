@@ -124,4 +124,150 @@ describe("previewImport", () => {
     expect(note).toMatch(/non-empty/);
     expect(note).toMatch(/device name is kept/);
   });
+
+  it("discloses per-kind conservative streak-inventory reduction when streak dates are covered (PR-11)", async () => {
+    const src = await makeDb();
+    await seedFixture(src);
+    await src.profile.update({
+      settings: {
+        streaks: {
+          freeze: 1,
+          shield: 2,
+          recovery: 3,
+          coveredDates: ["2026-03-01"],
+        },
+      },
+    });
+    const text = serializeBackup(
+      await exportLocalData(src, { now: () => T0 + 1 }),
+    );
+
+    const target = await makeDb();
+    await seedFixture(target);
+    await target.profile.update({
+      settings: {
+        streaks: {
+          freeze: 4,
+          shield: 2,
+          recovery: 1,
+          coveredDates: ["2026-03-02"],
+        },
+      },
+    });
+
+    const beforeProfile = await target.profile.get();
+    const preview = await previewImport(target, text, "merge");
+    expect(preview.valid).toBe(true);
+
+    // Must not claim lossless preservation of overwritten/reduced items.
+    expect(preview.notes.join(" ")).not.toMatch(/Existing data you did not export is preserved/i);
+
+    // Per-kind conflicts: freeze (4 -> 1) and recovery (1 vs 3 -> 1); shield (2 === 2) omitted.
+    expect(preview.streakInventoryConflicts).toEqual([
+      {
+        kind: "freeze",
+        deviceCount: 4,
+        backupCount: 1,
+        mergedCount: 1,
+        reducesDeviceCount: true,
+        reducesBackupCount: false,
+        conservativeDueToCoverage: true,
+      },
+      {
+        kind: "recovery",
+        deviceCount: 1,
+        backupCount: 3,
+        mergedCount: 1,
+        reducesDeviceCount: false,
+        reducesBackupCount: true,
+        conservativeDueToCoverage: true,
+      },
+    ]);
+
+    const conflictNote = preview.notes.find((n) => /Streak inventory conflict/i.test(n));
+    expect(conflictNote).toBeDefined();
+    expect(conflictNote).toMatch(/conservative/i);
+    expect(conflictNote).toMatch(/freeze: device 4 → 1/i);
+    expect(conflictNote).toMatch(/recovery: device 1 vs backup 3 → 1/i);
+    expect(conflictNote).not.toMatch(/shield/i);
+
+    // Preview must leave zero uncommitted side effects.
+    const afterProfile = await target.profile.get();
+    expect(afterProfile?.settings).toEqual(beforeProfile?.settings);
+  });
+
+  it("discloses per-kind streak-inventory conflict without coverage dates (higher count wins, not summed)", async () => {
+    const src = await makeDb();
+    await seedFixture(src);
+    await src.profile.update({
+      settings: {
+        streaks: { freeze: 3, recovery: 0 },
+      },
+    });
+    const text = serializeBackup(
+      await exportLocalData(src, { now: () => T0 + 1 }),
+    );
+
+    const target = await makeDb();
+    await seedFixture(target);
+    await target.profile.update({
+      settings: {
+        streaks: { freeze: 1, recovery: 2 },
+      },
+    });
+
+    const preview = await previewImport(target, text, "merge");
+    expect(preview.valid).toBe(true);
+    expect(preview.streakInventoryConflicts).toEqual([
+      {
+        kind: "freeze",
+        deviceCount: 1,
+        backupCount: 3,
+        mergedCount: 3,
+        reducesDeviceCount: false,
+        reducesBackupCount: false,
+        conservativeDueToCoverage: false,
+      },
+      {
+        kind: "recovery",
+        deviceCount: 2,
+        backupCount: 0,
+        mergedCount: 2,
+        reducesDeviceCount: false,
+        reducesBackupCount: false,
+        conservativeDueToCoverage: false,
+      },
+    ]);
+    const conflictNote = preview.notes.find((n) => /Streak inventory conflict/i.test(n));
+    expect(conflictNote).toMatch(/higher count kept; counts are not summed/i);
+  });
+
+  it("omits streak-inventory conflicts when counts match or in replace mode", async () => {
+    const src = await makeDb();
+    await seedFixture(src);
+    await src.profile.update({
+      settings: { streaks: { freeze: 2, coveredDates: ["2026-03-01"] } },
+    });
+    const text = serializeBackup(
+      await exportLocalData(src, { now: () => T0 + 1 }),
+    );
+
+    const target = await makeDb();
+    await seedFixture(target);
+    await target.profile.update({
+      settings: { streaks: { freeze: 2, coveredDates: ["2026-03-02"] } },
+    });
+
+    const mergePreview = await previewImport(target, text, "merge");
+    expect(mergePreview.valid).toBe(true);
+    expect(mergePreview.streakInventoryConflicts).toBeUndefined();
+
+    // Even when counts differ, replace mode reports full destructive overwrite rather than merge conflicts.
+    await target.profile.update({
+      settings: { streaks: { freeze: 5, coveredDates: ["2026-03-02"] } },
+    });
+    const replacePreview = await previewImport(target, text, "replace");
+    expect(replacePreview.valid).toBe(true);
+    expect(replacePreview.streakInventoryConflicts).toBeUndefined();
+  });
 });

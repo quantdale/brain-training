@@ -228,33 +228,30 @@ function parseSkippedIndices(
 export async function deleteEmptyWorkoutInstances(
   adapter: SQLiteAdapter,
 ): Promise<number> {
-  const rows = await adapter.all<{ date: string; game_ids_json: string }>(
-    "SELECT date, game_ids_json FROM workout_instances",
-  );
-  const emptyDates: string[] = [];
-  for (const row of rows) {
-    let gameIds: string[] = [];
-    try {
-      const parsed: unknown = JSON.parse(row.game_ids_json);
-      if (Array.isArray(parsed)) {
-        gameIds = parsed.filter((g): g is string => typeof g === "string");
+  return adapter.transaction(async (txn) => {
+    const rows = await txn.all<{ date: string; game_ids_json: string }>(
+      "SELECT date, game_ids_json FROM workout_instances",
+    );
+    const emptyDates: string[] = [];
+    for (const row of rows) {
+      let gameIds: string[] = [];
+      try {
+        const parsed: unknown = JSON.parse(row.game_ids_json);
+        if (Array.isArray(parsed)) {
+          gameIds = parsed.filter((g): g is string => typeof g === "string");
+        }
+      } catch {
+        gameIds = [];
       }
-    } catch {
-      gameIds = [];
+      if (gameIds.length === 0) {
+        emptyDates.push(row.date);
+      }
     }
-    if (gameIds.length === 0) {
-      emptyDates.push(row.date);
-    }
-  }
-  if (emptyDates.length === 0) {
-    return 0;
-  }
-  await adapter.transaction(async (txn) => {
     for (const date of emptyDates) {
       await txn.run("DELETE FROM workout_instances WHERE date = ?", [date]);
     }
+    return emptyDates.length;
   });
-  return emptyDates.length;
 }
 
 /**
@@ -276,7 +273,9 @@ export async function deleteEmptyWorkoutInstances(
  * Idempotent and reward-free by construction: it only moves the resume
  * position through the same compare-and-set every other position write uses,
  * and never touches sessions, XP, or the currency ledger. Reads active rows in
- * batches of ten, with five hundred provenance rows per instance.
+ * batches of ten, re-verifies each instance and its indexed provenance evidence
+ * inside the committing transaction, and never drops settlements behind a
+ * `LIMIT 500` cutoff.
  *
  * Returns the number of positions repaired (evidence for the boot log/tests).
  */
@@ -297,54 +296,70 @@ export async function reconcileWorkoutPositions(
     );
     if (rows.length === 0) break;
     afterKey = rows[rows.length - 1].date;
-    for (const row of rows) {
-      const instance = rowToInstance(row);
-      const legCount = instance.gameIds.length;
-      if (legCount === 0) {
-        continue;
-      }
-      // 073 §1.3: the walk advances position through the shared CAS, so it is a
-      // position writer too — a row whose stored leg list is corrupt must be
-      // left for the repair path, never walked forward over the filtered view.
-      try {
-        storedLegList(row);
-      } catch {
-        continue;
-      }
-      const played = await loadPlayedLegs(adapter, instance.date, instance.gameIds);
-      if (played === null) {
-        // The provenance scan is unavailable on this engine. Reconciliation is
-        // a repair, never a requirement: leave every row exactly as it is.
+    for (const candidate of rows) {
+      const outcome = await adapter.transaction(
+        async (txn): Promise<"repaired" | "unchanged" | "unsupported"> => {
+          const row = await txn.get<WorkoutRow>(
+            "SELECT * FROM workout_instances WHERE date = ?",
+            [candidate.date],
+          );
+          if (!row || row.status !== "active") {
+            return "unchanged";
+          }
+          const instance = rowToInstance(row);
+          const legCount = instance.gameIds.length;
+          if (legCount === 0) {
+            return "unchanged";
+          }
+          // 073 §1.3: the walk advances position through the shared CAS, so it
+          // is a position writer too — a row whose stored leg list is corrupt
+          // must be left for the repair path, never walked forward over the
+          // filtered view.
+          try {
+            storedLegList(row);
+          } catch {
+            return "unchanged";
+          }
+          const played = await loadPlayedLegs(txn, instance.date, instance.gameIds);
+          if (played === null) {
+            // The provenance scan is unavailable on this engine. Reconciliation
+            // is a repair, never a requirement: leave every row exactly as it is.
+            return "unsupported";
+          }
+          const settled = new Set<number>(played);
+          for (const skipped of instance.skippedIndices) {
+            settled.add(skipped);
+          }
+          let position = instance.currentIndex;
+          while (position < legCount && settled.has(position)) {
+            position += 1;
+          }
+          if (position === instance.currentIndex) {
+            return "unchanged";
+          }
+          const status: WorkoutStatus = position >= legCount ? "completed" : "active";
+          const updatedAt = nextWorkoutUpdateTime(instance, now());
+          const applied = await applyWorkoutPositionCas(
+            (sql: string, params: SQLiteValue[]) => txn.run(sql, params),
+            {
+              date: instance.date,
+              status: instance.status,
+              currentIndex: instance.currentIndex,
+              updatedAt: instance.updatedAt,
+              rerollAttempt: instance.rerollAttempt,
+              seedVersion: instance.seedVersion,
+              gameIdsJson: row.game_ids_json,
+            },
+            'advance',
+            [position, status, updatedAt],
+          );
+          return applied ? "repaired" : "unchanged";
+        },
+      );
+      if (outcome === "unsupported") {
         return repaired;
       }
-      const settled = new Set<number>(played);
-      for (const skipped of instance.skippedIndices) {
-        settled.add(skipped);
-      }
-      let position = instance.currentIndex;
-      while (position < legCount && settled.has(position)) {
-        position += 1;
-      }
-      if (position === instance.currentIndex) {
-        continue;
-      }
-      const status: WorkoutStatus = position >= legCount ? "completed" : "active";
-      const updatedAt = nextWorkoutUpdateTime(instance, now());
-      const applied = await applyWorkoutPositionCas(
-        (sql: string, params: SQLiteValue[]) => adapter.run(sql, params),
-        {
-          date: instance.date,
-          status: instance.status,
-          currentIndex: instance.currentIndex,
-          updatedAt: instance.updatedAt,
-          rerollAttempt: instance.rerollAttempt,
-          seedVersion: instance.seedVersion,
-          gameIdsJson: row.game_ids_json,
-        },
-        'advance',
-        [position, status, updatedAt],
-      );
-      if (applied) {
+      if (outcome === "repaired") {
         repaired += 1;
       }
     }
@@ -358,8 +373,10 @@ export async function reconcileWorkoutPositions(
  * Ownership is read from the stored raw result (the durable record), never
  * from the in-process launch map. The game id is part of the proof: a session
  * for a leg whose game no longer sits at that position does not settle it.
- * Returns null when the scan cannot run (JSON1-less engine) — the caller must
- * then repair nothing rather than guess.
+ * Uses the schema v16 expression index (`idx_game_sessions_workout_instance`)
+ * without any `LIMIT` cutoff so deep session histories never drop valid leg
+ * settlements. Returns null when the scan cannot run (JSON1-less engine) — the
+ * caller must then repair nothing rather than guess.
  */
 async function loadPlayedLegs(
   adapter: SQLiteAdapter,
@@ -372,8 +389,10 @@ async function loadPlayedLegs(
               game_id,
               json_extract(raw_result_json, '$.workoutProvenance.gameId') AS provenance_game_id
          FROM game_sessions
-        WHERE json_extract(raw_result_json, '$.workoutProvenance.instanceKey') = ?
-        LIMIT 500`,
+        WHERE (CASE
+                 WHEN json_valid(raw_result_json) THEN json_extract(raw_result_json, '$.workoutProvenance.instanceKey')
+                 ELSE NULL
+               END) = ?`,
       [instanceKey],
     );
     const legs = new Set<number>();
@@ -640,36 +659,42 @@ export class WorkoutRepository {
    * use it to skip legs (056 — use `advanceWorkoutForSession` instead).
    */
   async advance(date: string): Promise<WorkoutInstance> {
-    const current = await this.getByDate(date);
-    if (!current) {
-      throw new Error(`No workout instance for key ${date}`);
-    }
-    // 073: a completed workout is historical record — advancing it is a
-    // TERMINAL no-op (the row is returned unchanged, never written), so the
-    // manual writer cannot stamp `updated_at` on a completed row like the CAS
-    // writers cannot.
-    if (current.status === 'completed') {
-      return current;
-    }
-    if (current.gameIds.length === 0) {
-      // A corrupt/empty row must heal through reconcile → regenerate, never
-      // transition to `completed` and be counted (056).
-      throw new Error(`Cannot advance an empty workout instance for key ${date}`);
-    }
-    // Contain a corrupted negative index instead of driving it further
-    // negative; reconcile heals the row on the next load (056 F9).
-    const nextIndex = Math.min(
-      Math.max(current.currentIndex, 0) + 1,
-      current.gameIds.length,
-    );
-    const status: WorkoutStatus =
-      nextIndex >= current.gameIds.length ? "completed" : "active";
-    const updatedAt = nextWorkoutUpdateTime(current, this.now());
-    await this.adapter.run(
-      "UPDATE workout_instances SET current_index = ?, status = ?, updated_at = ? WHERE date = ?",
-      [nextIndex, status, updatedAt, date],
-    );
-    return { ...current, currentIndex: nextIndex, status, updatedAt };
+    return this.adapter.transaction(async (txn) => {
+      const row = await txn.get<WorkoutRow>(
+        "SELECT * FROM workout_instances WHERE date = ?",
+        [date],
+      );
+      const current = row ? rowToInstance(row) : null;
+      if (!current) {
+        throw new Error(`No workout instance for key ${date}`);
+      }
+      // 073: a completed workout is historical record — advancing it is a
+      // TERMINAL no-op (the row is returned unchanged, never written), so the
+      // manual writer cannot stamp `updated_at` on a completed row like the CAS
+      // writers cannot.
+      if (current.status === 'completed') {
+        return current;
+      }
+      if (current.gameIds.length === 0) {
+        // A corrupt/empty row must heal through reconcile → regenerate, never
+        // transition to `completed` and be counted (056).
+        throw new Error(`Cannot advance an empty workout instance for key ${date}`);
+      }
+      // Contain a corrupted negative index instead of driving it further
+      // negative; reconcile heals the row on the next load (056 F9).
+      const nextIndex = Math.min(
+        Math.max(current.currentIndex, 0) + 1,
+        current.gameIds.length,
+      );
+      const status: WorkoutStatus =
+        nextIndex >= current.gameIds.length ? "completed" : "active";
+      const updatedAt = nextWorkoutUpdateTime(current, this.now());
+      await txn.run(
+        "UPDATE workout_instances SET current_index = ?, status = ?, updated_at = ? WHERE date = ?",
+        [nextIndex, status, updatedAt, date],
+      );
+      return { ...current, currentIndex: nextIndex, status, updatedAt };
+    });
   }
 
   /**

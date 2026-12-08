@@ -94,7 +94,7 @@ Every game is a self-contained module with its own mechanics, generator/content 
 
 Shared SDK responsibilities include session lifecycle, timers, pause/resume, seeded RNG, results, XP/rating integration, audio/haptics, diagnostics, QA hooks, and version metadata.
 
-Meaningful variants may exist under one core game. Poor/redundant games can be redesigned/deprecated/removed.
+Meaningful variants may exist under one core game. Poor/redundant games can be redesigned/deprecated/removed. Retired/merged games retain append-only tombstone metadata (`docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`) so historical sessions, analytics, achievements, and backups remain intact without mutating historical rows.
 
 If the process is killed mid-game, restart that short game rather than implementing exact mid-session restoration. Completed sessions persist atomically. Backgrounding while alive auto-pauses.
 
@@ -112,7 +112,7 @@ Home is a mixed dashboard with Today's Workout as the primary CTA, followed by s
 
 ## 14. Daily Workout
 
-Normally four games. Selection balances weaker/declining/undertrained domains, recency avoidance, randomness, and occasional stronger-domain variety. Softly avoid same-game consecutive days when alternatives exist.
+Normally four games. Selection balances weaker/declining/undertrained domains, recency avoidance, randomness, and occasional stronger-domain variety (implemented via deterministic membership weighting per `docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`). Softly avoid same-game consecutive days when alternatives exist.
 
 One free reroll; additional rerolls may cost normal in-game currency. Daily systems use the local calendar date and deterministic date-derived seeds where useful.
 
@@ -122,7 +122,7 @@ Every game converts raw results through game-specific normalization before share
 
 raw result -> normalized performance -> expected-difficulty comparison -> domain update -> overall composite.
 
-Expose a transparent overall performance score plus separate domain ratings. Ratings move gradually using hybrid history: lifetime provides stability while recent evidence has greater weight. Inactivity should not directly decay ratings; instead reduce confidence/mark stale.
+Expose a transparent overall performance score plus separate domain ratings. Ratings move gradually using calibrated lifetime+recency estimation (`ratingEngineVersion = 2`, `docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`): lifetime provides stability while recent evidence has greater weight, converging stably without unbounded drift. Inactivity should not directly decay ratings; instead reduce confidence/mark stale.
 
 ## 16. Results and records
 

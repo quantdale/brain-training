@@ -315,7 +315,10 @@ describe('crash simulation — throw AFTER the ledger insert', () => {
   });
 
   it('milestone claim rolls back claimedMilestones + rewards when the flow dies post-insert', async () => {
-    const { db } = await makeDb();
+    const { db, adapter } = await makeDb();
+    await seedSession(adapter, '2026-08-19');
+    await seedSession(adapter, '2026-08-20');
+    await seedSession(adapter, '2026-08-21');
     const mil3 = STREAK_MILESTONES.find((m) => m.id === 'mil-3')!;
 
     const realAppend = db.ledger.append.bind(db.ledger);
@@ -342,7 +345,10 @@ describe('crash simulation — throw AFTER the ledger insert', () => {
   });
 
   it('milestone claim faulting at the XP stage rolls the settings marker back too', async () => {
-    const { db } = await makeDb();
+    const { db, adapter } = await makeDb();
+    await seedSession(adapter, '2026-08-19');
+    await seedSession(adapter, '2026-08-20');
+    await seedSession(adapter, '2026-08-21');
     const mil3 = STREAK_MILESTONES.find((m) => m.id === 'mil-3')!;
 
     const spy = jest.spyOn(db.xpAwards, 'award').mockImplementationOnce(async () => {

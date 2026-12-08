@@ -53,7 +53,7 @@ import type { AppDatabase, GameAggregate, GameSessionRecord, RatingHistoryEntry 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
-import { getGameDefinition } from '@/registry/registry';
+import { resolveGameMetadata } from '@/registry/registry';
 import { formatDayLabel, formatMs, formatPercent, plural } from '@/analytics/format';
 
 /** How many rating-history entries (newest first) feed the per-domain trends.
@@ -111,7 +111,7 @@ export default function ProgressDetailScreen() {
   );
   const recordedGameLabel = (sessionId: string | null | undefined) => {
     const session = data.recent.find((entry) => entry.id === sessionId);
-    return session ? getGameDefinition(session.gameId)?.name ?? session.gameId : 'Recorded session';
+    return session ? resolveGameMetadata(session.gameId)?.name ?? session.gameId : 'Recorded session';
   };
   const rollingSeries = useMemo(() => {
     const ascending = data.recent
@@ -339,7 +339,7 @@ export default function ProgressDetailScreen() {
               {data.aggregates.map((a, index) => (
                 <ReportRow
                   key={a.gameId}
-                  label={getGameDefinition(a.gameId)?.name ?? a.gameId}
+                  label={resolveGameMetadata(a.gameId)?.name ?? a.gameId}
                   hint={`Last played ${formatDayLabel(a.lastCompletedAt)}`}
                   value={`${a.count}× · best ${Math.round(a.bestNormalized * 100)}%`}
                   onPress={() => router.push(`/game-detail/${a.gameId}`)}
@@ -363,7 +363,7 @@ export default function ProgressDetailScreen() {
               {data.recent.slice(0, RECENT_LIMIT).map((session, index) => (
                 <ReportRow
                   key={session.id}
-                  label={`${getGameDefinition(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
+                  label={`${resolveGameMetadata(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
                   value={`${Math.round(session.normalizedResult * 100)}%`}
                   onPress={() => router.push(`/results?id=${session.id}`)}
                   accessibilityHint="Open session results"

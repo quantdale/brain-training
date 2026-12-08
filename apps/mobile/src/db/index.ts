@@ -18,6 +18,7 @@ import { QuestRepository } from './quests';
 import { RatingRepository } from './rating';
 import { SessionRepository } from './sessions';
 import { TutorialRepository } from './tutorial';
+import { runReadFencedTransaction } from './transaction-scope';
 import type { RatingService } from './types';
 import { WorkoutRepository, deleteEmptyWorkoutInstances, reconcileWorkoutPositions } from './workout';
 import { XpAwardsRepository } from './xp-awards';
@@ -167,6 +168,15 @@ export class AppDatabase {
    */
   transaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
     return this.adapter.transaction(fn);
+  }
+
+  /**
+   * Run `fn` inside a read-fenced transaction (PR-05 / Change 081) where
+   * concurrent root reads wait until the transaction commits or rolls back
+   * instead of observing uncommitted writes (e.g. `previewImport` dry runs).
+   */
+  readFencedTransaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
+    return runReadFencedTransaction(this.adapter, fn);
   }
 
   /**

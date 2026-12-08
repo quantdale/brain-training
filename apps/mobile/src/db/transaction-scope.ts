@@ -112,9 +112,89 @@ export function isReentrantTransactionError(error: unknown): boolean {
 }
 
 /**
+ * Error name used when a prior transaction rollback failed and left the
+ * connection in an uncertain state requiring a safe close/reopen.
+ */
+export const POISONED_CONNECTION_ERROR_NAME = 'SQLitePoisonedConnectionError';
+
+/**
+ * Error name used when both a transaction body (or commit) AND its rollback
+ * fail. Preserves the original error message while signaling fail-closed
+ * connection poisoning.
+ */
+export const ROLLBACK_FAILED_ERROR_NAME = 'SQLiteRollbackFailedError';
+
+/** Build the typed error thrown when a poisoned connection is accessed. */
+export function poisonedConnectionError(cause?: unknown): Error {
+  const detail = cause instanceof Error ? ` (${cause.message})` : '';
+  const error = new Error(
+    `SQLite connection is poisoned after a failed rollback${detail}. ` +
+      'Close and reopen the database connection before issuing further operations.',
+  );
+  error.name = POISONED_CONNECTION_ERROR_NAME;
+  return error;
+}
+
+/** True when `error` is a fail-closed poisoned-connection rejection. */
+export function isPoisonedConnectionError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as { name?: string }).name === POISONED_CONNECTION_ERROR_NAME
+  );
+}
+
+/**
+ * Build the combined error thrown when `ROLLBACK` itself fails after a body or
+ * `COMMIT` error. Keeps the original error message first so existing diagnosis
+ * stays clear, while explicitly reporting the rollback failure and poisoned
+ * connection state.
+ */
+export function rollbackFailedError(
+  originalError: unknown,
+  rollbackError: unknown,
+): Error {
+  const originalMessage =
+    originalError instanceof Error ? originalError.message : String(originalError);
+  const rollbackMessage =
+    rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
+  const error = new Error(
+    `${originalMessage} (rollback also failed: ${rollbackMessage}; ` +
+      'connection is poisoned and must be closed and reopened)',
+  ) as Error & { originalError?: unknown; rollbackError?: unknown };
+  error.name = ROLLBACK_FAILED_ERROR_NAME;
+  error.originalError = originalError;
+  error.rollbackError = rollbackError;
+  return error;
+}
+
+/** True when `error` is a fail-closed rollback-failure rejection. */
+export function isRollbackFailedError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as { name?: string }).name === ROLLBACK_FAILED_ERROR_NAME
+  );
+}
+
+/** Options controlling isolation behavior for a single transaction scope. */
+export interface TransactionScopeOptions {
+  /**
+   * When true, concurrent external root reads (`get`/`all`) on this connection
+   * wait until the transaction finishes (commits or rolls back) rather than
+   * observing uncommitted rows. Scope-local `txn.get`/`txn.all` continue to
+   * execute immediately inside the transaction.
+   */
+  isolateReads?: boolean;
+}
+
+interface ReadFence {
+  readonly promise: Promise<void>;
+  readonly release: () => void;
+}
+
+/**
  * Per-connection transaction state.
  *
- * Both maps are `WeakMap`s keyed on the connection, so state disappears with
+ * All maps are `WeakMap`s keyed on the connection, so state disappears with
  * the connection and can never leak between two databases. Plain booleans are
  * authoritative here rather than a depth counter: the operation queue (Expo)
  * and the single driver handle (Node) each guarantee at most one transaction
@@ -122,19 +202,76 @@ export function isReentrantTransactionError(error: unknown): boolean {
  */
 export class TransactionScopeRegistry {
   private readonly openScopes = new WeakMap<ConnectionIdentity, boolean>();
+  private readonly poisonedConnections = new WeakMap<ConnectionIdentity, unknown>();
+  private readonly readFences = new WeakMap<ConnectionIdentity, ReadFence>();
 
   /**
-   * Claim the connection's transaction scope. Throws the shared re-entrancy
-   * error when the scope is already held.
+   * Fail closed when a previous rollback failed on this connection.
+   * Callers must close and reopen the connection rather than continuing on an
+   * uncertain transaction state.
+   */
+  assertNotPoisoned(key: ConnectionIdentity): void {
+    if (this.poisonedConnections.has(key)) {
+      throw poisonedConnectionError(this.poisonedConnections.get(key));
+    }
+  }
+
+  /** True when a prior rollback failure poisoned this connection. */
+  isPoisoned(key: ConnectionIdentity): boolean {
+    return this.poisonedConnections.has(key);
+  }
+
+  /** Mark this connection poisoned after a failed rollback. */
+  markPoisoned(key: ConnectionIdentity, rollbackError: unknown): void {
+    this.poisonedConnections.set(key, rollbackError);
+  }
+
+  /** True when a read-fenced transaction is currently active on this connection. */
+  isReadFenced(key: ConnectionIdentity): boolean {
+    return this.readFences.has(key);
+  }
+
+  /**
+   * Wait until any active read-fenced transaction on `key` completes.
+   * No-op (resolves immediately) when no read fence is active.
+   */
+  async waitForReadFence(key: ConnectionIdentity): Promise<void> {
+    while (true) {
+      const fence = this.readFences.get(key);
+      if (!fence) {
+        return;
+      }
+      await fence.promise;
+    }
+  }
+
+  /**
+   * Claim the connection's transaction scope. Throws the shared poisoned or
+   * re-entrancy error when the connection is poisoned or the scope is already
+   * held.
    *
    * @returns an idempotent release function that must be called from a
    *   `finally` covering BEGIN, COMMIT, ROLLBACK and any failure in between.
    */
-  claim(key: ConnectionIdentity, entryPoint: ReentrantEntryPoint = 'transaction'): () => void {
+  claim(
+    key: ConnectionIdentity,
+    entryPoint: ReentrantEntryPoint = 'transaction',
+    options: TransactionScopeOptions = {},
+  ): () => void {
+    this.assertNotPoisoned(key);
     if (this.openScopes.get(key) === true) {
       throw reentrantTransactionError(entryPoint);
     }
     this.openScopes.set(key, true);
+    let ownedFence: ReadFence | null = null;
+    if (options.isolateReads === true) {
+      let releaseFence!: () => void;
+      const promise = new Promise<void>((resolve) => {
+        releaseFence = resolve;
+      });
+      ownedFence = { promise, release: releaseFence };
+      this.readFences.set(key, ownedFence);
+    }
     let released = false;
     return () => {
       // Idempotent: a stale double release must not clear a scope a LATER
@@ -143,6 +280,10 @@ export class TransactionScopeRegistry {
       if (released) return;
       released = true;
       this.openScopes.delete(key);
+      if (ownedFence && this.readFences.get(key) === ownedFence) {
+        this.readFences.delete(key);
+        ownedFence.release();
+      }
     };
   }
 
@@ -169,9 +310,10 @@ export interface TransactionEnd {
  *
  * The claim happens BEFORE `begin` so a failed BEGIN still leaves the scope
  * owned until the `finally` runs, and the body always receives the scope-local
- * adapter rather than the outer one. Rollback failures are swallowed on purpose:
- * a connection-level failure must not mask the body's error, which is the one
- * that describes what actually went wrong.
+ * adapter rather than the outer one. If `begin` succeeded and `rollback` later
+ * fails, the connection is marked poisoned (fail-closed) and a combined error
+ * preserving the original failure is thrown so the caller cannot silently
+ * continue on an uncertain transaction state.
  */
 export async function runInTransactionScope<T>(
   scopes: TransactionScopeRegistry,
@@ -180,17 +322,58 @@ export async function runInTransactionScope<T>(
   begin: () => Promise<void>,
   body: (txn: SQLiteAdapter) => Promise<T>,
   end: TransactionEnd,
+  options: TransactionScopeOptions = {},
 ): Promise<T> {
-  const releaseScope = scopes.claim(key, 'transaction');
+  const releaseScope = scopes.claim(key, 'transaction', options);
+  let began = false;
   try {
     await begin();
+    began = true;
     const result = await body(adapter);
     await end.commit();
     return result;
   } catch (error) {
-    await end.rollback().catch(() => {});
+    if (began) {
+      try {
+        await end.rollback();
+      } catch (rollbackError) {
+        scopes.markPoisoned(key, rollbackError);
+        throw rollbackFailedError(error, rollbackError);
+      }
+    }
     throw error;
   } finally {
     releaseScope();
   }
+}
+
+/** Runner registered by adapters that support read-fenced isolated transactions. */
+export type ReadFencedTransactionRunner = <T>(
+  fn: (txn: SQLiteAdapter) => Promise<T>,
+) => Promise<T>;
+
+const readFenceRunners = new WeakMap<SQLiteAdapter, ReadFencedTransactionRunner>();
+
+/** Register a backend's read-fenced transaction implementation for `adapter`. */
+export function registerReadFencedTransactionRunner(
+  adapter: SQLiteAdapter,
+  runner: ReadFencedTransactionRunner,
+): void {
+  readFenceRunners.set(adapter, runner);
+}
+
+/**
+ * Execute `fn` inside a read-fenced transaction where concurrent external root
+ * reads (`get`/`all`) wait until the transaction commits or rolls back instead
+ * of observing uncommitted writes (e.g. `previewImport` dry runs).
+ */
+export function runReadFencedTransaction<T>(
+  adapter: SQLiteAdapter,
+  fn: (txn: SQLiteAdapter) => Promise<T>,
+): Promise<T> {
+  const runner = readFenceRunners.get(adapter);
+  if (runner) {
+    return runner(fn);
+  }
+  return adapter.transaction(fn);
 }

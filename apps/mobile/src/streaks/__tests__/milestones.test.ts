@@ -73,9 +73,27 @@ describe('milestone correctness', () => {
   });
 });
 
+async function seedActivity(db: AppDatabase, dates: readonly string[]): Promise<void> {
+  await db.transaction(async (txn) => {
+    for (const [index, date] of dates.entries()) {
+      const completedAt = new Date(`${date}T12:00:00`).getTime();
+      await txn.run(
+        `INSERT INTO game_sessions
+          (id, game_id, game_version, generator_version, scoring_version, seed,
+           difficulty_json, raw_result_json, normalized_result, xp, started_at,
+           completed_at, duration_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`mil-${index}-${date}`, 'memory', 1, 1, 1, index + 1, '{}', '{}', 0.5, 1,
+          completedAt - 1_000, completedAt, 1_000],
+      );
+    }
+  });
+}
+
 describe('claimStreakMilestoneReward — exactly once', () => {
   it('grants once, stamps the ledger operationId, and never double-grants', async () => {
     const db = await makeDb();
+    await seedActivity(db, consecutiveDays(TODAY, 30));
     const milestone = STREAK_MILESTONES.find((m) => m.id === 'mil-30')!;
 
     expect(await claimStreakMilestoneReward(db, milestone, 30, NOW)).toBe('claimed');
@@ -96,6 +114,7 @@ describe('claimStreakMilestoneReward — exactly once', () => {
 
   it('claiming two different milestones grants each exactly once', async () => {
     const db = await makeDb();
+    await seedActivity(db, consecutiveDays(TODAY, 7));
     const mil3 = STREAK_MILESTONES.find((m) => m.id === 'mil-3')!;
     const mil7 = STREAK_MILESTONES.find((m) => m.id === 'mil-7')!;
     expect(await claimStreakMilestoneReward(db, mil3, 7, NOW)).toBe('claimed');
