@@ -435,10 +435,10 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
                 type="headline"
                 themeColor={
                   state.lastVerdict === 'correct'
-                    ? 'success'
+                    ? 'successText'
                     : state.lastVerdict === 'miss'
-                      ? 'warning'
-                      : 'danger'
+                      ? 'warningText'
+                      : 'dangerText'
                 }
                 testID={testId(GAME_ID, 'verdict')}>
                 {state.lastVerdict === 'correct'

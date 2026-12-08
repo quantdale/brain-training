@@ -13,7 +13,7 @@ import { StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { SectionHeader } from "@/components/shell";
-import { Badge, Button, Card, Spark } from "@/components/ui";
+import { AppIcon, Badge, Button, Card } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { Spacing } from "@/theme/tokens";
 import { useDbData } from "@/hooks/use-db-data";
@@ -64,7 +64,7 @@ export function SpotlightCard() {
       <Card tone="warningSoft">
         <View style={styles.body}>
           <View style={styles.metaRow}>
-            <Spark size={20} color={theme.warning} />
+            <AppIcon name="sparkles" size={20} color={theme.warning} />
             <ThemedText
               type="eyebrow"
               themeColor="warningSoftText"

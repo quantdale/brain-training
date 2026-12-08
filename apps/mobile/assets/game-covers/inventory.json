@@ -9,8 +9,8 @@
       "domain": "attention",
       "concept": "One sideways triangle stands apart from an otherwise identical upright group.",
       "labels": [],
-      "bytes": 6466,
-      "sha256": "8f2b84ec8442f9630bc647cbc5cf38233fe8ef130512114841c79ca1f7107fea"
+      "bytes": 5577,
+      "sha256": "b79f8cc4b9051b6d474dd4561f2475a8f8e38a5b6c91e0d64c78a8c991802a36"
     },
     {
       "id": "attention-sustained-vigilance",
@@ -23,25 +23,25 @@
           "y": 101,
           "text": "2",
           "size": 27,
-          "color": "#A44C24"
+          "color": "#B54114"
         },
         {
           "x": 161,
           "y": 95,
           "text": "3",
           "size": 47,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 262,
           "y": 101,
           "text": "5",
           "size": 27,
-          "color": "#A44C24"
+          "color": "#B54114"
         }
       ],
-      "bytes": 6730,
-      "sha256": "0128086d793de28c926eecfdcd757488b99be0067a00537489ddf5ed9adf3961"
+      "bytes": 6432,
+      "sha256": "c0d35a924950874500f7a17a35432d3234fa070a06d6ddd87d7781c04a98c2be"
     },
     {
       "id": "attention-symbol-tracker",
@@ -49,8 +49,8 @@
       "domain": "attention",
       "concept": "The same ringed star changes position between two boards while decoys surround it.",
       "labels": [],
-      "bytes": 15227,
-      "sha256": "0c4128ad8b1480a6b0a21fd1054c9ee90e8c1db5c2bbbe8b66b12acdcc2d6f93"
+      "bytes": 15706,
+      "sha256": "5e9cc41b2763e60823fbc2f6094a178450f0b973dd643531bd3c62b896d7f52a"
     },
     {
       "id": "attention-target-count",
@@ -63,11 +63,11 @@
           "y": 105,
           "text": "3",
           "size": 47,
-          "color": "#A44C24"
+          "color": "#B54114"
         }
       ],
-      "bytes": 9220,
-      "sha256": "0086129a503394ff290e2a5c4708055b4b7cae78619110d33595e3355e55d398"
+      "bytes": 8809,
+      "sha256": "2e779d49a9088474d1d64d65c0e25470c84b76cfca49e53636a4ab992d499348"
     },
     {
       "id": "attention-visual-search",
@@ -75,8 +75,8 @@
       "domain": "attention",
       "concept": "A large magnifying lens isolates the single filled tile in a pale tile field.",
       "labels": [],
-      "bytes": 14346,
-      "sha256": "e80f9b8e8131a8007dfd393f85e32e04b79badcc134d6b3127629bb542e66e06"
+      "bytes": 13424,
+      "sha256": "b94f9dc07ac0e23e118981ee19fd1101bb38397652740298a60ebbb483efa0ea"
     },
     {
       "id": "flexibility-card-sort",
@@ -84,8 +84,8 @@
       "domain": "flexibility",
       "concept": "An oversized triangle card sorts to a lifted triangle in a four-card fan with color lures.",
       "labels": [],
-      "bytes": 16126,
-      "sha256": "f4896c18b0302cb77a6b45d82230260f1cfa1ca9f64843c2631735f295127bc9"
+      "bytes": 15265,
+      "sha256": "ae51fdfbebd922d4284dce1c8b296c8b1456f339ee41f3a23d45d0c087edfb91"
     },
     {
       "id": "flexibility-color-stroop",
@@ -112,11 +112,11 @@
           "y": 155,
           "text": "BLUE",
           "size": 22,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 8550,
-      "sha256": "b1b2f5a22abf8ab3c08b7f124fb7d4f0bb9173514019b439ca1215aaa98a499f"
+      "bytes": 7751,
+      "sha256": "3b8adbb2c45141dc4e44625b82ffcb57983883c40aff27f63e97679fda0e593d"
     },
     {
       "id": "flexibility-cue-shift",
@@ -129,25 +129,25 @@
           "y": 47,
           "text": "#",
           "size": 25,
-          "color": "#653D99"
+          "color": "#6D28D9"
         },
         {
           "x": 94,
           "y": 134,
           "text": "3",
           "size": 24,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 226,
           "y": 134,
           "text": "7",
           "size": 24,
-          "color": "#17243B"
+          "color": "#111827"
         }
       ],
-      "bytes": 16691,
-      "sha256": "3ddd178ceb894ed388715ad106f926345dd1fbafd1dcc74cfc0069de9df07be4"
+      "bytes": 16115,
+      "sha256": "ab98e6e9c759eff79fd441f078eb5b7f219b4b85eecb724b96b8aea5826145d6"
     },
     {
       "id": "flexibility-rule-flip",
@@ -160,11 +160,11 @@
           "y": 132,
           "text": "#",
           "size": 43,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 11863,
-      "sha256": "a1831175d5da458f4e04c815a6bc19018c51bc5b38252c6e8b13978f349c476a"
+      "bytes": 11754,
+      "sha256": "562a533afc8fc66bd23a256b865dc51b8834c1077f7f91054b6256e68c959c43"
     },
     {
       "id": "flexibility-task-switch",
@@ -177,25 +177,25 @@
           "y": 66,
           "text": "7",
           "size": 43,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 91,
           "y": 156,
           "text": "ODD",
           "size": 23,
-          "color": "#653D99"
+          "color": "#6D28D9"
         },
         {
           "x": 229,
           "y": 156,
           "text": "HIGH",
           "size": 23,
-          "color": "#653D99"
+          "color": "#6D28D9"
         }
       ],
-      "bytes": 12195,
-      "sha256": "41ae9fc9f565695e3fd9f738bb109301e87bef33f4aa8d737e0c5970ff14a521"
+      "bytes": 11103,
+      "sha256": "8315d2f334d3bf44c42f2ef67935f42269224e70dd8b25cb9606564ab4f19ce2"
     },
     {
       "id": "language-context-fit",
@@ -208,32 +208,32 @@
           "y": 47,
           "text": "Birds build",
           "size": 27,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 74,
           "y": 94,
           "text": "their",
           "size": 26,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 174,
           "y": 94,
           "text": "?",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 224,
           "y": 153,
           "text": "nests",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 7181,
-      "sha256": "cd062c5fb4d22f07e65e303f8628f0637aaa3d59c1d1e8acc73ef5be7bffa112"
+      "bytes": 6815,
+      "sha256": "75ce39f6fc1d12d6d7d265bc0ea196ed0ca62fbe2ae70d2fbc18c44f7823fc27"
     },
     {
       "id": "language-sentence-builder",
@@ -246,46 +246,46 @@
           "y": 48,
           "text": "fly",
           "size": 25,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 157,
           "y": 48,
           "text": "Birds",
           "size": 25,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 256,
           "y": 48,
           "text": "can",
           "size": 25,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 72,
           "y": 145,
           "text": "Birds",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 166,
           "y": 145,
           "text": "can",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 252,
           "y": 145,
           "text": "fly",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 15509,
-      "sha256": "631068e397b09d834eb4a8a893cd4c9aa6c71e3333b900fcdb9c069d3aeb664f"
+      "bytes": 14146,
+      "sha256": "39dd2414e6d40b955648d38d7123b427025e8fbc8ca0e00c7753543c4fa6ea1a"
     },
     {
       "id": "language-word-chain",
@@ -298,25 +298,25 @@
           "y": 48,
           "text": "CAT",
           "size": 26,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 163,
           "y": 99,
           "text": "TREE",
           "size": 24,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 250,
           "y": 150,
           "text": "EAGLE",
           "size": 22,
-          "color": "#17243B"
+          "color": "#111827"
         }
       ],
-      "bytes": 8777,
-      "sha256": "c9b651ebaa0dc0094df3d62d07d78fa01019cd1a6850bd7e22e1cad940dbf012"
+      "bytes": 8400,
+      "sha256": "b69a682092224b9caa08435cf10bd8035b8b5cab3a1f303a5f134d30b24385b2"
     },
     {
       "id": "language-word-match",
@@ -329,25 +329,25 @@
           "y": 89,
           "text": "happy",
           "size": 27,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 160,
           "y": 89,
           "text": "=",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 236,
           "y": 89,
           "text": "glad",
           "size": 29,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 7317,
-      "sha256": "68e1bb98e6a8b9b72a03bd4b5f5839a0dcde63137d963ad293c27a91b1979a82"
+      "bytes": 6519,
+      "sha256": "4c73f33fded795d1dac884866bc323bf630d69daf23e20a850914a39cde40545"
     },
     {
       "id": "language-word-scramble",
@@ -360,46 +360,46 @@
           "y": 57,
           "text": "V",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 105,
           "y": 71,
           "text": "R",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 160,
           "y": 51,
           "text": "R",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 215,
           "y": 70,
           "text": "E",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 269,
           "y": 58,
           "text": "I",
           "size": 28,
-          "color": "#17748D"
+          "color": "#0369A1"
         },
         {
           "x": 160,
           "y": 148,
           "text": "RIVER",
           "size": 29,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 9833,
-      "sha256": "a73041276c4d63f9d380b59dd9a38c73886e2b469501a78045f8b261720345b2"
+      "bytes": 8563,
+      "sha256": "c8ae87fec2bd4197e9d0d34538cc2e35ddf3b485d4fe8a38d1bd9b9481394f7c"
     },
     {
       "id": "logic-code-cracker",
@@ -407,8 +407,8 @@
       "domain": "logic",
       "concept": "A concealed four-peg code sits above a colored guess and filled versus outline feedback pegs.",
       "labels": [],
-      "bytes": 14699,
-      "sha256": "6f99005afb740873ef42d8f12ee752f3724d7c01828a66835fe1c6be6884b04c"
+      "bytes": 12763,
+      "sha256": "33d69056b6318759096e99d55619cc1cdfeefa3a898e498b449e0812da12b4b6"
     },
     {
       "id": "logic-deduction-table",
@@ -421,74 +421,74 @@
           "y": 79,
           "text": "A",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 50,
           "y": 115,
           "text": "B",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 50,
           "y": 151,
           "text": "C",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 109,
           "y": 79,
           "text": "?",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 179,
           "y": 79,
           "text": "?",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 109,
           "y": 115,
           "text": "?",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 179,
           "y": 115,
           "text": "?",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 109,
           "y": 151,
           "text": "?",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 179,
           "y": 151,
           "text": "?",
           "size": 26,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 258,
           "y": 84,
           "text": "A",
           "size": 24,
-          "color": "#13786E"
+          "color": "#0F766E"
         }
       ],
-      "bytes": 9898,
-      "sha256": "49939f0278f4161d1da2e205542703882ac93bc9c6f9ab60e21d604f6e6efd3c"
+      "bytes": 9608,
+      "sha256": "752616812c62937a123841ae414c69958611696bf491934a61c15c274f525cde"
     },
     {
       "id": "logic-next-sequence",
@@ -501,32 +501,32 @@
           "y": 108,
           "text": "2",
           "size": 34,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 122.5,
           "y": 108,
           "text": "4",
           "size": 34,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 197.5,
           "y": 108,
           "text": "8",
           "size": 34,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 272.5,
           "y": 108,
           "text": "?",
           "size": 34,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 8975,
-      "sha256": "49087683485e4c1afe57b195f3b3533a3ba312796779d1ac097cb480f6c42205"
+      "bytes": 9070,
+      "sha256": "dc8799511a6654dec9d7d628bff7cb1415f6d2428932a55627fd8a42bbfd79dd"
     },
     {
       "id": "logic-order-path",
@@ -539,46 +539,46 @@
           "y": 46,
           "text": "A",
           "size": 29,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 160,
           "y": 97,
           "text": "B",
           "size": 29,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 257,
           "y": 46,
           "text": "C",
           "size": 29,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 76,
           "y": 157,
           "text": "A",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 160,
           "y": 157,
           "text": "B",
           "size": 23,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 244,
           "y": 157,
           "text": "?",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 14915,
-      "sha256": "30b6b5f12aa33fd755d5a0c422247a4afc16f759588d00a272a5d806d97ee327"
+      "bytes": 13189,
+      "sha256": "b31bcd589593769f3d002fc890bfc1a783e2deb1637c11ca1e8a9c7c224ae26d"
     },
     {
       "id": "logic-rule-grid",
@@ -591,67 +591,67 @@
           "y": 45,
           "text": "1",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 160,
           "y": 45,
           "text": "2",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 219,
           "y": 45,
           "text": "3",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 101,
           "y": 96,
           "text": "2",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 160,
           "y": 96,
           "text": "?",
           "size": 32,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 219,
           "y": 96,
           "text": "1",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 101,
           "y": 147,
           "text": "3",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 160,
           "y": 147,
           "text": "1",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         },
         {
           "x": 219,
           "y": 147,
           "text": "2",
           "size": 28,
-          "color": "#13786E"
+          "color": "#0F766E"
         }
       ],
-      "bytes": 12104,
-      "sha256": "6a06a096b2bee12a091f1d9d8e2d0dfe58164e5959a6d317873ec102e4f18e0e"
+      "bytes": 11354,
+      "sha256": "c226499e1a3521dc46f0a18647be83960f066d06712fbc993951e54b5d0d9dd2"
     },
     {
       "id": "math-equation-builder",
@@ -664,46 +664,46 @@
           "y": 47,
           "text": "12",
           "size": 32,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 62,
           "y": 138,
           "text": "3",
           "size": 30,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 111,
           "y": 138,
           "text": "+",
           "size": 27,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 160,
           "y": 138,
           "text": "4",
           "size": 30,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 209,
           "y": 138,
           "text": "+",
           "size": 27,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 257,
           "y": 138,
           "text": "5",
           "size": 30,
-          "color": "#17243B"
+          "color": "#111827"
         }
       ],
-      "bytes": 9421,
-      "sha256": "fd2f52afd2e98b82ba8b52a71c787825366335fac4d0334a75bcc11dd1557018"
+      "bytes": 8289,
+      "sha256": "03c0296e4e317a34043ae46f4196d9976937f37b5d42436394b8fa1425c8fe5b"
     },
     {
       "id": "math-fast-math",
@@ -716,53 +716,53 @@
           "y": 64,
           "text": "7 + 5 = ?",
           "size": 27,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 110,
           "y": 116,
           "text": "1",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 160,
           "y": 116,
           "text": "2",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 210,
           "y": 116,
           "text": "3",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 110,
           "y": 150,
           "text": "4",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 160,
           "y": 150,
           "text": "5",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 210,
           "y": 150,
           "text": "6",
           "size": 20,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         }
       ],
-      "bytes": 11474,
-      "sha256": "ff553469163768091fddbd381c62b9bb3c026e7d0e25eeeb126163d1aebe0438"
+      "bytes": 10687,
+      "sha256": "febf3c7a06e4c299108a013f1b2b1ca6dec1aaa218fb6034d891b5dd1fba7503"
     },
     {
       "id": "math-missing-operator",
@@ -775,46 +775,46 @@
           "y": 88,
           "text": "8",
           "size": 34,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 99,
           "y": 88,
           "text": "?",
           "size": 30,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 149,
           "y": 88,
           "text": "2",
           "size": 34,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 184,
           "y": 88,
           "text": "=",
           "size": 28,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 247,
           "y": 88,
           "text": "16",
           "size": 34,
-          "color": "#17243B"
+          "color": "#111827"
         },
         {
           "x": 99,
           "y": 157,
           "text": "×",
           "size": 29,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 7287,
-      "sha256": "c648ceeaef84db512857eebcf44bf497f43ea93f59cd1142d98191411cc7ed10"
+      "bytes": 6776,
+      "sha256": "dc864b4e00dd9adf330a8f7878e4577f03d9df231b4305b4a2674d0e8f47775e"
     },
     {
       "id": "math-number-line-estimation",
@@ -827,25 +827,25 @@
           "y": 43,
           "text": "40",
           "size": 28,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 43,
           "y": 150,
           "text": "0",
           "size": 22,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 278,
           "y": 150,
           "text": "100",
           "size": 22,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         }
       ],
-      "bytes": 9580,
-      "sha256": "7fba9fa1a502b806d1208b3a2b72c5f03c8f4090eb5dc6652905ad6aa6db505a"
+      "bytes": 8744,
+      "sha256": "69327858e770776ff874b213b98bc563658db344afdb3935406e063ba515b863"
     },
     {
       "id": "math-value-ordering",
@@ -858,25 +858,25 @@
           "y": 148,
           "text": "3",
           "size": 31,
-          "color": "#285CAA"
+          "color": "#1D4ED8"
         },
         {
           "x": 160,
           "y": 129,
           "text": "2 × 4",
           "size": 25,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 255,
           "y": 89,
           "text": "12",
           "size": 33,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 9831,
-      "sha256": "dc4f17400fd525cf4394316dd2c65005479ed50fd7c65d51b2bbea60f69ffa4d"
+      "bytes": 9660,
+      "sha256": "8d9386b2e8d98a28eaae374d65abd8b98d77717c8ea3c67786fe488ea8703ac2"
     },
     {
       "id": "memory",
@@ -889,25 +889,25 @@
           "y": 44.5,
           "text": "1",
           "size": 24,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 200.5,
           "y": 86.5,
           "text": "2",
           "size": 24,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 116.5,
           "y": 128.5,
           "text": "3",
           "size": 24,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 12317,
-      "sha256": "3e821eb9be055c0742490fd17d492e5ef5eda65b39a5af0433fb3863a506dd2d"
+      "bytes": 10511,
+      "sha256": "f39048d90eed47b86788e6faa1cbf5a6b60faef95bbed53da075f2690ddb385d"
     },
     {
       "id": "memory-grid-recall",
@@ -915,8 +915,8 @@
       "domain": "memory",
       "concept": "A whole illuminated cell pattern is echoed as an empty remembered arrangement.",
       "labels": [],
-      "bytes": 17610,
-      "sha256": "b8b52e77e636d882932727d976bd1ee248d370d2112293be7a3b72ff654d7748"
+      "bytes": 15148,
+      "sha256": "a4f9106eec76bed07f0e06e5bb555a9d9b7c4914f68f0b00765b7c19982d3c32"
     },
     {
       "id": "memory-pair-recall",
@@ -929,11 +929,11 @@
           "y": 95,
           "text": "K",
           "size": 46,
-          "color": "#8C2755"
+          "color": "#A82257"
         }
       ],
-      "bytes": 11454,
-      "sha256": "443b71a1a524469f7db3601796930693a82bd9b3e095c645b7bcd4fc3d69c652"
+      "bytes": 11050,
+      "sha256": "ae2c44913c4f31fb8e816bae519ca3f72d60947b8d38af71eae1d75440ef122a"
     },
     {
       "id": "memory-pattern-tap-back",
@@ -941,8 +941,8 @@
       "domain": "memory",
       "concept": "A connected trail of neighboring tactile tiles ends at a tap ripple.",
       "labels": [],
-      "bytes": 15333,
-      "sha256": "ca4f045356f614d647ec21000856723289063ff93c931f508c43b6af07f6b35b"
+      "bytes": 13990,
+      "sha256": "c57dd1c2501cc6ff94ef7864aee673115dd372a0c1158ed31109b8c3ccb66eab"
     },
     {
       "id": "memory-prospective-cue",
@@ -955,18 +955,18 @@
           "y": 154.5,
           "text": "SIGNAL",
           "size": 22,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         },
         {
           "x": 136,
           "y": 156.5,
           "text": "GO",
           "size": 20,
-          "color": "#8C2755"
+          "color": "#A82257"
         }
       ],
-      "bytes": 15149,
-      "sha256": "3d8c1908ac7c5a7833eabb461d2107a34b08a86e9918f977009f3794807d7960"
+      "bytes": 14118,
+      "sha256": "6b83705dbd4543f2125f4e4c4b4617d13740466f59453a73036070deaaf96db6"
     },
     {
       "id": "memory-running-order",
@@ -974,8 +974,8 @@
       "domain": "memory",
       "concept": "Faded earlier symbols leave a crisp last-three window, then a recall arrow returns to three empty slots.",
       "labels": [],
-      "bytes": 18041,
-      "sha256": "39f1c1eff9e7555987dd1498f934ad522386556f9d3eb6d1e71fb0981b106d85"
+      "bytes": 17757,
+      "sha256": "9b826f1bdab3b15df32c49686a653f033fdf85d53d6db62465264aaba069b0b4"
     },
     {
       "id": "memory-sequence-memory",
@@ -983,8 +983,8 @@
       "domain": "memory",
       "concept": "Four colored tactile Simon pads form one console, with one pad actively pulsing.",
       "labels": [],
-      "bytes": 13805,
-      "sha256": "d83294483adafd0819883c8cac88a5148c67b96374be58082b760a2ab5877c37"
+      "bytes": 12380,
+      "sha256": "bda7f5417250cd8c5fe35922d0fe045adff6be0adbb0a284e9af7b279fff77da"
     },
     {
       "id": "spatial-coordinate-turn",
@@ -993,7 +993,7 @@
       "concept": "A large compass with a ghost north needle, solid east needle and clockwise turn arc.",
       "labels": [],
       "bytes": 17902,
-      "sha256": "82eaa43ff0ff5b479a3f1c4fcdc1c5124f3812a1afec8727a880c740fdbc0851"
+      "sha256": "36e7ac6d5c99c5d783a053f425069ffd94c6b647ae1fd575555bfaf400ed2d12"
     },
     {
       "id": "spatial-fold-match",
@@ -1001,8 +1001,8 @@
       "domain": "spatial",
       "concept": "One raised paper flap casts a trapezoid shadow; exact mirrored marks merge onto the kept half.",
       "labels": [],
-      "bytes": 16329,
-      "sha256": "6cb3ba864b9d44a4a3035d5886ed9b4ca742de6b65550fb239924e54dad7fe10"
+      "bytes": 15957,
+      "sha256": "f00762f94a8ebb93a1ee873733e3d97335d9455266ba6f40c7113941625310b0"
     },
     {
       "id": "spatial-grid-nav",
@@ -1010,8 +1010,8 @@
       "domain": "spatial",
       "concept": "A five-by-five navigation board carries one bold continuous two-turn route.",
       "labels": [],
-      "bytes": 7827,
-      "sha256": "63fed22d4dca0ed8a7af9179931e82b67d470634793186ec71e0dd22dab5da27"
+      "bytes": 7587,
+      "sha256": "8620932eb1d168767bb4e23fcb82b31eb503da74dd809e2bdab2e6d33d79916c"
     },
     {
       "id": "spatial-mental-rotation",
@@ -1019,8 +1019,8 @@
       "domain": "spatial",
       "concept": "Two identical asymmetric polyominoes preserve three distinct block colors through an exact clockwise quarter-turn.",
       "labels": [],
-      "bytes": 12834,
-      "sha256": "381eec06eeba412cb93887d066e757cfb473471761e411e8efeafe9a6d5cc622"
+      "bytes": 11188,
+      "sha256": "a94adce498bc012672eb71643df3ce8b69cfd3538de5935df5bf8bf834c24c08"
     },
     {
       "id": "spatial-transform-match",
@@ -1028,8 +1028,8 @@
       "domain": "spatial",
       "concept": "Two sparse asymmetric patterns reflect exactly across a visible vertical mirror axis.",
       "labels": [],
-      "bytes": 12762,
-      "sha256": "b27726cbf820621ebd9ee76c0b9ae4a07b1440bf3cb70e935b6268b653708b02"
+      "bytes": 13227,
+      "sha256": "d42047356f2b118d35294e444995d8fffb7b9c5edff11307f852b804bcc15b90"
     },
     {
       "id": "speed-color-match",
@@ -1037,8 +1037,8 @@
       "domain": "speed",
       "concept": "A large physical blue swatch connects directly to its matching blue response chip.",
       "labels": [],
-      "bytes": 14833,
-      "sha256": "a7d7499db30fee43a022648facbc8b44787e3f6facd5bbf50ba69a874d2e84c2"
+      "bytes": 12943,
+      "sha256": "d674612dbb4000b9863519eca77a242e6ddc84d04e0dc1ff20c590ea6ad542d6"
     },
     {
       "id": "speed-order-sweep",
@@ -1051,25 +1051,25 @@
           "y": 119,
           "text": "2",
           "size": 32,
-          "color": "#A57512"
+          "color": "#8A5E00"
         },
         {
           "x": 159,
           "y": 62,
           "text": "5",
           "size": 32,
-          "color": "#A57512"
+          "color": "#8A5E00"
         },
         {
           "x": 254,
           "y": 130,
           "text": "9",
           "size": 32,
-          "color": "#17243B"
+          "color": "#111827"
         }
       ],
-      "bytes": 14106,
-      "sha256": "18e82adf5c00621e2fc257bb7e6bdf2b8468012873f124227662e93648109194"
+      "bytes": 12543,
+      "sha256": "707c67bf465322861588aeeffe15a3f0468e239c031f3df8f775c4b6ddb9f613"
     },
     {
       "id": "speed-quick-compare",
@@ -1082,25 +1082,25 @@
           "y": 99,
           "text": "8",
           "size": 42,
-          "color": "#A57512"
+          "color": "#8A5E00"
         },
         {
           "x": 235.5,
           "y": 99,
           "text": "12",
           "size": 42,
-          "color": "#A57512"
+          "color": "#8A5E00"
         },
         {
           "x": 161,
           "y": 99,
           "text": "<",
           "size": 37,
-          "color": "#F8FBFF"
+          "color": "#FFFFFF"
         }
       ],
-      "bytes": 9300,
-      "sha256": "d2f564e2f70f043ecc353ad6a49fcf96699657d199170fdefe1b2eb5b1b70704"
+      "bytes": 8162,
+      "sha256": "f4c7cccf05ff07f48ff7ab484d584232b4ba8dd3ead7ac618743e3e371eb094a"
     },
     {
       "id": "speed-reaction-time",
@@ -1108,8 +1108,8 @@
       "domain": "speed",
       "concept": "One stationary green signal button: wait, then react.",
       "labels": [],
-      "bytes": 55798,
-      "sha256": "c47b72e9470c07b3231eddd78d701ec7576f104ca9c6d45de2bfd7c2ecd8e5d2"
+      "bytes": 22130,
+      "sha256": "016550a8d7f32222feec776d5410986885eab01f91358d27e0047da542f06380"
     },
     {
       "id": "speed-tap-rush",
@@ -1117,8 +1117,8 @@
       "domain": "speed",
       "concept": "One active circular target bursts with a tap ripple while prior positions fade across open space.",
       "labels": [],
-      "bytes": 24620,
-      "sha256": "2930bcf72c9505b560426186dbaca5f55a4ca46d2683f461012237aa193084c7"
+      "bytes": 24187,
+      "sha256": "7a792dca95a1d87ca8193b6af5003b17872b771b6cf6db6967c8a357dd736dec"
     }
   ]
 }

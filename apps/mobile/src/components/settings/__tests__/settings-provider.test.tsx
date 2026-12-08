@@ -75,4 +75,30 @@ describe('SettingsProvider persistence', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({ sfx: false, haptics: true });
   });
+
+  it('tracks explicit reduceAnimations override and hydrates it from profile settings', () => {
+    const sinkRef = { current: null as SettingsContextValue | null };
+    const onReduceChange = jest.fn<(value: boolean) => void>();
+    act(() => {
+      TestRenderer.create(
+        <SettingsProvider onReduceAnimationsChange={onReduceChange}>
+          <Probe sinkRef={sinkRef} />
+        </SettingsProvider>,
+      );
+    });
+
+    expect(sinkRef.current!.reduceAnimationsOverride).toBeUndefined();
+
+    act(() => sinkRef.current!.setReduceAnimations(true));
+    expect(sinkRef.current!.reduceAnimationsOverride).toBe(true);
+    expect(onReduceChange).toHaveBeenCalledWith(true);
+
+    act(() => sinkRef.current!.hydratePreferences({ sfx: false, haptics: true, reduceAnimations: false }));
+    expect(sinkRef.current!.reduceAnimationsOverride).toBe(false);
+    expect(sinkRef.current!.settings).toEqual({ sfx: false, haptics: true });
+
+    // Missing key restores OS-default state (`undefined`).
+    act(() => sinkRef.current!.hydratePreferences({ sfx: true, haptics: true }));
+    expect(sinkRef.current!.reduceAnimationsOverride).toBeUndefined();
+  });
 });

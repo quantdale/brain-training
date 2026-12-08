@@ -160,7 +160,7 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
       </View>
 
       {wrongAnswer !== null ? (
-        <ThemedText type="small" themeColor="warning" testID={testId(GAME_ID, 'tutorial-wrong')}>
+        <ThemedText type="small" themeColor="warningText" testID={testId(GAME_ID, 'tutorial-wrong')}>
           {round.kind === 'same'
             ? 'Not quite — the candidate IS the target rotated. Compare block positions and colors.'
             : 'Not quite — the candidate is NOT a rotation (it is mirrored or has a changed block).'}

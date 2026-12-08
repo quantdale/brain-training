@@ -80,7 +80,8 @@ import {
   Skeleton,
   SkeletonText,
 } from '@/components/ui';
-import { DomainColors, Radii, Spacing, type DomainName } from '@/constants/theme';
+import { DomainColors, Radii, Spacing } from '@/constants/theme';
+import { domainKeyFor, domainSlug } from '@/components/shell/domain';
 import type { AppDatabase, GameSessionRecord, WorkoutInstance } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
@@ -575,7 +576,7 @@ export default function ProgressScreen() {
                       <ThemedText
                         type="caption"
                         themeColor={
-                          delta > 0 ? 'success' : delta < 0 ? 'danger' : 'textSecondary'
+                          delta > 0 ? 'successText' : delta < 0 ? 'dangerText' : 'textSecondary'
                         }
                         testID={`progress-game-trend-${a.gameId}`}>
                         {directionArrow(delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')}{' '}
@@ -614,7 +615,7 @@ export default function ProgressScreen() {
                         type="accentSoft"
                         style={styles.pbBadge}
                         testID={`progress-session-pb-${session.id}`}>
-                        <ThemedText type="caption" themeColor="accent">
+                        <ThemedText type="caption" themeColor="accentText">
                           PB
                         </ThemedText>
                       </ThemedView>
@@ -765,7 +766,7 @@ export default function ProgressScreen() {
             {volume.deltaSessions !== null && volume.deltaSessions !== 0 ? (
               <ThemedText
                 type="caption"
-                themeColor={volume.direction === 'up' ? 'success' : 'danger'}
+                themeColor={volume.direction === 'up' ? 'successText' : 'dangerText'}
                 testID="progress-volume-delta">
                 {directionArrow(volume.direction)} {formatSigned(volume.deltaSessions)} sessions
                 vs previous window
@@ -1041,22 +1042,6 @@ function nextConsiderationCopy(next: NextConsideration): string {
 
 /** Domain coverage supports the rating numeral without dominating the first viewport. */
 const HERO_RING_SIZE = 64;
-
-/**
- * Domain identity key for a display domain name. Registry/rating domains are
- * display-cased (`Memory`, `Logic & Problem Solving`) while palette keys are
- * lowercase single words; the lookup folds both instead of assuming a match.
- */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith('logic')) return 'logic';
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
-
-/** testID slug for a domain (`Logic & Problem Solving` → `logicproblemsolving`). */
-function domainSlug(domain: string): string {
-  return domain.replace(/[^a-z]/gi, '').toLowerCase();
-}
 
 /** Identity dot for a domain — colour is never the only signal (text sits beside it). */
 function DomainDot({ domain, size = Spacing.three }: { domain: string; size?: number }) {

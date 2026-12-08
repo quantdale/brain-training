@@ -89,7 +89,7 @@ export function WorkoutHistoryRow({
       </View>
       <ThemedText
         type="label"
-        themeColor="xp"
+        themeColor="xpText"
         testID={testID ? `${testID}-xp` : undefined}>
         +{summary.totalXp} XP
       </ThemedText>

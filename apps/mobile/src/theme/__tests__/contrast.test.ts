@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from '@jest/globals';
+import ts from 'typescript';
 
 import {
   Colors,
@@ -33,22 +34,79 @@ import { LAYOUT_HOOKS, PENDING_RESPONSIVE_CONSUMERS } from './responsive-consume
 const SRC_ROOT = path.resolve(__dirname, '../..');
 
 describe('palette contrast', () => {
-  it('reports every pairing the design system claims', () => {
-    // Sanity floor: if the audit silently stops visiting families, the guard
-    // below would pass vacuously.
-    expect(auditPalette().length).toBeGreaterThan(120);
+  it('reports every pairing the design system claims across all surface tiers', () => {
+    // Sanity floor: if the audit silently stops visiting families or surfaces,
+    // the guard below would pass vacuously.
+    const checks = auditPalette();
+    expect(checks.length).toBeGreaterThan(220);
+    for (const surface of ['surface', 'background', 'surfaceRaised', 'backgroundElement']) {
+      expect(checks.some((c) => c.pairing.includes(`on ${surface}`))).toBe(true);
+    }
   });
 
   it('meets WCAG AA for every semantic and domain pairing in both schemes', () => {
     expect(paletteFailures().map(formatFailure)).toEqual([]);
   });
 
-  it('resolves the campaign-023 accent-as-text failure', () => {
+  it('resolves the campaign-023 accent-as-text failure across all surface tiers', () => {
     // Regression pin: the old accent measured 3.8:1 (light) / 3.9:1 (dark).
     for (const scheme of ['light', 'dark'] as const) {
-      expect(contrastRatio(Colors[scheme].accentText, Colors[scheme].surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(Colors[scheme].accentText, Colors[scheme].background)).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ['surface', 'background', 'surfaceRaised', 'backgroundElement'] as const) {
+        expect(contrastRatio(Colors[scheme].accentText, Colors[scheme][surface])).toBeGreaterThanOrEqual(4.5);
+      }
     }
+  });
+
+  it('prevents base-token themeColor misuse on ThemedText and phantom 500 font weights', () => {
+    const forbiddenBaseTokens = new Set(['warning', 'danger', 'success', 'xp', 'accent']);
+    const violations: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === '__tests__' || entry.name === 'node_modules' || entry.name === 'prototypes') continue;
+          walk(full);
+        } else if (/\.tsx?$/.test(entry.name)) {
+          const source = fs.readFileSync(full, 'utf8');
+          const rel = path.relative(SRC_ROOT, full).replace(/\\/g, '/');
+          // Guard against phantom '500' Manrope weight (only 400, 600, 700 are bundled).
+          if (/(?:fontWeight|weight)\s*[:=]\s*['"]500['"]|\?\?\s*['"]500['"]/.test(source)) {
+            violations.push(`${rel}: uses phantom '500' fontWeight`);
+          }
+          if (!full.endsWith('.tsx') || !source.includes('themeColor')) continue;
+          const sf = ts.createSourceFile(full, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+          const checkExpr = (expr: ts.Node, line: number) => {
+            if (ts.isStringLiteral(expr)) {
+              if (forbiddenBaseTokens.has(expr.text)) {
+                violations.push(`${rel}:${line}: themeColor uses base token "${expr.text}" instead of "${expr.text}Text"`);
+              }
+            } else if (ts.isConditionalExpression(expr)) {
+              checkExpr(expr.whenTrue, line);
+              checkExpr(expr.whenFalse, line);
+            } else if (ts.isParenthesizedExpression(expr)) {
+              checkExpr(expr.expression, line);
+            } else if (ts.isJsxExpression(expr) && expr.expression) {
+              checkExpr(expr.expression, line);
+            }
+          };
+          const visit = (node: ts.Node) => {
+            if (ts.isJsxAttribute(node) && node.name.getText(sf) === 'themeColor' && node.initializer) {
+              let parent: ts.Node | undefined = node.parent;
+              while (parent && !ts.isJsxOpeningLikeElement(parent)) parent = parent.parent;
+              const tag = parent ? parent.tagName.getText(sf) : '';
+              if (tag === 'ThemedText' || tag === 'AnimatedNumber') {
+                const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+                checkExpr(node.initializer, line + 1);
+              }
+            }
+            ts.forEachChild(node, visit);
+          };
+          visit(sf);
+        }
+      }
+    };
+    walk(SRC_ROOT);
+    expect(violations).toEqual([]);
   });
 
   it('exposes identical colour keys across schemes', () => {

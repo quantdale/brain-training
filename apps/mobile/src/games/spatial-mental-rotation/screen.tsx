@@ -449,7 +449,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'passed' ? 'success' : state.roundOutcome === 'timeout' ? 'warning' : 'danger'
+                  state.roundOutcome === 'passed' ? 'successText' : state.roundOutcome === 'timeout' ? 'warningText' : 'dangerText'
                 }
                 testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
                 {outcomeText}

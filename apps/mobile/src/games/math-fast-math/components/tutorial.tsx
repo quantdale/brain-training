@@ -190,7 +190,7 @@ function Demo({ onDone, onSkip, isCurrentDemo, claimPress }: DemoProps) {
       <ThemedText type="headline">Demo</ThemedText>
       <ThemedText
         type="small"
-        themeColor={wrong ? 'danger' : 'textSecondary'}
+        themeColor={wrong ? 'dangerText' : 'textSecondary'}
         testID={testId(GAME_ID, 'tutorial-demo-status')}>
         {wrong
           ? 'Not quite — try again.'

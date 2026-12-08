@@ -499,7 +499,7 @@ export default function SpatialGridNavScreen(
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "correct" ? "success" : "danger"
+                  state.roundOutcome === "correct" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,

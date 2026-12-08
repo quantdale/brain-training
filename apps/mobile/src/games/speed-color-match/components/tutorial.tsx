@@ -170,7 +170,7 @@ function DemoTrial({ attempt, onWrong, onDone, onSkip }: DemoTrialProps) {
       <ThemedText type="headline">Demo</ThemedText>
       <ThemedText
         type="small"
-        themeColor={selectedColor !== null && !isCorrect ? 'danger' : 'textSecondary'}
+        themeColor={selectedColor !== null && !isCorrect ? 'dangerText' : 'textSecondary'}
         testID={testId(GAME_ID, 'tutorial-demo-status')}>
         {selectedColor !== null && !isCorrect
           ? 'Not quite — match the swatch color!'

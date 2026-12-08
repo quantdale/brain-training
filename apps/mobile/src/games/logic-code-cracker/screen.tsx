@@ -413,7 +413,7 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
             </View>
             <ThemedText
               type="headline"
-              themeColor={roundSolved ? 'success' : 'danger'}
+              themeColor={roundSolved ? 'successText' : 'dangerText'}
               testID={testId(GAME_ID, roundSolved ? 'round-solved' : 'round-failed')}>
               {roundSolved ? 'Code cracked!' : 'Budget exhausted'}
             </ThemedText>

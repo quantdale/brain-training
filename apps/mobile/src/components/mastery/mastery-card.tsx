@@ -6,28 +6,17 @@
  */
 import { StyleSheet, View } from "react-native";
 
-import { SectionHeader } from "@/components/shell";
+import { domainKeyFor, SectionHeader } from "@/components/shell";
 import { ListRow } from "@/components/ui";
 import {
   DomainColors,
   Radii,
   Spacing,
-  type DomainName,
 } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { getGameDefinition } from "@/registry/registry";
 import { MASTERY_TIERS, type MasterySummary } from "@/mastery";
 import { router } from "expo-router";
-
-/**
- * Domain identity key for a display category name (folds display casing and
- * the long logic label — same lookup the Progress screens use).
- */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith("logic")) return "logic";
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
 
 /** Domain identity dot for a game row; renders nothing for unknown categories. */
 function DomainDot({ domain }: { domain: string }) {

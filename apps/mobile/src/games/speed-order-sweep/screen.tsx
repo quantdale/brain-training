@@ -579,7 +579,7 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
             />
             <ThemedText
               type="smallBold"
-              themeColor={state.stats.streak > 0 ? 'accent' : 'textSecondary'}
+              themeColor={state.stats.streak > 0 ? 'accentText' : 'textSecondary'}
               testID={testId(GAME_ID, 'streak')}>
               Streak {state.stats.streak}
             </ThemedText>
@@ -607,7 +607,7 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'expired' ? 'danger' : 'success'
+                  state.roundOutcome === 'expired' ? 'dangerText' : 'successText'
                 }
                 testID={testId(
                   GAME_ID,

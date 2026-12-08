@@ -512,7 +512,7 @@ export default function SpatialCoordinateTurnScreen(
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
                 {state.roundOutcome === 'correct' ? 'Correct!' : 'Wrong!'}
               </ThemedText>

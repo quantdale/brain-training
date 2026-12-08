@@ -358,7 +358,7 @@ export function GameHost({
                     <ThemedText type="eyebrow" themeColor="textMuted">
                       Reward
                     </ThemedText>
-                    <ThemedText type="numeral" themeColor="xp">
+                    <ThemedText type="numeral" themeColor="xpText">
                       {rewardHint}
                     </ThemedText>
                   </View>

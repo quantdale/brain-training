@@ -102,6 +102,72 @@ jest.mock('expo-haptics', () => ({
   AndroidHaptics: {},
 }));
 
+// Deterministic Reanimated 4 mock for Node/Jest (ADR-0008): the real package
+// initializes `react-native-worklets` native unpackers at import time, which
+// do not exist in the Node test environment. Keep hooks/drivers minimal and
+// spy-able so motion unit tests can assert exact spring/timing configs.
+jest.mock('react-native-reanimated', () => {
+  const React = jest.requireActual('react');
+  const RN = jest.requireActual('react-native');
+  const id = (v) => v;
+  const Easing = {
+    linear: id,
+    quad: id,
+    cubic: id,
+    ease: id,
+    in: (fn) => fn ?? id,
+    out: (fn) => fn ?? id,
+    inOut: (fn) => fn ?? id,
+    bezier: () => id,
+  };
+  const withTiming = jest.fn((toValue, _config, callback) => {
+    if (typeof callback === 'function') callback(true);
+    return toValue;
+  });
+  const withSpring = jest.fn((toValue, _config, callback) => {
+    if (typeof callback === 'function') callback(true);
+    return toValue;
+  });
+  const cancelAnimation = jest.fn();
+  const useSharedValue = (initialValue) => {
+    const ref = React.useRef(null);
+    if (ref.current === null) {
+      const box = {
+        value: initialValue,
+        get() {
+          return box.value;
+        },
+        set(next) {
+          box.value = typeof next === 'function' ? next(box.value) : next;
+        },
+      };
+      ref.current = box;
+    }
+    return ref.current;
+  };
+  const useAnimatedStyle = (updater) => updater();
+  const Animated = {
+    View: RN.View,
+    Text: RN.Text,
+    Image: RN.Image,
+    ScrollView: RN.ScrollView,
+    createAnimatedComponent: (Component) => Component,
+  };
+  return {
+    __esModule: true,
+    default: Animated,
+    ...Animated,
+    Easing,
+    useSharedValue,
+    useAnimatedStyle,
+    withTiming,
+    withSpring,
+    withDelay: (_delay, animation) => animation,
+    withSequence: (...animations) => animations[animations.length - 1],
+    cancelAnimation,
+  };
+});
+
 // ---- Console signal contract (Campaign 053, tasks 3.1–3.4) -----------------
 // Known noise was repaired at the source, so unexpected console output on any
 // guarded level (error/warn/log/info/debug) now fails the test that produced

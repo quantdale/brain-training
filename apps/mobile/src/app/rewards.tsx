@@ -60,7 +60,7 @@ import {
   loadRewardHistory,
   type RewardHistoryEntry,
 } from "@/rewards/history";
-import { celebrateReward, RewardCelebrationHost } from "@/rewards/celebration";
+import { celebrateReward } from "@/rewards/celebration";
 import { reconstructStreak, readCoveredDates } from "@/streaks";
 import { QUEST_DEFINITIONS_V1 } from "@/quests";
 import { localDateString } from "@/workout/today";
@@ -657,7 +657,6 @@ export default function RewardsScreen() {
             style={styles.doneButton} />
         </>
       )}
-      <View testID="rewards-celebration-host"><RewardCelebrationHost /></View>
     </ScreenShell>
   );
 }

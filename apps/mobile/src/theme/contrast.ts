@@ -92,19 +92,33 @@ function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
   const families: Record<SemanticName, ColorFamily> = Families[scheme];
   const domains: Record<string, ColorFamily> = DomainColors[scheme];
   const checks: ContrastCheck[] = [];
+  const textSurfaces = [
+    ['surface', theme.surface],
+    ['background', theme.background],
+    ['surfaceRaised', theme.surfaceRaised],
+    ['backgroundElement', theme.backgroundElement],
+  ] as const;
 
-  // Neutrals: copy must be readable on the page and on cards alike.
+  // Neutrals: copy must be readable across every surface tier.
   for (const neutral of ['text', 'textSecondary', 'textMuted'] as const) {
-    checks.push(makeCheck(scheme, neutral, 'on surface', theme[neutral], theme.surface, TEXT_CONTRAST_MIN));
-    checks.push(makeCheck(scheme, neutral, 'on background', theme[neutral], theme.background, TEXT_CONTRAST_MIN));
+    for (const [surfaceName, surfaceHex] of textSurfaces) {
+      checks.push(makeCheck(scheme, neutral, `on ${surfaceName}`, theme[neutral], surfaceHex, TEXT_CONTRAST_MIN));
+    }
   }
   // Interactive boundaries must be distinguishable from the surface.
   checks.push(makeCheck(scheme, 'borderStrong', 'on surface', theme.borderStrong, theme.surface, UI_CONTRAST_MIN));
+  // Primary hero CTA ink on CTA fill.
+  checks.push(makeCheck(scheme, 'ctaPrimary', 'on/base', theme.ctaPrimaryOn, theme.ctaPrimary, TEXT_CONTRAST_MIN));
+  // Stage text roles on the theme-native stage surface.
+  for (const role of ['stageInk', 'stageWarn', 'stageError', 'stageMuted'] as const) {
+    checks.push(makeCheck(scheme, role, 'on stage', theme[role], theme.stage, TEXT_CONTRAST_MIN));
+  }
 
   // Semantic families.
   for (const [name, family] of Object.entries(families)) {
-    checks.push(makeCheck(scheme, name, 'text on surface', family.text, theme.surface, TEXT_CONTRAST_MIN));
-    checks.push(makeCheck(scheme, name, 'text on background', family.text, theme.background, TEXT_CONTRAST_MIN));
+    for (const [surfaceName, surfaceHex] of textSurfaces) {
+      checks.push(makeCheck(scheme, name, `text on ${surfaceName}`, family.text, surfaceHex, TEXT_CONTRAST_MIN));
+    }
     checks.push(makeCheck(scheme, name, 'base on surface', family.base, theme.surface, UI_CONTRAST_MIN));
     checks.push(makeCheck(scheme, name, 'softText on soft', family.softText, family.soft, TEXT_CONTRAST_MIN));
     checks.push(makeCheck(scheme, name, 'on/base', family.on, family.base, TEXT_CONTRAST_MIN));
@@ -112,7 +126,9 @@ function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
 
   // Domain identities.
   for (const [name, family] of Object.entries(domains)) {
-    checks.push(makeCheck(scheme, `domain:${name}`, 'text on surface', family.text, theme.surface, TEXT_CONTRAST_MIN));
+    for (const [surfaceName, surfaceHex] of textSurfaces) {
+      checks.push(makeCheck(scheme, `domain:${name}`, `text on ${surfaceName}`, family.text, surfaceHex, TEXT_CONTRAST_MIN));
+    }
     checks.push(makeCheck(scheme, `domain:${name}`, 'base on surface', family.base, theme.surface, UI_CONTRAST_MIN));
     checks.push(makeCheck(scheme, `domain:${name}`, 'softText on soft', family.softText, family.soft, TEXT_CONTRAST_MIN));
     checks.push(makeCheck(scheme, `domain:${name}`, 'on/base', family.on, family.base, TEXT_CONTRAST_MIN));

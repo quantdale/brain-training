@@ -528,7 +528,7 @@ export default function SpatialTransformMatchScreen(
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "passed" ? "success" : "danger"
+                  state.roundOutcome === "passed" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,

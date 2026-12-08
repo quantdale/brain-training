@@ -62,7 +62,8 @@ import {
   ReportRow,
   useSafeBack,
 } from '@/components/ui';
-import { DomainColors, Radii, Spacing, type ColorFamily, type DomainName } from '@/constants/theme';
+import { DomainColors, Radii, Spacing, type ColorFamily } from '@/constants/theme';
+import { domainKeyFor } from '@/components/shell/domain';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import type { AppDatabase, GameSessionRecord, RatingHistoryEntry } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -77,6 +78,7 @@ import {
   formatPercent,
   formatSigned,
   plural,
+  sparsePointLabels,
 } from '@/analytics/format';
 
 const EMPTY: ProgressSnapshot = {
@@ -323,7 +325,7 @@ export default function ProgressDomainScreen() {
             {insight && insight.windowMovement !== 0 ? (
               <ThemedText
                 type="headline" testID="progress-domain-movement"
-                themeColor={insight.direction === 'up' ? 'success' : 'danger'}>
+                themeColor={insight.direction === 'up' ? 'successText' : 'dangerText'}>
                 {directionArrow(insight.direction)} {formatSigned(insight.windowMovement)}
               </ThemedText>
             ) : null}
@@ -391,7 +393,7 @@ export default function ProgressDomainScreen() {
             {domainTrendImproved !== null ? (
               <ThemedText
                 type="smallBold"
-                themeColor={domainTrendImproved ? 'success' : 'danger'}
+                themeColor={domainTrendImproved ? 'successText' : 'dangerText'}
                 testID="progress-domain-trend-direction">
                 {directionArrow(trendSummary.direction)}{' '}
                 {formatSigned(Math.round(trendSummary.delta ?? 0))}
@@ -566,25 +568,6 @@ export default function ProgressDomainScreen() {
         </>
       )}
     </ScreenShell>
-  );
-}
-
-/** Domain identity key for a display domain name (folds display casing and the long logic label). */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith('logic')) return 'logic';
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
-
-/** Sparse date labels (first/middle/last) so trend bars carry axis context without clutter. */
-function sparsePointLabels(points: readonly { t: number }[]): string[] {
-  const count = points.length;
-  if (count === 0) return [];
-  const middle = Math.floor((count - 1) / 2);
-  return points.map((point, index) =>
-    index === 0 || index === count - 1 || (count > 4 && index === middle)
-      ? formatDayLabel(point.t)
-      : '',
   );
 }
 

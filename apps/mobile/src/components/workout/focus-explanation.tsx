@@ -21,7 +21,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Card, Spark } from '@/components/ui';
+import { AppIcon, Card } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/theme/tokens';
 import type { WorkoutSelectionReason } from '@/workout/personalize';
@@ -70,7 +70,7 @@ export function WorkoutFocusExplanation({
   return (
     <Card variant="outlined" padding="sm" style={styles.card} testID={testID}>
       <View style={styles.titleRow}>
-        <Spark size={14} color={theme.accent} />
+        <AppIcon name="sparkles" size={14} color={theme.accent} />
         <ThemedText type="label" themeColor="accentText">
           Why {focusLabel}?
         </ThemedText>

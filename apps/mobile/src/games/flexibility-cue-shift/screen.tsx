@@ -440,7 +440,7 @@ export default function CueShiftScreen(props: CueShiftScreenProps = {}) {
               {RULE_LABELS[state.round.rule]}
             </ThemedText>
             {state.round.isSwitch ? (
-              <ThemedText type="caption" themeColor="warning" testID={testId(GAME_ID, 'rule-switch')}>
+              <ThemedText type="caption" themeColor="warningText" testID={testId(GAME_ID, 'rule-switch')}>
                 Cue switched!
               </ThemedText>
             ) : null}
@@ -480,14 +480,14 @@ export default function CueShiftScreen(props: CueShiftScreenProps = {}) {
               {RULE_LABELS[state.round.rule]}
             </ThemedText>
             {state.round.isSwitch ? (
-              <ThemedText type="caption" themeColor="warning" testID={testId(GAME_ID, 'rule-switch')}>
+              <ThemedText type="caption" themeColor="warningText" testID={testId(GAME_ID, 'rule-switch')}>
                 Cue switched!
               </ThemedText>
             ) : null}
           </View>
           <ThemedText
             type="headline"
-            themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+            themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
             testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
             {state.roundOutcome === 'correct' ? 'Correct!' : 'Not quite'}
           </ThemedText>

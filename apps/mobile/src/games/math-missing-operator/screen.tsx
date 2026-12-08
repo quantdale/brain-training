@@ -483,10 +483,10 @@ export default function MathMissingOperatorScreen(props: MathMissingOperatorScre
                 type="headline"
                 themeColor={
                   state.roundOutcome === 'correct'
-                    ? 'success'
+                    ? 'successText'
                     : state.roundOutcome === 'wrong'
-                      ? 'danger'
-                      : 'warning'
+                      ? 'dangerText'
+                      : 'warningText'
                 }
                 testID={testId(
                   GAME_ID,

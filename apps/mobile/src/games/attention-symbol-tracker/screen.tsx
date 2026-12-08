@@ -615,7 +615,7 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'passed' ? 'success' : 'danger'
+                  state.roundOutcome === 'passed' ? 'successText' : 'dangerText'
                 }
                 testID={testId(
                   GAME_ID,
@@ -638,7 +638,7 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
               {state.respondTimedOut ? (
                 <ThemedText
                   type="small"
-                  themeColor="warning"
+                  themeColor="warningText"
                   testID={testId(GAME_ID, 'respond-timeout')}
                 >
                   Time ran out — your picks were submitted as they stood.

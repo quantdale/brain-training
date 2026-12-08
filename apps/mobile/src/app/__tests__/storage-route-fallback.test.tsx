@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { View } from 'react-native';
 
-import StorageUnavailable from '@/app/storage-unavailable';
+import StorageUnavailable from '@/components/recovery/storage-unavailable';
 
 async function openStorageRoute(): Promise<void> {
   await renderRouter(

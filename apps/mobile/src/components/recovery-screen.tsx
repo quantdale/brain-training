@@ -154,7 +154,7 @@ function makeStyles(theme: (typeof Colors)[keyof typeof Colors]) {
     step: {
       fontSize: 14,
       lineHeight: 22,
-      fontWeight: '500' as const,
+      fontWeight: '600' as const,
       color: theme.textSecondary,
     },
     detail: {

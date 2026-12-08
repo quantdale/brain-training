@@ -21,9 +21,9 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { performanceBand } from '@/components/shell';
 import { ThemedText } from '@/components/themed-text';
-import { usePrefersReducedMotion } from '@/components/game-ui/use-reduced-motion';
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
-import { Card, ListRow, ProgressBar, Spark, StatBlock } from '@/components/ui';
+import { AppIcon, Card, ListRow, ProgressBar, StatBlock } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, Spacing } from '@/constants/theme';
 import { liveAudioHaptics } from '@/sdk';
@@ -121,7 +121,7 @@ export function WorkoutCompletionCard({
         accessibilityLiveRegion="polite">
         <View style={styles.titleRow}>
           <View style={[styles.mark, { backgroundColor: theme.xpSoft }]}>
-            <Spark size={20} color={theme.xpSoftText} />
+            <AppIcon name="sparkles" size={20} color={theme.xpSoftText} />
           </View>
           <View style={styles.titleText}>
             <ThemedText type="eyebrow" themeColor="textSecondary">
@@ -179,7 +179,7 @@ export function WorkoutCompletionCard({
                   title={name}
                   meta={`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
                   metaTestID={`${testID}-outcome-result-${gameId}`}
-                  icon={<Spark size={12} color={theme.successSoftText} />}
+                  icon={<AppIcon name="sparkles" size={12} color={theme.successSoftText} />}
                   tone="successSoft"
                 />
               );

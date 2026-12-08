@@ -1,5 +1,6 @@
 /**
- * Bootstrap recovery screen (Campaign 053, H-01).
+ * Bootstrap recovery screen (Campaign 053, H-01; relocated out of `src/app/` in
+ * Change 082 so Expo Router never exposes it as a navigable route).
  *
  * Shown when a FOUNDATIONAL bootstrap stage other than database
  * initialization fails — catalog registration or canonical progression
@@ -49,9 +50,8 @@ export default function BootstrapRecovery({
   error = null,
   onRetry,
 }: BootstrapRecoveryProps) {
-  // The root shell passes a real bootstrap retry on failure. A direct deep
-  // link has no failed stage to re-run: show an honest route-only state and
-  // return to Home instead of presenting a dead "Retry" button.
+  // The root shell passes a real bootstrap retry on failure. If rendered
+  // without a retry callback, offer a safe return to Home instead of a dead button.
   const routeOnly = !onRetry;
   const copy = routeOnly
     ? { title: 'Ready to Train', message: 'No startup issue is active. Return to Home to continue training.' }

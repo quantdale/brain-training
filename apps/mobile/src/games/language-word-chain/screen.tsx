@@ -565,10 +565,10 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
                 type="headline"
                 themeColor={
                   state.roundOutcome === 'correct'
-                    ? 'success'
+                    ? 'successText'
                     : state.roundOutcome === 'timeout'
-                      ? 'warning'
-                      : 'danger'
+                      ? 'warningText'
+                      : 'dangerText'
                 }
                 testID={testId(
                   GAME_ID,

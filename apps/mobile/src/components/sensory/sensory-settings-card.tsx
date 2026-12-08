@@ -8,6 +8,7 @@
  */
 import { Switch, View } from 'react-native';
 
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { useSettings } from '@/components/settings/settings-provider';
 import { Radii, Spacing } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
@@ -19,8 +20,15 @@ const ROWS: { key: SettingKey; label: string; caption: string }[] = [
   { key: 'haptics', label: 'Haptics', caption: 'Vibration feedback' },
 ];
 
+const REDUCE_ANIMATIONS_ROW = {
+  key: 'reduceAnimations',
+  label: 'Reduce animations',
+  caption: 'Minimal transitions and motion',
+} as const;
+
 export function SensorySettingsCard({ title = 'Settings' }: { title?: string }) {
   const { settings, setSetting } = useSettings();
+  const { reduceAnimations, setReduceAnimations } = useReducedMotionSetting();
   return (
     <ThemedView type="surface" style={styles.card} testID="settings-card">
       <ThemedText type="headline">{title}</ThemedText>
@@ -45,6 +53,21 @@ export function SensorySettingsCard({ title = 'Settings' }: { title?: string }) 
           />
         </View>
       ))}
+      <View style={styles.row}>
+        <View style={styles.text}>
+          <ThemedText type="smallBold">{REDUCE_ANIMATIONS_ROW.label}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {REDUCE_ANIMATIONS_ROW.caption}
+          </ThemedText>
+        </View>
+        <Switch
+          testID={`settings-${REDUCE_ANIMATIONS_ROW.key}`}
+          style={styles.toggle}
+          value={reduceAnimations}
+          onValueChange={setReduceAnimations}
+          accessibilityLabel={`${REDUCE_ANIMATIONS_ROW.label}. ${REDUCE_ANIMATIONS_ROW.caption}`}
+        />
+      </View>
     </ThemedView>
   );
 }

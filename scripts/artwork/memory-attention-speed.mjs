@@ -1,7 +1,6 @@
 /** Mechanic-led Memory, Attention and Speed cover scenes.
  * Geometry uses the common 320×200 space; type belongs to native overlays.
- * Reaction Time is deliberately absent: its accepted ImageGen asset is owned
- * by the integrating author. No domain fallback is exported here.
+ * All 17 covers share one unified flat-2D geometric Atelier vocabulary.
  */
 import {
   PIGMENTS, INK, PAPER, MUTE, rect, line, path, circle, group, tile, disc, symbol, grid, arrow, label,
@@ -230,8 +229,7 @@ function visualSearch() {
   const lens = circle(172, 94, 48, ATTENTION_LIGHT)
     + circle(172, 94, 43, PAPER)
     + tile(155, 77, 34, 34, ATTENTION, 6)
-    + circle(172, 94, 48, 'none', `stroke="${ATTENTION_DARK}" stroke-width="8"`)
-    + path('M142 76 Q149 60 169 59', 'none', '#FFFFFF', 4, 'opacity=".7"');
+    + circle(172, 94, 48, 'none', `stroke="${ATTENTION_DARK}" stroke-width="8"`);
   return cover('attention', 'A large magnifying lens isolates the single filled tile in a pale tile field.',
     'Find the one colored tile among identical surface tiles before the round expires.',
     'Tap the visually distinct filled tile.', 'A search lens framing one filled tile.',
@@ -276,6 +274,32 @@ function quickCompare() {
     [label(87.5, 99, '8', 42, SPEED_DARK), label(235.5, 99, '12', 42, SPEED_DARK), label(161, 99, '<', 37, PAPER)]);
 }
 
+function reactionTime() {
+  // One stationary flat-2D emerald signal button framed by concentric Speed
+  // readiness arcs and kinetic response rays — zero 3D clay shading.
+  const goGreen = '#15803D';
+  const goBright = '#22C55E';
+  const goSoft = '#DCFCE7';
+  const rings = circle(160, 100, 78, 'none', `stroke="${SPEED_LIGHT}" stroke-width="4" stroke-dasharray="10 8"`)
+    + circle(160, 100, 64, 'none', `stroke="${SPEED}" stroke-width="3.5"`)
+    + disc(160, 100, 52, PAPER)
+    + circle(160, 100, 44, goGreen)
+    + circle(160, 100, 32, goBright)
+    + circle(160, 100, 12, goSoft);
+  // Four clean kinetic signal bursts at 45° corners
+  const bursts = [
+    [92, 44, 78, 32],
+    [228, 44, 242, 32],
+    [92, 156, 78, 168],
+    [228, 156, 242, 168],
+  ].map(([x1, y1, x2, y2]) => line(x1, y1, x2, y2, SPEED_DARK, 5)).join('');
+  return cover('speed', 'One stationary green signal button: wait, then react.',
+    'Wait for the signal; respond quickly to green and withhold on no-go trials.',
+    'Tap the stationary signal after it appears.', 'Raised green signal button.',
+    'One stationary signal, rather than the changing positions of Tap Rush.',
+    rings + bursts);
+}
+
 function tapRush() {
   const ghosts = [[62, 130, 16], [116, 67, 21]].map(([x, y, r]) =>
     circle(x, y, r, 'none', `stroke="${PAPER}" stroke-width="6"`)
@@ -309,5 +333,6 @@ export const SCENES = {
   'speed-color-match': colorMatch(),
   'speed-order-sweep': orderSweep(),
   'speed-quick-compare': quickCompare(),
+  'speed-reaction-time': reactionTime(),
   'speed-tap-rush': tapRush(),
 };

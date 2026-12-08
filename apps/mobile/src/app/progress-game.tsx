@@ -51,41 +51,20 @@ import {
   SkeletonText,
   useSafeBack,
 } from '@/components/ui';
-import { DomainColors, Radii, Spacing, type DomainName, type ThemeColor } from '@/constants/theme';
+import { DomainColors, Radii, Spacing, type ThemeColor } from '@/constants/theme';
+import { domainKeyFor } from '@/components/shell/domain';
 import type { AppDatabase, GameSessionRecord } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 import { getGameDefinition, resolveGameMetadata } from '@/registry/registry';
 import { parseCanonicalGameId } from '@/routing/route-params';
-import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural } from '@/analytics/format';
+import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural, sparsePointLabels } from '@/analytics/format';
 
 const EMPTY: GameSessionRecord[] = [];
 
 /** Rolling-average width (sessions) for the per-game smoothing view. */
 const ROLLING_AVERAGE_SESSIONS = 5;
-
-/**
- * Domain identity key for a display domain name (folds display casing and the
- * long logic label — same lookup the Progress overview uses).
- */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith('logic')) return 'logic';
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
-
-/** Sparse date labels (first/middle/last) so trend bars carry axis context without clutter. */
-function sparsePointLabels(points: readonly { t: number }[]): string[] {
-  const count = points.length;
-  if (count === 0) return [];
-  const middle = Math.floor((count - 1) / 2);
-  return points.map((point, index) =>
-    index === 0 || index === count - 1 || (count > 4 && index === middle)
-      ? formatDayLabel(point.t)
-      : '',
-  );
-}
 
 export default function ProgressGameScreen() {
   const theme = useTheme();
@@ -341,7 +320,7 @@ export default function ProgressGameScreen() {
         {normalizedImproved !== null ? (
           <ThemedText
             type="caption"
-            themeColor={normalizedImproved ? 'success' : 'danger'}
+            themeColor={normalizedImproved ? 'successText' : 'dangerText'}
             testID="progress-game-trend-direction">
             {directionArrow(normalizedSummary.direction)}{' '}
             {normalizedSummary.delta === null
@@ -638,9 +617,9 @@ function TrendBlock({
               tone === 'neutral'
                 ? 'textSecondary'
                 : improved
-                  ? 'success'
+                  ? 'successText'
                   : regressed
-                    ? 'danger'
+                    ? 'dangerText'
                     : 'textSecondary'
             }>
             {format(last ?? 0)}

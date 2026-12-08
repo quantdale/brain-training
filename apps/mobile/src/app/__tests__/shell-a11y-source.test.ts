@@ -36,7 +36,7 @@ const OWNED_SURFACES: string[] = [
   'app/game/[id].tsx',
   'app/game-detail/[id].tsx',
   'app/data-management.tsx',
-  'app/storage-unavailable.tsx',
+  'components/recovery/storage-unavailable.tsx',
   'app/results.tsx',
 ];
 

@@ -22,9 +22,10 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { plural } from "@/analytics/format";
-import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { ScreenShell } from "@/components/screen-shell";
+import { DEVICE_BACKUP_NOTE } from "@/components/shell/privacy";
 import { ConfirmButton } from "@/components/settings/confirm-button";
 import { useOptionalSettings } from "@/components/settings/settings-provider";
 import { withAuthoritativePreferences } from "@/components/settings/profile-preferences";
@@ -680,7 +681,7 @@ export default function DataManagementScreen() {
         // Local Data table built from the zeroed fallback. "0 sessions / 0
         // ledger entries" is a claim the user would act on.
         <Card testID="data-counts-error">
-          <ThemedText type="body" themeColor="warning">
+          <ThemedText type="body" themeColor="warningText">
             Could not read your local data.
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
@@ -867,7 +868,7 @@ export default function DataManagementScreen() {
             </View>
           ) : backupsStatus === 'error' ? (
             <View testID="data-saved-backups-error" style={styles.rows}>
-              <ThemedText type="body" themeColor="warning">
+              <ThemedText type="body" themeColor="warningText">
                 Could not read your saved backups.
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
@@ -952,7 +953,7 @@ export default function DataManagementScreen() {
             // must never render identically to "none found", or a user whose
             // only backup copy is stuck sees nothing at all.
             <View testID="data-stranded-error" style={styles.rows}>
-              <ThemedText type="body" themeColor="warning">
+              <ThemedText type="body" themeColor="warningText">
                 Could not check for hidden backup files.
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
@@ -975,7 +976,7 @@ export default function DataManagementScreen() {
               testID="data-stranded-artifacts"
               accessibilityLiveRegion="polite"
             >
-              <ThemedText type="caption" themeColor="warning">
+              <ThemedText type="caption" themeColor="warningText">
                 Hidden backup files may contain earlier history. Preview before deleting the only copy.
               </ThemedText>
               {strandedArtifacts.map((name) => (
@@ -1122,7 +1123,7 @@ export default function DataManagementScreen() {
                   : preview.error?.message}
               </ThemedText>
               {preview.mode === "replace" && (
-                <ThemedText type="caption" themeColor="warning">
+                <ThemedText type="caption" themeColor="warningText">
                   Replace erases everything currently on this phone before
                   restoring the backup.
                 </ThemedText>
@@ -1135,7 +1136,7 @@ export default function DataManagementScreen() {
                 <View style={styles.rows}>
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID="data-preview-lossy-warning"
                     accessibilityLiveRegion="polite"
                   >
@@ -1171,7 +1172,7 @@ export default function DataManagementScreen() {
                 preview.streakInventoryConflicts.length > 0 && (
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID="data-preview-streak-conflict"
                     accessibilityLiveRegion="polite"
                   >
@@ -1213,7 +1214,7 @@ export default function DataManagementScreen() {
             />
           </View>
           {operationMessage('import')}
-          <ThemedText type="caption" themeColor="warning">
+          <ThemedText type="caption" themeColor="warningText">
             Replace cannot be undone except by restoring another backup. Not
             sure which mode you need? Merge keeps your sessions and history,
             reconciling conflicting settings and streak items.
@@ -1310,13 +1311,6 @@ function CardHeader({ title, soft, ink }: { title: string; soft: ThemeColor; ink
     </View>
   );
 }
-
-// iOS includes the Documents directory in device backups; Android excludes the
-// database but may carry exported files (see with-android-backup-rules).
-const DEVICE_BACKUP_NOTE =
-  Platform.OS === "ios"
-    ? "iCloud and computer backups of this iPhone can include this app's data."
-    : "Android's device backup can carry exported files to a new phone.";
 
 const styles = StyleSheet.create({
   operationMessage: {

@@ -4,17 +4,13 @@
  * gate (`scripts/validate-offline.mjs`) bans network APIs in production source.
  */
 import Constants from "expo-constants";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ScreenShell } from "@/components/screen-shell";
+import { DEVICE_BACKUP_NOTE } from "@/components/shell/privacy";
 import { ThemedText } from "@/components/themed-text";
 import { BackLink, Card, useSafeBack } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
-
-const DEVICE_BACKUP_NOTE =
-  Platform.OS === "ios"
-    ? "iCloud and computer backups of this iPhone can include this app's data."
-    : "Android's device backup can carry exported backup files to a new phone.";
 
 const SECTIONS = [
   {

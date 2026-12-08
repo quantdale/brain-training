@@ -482,7 +482,7 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
               <RuleBanner rule={state.round.rule} masked={state.discoveryBlock} />
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
                 {state.roundOutcome === 'correct' ? 'Correct!' : 'Not quite'}
               </ThemedText>

@@ -56,3 +56,15 @@ export function formatDateKeyLabel(dateKey: string): string {
   const [, month, day] = dateKey.split('-').map(Number);
   return `${MONTH_LABELS[month - 1]} ${day}`;
 }
+
+/** Sparse date labels (first/middle/last) so trend bars carry axis context without clutter. */
+export function sparsePointLabels(points: readonly { t: number }[]): string[] {
+  const count = points.length;
+  if (count === 0) return [];
+  const middle = Math.floor((count - 1) / 2);
+  return points.map((point, index) =>
+    index === 0 || index === count - 1 || (count > 4 && index === middle)
+      ? formatDayLabel(point.t)
+      : '',
+  );
+}

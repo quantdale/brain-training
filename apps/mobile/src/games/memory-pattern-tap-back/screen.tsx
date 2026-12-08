@@ -531,7 +531,7 @@ export default function PatternTapBackScreen(props: PatternTapBackScreenProps = 
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'passed' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'passed' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
                 {state.roundOutcome === 'passed' ? 'Round passed!' : 'Round failed'}
               </ThemedText>

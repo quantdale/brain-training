@@ -19,7 +19,7 @@ import { StyleSheet, View } from 'react-native';
 import { GameWorldArt, getGameIdentity, IdentityMark } from '@/components/discovery/game-identity';
 import { useDomainHue } from '@/components/discovery/game-card';
 import { ThemedText } from '@/components/themed-text';
-import { ArcadePanel } from '@/components/ui/arcade-panel';
+import { Card } from '@/components/ui/card';
 import { useTheme } from '@/hooks/use-theme';
 import type { GameDefinition } from '@/registry/registry';
 import { Spacing, type TypographyName } from '@/theme/tokens';
@@ -67,7 +67,7 @@ export function GameStage({
   const kickerText = kicker ?? `${identity.verb} · ${game.primaryCategory}`;
 
   return (
-    <ArcadePanel padding="none" testID={testID} style={style}>
+    <Card variant="outlined" padding="none" testID={testID} style={style}>
       <GameWorldArt game={game} size={size} testID={artTestID} />
       <View style={styles.body}>
         <View style={styles.kickerRow}>
@@ -97,7 +97,7 @@ export function GameStage({
         ) : null}
         {children}
       </View>
-    </ArcadePanel>
+    </Card>
   );
 }
 

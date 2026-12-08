@@ -1,6 +1,7 @@
 /**
  * Recoverable storage-unavailable screen (006R task 8.4, W13 UX wave;
- * polished in campaign 012 W12).
+ * polished in campaign 012 W12; relocated out of `src/app/` in Change 082 so
+ * Expo Router never exposes it as a navigable route).
  *
  * Shown when the canonical local database fails to initialize at startup.
  * Per the Database Integrity spec, a storage-init failure MUST surface a
@@ -30,8 +31,8 @@ const STEPS = [
 ];
 
 export default function StorageUnavailable({ error = null, onRetry }: StorageUnavailableProps = {}) {
-  // The root shell supplies a retry only for a real storage failure. Direct
-  // route entry has no failed initialization to retry, so offer Home instead.
+  // The root shell supplies a retry only for a real storage failure. If
+  // rendered without a retry callback, offer Home instead of a dead button.
   const routeOnly = !onRetry;
   return (
     <RecoveryScreen

@@ -405,7 +405,7 @@ export default function OddOneOutScreen(props: OddOneOutScreenProps = {}) {
                 </ThemedText>
                 <ThemedText
                   type="smallBold"
-                  themeColor={state.remainingMs <= 3000 ? 'danger' : 'textSecondary'}
+                  themeColor={state.remainingMs <= 3000 ? 'dangerText' : 'textSecondary'}
                   testID={testId(GAME_ID, 'time-left')}>
                   {timeLeftText}
                 </ThemedText>
@@ -424,7 +424,7 @@ export default function OddOneOutScreen(props: OddOneOutScreenProps = {}) {
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'passed' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'passed' ? 'successText' : 'dangerText'}
                 testID={testId(
                   GAME_ID,
                   state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed',

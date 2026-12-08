@@ -486,7 +486,7 @@ export default function TaskSwitchScreen(
                 {state.round.isSwitch ? (
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID={testId(GAME_ID, "task-switch")}
                   >
                     Task switched!
@@ -547,7 +547,7 @@ export default function TaskSwitchScreen(
                 {state.round.isSwitch ? (
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID={testId(GAME_ID, "task-switch")}
                   >
                     Task switched!
@@ -567,7 +567,7 @@ export default function TaskSwitchScreen(
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "correct" ? "success" : "danger"
+                  state.roundOutcome === "correct" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,

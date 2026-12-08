@@ -471,7 +471,7 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
             </View>
             <ThemedText
               type="headline"
-              themeColor={state.roundCorrect ? 'success' : 'danger'}
+              themeColor={state.roundCorrect ? 'successText' : 'dangerText'}
               testID={testId(
                 GAME_ID,
                 state.roundCorrect ? 'round-correct' : state.roundOutcome === 'timeout' ? 'round-timeout' : 'round-wrong',

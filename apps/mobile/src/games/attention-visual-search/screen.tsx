@@ -416,7 +416,7 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
                 </ThemedText>
                 <ThemedText
                   type="bodyLarge"
-                  themeColor="warning"
+                  themeColor="warningText"
                   testID={testId(GAME_ID, 'countdown')}>
                   {Math.ceil(remainingMs / 1000)}s left
                 </ThemedText>
@@ -434,7 +434,7 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'passed' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'passed' ? 'successText' : 'dangerText'}
                 testID={testId(
                   GAME_ID,
                   state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed',

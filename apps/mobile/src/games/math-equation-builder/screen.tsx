@@ -484,7 +484,7 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundCorrect ? 'success' : 'danger'}
+                themeColor={state.roundCorrect ? 'successText' : 'dangerText'}
                 testID={testId(
                   GAME_ID,
                   state.roundCorrect ? 'round-passed' : 'round-failed',

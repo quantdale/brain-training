@@ -481,7 +481,7 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "passed" ? "success" : "danger"
+                  state.roundOutcome === "passed" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,

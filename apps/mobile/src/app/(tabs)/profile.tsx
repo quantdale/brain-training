@@ -82,7 +82,7 @@ import {
   type CosmeticProgression,
   type CosmeticSlot,
 } from "@/cosmetics";
-import { RewardCelebrationHost, celebrateReward } from "@/rewards/celebration";
+import { celebrateReward } from "@/rewards/celebration";
 import { collectClaimableRewards } from "@/rewards/inbox";
 import {
   THEME_OPTIONS,
@@ -945,8 +945,6 @@ export default function ProfileScreen() {
           })}
         </ExpandableSection>
       </View>
-
-      <RewardCelebrationHost />
     </ScreenShell>
   );
 }

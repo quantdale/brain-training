@@ -48,7 +48,6 @@ import {
   EmptyState,
   HAIRLINE,
   ProgressRing,
-  Spark,
   Tappable,
   useSafeBackAffordance,
 } from "@/components/ui";
@@ -187,7 +186,7 @@ export default function GameDetailScreen() {
         </ThemedText>
         <Card variant="outlined" testID="game-detail-unknown">
           <EmptyState
-            icon={<Spark size={36} color={theme.textMuted} />}
+            icon={<AppIcon name="sparkles" size={36} color={theme.textMuted} />}
             title="Unknown game"
             message="This game is not in your library. It may have been renamed or removed — browse the library to find something to play."
           />
@@ -328,7 +327,7 @@ export default function GameDetailScreen() {
       {toggleError === routeGameId ? (
         <ThemedText
           type="caption"
-          themeColor="danger"
+          themeColor="dangerText"
           testID="game-detail-fav-error"
           accessibilityLiveRegion="polite"
         >
@@ -640,7 +639,7 @@ const styles = StyleSheet.create({
   },
   factValue: {
     flexShrink: 0,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   masteryRow: {
     flexDirection: "row",

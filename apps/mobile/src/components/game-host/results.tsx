@@ -26,10 +26,10 @@ import { ThemedText } from '@/components/themed-text';
 import { GameWorldArt } from '@/components/discovery/game-identity';
 import { FeedbackCard } from '@/components/shell';
 import { performanceBand } from '@/components/shell/format';
-import { AnimatedNumber, Card, Confetti, Spark } from '@/components/ui';
+import { AnimatedNumber, AppIcon, Card, Confetti } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
 import { GameButton } from '@/components/game-ui';
-import { usePrefersReducedMotion } from '@/components/game-ui/use-reduced-motion';
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { Motion, Radii, Spacing } from '@/constants/theme';
 import { getGameDefinition } from '@/registry/registry';
 import { useTheme } from '@/hooks/use-theme';
@@ -347,14 +347,14 @@ export function GameResults({
         // row can never read as persisted above its own failure message.
         <ThemedText
           type="small"
-          themeColor="danger"
+          themeColor="dangerText"
           testID={testId(gameId, 'persist-error')}
           accessibilityLiveRegion="polite">
           Your session could not be saved. {lastError ?? ''}
         </ThemedText>
       ) : null}
       {forced ? (
-        <ThemedText type="caption" themeColor="warning" testID={testId(gameId, 'forced-badge')}>
+        <ThemedText type="caption" themeColor="warningText" testID={testId(gameId, 'forced-badge')}>
           QA-forced session
         </ThemedText>
       ) : null}
@@ -366,7 +366,7 @@ export function GameResults({
           testID={testId(gameId, 'workout-complete')}
           accessibilityLiveRegion="polite">
           <View style={styles.completionHeader}>
-            <Spark size={20} color={theme.successSoftText} />
+            <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
             <ThemedText type="headline" themeColor="successSoftText">
               Workout complete
             </ThemedText>
@@ -424,7 +424,7 @@ export function GameResults({
       {showAdvanceError ? (
         <ThemedText
           type="small"
-          themeColor="danger"
+          themeColor="dangerText"
           testID={testId(gameId, 'workout-advance-error')}
           accessibilityLiveRegion="polite">
           {advanceError}

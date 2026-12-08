@@ -30,7 +30,7 @@ Children should be able to use the general experience appropriately, but child a
 - Expo
 - TypeScript
 - SQLite as canonical local persistence
-- Motion uses React Native `Animated` through the shared `usePressFeedback` hook. `react-native-reanimated` is not a first-party dependency; it remains installed only as a required `expo-router` peer (ADR 0001, amended 2026-09-30 / Change 071). A later return to Reanimated needs a new ADR.
+- Motion uses already-installed `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-svg` for direct manipulation, vector game canvases, and shared transitions alongside `usePressFeedback`, with mandatory monotonic gameplay-clock decoupling and persisted `reduceAnimations` parity (`docs/adr/0008-first-party-reanimated-gesture-svg.md`).
 - Skia where specific games benefit from richer 2D rendering
 
 Native Swift/Kotlin modules are not the default and require demonstrated need. No planned wholesale native rewrite.

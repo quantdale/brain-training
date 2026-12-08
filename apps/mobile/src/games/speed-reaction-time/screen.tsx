@@ -447,7 +447,7 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
             <View style={styles.section}>
               <ThemedText
                 type="display"
-                themeColor={state.isNoGoRound ? 'danger' : 'text'}
+                themeColor={state.isNoGoRound ? 'dangerText' : 'text'}
                 testID={testId(GAME_ID, state.isNoGoRound ? 'hold-status' : 'go-status')}>
                 {state.isNoGoRound ? 'HOLD!' : 'GO!'}
               </ThemedText>
@@ -469,10 +469,10 @@ export default function SpeedScreen(props: SpeedScreenProps = {}) {
                 type="headline"
                 themeColor={
                   state.roundOutcome === 'passed' || state.roundOutcome === 'withheld'
-                    ? 'success'
+                    ? 'successText'
                     : state.roundOutcome === 'failed' || state.roundOutcome === 'no-go-false-start'
-                      ? 'danger'
-                      : 'warning'
+                      ? 'dangerText'
+                      : 'warningText'
                 }
                 testID={testId(GAME_ID, `round-${state.roundOutcome ?? 'failed'}`)}>
                 {state.roundOutcome === 'passed'

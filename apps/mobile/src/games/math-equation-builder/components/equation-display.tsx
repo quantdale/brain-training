@@ -67,7 +67,7 @@ export function EquationDisplay({ target, tokens, result, isCorrect }: EquationD
         </ThemedText>
         <ThemedText
           type="headline"
-          themeColor="accent"
+          themeColor="accentText"
           testID={testId(GAME_ID, 'target')}>
           {target}
         </ThemedText>
@@ -105,7 +105,7 @@ export function EquationDisplay({ target, tokens, result, isCorrect }: EquationD
           </View>
           <ThemedText
             type="small"
-            themeColor={verdict === 'correct' ? 'success' : 'danger'}
+            themeColor={verdict === 'correct' ? 'successText' : 'dangerText'}
             testID={testId(GAME_ID, 'result')}>
             {verdict === 'correct' ? 'Correct!' : `Your answer: ${result}`}
           </ThemedText>

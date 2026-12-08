@@ -160,7 +160,7 @@ export default function GameScreen() {
             {game.name}
           </ThemedText>
           <ThemedView type="accentSoft" style={styles.categoryPill} testID="game-category">
-            <ThemedText type="caption" themeColor="accent">
+            <ThemedText type="caption" themeColor="accentText">
               {game.primaryCategory}
             </ThemedText>
           </ThemedView>

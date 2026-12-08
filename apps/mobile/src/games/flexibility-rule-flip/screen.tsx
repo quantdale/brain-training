@@ -506,7 +506,7 @@ export default function RuleFlipScreen(props: RuleFlipScreenProps = {}) {
                   )}
                   {/* The flip cue only exists in cued windows by design. */}
                   {state.round.isSwitch && !uncuedHidden ? (
-                    <ThemedText type="caption" themeColor="warning" testID={testId(GAME_ID, 'rule-switch')}>
+                    <ThemedText type="caption" themeColor="warningText" testID={testId(GAME_ID, 'rule-switch')}>
                       {inputReady ? 'Rule flipped!' : 'Rule flipped! Get ready…'}
                     </ThemedText>
                   ) : null}
@@ -557,14 +557,14 @@ export default function RuleFlipScreen(props: RuleFlipScreenProps = {}) {
                   {RULE_LABELS[state.round.rule]}
                 </ThemedText>
                 {state.round.isSwitch && !state.round.uncued ? (
-                  <ThemedText type="caption" themeColor="warning" testID={testId(GAME_ID, 'rule-switch')}>
+                  <ThemedText type="caption" themeColor="warningText" testID={testId(GAME_ID, 'rule-switch')}>
                     Rule flipped!
                   </ThemedText>
                 ) : null}
               </View>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
                 {state.roundOutcome === 'correct' ? 'Correct!' : 'Not quite'}
               </ThemedText>
@@ -579,7 +579,7 @@ export default function RuleFlipScreen(props: RuleFlipScreenProps = {}) {
                   inference has a teaching signal (correct picks confirm via
                   the standard explainer above — silent confirmation). */}
               {state.round.uncued && state.roundOutcome === 'wrong' ? (
-                <ThemedText type="small" themeColor="warning" testID={testId(GAME_ID, 'rule-reveal')}>
+                <ThemedText type="small" themeColor="warningText" testID={testId(GAME_ID, 'rule-reveal')}>
                   The active rule was: {RULE_LABELS[state.round.rule]}
                 </ThemedText>
               ) : null}

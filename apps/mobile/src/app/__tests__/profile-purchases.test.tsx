@@ -31,6 +31,7 @@ import {
 import ProfileScreen from '@/app/(tabs)/profile';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import { ToastHost, resetToastQueueForTests } from '@/components/ui';
+import { RewardCelebrationHost } from '@/rewards/celebration';
 import {
   AppDatabase,
   InsufficientFundsError,
@@ -164,6 +165,7 @@ async function renderProfile() {
       profile: () => (
         <SettingsProvider>
           <ToastHost />
+          <RewardCelebrationHost />
           <ProfileScreen />
         </SettingsProvider>
       ),

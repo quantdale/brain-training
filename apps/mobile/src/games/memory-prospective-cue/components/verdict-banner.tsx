@@ -88,7 +88,7 @@ function OptionChip({ choice, role }: { choice: ResponseChoice; role: OptionRole
       <ThemedText
         type="label"
         themeColor={
-          role === "correct" ? "success" : role === "wrong" ? "danger" : "textSecondary"
+          role === "correct" ? "successText" : role === "wrong" ? "dangerText" : "textSecondary"
         }>
         {label}
       </ThemedText>

@@ -73,6 +73,7 @@ export interface BootstrapPreferences {
   readonly themeId?: string;
   readonly sfx?: boolean;
   readonly haptics?: boolean;
+  readonly reduceAnimations?: boolean;
 }
 
 /** One classified stage failure, safe to log or surface as diagnostics. */

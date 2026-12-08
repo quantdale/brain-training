@@ -141,7 +141,7 @@ function DemoRound({ onDone, onSkip }: DemoRoundProps) {
     <View style={styles.body}>
       <ThemedText type="headline">Demo</ThemedText>
       <View style={styles.banner}>
-        <ThemedText type="headline" themeColor="accent">
+        <ThemedText type="headline" themeColor="accentText">
           {RULE_LABELS[DEMO_RULE]}
         </ThemedText>
       </View>

@@ -33,4 +33,4 @@ export type { DifficultySelectorProps } from './difficulty-selector';
 export { Countdown } from './countdown';
 export type { CountdownProps } from './countdown';
 
-export { usePrefersReducedMotion } from './use-reduced-motion';
+export { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';

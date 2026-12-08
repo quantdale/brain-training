@@ -42,7 +42,7 @@ export function EquationDisplay({
         style={[styles.slot, { borderColor: reveal !== null ? theme.math : theme.border }]}>
         <ThemedText
           type="headline"
-          themeColor={reveal !== null ? 'accent' : 'textSecondary'}
+          themeColor={reveal !== null ? 'accentText' : 'textSecondary'}
           testID={testId(GAME_ID, 'operator-slot')}>
           {glyph}
         </ThemedText>

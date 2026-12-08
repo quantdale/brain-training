@@ -48,13 +48,14 @@ import {
   SkeletonText,
   useSafeBack,
 } from '@/components/ui';
-import { DomainColors, Radii, Spacing, type DomainName } from '@/constants/theme';
+import { DomainColors, Radii, Spacing } from '@/constants/theme';
+import { domainKeyFor, domainSlug } from '@/components/shell/domain';
 import type { AppDatabase, GameAggregate, GameSessionRecord, RatingHistoryEntry } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 import { resolveGameMetadata } from '@/registry/registry';
-import { formatDayLabel, formatMs, formatPercent, plural } from '@/analytics/format';
+import { formatDayLabel, formatMs, formatPercent, plural, sparsePointLabels } from '@/analytics/format';
 
 /** How many rating-history entries (newest first) feed the per-domain trends.
  *  Bounded well above the old value of 20 so 8-domain histories stay visible
@@ -380,30 +381,6 @@ export default function ProgressDetailScreen() {
         </>
       )}
     </ScreenShell>
-  );
-}
-
-/** Domain identity key for a display domain name (folds display casing and the long logic label). */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith('logic')) return 'logic';
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
-
-/** testID slug for a domain (`Logic & Problem Solving` → `logicproblemsolving`). */
-function domainSlug(domain: string): string {
-  return domain.replace(/[^a-z]/gi, '').toLowerCase();
-}
-
-/** Sparse date labels (first/middle/last) so trend bars carry axis context without clutter. */
-function sparsePointLabels(points: readonly { t: number }[]): string[] {
-  const count = points.length;
-  if (count === 0) return [];
-  const middle = Math.floor((count - 1) / 2);
-  return points.map((point, index) =>
-    index === 0 || index === count - 1 || (count > 4 && index === middle)
-      ? formatDayLabel(point.t)
-      : '',
   );
 }
 

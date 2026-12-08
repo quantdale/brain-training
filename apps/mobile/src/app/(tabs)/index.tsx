@@ -105,7 +105,6 @@ import { MilestoneStrip } from "@/components/mastery/mastery-card";
 import { useMasterySummaries } from "@/mastery/use-mastery";
 import { registry } from "@/registry/registry.generated";
 import { SpotlightCard } from "@/components/spotlight/spotlight-card";
-import { RewardCelebrationHost } from "@/rewards/celebration";
 
 // Certification-only source binding. The marker is injected by Metro through
 // Expo's EXPO_PUBLIC_* environment handling and is rendered only in dev
@@ -1234,8 +1233,6 @@ export default function HomeScreen() {
           </View>
         </Card>
       ) : null}
-
-      <RewardCelebrationHost />
     </ScreenShell>
   );
 }

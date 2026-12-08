@@ -32,6 +32,7 @@ import { GameWorldArt } from "@/components/discovery/game-identity";
 import {
   AnimatedNumber,
   BackLink,
+  AppIcon,
   Badge,
   Button,
   Card,
@@ -39,7 +40,6 @@ import {
   Entrance,
   Report,
   ReportRow,
-  Spark,
   showToast,
   useSafeBack,
 } from '@/components/ui';
@@ -320,7 +320,7 @@ export default function ResultsScreen() {
                   </View>
                 </View>
               </View>
-              {showPersonalBest ? <Badge label="New personal best" tone="streak" icon={<Spark size={14} color={theme.streakSoftText} />} testID="results-personal-best" /> : null}
+              {showPersonalBest ? <Badge label="New personal best" tone="streak" icon={<AppIcon name="sparkles" size={14} color={theme.streakSoftText} />} testID="results-personal-best" /> : null}
               {gameMeta?.retired ? (
                 <Badge
                   label={successorGame ? `Retired · succeeded by ${successorGame.name}` : "Retired"}
@@ -344,12 +344,12 @@ export default function ResultsScreen() {
                 REWARD
               </ThemedText>
               <View style={styles.rewardRow}>
-                <Spark size={16} color={theme.xp} />
+                <AppIcon name="sparkles" size={16} color={theme.xp} />
                 <AnimatedNumber
                   value={session.xp}
                   format={(n) => `+${Math.round(n)} XP`}
                   type="numeral"
-                  themeColor="xp"
+                  themeColor="xpText"
                   testID="results-xp"
                 />
                 <ThemedText type="caption" themeColor="textMuted">
@@ -368,7 +368,7 @@ export default function ResultsScreen() {
               testID="results-workout-complete"
               accessibilityLiveRegion="polite">
               <View style={styles.completeRow}>
-                <Spark size={20} color={theme.successSoftText} />
+                <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
                 <View style={styles.completeText}>
                   <ThemedText type="label" themeColor="successSoftText">
                     Workout complete

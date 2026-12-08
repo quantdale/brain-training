@@ -493,10 +493,10 @@ export default function OrderPathScreen(props: OrderPathScreenProps = {}) {
                   type="headline"
                   themeColor={
                     state.roundOutcome === "correct"
-                      ? "success"
+                      ? "successText"
                       : state.roundOutcome === "timeout"
-                        ? "warning"
-                        : "danger"
+                        ? "warningText"
+                        : "dangerText"
                   }
                   testID={testId(
                     GAME_ID,
@@ -519,7 +519,7 @@ export default function OrderPathScreen(props: OrderPathScreenProps = {}) {
                 {state.roundOutcome === "wrong" && state.selectedItem !== null ? (
                   <ThemedText
                     type="small"
-                    themeColor="danger"
+                    themeColor="dangerText"
                     testID={testId(GAME_ID, "wrong-pick")}
                     accessibilityLabel={`Wrong pick: ${state.selectedItem}`}
                   >

@@ -17,7 +17,14 @@
  *   navigator — see docs/RECOVERY_DRILL.md wave-2 convergence note).
  */
 
-import { DarkTheme, DefaultTheme, ThemeProvider , Stack } from "expo-router";
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+  Stack,
+  type ErrorBoundaryProps,
+} from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBar, useColorScheme } from "react-native";
 
@@ -42,11 +49,48 @@ import {
   type BootstrapDiagnostic,
   type FoundationalBootstrapStage,
 } from "@/bootstrap/run-bootstrap";
-import StorageUnavailable from "@/app/storage-unavailable";
-import BootstrapRecovery from "@/app/bootstrap-recovery";
+import StorageUnavailable from "@/components/recovery/storage-unavailable";
+import BootstrapRecovery from "@/components/recovery/bootstrap-recovery";
+import { RecoveryScreen } from "@/components/recovery-screen";
+import { RewardCelebrationHost } from "@/rewards/celebration";
 import { THEME_SETTINGS_KEY, resolveThemeMode } from "@/theme/registry";
 import { Colors } from "@/theme/tokens";
 import { ToastHost, showToast } from "@/components/ui/toast";
+
+// Hold the native splash screen until bootstrap settles (ready or recovery) so
+// no blank frame flashes during SQLite / registry / progression startup.
+try {
+  void SplashScreen.preventAutoHideAsync?.()?.catch(() => {});
+} catch {
+  // No-op on platforms or test runtimes without a native splash controller.
+}
+
+/**
+ * Root Expo Router ErrorBoundary (Change 082, AT-12).
+ *
+ * Uses the dependency-free `RecoveryScreen` (OS scheme + static tokens) so
+ * even a provider-level crash renders an honest, accessible recovery surface.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <RecoveryScreen
+      testIDPrefix="root-error-boundary"
+      title="Something went wrong"
+      message="An unexpected error interrupted this screen. Try again to reload — your saved progress is safe on this device."
+      steps={[
+        "Tap Try Again below to reload this screen.",
+        "If the issue persists, close and reopen the app.",
+      ]}
+      detail={error?.message ?? null}
+      retryLabel="Try Again"
+      retryAccessibilityLabel="Try Again"
+      retryHint="Reloads the screen"
+      onRetry={() => {
+        void retry();
+      }}
+    />
+  );
+}
 
 /** Shell state driven by the classified bootstrap outcome. */
 type ShellState =
@@ -82,6 +126,9 @@ export default function RootLayout() {
   const [initialAudioSettings, setInitialAudioSettings] = useState<
     Partial<Settings> | undefined
   >(undefined);
+  const [initialReduceAnimations, setInitialReduceAnimations] = useState<
+    boolean | undefined
+  >(undefined);
   const cancelledRef = useRef(false);
 
   /**
@@ -104,6 +151,21 @@ export default function RootLayout() {
         settings: { sfx: settings.sfx, haptics: settings.haptics },
       }),
     ).catch(onPersistFailure);
+  }, []);
+
+  const persistReduceAnimations = useCallback((value: boolean) => {
+    void enqueuePreferenceWrite(() =>
+      getDb().profile.update({
+        settings: { reduceAnimations: value },
+      }),
+    ).catch((error: unknown) => {
+      console.error("[startup] failed to persist reduceAnimations", error);
+      showToast({
+        title: "Couldn't save your settings",
+        detail: "The toggle may reset when you restart — try again.",
+        tone: "danger",
+      });
+    });
   }, []);
 
   /**
@@ -173,10 +235,14 @@ export default function RootLayout() {
         const theme = profile?.settings?.[THEME_SETTINGS_KEY];
         const sfx = profile?.settings?.sfx;
         const haptics = profile?.settings?.haptics;
+        const reduceAnimations = profile?.settings?.reduceAnimations;
         return {
           ...(typeof theme === "string" ? { themeId: theme } : {}),
           ...(typeof sfx === "boolean" ? { sfx } : {}),
           ...(typeof haptics === "boolean" ? { haptics } : {}),
+          ...(typeof reduceAnimations === "boolean"
+            ? { reduceAnimations }
+            : {}),
         };
       },
     });
@@ -198,7 +264,7 @@ export default function RootLayout() {
       return;
     }
 
-    const { themeId, sfx, haptics } = outcome.preferences;
+    const { themeId, sfx, haptics, reduceAnimations } = outcome.preferences;
     if (typeof themeId === "string") {
       setInitialThemeId(themeId);
     }
@@ -207,6 +273,9 @@ export default function RootLayout() {
         ...(typeof sfx === "boolean" ? { sfx } : {}),
         ...(typeof haptics === "boolean" ? { haptics } : {}),
       });
+    }
+    if (typeof reduceAnimations === "boolean") {
+      setInitialReduceAnimations(reduceAnimations);
     }
 
     setShellState({ kind: "ready" });
@@ -221,6 +290,19 @@ export default function RootLayout() {
       cancelledRef.current = true;
     };
   }, [bootstrap]);
+
+  // Dismiss the held native splash screen as soon as bootstrap settles into
+  // either the normal ready shell or a recovery-safe screen.
+  useEffect(() => {
+    if (shellState.kind === "loading") {
+      return;
+    }
+    try {
+      void SplashScreen.hideAsync?.()?.catch(() => {});
+    } catch {
+      // No-op on platforms or test runtimes without a native splash controller.
+    }
+  }, [shellState.kind]);
 
   if (shellState.kind === "recovery") {
     // The storage stage keeps its dedicated copy/testIDs; every other
@@ -245,7 +327,9 @@ export default function RootLayout() {
     <SettingsProvider
       initialThemeId={initialThemeId}
       initialSettings={initialAudioSettings}
+      initialReduceAnimations={initialReduceAnimations}
       onSettingsChange={persistSettings}
+      onReduceAnimationsChange={persistReduceAnimations}
     >
       <AudioHapticsProvider>
         <RootNavigator />
@@ -290,9 +374,11 @@ function RootNavigator() {
         <Stack.Screen name="rewards" />
         <Stack.Screen name="data-management" />
       </Stack>
-      {/* Non-blocking confirmations (claim, equip, export) render above every
-          route; the host is pointer-transparent so it never traps input. */}
+      {/* Non-blocking confirmations (claim, equip, export) and reward
+          celebrations render once above every route; both hosts are
+          pointer-transparent so they never trap input. */}
       <ToastHost testID="app-toast-host" />
+      <RewardCelebrationHost />
     </ThemeProvider>
   );
 }

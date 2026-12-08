@@ -25,7 +25,7 @@ import { resolveCelebrationCosmeticStyle, useActiveCosmetics } from "@/cosmetics
 import { ThemedText } from "@/components/themed-text";
 import { launchAnimation } from "@/components/ui/motion";
 import { useTheme } from "@/hooks/use-theme";
-import { usePrefersReducedMotion } from "@/components/game-ui/use-reduced-motion";
+import { usePrefersReducedMotion } from "@/components/a11y/reduced-motion";
 export interface RewardCelebrationPayload {
   /** Stable-ish unique id (auto-assigned if omitted). */
   id?: string;
