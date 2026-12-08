@@ -172,8 +172,8 @@ export function pickWorkoutGames(
  }
 
  const size = WORKOUT_SIZE;
- const previousSet = new Set(previousGames);
- const fresh = eligible.filter((game) => !previousSet.has(game));
+ const previousIdSet = new Set(previousGames.map((game) => game.id));
+ const fresh = eligible.filter((game) => !previousIdSet.has(game.id));
  const rng = createRng(`workout::${date}::${attempt}`);
  const categoryWeights = options?.categoryWeights;
 

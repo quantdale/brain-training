@@ -39,7 +39,7 @@ import {
   skipsRemaining as countSkipsRemaining,
   skipUnavailableReason,
 } from "@/workout/skip";
-import { localDateString } from "@/workout/today";
+import { localDateString, previousDate } from "@/workout/today";
 import {
   canAffordReroll,
   MAX_REROLLS_PER_DAY,
@@ -225,9 +225,10 @@ export function useWorkout(args: {
       // Workout V4 evidence (ADR-0009): lifetime per-game aggregates plus a
       // bounded page of recent normalized sessions feed weighted domain
       // membership selection and signal-ranked ordering.
-      const [aggregates, recentSessions] = await Promise.all([
+      const [aggregates, recentSessions, yesterdayWorkout] = await Promise.all([
         db.sessions.getAggregates(nowMs),
         db.sessions.listSummaries({ limit: 20, toMs: nowMs }),
+        db.workouts.getByDate(previousDate(date)).catch(() => null),
       ]);
       const v3Context = buildWorkoutV3Context({
         ratings: domainRatings,
@@ -236,11 +237,18 @@ export function useWorkout(args: {
         nowMs,
       });
       // Workout Engine v4 (PR-08 / ADR-0009): select weighted daily members
-      // reflecting weak/undertrained/stale domains and rank by signals.
+      // reflecting weak/undertrained/stale domains and avoid yesterday's
+      // actual persisted workout rather than an unweighted fallback.
+      const pool = eligibleGames();
+      const poolById = new Map(pool.map((g) => [g.id, g]));
+      const previousGames = yesterdayWorkout?.gameIds
+        .map((id) => poolById.get(id))
+        .filter((g): g is NonNullable<typeof g> => g !== undefined);
       const weighted = selectWeightedDailyWorkout({
-        games: eligibleGames(),
+        games: pool,
         date,
         context: v3Context,
+        ...(previousGames && previousGames.length > 0 ? { previousGames } : {}),
       });
       const seed = weighted.games;
       const reasons = weighted.reasons;
