@@ -225,10 +225,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
       if (cancelled || readStatus() !== 'active' || windowRef.current !== observed || !ownsContinuation(current, renderedCue)) return;
       const elapsed = readWindowElapsed(observed, clock.now());
       if (renderedCue.phase === 'observe') {
-        setObserveProgressState({
-          key: observeKey,
-          value: durationMs > 0 ? Math.min(1, elapsed / durationMs) : 1,
-        });
+        const nextValue = durationMs > 0 ? Math.min(1, elapsed / durationMs) : 1;
+        setObserveProgressState((prev) =>
+          prev.key === observeKey && Math.abs(prev.value - nextValue) < 0.005
+            ? prev
+            : { key: observeKey, value: nextValue },
+        );
       }
       if (elapsed >= durationMs) {
         dispatch({ type: renderedCue.phase === 'observe' ? 'observe-tick' : 'respond-deadline', stamp: renderedCue });
@@ -247,10 +249,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     const step = () => {
       if (cancelled || windowRef.current !== observed) return;
       const elapsed = readWindowElapsed(observed, clock.now());
-      setObserveProgressState({
-        key: observeKey,
-        value: observeMs > 0 ? Math.min(1, elapsed / observeMs) : 1,
-      });
+      const nextValue = observeMs > 0 ? Math.min(1, elapsed / observeMs) : 1;
+      setObserveProgressState((prev) =>
+        prev.key === observeKey && Math.abs(prev.value - nextValue) < 0.005
+          ? prev
+          : { key: observeKey, value: nextValue },
+      );
       if (elapsed < observeMs && typeof requestAnimationFrame === 'function') {
         rafId = requestAnimationFrame(step);
       }

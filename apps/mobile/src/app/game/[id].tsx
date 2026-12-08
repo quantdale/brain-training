@@ -23,16 +23,19 @@
 
 import { useLocalSearchParams } from "expo-router";
 import {
-  createContext,
   lazy,
   Suspense,
-  useContext,
   useMemo,
   useState,
   type ComponentType,
 } from "react";
 import { StyleSheet } from "react-native";
 
+import {
+  GameLaunchParamsProvider,
+  useGameLaunchParams,
+  type GameLaunchParams,
+} from "@/components/game-host/launch-params";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GameNotReady } from "@/components/game-not-ready";
 import { ScreenShell } from "@/components/screen-shell";
@@ -47,23 +50,7 @@ import { isDifficultyLevel, type DifficultyLevel, type GameScreenProps } from "@
 import { WorkoutSessionLaunchProvider } from "@/workout/session-launch-context";
 import { parseWorkoutLaunchProvenance } from "@/workout/session-provenance";
 
-/** Route-level launch preferences forwarded from `/game-detail/[id]`. */
-export interface GameLaunchParams {
-  readonly initialDifficulty?: DifficultyLevel;
-  readonly skipIntro: boolean;
-}
-
-const DEFAULT_LAUNCH_PARAMS: GameLaunchParams = {
-  initialDifficulty: undefined,
-  skipIntro: false,
-};
-
-const GameLaunchParamsContext = createContext<GameLaunchParams>(DEFAULT_LAUNCH_PARAMS);
-
-/** Read validated `?difficulty=` and `?skipIntro=1` launch params for the current game route. */
-export function useGameLaunchParams(): GameLaunchParams {
-  return useContext(GameLaunchParamsContext);
-}
+export { useGameLaunchParams, type GameLaunchParams };
 
 type RoutedGameScreenProps = GameScreenProps & {
   initialDifficulty?: DifficultyLevel;
@@ -238,7 +225,7 @@ export default function GameScreen() {
             }}
           >
             <Suspense fallback={<GameNotReady variant="loading" />}>
-              <GameLaunchParamsContext.Provider value={launchParams}>
+              <GameLaunchParamsProvider value={launchParams}>
                 <WorkoutSessionLaunchProvider provenance={workoutProvenance}>
                   {/* eslint-disable-next-line react-hooks/static-components --
                       Identity is stable: `lazyComponentCache` is module-level and
@@ -252,7 +239,7 @@ export default function GameScreen() {
                     {...(launchParams.skipIntro ? { skipIntro: true } : {})}
                   />
                 </WorkoutSessionLaunchProvider>
-              </GameLaunchParamsContext.Provider>
+              </GameLaunchParamsProvider>
             </Suspense>
           </ErrorBoundary>
         )

@@ -43,6 +43,7 @@ import {
   SessionHeader,
 } from '@/components/game-ui';
 import { Badge, Button, Card } from '@/components/ui';
+import { useGameLaunchParams } from './launch-params';
 import { getGameDefinition } from '@/registry/registry';
 import { Radii, Spacing, type DomainName } from '@/constants/theme';
 import type { ThemeColor } from '@/theme/tokens';
@@ -80,6 +81,8 @@ export interface WorkoutRunnerHostConfig {
   readonly workoutLegInfo?: WorkoutLegInfo;
   readonly onWorkoutLegComplete?: (outcome: WorkoutLegOutcome) => void;
   readonly onWorkoutExit?: () => void;
+  /** When true, the surrounding workout runner is holding an overlay (e.g. exit confirm) and the active leg should stay paused. */
+  readonly externalPaused?: boolean;
 }
 
 const WorkoutRunnerHostContext = createContext<WorkoutRunnerHostConfig | null>(null);
@@ -290,12 +293,88 @@ export function GameHost({
 }: GameHostProps) {
   const theme = useTheme();
   const runnerContext = useWorkoutRunnerHost();
+  const launchParams = useGameLaunchParams();
   const effectiveMode: GameHostMode = mode ?? runnerContext?.mode ?? 'standalone';
   const isWorkoutMode = effectiveMode === 'workout';
   const effectiveLegInfo = workoutLegInfo ?? runnerContext?.workoutLegInfo;
   const effectiveOnWorkoutLegComplete =
     onWorkoutLegComplete ?? runnerContext?.onWorkoutLegComplete;
   const effectiveOnWorkoutExit = onWorkoutExit ?? runnerContext?.onWorkoutExit;
+  const externalPaused = runnerContext?.externalPaused ?? false;
+
+  // Apply validated route launch preferences (?difficulty=...&skipIntro=1)
+  // once per mount while preserving first-play tutorials. Defer `onStart()`
+  // to a cancellable microtask so parent game screens' own mount `useEffect`
+  // (which opens first-play tutorials) commits and cancels auto-start first.
+  const appliedLaunchDifficultyRef = useRef(false);
+  const appliedSkipIntroRef = useRef(false);
+  useEffect(() => {
+    appliedLaunchDifficultyRef.current = false;
+    appliedSkipIntroRef.current = false;
+  }, [gameId]);
+
+  useEffect(() => {
+    if (view !== 'intro') return;
+    if (
+      !appliedLaunchDifficultyRef.current &&
+      launchParams.initialDifficulty !== undefined
+    ) {
+      appliedLaunchDifficultyRef.current = true;
+      if (difficulty !== launchParams.initialDifficulty) {
+        onSelectDifficulty(launchParams.initialDifficulty);
+        return;
+      }
+    }
+    if (
+      !appliedSkipIntroRef.current &&
+      launchParams.skipIntro &&
+      !tutorialOpen &&
+      (launchParams.initialDifficulty === undefined ||
+        difficulty === launchParams.initialDifficulty)
+    ) {
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled || appliedSkipIntroRef.current) return;
+        appliedSkipIntroRef.current = true;
+        onStart();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [
+    view,
+    difficulty,
+    tutorialOpen,
+    launchParams.initialDifficulty,
+    launchParams.skipIntro,
+    onSelectDifficulty,
+    onStart,
+  ]);
+
+  // Pause/resume active leg when workout runner holds an exit confirmation
+  // overlay so the mounted game preserves its reducer/session state without
+  // overriding a pre-existing manual pause.
+  const prevExternalPausedRef = useRef(externalPaused);
+  const pausedByExternalRef = useRef(false);
+  useEffect(() => {
+    const prev = prevExternalPausedRef.current;
+    prevExternalPausedRef.current = externalPaused;
+    if (view !== 'session') {
+      pausedByExternalRef.current = false;
+      return;
+    }
+    if (!prev && externalPaused && !paused) {
+      pausedByExternalRef.current = true;
+      onPause();
+    } else if (prev && !externalPaused) {
+      const shouldResume = pausedByExternalRef.current;
+      pausedByExternalRef.current = false;
+      if (shouldResume && paused) {
+        onResume();
+      }
+    }
+  }, [externalPaused, view, paused, onPause, onResume]);
 
   // Latest paused/onPause via refs so each focused Back subscription stays stable.
   const backStateRef = useRef({ paused, onPause });

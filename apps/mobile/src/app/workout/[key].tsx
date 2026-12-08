@@ -309,9 +309,6 @@ export default function ContinuousWorkoutScreen() {
             workoutProvenance: provenance,
           });
           updatedInstance = advanceResult.instance;
-          if (advanceResult.advanced) {
-            emitWorkoutChanged();
-          }
         } catch {
           // If atomic commit already advanced or DB is mocked, re-read or derive next position.
           try {
@@ -320,6 +317,11 @@ export default function ContinuousWorkoutScreen() {
             updatedInstance = null;
           }
         }
+        // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
+        // SessionRepository.completeSession advances the workout atomically in-tx,
+        // so the follow-up advanceWorkoutForSession call idempotently returns
+        // advanced: false and would otherwise leave Home stale.
+        emitWorkoutChanged();
 
         const nextIndex = Math.min(finishedLegIndex + 1, instance.gameIds.length);
         const resolvedInstance: WorkoutInstance =
@@ -401,6 +403,7 @@ export default function ContinuousWorkoutScreen() {
       },
       onWorkoutLegComplete: handleLegComplete,
       onWorkoutExit: handleDirectExit,
+      externalPaused: exitConfirmOpen,
     };
   }, [
     instance,
@@ -410,6 +413,7 @@ export default function ContinuousWorkoutScreen() {
     handleSkipLeg,
     handleLegComplete,
     handleDirectExit,
+    exitConfirmOpen,
   ]);
 
   const stepperSegments = useMemo<WorkoutStepperSegment[]>(() => {
@@ -545,29 +549,7 @@ export default function ContinuousWorkoutScreen() {
         onExit={() => setExitConfirmOpen(true)}
       />
 
-      {exitConfirmOpen ? (
-        <View style={styles.recoveryWrap} testID="workout-exit-confirm">
-          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
-            <ThemedText type="headline">Leave workout?</ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              Completed legs are saved. You can resume right where you left off.
-            </ThemedText>
-            <Button
-              testID="workout-exit-cancel"
-              label="Keep playing"
-              size="lg"
-              onPress={() => setExitConfirmOpen(false)}
-            />
-            <Button
-              testID="workout-exit-confirm-button"
-              label="Exit to Today"
-              variant="secondary"
-              size="md"
-              onPress={handleDirectExit}
-            />
-          </Card>
-        </View>
-      ) : phase === 'leg-beat' && pendingBeat ? (
+      {phase === 'leg-beat' && pendingBeat ? (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
@@ -650,6 +632,32 @@ export default function ContinuousWorkoutScreen() {
           )}
         </ScrollView>
       )}
+
+      {exitConfirmOpen ? (
+        <View
+          style={[styles.exitOverlay, { backgroundColor: theme.scrim }]}
+          testID="workout-exit-confirm">
+          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+            <ThemedText type="headline">Leave workout?</ThemedText>
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              Completed legs are saved. You can resume right where you left off.
+            </ThemedText>
+            <Button
+              testID="workout-exit-cancel"
+              label="Keep playing"
+              size="lg"
+              onPress={() => setExitConfirmOpen(false)}
+            />
+            <Button
+              testID="workout-exit-confirm-button"
+              label="Exit to Today"
+              variant="secondary"
+              size="md"
+              onPress={handleDirectExit}
+            />
+          </Card>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -672,6 +680,16 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: Spacing.four,
+  },
+  exitOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'center',
+    padding: Spacing.four,
+    zIndex: 20,
   },
   recoveryCard: {
     gap: Spacing.three,

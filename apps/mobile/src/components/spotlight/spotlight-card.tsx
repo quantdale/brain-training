@@ -7,7 +7,7 @@
  * identity (the "daily featured" beat) with a code-native spark mark, so it
  * reads as a distinct moment rather than another library row.
  */
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -95,7 +95,7 @@ export function SpotlightCard() {
               accessibilityLabel={`Play today's spotlight: ${game?.name ?? spotlight.gameId} (${difficultyLabel})`}
               onPress={() => {
                 setReloadToken((t) => t + 1);
-                router.push(spotlightLaunchHref(spotlight));
+                router.push(spotlightLaunchHref(spotlight) as Href);
               }}
             />
           )}
