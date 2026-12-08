@@ -401,19 +401,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
       }>
       {inSession && round !== null ? (
         <>
-          {/* Live score: counts up as rounds score so the gain reads as motion. */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
-
           {state.phase === "study" ? (
             <>
               <ThemedText
@@ -591,11 +578,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-  },
-  scoreStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
   },
   finalScore: {
     alignItems: "center",

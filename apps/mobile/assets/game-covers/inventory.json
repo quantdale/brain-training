@@ -936,15 +936,6 @@
       "sha256": "ae2c44913c4f31fb8e816bae519ca3f72d60947b8d38af71eae1d75440ef122a"
     },
     {
-      "id": "memory-pattern-tap-back",
-      "name": "Pattern Tap Back",
-      "domain": "memory",
-      "concept": "A connected trail of neighboring tactile tiles ends at a tap ripple.",
-      "labels": [],
-      "bytes": 13990,
-      "sha256": "c57dd1c2501cc6ff94ef7864aee673115dd372a0c1158ed31109b8c3ccb66eab"
-    },
-    {
       "id": "memory-prospective-cue",
       "name": "Cue Keeper",
       "domain": "memory",
@@ -976,15 +967,6 @@
       "labels": [],
       "bytes": 17757,
       "sha256": "9b826f1bdab3b15df32c49686a653f033fdf85d53d6db62465264aaba069b0b4"
-    },
-    {
-      "id": "memory-sequence-memory",
-      "name": "Sequence Memory",
-      "domain": "memory",
-      "concept": "Four colored tactile Simon pads form one console, with one pad actively pulsing.",
-      "labels": [],
-      "bytes": 12380,
-      "sha256": "bda7f5417250cd8c5fe35922d0fe045adff6be0adbb0a284e9af7b279fff77da"
     },
     {
       "id": "spatial-coordinate-turn",

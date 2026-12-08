@@ -308,17 +308,6 @@
     "source": "apps/mobile/src/games/memory-pair-recall/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "memory-pattern-tap-back",
-    "name": "Pattern Tap Back",
-    "category": "Memory",
-    "mechanic": "Watch a nonrepeating path of cells flash, with each step next to the previous cell, then repeat it.",
-    "interaction": "Tap the adjacent route in the original order.",
-    "object": "A continuous stepping-stone path.",
-    "distinction": "Neighbor-to-neighbor path recall, unlike the arbitrary jumps of Memory.",
-    "concept": "A connected trail of neighboring tactile tiles ends at a tap ripple.",
-    "source": "apps/mobile/src/games/memory-pattern-tap-back/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "memory-prospective-cue",
     "name": "Cue Keeper",
     "category": "Memory",
@@ -339,17 +328,6 @@
     "distinction": "Only the temporal tail matters; these are symbols, not numbers to sort.",
     "concept": "Faded earlier symbols leave a crisp last-three window, then a recall arrow returns to three empty slots.",
     "source": "apps/mobile/src/games/memory-running-order/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "memory-sequence-memory",
-    "name": "Sequence Memory",
-    "category": "Memory",
-    "mechanic": "Repeat an increasingly long Simon-style sequence, including legal nonadjacent repeated pads, in a score attack.",
-    "interaction": "Tap the colored pads in the observed sequence.",
-    "object": "A single four-color tactile pad console.",
-    "distinction": "Repeat-capable colored-pad sequences; unlike Memory, a pad can recur in one sequence.",
-    "concept": "Four colored tactile Simon pads form one console, with one pad actively pulsing.",
-    "source": "apps/mobile/src/games/memory-sequence-memory/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "spatial-coordinate-turn",

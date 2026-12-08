@@ -11,16 +11,20 @@
 import { resolveDifficulty } from '@/sdk';
 import type { DifficultyLevel, DifficultyProfile } from '@/sdk';
 
-import type { MemoryDifficultyParams } from './types';
+import type { MemoryDifficultyParams, MemoryRoundMode, MemorySessionMode } from './types';
 
-/** Fixed-level tuning: grid size, round-1 sequence length, reveal timing, rounds. */
+/** Default timed-recall budget when reading a legacy profile without explicit recall params. */
+export const DEFAULT_RECALL_BASE_MS = 3000;
+export const DEFAULT_RECALL_PER_TILE_MS = 1000;
+
+/** Fixed-level tuning: grid size, round-1 sequence length, reveal timing, rounds, timed recall budget. */
 export const MEMORY_DIFFICULTY_PARAMS: Readonly<
   Record<Exclude<DifficultyLevel, 'adaptive'>, MemoryDifficultyParams>
 > = {
-  easy: { gridSize: 9, initialSequenceLength: 3, revealMs: 1100, rounds: 4 },
-  normal: { gridSize: 9, initialSequenceLength: 4, revealMs: 900, rounds: 5 },
-  hard: { gridSize: 16, initialSequenceLength: 5, revealMs: 750, rounds: 6 },
-  expert: { gridSize: 16, initialSequenceLength: 6, revealMs: 600, rounds: 7 },
+  easy: { gridSize: 9, initialSequenceLength: 3, revealMs: 1100, rounds: 4, recallBaseMs: 4000, recallPerTileMs: 1200 },
+  normal: { gridSize: 9, initialSequenceLength: 4, revealMs: 900, rounds: 5, recallBaseMs: 3000, recallPerTileMs: 1000 },
+  hard: { gridSize: 16, initialSequenceLength: 5, revealMs: 750, rounds: 6, recallBaseMs: 2500, recallPerTileMs: 850 },
+  expert: { gridSize: 16, initialSequenceLength: 6, revealMs: 600, rounds: 7, recallBaseMs: 2000, recallPerTileMs: 750 },
 };
 
 /** Adaptive tuning: neutral 3×3 board; length moves within [3, 8] per round. */
@@ -29,9 +33,49 @@ export const ADAPTIVE_PARAMS: Readonly<MemoryDifficultyParams> = Object.freeze({
   initialSequenceLength: 4,
   revealMs: 900,
   rounds: 6,
+  recallBaseMs: 3000,
+  recallPerTileMs: 1000,
   minSequenceLength: 3,
   maxSequenceLength: 8,
 });
+
+/**
+ * Deterministic round-mode progression in `'mixed'` sessions.
+ * Round 0 always opens with `'path'` (connected constellation forward recall)
+ * before introducing Timed, Reverse Tap-Back, and Blind Recall variety.
+ */
+const MIXED_MODE_SCHEDULE: Readonly<Record<DifficultyLevel, readonly MemoryRoundMode[]>> = {
+  easy: ['path', 'path', 'reverse', 'timed'],
+  normal: ['path', 'timed', 'reverse', 'blind', 'timed'],
+  hard: ['path', 'reverse', 'blind', 'timed', 'reverse', 'blind'],
+  expert: ['path', 'reverse', 'blind', 'timed', 'reverse', 'blind', 'timed'],
+  adaptive: ['path', 'timed', 'reverse', 'blind', 'timed', 'reverse'],
+};
+
+/** Resolve the active mechanic for a given round index, difficulty, and session mode. */
+export function resolveRoundMode(
+  roundIndex: number,
+  level: DifficultyLevel,
+  sessionMode: MemorySessionMode = 'mixed',
+): MemoryRoundMode {
+  if (sessionMode !== 'mixed') {
+    return sessionMode;
+  }
+  const schedule = MIXED_MODE_SCHEDULE[level];
+  return schedule[Math.max(0, roundIndex) % schedule.length];
+}
+
+/** Whether each correct tap stays confirmed on the board during recall (`false` in `blind` mode). */
+export function confirmsEachTapForMode(mode: MemoryRoundMode): boolean {
+  return mode !== 'blind';
+}
+
+/** Recall time budget (ms) for a `timed` round of the given sequence length. */
+export function recallBudgetMs(length: number, params: MemoryDifficultyParams): number {
+  const base = params.recallBaseMs ?? DEFAULT_RECALL_BASE_MS;
+  const perTile = params.recallPerTileMs ?? DEFAULT_RECALL_PER_TILE_MS;
+  return Math.max(1000, base + Math.max(1, length) * perTile);
+}
 
 /** Canonical parameters for a level (fresh object; never the frozen defaults). */
 export function memoryParamsForLevel(level: DifficultyLevel): MemoryDifficultyParams {
@@ -62,6 +106,10 @@ export function memoryParamsFromProfile(profile: DifficultyProfile): MemoryDiffi
     }
     return value;
   };
+  const recallBaseMs =
+    p.recallBaseMs === undefined ? undefined : requireNumber('recallBaseMs');
+  const recallPerTileMs =
+    p.recallPerTileMs === undefined ? undefined : requireNumber('recallPerTileMs');
   const minSequenceLength =
     p.minSequenceLength === undefined ? undefined : requireNumber('minSequenceLength');
   const maxSequenceLength =
@@ -71,6 +119,8 @@ export function memoryParamsFromProfile(profile: DifficultyProfile): MemoryDiffi
     initialSequenceLength: requireNumber('initialSequenceLength'),
     revealMs: requireNumber('revealMs'),
     rounds: requireNumber('rounds'),
+    ...(recallBaseMs !== undefined ? { recallBaseMs } : {}),
+    ...(recallPerTileMs !== undefined ? { recallPerTileMs } : {}),
     ...(minSequenceLength !== undefined ? { minSequenceLength } : {}),
     ...(maxSequenceLength !== undefined ? { maxSequenceLength } : {}),
   };

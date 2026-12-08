@@ -5,10 +5,10 @@
   "secondaryDomains": [
     "Speed"
   ],
-  "description": "Find the odd tile and tap it — fast, before the clock runs out.",
+  "description": "Match the target cue card's shape and pattern in the grid — fast, before the clock runs out.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.2.0",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true
 }

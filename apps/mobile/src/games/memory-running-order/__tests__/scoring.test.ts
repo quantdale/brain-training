@@ -33,7 +33,7 @@ function raw(
     bestRecall: 4,
     bestStreak: 5,
     initialRecallLength: 3,
-    streamLen: 4,
+    streamLen: 6,
     flashMs: 800,
     challengeRating: 0.5,
     difficulty: "normal",
@@ -72,13 +72,13 @@ describe("perfectSessionScore", () => {
 });
 
 describe("referenceMaxTargets", () => {
-  it("caps escalation at the stream length", () => {
+  it("caps escalation below streamLen to preserve guaranteed dropped items", () => {
     expect(referenceMaxTargets(RUNNING_ORDER_DIFFICULTY_PARAMS.normal)).toBe(
       4,
-    ); // min(streamLen 4, 3 + 4)
+    ); // min(streamLen 6 - 2, 3 + 4)
     expect(referenceMaxTargets(RUNNING_ORDER_DIFFICULTY_PARAMS.expert)).toBe(
-      8,
-    ); // min(streamLen 8, 4 + 6)
+      6,
+    ); // min(streamLen 10 - 4, 4 + 6)
   });
 });
 

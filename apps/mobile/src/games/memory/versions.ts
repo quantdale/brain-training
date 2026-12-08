@@ -9,10 +9,10 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-// 1.2: the scored sequence is the sequence shown to the player, and only
-// current-slot, distinct input advances it. Historical raw records keep
-// their original versions and generated sequences.
-export const SCORING_VERSION = '1.2.0';
+// 2.0: folded Path (king-graph connected walk), Reverse Tap-Back, Blind
+// Recall (no per-tap hints), and Timed Recall (committed-onset countdown)
+// modes into the flagship Memory session.
+export const SCORING_VERSION = '2.0.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

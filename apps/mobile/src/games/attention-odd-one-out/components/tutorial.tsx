@@ -53,8 +53,8 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Every board has exactly one item that differs from the others — a different
-            shape, color, or angle. Find it and tap it before the timer runs out. Wrong
-            taps cost points, so look carefully.
+            shape, pattern, detail, or angle. Find it and tap it before the timer runs
+            out. Wrong taps cost points, so look carefully.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}

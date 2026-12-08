@@ -45,7 +45,7 @@ const GAMES_ROOT = join(__dirname, '..', '..', '..', 'games');
  * catalog growth updates this constant as part of the change; accidental
  * directory loss or a broken scan fails loudly here.
  */
-const EXPECTED_GAME_COUNT = 42;
+const EXPECTED_GAME_COUNT = 40;
 
 /** Files every self-contained game module must ship (constitution §11 layout). */
 const REQUIRED_FILES = [

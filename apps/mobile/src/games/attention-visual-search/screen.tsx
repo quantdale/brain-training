@@ -35,7 +35,8 @@ import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { GameButton, StatRow } from '@/components/game-ui';
-import { Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import {
   GameHost,
   GameResults,
@@ -45,6 +46,7 @@ import {
 import type { GameHostView } from '@/components/game-host';
 import { useSafeBack } from '@/components/ui';
 
+import { ConjunctionGlyph, describeConjunctionItem } from './components/conjunction-glyph';
 import { TileGrid } from './components/grid';
 import type { TileVisualState } from './components/tile';
 import { QaPanel } from './components/qa-panel';
@@ -85,6 +87,9 @@ export interface VisualSearchScreenProps {
 /** Countdown refresh cadence (ms). Drives the per-round timeout checks too. */
 const TICK_MS = 100;
 
+/** Crisp feedback beat (ms) before a cleared round auto-advances (AT-05). */
+export const AUTO_ADVANCE_MS = 350;
+
 export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) {
   const {
     clock = systemClock,
@@ -94,6 +99,7 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     xpHook = pipelineXpRatingHook,
   } = props;
   const goBack = useSafeBack('/games');
+  const theme = useTheme();
   const [state, reactDispatch] = useReducer(
     visualSearchGameReducer,
     undefined,
@@ -161,16 +167,40 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     dispatch({ type: 'round-presented', nowMs: clock.now(), stamp: renderedCue });
   }, [state.phase, state.paused, state.tutorialOpen, state.roundPresentedAtMs, renderedCue, readStatus, clock, dispatch]);
 
-  // Capture this exact board/result and pause epoch. Queued cancelled work
-  // cannot be redirected to whichever board happens to be current later.
+  // Capture this exact board and pause epoch. Tick only while `playing` so
+  // the session clock never drains during post-round feedback (AT-05).
   useEffect(() => {
-    if (!inSession || state.paused || state.tutorialOpen || (state.phase === 'playing' && state.roundPresentedAtMs === null)) return;
+    if (state.phase !== 'playing' || state.paused || state.tutorialOpen || state.roundPresentedAtMs === null) return;
     let cancelled = false;
     const timer = setInterval(() => {
       if (!cancelled && readStatus() === 'active') dispatch({ type: 'tick', nowMs: clock.now(), stamp: renderedCue });
     }, TICK_MS);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [inSession, state.phase, state.paused, state.tutorialOpen, state.roundPresentedAtMs, renderedCue, clock, readStatus, dispatch]);
+  }, [state.phase, state.paused, state.tutorialOpen, state.roundPresentedAtMs, renderedCue, clock, readStatus, dispatch]);
+
+  // Auto-advance after a crisp 350ms feedback beat on a cleared round (AT-05).
+  useEffect(() => {
+    if (
+      state.phase !== 'roundResult' ||
+      state.roundOutcome !== 'passed' ||
+      state.paused ||
+      state.tutorialOpen
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled || readStatus() !== 'active') return;
+      const current = stateRef.current;
+      if (!ownsContinuation(current, renderedCue) || current.phase !== 'roundResult') return;
+      dispatch({ type: 'tick', nowMs: clock.now(), stamp: renderedCue });
+      dispatch({ type: 'next-round', stamp: renderedCue });
+    }, AUTO_ADVANCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.roundOutcome, state.paused, state.tutorialOpen, renderedCue, readStatus, clock, dispatch]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -352,15 +382,17 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
   const visualFor = useCallback(
     (index: number): TileVisualState => {
       if (state.phase === 'playing') {
-        return index === state.targetIndex ? 'target' : 'idle';
+        // Every tile sits on the same neutral surface; only its conjunction
+        // glyph (shape + tone/pattern) distinguishes the target (AT-05).
+        return 'idle';
       }
       if (state.phase === 'roundResult') {
         if (state.roundOutcome === 'passed') {
           return index === state.targetIndex ? 'selected' : 'idle';
         }
-        // Failed rounds reveal the odd tile; the wrongly tapped tile is marked.
+        // Failed rounds reveal the missed match; the wrongly tapped tile is marked.
         return index === state.targetIndex
-          ? 'target'
+          ? 'reveal'
           : index === state.lastTapIndex
             ? 'error'
             : 'idle';
@@ -408,12 +440,30 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
           {state.phase === 'playing' ? (
             <>
               <View style={styles.statusRow}>
-                <ThemedText
-                  type="bodyLarge"
-                  themeColor="text"
-                  testID={testId(GAME_ID, 'play-status')}>
-                  Find the odd tile
-                </ThemedText>
+                {state.targetItem !== null ? (
+                  <View
+                    style={[
+                      styles.cueCard,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                    testID={testId(GAME_ID, 'target-cue')}
+                    accessibilityLabel={`Target: ${describeConjunctionItem(state.targetItem)}`}>
+                    <ConjunctionGlyph item={state.targetItem} size={26} />
+                    <ThemedText
+                      type="bodyLarge"
+                      themeColor="text"
+                      testID={testId(GAME_ID, 'play-status')}>
+                      {describeConjunctionItem(state.targetItem)}
+                    </ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText
+                    type="bodyLarge"
+                    themeColor="text"
+                    testID={testId(GAME_ID, 'play-status')}>
+                    Find the match
+                  </ThemedText>
+                )}
                 <ThemedText
                   type="bodyLarge"
                   themeColor="warningText"
@@ -423,6 +473,7 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
               </View>
               <TileGrid
                 gridSize={gridSize}
+                items={state.items}
                 testID={testId(GAME_ID, 'grid')}
                 visualFor={visualFor}
                 onPressTile={handleTapTile}
@@ -448,21 +499,24 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
                 {state.roundOutcome === 'passed'
                   ? `Found it in ${Math.round(state.lastResponseMs)}ms — +${state.lastRoundPoints} pts`
                   : state.failReason === 'timeout'
-                    ? `Time's up — the odd tile was tile ${state.targetIndex + 1}`
+                    ? `Time's up — the match was tile ${state.targetIndex + 1}`
                     : `Wrong tile — ${DISTRACTOR_PENALTY_MS / 1000}s time penalty`}
               </ThemedText>
               <TileGrid
                 gridSize={gridSize}
+                items={state.items}
                 testID={testId(GAME_ID, 'round-result-grid')}
                 visualFor={visualFor}
                 disabled
                 onPressTile={handleTapTile}
               />
-              <GameButton
-                testID={testId(GAME_ID, 'next-round')}
-                label={isLastRound ? 'See results' : 'Next round'}
-                onPress={handleContinue}
-              />
+              {state.roundOutcome !== 'passed' ? (
+                <GameButton
+                  testID={testId(GAME_ID, 'next-round')}
+                  label={isLastRound ? 'See results' : 'Next round'}
+                  onPress={handleContinue}
+                />
+              ) : null}
             </View>
           ) : null}
         </>
@@ -541,5 +595,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
+  },
+  cueCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.oneHalf,
+    borderRadius: Radii.medium,
+    borderWidth: 1.5,
   },
 });

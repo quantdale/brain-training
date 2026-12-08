@@ -127,7 +127,7 @@ export function StimulusStage({
 
       <ThemedText
         type="bodyLarge"
-        themeColor={verdict?.kind ?? 'textSecondary'}
+        themeColor={verdict !== null ? `${verdict.kind}Text` : 'textSecondary'}
         testID={testId(GAME_ID, 'verdict')}>
         {verdict !== null ? verdict.label : responded ? '' : `Tap GO — hold on ${stopDigit}`}
       </ThemedText>

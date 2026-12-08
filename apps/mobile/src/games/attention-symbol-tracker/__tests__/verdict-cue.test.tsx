@@ -99,49 +99,68 @@ describe('SymbolTrackerScreen verdict cue', () => {
       prevTracked: null,
     });
     const trackedIds = round.trackedSymbolIds;
+    expect(trackedIds.length).toBeGreaterThanOrEqual(2);
     const wrongCell = round.respondBoard.findIndex((id) => id !== EMPTY && !trackedIds.includes(id));
     expect(wrongCell).toBeGreaterThanOrEqual(0);
-    const correctCell = round.respondBoard.findIndex((id) => trackedIds.includes(id));
-    expect(correctCell).toBeGreaterThanOrEqual(0);
-    expect(correctCell).not.toBe(wrongCell);
+    const foundCell = round.respondBoard.findIndex((id) => id === trackedIds[0]);
+    const missedCell = round.respondBoard.findIndex((id) => id === trackedIds[1]);
+    expect(foundCell).toBeGreaterThanOrEqual(0);
+    expect(missedCell).toBeGreaterThanOrEqual(0);
+    expect(foundCell).not.toBe(missedCell);
+    expect(foundCell).not.toBe(wrongCell);
 
+    // Select one tracked target (found) and one wrong distractor (extra),
+    // leaving the other tracked target unselected (missed).
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'cell', String(foundCell))));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'cell', String(wrongCell))));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
 
     expect(screen.getByTestId(testId(GAME_ID, 'round-failed'))).toBeOnTheScreen();
-    // Feedback must not cover the prompt: the round summary stays visible
-    // alongside the marked board.
     expect(screen.getByTestId(testId(GAME_ID, 'round-result'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'round-result-board'))).toBeOnTheScreen();
 
     const wrongBadge = screen.getByTestId(testId(GAME_ID, 'cell-verdict', String(wrongCell)), {
       includeHiddenElements: true,
     });
-    const correctBadge = screen.getByTestId(
-      testId(GAME_ID, 'cell-verdict', String(correctCell)),
-      { includeHiddenElements: true },
-    );
+    const foundBadge = screen.getByTestId(testId(GAME_ID, 'cell-verdict', String(foundCell)), {
+      includeHiddenElements: true,
+    });
+    const missedBadge = screen.getByTestId(testId(GAME_ID, 'cell-verdict', String(missedCell)), {
+      includeHiddenElements: true,
+    });
+    // Extra pick: crimson ✕ (never ✓).
     expect(statusIcon(wrongBadge, 'close')).not.toBeNull();
     expect(statusIcon(wrongBadge, 'check')).toBeNull();
-    expect(statusIcon(correctBadge, 'check')).not.toBeNull();
-    expect(statusIcon(correctBadge, 'close')).toBeNull();
+    // Found target: emerald ✓ (never ✕).
+    expect(statusIcon(foundBadge, 'check')).not.toBeNull();
+    expect(statusIcon(foundBadge, 'close')).toBeNull();
+    // Missed target (AT-07): amber dashed ring ○ — NEVER green ✓ or ✕!
+    expect(statusIcon(missedBadge, 'check')).toBeNull();
+    expect(statusIcon(missedBadge, 'close')).toBeNull();
+    expect(
+      missedBadge.queryAll((node) => node.type === 'RNSVGCircle').length,
+    ).toBeGreaterThan(0);
 
-    // Distinct fills back the glyphs (never colour-alone, never identical).
+    // Distinct fills & dashed border for missed target.
     const wrongCellEl = screen.getByTestId(testId(GAME_ID, 'cell', String(wrongCell)));
-    const correctCellEl = screen.getByTestId(testId(GAME_ID, 'cell', String(correctCell)));
-    expect(flatStyle(wrongCellEl).backgroundColor).not.toBe(
-      flatStyle(correctCellEl).backgroundColor,
-    );
+    const foundCellEl = screen.getByTestId(testId(GAME_ID, 'cell', String(foundCell)));
+    const missedCellEl = screen.getByTestId(testId(GAME_ID, 'cell', String(missedCell)));
+    expect(flatStyle(wrongCellEl).backgroundColor).not.toBe(flatStyle(foundCellEl).backgroundColor);
+    expect(flatStyle(missedCellEl).backgroundColor).not.toBe(flatStyle(foundCellEl).backgroundColor);
+    expect(flatStyle(missedCellEl).backgroundColor).not.toBe(flatStyle(wrongCellEl).backgroundColor);
+    expect(flatStyle(missedCellEl).borderStyle).toBe('dashed');
 
-    // Distinct accessibility labels: the wrong pick never reads as correct.
+    // Distinct accessibility labels for all three verdict states.
     const wrongLabel = String(wrongCellEl.props.accessibilityLabel);
-    const correctLabel = String(correctCellEl.props.accessibilityLabel);
+    const foundLabel = String(foundCellEl.props.accessibilityLabel);
+    const missedLabel = String(missedCellEl.props.accessibilityLabel);
     expect(wrongLabel).toMatch(/^Wrong pick:/);
-    expect(wrongLabel).not.toMatch(/^Correct/);
-    expect(correctLabel).toMatch(/^Correct:/);
+    expect(foundLabel).toMatch(/^Correct:/);
+    expect(missedLabel).toMatch(/^Missed target:/);
+    expect(missedLabel).not.toMatch(/^Correct/);
 
-    // The live score readout is visible during the session.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Duplicate in-stage score-live strip is removed (SessionHeader owns Score).
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     // Board cells meet the touch-target floor.
     expect(flatStyle(wrongCellEl)).toMatchObject({ minHeight: MIN_TOUCH_TARGET });

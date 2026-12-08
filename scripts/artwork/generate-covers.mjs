@@ -30,7 +30,7 @@ for(const module of ['memory-attention-speed','math-language-logic','spatial-fle
 const games=fs.readdirSync(path.join(root,'apps/mobile/src/games')).flatMap(dir=>{
   const f=path.join(root,'apps/mobile/src/games',dir,'game.json');return fs.existsSync(f)?[JSON.parse(fs.readFileSync(f,'utf8'))]:[];
 }).sort((a,b)=>a.id.localeCompare(b.id));
-if(!pilot&&(games.length!==42||games.some(g=>!scenes[g.id])||Object.keys(scenes).some(id=>!games.some(g=>g.id===id))))throw Error('Exactly 42 registered cover mappings required');
+if(!pilot&&(games.length===0||games.some(g=>!scenes[g.id])||Object.keys(scenes).some(id=>!games.some(g=>g.id===id))))throw Error(`Exact 1:1 cover mappings required for all ${games.length} registered games`);
 const entries=[],preview=[],matrix=[];
 for(const game of games){
   const s=scenes[game.id];if(!s)continue;

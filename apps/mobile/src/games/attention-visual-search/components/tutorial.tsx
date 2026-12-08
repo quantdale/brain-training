@@ -1,17 +1,9 @@
 /**
  * Tutorial — first-play interactive tutorial for the Visual Search game.
  *
- * Three steps: a short explanation, a live demo on a small 4-tile grid (one
- * odd tile the player must tap; a wrong tap replays the demo), and a
- * completion screen. Completion marks the tutorial done via the tutorial
- * lifecycle; a dev-only skip button (rendered by the parent only in dev
- * builds) uses the QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal state without any setState-in-effect cascades.
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R);
- * mechanics stay local.
+ * Teaches Treisman conjunction search: a Target Cue Card displays the exact
+ * (shape + pattern/color) pair to match, and the 2×2 demo board contains
+ * conjunction distractors (some sharing shape, some sharing tone).
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
@@ -19,10 +11,12 @@ import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { createRng, testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { GameButton, TutorialFrame } from '@/components/game-ui';
-import { Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
-import { generateRoundTarget } from '../generator';
+import { generateConjunctionRound, type ConjunctionRound } from '../generator';
 import { GAME_ID } from '../types';
+import { ConjunctionGlyph, describeConjunctionItem } from './conjunction-glyph';
 import { TileGrid } from './grid';
 import type { TileVisualState } from './tile';
 
@@ -49,8 +43,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            One tile on the board looks different from the rest. Find it and tap it — fast,
-            before the timer runs out. Each round gets shorter and the board gets bigger.
+            Check the target cue card at the top, then tap the one tile that matches BOTH its shape and color pattern. Distractors share one feature but never both.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
@@ -83,7 +76,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">You’ve got it</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Ready to play for real — the board hides during pauses, so keep your phone close.
+            Clears advance automatically so you stay in rhythm. Ready to play!
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-done')}
@@ -104,10 +97,11 @@ interface DemoGridProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows the odd tile; the player must tap it. */
+/** One demo run: shows the conjunction target cue card and 4-tile grid. */
 function DemoGrid({ attempt, onWrong, onDone, onSkip, deliveredPresses }: DemoGridProps) {
-  const [targetIndex] = useState<number>(() =>
-    generateRoundTarget({
+  const theme = useTheme();
+  const [round] = useState<ConjunctionRound>(() =>
+    generateConjunctionRound({
       rng: createRng(TUTORIAL_DEMO_SEED),
       roundIndex: attempt,
       gridSize: DEMO_GRID_SIZE,
@@ -130,7 +124,7 @@ function DemoGrid({ attempt, onWrong, onDone, onSkip, deliveredPresses }: DemoGr
       deliveredPresses.current.add(nativePress);
     }
     claimed.current = true;
-    if (index === targetIndex) {
+    if (index === round.targetIndex) {
       setFound(true);
       onDone();
     } else {
@@ -141,19 +135,25 @@ function DemoGrid({ attempt, onWrong, onDone, onSkip, deliveredPresses }: DemoGr
 
   const visualFor = (index: number): TileVisualState => {
     if (found) {
-      return index === targetIndex ? 'selected' : 'idle';
+      return index === round.targetIndex ? 'selected' : 'idle';
     }
-    return index === wrongTile ? 'error' : index === targetIndex ? 'target' : 'idle';
+    return index === wrongTile ? 'error' : 'idle';
   };
 
   return (
     <View style={styles.body}>
       <ThemedText type="headline">Demo</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-demo-status')}>
-        {found ? 'Perfect!' : 'Tap the tile that looks different'}
-      </ThemedText>
+      <View
+        style={[styles.cueCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        testID={testId(GAME_ID, 'tutorial-cue')}>
+        <ConjunctionGlyph item={round.target} size={28} />
+        <ThemedText type="small" themeColor="text" testID={testId(GAME_ID, 'tutorial-demo-status')}>
+          {found ? 'Perfect!' : `Find: ${describeConjunctionItem(round.target)}`}
+        </ThemedText>
+      </View>
       <TileGrid
         gridSize={DEMO_GRID_SIZE}
+        items={round.items}
         testID={testId(GAME_ID, 'tutorial-grid')}
         visualFor={visualFor}
         onPressTile={handleTap}
@@ -173,5 +173,14 @@ function DemoGrid({ attempt, onWrong, onDone, onSkip, deliveredPresses }: DemoGr
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.three,
+  },
+  cueCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Radii.medium,
+    borderWidth: 1.5,
   },
 });

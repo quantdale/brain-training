@@ -224,16 +224,16 @@ describe("PairRecallScreen verdict cues", () => {
     expect(screen.getByTestId(testId(GAME_ID, "recall-status"))).toBeOnTheScreen();
     // … and the replayed cue keeps the prompt the verdict belongs to.
     const feedback = screen.getByTestId(testId(GAME_ID, "cue-feedback"));
-    expect(within(feedback).getByText(stimulus.glyph)).toBeOnTheScreen();
+    expect(within(feedback).getByText(stimulus.shortName)).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, "feedback-cue"))).toBeOnTheScreen();
   });
 
-  it("animates the score live in session and in results", async () => {
+  it("shows live score in SessionHeader without duplicate stage strip and final score in results", async () => {
     const seed = "verdict-score";
     const { clock } = await renderScreen({ seed });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
-    // Live count-up readout beside the HUD score, visible from the first phase.
-    expect(screen.getByTestId(testId(GAME_ID, "score-live"))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, "score"))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, "score-live"))).toBeNull();
 
     await advanceTime(clock, STUDY_MS);
     const round = firstRound(seed);
@@ -245,8 +245,7 @@ describe("PairRecallScreen verdict cues", () => {
       );
     }
     expect(screen.getByTestId(testId(GAME_ID, "round-passed"))).toBeOnTheScreen();
-    // Still mounted behind the round verdict so the gain reads as movement.
-    expect(screen.getByTestId(testId(GAME_ID, "score-live"))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, "score"))).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "qa-toggle")));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "force-win")));

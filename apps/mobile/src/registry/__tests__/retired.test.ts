@@ -103,12 +103,18 @@ describe('retired game tombstone registry (AT-14)', () => {
   });
 
   it('supports explicit override map without mutating global test state', () => {
-    const resolved = resolveGameMetadata(RETIRED_MERGED.id, {
-      [RETIRED_MERGED.id]: RETIRED_MERGED,
+    const synthetic = {
+      id: 'retired-synthetic-game',
+      name: 'Synthetic Retired',
+      primaryCategory: 'Memory' as const,
+      retiredAtVersion: '2.0.0',
+    };
+    const resolved = resolveGameMetadata(synthetic.id, {
+      [synthetic.id]: synthetic,
     });
-    expect(resolved?.name).toBe('Sequence Memory');
+    expect(resolved?.name).toBe('Synthetic Retired');
     expect(resolved?.retired).toBe(true);
-    expect(resolveGameMetadata(RETIRED_MERGED.id)).toBeUndefined();
+    expect(resolveGameMetadata(synthetic.id)).toBeUndefined();
   });
 
   it('prefers active game metadata if an id exists in both active and retired maps', () => {

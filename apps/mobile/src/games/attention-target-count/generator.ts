@@ -40,31 +40,24 @@ export interface GenerateRoundInput {
 }
 
 /**
- * Build the answer options: the correct count plus neighboring decoys, all
- * clamped to [0, gridSize]. The correct count is always included; the result
- * is shuffled so spatial position carries no information.
+ * Build the answer options: a deterministic seeded asymmetric shifted window of
+ * up to 5 contiguous integers in [0, gridSize] that always contains
+ * `targetCount` (PR-15).
+ *
+ * Previously this always centered `[targetCount-2 .. targetCount+2]`, which
+ * locked the correct answer to the median value whenever
+ * `2 <= targetCount <= gridSize - 2`. Shifting the window start uniformly over
+ * all valid offsets distributes `targetCount` across all 5 option positions,
+ * while keeping the options in ascending numeric order for fast scanning.
  */
 export function buildCountOptions(fork: Rng, targetCount: number, gridSize: number): number[] {
-  const set = new Set<number>([targetCount]);
-  let delta = 1;
-  while (
-    set.size < 5 &&
-    (targetCount - delta >= 0 || targetCount + delta <= gridSize)
-  ) {
-    if (targetCount - delta >= 0) {
-      set.add(targetCount - delta);
-    }
-    if (set.size >= 5) {
-      break;
-    }
-    if (targetCount + delta <= gridSize) {
-      set.add(targetCount + delta);
-    }
-    delta += 1;
-  }
-  // Clamp defensively and shuffle for presentation.
-  const inRange = [...set].filter((n) => n >= 0 && n <= gridSize);
-  return fork.shuffle(inRange);
+  const optionCount = Math.min(5, gridSize + 1);
+  const clampedTarget = Math.min(gridSize, Math.max(0, targetCount));
+  const minStart = Math.max(0, clampedTarget - (optionCount - 1));
+  const maxStart = Math.min(clampedTarget, gridSize - (optionCount - 1));
+  const start =
+    maxStart > minStart ? fork.nextIntRange(minStart, maxStart + 1) : minStart;
+  return Array.from({ length: optionCount }, (_, i) => start + i);
 }
 
 /**

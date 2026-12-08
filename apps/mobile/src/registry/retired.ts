@@ -30,7 +30,24 @@ export interface RetiredGameMetadata {
  * games are consolidated from 42 → 35.
  */
 export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>> =
-  Object.freeze({});
+  Object.freeze({
+    'memory-pattern-tap-back': {
+      id: 'memory-pattern-tap-back',
+      name: 'Pattern Tap Back',
+      primaryCategory: 'Memory',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'memory',
+    },
+    'memory-sequence-memory': {
+      id: 'memory-sequence-memory',
+      name: 'Sequence Memory',
+      primaryCategory: 'Memory',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'memory',
+    },
+  });
 
 /** Test-only override installed by unit tests to simulate retired games. */
 let testRetiredMetadataOverride: Readonly<Record<string, RetiredGameMetadata>> | null = null;

@@ -1,7 +1,13 @@
 // Jest globals imported explicitly (repo has no @types/jest).
 import { describe, expect, it } from "@jest/globals";
-import { createRng } from "@/sdk";
+import { createRng, type DifficultyLevel } from "@/sdk";
 
+import {
+  MIN_DROPPED_ITEMS,
+  minDropsForLevel,
+  nextRecallLength,
+  runningOrderParamsForLevel,
+} from "../difficulty";
 import {
   MAX_STREAM_ATTEMPTS,
   MIN_TARGET_HAMMING_DISTANCE,
@@ -22,6 +28,7 @@ function fullSession(
   const rng = createRng(seed);
   const targets: number[][] = [];
   let recall = startRecall;
+  const cap = streamLen - MIN_DROPPED_ITEMS;
   for (let round = 0; round < rounds; round += 1) {
     const stream = generateStream({
       rng,
@@ -31,7 +38,7 @@ function fullSession(
       prevTarget: targets.length > 0 ? targets[targets.length - 1] : null,
     });
     targets.push(streamTarget(stream, recall));
-    recall = Math.min(streamLen, recall + 1);
+    recall = Math.min(cap, recall + 1);
   }
   return targets;
 }
@@ -41,11 +48,11 @@ describe("generateStream", () => {
     const stream = generateStream({
       rng: createRng("gen-1"),
       roundIndex: 0,
-      streamLen: 4,
+      streamLen: 5,
       recallLength: 3,
       prevTarget: null,
     });
-    expect(stream).toHaveLength(4);
+    expect(stream).toHaveLength(5);
     for (const id of stream) {
       expect(id).toBeGreaterThanOrEqual(0);
       expect(id).toBeLessThan(SYMBOL_COUNT);
@@ -113,9 +120,9 @@ describe("generateStream", () => {
   it("keeps consecutive targets at Hamming distance >= 2 across seeds and shapes", () => {
     // (streamLen, startRecall, rounds) spans the easy/normal/expert escalations.
     const shapes: [number, number, number][] = [
-      [4, 2, 5],
+      [5, 2, 5],
       [6, 3, 6],
-      [8, 4, 7],
+      [10, 4, 7],
     ];
     for (let seed = 1; seed <= 40; seed += 1) {
       for (const [streamLen, startRecall, rounds] of shapes) {
@@ -129,7 +136,7 @@ describe("generateStream", () => {
     }
   });
 
-  it("throws on invalid streamLen / recallLength", () => {
+  it("throws on invalid streamLen / recallLength including zero-drop or 1-drop collapse", () => {
     const make =
       (streamLen: number, recallLength: number) =>
       (): number[] =>
@@ -143,6 +150,45 @@ describe("generateStream", () => {
     expect(make(0, 1)).toThrow();
     expect(make(4, 0)).toThrow();
     expect(make(4, 5)).toThrow();
+    expect(make(4, 4)).toThrow(); // zero-drop collapse forbidden
+    expect(make(4, 3)).toThrow(); // 1-drop collapse forbidden
+  });
+
+  it("guarantees streamLen >= recallLength + 2 (up to +4 on higher difficulties) across 120 seeds & all difficulties (AT-06)", () => {
+    const levels: readonly DifficultyLevel[] = [
+      "easy",
+      "normal",
+      "hard",
+      "expert",
+      "adaptive",
+    ];
+    for (const level of levels) {
+      const params = runningOrderParamsForLevel(level);
+      const requiredDrops = minDropsForLevel(level);
+      expect(requiredDrops).toBeGreaterThanOrEqual(MIN_DROPPED_ITEMS);
+
+      for (let seed = 1; seed <= 120; seed += 1) {
+        const rng = createRng(`at06-${level}-${seed}`);
+        let recallLength = params.initialRecallLength;
+        let prevTarget: readonly number[] | null = null;
+        for (let round = 0; round < params.rounds; round += 1) {
+          const stream = generateStream({
+            rng,
+            roundIndex: round,
+            streamLen: params.streamLen,
+            recallLength,
+            prevTarget,
+          });
+          expect(stream.length - recallLength).toBeGreaterThanOrEqual(
+            requiredDrops,
+          );
+          expect(stream.length - recallLength).toBeGreaterThanOrEqual(2);
+          prevTarget = streamTarget(stream, recallLength);
+          // Simulate worst-case escalation (passing every round).
+          recallLength = nextRecallLength(recallLength, true, level, params);
+        }
+      }
+    }
   });
 });
 

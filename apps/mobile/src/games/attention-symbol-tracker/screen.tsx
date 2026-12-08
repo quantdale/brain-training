@@ -18,7 +18,7 @@
  * shared PauseOverlay and hidden from the accessibility tree while paused, so
  * the answer cannot be read off the UI during a pause.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import {
@@ -30,6 +30,7 @@ import {
 } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
+import { usePrefersReducedMotion } from '@/components/a11y';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
 import { GameButton, StatRow } from '@/components/game-ui';
@@ -45,6 +46,7 @@ import {
 
 import { Board } from './components/board';
 import type { CellVisualState } from './components/cell';
+import { MotArena } from './components/mot-arena';
 import { QaPanel } from './components/qa-panel';
 import { Tutorial } from './components/tutorial';
 import {
@@ -95,7 +97,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     xpHook = pipelineXpRatingHook,
   } = props;
   const theme = useTheme();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
+  const [observeProgressState, setObserveProgressState] = useState<{
+    key: string;
+    value: number;
+  }>({ key: '', value: 0 });
   const [state, reactDispatch] = useReducer(
     symbolTrackerGameReducer,
     undefined,
@@ -201,6 +208,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     return () => freezeWindow(observed, clock.now());
   }, [state.phase, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, renderedCue, readStatus, clock]);
 
+  const observeKey = `${state.sessionId ?? 'idle'}:${state.roundIndex}`;
+  const observeProgress =
+    state.phase === 'observe' && observeProgressState.key === observeKey
+      ? observeProgressState.value
+      : 0;
+
   useEffect(() => {
     if ((state.phase !== 'observe' && state.phase !== 'respond') || state.paused || state.tutorialOpen) return;
     const observed = windowRef.current;
@@ -210,12 +223,48 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     const interval = setInterval(() => {
       const current = stateRef.current;
       if (cancelled || readStatus() !== 'active' || windowRef.current !== observed || !ownsContinuation(current, renderedCue)) return;
-      if (readWindowElapsed(observed, clock.now()) >= durationMs) {
+      const elapsed = readWindowElapsed(observed, clock.now());
+      if (renderedCue.phase === 'observe') {
+        setObserveProgressState({
+          key: observeKey,
+          value: durationMs > 0 ? Math.min(1, elapsed / durationMs) : 1,
+        });
+      }
+      if (elapsed >= durationMs) {
         dispatch({ type: renderedCue.phase === 'observe' ? 'observe-tick' : 'respond-deadline', stamp: renderedCue });
       }
     }, OBSERVE_TICK_MS);
     return () => { cancelled = true; clearInterval(interval); };
-  }, [state.phase, state.paused, state.tutorialOpen, renderedCue, observeMs, respondDeadlineMs, clock, readStatus, dispatch]);
+  }, [state.phase, state.paused, state.tutorialOpen, renderedCue, observeKey, observeMs, respondDeadlineMs, clock, readStatus, dispatch]);
+
+  // Smooth 60fps MOT interpolation during the observe phase (pauses cleanly).
+  useEffect(() => {
+    if (state.phase !== 'observe' || state.paused || state.tutorialOpen) return;
+    const observed = windowRef.current;
+    if (observed === null) return;
+    let cancelled = false;
+    let rafId: number | null = null;
+    const step = () => {
+      if (cancelled || windowRef.current !== observed) return;
+      const elapsed = readWindowElapsed(observed, clock.now());
+      setObserveProgressState({
+        key: observeKey,
+        value: observeMs > 0 ? Math.min(1, elapsed / observeMs) : 1,
+      });
+      if (elapsed < observeMs && typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(step);
+    }
+    return () => {
+      cancelled = true;
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+    };
+  }, [state.phase, state.paused, state.tutorialOpen, observeKey, observeMs, clock]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -445,8 +494,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
         if (isSelected && !isTracked) {
           return 'error';
         }
-        if (isTracked) {
+        if (isSelected && isTracked) {
           return 'correct';
+        }
+        if (isTracked) {
+          // AT-07: missed tracked target uses amber dashed ring, never green ✓.
+          return 'missed';
         }
         return 'idle';
       }
@@ -510,20 +563,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible through every session phase;
-          the prompt/stem below stays mounted, so feedback never covers it. */}
-          <View
-            style={styles.scoreRow}
-            accessibilityLabel={`Score ${state.stats.score}`}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'observe' ? (
             <>
               <ThemedText
@@ -531,15 +570,13 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
                 themeColor="text"
                 testID={testId(GAME_ID, 'reveal-status')}
               >
-                Memorize the highlighted symbols…
+                Track the highlighted orbs…
               </ThemedText>
-              <Board
-                gridSize={gridSize}
-                board={board}
+              <MotArena
+                trajectories={state.trajectories}
+                progress={observeProgress}
+                reducedMotion={prefersReducedMotion}
                 testID={testId(GAME_ID, 'observe-board')}
-                visualFor={visualFor}
-                disabled
-                onPressCell={handleTapCell}
               />
             </>
           ) : null}
@@ -728,12 +765,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

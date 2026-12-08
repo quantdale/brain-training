@@ -1,32 +1,31 @@
 /**
- * Tutorial — first-play interactive tutorial for the Target Count game.
+ * Tutorial — first-play interactive practice round for the Target Count game.
  *
- * Three steps: a short explanation, a live demo with a small static example
- * grid, and a completion screen. The demo shows a tiny grid and explains that
- * the player taps the NUMBER of target symbols (not a location).
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R task 10.3);
- * mechanics stay local. The outer `TutorialFrame` provides the card shell and
- * the `testId(GAME_ID, 'tutorial')` wrapper previously owned by the local
- * `ThemedView`, so existing testIDs and content are preserved.
+ * Play-to-learn flow: presents a real 3×3 symbol grid and live `CountOptions`
+ * so the player counts the target symbol and taps the matching number directly
+ * inside the tutorial drawer. A correct tap reveals an emerald feedback drawer
+ * with "Start playing"; a wrong tap reveals an amber retry drawer.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { AppIcon } from '@/components/ui/app-icon';
+import { GameButton, TutorialFrame } from '@/components/game-ui';
+import { Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID } from '../types';
-import { GameButton, TutorialFrame } from '@/components/game-ui';
+import { CountOptions } from './count-options';
+import type { CountOptionVisualState } from './count-options';
 import { Grid } from './grid';
 import { SYMBOLS, SYMBOL_NAMES } from '../generator';
 
 /** Deterministic demo content so the tutorial example is identical on every device. */
 const DEMO_TARGET_INDEX = SYMBOLS.indexOf('★');
 const DEMO_CELLS = ['★', '●', '★', '▲', '■', '★', '◆', '●', '★'];
-
-type TutorialStep = 'intro' | 'demo' | 'done';
+const DEMO_OPTIONS = [2, 3, 4, 5, 6] as const;
 
 export interface TutorialProps {
   onComplete: () => void;
@@ -35,70 +34,103 @@ export interface TutorialProps {
 }
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
-  const [step, setStep] = useState<TutorialStep>('intro');
+  const theme = useTheme();
+  const [selected, setSelected] = useState<number | null>(null);
   const demoTargetCount = DEMO_CELLS.filter((c) => c === SYMBOLS[DEMO_TARGET_INDEX]).length;
+  const isAnswered = selected !== null;
+  const isCorrect = selected === demoTargetCount;
+
+  const visualFor = (value: number): CountOptionVisualState => {
+    if (!isAnswered) return 'idle';
+    if (value === demoTargetCount && isCorrect) return 'correct';
+    if (value === selected && !isCorrect) return 'wrong';
+    return 'dim';
+  };
 
   return (
-    <TutorialFrame gameId={GAME_ID}>
-      {step === 'intro' ? (
-        <View style={styles.body}>
-          <ThemedText type="headline">How to play</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            A grid of symbols appears. Count how many of the highlighted target symbol are shown, then tap the matching number before time runs out. Quick and accurate counting earns the most points.
-          </ThemedText>
-          <GameButton
-            testID={testId(GAME_ID, 'tutorial-next')}
-            label="See an example"
-            onPress={() => setStep('demo')}
-          />
-          {onSkip !== undefined ? (
-            <GameButton
-              testID={testId(GAME_ID, 'tutorial-skip')}
-              label="Skip tutorial (QA)"
-              variant="secondary"
-              onPress={onSkip}
-            />
-          ) : null}
-        </View>
-      ) : null}
+    <TutorialFrame gameId={GAME_ID} scrollable>
+      <View style={styles.body}>
+        <ThemedText type="headline">Practice round</ThemedText>
+        <ThemedText
+          type="bodyLarge"
+          themeColor="text"
+          testID={testId(GAME_ID, 'tutorial-demo-status')}>
+          Count the {SYMBOL_NAMES[DEMO_TARGET_INDEX]} {SYMBOLS[DEMO_TARGET_INDEX]}
+        </ThemedText>
 
-      {step === 'demo' ? (
-        <View style={styles.body}>
-          <ThemedText type="headline">Example</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-demo-status')}>
-            Count the {SYMBOL_NAMES[DEMO_TARGET_INDEX]} {SYMBOLS[DEMO_TARGET_INDEX]} — there are {demoTargetCount} of them. Tap {demoTargetCount}.
-          </ThemedText>
-          <Grid cells={DEMO_CELLS} testIdCell={(i) => testId(GAME_ID, 'tutorial-cell', String(i))} disabled />
-          <GameButton
-            small
-            testID={testId(GAME_ID, 'tutorial-next')}
-            label="Got it"
-            onPress={() => setStep('done')}
-          />
-          {onSkip !== undefined ? (
-            <GameButton
-              testID={testId(GAME_ID, 'tutorial-skip')}
-              label="Skip tutorial (QA)"
-              variant="secondary"
-              onPress={onSkip}
-            />
-          ) : null}
-        </View>
-      ) : null}
+        <Grid
+          cells={DEMO_CELLS}
+          testIdCell={(i) => testId(GAME_ID, 'tutorial-cell', String(i))}
+          disabled
+        />
 
-      {step === 'done' ? (
-        <View style={styles.body}>
-          <ThemedText type="headline">You&apos;re ready</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            The grid is shown only briefly, so stay focused. Good luck!
-          </ThemedText>
+        <CountOptions
+          options={DEMO_OPTIONS}
+          onSelect={(value) => {
+            if (!isAnswered) setSelected(value);
+          }}
+          disabled={isAnswered}
+          visualFor={visualFor}
+        />
+
+        {isAnswered ? (
+          <View
+            style={[
+              styles.feedbackDrawer,
+              {
+                backgroundColor: isCorrect ? theme.successSoft : theme.warningSoft,
+                borderColor: isCorrect ? theme.success : theme.warning,
+              },
+            ]}
+            testID={testId(GAME_ID, isCorrect ? 'tutorial-feedback-correct' : 'tutorial-feedback-wrong')}>
+            <View style={styles.feedbackRow}>
+              <View
+                style={[
+                  styles.feedbackBadge,
+                  { backgroundColor: isCorrect ? theme.success : theme.warning },
+                ]}
+                importantForAccessibility="no-hide-descendants">
+                <AppIcon
+                  name={isCorrect ? 'check' : 'close'}
+                  color={isCorrect ? theme.successOn : theme.warningOn}
+                  size={14}
+                  style={{ height: 18 }}
+                />
+              </View>
+              <ThemedText
+                type="bodyLarge"
+                themeColor={isCorrect ? 'successSoftText' : 'warningSoftText'}>
+                {isCorrect
+                  ? `Spot on! There are ${demoTargetCount} ${SYMBOL_NAMES[DEMO_TARGET_INDEX]}s.`
+                  : `Not quite — count each ${SYMBOLS[DEMO_TARGET_INDEX]} and try again.`}
+              </ThemedText>
+            </View>
+            {isCorrect ? (
+              <GameButton
+                testID={testId(GAME_ID, 'tutorial-done')}
+                label="Start playing"
+                onPress={onComplete}
+              />
+            ) : (
+              <GameButton
+                testID={testId(GAME_ID, 'tutorial-retry')}
+                label="Try again"
+                variant="secondary"
+                onPress={() => setSelected(null)}
+              />
+            )}
+          </View>
+        ) : null}
+
+        {onSkip !== undefined ? (
           <GameButton
-            testID={testId(GAME_ID, 'tutorial-done')}
-            label="Got it"
-            onPress={onComplete}
+            testID={testId(GAME_ID, 'tutorial-skip')}
+            label="Skip tutorial (QA)"
+            variant="secondary"
+            onPress={onSkip}
           />
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </TutorialFrame>
   );
 }
@@ -106,5 +138,21 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.three,
+  },
+  feedbackDrawer: {
+    gap: Spacing.three,
+    borderRadius: Radii.medium,
+    borderWidth: 1.5,
+    padding: Spacing.three,
+  },
+  feedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  feedbackBadge: {
+    borderRadius: Radii.pill,
+    paddingHorizontal: Spacing.oneHalf,
+    paddingVertical: Spacing.half,
   },
 });

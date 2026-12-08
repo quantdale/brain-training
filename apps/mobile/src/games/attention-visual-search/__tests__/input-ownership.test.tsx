@@ -7,7 +7,7 @@ import { createFakeClock, createInMemoryTutorialStore, createRng, liveAudioHapti
 import { VISUAL_SEARCH_DIFFICULTY_PARAMS } from '../difficulty';
 import { generateRoundTarget, generateSessionTargets } from '../generator';
 import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
-import GameScreen from '../screen';
+import GameScreen, { AUTO_ADVANCE_MS } from '../screen';
 import { GAME_ID } from '../types';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), navigate: jest.fn(), replace: jest.fn(), canGoBack: () => true }) }));
@@ -22,6 +22,7 @@ const SEED = '077-search-input';
 const TARGETS = generateSessionTargets(SEED, NORMAL);
 function event() { return { nativeEvent: { timestamp: 123, target: 1 } } as unknown as GestureResponderEvent; }
 async function press(part: string, index = '') { await fireEvent.press(screen.getByTestId(testId(GAME_ID, part, index))); }
+async function autoAdvance() { await act(async () => { jest.advanceTimersByTime(AUTO_ADVANCE_MS); }); }
 function capture(part: string, index = '') {
   let fiber = screen.getByTestId(testId(GAME_ID, part, index)).unstable_fiber;
   while (fiber !== null) { if (typeof fiber.memoizedProps?.onPress === 'function') return fiber.memoizedProps.onPress as (event?: GestureResponderEvent) => void; fiber = fiber.return; }
@@ -53,7 +54,7 @@ describe('Visual Search rendered board and measured onset', () => {
 
   it('rejects a previously rendered tile handler when another round is visible', async () => {
     await setup(); const old = capture('tile', String(TARGETS[0]));
-    await press('tile', String(TARGETS[0])); await press('next-round');
+    await press('tile', String(TARGETS[0])); await autoAdvance();
     jest.mocked(liveAudioHaptics.playSfx).mockClear(); jest.mocked(liveAudioHaptics.haptic).mockClear();
     await act(async () => old(event()));
     expect(screen.getByTestId(testId(GAME_ID, 'play-status'))).toBeOnTheScreen();
@@ -62,7 +63,7 @@ describe('Visual Search rendered board and measured onset', () => {
 
   it('deduplicates a native payload even when redelivered through a fresh tile handler', async () => {
     await setup(); const first = event();
-    await fireEvent(screen.getByTestId(testId(GAME_ID, 'tile', String(TARGETS[0]))), 'press', first); await press('next-round');
+    await fireEvent(screen.getByTestId(testId(GAME_ID, 'tile', String(TARGETS[0]))), 'press', first); await autoAdvance();
     jest.mocked(liveAudioHaptics.playSfx).mockClear();
     await fireEvent(screen.getByTestId(testId(GAME_ID, 'tile', String(TARGETS[1]))), 'press', { ...first, nativeEvent: first.nativeEvent });
     expect(screen.getByTestId(testId(GAME_ID, 'play-status'))).toBeOnTheScreen();
@@ -71,27 +72,27 @@ describe('Visual Search rendered board and measured onset', () => {
   });
 
   it('gives a new board its full response window after time spent on the preceding result without poll delivery', async () => {
-    const { advance } = await setup(); await press('tile', String(TARGETS[0])); await advance(10_000); await press('next-round');
+    const { advance } = await setup(); await press('tile', String((TARGETS[0] + 1) % 4)); await advance(10_000); await press('next-round');
     await advance(1); await press('tile', String(TARGETS[1]));
     expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
   });
 
   it('measures onset at delayed display commit, while preserving the total score-attack budget', async () => {
-    const { advance, clock } = await setup(); await press('tile', String(TARGETS[0])); const next = capture('next-round');
+    const { advance, clock } = await setup(); await press('tile', String((TARGETS[0] + 1) % 4)); const next = capture('next-round');
     await advance(1000); await act(async () => { next(); clock.advance(5000); });
     await advance(1); await press('tile', String(TARGETS[1]));
     expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
   });
 
   it('checks current score-attack eligibility before advancing from a result', async () => {
-    const { advance } = await setup(); await press('tile', String(TARGETS[0])); await advance(NORMAL.sessionDurationMs); await press('next-round');
+    const { advance } = await setup(); await press('tile', String(TARGETS[0])); await advance(NORMAL.sessionDurationMs); await autoAdvance();
     expect(screen.getByTestId(testId(GAME_ID, 'results'))).toBeOnTheScreen();
     expect(screen.queryByTestId(testId(GAME_ID, 'play-status'))).toBeNull();
   });
 
   it('retires a preceding round ticker even after the new round deadline passes', async () => {
     const { ticker, advance } = await setup(); const old = ticker();
-    await press('tile', String(TARGETS[0])); await press('next-round'); await advance(NORMAL.initialWindowMs);
+    await press('tile', String(TARGETS[0])); await autoAdvance(); await advance(NORMAL.initialWindowMs);
     await act(async () => old());
     expect(screen.getByTestId(testId(GAME_ID, 'play-status'))).toBeOnTheScreen();
     await act(async () => ticker()()); expect(screen.getByTestId(testId(GAME_ID, 'round-failed'))).toBeOnTheScreen();
@@ -107,12 +108,13 @@ describe('Visual Search rendered board and measured onset', () => {
     expect(liveAudioHaptics.playSfx).not.toHaveBeenCalled();
   });
 
-  it('describes the visible color distinction without announcing target or correctness', async () => {
+  it('describes the visible conjunction features without announcing target or correctness', async () => {
     await setup();
     const target = screen.getByTestId(testId(GAME_ID, 'tile', String(TARGETS[0]))).props.accessibilityLabel;
-    const otherIndex = (TARGETS[0] + 1) % 9;
+    const otherIndex = (TARGETS[0] + 1) % 4;
     const other = screen.getByTestId(testId(GAME_ID, 'tile', String(otherIndex))).props.accessibilityLabel;
-    expect(target).toMatch(/orange/i); expect(other).toMatch(/white|dark blue/i);
+    expect(target).toMatch(/(solid blue|ringed amber|striped plum) (circle|triangle|square|diamond)/i);
+    expect(other).toMatch(/(solid blue|ringed amber|striped plum) (circle|triangle|square|diamond)/i);
     expect(target).not.toMatch(/target|answer|odd|correct/i);
   });
 

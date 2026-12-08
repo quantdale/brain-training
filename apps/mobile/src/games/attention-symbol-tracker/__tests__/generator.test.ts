@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { createRng } from '@/sdk';
 
+import { ORB_MARGIN, TRAJECTORY_STEPS, sampleMotPosition } from '../mot';
 import { TRACKER_SYMBOL_COUNT } from '../symbols';
 import { EMPTY, generateRound, isNearDuplicateTracked } from '../generator';
 
@@ -179,5 +180,40 @@ describe('isNearDuplicateTracked', () => {
     expect(isNearDuplicateTracked([1, 2], [1, 3])).toBe(false);
     expect(isNearDuplicateTracked([1, 2], [1, 2, 3])).toBe(false);
     expect(isNearDuplicateTracked([1, 2], null)).toBe(false);
+  });
+});
+
+describe('MOT trajectories', () => {
+  it('generates bounded deterministic waypoints landing at each token end cell', () => {
+    const round = generateRound({
+      rng: createRng('mot-physics'),
+      roundIndex: 0,
+      gridSize: 9,
+      tokenCount: 6,
+      trackCount: 2,
+      distractors: 0,
+      prevTracked: null,
+    });
+    expect(round.trajectories).toHaveLength(6);
+    for (const traj of round.trajectories) {
+      expect(traj.waypoints).toHaveLength(TRAJECTORY_STEPS + 1);
+      for (const pt of traj.waypoints) {
+        expect(pt.x).toBeGreaterThanOrEqual(ORB_MARGIN - 1e-6);
+        expect(pt.x).toBeLessThanOrEqual(1 - ORB_MARGIN + 1e-6);
+        expect(pt.y).toBeGreaterThanOrEqual(ORB_MARGIN - 1e-6);
+        expect(pt.y).toBeLessThanOrEqual(1 - ORB_MARGIN + 1e-6);
+      }
+      const start = sampleMotPosition(traj, 0, false);
+      const end = sampleMotPosition(traj, 1, false);
+      expect(start.x).toBeCloseTo(traj.linearStart.x, 4);
+      expect(start.y).toBeCloseTo(traj.linearStart.y, 4);
+      expect(end.x).toBeCloseTo(traj.linearEnd.x, 4);
+      expect(end.y).toBeCloseTo(traj.linearEnd.y, 4);
+
+      // Reduced-motion linear fallback interpolates cleanly from start to end.
+      const midReduced = sampleMotPosition(traj, 0.5, true);
+      expect(midReduced.x).toBeCloseTo((traj.linearStart.x + traj.linearEnd.x) / 2, 4);
+      expect(midReduced.y).toBeCloseTo((traj.linearStart.y + traj.linearEnd.y) / 2, 4);
+    }
   });
 });

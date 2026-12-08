@@ -31,7 +31,7 @@ import {
   visualSearchParamsFromProfile,
   windowMsFor,
 } from './difficulty';
-import { generateRoundTarget } from './generator';
+import { generateConjunctionRound } from './generator';
 import { clamp01, perfectSessionScore, roundScore } from './scoring';
 import { ownsContinuation, INITIAL_STATS, createInitialVisualSearchState } from './types';
 import type { VisualSearchAction, VisualSearchGameState, VisualSearchStats } from './types';
@@ -68,7 +68,7 @@ export function visualSearchGameReducer(
       const params = visualSearchParamsFromProfile(profile);
       const gridSize = gridSizeFor(params, 0);
       const windowMs = params.initialWindowMs;
-      const targetIndex = generateRoundTarget({
+      const conjunction = generateConjunctionRound({
         rng: createRng(action.seed),
         roundIndex: 0,
         gridSize,
@@ -92,7 +92,9 @@ export function visualSearchGameReducer(
         roundIndex: 0,
         gridSize,
         windowMs,
-        targetIndex,
+        targetIndex: conjunction.targetIndex,
+        targetItem: conjunction.target,
+        items: conjunction.items,
         roundDeadlineMs: action.nowMs + windowMs,
         roundPresentedAtMs: null,
         roundOutcome: null,
@@ -257,7 +259,7 @@ export function visualSearchGameReducer(
         state.difficulty === 'adaptive'
           ? nextAdaptiveWindow(state.windowMs, state.roundOutcome === 'passed', params)
           : windowMsFor(params, nextIndex);
-      const targetIndex = generateRoundTarget({
+      const conjunction = generateConjunctionRound({
         rng: createRng(state.seed),
         roundIndex: nextIndex,
         gridSize,
@@ -271,7 +273,9 @@ export function visualSearchGameReducer(
         roundIndex: nextIndex,
         gridSize,
         windowMs,
-        targetIndex,
+        targetIndex: conjunction.targetIndex,
+        targetItem: conjunction.target,
+        items: conjunction.items,
         roundDeadlineMs: state.nowMs + windowMs,
         roundPresentedAtMs: null,
         roundOutcome: null,

@@ -165,6 +165,7 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
       state.stats.roundsPlayed,
       state.stats.totalElapsedMs,
       state.stats.totalBudgetMs,
+      difficulty === 'adaptive' ? state.adaptiveTier : undefined,
     );
 
     const raw = buildTargetCountRawResult({
@@ -234,6 +235,7 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
     state.stats,
     state.forced,
     state.difficulty,
+    state.adaptiveTier,
     session,
     xpHook,
     persistSession,
@@ -278,7 +280,9 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
-    if (current.phase !== "intro" && current.phase !== "results") return;
+    if (current.phase !== 'intro' && current.phase !== 'results') return;
+    const status = session.status();
+    if (status !== null && status !== 'completed' && status !== 'abandoned') return;
     const seed = current.seedOverride ?? resolveSessionSeed(sessionSeed);
     const identity = session.begin();
     applyGameplayAction({
@@ -340,7 +344,7 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
           soft: theme.successSoft,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successSoftText' as const,
         }
       : state.roundOutcome === 'timeout'
         ? {
@@ -348,14 +352,14 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
             soft: theme.warningSoft,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warning' as const,
+            text: 'warningSoftText' as const,
           }
         : {
             icon: 'close' as const,
             soft: theme.dangerSoft,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerSoftText' as const,
           };
 
   return (
@@ -392,20 +396,6 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. The
-          GameHost `score` prop above is untouched (orchestrator-owned HUD). */}
-          <View
-            style={styles.scoreRow}
-            accessibilityLabel={`Score ${state.stats.score}`}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'showGrid' && state.currentRound !== null ? (
             <View style={styles.section} testID={testId(GAME_ID, 'show-grid')}>
               <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'target-prompt')}>
@@ -418,7 +408,7 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
                 <Countdown
                   key={`${state.sessionId}:${state.roundIndex}:${state.deadlineMs}`}
                   deadlineMs={state.deadlineMs}
-                  windowMs={params.roundTimeMs}
+                  windowMs={state.currentRoundTimeMs > 0 ? state.currentRoundTimeMs : params.roundTimeMs}
                   clock={clock}
                   label="Time left"
                   testID={testId(GAME_ID, 'countdown')}
@@ -567,12 +557,6 @@ export default function TargetCountScreen(props: TargetCountScreenProps = {}) {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
   },
   scoreHero: {
     alignItems: 'center',

@@ -20,6 +20,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { responseById, stimulusById } from "../pairs";
 import { GAME_ID } from "../types";
 import type { PairRecallRound } from "../types";
+import { StimulusToken } from "./stimulus-token";
 
 export interface PairBoardProps {
   /** The round whose pairs are shown. */
@@ -43,9 +44,7 @@ const PairCard = memo(function PairCard({
       testID={testId(GAME_ID, "pair", String(stimulusId))}
       accessibilityLabel={`${stimulus.label} goes with ${response.label}`}
     >
-      <Text style={[styles.stimulus, { color: stimulus.color }]} allowFontScaling={false}>
-        {stimulus.glyph}
-      </Text>
+      <StimulusToken stimulus={stimulus} size={26} showLabel layout="column" />
       <Text style={[styles.arrow, { color: theme.textSecondary }]} allowFontScaling={false}>
         →
       </Text>
@@ -89,10 +88,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.oneHalf,
-  },
-  stimulus: {
-    fontSize: 26,
-    fontWeight: "700",
   },
   arrow: {
     fontSize: 16,

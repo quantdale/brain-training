@@ -95,7 +95,8 @@ describe('MemoryScreen verdict cues', () => {
       await advanceTime(clock, REVEAL_MS);
     }
     expect(screen.getByTestId(testId(GAME_ID, 'input-grid'))).toBeOnTheScreen();
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     const sequence = generateRoundSequence({
       rng: createRng(seed),

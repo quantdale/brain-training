@@ -14,12 +14,13 @@ import type { CompleteSessionInput } from '@/db';
 import { computeXp } from '@/rating/pipeline';
 
 import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
-import { generateRoundSequence } from '../generator';
+import { MEMORY_DIFFICULTY_PARAMS, recallBudgetMs, resolveRoundMode } from '../difficulty';
+import { expectedSequenceForMode, generateRoundSequence } from '../generator';
 import MemoryScreen from '../screen';
 import { seedToNumber } from '../session';
 import type { SessionPersistence } from '../session';
 import { GAME_ID } from '../types';
-import type { MemoryRawResult } from '../types';
+import type { MemoryRawResult, MemorySessionMode } from '../types';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), navigate: jest.fn() }),
@@ -47,6 +48,7 @@ function makePersister(): SessionPersistence & { completeSession: jest.Mock } {
 
 async function renderScreen(options: {
   seed?: string;
+  initialMode?: MemorySessionMode;
   store?: ReturnType<typeof createInMemoryTutorialStore>;
   clock?: ReturnType<typeof createFakeClock>;
   persister?: ReturnType<typeof makePersister>;
@@ -59,6 +61,7 @@ async function renderScreen(options: {
       clock={clock}
       tutorialStore={store}
       sessionSeed={options.seed ?? 'screen-test-seed'}
+      initialMode={options.initialMode}
       persistSession={persister}
     />,
   );
@@ -154,16 +157,18 @@ describe('MemoryScreen', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
     expect(screen.getByTestId(testId(GAME_ID, 'reveal-grid'))).toBeOnTheScreen();
 
-    // normal: 5 rounds, lengths escalate 4→5→6→7→8 on passes.
+    // normal: 5 rounds, lengths escalate 4→5→6→7→8 on passes across Path/Timed/Reverse/Blind/Timed.
     let prev: number[] | null = null;
     let length = 4;
     for (let round = 0; round < 5; round += 1) {
+      const roundMode = resolveRoundMode(round, 'normal', 'mixed');
       const sequence = generateRoundSequence({
         rng: createRng(seed),
         roundIndex: round,
         length,
         gridSize: 9,
         prevSequence: prev,
+        mode: roundMode,
       });
 
       // Reveal: one tick per tile.
@@ -173,8 +178,9 @@ describe('MemoryScreen', () => {
       expect(screen.getByTestId(testId(GAME_ID, 'input-grid'))).toBeOnTheScreen();
       expect(screen.getByTestId(testId(GAME_ID, 'progress'))).toBeOnTheScreen();
 
-      // Input: repeat the sequence exactly.
-      for (const tile of sequence) {
+      // Input: repeat the expected sequence for the active round mode.
+      const expected = expectedSequenceForMode(sequence, roundMode);
+      for (const tile of expected) {
         await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(tile))));
       }
 
@@ -208,8 +214,11 @@ describe('MemoryScreen', () => {
     expect(input.session.normalizedResult).toBeLessThanOrEqual(1);
     const raw = input.session.rawResult as MemoryRawResult;
     expect(raw.score).toBe(750); // 100+125+150+175+200
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.1.0');
-    expect(raw.scoringVersion).toBe('1.2.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
+    expect(raw.generatorVersion).toBe('2.0.0');
+    expect(raw.scoringVersion).toBe('2.0.0');
+    expect(raw.sessionMode).toBe('mixed');
+    expect(raw.modesPlayed).toEqual(['path', 'timed', 'reverse', 'blind', 'timed']);
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -324,5 +333,93 @@ describe('MemoryScreen', () => {
     const difficulty = input.session.difficulty as { challengeRating: number };
     expect(difficulty.challengeRating).toBeCloseTo(raw.challengeRating);
     expect(difficulty.challengeRating).not.toBe(0.5);
+  });
+
+  it('plays Reverse Tap-Back mode and requires reverse tile order', async () => {
+    const seed = 'reverse-screen-seed';
+    const { clock } = await renderScreen({ seed, initialMode: 'reverse' });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    expect(screen.getByTestId(testId(GAME_ID, 'mode-badge'))).toHaveTextContent('Reverse');
+
+    const sequence = generateRoundSequence({
+      rng: createRng(seed),
+      roundIndex: 0,
+      length: 4,
+      gridSize: 9,
+      prevSequence: null,
+      mode: 'reverse',
+    });
+
+    // Verify lit-tile a11y label and constellation trail during reveal
+    expect(screen.getByTestId(testId(GAME_ID, 'tile', String(sequence[0]))).props.accessibilityLabel).toBe(
+      `Lit: Tile ${sequence[0] + 1}`,
+    );
+    await advanceTime(clock, REVEAL_MS);
+    expect(
+      screen.getByTestId(`${testId(GAME_ID, 'reveal-grid')}.constellation-trail`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    for (let tick = 1; tick < 4; tick += 1) {
+      await advanceTime(clock, REVEAL_MS);
+    }
+
+    expect(screen.getByTestId(testId(GAME_ID, 'input-status'))).toHaveTextContent('Tap back in reverse');
+    for (const tile of [...sequence].reverse()) {
+      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(tile))));
+    }
+    expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
+  });
+
+  it('plays Blind Recall mode without per-tap checkmarks during input', async () => {
+    const seed = 'blind-screen-seed';
+    const { clock } = await renderScreen({ seed, initialMode: 'blind' });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    expect(screen.getByTestId(testId(GAME_ID, 'mode-badge'))).toHaveTextContent('Blind');
+
+    const sequence = generateRoundSequence({
+      rng: createRng(seed),
+      roundIndex: 0,
+      length: 4,
+      gridSize: 9,
+      prevSequence: null,
+      mode: 'blind',
+    });
+    for (let tick = 0; tick < 4; tick += 1) {
+      await advanceTime(clock, REVEAL_MS);
+    }
+
+    expect(screen.getByTestId(testId(GAME_ID, 'input-status'))).toHaveTextContent('Repeat without hints');
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(sequence[0]))));
+    // Blind mode hides per-tap visual confirmation while still advancing progress
+    expect(screen.getByTestId(testId(GAME_ID, 'tile', String(sequence[0]))).props.accessibilityLabel).toBe(
+      `Tile ${sequence[0] + 1}`,
+    );
+    expect(screen.getByTestId(testId(GAME_ID, 'progress')).props.accessibilityLabel).toBe('1 of 4 matched');
+
+    for (const tile of sequence.slice(1)) {
+      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(tile))));
+    }
+    expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
+  });
+
+  it('plays Timed Recall mode and fails the round when the recall countdown expires', async () => {
+    const seed = 'timed-screen-seed';
+    const { clock } = await renderScreen({ seed, initialMode: 'timed' });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    expect(screen.getByTestId(testId(GAME_ID, 'mode-badge'))).toHaveTextContent('Timed');
+
+    for (let tick = 0; tick < 4; tick += 1) {
+      await advanceTime(clock, REVEAL_MS);
+    }
+    expect(screen.getByTestId(testId(GAME_ID, 'recall-timer'))).toBeOnTheScreen();
+
+    const budget = recallBudgetMs(4, MEMORY_DIFFICULTY_PARAMS.normal);
+    await advanceTime(clock, budget);
+
+    expect(screen.getByTestId(testId(GAME_ID, 'round-failed'))).toHaveTextContent('Time’s up');
   });
 });

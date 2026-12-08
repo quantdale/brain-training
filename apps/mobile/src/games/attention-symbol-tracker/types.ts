@@ -16,6 +16,8 @@ import type {
   GeneratorInfo,
 } from '@/sdk';
 
+import type { MotOrbTrajectory } from './mot';
+
 /** Stable game id (must match game.json). Never rename once shipped. */
 export const GAME_ID = 'attention-symbol-tracker';
 
@@ -188,6 +190,8 @@ export interface SymbolTrackerGameState {
   observeBoard: readonly number[];
   /** Respond board: symbol id per cell (-1 = empty), scrambled + distractors. */
   respondBoard: readonly number[];
+  /** Deterministic seeded MOT trajectories for the active round's orbs. */
+  trajectories: readonly MotOrbTrajectory[];
   /** The set of symbol ids that were tracked (the answer). */
   trackedSymbolIds: readonly number[];
   /** Cells the player has selected in the respond phase (symbol ids). */
@@ -237,6 +241,7 @@ export function createInitialSymbolTrackerState(): SymbolTrackerGameState {
     trackCount: 0,
     observeBoard: [],
     respondBoard: [],
+    trajectories: [],
     trackedSymbolIds: [],
     selections: [],
     roundScored: false,

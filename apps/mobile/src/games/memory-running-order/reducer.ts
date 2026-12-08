@@ -14,6 +14,7 @@
 import { createRng, isDifficultyLevel, assertExhaustive } from "@/sdk";
 
 import {
+  maxRecallLengthForParams,
   runningOrderParamsFromProfile,
   nextRecallLength,
   resolveRunningOrderDifficulty,
@@ -291,12 +292,10 @@ export function runningOrderGameReducer(
       const params = runningOrderParamsFromProfile(state.profile);
       const rounds = params.rounds;
       const maxRef = referenceMaxTargets(params);
+      const cap = maxRecallLengthForParams(params, state.difficulty ?? undefined);
       let totalTargets = 0;
       for (let round = 0; round < rounds; round += 1) {
-        totalTargets += Math.min(
-          params.initialRecallLength + round,
-          params.streamLen,
-        );
+        totalTargets += Math.min(params.initialRecallLength + round, cap);
       }
       return {
         ...state,

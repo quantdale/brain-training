@@ -5,10 +5,13 @@ import { createRng } from '@/sdk';
 import {
   MAX_SEQUENCE_ATTEMPTS,
   MIN_SEQUENCE_HAMMING_DISTANCE,
+  expectedSequenceForMode,
   generateRoundSequence,
   isNearDuplicate,
   sequenceDistance,
+  tilesAreAdjacent,
 } from '../generator';
+import type { MemoryRoundMode } from '../types';
 
 function fullSession(seed: string, gridSize = 9, startLength = 4, rounds = 5): number[][] {
   const rng = createRng(seed);
@@ -105,5 +108,59 @@ describe('sequenceDistance / isNearDuplicate', () => {
 
   it('never flags sequences shorter than two tiles', () => {
     expect(isNearDuplicate([3], [3])).toBe(false);
+  });
+});
+
+describe('mode-aware constellation generation', () => {
+  it('generates adjacency-constrained connected paths for path and reverse modes', () => {
+    for (const mode of ['path', 'reverse'] as const) {
+      for (let seed = 1; seed <= 25; seed += 1) {
+        const sequence = generateRoundSequence({
+          rng: createRng(`adj-${mode}-${seed}`),
+          roundIndex: 0,
+          length: 5,
+          gridSize: 9,
+          prevSequence: null,
+          mode,
+        });
+        expect(sequence).toHaveLength(5);
+        expect(new Set(sequence).size).toBe(5);
+        for (let i = 1; i < sequence.length; i += 1) {
+          expect(tilesAreAdjacent(sequence[i - 1], sequence[i], 9)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('is deterministic across all four modes', () => {
+    const modes: readonly MemoryRoundMode[] = ['path', 'reverse', 'blind', 'timed'];
+    for (const mode of modes) {
+      const a = generateRoundSequence({
+        rng: createRng('mode-det'),
+        roundIndex: 2,
+        length: 5,
+        gridSize: 16,
+        prevSequence: [0, 1, 2, 3],
+        mode,
+      });
+      const b = generateRoundSequence({
+        rng: createRng('mode-det'),
+        roundIndex: 2,
+        length: 5,
+        gridSize: 16,
+        prevSequence: [0, 1, 2, 3],
+        mode,
+      });
+      expect(a).toEqual(b);
+      expect(new Set(a).size).toBe(5);
+    }
+  });
+
+  it('reverses expected recall order only for reverse mode', () => {
+    const seq = [1, 4, 7, 8];
+    expect(expectedSequenceForMode(seq, 'path')).toEqual([1, 4, 7, 8]);
+    expect(expectedSequenceForMode(seq, 'blind')).toEqual([1, 4, 7, 8]);
+    expect(expectedSequenceForMode(seq, 'timed')).toEqual([1, 4, 7, 8]);
+    expect(expectedSequenceForMode(seq, 'reverse')).toEqual([8, 7, 4, 1]);
   });
 });

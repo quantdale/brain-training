@@ -197,97 +197,83 @@
   },
   {
     "index": 29,
-    "id": "memory-pattern-tap-back",
-    "name": "Pattern Tap Back",
-    "domain": "memory",
-    "concept": "A connected trail of neighboring tactile tiles ends at a tap ripple."
-  },
-  {
-    "index": 30,
     "id": "memory-prospective-cue",
     "name": "Cue Keeper",
     "domain": "memory",
     "concept": "A pinned symbol watchlist is retained while an arriving matching star calls for the explicit SIGNAL response."
   },
   {
-    "index": 31,
+    "index": 30,
     "id": "memory-running-order",
     "name": "Running Order",
     "domain": "memory",
     "concept": "Faded earlier symbols leave a crisp last-three window, then a recall arrow returns to three empty slots."
   },
   {
-    "index": 32,
-    "id": "memory-sequence-memory",
-    "name": "Sequence Memory",
-    "domain": "memory",
-    "concept": "Four colored tactile Simon pads form one console, with one pad actively pulsing."
-  },
-  {
-    "index": 33,
+    "index": 31,
     "id": "spatial-coordinate-turn",
     "name": "Coordinate Turn",
     "domain": "spatial",
     "concept": "A large compass with a ghost north needle, solid east needle and clockwise turn arc."
   },
   {
-    "index": 34,
+    "index": 32,
     "id": "spatial-fold-match",
     "name": "Fold Match",
     "domain": "spatial",
     "concept": "One raised paper flap casts a trapezoid shadow; exact mirrored marks merge onto the kept half."
   },
   {
-    "index": 35,
+    "index": 33,
     "id": "spatial-grid-nav",
     "name": "Grid Navigator",
     "domain": "spatial",
     "concept": "A five-by-five navigation board carries one bold continuous two-turn route."
   },
   {
-    "index": 36,
+    "index": 34,
     "id": "spatial-mental-rotation",
     "name": "Mental Rotation",
     "domain": "spatial",
     "concept": "Two identical asymmetric polyominoes preserve three distinct block colors through an exact clockwise quarter-turn."
   },
   {
-    "index": 37,
+    "index": 35,
     "id": "spatial-transform-match",
     "name": "Transform Match",
     "domain": "spatial",
     "concept": "Two sparse asymmetric patterns reflect exactly across a visible vertical mirror axis."
   },
   {
-    "index": 38,
+    "index": 36,
     "id": "speed-color-match",
     "name": "Color Match",
     "domain": "speed",
     "concept": "A large physical blue swatch connects directly to its matching blue response chip."
   },
   {
-    "index": 39,
+    "index": 37,
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "domain": "speed",
     "concept": "A sweeping stroke links scattered number tokens from 2 to 5 to 9."
   },
   {
-    "index": 40,
+    "index": 38,
     "id": "speed-quick-compare",
     "name": "Quick Compare",
     "domain": "speed",
     "concept": "Two large numerical cards face one another across a bold comparison sign."
   },
   {
-    "index": 41,
+    "index": 39,
     "id": "speed-reaction-time",
     "name": "Reaction Time",
     "domain": "speed",
     "concept": "One stationary green signal button: wait, then react."
   },
   {
-    "index": 42,
+    "index": 40,
     "id": "speed-tap-rush",
     "name": "Tap Rush",
     "domain": "speed",

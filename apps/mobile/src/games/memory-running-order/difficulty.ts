@@ -13,26 +13,63 @@ import type { DifficultyLevel, DifficultyProfile } from "@/sdk";
 
 import type { RunningOrderDifficultyParams } from "./types";
 
+/**
+ * Minimum number of leading distractor items that MUST be dropped from every
+ * stream (`streamLen >= recallLength + MIN_DROPPED_ITEMS`, fixing AT-06).
+ */
+export const MIN_DROPPED_ITEMS = 2;
+
+/** Guaranteed dropped-item cushion per difficulty (2 on easy/normal/adaptive, up to 4 on expert). */
+export function minDropsForLevel(level: DifficultyLevel): number {
+  switch (level) {
+    case "easy":
+      return 2;
+    case "normal":
+      return 2;
+    case "hard":
+      return 3;
+    case "expert":
+      return 4;
+    case "adaptive":
+      return 2;
+  }
+}
+
 /** Fixed-level tuning: stream length, recall length, flash timing, rounds. */
 export const RUNNING_ORDER_DIFFICULTY_PARAMS: Readonly<
- Record<Exclude<DifficultyLevel, "adaptive">, RunningOrderDifficultyParams>
+  Record<Exclude<DifficultyLevel, "adaptive">, RunningOrderDifficultyParams>
 > = {
- easy: { streamLen: 3, initialRecallLength: 2, flashMs: 900, rounds: 4 },
- normal: { streamLen: 4, initialRecallLength: 3, flashMs: 800, rounds: 5 },
- hard: { streamLen: 6, initialRecallLength: 3, flashMs: 700, rounds: 6 },
- expert: { streamLen: 8, initialRecallLength: 4, flashMs: 650, rounds: 7 },
+  easy: { streamLen: 5, initialRecallLength: 2, flashMs: 900, rounds: 4, maxRecallLength: 3 },
+  normal: { streamLen: 6, initialRecallLength: 3, flashMs: 800, rounds: 5, maxRecallLength: 4 },
+  hard: { streamLen: 8, initialRecallLength: 3, flashMs: 700, rounds: 6, maxRecallLength: 5 },
+  expert: { streamLen: 10, initialRecallLength: 4, flashMs: 650, rounds: 7, maxRecallLength: 6 },
 };
 
-/** Adaptive tuning: neutral 4-stream board; recall length moves within [2, 5]. */
+/** Adaptive tuning: 7-item stream; recall length moves within [2, 5] (always >= 2 drops). */
 export const ADAPTIVE_PARAMS: Readonly<RunningOrderDifficultyParams> =
- Object.freeze({
-  streamLen: 5,
-  initialRecallLength: 3,
-  flashMs: 800,
-  rounds: 6,
-  minRecallLength: 2,
-  maxRecallLength: 5,
- });
+  Object.freeze({
+    streamLen: 7,
+    initialRecallLength: 3,
+    flashMs: 800,
+    rounds: 6,
+    minRecallLength: 2,
+    maxRecallLength: 5,
+  });
+
+/**
+ * Maximum recall length permitted for a parameter set while preserving the
+ * guaranteed drop-count cushion (`streamLen - recallLength >= minDrops`).
+ */
+export function maxRecallLengthForParams(
+  params: RunningOrderDifficultyParams,
+  level?: DifficultyLevel,
+): number {
+  const dropFloor = level !== undefined ? minDropsForLevel(level) : MIN_DROPPED_ITEMS;
+  const streamCap = Math.max(1, params.streamLen - dropFloor);
+  return params.maxRecallLength !== undefined
+    ? Math.max(1, Math.min(params.maxRecallLength, streamCap))
+    : streamCap;
+}
 
 /** Canonical parameters for a level (fresh object; never the frozen defaults). */
 export function runningOrderParamsForLevel(
@@ -89,24 +126,21 @@ export function runningOrderParamsFromProfile(
 
 /**
  * Recall length of the next round. Fixed levels escalate by one on a pass
- * (capped at the stream length) and hold on a failure; adaptive moves ±1
- * within [minRecallLength, maxRecallLength].
+ * (capped at `maxRecallLengthForParams`, never collapsing drops below 2) and
+ * hold on a failure; adaptive moves ±1 within [minRecallLength, max].
  */
 export function nextRecallLength(
- prevLength: number,
- passed: boolean,
- level: DifficultyLevel,
- params: RunningOrderDifficultyParams,
+  prevLength: number,
+  passed: boolean,
+  level: DifficultyLevel,
+  params: RunningOrderDifficultyParams,
 ): number {
- if (level === "adaptive") {
-  const min = params.minRecallLength ?? params.initialRecallLength;
-  const max = Math.min(
-   params.maxRecallLength ?? params.streamLen,
-   params.streamLen,
-  );
-  return Math.min(max, Math.max(min, prevLength + (passed ? 1 : -1)));
- }
- return passed ? Math.min(params.streamLen, prevLength + 1) : prevLength;
+  const max = maxRecallLengthForParams(params, level);
+  if (level === "adaptive") {
+    const min = params.minRecallLength ?? params.initialRecallLength;
+    return Math.min(max, Math.max(min, prevLength + (passed ? 1 : -1)));
+  }
+  return passed ? Math.min(max, prevLength + 1) : prevLength;
 }
 
 /**
@@ -115,21 +149,18 @@ export function nextRecallLength(
  * into [0, 1] over [minRecallLength, maxRecallLength].
  */
 export function sessionChallengeRating(
- level: DifficultyLevel,
- profile: DifficultyProfile,
- finalRecallLength: number,
+  level: DifficultyLevel,
+  profile: DifficultyProfile,
+  finalRecallLength: number,
 ): number {
- if (level !== "adaptive") {
-  return profile.challengeRating;
- }
- const params = runningOrderParamsFromProfile(profile);
- const min = params.minRecallLength ?? params.initialRecallLength;
- const max = Math.min(
-  params.maxRecallLength ?? params.streamLen,
-  params.streamLen,
- );
- const span = max - min;
- return span > 0
-  ? Math.min(1, Math.max(0, (finalRecallLength - min) / span))
-  : profile.challengeRating;
+  if (level !== "adaptive") {
+    return profile.challengeRating;
+  }
+  const params = runningOrderParamsFromProfile(profile);
+  const min = params.minRecallLength ?? params.initialRecallLength;
+  const max = maxRecallLengthForParams(params, level);
+  const span = max - min;
+  return span > 0
+    ? Math.min(1, Math.max(0, (finalRecallLength - min) / span))
+    : profile.challengeRating;
 }

@@ -6,9 +6,9 @@ import type { DifficultyLevel } from '@/sdk';
 import { memoryGameReducer } from '../reducer';
 import { createInitialMemoryState, recallStamp, revealStamp, windowStamp } from '../types';
 import type { MemoryGameState } from '../types';
-import { generateRoundSequence } from '../generator';
+import { expectedSequenceForMode, generateRoundSequence } from '../generator';
 import { perfectSessionScore } from '../scoring';
-import { MEMORY_DIFFICULTY_PARAMS } from '../difficulty';
+import { MEMORY_DIFFICULTY_PARAMS, recallBudgetMs } from '../difficulty';
 
 function startSession(
   seed: string,
@@ -181,10 +181,11 @@ describe('next-round', () => {
   });
 
   it('moves to results after the final round', () => {
-    let state = startSession('final', 'easy'); // 4 rounds
+    let state = startSession('final', 'easy'); // 4 rounds (path, path, reverse, timed)
     for (let round = 0; round < 4; round += 1) {
       state = revealAll(state);
-      for (const tile of state.sequence) {
+      const expected = expectedSequenceForMode(state.sequence, state.roundMode);
+      for (const tile of expected) {
         state = memoryGameReducer(state, { stamp: recallStamp(state), type: 'tap-tile', index: tile });
       }
       state = memoryGameReducer(state, { stamp: windowStamp(state), nowMs: state.revealDeadlineMs, type: 'next-round' });
@@ -343,5 +344,79 @@ describe('restart leak guards (campaign 023 audit)', () => {
     expect(restarted.authoritativeCurrency).toBeNull();
     expect(restarted.authoritativeDeltas).toEqual([]);
     expect(restarted.lastError).toBeNull();
+  });
+});
+
+describe('folded Memory modes (reverse, blind, timed, committed onset)', () => {
+  it('supports select-mode and qa/force-state mode selection in intro only', () => {
+    let state = memoryGameReducer(createInitialMemoryState(), { type: 'select-mode', mode: 'reverse' });
+    expect(state.sessionMode).toBe('reverse');
+    state = memoryGameReducer(state, { type: 'qa/force-state', patch: { mode: 'timed' } });
+    expect(state.sessionMode).toBe('timed');
+    // Ignored once session starts
+    state = memoryGameReducer(state, { type: 'start-session', seed: 'm1', sessionId: 's1', startedAtMs: 0, nowMs: 0 });
+    expect(state.roundMode).toBe('timed');
+    expect(memoryGameReducer(state, { type: 'select-mode', mode: 'path' }).sessionMode).toBe('timed');
+  });
+
+  it('scores reverse mode in reverse tap order and fails forward tap', () => {
+    let state = memoryGameReducer(createInitialMemoryState(), { type: 'select-mode', mode: 'reverse' });
+    state = memoryGameReducer(state, { type: 'start-session', seed: 'rev-1', sessionId: 's1', startedAtMs: 0, nowMs: 0 });
+    state = revealAll(state);
+    expect(state.roundMode).toBe('reverse');
+
+    const reversed = [...state.sequence].reverse();
+    for (const tile of reversed) {
+      state = memoryGameReducer(state, { type: 'tap-tile', index: tile, stamp: recallStamp(state) });
+    }
+    expect(state.phase).toBe('roundResult');
+    expect(state.roundOutcome).toBe('passed');
+  });
+
+  it('arms timed recall only on commit-recall-onset, freezes on pause, and fails on timeout', () => {
+    let state = memoryGameReducer(createInitialMemoryState(), { type: 'select-mode', mode: 'timed' });
+    state = memoryGameReducer(state, { type: 'start-session', seed: 'timed-1', sessionId: 's1', startedAtMs: 0, nowMs: 0 });
+    state = revealAll(state);
+    expect(state.phase).toBe('input');
+    expect(state.recallOnsetMs).toBeNull();
+    const expectedBudget = recallBudgetMs(state.length, MEMORY_DIFFICULTY_PARAMS.normal);
+    expect(state.recallRemainingMs).toBe(expectedBudget);
+
+    // Timeout before committed onset is ignored
+    expect(
+      memoryGameReducer(state, { type: 'recall-timeout', nowMs: 99_999, stamp: windowStamp(state) }).phase,
+    ).toBe('input');
+
+    // Commit onset at t=4000
+    state = memoryGameReducer(state, { type: 'commit-recall-onset', nowMs: 4000, stamp: windowStamp(state) });
+    expect(state.recallOnsetMs).toBe(4000);
+    expect(state.recallDeadlineMs).toBe(4000 + expectedBudget);
+
+    // Pause after 1000ms, sleep 20s, resume: remaining budget must be preserved
+    state = memoryGameReducer(state, { type: 'pause', nowMs: 5000 });
+    expect(state.recallRemainingMs).toBe(expectedBudget - 1000);
+    state = memoryGameReducer(state, { type: 'resume', nowMs: 25_000 });
+    expect(state.recallDeadlineMs).toBe(25_000 + expectedBudget - 1000);
+
+    // Early timeout is ignored
+    expect(
+      memoryGameReducer(state, {
+        type: 'recall-timeout',
+        nowMs: state.recallDeadlineMs - 1,
+        stamp: windowStamp(state),
+      }).phase,
+    ).toBe('input');
+
+    // Exact deadline fails the round as timedOut
+    state = memoryGameReducer(state, {
+      type: 'recall-timeout',
+      nowMs: state.recallDeadlineMs,
+      stamp: windowStamp(state),
+    });
+    expect(state.phase).toBe('roundResult');
+    expect(state.roundOutcome).toBe('failed');
+    expect(state.timedOut).toBe(true);
+    expect(state.stats.roundsPlayed).toBe(1);
+    expect(state.stats.roundsPassed).toBe(0);
   });
 });

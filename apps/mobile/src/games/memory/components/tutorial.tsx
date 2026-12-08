@@ -183,13 +183,21 @@ function DemoGrid({ attempt, clock, onWrong, onDone, onSkip }: DemoGridProps) {
 
   const visualFor = (index: number): TileVisualState => {
     if (revealing) {
-      return index === sequence[revealedIndex] ? 'revealed' : 'idle';
+      if (index === sequence[revealedIndex]) {
+        return 'revealed';
+      }
+      if (sequence.slice(0, revealedIndex).includes(index)) {
+        return 'trail';
+      }
+      return 'idle';
     }
     if (sequence.slice(0, inputIndex).includes(index)) {
       return 'selected';
     }
     return index === wrongTile ? 'error' : 'idle';
   };
+
+  const demoTrail = revealing ? sequence.slice(0, revealedIndex + 1) : undefined;
 
   return (
     <View style={styles.body}>
@@ -205,6 +213,7 @@ function DemoGrid({ attempt, clock, onWrong, onDone, onSkip }: DemoGridProps) {
         gridSize={DEMO_GRID_SIZE}
         testID={testId(GAME_ID, 'tutorial-grid')}
         visualFor={visualFor}
+        trail={demoTrail}
         disabled={revealing}
         onPressTile={handleTap}
       />

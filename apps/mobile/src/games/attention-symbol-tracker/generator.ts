@@ -20,6 +20,7 @@
  */
 import type { Rng } from '@/sdk';
 
+import { generateMotTrajectories, type MotOrbTrajectory } from './mot';
 import { TRACKER_SYMBOL_COUNT } from './symbols';
 
 /** Upper bound on re-draw attempts before the last candidate is accepted. */
@@ -47,6 +48,8 @@ export interface GeneratedRound {
   readonly respondBoard: number[];
   /** The tracked symbol ids (the answer). */
   readonly trackedSymbolIds: number[];
+  /** Deterministic seeded MOT trajectories for each observe token. */
+  readonly trajectories: readonly MotOrbTrajectory[];
 }
 
 function buildRound(
@@ -93,7 +96,15 @@ function buildRound(
     }
   }
 
-  return { observeBoard, respondBoard, trackedSymbolIds };
+  const trajectories = generateMotTrajectories(
+    fork.fork('mot'),
+    gridSize,
+    observeBoard,
+    respondBoard,
+    trackedSymbolIds,
+  );
+
+  return { observeBoard, respondBoard, trackedSymbolIds, trajectories };
 }
 
 /** Generate one round (with near-duplicate avoidance). */

@@ -29,9 +29,12 @@ import {
   TUTORIAL_DEMO_RECALL,
   TUTORIAL_DEMO_STREAM,
 } from "../components/tutorial";
-import { RUNNING_ORDER_DIFFICULTY_PARAMS } from "../difficulty";
+import {
+  RUNNING_ORDER_DIFFICULTY_PARAMS,
+  nextRecallLength,
+} from "../difficulty";
 import { generateStream, streamTarget } from "../generator";
-import RunningOrderScreen from "../screen";
+import RunningOrderScreen, { REVEAL_ISI_MS } from "../screen";
 import { seedToNumber } from "../session";
 import type { SessionPersistence } from "../session";
 import { SYMBOL_COUNT } from "../symbols";
@@ -235,6 +238,50 @@ describe("RunningOrderScreen", () => {
     expect(screen.getByTestId(testId(GAME_ID, "start"))).toBeOnTheScreen();
   });
 
+  it("inserts a 150ms ISI blank gap between consecutive stream items so repeats stay distinct (AT-06)", async () => {
+    const { clock } = await renderScreen({ seed: "isi-gap-test" });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
+
+    // First item is immediately visible (no leading ISI before item 0).
+    expect(
+      screen.getByTestId(testId(GAME_ID, "reveal-symbol")),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(testId(GAME_ID, "reveal-isi"), {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+
+    // Advancing to item 1 enters the 150ms blank ISI gap first.
+    await advanceTime(clock, FLASH_MS);
+    expect(
+      screen.getByTestId(testId(GAME_ID, "reveal-isi"), {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId(testId(GAME_ID, "reveal-symbol"))).toBeNull();
+
+    // Still blank just before REVEAL_ISI_MS elapses.
+    await advanceTime(clock, REVEAL_ISI_MS - 10);
+    expect(
+      screen.getByTestId(testId(GAME_ID, "reveal-isi"), {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId(testId(GAME_ID, "reveal-symbol"))).toBeNull();
+
+    // After REVEAL_ISI_MS, the next symbol appears.
+    await advanceTime(clock, 10);
+    expect(
+      screen.queryByTestId(testId(GAME_ID, "reveal-isi"), {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByTestId(testId(GAME_ID, "reveal-symbol")),
+    ).toBeOnTheScreen();
+  });
+
   it("plays a full normal session end-to-end and persists the record", async () => {
     const seed = "screen-test-seed";
     const { clock, persister } = await renderScreen({ seed });
@@ -272,7 +319,7 @@ describe("RunningOrderScreen", () => {
         );
       }
       prevTarget = target;
-      recallLength = Math.min(STREAM_LEN, recallLength + 1);
+      recallLength = nextRecallLength(recallLength, true, "normal", NORMAL);
     }
 
     expect(screen.getByTestId(testId(GAME_ID, "round-passed"))).toBeOnTheScreen();
@@ -305,7 +352,7 @@ describe("RunningOrderScreen", () => {
     expect(input.session.normalizedResult).toBe(1);
     const raw = input.session.rawResult as RunningOrderRawResult;
     expect(raw.score).toBe(perfectSessionScore(NORMAL));
-    expect(raw.diagnosticMetadata.gameVersion).toBe("1.2.0");
+    expect(raw.diagnosticMetadata.gameVersion).toBe("1.3.0");
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe("normal");
     expect(raw.forced).toBe(false);
@@ -366,12 +413,12 @@ describe("RunningOrderScreen", () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "resume")));
     expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
 
-    // The remaining flashes are still required (3 ticks left after resume),
+    // The remaining flashes are still required (STREAM_LEN - 1 ticks left after resume),
     // one per advance: each tick is scheduled only after the previous settles.
-    await advanceTime(clock, FLASH_MS);
-    expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
-    await advanceTime(clock, FLASH_MS);
-    expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
+    for (let remaining = STREAM_LEN - 1; remaining > 1; remaining -= 1) {
+      await advanceTime(clock, FLASH_MS);
+      expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
+    }
     await advanceTime(clock, FLASH_MS);
     expect(screen.getByTestId(testId(GAME_ID, "input"))).toBeOnTheScreen();
   });

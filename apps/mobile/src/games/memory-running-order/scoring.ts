@@ -27,6 +27,7 @@ import type {
  PerformanceNormalizer,
 } from "@/sdk";
 
+import { maxRecallLengthForParams, minDropsForLevel } from "./difficulty";
 import { GAME_ID } from "./types";
 import type {
  RunningOrderDifficultyParams,
@@ -46,24 +47,25 @@ export function roundScore(
  * recall length escalated to the cap). Used by QA force-win and tests.
  */
 export function perfectSessionScore(
- params: RunningOrderDifficultyParams,
+  params: RunningOrderDifficultyParams,
 ): number {
- let total = 0;
- for (let round = 0; round < params.rounds; round += 1) {
-  const length = Math.min(params.initialRecallLength + round, params.streamLen);
-  total += roundScore(length, params.initialRecallLength);
- }
- return total;
+  const cap = maxRecallLengthForParams(params);
+  let total = 0;
+  for (let round = 0; round < params.rounds; round += 1) {
+    const length = Math.min(params.initialRecallLength + round, cap);
+    total += roundScore(length, params.initialRecallLength);
+  }
+  return total;
 }
 
 /** Largest recall length reachable within a level's escalation. */
 export function referenceMaxTargets(
- params: RunningOrderDifficultyParams,
+  params: RunningOrderDifficultyParams,
 ): number {
- return Math.min(
-  params.streamLen,
-  params.initialRecallLength + (params.rounds - 1),
- );
+  return Math.min(
+    maxRecallLengthForParams(params),
+    params.initialRecallLength + (params.rounds - 1),
+  );
 }
 
 /** Share of rounds passed; 0 when nothing was played (division guard). */
@@ -100,10 +102,8 @@ export function normalizeRunningOrderResult(
 }
 
 function referenceMaxTargetsGrid(raw: RunningOrderRawResult): number {
- return Math.min(
-  raw.streamLen,
-  raw.initialRecallLength + (raw.totalRounds - 1),
- );
+  const cap = Math.max(1, raw.streamLen - minDropsForLevel(raw.difficulty));
+  return Math.min(cap, raw.initialRecallLength + (raw.totalRounds - 1));
 }
 
 /** SDK-conformant normalizer instance for the Running Order game. */

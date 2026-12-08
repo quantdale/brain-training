@@ -22,7 +22,7 @@ describe("runningOrderParamsForLevel / resolve", () => {
   });
   it("carries the game tuning into the resolved profile parameters", () => {
     const profile = resolveRunningOrderDifficulty("hard");
-    expect(profile.parameters.streamLen).toBe(6);
+    expect(profile.parameters.streamLen).toBe(8);
     expect(profile.parameters.initialRecallLength).toBe(3);
     expect(profile.parameters.flashMs).toBe(700);
     expect(profile.parameters.rounds).toBe(6);
@@ -44,7 +44,7 @@ describe("runningOrderParamsForLevel / resolve", () => {
 describe("runningOrderParamsFromProfile", () => {
   it("recovers params and throws on missing numeric fields", () => {
     const profile = resolveRunningOrderDifficulty("hard");
-    expect(runningOrderParamsFromProfile(profile).streamLen).toBe(6);
+    expect(runningOrderParamsFromProfile(profile).streamLen).toBe(8);
     const broken = {
       ...profile,
       parameters: { streamLen: 6 },
@@ -61,7 +61,7 @@ describe("runningOrderParamsFromProfile", () => {
 });
 
 describe("nextRecallLength", () => {
-  it("escalates by one on a pass (capped at the stream length)", () => {
+  it("escalates by one on a pass (capped below streamLen to guarantee >= 2 drops)", () => {
     expect(
       nextRecallLength(
         3,
@@ -77,7 +77,7 @@ describe("nextRecallLength", () => {
         "normal",
         RUNNING_ORDER_DIFFICULTY_PARAMS.normal,
       ),
-    ).toBe(4); // capped at streamLen
+    ).toBe(4); // capped at streamLen - 2 (AT-06)
   });
   it("holds on a failure", () => {
     expect(

@@ -16,6 +16,29 @@ import type {
 /** Stable game id (must match game.json). Never rename once shipped. */
 export const GAME_ID = 'memory';
 
+/** Per-round mechanic folded from Memory, Pattern Tap Back, and Sequence Memory. */
+export type MemoryRoundMode = 'path' | 'reverse' | 'blind' | 'timed';
+
+/** Session-level mode: `'mixed'` rotates modes across rounds, or lock a single mode. */
+export type MemorySessionMode = 'mixed' | MemoryRoundMode;
+
+export const MEMORY_ROUND_MODES: readonly MemoryRoundMode[] = Object.freeze([
+  'path',
+  'reverse',
+  'blind',
+  'timed',
+]);
+
+export function isMemorySessionMode(value: unknown): value is MemorySessionMode {
+  return (
+    value === 'mixed' ||
+    value === 'path' ||
+    value === 'reverse' ||
+    value === 'blind' ||
+    value === 'timed'
+  );
+}
+
 /** Game-defined difficulty tuning; recorded in the resolved difficulty profile. */
 export interface MemoryDifficultyParams {
   /** Total tiles in the grid (9 → 3×3, 16 → 4×4). */
@@ -26,6 +49,10 @@ export interface MemoryDifficultyParams {
   readonly revealMs: number;
   /** Number of rounds in a session. */
   readonly rounds: number;
+  /** Base recall time budget (ms) used in `timed` rounds. */
+  readonly recallBaseMs?: number;
+  /** Additional recall time budget (ms) per tile in `timed` rounds. */
+  readonly recallPerTileMs?: number;
   /** Adaptive-only: per-round sequence-length lower bound. */
   readonly minSequenceLength?: number;
   /** Adaptive-only: per-round sequence-length upper bound. */
@@ -75,6 +102,8 @@ export interface MemoryRawResult extends GameRawResult {
   readonly revealMs: number;
   readonly challengeRating: number;
   readonly difficulty: DifficultyLevel;
+  readonly sessionMode?: MemorySessionMode;
+  readonly modesPlayed?: readonly MemoryRoundMode[];
   readonly seed: string;
   readonly gameVersion: string;
   /** Null only for non-procedural games; Memory always ships a generator. */
@@ -95,6 +124,8 @@ export interface QaForceStatePatch extends Readonly<Record<string, unknown>> {
   readonly seed?: string | number;
   /** Difficulty for the next session. */
   readonly difficulty?: DifficultyLevel;
+  /** Session mode for the next session (`mixed`, `path`, `reverse`, `blind`, `timed`). */
+  readonly mode?: MemorySessionMode;
 }
 
 /** A callback remains bound to the session, round, phase and pause epoch it rendered. */
@@ -116,8 +147,11 @@ export interface MemoryRecallStamp extends MemoryWindowStamp {
 
 export type MemoryAction =
   | { type: 'select-difficulty'; level: DifficultyLevel }
+  | { type: 'select-mode'; mode: MemorySessionMode }
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number; nowMs: number }
   | { type: 'reveal-tick'; nowMs: number; stamp: MemoryRevealStamp }
+  | { type: 'commit-recall-onset'; nowMs: number; stamp: MemoryWindowStamp }
+  | { type: 'recall-timeout'; nowMs: number; stamp: MemoryWindowStamp }
   | { type: 'tap-tile'; index: number; stamp: MemoryRecallStamp }
   | { type: 'next-round'; nowMs: number; stamp: MemoryWindowStamp }
   | { type: 'pause'; nowMs: number }
@@ -154,6 +188,12 @@ export interface MemoryGameState {
   paused: boolean;
   /** Selected difficulty (preselected 'normal' in the intro). */
   difficulty: DifficultyLevel | null;
+  /** Selected session mode (`mixed` rotates Path/Timed/Reverse/Blind across rounds). */
+  sessionMode: MemorySessionMode;
+  /** Active mechanic for the current round. */
+  roundMode: MemoryRoundMode;
+  /** Modes played in this session (in round order). */
+  modesPlayed: readonly MemoryRoundMode[];
   /** Resolved difficulty profile for the active session. */
   profile: DifficultyProfile | null;
   /** QA-injected seed for the next session; null = random per session. */
@@ -176,6 +216,13 @@ export interface MemoryGameState {
   /** Exact current-tile exposure deadline and the frozen pause remainder. */
   revealDeadlineMs: number;
   revealRemainingMs: number;
+  /** Committed onset of the recall (`input`) phase via `useLayoutEffect`; null until committed. */
+  recallOnsetMs: number | null;
+  /** Exact recall deadline and frozen pause remainder for `timed` rounds. */
+  recallDeadlineMs: number;
+  recallRemainingMs: number;
+  /** True when the current round failed because the `timed` recall clock expired. */
+  timedOut: boolean;
   /** Next expected position during input. */
   inputIndex: number;
   /** Taps recorded this round (in order). */
@@ -205,6 +252,9 @@ export function createInitialMemoryState(): MemoryGameState {
     inputEpoch: 0,
     paused: false,
     difficulty: 'normal',
+    sessionMode: 'mixed',
+    roundMode: 'path',
+    modesPlayed: [],
     profile: null,
     seedOverride: null,
     seed: '',
@@ -219,6 +269,10 @@ export function createInitialMemoryState(): MemoryGameState {
     revealedIndex: -1,
     revealDeadlineMs: 0,
     revealRemainingMs: 0,
+    recallOnsetMs: null,
+    recallDeadlineMs: 0,
+    recallRemainingMs: 0,
+    timedOut: false,
     inputIndex: 0,
     taps: [],
     roundOutcome: null,

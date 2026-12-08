@@ -11,13 +11,10 @@ import { StyleSheet } from 'react-native';
 import { testId } from '@/sdk';
 import { Colors } from '@/constants/theme';
 import { ItemTile } from '../components/tile';
+import { DEVIATION_VARIANTS } from '../generator';
 import { GAME_ID } from '../types';
-import type { DeviationSpec } from '../types';
 
-const DEVIATION: DeviationSpec = {
-  kind: 'shape', key: 'shape-circle-square', glyph: '●', color: null,
-  rotation: 0, oddGlyph: '■', oddColor: null, oddRotation: 0,
-};
+const DEVIATION = DEVIATION_VARIANTS[0][0];
 
 describe('Odd One Out option affordance', () => {
   it('outlines idle tiles with the interactive-boundary token at option weight', async () => {

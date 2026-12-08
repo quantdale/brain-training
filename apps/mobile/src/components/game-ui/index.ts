@@ -16,7 +16,7 @@ export { PauseOverlay } from './pause-overlay';
 export type { PauseOverlayProps } from './pause-overlay';
 
 export { TutorialFrame } from './tutorial-frame';
-export type { TutorialFrameProps } from './tutorial-frame';
+export type { TutorialFeedback, TutorialFrameProps } from './tutorial-frame';
 
 export { QaPanelShell } from './qa-panel-shell';
 export type { QaPanelShellProps } from './qa-panel-shell';

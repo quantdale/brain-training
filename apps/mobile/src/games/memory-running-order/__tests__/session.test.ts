@@ -39,14 +39,14 @@ describe("buildRunningOrderRawResult", () => {
     expect(raw.scoringVersion).toBe(SCORING_VERSION);
     expect(raw.seed).toBe("seed-x");
     expect(raw.difficulty).toBe("normal");
-    expect(raw.streamLen).toBe(4);
+    expect(raw.streamLen).toBe(6);
     expect(raw.initialRecallLength).toBe(3);
     expect(raw.flashMs).toBe(800);
     expect(raw.totalRounds).toBe(5);
     expect(raw.challengeRating).toBe(0.5);
     expect(raw.forced).toBe(false);
     expect(raw.generatorInfo.rngAlgorithm).toBe(RNG_ALGORITHM_VERSION);
-    expect(raw.generatorInfo.streamLen).toBe(4);
+    expect(raw.generatorInfo.streamLen).toBe(6);
     expect(raw.generatorInfo.rounds).toBe(5);
     expect(raw.diagnosticMetadata.gameId).toBe("memory-running-order");
     expect(raw.diagnosticMetadata.seed).toBe("seed-x");
@@ -144,7 +144,7 @@ describe("buildSessionRecord", () => {
     expect(record.gameId).toBe("memory-running-order");
     expect(record.gameVersion).toBe(1_000_000);
     expect(record.generatorVersion).toBe(1_000_000);
-    expect(record.scoringVersion).toBe(1_000_000);
+    expect(record.scoringVersion).toBe(1_001_000);
     expect(record.seed).toBe(seedToNumber("rec-seed"));
     // `GameSessionRecord.difficulty` is `unknown` at the db boundary; the
     // session builder stores the resolved profile document.

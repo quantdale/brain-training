@@ -208,6 +208,34 @@ describe('next-round', () => {
     const state = startSession('x');
     expect(targetCountGameReducer(state, { stamp: inputStamp(state), nowMs: state.deadlineMs, type: 'next-round' }).phase).toBe('showGrid');
   });
+
+  it('scales grid size and time budget up and down in adaptive mode', () => {
+    let state = startSession('adaptive-scale', 'adaptive');
+    expect(state.adaptiveTier).toBe(1);
+    expect(state.currentRound?.gridSize).toBe(16); // 4x4 normal baseline
+    expect(state.currentRoundTimeMs).toBe(9000);
+
+    // Correct answer steps up to tier 2 (5x5, 7000ms).
+    state = answerCorrectly(state);
+    state = targetCountGameReducer(state, { stamp: inputStamp(state), nowMs: state.deadlineMs, type: 'next-round' });
+    expect(state.adaptiveTier).toBe(2);
+    expect(state.currentRound?.gridSize).toBe(25);
+    expect(state.currentRoundTimeMs).toBe(7000);
+
+    // Another correct answer steps up to tier 3 (6x6, 5500ms).
+    state = answerCorrectly(state);
+    state = targetCountGameReducer(state, { stamp: inputStamp(state), nowMs: state.deadlineMs, type: 'next-round' });
+    expect(state.adaptiveTier).toBe(3);
+    expect(state.currentRound?.gridSize).toBe(36);
+    expect(state.currentRoundTimeMs).toBe(5500);
+
+    // Wrong answer steps down to tier 2 (5x5, 7000ms).
+    state = targetCountGameReducer(state, { stamp: inputStamp(state), type: 'answer', selectedCount: -1, nowMs: state.roundStartedAtMs + 500 });
+    state = targetCountGameReducer(state, { stamp: inputStamp(state), nowMs: state.deadlineMs, type: 'next-round' });
+    expect(state.adaptiveTier).toBe(2);
+    expect(state.currentRound?.gridSize).toBe(25);
+    expect(state.currentRoundTimeMs).toBe(7000);
+  });
 });
 
 describe('pause / resume', () => {

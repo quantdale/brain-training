@@ -191,6 +191,10 @@ export interface TargetCountGameState {
   roundStartedAtMs: number;
   deadlineMs: number;
   remainingMs: number;
+  /** Time budget (ms) for the active round (tracks adaptive tier changes). */
+  currentRoundTimeMs: number;
+  /** Adaptive tier index (0=easy .. 3=expert); starts at 1 (normal). */
+  adaptiveTier: number;
   /** 0-based index of the current round. */
   roundIndex: number;
   /** The current round's grid + answer metadata (null before start-session). */
@@ -236,6 +240,8 @@ export function createInitialTargetCountState(): TargetCountGameState {
     roundStartedAtMs: 0,
     deadlineMs: 0,
     remainingMs: 0,
+    currentRoundTimeMs: 0,
+    adaptiveTier: 1,
     roundIndex: 0,
     currentRound: null,
     prevRound: null,

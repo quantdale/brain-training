@@ -13,20 +13,20 @@ import { Tile } from '../components/tile';
 import { GAME_ID } from '../types';
 
 describe('VisualSearch Tile accessibility (no answer leak)', () => {
-  it('describes the visible orange feature without classifying the target', async () => {
+  it('describes the visible two-feature conjunction without classifying the target', async () => {
     const { getByTestId } = await render(
-      <Tile index={2} visual="target" onPressTile={() => {}} />,
+      <Tile index={2} item={{ shape: 'triangle', tone: 'amber' }} visual="idle" onPressTile={() => {}} />,
     );
     const el = getByTestId(testId(GAME_ID, 'tile', '2'));
-    expect(el.props.accessibilityLabel).toBe('Tile 3, orange square');
+    expect(el.props.accessibilityLabel).toBe('Tile 3, ringed amber triangle');
     expect(el.props.accessibilityLabel).not.toMatch(/odd one|target|answer/i);
   });
 
-  it('describes a distractor surface without classifying it', async () => {
+  it('describes a distractor conjunction without classifying it', async () => {
     const { getByTestId } = await render(
-      <Tile index={5} visual="idle" onPressTile={() => {}} />,
+      <Tile index={5} item={{ shape: 'circle', tone: 'cobalt' }} visual="idle" onPressTile={() => {}} />,
     );
-    expect(getByTestId(testId(GAME_ID, 'tile', '5')).props.accessibilityLabel).toMatch(/^Tile 6, (white|dark blue) square$/);
+    expect(getByTestId(testId(GAME_ID, 'tile', '5')).props.accessibilityLabel).toBe('Tile 6, solid blue circle');
   });
 
   it('reflects selected state only after a correct tap, never during play', async () => {

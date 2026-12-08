@@ -259,7 +259,7 @@ describe("GridRecallScreen", () => {
     expect(raw.score).toBe(
       perfectSessionScore(GRID_RECALL_DIFFICULTY_PARAMS.normal),
     );
-    expect(raw.diagnosticMetadata.gameVersion).toBe("1.2.0");
+    expect(raw.diagnosticMetadata.gameVersion).toBe("1.3.0");
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe("normal");
     expect(raw.forced).toBe(false);
@@ -523,16 +523,102 @@ describe("GridRecallScreen verdict language (campaign 025)", () => {
     ).toBe("no-hide-descendants");
   });
 
-  it("shows the animated live score in session and the final score in results", async () => {
+  it("distinguishes found (✓), missed (amber ring ○, never ✓), and extra (✕) cells after submit (AT-07)", async () => {
+    const seed = "verdict-3-state-at07";
+    const { clock } = await renderScreen({ seed });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
+    await advanceTime(clock, STUDY_MS);
+
+    const targets = generateTargetCells({
+      rng: createRng(seed),
+      roundIndex: 0,
+      gridSize: 16,
+      targetCount: 5,
+      prevTargets: null,
+    });
+    const targetSet = new Set(targets);
+    const wrongCell = Array.from({ length: 16 }, (_, i) => i).find(
+      (i) => !targetSet.has(i),
+    )!;
+    const foundTargets = targets.slice(0, 2);
+    const missedTargets = targets.slice(2);
+
+    for (const cell of foundTargets) {
+      await fireEvent.press(
+        screen.getByTestId(testId(GAME_ID, "cell", String(cell))),
+      );
+    }
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "cell", String(wrongCell))),
+    );
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "submit")));
+
+    expect(
+      screen.getByTestId(testId(GAME_ID, "round-failed")),
+    ).toBeOnTheScreen();
+
+    // Found targets: emerald ✓ + "Correct: Cell N"
+    for (const cell of foundTargets) {
+      const verdict = screen.getByTestId(
+        testId(GAME_ID, "cell-verdict", String(cell)),
+        { includeHiddenElements: true },
+      );
+      expect(statusIcon(verdict, "check")).not.toBeNull();
+      expect(
+        screen.getByTestId(testId(GAME_ID, "cell", String(cell))).props
+          .accessibilityLabel,
+      ).toBe(`Correct: Cell ${cell + 1}`);
+    }
+
+    // Missed targets: amber dashed outline + ○ ring (NEVER green ✓!) + "Missed target: Cell N"
+    for (const cell of missedTargets) {
+      const verdict = screen.getByTestId(
+        testId(GAME_ID, "cell-verdict", String(cell)),
+        { includeHiddenElements: true },
+      );
+      expect(statusIcon(verdict, "check")).toBeNull();
+      expect(
+        screen.getByTestId(
+          testId(GAME_ID, "cell-verdict-missed", String(cell)),
+          { includeHiddenElements: true },
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByTestId(testId(GAME_ID, "cell", String(cell))).props
+          .accessibilityLabel,
+      ).toBe(`Missed target: Cell ${cell + 1}`);
+    }
+
+    // Extra / wrong pick: crimson ✕ + "Wrong pick: Cell N"
+    expect(
+      statusIcon(
+        screen.getByTestId(
+          testId(GAME_ID, "cell-verdict", String(wrongCell)),
+          { includeHiddenElements: true },
+        ),
+        "close",
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByTestId(testId(GAME_ID, "cell", String(wrongCell))).props
+        .accessibilityLabel,
+    ).toBe(`Wrong pick: Cell ${wrongCell + 1}`);
+  });
+
+  it("shows live score in SessionHeader without duplicate stage strip and final score in results", async () => {
     const seed = "verdict-score";
     const { clock } = await renderScreen({ seed });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
     expect(
-      screen.getByTestId(testId(GAME_ID, "score-live")),
+      screen.getByTestId(testId(GAME_ID, "score")),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(testId(GAME_ID, "score-live")),
+    ).toBeNull();
 
-    // Pass round 1: the live readout counts up to the round score.
+    // Pass round 1: the header score updates to the round score.
     await advanceTime(clock, STUDY_MS);
     const targets = generateTargetCells({
       rng: createRng(seed),
@@ -550,10 +636,9 @@ describe("GridRecallScreen verdict language (campaign 025)", () => {
     expect(
       screen.getByTestId(testId(GAME_ID, "round-passed")),
     ).toBeOnTheScreen();
-    await advanceTime(clock, 1000); // let the count-up settle
     // Round 1 perfect on normal: 100 base + 15 × 0 extra cells.
-    expect(screen.getByTestId(testId(GAME_ID, "score-live"))).toHaveTextContent(
-      "100",
+    expect(screen.getByTestId(testId(GAME_ID, "score"))).toHaveTextContent(
+      "Score 100",
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "qa-toggle")));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "force-win")));

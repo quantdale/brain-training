@@ -556,6 +556,15 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     const versions = getGameVersionsFn(gameId, 'current');
     const baseVersions = getGameVersionsFn(gameId, 'base', baseRef);
     if (!versions) {
+      // Intentionally retired games (ADR-0009) remove their game directory and
+      // register an append-only tombstone in `src/registry/retired.ts`.
+      const gameDir = join(GAMES_DIR, gameId);
+      const retiredFile = join(REPO_ROOT, 'apps', 'mobile', 'src', 'registry', 'retired.ts');
+      const isRetiredTombstone =
+        !existsSync(gameDir) &&
+        existsSync(retiredFile) &&
+        readFileSync(retiredFile, 'utf8').includes(`'${gameId}':`);
+      if (isRetiredTombstone) continue;
       drifts.push({
         gameId,
         files: challengeFiles,

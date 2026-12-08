@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
 import { createFakeClock, createInMemoryTutorialStore, createRng, liveAudioHaptics, testId } from '@/sdk';
@@ -15,10 +14,15 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), navigate:
 
 const SEED = '077-memory-observed';
 
-/** Read the tile the player actually sees, independently of the generated answer. */
+/** Read the tile the player actually sees via its lit accessibility state/label. */
 function observedTile(gridId: string): number {
   const tiles = within(screen.getByTestId(gridId)).getAllByRole('button', { disabled: true });
-  const lit = tiles.filter((tile) => StyleSheet.flatten(tile.props.style).opacity === 0.85);
+  const lit = tiles.filter(
+    (tile) =>
+      typeof tile.props.accessibilityLabel === 'string' &&
+      tile.props.accessibilityLabel.startsWith('Lit: ') &&
+      tile.props.accessibilityState?.busy === true,
+  );
   expect(lit).toHaveLength(1);
   return Number(lit[0].props.testID.split('.').at(-1));
 }
