@@ -1,10 +1,10 @@
 # Atelier Redesign (`081`–`087`) reconciliation — 2026-12-08
 
-- **Resolved in `081`–`087`:** 3D domain emblem/cover visual clash (replaced with flat-2D Atelier emblems -88.5% and 35 unified flat-2D covers); dark answer border contrast & 4-tier WCAG AA surface contrast; unindexed workout provenance `LIMIT 500` & equal-timestamp rating tie-breaking; non-atomic session+workout writes; uncleaned backup picker cache & undisclosed Merge streak-inventory conflict; raw touch-target literals & `<44dp` pencil-grid controls; timer epoch leaks & tutorial interaction gaps; catalog redundancy (`42 → 35` active games with 7 append-only tombstones preserving history).
-- **Still open / NOT VALIDATED locally:**
-  - External ARTEMIS LLM credential returned `401 Invalid credential` on `atd35` (`bdf98804-9d5a-4bd3-a75e-d10b84ca526b`), blocking automated natural-language ARTEMIS journeys until the owner refreshes credentials in external `D:\Tools\artemis\.env`.
-  - `braintraining-qa36` still exhibits the 2026-12-04 ADB-shell timeout on this Windows host (`atd35` with `--no-snapshot` boots and runs cleanly, though headless `-no-window` SurfaceFlinger reports `0` rendered frames).
-  - Physical Android/ARM64, physical iOS, local iOS Simulator, TalkBack/VoiceOver, and 60 FPS hardware smoothness remain **NOT VALIDATED** locally.
+- **Resolved in `081`–`087` + `fix/087-qualification-remediation` (`91f1d5e3`):** 3D domain emblem/cover visual clash (replaced with flat-2D Atelier emblems -88.5% and 35 unified flat-2D covers); dark answer border contrast & 4-tier WCAG AA surface contrast; unindexed workout provenance `LIMIT 500` & equal-timestamp rating tie-breaking; non-atomic session+workout writes; uncleaned backup picker cache & undisclosed Merge streak-inventory conflict; raw touch-target literals & `<44dp` pencil-grid controls; timer epoch leaks & tutorial interaction gaps; catalog redundancy (`42 → 35` active games with 7 append-only tombstones preserving history); inter-game workout double-tap friction (`Continue →` now launches Legs 2..N directly into gameplay while deferring for first-play tutorials); async race between `handleSkipLeg`, `handleContinueNextLeg`, `handleLegComplete`, and `handleDirectExit` (`91f1d5e3`); Progress 12-week Activity heatmap 5-column stretched layout bug; Profile sensory card visible helper subtitles.
+- **Explicitly deferred under owner Maintenance Freeze (2026-12-08):**
+  - External ARTEMIS `openai` provider key returned `401 Incorrect API key provided` (`google` key valid) in external `D:\Tools\artemis\.env` (left untouched per rules), blocking automated ARTEMIS LLM journeys until refreshed externally.
+  - `braintraining-qa36` still exhibits the 2026-12-04 ADB-shell timeout on this Windows host (workaround: GPU-enabled headless `change7api35` with `-gpu host` quickboot renders full-color screenshots and real `gfxinfo` cleanly).
+  - Physical Android/ARM64, physical iOS, local iOS Simulator, TalkBack/VoiceOver, and physical 60/120 FPS hardware smoothness remain **NOT VALIDATED / DEFERRED** locally.
 
 # Production-readiness audit — 2026-12-07
 

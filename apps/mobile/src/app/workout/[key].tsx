@@ -30,6 +30,10 @@ import {
   type WorkoutLegOutcome,
   type WorkoutRunnerHostConfig,
 } from '@/components/game-host/game-host';
+import {
+  GameLaunchParamsProvider,
+  type GameLaunchParams,
+} from '@/components/game-host/launch-params';
 import { GameNotReady } from '@/components/game-not-ready';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card } from '@/components/ui';
@@ -177,11 +181,38 @@ export default function ContinuousWorkoutScreen() {
   const [summary, setSummary] = useState<WorkoutCompletionSummary | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  // True only when advancing from `LegCompleteBeat` ("Continue →") so Legs 2..N
+  // enter gameplay directly without a redundant "Begin Leg N" double-tap while
+  // initial entry/resume from Home keeps a safe non-running ready card.
+  const [autoStartLeg, setAutoStartLeg] = useState(false);
 
   const completedLegsRef = useRef<CompletedLegRecord[]>(completedLegs);
   useEffect(() => {
     completedLegsRef.current = completedLegs;
   }, [completedLegs]);
+
+  // Lifecycle & async-operation coordination refs:
+  // - `mountedRef` prevents post-unmount state updates from delayed DB writes.
+  // - `opEpochRef` invalidates in-flight async continuations upon reload or exit.
+  // - `skippingRef` / `completingLegRef` enforce synchronous mutual exclusion
+  //   between `handleSkipLeg`, `handleContinueNextLeg`, and `handleLegComplete`
+  //   even across rapid same-tick taps before React commits state updates.
+  // - `pendingBeatRef` avoids stale `pendingBeat` closures after async awaits.
+  const mountedRef = useRef(true);
+  const opEpochRef = useRef(0);
+  const skippingRef = useRef(false);
+  const completingLegRef = useRef(false);
+  const pendingBeatRef = useRef<PendingBeat | null>(pendingBeat);
+  useEffect(() => {
+    pendingBeatRef.current = pendingBeat;
+  }, [pendingBeat]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      opEpochRef.current += 1;
+    };
+  }, []);
 
   const loadSummaryFor = useCallback(
     async (
@@ -203,6 +234,9 @@ export default function ContinuousWorkoutScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    opEpochRef.current += 1;
+    skippingRef.current = false;
+    completingLegRef.current = false;
 
     (async () => {
       if (instanceKey === null) {
@@ -216,6 +250,8 @@ export default function ContinuousWorkoutScreen() {
       setLoadError(null);
       setPendingBeat(null);
       setExitConfirmOpen(false);
+      setSkipping(false);
+      setAutoStartLeg(false);
       try {
         const loaded = await getDb().workouts.getByDate(instanceKey);
         if (cancelled) return;
@@ -245,6 +281,7 @@ export default function ContinuousWorkoutScreen() {
 
     return () => {
       cancelled = true;
+      opEpochRef.current += 1;
     };
   }, [instanceKey, reloadNonce, loadSummaryFor]);
 
@@ -279,7 +316,11 @@ export default function ContinuousWorkoutScreen() {
 
   const handleLegComplete = useCallback(
     (outcome: WorkoutLegOutcome) => {
-      if (!instance || !activeGameId) return;
+      if (!instance || !activeGameId || completingLegRef.current || skippingRef.current) {
+        return;
+      }
+      completingLegRef.current = true;
+      const startEpoch = opEpochRef.current;
       const finishedLegIndex = activeLegIndex;
       const finishedGameId = activeGameId;
       const provenance: WorkoutSessionProvenance = {
@@ -302,94 +343,151 @@ export default function ContinuousWorkoutScreen() {
       setCompletedLegs(mergedRecords);
 
       void (async () => {
-        let updatedInstance: WorkoutInstance | null = null;
         try {
-          const advanceResult = await advanceWorkoutForSession({
-            gameId: finishedGameId,
-            workoutProvenance: provenance,
-          });
-          updatedInstance = advanceResult.instance;
-        } catch {
-          // If atomic commit already advanced or DB is mocked, re-read or derive next position.
+          let updatedInstance: WorkoutInstance | null = null;
           try {
-            updatedInstance = await getDb().workouts.getByDate(instance.date);
+            const advanceResult = await advanceWorkoutForSession({
+              gameId: finishedGameId,
+              workoutProvenance: provenance,
+            });
+            updatedInstance = advanceResult.instance;
           } catch {
-            updatedInstance = null;
+            // If atomic commit already advanced or DB is mocked, re-read or derive next position.
+            try {
+              updatedInstance = await getDb().workouts.getByDate(instance.date);
+            } catch {
+              updatedInstance = null;
+            }
           }
+          // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
+          // SessionRepository.completeSession advances the workout atomically in-tx,
+          // so the follow-up advanceWorkoutForSession call idempotently returns
+          // advanced: false and would otherwise leave Home stale.
+          emitWorkoutChanged();
+
+          if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+            return;
+          }
+
+          const nextIndex = Math.min(finishedLegIndex + 1, instance.gameIds.length);
+          const resolvedInstance: WorkoutInstance =
+            updatedInstance && updatedInstance.currentIndex >= nextIndex
+              ? updatedInstance
+              : {
+                  ...instance,
+                  currentIndex: nextIndex,
+                  status: nextIndex >= instance.gameIds.length ? 'completed' : 'active',
+                };
+
+          setInstance(resolvedInstance);
+
+          if (
+            resolvedInstance.status === 'completed' ||
+            resolvedInstance.currentIndex >= resolvedInstance.gameIds.length
+          ) {
+            const finalSummary = await loadSummaryFor(resolvedInstance, mergedRecords);
+            if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+              return;
+            }
+            setSummary(finalSummary);
+            setPendingBeat(null);
+            setPhase('summary');
+            return;
+          }
+
+          const nextGameId = resolvedInstance.gameIds[resolvedInstance.currentIndex];
+          setPendingBeat({
+            completedLegIndex: finishedLegIndex,
+            completedGameId: finishedGameId,
+            outcome,
+            nextGameId,
+            nextLegIndex: resolvedInstance.currentIndex,
+          });
+          setPhase('leg-beat');
+        } finally {
+          completingLegRef.current = false;
         }
-        // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
-        // SessionRepository.completeSession advances the workout atomically in-tx,
-        // so the follow-up advanceWorkoutForSession call idempotently returns
-        // advanced: false and would otherwise leave Home stale.
-        emitWorkoutChanged();
-
-        const nextIndex = Math.min(finishedLegIndex + 1, instance.gameIds.length);
-        const resolvedInstance: WorkoutInstance =
-          updatedInstance && updatedInstance.currentIndex >= nextIndex
-            ? updatedInstance
-            : {
-                ...instance,
-                currentIndex: nextIndex,
-                status: nextIndex >= instance.gameIds.length ? 'completed' : 'active',
-              };
-
-        setInstance(resolvedInstance);
-
-        if (
-          resolvedInstance.status === 'completed' ||
-          resolvedInstance.currentIndex >= resolvedInstance.gameIds.length
-        ) {
-          const finalSummary = await loadSummaryFor(resolvedInstance, mergedRecords);
-          setSummary(finalSummary);
-          setPendingBeat(null);
-          setPhase('summary');
-          return;
-        }
-
-        const nextGameId = resolvedInstance.gameIds[resolvedInstance.currentIndex];
-        setPendingBeat({
-          completedLegIndex: finishedLegIndex,
-          completedGameId: finishedGameId,
-          outcome,
-          nextGameId,
-          nextLegIndex: resolvedInstance.currentIndex,
-        });
-        setPhase('leg-beat');
       })();
     },
     [instance, activeGameId, activeLegIndex, loadSummaryFor],
   );
 
   const handleSkipLeg = useCallback(() => {
-    if (!instance || skipping || !canSkipLeg(instance)) return;
+    if (!instance || skippingRef.current || completingLegRef.current || !canSkipLeg(instance)) {
+      return;
+    }
+    skippingRef.current = true;
+    const startEpoch = opEpochRef.current;
     setSkipping(true);
+    setAutoStartLeg(false);
     void (async () => {
       try {
         const updated = await getDb().workouts.skipToLeg(
           instance.date,
           instance.currentIndex + 1,
         );
+        if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+          return;
+        }
         if (updated) {
           setInstance(updated);
           emitWorkoutChanged();
+          const currentBeat = pendingBeatRef.current;
+          if (
+            updated.status === 'completed' ||
+            updated.currentIndex >= updated.gameIds.length
+          ) {
+            const finalSummary = await loadSummaryFor(updated, completedLegsRef.current);
+            if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+              return;
+            }
+            setSummary(finalSummary);
+            setPendingBeat(null);
+            setPhase('summary');
+          } else if (currentBeat) {
+            const nextGameId = updated.gameIds[updated.currentIndex];
+            if (nextGameId && updated.status === 'active') {
+              setPendingBeat({
+                ...currentBeat,
+                nextGameId,
+                nextLegIndex: updated.currentIndex,
+              });
+            }
+          }
         }
       } catch (error) {
         console.error('[workout-runner] skip leg failed', error);
       } finally {
-        setSkipping(false);
+        skippingRef.current = false;
+        if (mountedRef.current) {
+          setSkipping(false);
+        }
       }
     })();
-  }, [instance, skipping]);
+  }, [instance, loadSummaryFor]);
 
   const handleDirectExit = useCallback(() => {
+    opEpochRef.current += 1;
     setExitConfirmOpen(false);
     finishWorkout();
   }, []);
 
   const handleContinueNextLeg = useCallback(() => {
+    if (skippingRef.current || completingLegRef.current) {
+      return;
+    }
+    setAutoStartLeg(true);
     setPendingBeat(null);
     setPhase('active-leg');
   }, []);
+
+  const legLaunchParams = useMemo<GameLaunchParams>(
+    () => ({
+      initialDifficulty: undefined,
+      skipIntro: autoStartLeg,
+    }),
+    [autoStartLeg],
+  );
 
   const runnerHostConfig = useMemo<WorkoutRunnerHostConfig | null>(() => {
     if (!instance || phase !== 'active-leg') return null;
@@ -587,6 +685,9 @@ export default function ContinuousWorkoutScreen() {
             nextDomainLabel={resolveDomainInfo(pendingBeat.nextGameId)?.label}
             nextDomainTone={resolveDomainInfo(pendingBeat.nextGameId)?.tone}
             onContinue={handleContinueNextLeg}
+            canSkipNext={canSkipLeg(instance)}
+            onSkipNext={handleSkipLeg}
+            busy={skipping}
             onExit={handleDirectExit}
           />
         </ScrollView>
@@ -618,9 +719,11 @@ export default function ContinuousWorkoutScreen() {
                 <Suspense fallback={<GameNotReady variant="loading" />}>
                   <WorkoutSessionLaunchProvider provenance={legProvenance}>
                     <WorkoutRunnerHostProvider value={runnerHostConfig}>
-                      {/* eslint-disable-next-line react-hooks/static-components --
-                          Identity is stable: lazyComponentCache is module-level and keyed by game id. */}
-                      <GameScreenComponent tutorialStore={tutorialStore} />
+                      <GameLaunchParamsProvider value={legLaunchParams}>
+                        {/* eslint-disable-next-line react-hooks/static-components --
+                            Identity is stable: lazyComponentCache is module-level and keyed by game id. */}
+                        <GameScreenComponent tutorialStore={tutorialStore} />
+                      </GameLaunchParamsProvider>
                     </WorkoutRunnerHostProvider>
                   </WorkoutSessionLaunchProvider>
                 </Suspense>

@@ -266,7 +266,9 @@ function FullEmeraldHeatmap({
       accessibilityLabel={summary}
       style={styles.heatmapGrid}>
       {columns.map((col, colIndex) => (
-        <View key={colIndex} style={styles.heatmapCol}>
+        <View
+          key={colIndex}
+          style={columns.length >= 10 ? styles.heatmapCol : styles.heatmapColCompact}>
           {col.map((day) => {
             const intensity = maxCount > 0 ? day.count / maxCount : 0;
             return (
@@ -313,12 +315,15 @@ const styles = StyleSheet.create({
   heatmapGrid: {
     flexDirection: 'row',
     gap: Spacing.half,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   heatmapCol: {
     flex: 1,
     gap: Spacing.half,
-    maxWidth: 22,
+  },
+  heatmapColCompact: {
+    width: 22,
+    gap: Spacing.half,
   },
   heatmapSquare: {
     width: '100%',

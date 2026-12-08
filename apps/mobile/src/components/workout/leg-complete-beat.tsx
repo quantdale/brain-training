@@ -37,6 +37,12 @@ export interface LegCompleteBeatProps {
   readonly nextDomainTone?: DomainName;
   /** Advance directly into the next leg inside `/workout/[key]`. */
   readonly onContinue: () => void;
+  /** Whether the upcoming leg can still be skipped. */
+  readonly canSkipNext?: boolean;
+  /** Optional handler to skip the upcoming leg when skips remain. */
+  readonly onSkipNext?: () => void;
+  /** Disables forward/skip actions while an async workout mutation is in flight. */
+  readonly busy?: boolean;
   /** Pause/leave the workout cleanly (completed legs stay saved). */
   readonly onExit: () => void;
   readonly testID?: string;
@@ -52,6 +58,9 @@ export function LegCompleteBeat({
   nextDomainLabel,
   nextDomainTone,
   onContinue,
+  canSkipNext = false,
+  onSkipNext,
+  busy = false,
   onExit,
   testID = 'workout-leg-complete-beat',
 }: LegCompleteBeatProps) {
@@ -153,9 +162,21 @@ export function LegCompleteBeat({
             testID="workout-continue-next-leg"
             label="Continue →"
             size="lg"
+            disabled={busy}
             onPress={onContinue}
             accessibilityHint={`Continue to ${nextGameName}`}
           />
+          {canSkipNext && onSkipNext ? (
+            <Button
+              testID="workout-beat-skip-next"
+              label="Skip next"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onPress={onSkipNext}
+              accessibilityHint={`Skip ${nextGameName} and move to the following leg`}
+            />
+          ) : null}
           <Button
             testID="workout-beat-exit"
             label="Take a break"

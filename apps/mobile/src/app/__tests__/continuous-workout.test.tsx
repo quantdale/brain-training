@@ -13,7 +13,7 @@
  *   5. Optional mid-workout skip advancing cleanly to the next leg.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -26,6 +26,7 @@ import { getDb } from '@/db';
 import { getValidatedGameModule } from '@/registry/registry';
 import { buildWorkoutSummary, type WorkoutSessionRef } from '@/workout/summary';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
+import { expectConsoleNoise } from '@/test-utils/console-signal';
 
 const FOUR_LEGS = ['leg-memory', 'leg-math', 'leg-logic', 'leg-speed'] as const;
 
@@ -57,6 +58,12 @@ const GAME_CATALOG: Record<
     primaryCategory: 'Speed',
     description: 'Compare values as fast as you can.',
   },
+  'leg-tutorial-math': {
+    id: 'leg-tutorial-math',
+    name: 'First Play Math',
+    primaryCategory: 'Math',
+    description: 'First-play tutorial math leg.',
+  },
 };
 
 // `expo-router/testing-library` overrides `react-native-reanimated` with a
@@ -80,6 +87,7 @@ jest.mock('@/registry/registry.generated', () => ({
     'leg-math': () => Promise.resolve({}),
     'leg-logic': () => Promise.resolve({}),
     'leg-speed': () => Promise.resolve({}),
+    'leg-tutorial-math': () => Promise.resolve({}),
   },
 }));
 
@@ -311,12 +319,14 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
     // Standalone "Back to games" chrome is suppressed in workout mode
     expect(screen.queryByText('Back to games')).toBeNull();
 
-    // Play Legs 1..3 through inline Leg Complete Beat
+    // Play Leg 1 (starts from Begin Leg 1) through inline Leg Complete Beat,
+    // then Legs 2..3 enter gameplay directly upon tapping Continue → (no second
+    // redundant "Begin Leg N" double-tap).
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
     for (let i = 0; i < 3; i += 1) {
       const gameId = FOUR_LEGS[i];
       const nextGameName = GAME_CATALOG[FOUR_LEGS[i + 1]].name;
 
-      await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
       await fireEvent.press(await screen.findByTestId(`finish-${gameId}`));
 
       expect(await screen.findByTestId('workout-leg-complete-beat')).toBeOnTheScreen();
@@ -333,10 +343,12 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
           `Leg ${i + 2} / 4`,
         );
       });
+      // Next leg launches straight into active gameplay without a redundant Begin Leg tap
+      expect(await screen.findByTestId(`active-${FOUR_LEGS[i + 1]}`)).toBeOnTheScreen();
+      expect(screen.queryByTestId('workout-begin-leg')).toBeNull();
     }
 
-    // Final Leg 4 → Unified Workout Complete Summary (no intermediate beat)
-    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    // Final Leg 4 is already active → completes straight to Unified Summary
     await fireEvent.press(await screen.findByTestId('finish-leg-speed'));
 
     expect(await screen.findByTestId('workout-runner-summary')).toBeOnTheScreen();
@@ -464,5 +476,288 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
     });
     expect(screen.queryByTestId('workout-leg-complete-beat')).toBeNull();
     expect(screen.getByTestId('workout-stepper-segment-0-skipped')).toBeOnTheScreen();
+  });
+
+  it('defers auto-start on Leg 2 when a first-play tutorial is open and starts cleanly after dismissal', async () => {
+    const store = createFakeStore(
+      makeDailyWorkout({
+        gameIds: ['leg-memory', 'leg-tutorial-math', 'leg-logic', 'leg-speed'],
+      }),
+    );
+    wireMocks(store);
+
+    function FirstPlayMathScreen() {
+      const [view, setView] = useState<GameHostView>('intro');
+      const [tutorialOpen, setTutorialOpen] = useState(true);
+      return (
+        <GameHost
+          gameId="leg-tutorial-math"
+          sessionId="sess-leg-tutorial-math"
+          description={GAME_CATALOG['leg-tutorial-math'].description}
+          view={view}
+          paused={false}
+          tutorialOpen={tutorialOpen}
+          tutorial={
+            <View testID="leg-math-tutorial">
+              <Pressable
+                testID="leg-math-tutorial-done"
+                onPress={() => setTutorialOpen(false)}>
+                <Text>Got it</Text>
+              </Pressable>
+            </View>
+          }
+          difficulty="normal"
+          onSelectDifficulty={() => undefined}
+          onStart={() => setView('session')}
+          onHelp={() => setTutorialOpen(true)}
+          onPause={() => undefined}
+          onResume={() => undefined}
+          onQuit={() => undefined}
+          score="92">
+          {view === 'session' ? <View testID="active-leg-math" /> : null}
+        </GameHost>
+      );
+    }
+
+    const baseImpl = mockGetValidatedGameModule.getMockImplementation();
+    mockGetValidatedGameModule.mockImplementation(async (gameId: string) => {
+      if (gameId === 'leg-tutorial-math') {
+        return { default: FirstPlayMathScreen } as unknown as Awaited<
+          ReturnType<typeof getValidatedGameModule>
+        >;
+      }
+      return baseImpl!(gameId);
+    });
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+    await fireEvent.press(await screen.findByTestId('workout-continue-next-leg'));
+
+    // First-play tutorial blocks auto-start until dismissed
+    expect(await screen.findByTestId('leg-math-tutorial')).toBeOnTheScreen();
+    expect(screen.queryByTestId('active-leg-math')).toBeNull();
+
+    // Dismissing tutorial auto-starts gameplay cleanly with no redundant Begin Leg 2 tap
+    await fireEvent.press(screen.getByTestId('leg-math-tutorial-done'));
+    expect(await screen.findByTestId('active-leg-math')).toBeOnTheScreen();
+  });
+
+  it('allows skipping the upcoming leg from LegCompleteBeat and auto-starts the following leg on Continue', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    // Complete Leg 1 → LegCompleteBeat shows Up Next: Number Line (Leg 2)
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+    expect(await screen.findByTestId('workout-leg-complete-beat')).toBeOnTheScreen();
+    expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Number Line/);
+
+    // Tap "Skip next" on LegCompleteBeat → skips Leg 2, updates Up Next to Leg 3 (Rule Grid)
+    await fireEvent.press(await screen.findByTestId('workout-beat-skip-next'));
+    await waitFor(() => {
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Rule Grid/);
+    });
+    expect(screen.getByTestId('workout-stepper-segment-1-skipped')).toBeOnTheScreen();
+
+    // Tap "Continue →" → auto-starts Leg 3 directly into active gameplay
+    await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
+    await waitFor(() => {
+      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('Leg 3 / 4');
+    });
+    expect(await screen.findByTestId('active-leg-logic')).toBeOnTheScreen();
+  });
+
+  it('blocks Continue while async Skip next is pending and launches the updated leg after resolution', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+
+    let resolveSkip!: (updated: WorkoutInstance | null) => void;
+    const skipDeferred = new Promise<WorkoutInstance | null>((resolve) => {
+      resolveSkip = resolve;
+    });
+    const dbMock = getDb();
+    const originalSkip = jest.mocked(dbMock.workouts.skipToLeg);
+    originalSkip.mockImplementationOnce(() => skipDeferred);
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+    expect(await screen.findByTestId('workout-leg-complete-beat')).toBeOnTheScreen();
+
+    // Start async skip (remains pending)
+    await fireEvent.press(screen.getByTestId('workout-beat-skip-next'));
+    expect(originalSkip).toHaveBeenCalledTimes(1);
+
+    // Continue is disabled while skip is pending and rapid presses cannot launch skipped Leg 2
+    const continueBtn = screen.getByTestId('workout-continue-next-leg');
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(continueBtn);
+    expect(screen.queryByTestId('active-leg-math')).toBeNull();
+    expect(screen.getByTestId('workout-leg-complete-beat')).toBeOnTheScreen();
+
+    // Resolve delayed skip to Leg 3 (Rule Grid)
+    const current = store.instances.get('2026-12-08')!;
+    const skippedInstance: WorkoutInstance = {
+      ...current,
+      currentIndex: 2,
+      skippedIndices: [1],
+      updatedAt: Date.now(),
+    };
+    store.instances.set('2026-12-08', skippedInstance);
+    await act(async () => {
+      resolveSkip(skippedInstance);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Rule Grid/);
+      expect(
+        screen.getByTestId('workout-continue-next-leg').props.accessibilityState?.disabled,
+      ).toBe(false);
+    });
+
+    // Continue now launches Leg 3 directly with zero stale Leg 2 mount
+    await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
+    expect(await screen.findByTestId('active-leg-logic')).toBeOnTheScreen();
+    expect(screen.queryByTestId('active-leg-math')).toBeNull();
+  });
+
+  it('prevents duplicate skipToLeg writes on rapid repeated Skip next taps', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+
+    let resolveSkip!: (updated: WorkoutInstance | null) => void;
+    const skipDeferred = new Promise<WorkoutInstance | null>((resolve) => {
+      resolveSkip = resolve;
+    });
+    const dbMock = getDb();
+    const skipSpy = jest.mocked(dbMock.workouts.skipToLeg);
+    skipSpy.mockImplementation(() => skipDeferred);
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+    const skipBtn = await screen.findByTestId('workout-beat-skip-next');
+
+    // Two rapid presses while async skip is still pending
+    await fireEvent.press(skipBtn);
+    await fireEvent.press(screen.getByTestId('workout-beat-skip-next'));
+    expect(skipSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSkip(null);
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('workout-continue-next-leg').props.accessibilityState?.disabled,
+      ).toBe(false);
+    });
+  });
+
+  it('ignores delayed skipToLeg resolution safely when user exits during pending skip', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+    const dismissToSpy = jest.spyOn(router, 'dismissTo');
+
+    let resolveSkip!: (updated: WorkoutInstance | null) => void;
+    const skipDeferred = new Promise<WorkoutInstance | null>((resolve) => {
+      resolveSkip = resolve;
+    });
+    const dbMock = getDb();
+    jest.mocked(dbMock.workouts.skipToLeg).mockImplementationOnce(() => skipDeferred);
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+    await fireEvent.press(await screen.findByTestId('workout-beat-skip-next'));
+
+    // Exit while skip is still pending
+    await fireEvent.press(screen.getByTestId('workout-beat-exit'));
+    expect(dismissToSpy).toHaveBeenCalledWith('/');
+
+    // Late resolution must not mutate beat/phase after exit
+    const current = store.instances.get('2026-12-08')!;
+    await act(async () => {
+      resolveSkip({
+        ...current,
+        currentIndex: 2,
+        skippedIndices: [1],
+        updatedAt: Date.now(),
+      });
+      await Promise.resolve();
+    });
+    // Late resolution must not resurrect workout UI or emit console warnings after exit
+    expect(screen.getByTestId('home-screen')).toBeOnTheScreen();
+    expect(screen.queryByTestId('workout-leg-complete-beat')).toBeNull();
+  });
+
+  it('recovers cleanly and re-enables Continue if skipToLeg rejects', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+
+    const dbMock = getDb();
+    jest.mocked(dbMock.workouts.skipToLeg).mockRejectedValueOnce(new Error('db busy'));
+
+    await expectConsoleNoise(/\[workout-runner\] skip leg failed/, async () => {
+      await renderRouter(
+        {
+          index: () => <Text testID="home-screen">Today Home</Text>,
+          'workout/[key]': ContinuousWorkoutScreen,
+        },
+        { initialUrl: '/workout/2026-12-08' },
+      );
+
+      await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+      await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
+      await fireEvent.press(await screen.findByTestId('workout-beat-skip-next'));
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workout-continue-next-leg').props.accessibilityState?.disabled,
+        ).toBe(false);
+      });
+      // Still cleanly on Leg 2 and user can continue safely
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Number Line/);
+      await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
+      expect(await screen.findByTestId('active-leg-math')).toBeOnTheScreen();
+    });
   });
 });
