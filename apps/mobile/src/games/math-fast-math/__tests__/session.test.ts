@@ -23,6 +23,7 @@ const STATS: MathStats = {
   streak: 0,
   fastestMs: 900,
   totalCorrectMs: 4_200,
+  totalSpeedFactor: 3.475,
 };
 
 function buildRaw(overrides: Partial<Parameters<typeof buildMathRawResult>[0]> = {}): MathRawResult {

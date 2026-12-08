@@ -38,7 +38,6 @@ function secretFor(seed: string): number[] {
 async function startInput(seed: string) {
   await render(<CodeCrackerScreen tutorialStore={completedStore()} sessionSeed={seed} />);
   await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-  await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
 }
 
 async function submitGuess(guess: readonly number[]) {
@@ -100,11 +99,12 @@ describe('CodeCrackerScreen verdict language', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'secret-reveal'))).toBeTruthy();
   });
 
-  it('shows the animated live score while the session runs', async () => {
+  it('shows the live score in the session header without a duplicate stage strip', async () => {
     await startInput('verdict-score');
-    const live = screen.getByTestId(testId(GAME_ID, 'score-live'));
-    expect(live).toBeTruthy();
-    expect(live).toHaveTextContent('0');
+    const headerScore = screen.getByTestId(testId(GAME_ID, 'score'));
+    expect(headerScore).toBeTruthy();
+    expect(headerScore).toHaveTextContent('Score 0');
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
   });
 
   it('summarises guess feedback as text for assistive tech', async () => {

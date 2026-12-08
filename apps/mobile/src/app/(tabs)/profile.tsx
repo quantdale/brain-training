@@ -26,6 +26,7 @@ import {
   Entrance,
   HAIRLINE,
   ProgressBar,
+  SegmentedControl,
   StreakStrip,
   Tappable,
   showToast,
@@ -82,7 +83,7 @@ import {
   type CosmeticProgression,
   type CosmeticSlot,
 } from "@/cosmetics";
-import { RewardCelebrationHost, celebrateReward } from "@/rewards/celebration";
+import { celebrateReward } from "@/rewards/celebration";
 import { collectClaimableRewards } from "@/rewards/inbox";
 import {
   THEME_OPTIONS,
@@ -649,12 +650,7 @@ export default function ProfileScreen() {
   return (
     <ScreenShell>
       <Entrance index={0}>
-        <View style={styles.headerText}>
-          <ThemedText type="title" testID="profile-title">Profile</ThemedText>
-          <ThemedText type="bodySmall" themeColor="textSecondary">
-            Your training, your preferences.
-          </ThemedText>
-        </View>
+        <ThemedText type="title" testID="profile-title">Profile</ThemedText>
       </Entrance>
 
       {preferenceRecovery}
@@ -698,7 +694,7 @@ export default function ProfileScreen() {
           {data.equippedCosmetics.length > 0 ? (
             <Tappable
               testID="profile-equipped"
-              onPress={() => router.replace("/rewards")}
+              onPress={() => router.push("/rewards")}
               feedback="tap"
               accessibilityLabel={"Equipped cosmetics: " + data.equippedCosmetics.map((item) => `${item.slot === 'avatarFrame' ? 'Frame' : item.slot === 'accent' ? 'Color' : 'Effect'}: ${item.name}`).join(", ") + ". Opens Rewards"}
               accessibilityHint="Opens Rewards to change your cosmetics"
@@ -718,49 +714,36 @@ export default function ProfileScreen() {
       <View style={styles.preferences} testID="profile-preferences">
         <Card variant="outlined" padding="md" testID="theme-card" style={styles.settingsCard}>
           <View style={styles.sectionHeading}>
-            <AppIcon name="settings" tone="accent" />
-            <ThemedText type="subtitle" accessibilityRole="header">Appearance</ThemedText>
+            <AppIcon name="settings" tone="accentText" />
+            <ThemedText type="headline" accessibilityRole="header">Appearance</ThemedText>
           </View>
-          <View style={styles.themeOptions}>
-            {THEME_OPTIONS.map((option) => {
-              const selected = option.id === themeId;
-              return (
-                <View key={option.id} testID={"theme-option-" + option.id}
-                  style={stacked ? styles.fullWidth : styles.themeOptionCell}>
-                  <Tappable
-                    onPress={() => onSelectTheme(option)}
-                    testID={"profile-settings-theme-" + option.id}
-                    accessibilityLabel={"Theme " + option.label + (selected ? ", active" : "")}
-                    accessibilityState={{ selected }}
-                    style={[
-                      styles.themeOption,
-                      { backgroundColor: selected ? theme.accentSoft : theme.surface,
-                        borderColor: selected ? theme.accent : theme.border },
-                    ]}
-                    pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-                    <AppIcon name={option.mode === "dark" ? "moon" : option.mode === "light" ? "sun" : "settings"}
-                      size={18} tone={selected ? "accentText" : "textSecondary"} />
-                    <ThemedText type="label" themeColor={selected ? "accentText" : "text"}>{option.label}</ThemedText>
-                  </Tappable>
-                </View>
-              );
-            })}
-          </View>
+          <SegmentedControl
+            testID="profile-settings-theme"
+            value={themeId}
+            onChange={(nextId) => {
+              const option = THEME_OPTIONS.find((item) => item.id === nextId);
+              if (option) onSelectTheme(option);
+            }}
+            options={THEME_OPTIONS.map((option) => ({
+              value: option.id,
+              label: option.label,
+              testID: "profile-settings-theme-" + option.id,
+            }))}
+          />
         </Card>
         <View testID="profile-sensory-card">
           <SensorySettingsCard title="Sound & feel" />
         </View>
         <Tappable
           testID="profile-data-management"
-          onPress={() => router.replace("/data-management")}
-          accessibilityLabel="Backups and data. Backup, restore, and delete your local training data"
+          onPress={() => router.push("/data-management")}
+          accessibilityLabel="Backups and data"
           accessibilityHint="Opens data management"
           style={[styles.destination, { backgroundColor: theme.surface, borderColor: theme.border }]}
           pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-          <AppIcon name="save" tone="accent" />
+          <AppIcon name="save" tone="accentText" />
           <View style={styles.flexText}>
             <ThemedText type="bodyLarge">Backups & data</ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary">Saved on this device. Backup, restore or delete.</ThemedText>
           </View>
           <AppIcon name="chevron" />
         </Tappable>
@@ -771,7 +754,7 @@ export default function ProfileScreen() {
           accessibilityHint="Opens the privacy statement and app version"
           style={[styles.destination, { backgroundColor: theme.surface, borderColor: theme.border }]}
           pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-          <AppIcon name="settings" tone="accent" />
+          <AppIcon name="settings" tone="accentText" />
           <View style={styles.flexText}>
             <ThemedText type="bodyLarge">About & privacy</ThemedText>
           </View>
@@ -783,17 +766,14 @@ export default function ProfileScreen() {
         <View testID="profile-rewards-entry">
           <Tappable
             testID="profile-cosmetics"
-            onPress={() => router.replace("/rewards")}
-            accessibilityLabel="Open Rewards. Claim rewards and manage cosmetics"
-            accessibilityHint="Opens the single place to claim rewards and manage cosmetics"
+            onPress={() => router.push("/rewards")}
+            accessibilityLabel="Rewards"
+            accessibilityHint="Opens Rewards to claim earned rewards and manage cosmetics"
             style={[styles.destination, { backgroundColor: theme.surface, borderColor: theme.border }]}
             pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-            <AppIcon name="layers" tone="accent" />
+            <AppIcon name="layers" tone="accentText" />
             <View style={styles.flexText}>
-              <ThemedText type="bodyLarge">Open Rewards</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {pendingRewardCount > 0 ? "Claim earned rewards and choose your cosmetics." : "Your collection and reward history."}
-              </ThemedText>
+              <ThemedText type="bodyLarge">Rewards</ThemedText>
               <ThemedText type="caption" themeColor={pendingRewardCount > 0 ? "warningText" : "textSecondary"}
                 testID="profile-rewards-pending">
                 {pendingRewardCount > 0 ? pendingRewardCount + " ready" : "No rewards waiting"}
@@ -807,7 +787,7 @@ export default function ProfileScreen() {
       <View style={styles.section} testID="profile-streak">
         <View style={styles.sectionHeading}>
           <AppIcon name="streak" tone="streakText" />
-          <ThemedText type="subtitle" accessibilityRole="header">Streak & protection</ThemedText>
+          <ThemedText type="headline" accessibilityRole="header">Streak & protection</ThemedText>
         </View>
         <View style={[styles.railRow, stacked && styles.stack]}>
           <StreakStrip count={data.currentStreak} days={7} testID="profile-streak-week" />
@@ -861,7 +841,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.section} testID="profile-records">
-        <ThemedText type="subtitle" accessibilityRole="header">Training goals</ThemedText>
+        <ThemedText type="headline" accessibilityRole="header">Training goals</ThemedText>
         <ExpandableSection title="Streak milestones" testID="profile-milestones" icon="streak"
           summary={nextMilestone ? nextMilestone.remaining + (nextMilestone.remaining === 1 ? " day to " : " days to ") + nextMilestone.milestone.label : "Your streak milestones"}
           expanded={showMilestones} onToggle={() => setShowMilestones((shown) => !shown)}>
@@ -945,8 +925,6 @@ export default function ProfileScreen() {
           })}
         </ExpandableSection>
       </View>
-
-      <RewardCelebrationHost />
     </ScreenShell>
   );
 }
@@ -975,7 +953,7 @@ function ExpandableSection({ title, summary, icon, testID, expanded, onToggle, c
         accessibilityState={{ expanded }}
         style={styles.disclosureHeading}
         pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-        <AppIcon name={icon} tone="accent" />
+        <AppIcon name={icon} tone="accentText" />
         <View style={styles.flexText}>
           <ThemedText type="bodyLarge">{title}</ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">{summary}</ThemedText>
@@ -1011,7 +989,6 @@ function compactNumber(value: number): string {
 }
 
 const styles = StyleSheet.create({
-  headerText: { gap: Spacing.half },
   loadingBlock: { gap: Spacing.two },
   identityCard: { gap: Spacing.two },
   identityRow: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
@@ -1027,10 +1004,6 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   sectionHeading: { flexDirection: "row", alignItems: "center", gap: Spacing.oneHalf },
   settingsCard: { gap: Spacing.two },
-  themeOptions: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.one },
-  themeOptionCell: { flexBasis: "30%", flexGrow: 1, minWidth: 84 },
-  fullWidth: { width: "100%" },
-  themeOption: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: Spacing.one, minHeight: MIN_TOUCH_TARGET, borderWidth: 1, borderRadius: Radii.pill, paddingHorizontal: Spacing.one, paddingVertical: Spacing.one },
   destination: { flexDirection: "row", alignItems: "center", gap: Spacing.two, minHeight: MIN_TOUCH_TARGET, borderWidth: HAIRLINE, borderRadius: Radii.medium, padding: Spacing.two },
   // The strip and summary fit together on wider screens; let the complete
   // summary move below it on phones, then wrap long counts within that line.

@@ -8,9 +8,10 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
+// 1.3.0: exact per-phase monotonic deadlines replace the 250 ms ticker (AT-03).
 // 1.2.0: discrimination (go + hold − 1) scoring; tap-all / never-tap no longer earn credit.
 // 1.1.0: measured display exposure replaces backdated catch-up; stale input is rejected.
-export const SCORING_VERSION = '1.2.0';
+export const SCORING_VERSION = '1.3.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

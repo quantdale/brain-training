@@ -3,10 +3,10 @@
   "name": "Grid Navigator",
   "primaryCategory": "Spatial",
   "secondaryDomains": ["Attention"],
-  "description": "Follow a marker through move and turn commands. Choose the small board that marks its final cell.",
+  "description": "Follow a marker through move and turn commands, then tap its final cell on the grid.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.2.0",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "1.1.0",
   "contentVersion": null,
   "hasTutorial": true
 }

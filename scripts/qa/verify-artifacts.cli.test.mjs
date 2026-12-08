@@ -28,6 +28,7 @@ import { deflateSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readCommittedBlobs } from './artifact-integrity.mjs';
 
 import { isQuarantinedRun } from './artifact-policy.mjs';
 import {
@@ -986,13 +987,18 @@ test('CLI 20l: returning-player tutorial completion requires matching receipt-in
 
 test('CLI 20n: complete tracked-app manifest binds APK/source identity apart from harness HEAD', () => {
   const apk = writeArtifact('manifest-bound-test-apk', Buffer.from('packaged test APK'), 'apk');
-  const build = { ...BUILD(), apkSha256: apk.sha256 };
-  const { run } = baseRun({ attemptId: 'manifest-bound-build', build });
-  const trackedInputs = execFileSync('git', ['ls-files', '--', 'apps/mobile'], {
+  const headSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true,
-  }).split(/\r?\n/).filter(Boolean).map((file) => ({
+  }).trim();
+  const build = { ...BUILD(), gitSha: headSha, apkSha256: apk.sha256 };
+  const { run } = baseRun({ attemptId: 'manifest-bound-build', build });
+  const committedList = execFileSync('git', ['ls-tree', '-r', '--name-only', headSha, '--', 'apps/mobile'], {
+    cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true,
+  }).split(/\r?\n/).filter(Boolean);
+  const committedBlobs = readCommittedBlobs(REPO_ROOT, headSha, committedList);
+  const trackedInputs = committedList.map((file) => ({
     file,
-    sha256: sha256(fs.readFileSync(path.join(REPO_ROOT, ...file.split('/')))),
+    sha256: sha256(committedBlobs.get(file)),
   }));
   const manifestPath = path.join(FIXTURE_ROOT, 'manifests', 'native-source-inputs-02-complete.json');
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });

@@ -142,20 +142,27 @@ describe('MathMissingOperatorScreen verdict cues', () => {
     }
   });
 
-  it('animates the score live in session and in results', async () => {
+  it('shows score in the session HUD without a duplicate stage strip and updates reveal accessibilityLabel truthfully', async () => {
     const seed = 'verdict-score';
     const { clock } = await renderScreen({ seed });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    // Live count-up readout beside the HUD score, visible while answering.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
+
+    // Open equation announces "question mark".
+    expect(screen.getByTestId(testId(GAME_ID, 'equation')).props.accessibilityLabel).toMatch(
+      /question mark/,
+    );
 
     const equation = expectedEquation(seed, 0);
     await advanceTime(clock, 2000);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'op', equation.answerOperator)));
     expect(screen.getByTestId(testId(GAME_ID, 'round-correct'))).toBeOnTheScreen();
-    // Still mounted behind the verdict so the gain reads as movement.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Revealed equation truthfully replaces "question mark" with the spoken operator.
+    expect(screen.getByTestId(testId(GAME_ID, 'equation')).props.accessibilityLabel).not.toMatch(
+      /question mark/,
+    );
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

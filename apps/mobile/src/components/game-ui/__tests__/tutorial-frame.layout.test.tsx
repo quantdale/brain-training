@@ -5,14 +5,14 @@
  *
  * RNTL v14 `render` is async — the render is awaited.
  */
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
 import { TutorialFrame } from '@/components/game-ui';
 import { ScreenShell } from '@/components/screen-shell';
+import { Colors } from '@/constants/theme';
 import { Tutorial as GridTutorial } from '@/games/spatial-grid-nav/components/tutorial';
-import { Tutorial as TransformTutorial } from '@/games/spatial-transform-match/components/tutorial';
 
 function flatStyle(style: unknown): Record<string, unknown> {
   return StyleSheet.flatten(style as never) as unknown as Record<string, unknown>;
@@ -24,7 +24,6 @@ describe('TutorialFrame layout', () => {
   // checks the wiring here; the compact/2x APK journey proves native scrolling.
   it.each([
     { gameId: 'spatial-grid-nav', Tutorial: GridTutorial },
-    { gameId: 'spatial-transform-match', Tutorial: TransformTutorial },
   ])('enables nested scrolling for the $gameId demo inside the route shell', async ({ gameId, Tutorial }) => {
     await render(<ScreenShell><Tutorial onComplete={() => {}} /></ScreenShell>);
     await fireEvent.press(screen.getByTestId(`${gameId}.tutorial-next`));
@@ -45,5 +44,57 @@ describe('TutorialFrame layout', () => {
     expect(style.maxHeight).toBeUndefined();
     expect(style.height).toBeUndefined();
     expect(style.overflow).toBe('hidden');
+  });
+
+  it('renders emerald/amber interactive feedback drawer with accessible action and instant skip bypass', async () => {
+    const onSkip = jest.fn();
+    const onAction = jest.fn();
+
+    const { rerender } = await render(
+      <TutorialFrame
+        gameId="interactive-demo"
+        onSkip={onSkip}
+        feedback={{
+          status: 'correct',
+          message: 'Spot on! You matched the cue.',
+          actionLabel: 'Start Playing',
+          onAction,
+        }}
+      >
+        <Text>Try tapping the glowing tile.</Text>
+      </TutorialFrame>,
+    );
+
+    const skipButton = screen.getByTestId('interactive-demo.tutorial-skip');
+    expect(skipButton.props.accessibilityRole).toBe('button');
+    expect(skipButton.props.accessibilityLabel).toBe('Skip');
+    await fireEvent.press(skipButton);
+    expect(onSkip).toHaveBeenCalledTimes(1);
+
+    const drawer = screen.getByTestId('interactive-demo.tutorial-feedback');
+    expect(drawer.props.accessibilityLiveRegion).toBe('polite');
+    expect(flatStyle(drawer.props.style).backgroundColor).toBe(Colors.light.successSoft);
+
+    const actionButton = screen.getByTestId('interactive-demo.tutorial-feedback-action');
+    await fireEvent.press(actionButton);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <TutorialFrame
+        gameId="interactive-demo"
+        feedback={{
+          status: 'wrong',
+          message: 'Close — tap the tile that lit up second.',
+          actionLabel: 'Try again',
+          onAction,
+        }}
+      >
+        <Text>Try tapping the glowing tile.</Text>
+      </TutorialFrame>,
+    );
+
+    const wrongDrawer = screen.getByTestId('interactive-demo.tutorial-feedback');
+    expect(flatStyle(wrongDrawer.props.style).backgroundColor).toBe(Colors.light.warningSoft);
+    expect(screen.queryByTestId('interactive-demo.tutorial-skip')).toBeNull();
   });
 });

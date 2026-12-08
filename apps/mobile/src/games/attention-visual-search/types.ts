@@ -19,6 +19,8 @@ import type {
   GeneratorInfo,
 } from '@/sdk';
 
+import type { ConjunctionItem } from './components/conjunction-glyph';
+
 /** Stable game id (must match game.json). Never rename once shipped. */
 export const GAME_ID = 'attention-visual-search';
 
@@ -187,6 +189,10 @@ export interface VisualSearchGameState {
   windowMs: number;
   /** Index of the odd tile (the target). */
   targetIndex: number;
+  /** Conjunction target stimulus (shape + CVD-safe tone/pattern). */
+  targetItem: ConjunctionItem | null;
+  /** Conjunction stimulus per grid cell (length === gridSize). */
+  items: readonly ConjunctionItem[];
   /** Monotonic-clock instant the current round's window expires. */
   roundDeadlineMs: number;
   /** Actual display-commit onset; null until the screen presents this board. */
@@ -237,6 +243,8 @@ export function createInitialVisualSearchState(): VisualSearchGameState {
     gridSize: 0,
     windowMs: 0,
     targetIndex: -1,
+    targetItem: null,
+    items: [],
     roundDeadlineMs: 0,
     roundPresentedAtMs: null,
     roundOutcome: null,

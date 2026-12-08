@@ -55,6 +55,7 @@ import {
 import type {
   TrialVerdict,
   VigilanceAction,
+  VigilanceDifficultyParams,
   VigilanceGameState,
   VigilanceStats,
   VigilanceTrialStamp,
@@ -65,6 +66,48 @@ export { createInitialVigilanceState };
 /** Total active-ms occupied by one trial slot (stimulus + blank ISI). */
 export function trialSlotMs(stimulusOnMs: number, isiMs: number): number {
   return stimulusOnMs + isiMs;
+}
+
+/** Exact next phase boundary within an active Vigilance trial. */
+export interface PhaseDeadline {
+  readonly phase: 'stimulus-off' | 'response-window' | 'slot-end';
+  readonly targetElapsedMs: number;
+  readonly delayMs: number;
+}
+
+/**
+ * Compute the exact next per-phase deadline for the live trial from its
+ * current active-elapsed time (AT-03). Eliminates 250ms polling quantization:
+ * - While unresolved and `elapsed < stimulusOnMs < responseWindowMs`: hide digit at `stimulusOnMs`.
+ * - While unresolved thereafter: resolve omission / correct-hold at `responseWindowMs`.
+ * - Once resolved: advance to the next trial (or results) at `slotMs = stimulusOnMs + isiMs`.
+ */
+export function computeNextPhaseDeadline(
+  state: Pick<VigilanceGameState, 'outcome' | 'responseWindowMs'>,
+  params: Pick<VigilanceDifficultyParams, 'stimulusOnMs' | 'isiMs'>,
+  elapsedMs: number,
+): PhaseDeadline {
+  const safeElapsed = Math.max(0, elapsedMs);
+  const slotMs = trialSlotMs(params.stimulusOnMs, params.isiMs);
+  if (state.outcome === null) {
+    if (safeElapsed < params.stimulusOnMs && params.stimulusOnMs < state.responseWindowMs) {
+      return {
+        phase: 'stimulus-off',
+        targetElapsedMs: params.stimulusOnMs,
+        delayMs: Math.max(0, params.stimulusOnMs - safeElapsed),
+      };
+    }
+    return {
+      phase: 'response-window',
+      targetElapsedMs: state.responseWindowMs,
+      delayMs: Math.max(0, state.responseWindowMs - safeElapsed),
+    };
+  }
+  return {
+    phase: 'slot-end',
+    targetElapsedMs: slotMs,
+    delayMs: Math.max(0, slotMs - safeElapsed),
+  };
 }
 
 function isCurrentTrial(state: VigilanceGameState, trial?: VigilanceTrialStamp): boolean {

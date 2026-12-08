@@ -207,7 +207,7 @@ describe('Color Stroop actual deadline', () => {
     expect(raw.avgResponseTimeMs).toBe(correctFirst ? 1000 : null);
     expect(raw.fastestResponseMs).toBe(correctFirst ? 1000 : null);
     expect(raw.diagnosticMetadata.pausedDurationMs).toBe(5000);
-    expect(raw.scoringVersion).toBe('1.6.0');
+    expect(raw.scoringVersion).toBe('1.7.0');
   });
 
 });

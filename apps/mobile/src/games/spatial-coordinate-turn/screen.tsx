@@ -40,7 +40,7 @@ import {
 } from '@/components/game-host';
 import type { GameHostView } from '@/components/game-host';
 
-import { CompassView, CommandList, OptionArrow, OptionCoord } from './components/compass';
+import { AxisPlaneView, CompassView, CommandList, OptionArrow, OptionCoord } from './components/compass';
 import { QaPanel } from './components/qa-panel';
 import { Tutorial } from './components/tutorial';
 import {
@@ -462,10 +462,19 @@ export default function SpatialCoordinateTurnScreen(
             {state.round.task === 'heading' ? 'Which way are you facing?' : 'Where did you end up?'}
           </ThemedText>
 
-          <CompassView
-            heading={state.round.startDir}
-            testID={testId(GAME_ID, 'compass')}
-          />
+          <View style={styles.visualRow}>
+            <CompassView
+              heading={state.round.startDir}
+              testID={testId(GAME_ID, 'compass')}
+            />
+            {state.round.task === 'position' ? (
+              <AxisPlaneView
+                start={state.round.start}
+                revealPos={state.phase === 'roundResult' ? state.round.finalPos : null}
+                testID={testId(GAME_ID, 'axis-plane')}
+              />
+            ) : null}
+          </View>
           <CommandList
             commands={state.round.commands}
             directions={state.round.directions}
@@ -489,18 +498,6 @@ export default function SpatialCoordinateTurnScreen(
               />
             </>
           ) : null}
-          {state.phase === 'choice' ? (
-            <View style={styles.scoreRow}>
-              <ThemedText type="caption" themeColor="textSecondary">
-                Score
-              </ThemedText>
-              <AnimatedNumber
-                value={state.stats.score}
-                type="numeral"
-                testID={testId(GAME_ID, 'score-live')}
-              />
-            </View>
-          ) : null}
 
           {state.phase === 'choice' || state.phase === 'roundResult' ? (
             <View style={styles.optionRow} testID={testId(GAME_ID, 'options')}>
@@ -512,7 +509,7 @@ export default function SpatialCoordinateTurnScreen(
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
                 {state.roundOutcome === 'correct' ? 'Correct!' : 'Wrong!'}
               </ThemedText>
@@ -590,16 +587,17 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
+  visualRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+  },
   optionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
     justifyContent: 'center',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
   },
 });

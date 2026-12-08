@@ -49,16 +49,16 @@ function sumOf(side: CompareSide): number {
   return side.numbers.reduce((acc, n) => acc + n, 0);
 }
 
-/** The uniquely-correct option label for a drawn round. */
-function correctLabel(round: Omit<QuickCompareRound, 'optionLabels' | 'correctIndex'>): string {
-  switch (round.promptType) {
-    case 'same-different':
-      return round.left.numbers[0] === round.right.numbers[0] ? 'Same' : 'Different';
-    case 'magnitude':
-      return String(Math.max(round.left.numbers[0], round.right.numbers[0]));
-    case 'sum-compare':
-      return String(Math.max(sumOf(round.left), sumOf(round.right)));
+/** The uniquely-correct direct-tap option label for a drawn round. */
+function correctLabel(
+  round: Omit<QuickCompareRound, 'optionLabels' | 'hasTieOption' | 'correctIndex'>,
+): string {
+  const leftVal = sumOf(round.left);
+  const rightVal = sumOf(round.right);
+  if (leftVal === rightVal) {
+    return '=';
   }
+  return leftVal > rightVal ? 'Left' : 'Right';
 }
 
 /**
@@ -137,18 +137,22 @@ function drawSides(
 
   if (promptType === 'same-different') {
     const a = rng.nextIntRange(0, maxValue + 1);
-    const wantSame = rng.next() < 0.5;
+    // Roughly balanced across Left / Right / Equal on tie-capable rounds.
+    const wantSame = rng.next() < 0.4;
     let b = rng.nextIntRange(0, maxValue + 1);
     let attempt = 0;
     while (b === a && attempt < MAX_ROUND_ATTEMPTS) {
       b = rng.nextIntRange(0, maxValue + 1);
       attempt += 1;
     }
+    if (!wantSame && b === a) {
+      b = a + 1 <= maxValue ? a + 1 : Math.max(0, a - 1);
+    }
     const right = wantSame ? a : b;
     return {
       left: single(a),
       right: single(right),
-      question: 'Are the two values the same?',
+      question: 'Tap the larger side, or =',
     };
   }
 
@@ -179,7 +183,7 @@ function drawSides(
     return {
       left: single(a),
       right: single(b),
-      question: 'Which number is larger?',
+      question: 'Tap the larger number',
     };
   }
 
@@ -206,36 +210,35 @@ function drawSides(
   }
   if (unacceptable()) {
     // Deterministic repair: construct the right side so its sum differs from
-    // `sumL` by the SMALLEST legal offset inside the tolerance window. The
-    // previous single-variable aim could clamp `r2` out of range and leave a
-    // sum gap far larger than the tolerance; building both operands from the
-    // target sum keeps |sumR − sumL| ≤ tolerance by construction. The sums-
-    // equal invariant stays non-negotiable (offset ≥ 1).
-    const direction = r1 + r2 >= sumL ? 1 : -1;
-    for (let d = 1; d <= tolerance; d += 1) {
-      const target = sumL + direction * d;
-      if (target < 2 || target > maxValue * 2) {
-        continue;
-      }
-      const nr1 = Math.min(maxValue, target - 1);
-      const nr2 = target - nr1;
-      if (nr2 >= 1 && nr2 <= maxValue && nr1 + nr2 !== sumL) {
-        r1 = nr1;
-        r2 = nr2;
-        return {
-          left: pair(l1, l2),
-          right: pair(r1, r2),
-          question: 'Which sum is larger?',
-        };
+    // `sumL` by the SMALLEST legal offset inside the tolerance window. Try
+    // both directions so boundary sums (sumL === 2 or sumL === maxValue * 2)
+    // never fail to repair a tie into a valid distinct sum.
+    const primaryDir = r1 + r2 >= sumL ? 1 : -1;
+    const directions = [primaryDir, -primaryDir] as const;
+    for (const direction of directions) {
+      for (let d = 1; d <= tolerance; d += 1) {
+        const target = sumL + direction * d;
+        if (target < 2 || target > maxValue * 2) {
+          continue;
+        }
+        const nr1 = Math.min(maxValue, target - 1);
+        const nr2 = target - nr1;
+        if (nr2 >= 1 && nr2 <= maxValue && nr1 + nr2 !== sumL) {
+          r1 = nr1;
+          r2 = nr2;
+          return {
+            left: pair(l1, l2),
+            right: pair(r1, r2),
+            question: 'Tap the larger sum',
+          };
+        }
       }
     }
-    // Tolerance window unreachable via small offsets (pathological params):
-    // jump straight to the window edge with the same two-operand
-    // construction; if even that is out of range the original pair stands
-    // and round-level validation triggers a fresh-attempt retry.
-    const target = sumL + direction * tolerance;
-    const nr1 = Math.min(maxValue, Math.max(1, target - 1));
-    const nr2 = target - nr1;
+    // Pathological fallback when tolerance is 0 or out of bounds: step by ±1
+    // in the legal direction so a tie can never survive.
+    const fallbackTarget = sumL + 1 <= maxValue * 2 ? sumL + 1 : sumL - 1;
+    const nr1 = Math.min(maxValue, Math.max(1, fallbackTarget - 1));
+    const nr2 = fallbackTarget - nr1;
     if (nr2 >= 1 && nr2 <= maxValue && nr1 + nr2 !== sumL) {
       r1 = nr1;
       r2 = nr2;
@@ -244,7 +247,7 @@ function drawSides(
   return {
     left: pair(l1, l2),
     right: pair(r1, r2),
-    question: 'Which sum is larger?',
+    question: 'Tap the larger sum',
   };
 }
 
@@ -286,32 +289,17 @@ function buildRound(
 ): QuickCompareRound {
   const promptType = rng.fork(`round:${roundIndex}:type${salt}`).pick(params.promptTypes);
   const drawn = drawSides(rng.fork(`round:${roundIndex}:sides${salt}`), promptType, params);
-  const base: Omit<QuickCompareRound, 'optionLabels' | 'correctIndex'> = {
+  const base: Omit<QuickCompareRound, 'optionLabels' | 'hasTieOption' | 'correctIndex'> = {
     promptType,
     question: drawn.question,
     left: drawn.left,
     right: drawn.right,
   };
+  const hasTieOption = promptType === 'same-different';
+  const optionLabels: readonly string[] = hasTieOption ? ['Left', 'Right', '='] : ['Left', 'Right'];
   const label = correctLabel(base);
-
-  let optionLabels: string[];
-  if (promptType === 'same-different') {
-    // Binary judgment: no filler can be plausible, so the option count axis
-    // does not apply to this prompt type.
-    optionLabels = rng.fork(`round:${roundIndex}:options${salt}`).shuffle(['Same', 'Different']);
-  } else {
-    const correctValue = Number(label);
-    const otherShown =
-      promptType === 'magnitude'
-        ? Math.min(drawn.left.numbers[0], drawn.right.numbers[0])
-        : Math.min(sumOf(drawn.left), sumOf(drawn.right));
-    const decoys = buildDecoyValues(correctValue, otherShown, params.optionCount - 1);
-    optionLabels = rng
-      .fork(`round:${roundIndex}:options${salt}`)
-      .shuffle([label, ...decoys.map(String)]);
-  }
   const correctIndex = optionLabels.indexOf(label);
-  return { ...base, optionLabels, correctIndex };
+  return { ...base, optionLabels, hasTieOption, correctIndex };
 }
 
 /** Convenience: the full deterministic round list for one session. */

@@ -215,7 +215,7 @@ describe("durable ownership-checked advance", () => {
     registerWorkoutSessionLaunch("relaunch-session", provenance);
 
     const sessions = new SessionRepository(adapter, () => 1_000);
-    await sessions.completeSession({
+    const completed = await sessions.completeSession({
       session: {
         id: "relaunch-session",
         gameId: GAMES[0],
@@ -232,18 +232,21 @@ describe("durable ownership-checked advance", () => {
         durationMs: 100,
       },
     });
+    // 083 Task 1.1: completeSession atomically advances the workout leg in the
+    // same transaction, eliminating the process-death kill window.
+    expect(completed.workoutAdvance?.advanced).toBe(true);
+    expect(completed.workoutAdvance?.instance?.currentIndex).toBe(1);
 
     // A new results process must reconstruct ownership from durable session
-    // JSON; no route/local launch map is needed after completion commits.
+    // JSON; no route/local launch map is needed after completion commits, and
+    // replaying advanceForSession is an idempotent no-op.
     const reopenedSession = await new SessionRepository(adapter).getById(
       "relaunch-session",
     );
     expect(reopenedSession?.workoutProvenance).toEqual(provenance);
 
     const relaunchedWorkouts = new WorkoutRepository(adapter, () => 2_000);
-    const first = await relaunchedWorkouts.advanceForSession(reopenedSession!);
     const replay = await relaunchedWorkouts.advanceForSession(reopenedSession!);
-    expect(first.advanced).toBe(true);
     expect(replay.advanced).toBe(false);
     expect((await relaunchedWorkouts.getByDate(created.date))?.currentIndex).toBe(1);
   });

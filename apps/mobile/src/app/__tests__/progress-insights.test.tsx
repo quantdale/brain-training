@@ -180,6 +180,7 @@ describe('Progress overview', () => {
     expect(screen.getByTestId('progress-movement')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-focus')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-domain-memory')).toBeOnTheScreen();
+    expect(screen.getByTestId('progress-domain-emblem-memory')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-domain-speed')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-activity')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-recent')).toBeOnTheScreen();
@@ -302,7 +303,8 @@ describe('Per-game drill-down', () => {
     await fireEvent.press(screen.getByTestId('progress-game-window-7d'));
     expect(comparison().getByText('90%')).toBeOnTheScreen();
     expect(comparison().getByText('60%')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-game-trend-summary')).toHaveTextContent(/all-time series/);
+    expect(screen.getByTestId('progress-game-trend-summary')).toHaveTextContent(/all-time series/i);
+    expect(screen.queryByText(/±1σ|pp\/day/)).toBeNull();
     await fireEvent.press(screen.getByTestId('progress-game-window-all'));
     expect(comparison().getByText('80%')).toBeOnTheScreen();
     expect(comparison().getByText(/All uses a 90-day recent comparison/)).toBeOnTheScreen();
@@ -421,5 +423,8 @@ describe('Activity calendar', () => {
     expect(screen.getByTestId('progress-activity-summary')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-activity-heatmap')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-activity-distribution')).toBeOnTheScreen();
+    expect(screen.getByTestId('progress-activity-weekday-bars')).toBeOnTheScreen();
+    expect(screen.queryByTestId('progress-activity-weekday-0')).toBeNull();
+    expect(screen.queryByTestId('progress-activity-weekday-1')).toBeNull();
   });
 });

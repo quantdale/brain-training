@@ -128,7 +128,7 @@ describe('seedToNumber', () => {
 describe('versionToNumber', () => {
   it('packs semver into major*1e6 + minor*1e3 + patch', () => {
     expect(versionToNumber('1.2.3')).toBe(1_002_003);
-    expect(versionToNumber(SCORING_VERSION)).toBe(1_000_000);
+    expect(versionToNumber(SCORING_VERSION)).toBe(1_001_000);
   });
 
   it('rejects ', () => { // 074: `GameDefinition.generatorVersion` is `string | null` (documented as

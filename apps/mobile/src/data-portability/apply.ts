@@ -37,6 +37,7 @@ import {
   type ImportCounters,
   type ImportResult,
   type LossyImportRecord,
+  type StreakInventoryConflict,
 } from "./report";
 import type { ParsedBackup } from "./deserialize";
 import { clearLocalDataInTransaction } from "./triggers";
@@ -138,6 +139,45 @@ function nonNegativeCount(value: unknown): number | undefined {
 }
 
 const STREAK_ITEM_KEYS = ["freeze", "shield", "recovery"] as const;
+
+/**
+ * Inspect per-kind streak item count conflicts between device and incoming
+ * backup profile settings using the exact same rules as `mergeStreakSettings`.
+ * Returns one entry per item kind (`freeze`, `shield`, `recovery`) whose
+ * device and backup counts differ.
+ */
+export function analyzeStreakInventoryMerge(
+  targetSettings: Record<string, unknown>,
+  incomingSettings: Record<string, unknown>,
+): StreakInventoryConflict[] {
+  const target = isPlainObject(targetSettings.streaks) ? targetSettings.streaks : {};
+  const incoming = isPlainObject(incomingSettings.streaks) ? incomingSettings.streaks : {};
+  const anyCoverage =
+    stringArray(target.coveredDates).length > 0 ||
+    stringArray(incoming.coveredDates).length > 0;
+
+  const conflicts: StreakInventoryConflict[] = [];
+  for (const kind of STREAK_ITEM_KEYS) {
+    const deviceCount = nonNegativeCount(target[kind]);
+    const backupCount = nonNegativeCount(incoming[kind]);
+    if (deviceCount === undefined || backupCount === undefined || deviceCount === backupCount) {
+      continue;
+    }
+    const mergedCount = anyCoverage
+      ? Math.min(deviceCount, backupCount)
+      : Math.max(deviceCount, backupCount);
+    conflicts.push({
+      kind,
+      deviceCount,
+      backupCount,
+      mergedCount,
+      reducesDeviceCount: mergedCount < deviceCount,
+      reducesBackupCount: mergedCount < backupCount,
+      conservativeDueToCoverage: anyCoverage,
+    });
+  }
+  return conflicts;
+}
 
 /**
  * Merge the `settings.streaks` block. Claims and covered days are monotonic, so

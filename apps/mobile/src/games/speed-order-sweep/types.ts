@@ -183,6 +183,12 @@ export type OrderSweepAction =
       roundStartedAtMs: number;
     }
   | {
+      type: 'commit-round-onset';
+      cue?: OrderSweepCueStamp;
+      /** Committed presentation monotonic timestamp from `useLayoutEffect`. */
+      roundStartedAtMs: number;
+    }
+  | {
       type: 'tap';
       cue?: OrderSweepCueStamp;
       /** Grid cell id of the tapped token. */
@@ -258,6 +264,8 @@ export interface OrderSweepGameState {
   clearedCount: number;
   /** Monotonic clock value the round's window opened at; null when idle. */
   roundStartedAtMs: number | null;
+  /** True once `useLayoutEffect` has anchored the current round's committed onset. */
+  onsetCommitted: boolean;
   /** Monotonic clock value by which the round must be swept. */
   deadlineMs: number | null;
   /** Anchor for inter-clear gaps: last clear (or round start), in clock ms. */
@@ -302,6 +310,7 @@ export function createInitialOrderSweepState(): OrderSweepGameState {
     round: null,
     clearedCount: 0,
     roundStartedAtMs: null,
+    onsetCommitted: false,
     deadlineMs: null,
     lastClearAtMs: null,
     lastVerdict: null,

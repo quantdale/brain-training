@@ -127,4 +127,30 @@ describe('placement helpers', () => {
     ];
     expect(validateTargetPlacement(fine, 0.075)).toEqual({ ok: true, reason: null });
   });
+
+  it('enforces physical 44dp edge clearance (max(radiusPx, 22) / arenaWidth) and Go/Decoy invariants', () => {
+    const arenaWidth = 300;
+    const minInset = 22 / arenaWidth;
+    for (let seed = 0; seed < 50; seed += 1) {
+      const targets = generateRoundTargets({
+        rng: createRng(`phys-${seed}`),
+        roundIndex: 0,
+        count: 14,
+        radius: 0.05,
+        decoyRate: 0.3,
+        arenaWidth,
+      });
+      // First target is always a tappable Go-orb.
+      expect(targets[0].kind).toBe('go');
+      for (let i = 0; i < targets.length; i += 1) {
+        expect(targets[i].x).toBeGreaterThanOrEqual(minInset - PLACEMENT_EPSILON);
+        expect(targets[i].x).toBeLessThanOrEqual(1 - minInset + PLACEMENT_EPSILON);
+        expect(targets[i].y).toBeGreaterThanOrEqual(minInset - PLACEMENT_EPSILON);
+        expect(targets[i].y).toBeLessThanOrEqual(1 - minInset + PLACEMENT_EPSILON);
+        if (i > 0 && targets[i].kind === 'decoy') {
+          expect(targets[i - 1].kind).not.toBe('decoy');
+        }
+      }
+    }
+  });
 });

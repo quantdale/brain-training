@@ -15,9 +15,13 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => mockViewport,
 }));
 
+const mockPush = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args) },
+  router: {
+    push: (...args: unknown[]) => mockPush(...args),
+    replace: (...args: unknown[]) => mockReplace(...args),
+  },
   useFocusEffect: () => {}, useSegments: () => ['(tabs)'],
 }));
 
@@ -69,6 +73,8 @@ describe('Profile purpose and progress presentation', () => {
     await renderProfile();
     expect(screen.getByTestId('profile-settings-theme-system')).toBeOnTheScreen();
     expect(screen.getByTestId('settings-sfx')).toBeOnTheScreen();
+    expect(screen.getByTestId('settings-haptics')).toBeOnTheScreen();
+    expect(screen.getByTestId('settings-reduceAnimations')).toBeOnTheScreen();
     expect(screen.getByTestId('profile-data-management')).toBeOnTheScreen();
     expect(screen.queryByTestId(`profile-achievement-${BEST.id}`)).toBeNull();
     expect(screen.queryByTestId(`profile-quest-${QUEST.id}`)).toBeNull();
@@ -98,14 +104,17 @@ describe('Profile purpose and progress presentation', () => {
     expect(screen.getByTestId('profile-settings-theme-system')).toBeOnTheScreen();
   });
 
-  it('keeps the existing data and equipped-cosmetic destinations reachable', async () => {
+  it('keeps the existing data, about, and equipped-cosmetic destinations reachable via push', async () => {
     await renderProfile();
     await fireEvent.press(screen.getByTestId('profile-data-management'));
-    expect(mockReplace).toHaveBeenLastCalledWith('/data-management');
+    expect(mockPush).toHaveBeenLastCalledWith('/data-management');
+    await fireEvent.press(screen.getByTestId('profile-about'));
+    expect(mockPush).toHaveBeenLastCalledWith('/about');
     await fireEvent.press(screen.getByTestId('profile-equipped'));
-    expect(mockReplace).toHaveBeenLastCalledWith('/rewards');
+    expect(mockPush).toHaveBeenLastCalledWith('/rewards');
     await fireEvent.press(screen.getByTestId('profile-cosmetics'));
-    expect(mockReplace).toHaveBeenLastCalledWith('/rewards');
+    expect(mockPush).toHaveBeenLastCalledWith('/rewards');
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('reflows compact enlarged text without truncating player identity', async () => {

@@ -29,9 +29,9 @@ import {
   nextSwitchEvery,
   resolveFlexibilityDifficulty,
 } from './difficulty';
-import { generateRound, pickInitialRule, planDiscoveryBlocks } from './generator';
+import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from './generator';
 import { perfectSessionScore, roundScore } from './scoring';
-import { ownsContinuation, INITIAL_STATS, createInitialFlexibilityState, otherRule } from './types';
+import { ownsContinuation, INITIAL_STATS, createInitialFlexibilityState } from './types';
 import type {
   Card,
   FlexibilityAction,
@@ -78,6 +78,9 @@ function generateForRound(
     rule,
     numShapes: params.numShapes,
     numColors: params.numColors,
+    numCounts: params.numCounts,
+    numFills: params.numFills,
+    numDimensions: params.numDimensions,
     prevTarget,
   });
 }
@@ -100,7 +103,7 @@ export function flexibilityGameReducer(
       }
       const profile = resolveFlexibilityDifficulty(state.difficulty);
       const params = flexibilityParamsFromProfile(profile);
-      const rule = pickInitialRule(createRng(action.seed));
+      const rule = pickInitialRule(createRng(action.seed), params.numDimensions);
       const round = generateForRound(action.seed, 0, rule, params, null);
       return {
         ...state,
@@ -199,16 +202,54 @@ export function flexibilityGameReducer(
 
       const nextRoundsInBlock = state.roundsInBlock + 1;
       if (nextRoundsInBlock >= state.switchEvery) {
-        // Block complete → explicit rule-switch notice. The new rule is set
-        // immediately; the round content is generated on notice expiry so the
-        // notice phase is a true transition, not a reveal of the new layout.
-        const newRule = otherRule(state.rule);
+        // Block complete → switch to a new rule from the 3–4 active dimensions.
+        const nextBlockIndex = state.blockIndex + 1;
+        const newRule = pickNextRule(
+          createRng(state.seed),
+          nextBlockIndex,
+          state.rule,
+          params.numDimensions,
+        );
         const blockAccuracy = state.blockPlayed > 0 ? state.blockCorrect / state.blockPlayed : 0;
         const switchEvery = nextSwitchEvery(state.difficulty, state.switchEvery, blockAccuracy, params);
-        // Look up whether the NEW block runs as a discovery stretch. The UI
-        // reads this during the notice to mask the new rule announcement.
         const plan = discoveryPlanFor(state.seed, params.rounds, switchEvery, params.discoveryRate);
-        const nextBlockIndex = state.blockIndex + 1;
+        const nextDiscovery = plan[nextBlockIndex] ?? false;
+
+        // Hard/Expert/Adaptive discovery shifts are completely unannounced
+        // (zero notice screen, zero switchArmMs leak — true WCST inference).
+        const unannouncedShift =
+          nextDiscovery &&
+          (state.difficulty === 'hard' ||
+            state.difficulty === 'expert' ||
+            state.difficulty === 'adaptive');
+
+        if (unannouncedShift) {
+          const round = generateForRound(
+            state.seed,
+            nextIndex,
+            newRule,
+            params,
+            state.round.target,
+          );
+          return {
+            ...state,
+            phase: 'roundActive',
+            roundIndex: nextIndex,
+            rule: newRule,
+            blockIndex: nextBlockIndex,
+            roundsInBlock: 0,
+            blockPlayed: 0,
+            blockCorrect: 0,
+            switchEvery,
+            discoveryBlock: true,
+            round,
+            roundOutcome: null,
+            lastPickIndex: -1,
+            prevTarget: state.round.target,
+          };
+        }
+
+        // Easy/Normal (and cued blocks): explicit rule-switch notice phase.
         return {
           ...state,
           phase: 'ruleSwitchNotice',
@@ -219,7 +260,7 @@ export function flexibilityGameReducer(
           blockPlayed: 0,
           blockCorrect: 0,
           switchEvery,
-          discoveryBlock: plan[nextBlockIndex] ?? false,
+          discoveryBlock: nextDiscovery,
           roundOutcome: null,
           round: null,
           prevTarget: state.round.target,

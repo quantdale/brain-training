@@ -100,12 +100,29 @@ describe('applyRoundOutcome', () => {
     expect(next.speedFactors[0]).toBeCloseTo(0.8);
   });
 
-  it('breaks the streak on a wrong answer but still records the reaction', () => {
-    const next = applyRoundOutcome({ ...base, streak: 4 }, 'incorrect', 1000, 400);
+  it('breaks the streak on a wrong answer, records the reaction, and excludes wrong taps from speedFactors (AT-08)', () => {
+    const next = applyRoundOutcome({ ...base, streak: 4 }, 'incorrect', 1000, 10);
     expect(next.roundsWrong).toBe(1);
     expect(next.streak).toBe(0);
-    expect(next.reactions).toEqual([400]);
+    expect(next.reactions).toEqual([10]);
+    expect(next.speedFactors).toEqual([]);
     expect(next.score).toBe(0);
+  });
+
+  it('AT-08: spamming fast wrong answers never inflates speed score or normalized performance', () => {
+    // 1 slow correct answer (reaction 900ms on 1000ms window -> speedFactor 0.1)
+    let stats = applyRoundOutcome(base, 'correct', 1000, 900);
+    const speedAfterCorrectOnly = meanSpeedOf(stats.speedFactors);
+    expect(speedAfterCorrectOnly).toBeCloseTo(0.1);
+
+    // Follow with 7 instant wrong answers (reaction 1ms -> would be 0.999 if counted!)
+    for (let i = 0; i < 7; i += 1) {
+      stats = applyRoundOutcome(stats, 'incorrect', 1000, 1);
+    }
+    expect(stats.roundsCorrect).toBe(1);
+    expect(stats.roundsWrong).toBe(7);
+    expect(stats.speedFactors).toHaveLength(1);
+    expect(meanSpeedOf(stats.speedFactors)).toBeCloseTo(speedAfterCorrectOnly);
   });
 
   it('counts a miss without a reaction', () => {

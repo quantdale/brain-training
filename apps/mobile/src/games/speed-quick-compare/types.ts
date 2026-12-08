@@ -45,11 +45,17 @@ export interface CompareSide {
 /** One generated round (validated at generation; see generator.ts). */
 export interface QuickCompareRound {
   readonly promptType: ComparePromptType;
-  /** Human question, e.g. "Which number is larger?". */
+  /** Human question, e.g. "Tap the larger number". */
   readonly question: string;
-  /** Option button labels, e.g. ["Same", "Different"] or plausible numeric values ("17", …). */
+  /**
+   * Direct-tap option labels in positional order:
+   * `['Left', 'Right']` on strict-inequality rounds, or `['Left', 'Right', '=']`
+   * on tie-capable rounds (`hasTieOption === true`).
+   */
   readonly optionLabels: readonly string[];
-  /** Index of the uniquely-correct option. */
+  /** True when the round can tie and renders the centered `=` pill (index 2). */
+  readonly hasTieOption: boolean;
+  /** Index of the uniquely-correct option (0 = Left, 1 = Right, 2 = '='). */
   readonly correctIndex: number;
   /** Left stimulus (value and display). */
   readonly left: CompareSide;

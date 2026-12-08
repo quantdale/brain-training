@@ -1,5 +1,5 @@
 /**
- * TileGrid — responsive square grid hosting `Tile`s.
+ * TileGrid — responsive square grid hosting conjunction `Tile`s.
  *
  * The grid is always square (`gridSize` tiles, side = sqrt(gridSize)); cell
  * padding keeps the aspect-ratio tiles flush without overflowing the row.
@@ -9,11 +9,14 @@ import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 
+import type { ConjunctionItem } from './conjunction-glyph';
 import { Tile } from './tile';
 import type { TileVisualState } from './tile';
 
 export interface TileGridProps {
   gridSize: number;
+  /** Conjunction stimulus per grid cell (length === gridSize). */
+  items?: readonly ConjunctionItem[];
   /** Semantic testID of the grid container. */
   testID: string;
   visualFor: (index: number) => TileVisualState;
@@ -24,6 +27,7 @@ export interface TileGridProps {
 
 export const TileGrid = memo(function TileGrid({
   gridSize,
+  items,
   testID,
   visualFor,
   disabled = false,
@@ -34,7 +38,13 @@ export const TileGrid = memo(function TileGrid({
     <View style={styles.grid} testID={testID} accessibilityLabel="Visual search board">
       {Array.from({ length: gridSize }, (_, index) => (
         <View key={index} style={[styles.cell, { width: `${100 / side}%` }]}>
-          <Tile index={index} visual={visualFor(index)} disabled={disabled} onPressTile={onPressTile} />
+          <Tile
+            index={index}
+            item={items?.[index]}
+            visual={visualFor(index)}
+            disabled={disabled}
+            onPressTile={onPressTile}
+          />
         </View>
       ))}
     </View>

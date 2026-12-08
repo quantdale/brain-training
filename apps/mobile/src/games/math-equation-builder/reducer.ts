@@ -12,7 +12,8 @@
  */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
-import { evaluateEquation } from './evaluator';
+import { evaluateEquationWithReason } from './evaluator';
+import type { EquationEvaluationError } from './evaluator';
 import {
   mathEquationBuilderParamsFromProfile,
   nextAdaptiveParams,
@@ -146,6 +147,59 @@ export function insertGroupParens(
   return result;
 }
 
+/** Whether `insertGroupParens` can wrap a top-level binary operation in `tokens`. */
+export function canGroupTokens(tokens: readonly EquationToken[]): boolean {
+  if (tokens.length < 3) return false;
+  return insertGroupParens(tokens).length > tokens.length;
+}
+
+/**
+ * Remove the last token atomically. When the trailing token is `')'`, both
+ * the closing paren and its matching `'('` are removed together (ungroup /
+ * split), guaranteeing that Undo can never leave an orphan `'('` (PR-18).
+ */
+export function undoLastEquationToken(
+  tokens: readonly EquationToken[],
+): readonly EquationToken[] {
+  if (tokens.length === 0) return tokens;
+  const lastIdx = tokens.length - 1;
+  const last = tokens[lastIdx];
+  if (last === ')') {
+    let depth = 1;
+    let openIdx = -1;
+    for (let i = lastIdx - 1; i >= 0; i -= 1) {
+      if (tokens[i] === ')') depth += 1;
+      else if (tokens[i] === '(') {
+        depth -= 1;
+        if (depth === 0) {
+          openIdx = i;
+          break;
+        }
+      }
+    }
+    if (openIdx >= 0) {
+      return tokens.filter((_, idx) => idx !== openIdx && idx !== lastIdx);
+    }
+  }
+  return tokens.slice(0, -1);
+}
+
+/** Actionable player-facing hint for a rejected Submit attempt (PR-18). */
+function validationHintForError(error: EquationEvaluationError): string {
+  switch (error) {
+    case 'divide-by-zero':
+      return 'Cannot divide by zero.';
+    case 'non-exact-division':
+      return 'Division must be exact (whole numbers only).';
+    case 'unbalanced-parens':
+      return 'Parentheses must be balanced.';
+    case 'empty':
+    case 'incomplete':
+    case 'invalid':
+      return 'Finish the equation with a number before submitting.';
+  }
+}
+
 /**
  * Whether the input pad should expect an operator after these tokens:
  * an equation ending in a number or `)` continues with an operator; an empty
@@ -173,6 +227,7 @@ function sampleRoundClock(state: MathEquationBuilderGameState, atActiveMs: numbe
       phase: 'roundResult',
       roundCorrect: false,
       roundResult: null,
+      validationHint: null,
       roundElapsedMs: state.timeBudgetMs,
       timeRemainingMs: 0,
       stats: { ...state.stats, roundsPlayed: state.stats.roundsPlayed + 1, streak: 0 },
@@ -228,6 +283,7 @@ export function mathEquationBuilderGameReducer(
         equationTokens: [],
         usedNumberIndices: [],
         expectOperator: false,
+        validationHint: null,
         roundCorrect: false,
         roundResult: null,
         timeRemainingMs: params.timeBudgetMs,
@@ -265,6 +321,7 @@ export function mathEquationBuilderGameReducer(
         equationTokens: newTokens,
         usedNumberIndices: newUsed,
         expectOperator: true,
+        validationHint: null,
       };
     }
 
@@ -278,16 +335,17 @@ export function mathEquationBuilderGameReducer(
         ...state,
         equationTokens: [...state.equationTokens, action.operator],
         expectOperator: false,
+        validationHint: null,
       };
     }
 
     case 'group': {
       if (state.phase !== 'playing') return state;
       if (state.paused) return state;
-      if (state.equationTokens.length < 3) return state;
+      if (!canGroupTokens(state.equationTokens)) return state;
 
       const newTokens = insertGroupParens(state.equationTokens);
-      return { ...state, equationTokens: newTokens };
+      return { ...state, equationTokens: newTokens, validationHint: null };
     }
 
     case 'undo': {
@@ -295,19 +353,21 @@ export function mathEquationBuilderGameReducer(
       if (state.paused) return state;
       if (state.equationTokens.length === 0) return state;
 
-      const newTokens = state.equationTokens.slice(0, -1);
+      const lastToken = state.equationTokens[state.equationTokens.length - 1];
+      const newTokens = undoLastEquationToken(state.equationTokens);
       // Re-derive the pad mode from the remaining tokens so undo always lands
-      // in the same state as if the last token had never been added (e.g.
-      // undoing a trailing operator must expect an operator again, not a
-      // second number in a row).
+      // in the same state as if the last step had never been added (e.g.
+      // undoing a trailing operator or ungrouping a paren pair expects an
+      // operator again, never leaving an orphan '(').
       return {
         ...state,
         equationTokens: newTokens,
         usedNumberIndices:
-          typeof state.equationTokens[state.equationTokens.length - 1] === 'number'
+          typeof lastToken === 'number'
             ? state.usedNumberIndices.slice(0, -1)
             : state.usedNumberIndices,
         expectOperator: expectsOperatorAfter(newTokens),
+        validationHint: null,
       };
     }
 
@@ -319,6 +379,7 @@ export function mathEquationBuilderGameReducer(
         equationTokens: [],
         usedNumberIndices: [],
         expectOperator: false,
+        validationHint: null,
       };
     }
 
@@ -326,12 +387,23 @@ export function mathEquationBuilderGameReducer(
       if (state.phase !== 'playing') return state;
       if (state.paused) return state;
 
-      // Validate: all numbers must be used.
-      if (state.usedNumberIndices.length !== state.availableNumbers.length) return state;
+      // Validate: all numbers must be used (surface an actionable hint, never silently no-op).
+      if (state.usedNumberIndices.length !== state.availableNumbers.length) {
+        return {
+          ...state,
+          validationHint: `Use all ${state.availableNumbers.length} numbers before submitting.`,
+        };
+      }
 
-      // Evaluate the equation.
-      const result = evaluateEquation(state.equationTokens);
-      if (result === null) return state;
+      // Evaluate the equation with a specific error reason when invalid.
+      const evaluation = evaluateEquationWithReason(state.equationTokens);
+      if (evaluation.value === null) {
+        return {
+          ...state,
+          validationHint: validationHintForError(evaluation.error ?? 'invalid'),
+        };
+      }
+      const result = evaluation.value;
 
       const isCorrect = Math.abs(result - state.target) < 1e-9;
       const timeBonus = isCorrect
@@ -357,6 +429,7 @@ export function mathEquationBuilderGameReducer(
         phase: 'roundResult',
         roundCorrect: isCorrect,
         roundResult: result,
+        validationHint: null,
         stats,
       };
     }
@@ -402,6 +475,7 @@ export function mathEquationBuilderGameReducer(
         equationTokens: [],
         usedNumberIndices: [],
         expectOperator: false,
+        validationHint: null,
         roundCorrect: false,
         roundResult: null,
         timeRemainingMs: nextParams.timeBudgetMs,

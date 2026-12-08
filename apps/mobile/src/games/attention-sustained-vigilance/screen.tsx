@@ -50,7 +50,7 @@ import {
   createVigilanceQaForceStateHooks,
   createVigilanceTutorialLifecycle,
 } from './hooks';
-import { vigilanceGameReducer } from './reducer';
+import { computeNextPhaseDeadline, vigilanceGameReducer } from './reducer';
 import { meanOf, normalizeVigilanceResult } from './scoring';
 import {
   buildSessionRecord,
@@ -62,11 +62,6 @@ import type { SessionPersistence } from './session';
 import { GAME_ID, createInitialVigilanceState } from './types';
 import type { TrialVerdict, VigilanceAction } from './types';
 import { SCORING_VERSION } from './versions';
-
-/** Rendering cadence only: measured active time owns all response/slot bounds.
- * A modest ticker avoids flooding the UI; delayed delivery cannot shorten a
- * new digit's exposure or reopen a response window that has already closed. */
-const TIMER_TICK_MS = 250;
 
 /** Sonify a claimed reducer outcome, including resolutions batched with advance. */
 function playTrialFeedback(outcome: TrialVerdict) {
@@ -142,7 +137,10 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
   const tutorial = useMemo(() => createVigilanceTutorialLifecycle(tutorialStore), [tutorialStore]);
   const qaHooks = useMemo(() => createVigilanceQaForceStateHooks(dispatch), [dispatch]);
 
-  const params = state.profile !== null ? vigilanceParamsFromProfile(state.profile) : null;
+  const params = useMemo(
+    () => (state.profile !== null ? vigilanceParamsFromProfile(state.profile) : null),
+    [state.profile],
+  );
   const trials = params?.trials ?? 30;
   const inStream = state.phase === 'stream';
 
@@ -158,22 +156,75 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     });
   }, [inStream, state.paused, state.trialPresented, state.sessionId, state.trialIndex, state.inputEpoch, sessionStatus, sessionElapsedMs, applyGameplayAction]);
 
-  // Capture this trial and pause epoch instead of routing old timer delivery
-  // through a latest-callback ref. Cleanup also invalidates already queued work.
+  // Schedule an exact per-phase timeout for the current trial's next boundary
+  // (stimulus-off → response-window → slot-end; AT-03). Captures the trial and
+  // pause epoch instead of routing through a latest-callback ref, reschedules
+  // early wakes deterministically, and freezes cleanly on pause without drift.
   useEffect(() => {
-    if (!inStream || state.paused || !state.trialPresented) return;
-    const trial = { sessionId: state.sessionId, trialIndex: state.trialIndex, inputEpoch: state.inputEpoch };
+    if (!inStream || state.paused || !state.trialPresented || params === null) return;
+    const trial = {
+      sessionId: state.sessionId,
+      trialIndex: state.trialIndex,
+      inputEpoch: state.inputEpoch,
+    };
+    const deadline = computeNextPhaseDeadline(
+      { outcome: state.outcome, responseWindowMs: state.responseWindowMs },
+      params,
+      Math.max(0, sessionElapsedMs() - state.trialStartActiveMs),
+    );
     let cancelled = false;
-    const timer = setInterval(() => {
-      if (cancelled || sessionStatus() !== 'active') return;
-      const unresolved = stateRef.current.outcome === null;
-      const next = applyGameplayAction({ type: 'trial-tick', atActiveMs: sessionElapsedMs(), trial });
-      if (unresolved && next !== null && next.outcome !== null) {
-        playTrialFeedback(next.outcome);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const schedule = (delayMs: number) => {
+      timer = setTimeout(() => {
+        if (cancelled || sessionStatus() !== 'active') return;
+        const nowActive = sessionElapsedMs();
+        const unresolved = stateRef.current.outcome === null;
+        const next = applyGameplayAction({ type: 'trial-tick', atActiveMs: nowActive, trial });
+        if (unresolved && next !== null && next.outcome !== null) {
+          playTrialFeedback(next.outcome);
+        }
+        const latest = stateRef.current;
+        if (
+          !cancelled &&
+          latest.phase === 'stream' &&
+          !latest.paused &&
+          latest.trialPresented &&
+          latest.sessionId === trial.sessionId &&
+          latest.trialIndex === trial.trialIndex &&
+          latest.inputEpoch === trial.inputEpoch
+        ) {
+          const latestElapsed = Math.max(0, nowActive - latest.trialStartActiveMs);
+          if (latestElapsed < deadline.targetElapsedMs) {
+            schedule(Math.max(1, deadline.targetElapsedMs - latestElapsed));
+          }
+        }
+      }, delayMs);
+    };
+
+    schedule(deadline.delayMs);
+    return () => {
+      cancelled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
       }
-    }, TIMER_TICK_MS);
-    return () => { cancelled = true; clearInterval(timer); };
-  }, [inStream, state.paused, state.trialPresented, state.sessionId, state.trialIndex, state.inputEpoch, sessionStatus, sessionElapsedMs, applyGameplayAction]);
+    };
+  }, [
+    inStream,
+    state.paused,
+    state.trialPresented,
+    state.sessionId,
+    state.trialIndex,
+    state.inputEpoch,
+    state.outcome,
+    state.trialElapsedMs,
+    state.trialStartActiveMs,
+    state.responseWindowMs,
+    params,
+    sessionStatus,
+    sessionElapsedMs,
+    applyGameplayAction,
+  ]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -409,32 +460,14 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
         <Tutorial onComplete={completeTutorial} onSkip={isDevBuild() ? skipTutorial : undefined} />
       }>
       {inStream && params !== null && trial !== undefined ? (
-        <>
-          {/* Live score: count-up readout beside the board. The GameHost
-          `score` prop above is untouched (orchestrator-owned HUD); this strip
-          animates inside `AnimatedNumber` only, so the 250 ms ticker never
-          reflows input layout. */}
-          <View
-            style={styles.scoreRow}
-            accessibilityLabel={`Score ${state.stats.score}`}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
-          <StimulusStage
-            digit={digitVisible ? trial.digit : null}
-            stopDigit={state.stopDigit}
-            outcome={state.outcome}
-            responded={state.responded}
-            disabled={state.paused}
-            onGo={handleGo}
-          />
-        </>
+        <StimulusStage
+          digit={digitVisible ? trial.digit : null}
+          stopDigit={state.stopDigit}
+          outcome={state.outcome}
+          responded={state.responded}
+          disabled={state.paused}
+          onGo={handleGo}
+        />
       ) : null}
 
       {state.phase === 'results' ? (
@@ -496,12 +529,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
 }
 
 const styles = StyleSheet.create({
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
   scoreHero: {
     alignItems: 'center',
     gap: Spacing.one,

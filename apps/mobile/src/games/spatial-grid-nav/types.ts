@@ -133,6 +133,10 @@ export interface GeneratedRound {
   readonly commandCount: number;
   /** Number of turn (left/right) commands. */
   readonly turnCount: number;
+  /** Executed cell-by-cell path from start through finalCell (for reveal glide). */
+  readonly path: readonly Cell[];
+  /** Impassable obstacle cells guaranteed to be disjoint from `path`. */
+  readonly obstacles: readonly Cell[];
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +206,7 @@ export type SpatialGridNavAction =
   | { type: 'select-difficulty'; level: DifficultyLevel }
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number }
   | { type: 'pick-cell'; index: number; responseMs: number }
+  | { type: 'tap-cell'; cell: Cell; responseMs: number }
   | { type: 'next-round' }
   | { type: 'pause' }
   | { type: 'resume' }
@@ -263,6 +268,8 @@ export interface SpatialGridNavGameState {
   round: GeneratedRound | null;
   /** Index the player selected; null if not yet selected. */
   selectedOptionIndex: number | null;
+  /** Cell the player tapped directly on the live grid; null if not yet tapped. */
+  selectedCell: Cell | null;
   /** Outcome of the current round (null while in trialActive phase). */
   roundOutcome: 'correct' | 'wrong' | null;
   stats: SpatialGridNavStats;
@@ -300,6 +307,7 @@ export function createInitialState(): SpatialGridNavGameState {
     plan: [],
     round: null,
     selectedOptionIndex: null,
+    selectedCell: null,
     roundOutcome: null,
     stats: { ...INITIAL_STATS },
     forced: false,

@@ -41,7 +41,10 @@ async function advance(clock: ReturnType<typeof createFakeClock>, ms: number) {
 }
 
 async function playRound(state: RunningOrderGameState, clock: ReturnType<typeof createFakeClock>) {
-  for (let index = 0; index < state.stream.length; index += 1) await advance(clock, 800);
+  for (let index = 0; index < state.stream.length; index += 1) {
+    if (index > 0) await advance(clock, 150);
+    await advance(clock, 800);
+  }
   for (const id of state.stream.slice(-state.recallLength)) await press('palette', String(id));
   await press('submit');
   expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();

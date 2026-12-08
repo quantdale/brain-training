@@ -59,7 +59,7 @@ export function CueFeedback({
     >
       <ThemedText
         type="small"
-        themeColor={correct ? "success" : "danger"}
+        themeColor={correct ? "successText" : "dangerText"}
         testID={testId(GAME_ID, "cue-feedback-status")}
       >
         {correct ? "Previous answer: Correct" : "Previous answer: Wrong pick"}

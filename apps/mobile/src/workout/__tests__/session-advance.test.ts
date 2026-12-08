@@ -47,36 +47,32 @@ function ownership(legIndex: number): WorkoutSessionProvenance {
 }
 
 /**
- * Persist the completed session whose STORED provenance owns the given leg.
- *
- * 073 §2: a leg may only advance on durable evidence — the ownership tuple is
- * read back from the session's raw result, never trusted from the caller. A
- * test that wants an advance must therefore produce the same evidence a real
- * gameplay flow produces (`completeSession` persists the launch tuple with
- * the session).
+ * Seed a persisted session whose STORED provenance owns the given leg without
+ * pre-advancing `workout_instances`, so these unit tests can exercise the
+ * fallback `advanceWorkoutForSession` path directly (as of 083 Task 1.1,
+ * `completeSession` advances atomically in the same transaction).
  */
 async function persistOwnedSession(
   db: AppDatabase,
   provenance: WorkoutSessionProvenance,
   sessionId = `session-${provenance.instanceKey}-${provenance.legIndex}`,
 ): Promise<void> {
-  await db.sessions.completeSession({
-    session: {
-      id: sessionId,
-      gameId: provenance.gameId,
-      gameVersion: 1,
-      generatorVersion: 1,
-      scoringVersion: 1,
-      seed: 1,
-      difficulty: { level: 'normal' },
-      rawResult: { probe: true },
-      normalizedResult: 0.5,
-      xp: 0,
-      startedAt: T0,
-      completedAt: T0 + 1,
-      durationMs: 1,
-      workoutProvenance: provenance,
-    },
+  await db.transaction(async (txn) => {
+    await txn.run(
+      `INSERT INTO game_sessions
+        (id, game_id, game_version, generator_version, scoring_version, seed,
+         difficulty_json, raw_result_json, normalized_result, xp, started_at,
+         completed_at, duration_ms)
+       VALUES (?, ?, 1, 1, 1, 1, ?, ?, 0.5, 0, ?, ?, 1)`,
+      [
+        sessionId,
+        provenance.gameId,
+        JSON.stringify({ level: 'normal' }),
+        JSON.stringify({ probe: true, workoutProvenance: provenance }),
+        T0,
+        T0 + 1,
+      ],
+    );
   });
 }
 

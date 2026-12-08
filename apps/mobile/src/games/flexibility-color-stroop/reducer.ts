@@ -7,10 +7,12 @@
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
+  adaptiveIncongruentRatio,
+  adaptiveStimulusMs,
   colorStroopParamsFromProfile,
   resolveColorStroopDifficulty,
 } from './difficulty';
-import { generateTrials } from './generator';
+import { generateAdaptiveTrial, generateTrials } from './generator';
 import { perfectSessionScore, trialScore } from './scoring';
 import { FLIP_CUE_MS, INITIAL_STATS, createInitialColorStroopState, isCurrentInput } from './types';
 import type { ColorStroopAction, ColorStroopGameState, ColorStroopStats } from './types';
@@ -62,6 +64,9 @@ export function colorStroopGameReducer(
         currentResponseTimeMs: null,
         currentCorrect: null,
         previousCorrect: null,
+        currentIncongruentRatio: params.incongruentRatio,
+        currentStimulusMs: params.stimulusMs,
+        recentOutcomes: [],
         stats: { ...INITIAL_STATS },
         forced: false,
         xp: 0,
@@ -95,11 +100,10 @@ export function colorStroopGameReducer(
 
       const correct = action.answer === trial.correctAnswer;
       const isPostFlip = trial.isFlipPoint && state.trialsSinceFlip <= 1;
-      // Speed bonus is normalized against THIS level's stimulus window
-      // (campaign 014) so scoring stays comparable across difficulties.
-      const params = colorStroopParamsFromProfile(state.profile);
+      // Speed bonus is normalized against the trial's active stimulus window
+      // (live-adjusted in adaptive mode) so scoring stays comparable across difficulties.
       const points = correct
-        ? trialScore(responseTimeMs, params.stimulusMs, isPostFlip)
+        ? trialScore(responseTimeMs, state.currentStimulusMs, isPostFlip)
         : 0;
 
       const totalTries = state.stats.trialsPlayed + 1;
@@ -125,6 +129,7 @@ export function colorStroopGameReducer(
         currentResponseTimeMs: responseTimeMs,
         currentCorrect: correct,
         previousCorrect: correct,
+        recentOutcomes: [...state.recentOutcomes.slice(-3), correct],
         stats,
       };
     }
@@ -139,8 +144,8 @@ export function colorStroopGameReducer(
         phase: 'stimulus',
         showingFlipCue: false,
         roundStartedAtMs: action.nowMs,
-        deadlineMs: action.nowMs + colorStroopParamsFromProfile(state.profile).stimulusMs,
-        remainingMs: colorStroopParamsFromProfile(state.profile).stimulusMs,
+        deadlineMs: action.nowMs + state.currentStimulusMs,
+        remainingMs: state.currentStimulusMs,
       };
     }
 
@@ -160,18 +165,49 @@ export function colorStroopGameReducer(
 
       // Check if we need a rule flip (only when not at the end).
       const needsFlip = newTrialsSinceFlip >= params.flipFrequency;
+      const nextRule = needsFlip
+        ? (state.currentRule === 'ink' ? 'word' : 'ink')
+        : state.currentRule;
+
+      // Live Adaptive scaling (PR-13): step incongruent ratio and response
+      // window dynamically from rolling recent accuracy, then regenerate the
+      // incoming trial deterministically under the updated ratio.
+      let nextIncongruentRatio = state.currentIncongruentRatio;
+      let nextStimulusMs = state.currentStimulusMs;
+      let nextTrials = state.trials;
+      if (state.difficulty === 'adaptive' && state.recentOutcomes.length >= 2) {
+        const recentAcc =
+          state.recentOutcomes.filter(Boolean).length / state.recentOutcomes.length;
+        nextIncongruentRatio = adaptiveIncongruentRatio(
+          state.currentIncongruentRatio,
+          recentAcc,
+          params,
+        );
+        nextStimulusMs = adaptiveStimulusMs(nextIncongruentRatio, params);
+        const adaptiveTrial = generateAdaptiveTrial(
+          createRng(state.seed),
+          nextIndex,
+          nextRule,
+          needsFlip,
+          nextIncongruentRatio,
+        );
+        nextTrials = state.trials.map((t, idx) => (idx === nextIndex ? adaptiveTrial : t));
+      }
 
       if (needsFlip) {
         return {
           ...state,
           trialIndex: nextIndex,
+          trials: nextTrials,
           trialsSinceFlip: 0,
           showingFlipCue: true,
           phase: 'flipCue',
           roundStartedAtMs: action.nowMs,
           deadlineMs: action.nowMs + FLIP_CUE_MS,
           remainingMs: FLIP_CUE_MS,
-          currentRule: state.currentRule === 'ink' ? 'word' : 'ink',
+          currentRule: nextRule,
+          currentIncongruentRatio: nextIncongruentRatio,
+          currentStimulusMs: nextStimulusMs,
         };
       }
 
@@ -179,13 +215,16 @@ export function colorStroopGameReducer(
         ...state,
         phase: 'stimulus',
         trialIndex: nextIndex,
+        trials: nextTrials,
         trialsSinceFlip: newTrialsSinceFlip,
         currentAnswer: null,
         currentResponseTimeMs: null,
         currentCorrect: null,
+        currentIncongruentRatio: nextIncongruentRatio,
+        currentStimulusMs: nextStimulusMs,
         roundStartedAtMs: action.nowMs,
-        deadlineMs: action.nowMs + params.stimulusMs,
-        remainingMs: params.stimulusMs,
+        deadlineMs: action.nowMs + nextStimulusMs,
+        remainingMs: nextStimulusMs,
       };
     }
 
@@ -200,7 +239,7 @@ export function colorStroopGameReducer(
       if (!trial) {
         return state;
       }
-      const responseTimeMs = colorStroopParamsFromProfile(state.profile).stimulusMs;
+      const responseTimeMs = state.currentStimulusMs;
       const stats: ColorStroopStats = {
         ...state.stats,
         trialsPlayed: state.stats.trialsPlayed + 1,
@@ -213,6 +252,7 @@ export function colorStroopGameReducer(
         currentResponseTimeMs: responseTimeMs,
         currentCorrect: false,
         previousCorrect: false,
+        recentOutcomes: [...state.recentOutcomes.slice(-3), false],
         stats,
       };
     }

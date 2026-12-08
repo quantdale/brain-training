@@ -1,0 +1,712 @@
+/**
+ * Continuous Workout Runner — `/workout/[key]` (Change 083 / Task 1.4).
+ *
+ * Single-route owner for both Daily and Focus workouts. Replaces unbounded
+ * per-leg `/game/[id]` stack pushes with:
+ *   - Persistent `WorkoutStepper` header (`[Pause/Exit]` + N segments + `Leg X / N`)
+ *   - Active leg mounted via `<ErrorBoundary key={...}>` inside `GameHost mode="workout"`
+ *   - Concise Leg Ready card & first-play interactive tutorial gate
+ *   - Sleek inline `LegCompleteBeat` between legs 1..N-1
+ *   - Unified `WorkoutCompletionCard` after the final leg (or when reopening a
+ *     completed workout), returning cleanly to Today via `finishWorkout()`.
+ */
+import { useLocalSearchParams } from 'expo-router';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ErrorBoundary } from '@/components/error-boundary';
+import {
+  WorkoutRunnerHostProvider,
+  type WorkoutLegOutcome,
+  type WorkoutRunnerHostConfig,
+} from '@/components/game-host/game-host';
+import { GameNotReady } from '@/components/game-not-ready';
+import { ThemedText } from '@/components/themed-text';
+import { Button, Card } from '@/components/ui';
+import {
+  LegCompleteBeat,
+  WorkoutCompletionCard,
+  WorkoutStepper,
+  type WorkoutCompletionDomainInfo,
+  type WorkoutStepperSegment,
+} from '@/components/workout';
+import { Spacing, type DomainName } from '@/constants/theme';
+import { getDb, type WorkoutInstance } from '@/db';
+import { usePersistentTutorialStore } from '@/hooks/use-persistent-tutorial-store';
+import { useTheme } from '@/hooks/use-theme';
+import { getGameDefinition, getValidatedGameModule } from '@/registry/registry';
+import { gameScreenLoaders } from '@/registry/registry.generated';
+import { finishWorkout } from '@/routing/finish-workout';
+import type { GameScreenProps } from '@/sdk';
+import { emitWorkoutChanged } from '@/workout/events';
+import { advanceWorkoutForSession } from '@/workout/session-advance';
+import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
+import type { WorkoutSessionProvenance } from '@/workout/session-provenance';
+import { canSkipLeg } from '@/workout/skip';
+import {
+  buildWorkoutSummary,
+  type WorkoutCompletionSummary,
+  type WorkoutSessionRef,
+} from '@/workout/summary';
+
+const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
+  Memory: 'memory',
+  Attention: 'attention',
+  Speed: 'speed',
+  Math: 'math',
+  Language: 'language',
+  'Logic & Problem Solving': 'logic',
+  Flexibility: 'flexibility',
+  Spatial: 'spatial',
+};
+
+function resolveDomainInfo(gameId: string): WorkoutCompletionDomainInfo | null {
+  const def = getGameDefinition(gameId);
+  if (!def?.primaryCategory) return null;
+  return {
+    label: def.primaryCategory,
+    tone: DOMAIN_BY_CATEGORY[def.primaryCategory],
+  };
+}
+
+function resolveGameName(gameId: string): string | null {
+  return getGameDefinition(gameId)?.name ?? null;
+}
+
+const lazyComponentCache = new Map<string, ComponentType<GameScreenProps>>();
+
+function getLazyGameComponent(
+  gameId: string,
+): ComponentType<GameScreenProps> | undefined {
+  if (lazyComponentCache.has(gameId)) {
+    return lazyComponentCache.get(gameId);
+  }
+  const loader = gameScreenLoaders[gameId];
+  if (loader === undefined) {
+    return undefined;
+  }
+  const LazyComponent = lazy(async () => {
+    try {
+      const moduleSurface = await getValidatedGameModule(gameId);
+      return { default: moduleSurface.default as ComponentType<GameScreenProps> };
+    } catch (error) {
+      if (lazyComponentCache.get(gameId) === LazyComponent) {
+        lazyComponentCache.delete(gameId);
+      }
+      throw error;
+    }
+  });
+  lazyComponentCache.set(gameId, LazyComponent);
+  return LazyComponent;
+}
+
+function decodeWorkoutKey(raw: string | string[] | undefined): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  try {
+    const decoded = decodeURIComponent(trimmed).trim();
+    return decoded.length > 0 ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+interface CompletedLegRecord {
+  readonly legIndex: number;
+  readonly gameId: string;
+  readonly outcome: WorkoutLegOutcome;
+  readonly completedAt: number;
+}
+
+interface PendingBeat {
+  readonly completedLegIndex: number;
+  readonly completedGameId: string;
+  readonly outcome: WorkoutLegOutcome;
+  readonly nextGameId: string;
+  readonly nextLegIndex: number;
+}
+
+type RunnerPhase = 'loading' | 'not-found' | 'error' | 'active-leg' | 'leg-beat' | 'summary';
+
+function buildFallbackSummary(
+  instance: WorkoutInstance,
+  records: readonly CompletedLegRecord[],
+): WorkoutCompletionSummary {
+  const sessionRefs: WorkoutSessionRef[] = records.map((rec) => ({
+    gameId: rec.gameId,
+    normalizedResult: rec.outcome.normalizedResult,
+    xp: rec.outcome.xp,
+    durationMs: 0,
+    completedAt: rec.completedAt,
+    workoutProvenance: {
+      instanceKey: instance.date,
+      legIndex: rec.legIndex,
+      gameId: rec.gameId,
+    },
+  }));
+  return buildWorkoutSummary(instance, sessionRefs);
+}
+
+export default function ContinuousWorkoutScreen() {
+  const theme = useTheme();
+  const { key: rawKey } = useLocalSearchParams<{ key?: string | string[] }>();
+  const instanceKey = useMemo(() => decodeWorkoutKey(rawKey), [rawKey]);
+
+  const [phase, setPhase] = useState<RunnerPhase>(() =>
+    instanceKey === null ? 'not-found' : 'loading',
+  );
+  const [instance, setInstance] = useState<WorkoutInstance | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  const [completedLegs, setCompletedLegs] = useState<CompletedLegRecord[]>([]);
+  const [pendingBeat, setPendingBeat] = useState<PendingBeat | null>(null);
+  const [summary, setSummary] = useState<WorkoutCompletionSummary | null>(null);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+
+  const completedLegsRef = useRef<CompletedLegRecord[]>(completedLegs);
+  useEffect(() => {
+    completedLegsRef.current = completedLegs;
+  }, [completedLegs]);
+
+  const loadSummaryFor = useCallback(
+    async (
+      targetInstance: WorkoutInstance,
+      inSessionRecords: readonly CompletedLegRecord[],
+    ): Promise<WorkoutCompletionSummary> => {
+      try {
+        const dbSummary = await getDb().workouts.getWorkoutSummary(targetInstance.date);
+        if (dbSummary) {
+          return dbSummary;
+        }
+      } catch {
+        // Fallback to pure in-session summary below when DB summary is unavailable.
+      }
+      return buildFallbackSummary(targetInstance, inSessionRecords);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      if (instanceKey === null) {
+        if (!cancelled) {
+          setInstance(null);
+          setPhase('not-found');
+        }
+        return;
+      }
+      setPhase('loading');
+      setLoadError(null);
+      setPendingBeat(null);
+      setExitConfirmOpen(false);
+      try {
+        const loaded = await getDb().workouts.getByDate(instanceKey);
+        if (cancelled) return;
+        if (!loaded || loaded.gameIds.length === 0) {
+          setInstance(null);
+          setPhase('not-found');
+          return;
+        }
+        setInstance(loaded);
+        if (
+          loaded.status === 'completed' ||
+          loaded.currentIndex >= loaded.gameIds.length
+        ) {
+          const loadedSummary = await loadSummaryFor(loaded, []);
+          if (cancelled) return;
+          setSummary(loadedSummary);
+          setPhase('summary');
+        } else {
+          setPhase('active-leg');
+        }
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError(error instanceof Error ? error.message : String(error));
+        setPhase('error');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [instanceKey, reloadNonce, loadSummaryFor]);
+
+  const activeLegIndex = instance?.currentIndex ?? 0;
+  const activeGameId =
+    instance && activeLegIndex < instance.gameIds.length
+      ? instance.gameIds[activeLegIndex]
+      : undefined;
+
+  const GameScreenComponent = useMemo(
+    () => (activeGameId ? getLazyGameComponent(activeGameId) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeGameId, loadAttempt],
+  );
+
+  const tutorialStore = usePersistentTutorialStore(
+    phase === 'active-leg' && GameScreenComponent !== undefined
+      ? activeGameId
+      : undefined,
+  );
+
+  const legProvenance = useMemo<WorkoutSessionProvenance | null>(() => {
+    if (!instance || !activeGameId || instance.status !== 'active') {
+      return null;
+    }
+    return {
+      instanceKey: instance.date,
+      legIndex: activeLegIndex,
+      gameId: activeGameId,
+    };
+  }, [instance, activeGameId, activeLegIndex]);
+
+  const handleLegComplete = useCallback(
+    (outcome: WorkoutLegOutcome) => {
+      if (!instance || !activeGameId) return;
+      const finishedLegIndex = activeLegIndex;
+      const finishedGameId = activeGameId;
+      const provenance: WorkoutSessionProvenance = {
+        instanceKey: instance.date,
+        legIndex: finishedLegIndex,
+        gameId: finishedGameId,
+      };
+
+      const nextRecord: CompletedLegRecord = {
+        legIndex: finishedLegIndex,
+        gameId: finishedGameId,
+        outcome,
+        completedAt: Date.now(),
+      };
+      const mergedRecords = [
+        ...completedLegsRef.current.filter((r) => r.legIndex !== finishedLegIndex),
+        nextRecord,
+      ];
+      completedLegsRef.current = mergedRecords;
+      setCompletedLegs(mergedRecords);
+
+      void (async () => {
+        let updatedInstance: WorkoutInstance | null = null;
+        try {
+          const advanceResult = await advanceWorkoutForSession({
+            gameId: finishedGameId,
+            workoutProvenance: provenance,
+          });
+          updatedInstance = advanceResult.instance;
+        } catch {
+          // If atomic commit already advanced or DB is mocked, re-read or derive next position.
+          try {
+            updatedInstance = await getDb().workouts.getByDate(instance.date);
+          } catch {
+            updatedInstance = null;
+          }
+        }
+        // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
+        // SessionRepository.completeSession advances the workout atomically in-tx,
+        // so the follow-up advanceWorkoutForSession call idempotently returns
+        // advanced: false and would otherwise leave Home stale.
+        emitWorkoutChanged();
+
+        const nextIndex = Math.min(finishedLegIndex + 1, instance.gameIds.length);
+        const resolvedInstance: WorkoutInstance =
+          updatedInstance && updatedInstance.currentIndex >= nextIndex
+            ? updatedInstance
+            : {
+                ...instance,
+                currentIndex: nextIndex,
+                status: nextIndex >= instance.gameIds.length ? 'completed' : 'active',
+              };
+
+        setInstance(resolvedInstance);
+
+        if (
+          resolvedInstance.status === 'completed' ||
+          resolvedInstance.currentIndex >= resolvedInstance.gameIds.length
+        ) {
+          const finalSummary = await loadSummaryFor(resolvedInstance, mergedRecords);
+          setSummary(finalSummary);
+          setPendingBeat(null);
+          setPhase('summary');
+          return;
+        }
+
+        const nextGameId = resolvedInstance.gameIds[resolvedInstance.currentIndex];
+        setPendingBeat({
+          completedLegIndex: finishedLegIndex,
+          completedGameId: finishedGameId,
+          outcome,
+          nextGameId,
+          nextLegIndex: resolvedInstance.currentIndex,
+        });
+        setPhase('leg-beat');
+      })();
+    },
+    [instance, activeGameId, activeLegIndex, loadSummaryFor],
+  );
+
+  const handleSkipLeg = useCallback(() => {
+    if (!instance || skipping || !canSkipLeg(instance)) return;
+    setSkipping(true);
+    void (async () => {
+      try {
+        const updated = await getDb().workouts.skipToLeg(
+          instance.date,
+          instance.currentIndex + 1,
+        );
+        if (updated) {
+          setInstance(updated);
+          emitWorkoutChanged();
+        }
+      } catch (error) {
+        console.error('[workout-runner] skip leg failed', error);
+      } finally {
+        setSkipping(false);
+      }
+    })();
+  }, [instance, skipping]);
+
+  const handleDirectExit = useCallback(() => {
+    setExitConfirmOpen(false);
+    finishWorkout();
+  }, []);
+
+  const handleContinueNextLeg = useCallback(() => {
+    setPendingBeat(null);
+    setPhase('active-leg');
+  }, []);
+
+  const runnerHostConfig = useMemo<WorkoutRunnerHostConfig | null>(() => {
+    if (!instance || phase !== 'active-leg') return null;
+    return {
+      mode: 'workout',
+      workoutLegInfo: {
+        legIndex: activeLegIndex,
+        totalLegs: instance.gameIds.length,
+        canSkip: canSkipLeg(instance) && !skipping,
+        onSkipLeg: handleSkipLeg,
+      },
+      onWorkoutLegComplete: handleLegComplete,
+      onWorkoutExit: handleDirectExit,
+      externalPaused: exitConfirmOpen,
+    };
+  }, [
+    instance,
+    phase,
+    activeLegIndex,
+    skipping,
+    handleSkipLeg,
+    handleLegComplete,
+    handleDirectExit,
+    exitConfirmOpen,
+  ]);
+
+  const stepperSegments = useMemo<WorkoutStepperSegment[]>(() => {
+    if (!instance) return [];
+    const skipped = new Set(instance.skippedIndices ?? []);
+    return instance.gameIds.map((gameId, index) => {
+      const domain = resolveDomainInfo(gameId)?.tone;
+      const label = resolveGameName(gameId) ?? gameId;
+      if (skipped.has(index)) {
+        return { status: 'skipped', domain, label };
+      }
+      if (index < instance.currentIndex || instance.status === 'completed') {
+        return { status: 'completed', domain, label };
+      }
+      if (index === instance.currentIndex) {
+        return { status: 'current', domain, label };
+      }
+      return { status: 'upcoming', domain, label };
+    });
+  }, [instance]);
+
+  const totalSessionCoins = useMemo(() => {
+    const byLeg = new Map<number, number>();
+    for (const leg of completedLegs) {
+      if (leg.outcome.currency !== undefined) {
+        byLeg.set(leg.legIndex, leg.outcome.currency);
+      }
+    }
+    if (summary) {
+      return summary.outcomes.reduce((sum, entry) => {
+        if (!entry.played) return sum;
+        const inSession = byLeg.get(entry.position);
+        if (inSession !== undefined) return sum + inSession;
+        const persistedXp = entry.session?.xp ?? 0;
+        // Canonical per-session currency award formula (`Math.floor(xp / 5)`).
+        return sum + Math.floor(Math.max(0, persistedXp) / 5);
+      }, 0);
+    }
+    return completedLegs.reduce((sum, leg) => sum + (leg.outcome.currency ?? 0), 0);
+  }, [completedLegs, summary]);
+
+  if (phase === 'loading') {
+    return (
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: theme.background }]}
+        testID="workout-runner-loading">
+        <View style={styles.centered}>
+          <ActivityIndicator color={theme.accent} />
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            Loading workout…
+          </ThemedText>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'error') {
+    return (
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: theme.background }]}
+        testID="workout-runner-error">
+        <View style={styles.recoveryWrap}>
+          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+            <ThemedText type="headline" themeColor="dangerText">
+              Could not load workout
+            </ThemedText>
+            {loadError ? (
+              <ThemedText type="bodySmall" themeColor="textSecondary">
+                {loadError}
+              </ThemedText>
+            ) : null}
+            <Button
+              testID="workout-recovery-retry"
+              label="Try again"
+              size="md"
+              onPress={() => setReloadNonce((n) => n + 1)}
+            />
+            <Button
+              testID="workout-recovery-home"
+              label="Back to Today"
+              variant="secondary"
+              size="md"
+              onPress={handleDirectExit}
+            />
+          </Card>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'not-found' || !instance) {
+    return (
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: theme.background }]}
+        testID="workout-runner-not-found">
+        <View style={styles.recoveryWrap}>
+          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+            <ThemedText type="headline">Workout not found</ThemedText>
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              This workout could not be loaded. Return to Today to start or resume your workout.
+            </ThemedText>
+            <Button
+              testID="workout-recovery-home"
+              label="Back to Today"
+              size="lg"
+              onPress={handleDirectExit}
+            />
+          </Card>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'summary' && summary) {
+    return (
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: theme.background }]}
+        testID="workout-runner-summary">
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <WorkoutCompletionCard
+            mode="unified"
+            summary={summary}
+            totalCoins={totalSessionCoins}
+            resolveGameName={resolveGameName}
+            resolveGameDomain={resolveDomainInfo}
+            onDone={handleDirectExit}
+            testID="workout-unified-summary"
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.background }]}
+      testID="workout-runner-screen">
+      <WorkoutStepper
+        segments={stepperSegments}
+        currentLegNumber={
+          phase === 'leg-beat' && pendingBeat
+            ? pendingBeat.completedLegIndex + 1
+            : Math.min(instance.currentIndex + 1, instance.gameIds.length)
+        }
+        totalLegs={instance.gameIds.length}
+        onExit={() => setExitConfirmOpen(true)}
+      />
+
+      {phase === 'leg-beat' && pendingBeat ? (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <LegCompleteBeat
+            completedGameName={
+              resolveGameName(pendingBeat.completedGameId) ?? pendingBeat.completedGameId
+            }
+            scoreLabel={pendingBeat.outcome.scoreLabel}
+            accuracyPercent={
+              pendingBeat.outcome.accuracy !== undefined &&
+              pendingBeat.outcome.accuracy !== null
+                ? pendingBeat.outcome.accuracy
+                : Math.round(pendingBeat.outcome.normalizedResult * 100)
+            }
+            xp={pendingBeat.outcome.xp}
+            currency={pendingBeat.outcome.currency}
+            nextGameName={
+              resolveGameName(pendingBeat.nextGameId) ?? pendingBeat.nextGameId
+            }
+            nextDomainLabel={resolveDomainInfo(pendingBeat.nextGameId)?.label}
+            nextDomainTone={resolveDomainInfo(pendingBeat.nextGameId)?.tone}
+            onContinue={handleContinueNextLeg}
+            onExit={handleDirectExit}
+          />
+        </ScrollView>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          {activeGameId && GameScreenComponent ? (
+            tutorialStore === null ? (
+              <GameNotReady variant="loading" />
+            ) : (
+              <ErrorBoundary
+                key={`${instance.date}:${activeLegIndex}:${activeGameId}:${loadAttempt}`}
+                onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
+                onError={(error, info) => {
+                  console.error(
+                    JSON.stringify({
+                      level: 'error',
+                      component: 'workout-runner',
+                      workoutKey: instance.date,
+                      legIndex: activeLegIndex,
+                      gameId: activeGameId,
+                      message: error.message,
+                      stack: error.stack,
+                      componentStack: info.componentStack,
+                    }),
+                  );
+                }}>
+                <Suspense fallback={<GameNotReady variant="loading" />}>
+                  <WorkoutSessionLaunchProvider provenance={legProvenance}>
+                    <WorkoutRunnerHostProvider value={runnerHostConfig}>
+                      {/* eslint-disable-next-line react-hooks/static-components --
+                          Identity is stable: lazyComponentCache is module-level and keyed by game id. */}
+                      <GameScreenComponent tutorialStore={tutorialStore} />
+                    </WorkoutRunnerHostProvider>
+                  </WorkoutSessionLaunchProvider>
+                </Suspense>
+              </ErrorBoundary>
+            )
+          ) : (
+            <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+              <GameNotReady variant="not-implemented" />
+              {canSkipLeg(instance) ? (
+                <Button
+                  testID="workout-skip-unavailable"
+                  label="Skip to next leg"
+                  size="md"
+                  onPress={handleSkipLeg}
+                />
+              ) : null}
+              <Button
+                label="Back to Today"
+                variant="secondary"
+                size="md"
+                onPress={handleDirectExit}
+              />
+            </Card>
+          )}
+        </ScrollView>
+      )}
+
+      {exitConfirmOpen ? (
+        <View
+          style={[styles.exitOverlay, { backgroundColor: theme.scrim }]}
+          testID="workout-exit-confirm">
+          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+            <ThemedText type="headline">Leave workout?</ThemedText>
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              Completed legs are saved. You can resume right where you left off.
+            </ThemedText>
+            <Button
+              testID="workout-exit-cancel"
+              label="Keep playing"
+              size="lg"
+              onPress={() => setExitConfirmOpen(false)}
+            />
+            <Button
+              testID="workout-exit-confirm-button"
+              label="Exit to Today"
+              variant="secondary"
+              size="md"
+              onPress={handleDirectExit}
+            />
+          </Card>
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    padding: Spacing.three,
+  },
+  recoveryWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
+  exitOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'center',
+    padding: Spacing.four,
+    zIndex: 20,
+  },
+  recoveryCard: {
+    gap: Spacing.three,
+  },
+});

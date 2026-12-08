@@ -458,9 +458,10 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
       }>
       {inSession && round !== null ? (
         <>
-          {/* The chain: revealed words plus blanks. Unknown positions render
-              as "?" (or the required first letter for the active blank), so
-              the answer is never readable off the UI or accessibility tree. */}
+          {/* The chain: revealed words plus blanks. Unfilled positions always
+              render as "?" (never printing the required first letter as a
+              spoiler) so the player must deduce both incoming and outgoing
+              bridge constraints. */}
           <View style={styles.chain} testID={testId(GAME_ID, 'chain')}>
             {round.words.map((word, index) => {
               const solved =
@@ -480,11 +481,7 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
                   testID={testId(GAME_ID, 'chain-word', String(index))}
                 >
                   <ThemedText type="bodyLarge">
-                    {solved
-                      ? word
-                      : isActiveBlank && state.phase === 'question' && activeStep !== null
-                        ? `${activeStep.requiredFirstLetter}…`
-                        : '?'}
+                    {solved ? word : '?'}
                   </ThemedText>
                 </View>
               );
@@ -493,16 +490,6 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
 
           {state.phase === 'question' && activeStep !== null ? (
             <View style={styles.section}>
-              <View style={styles.scoreRow}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score', 'live')}
-                />
-              </View>
               <ThemedText
                 type="caption"
                 themeColor="textSecondary"
@@ -565,10 +552,10 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
                 type="headline"
                 themeColor={
                   state.roundOutcome === 'correct'
-                    ? 'success'
+                    ? 'successText'
                     : state.roundOutcome === 'timeout'
-                      ? 'warning'
-                      : 'danger'
+                      ? 'warningText'
+                      : 'dangerText'
                 }
                 testID={testId(
                   GAME_ID,
@@ -685,8 +672,8 @@ export default function WordChainScreen(props: WordChainScreenProps = {}) {
           <StatRow
             label="Avg answer time"
             value={
-              state.stats.roundsPlayed > 0
-                ? `${(state.stats.totalAnswerMs / state.stats.roundsPlayed / 1000).toFixed(1)}s`
+              state.stats.stepsPlayed > 0
+                ? `${(state.stats.totalAnswerMs / state.stats.stepsPlayed / 1000).toFixed(1)}s`
                 : '—'
             }
             testID={testId(GAME_ID, 'avg-time')}
@@ -727,12 +714,6 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   options: {
-    gap: Spacing.two,
-  },
-  // HUD-adjacent live score: caption + tabular numeral, never covering play.
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.two,
   },
   // Inline verdict panel (PATTERNS-PLAY 7): compact, below the verdict

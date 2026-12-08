@@ -36,7 +36,7 @@ export function QaPanelShell({ gameId, onForceWin, onForceLose, extraActions }: 
         accessibilityRole="button"
         style={styles.toggle}
         onPress={() => setOpen((value) => !value)}>
-        <ThemedText type="smallBold" themeColor="warning">
+        <ThemedText type="smallBold" themeColor="warningText">
           QA controls (dev only)
         </ThemedText>
       </Pressable>

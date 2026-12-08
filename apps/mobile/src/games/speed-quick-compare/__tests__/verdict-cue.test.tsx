@@ -94,8 +94,9 @@ describe('QuickCompareScreen verdict cue', () => {
     await renderScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
 
-    // Live score is visible while playing; no verdict exists yet.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Header score is visible while playing (no duplicate in-stage score strip); no verdict exists yet.
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
     expect(screen.queryByTestId(testId(GAME_ID, 'verdict-cue'))).toBeNull();
 
     const round = round0();
@@ -170,7 +171,7 @@ describe('QuickCompareScreen verdict cue', () => {
 
     // The pending expiry cannot change the resolved miss into another verdict.
     await act(async () => {
-      jest.advanceTimersByTime(PARAMS.windowMs + 10);
+      jest.advanceTimersByTime(100);
     });
     const cue = screen.getByTestId(testId(GAME_ID, 'verdict-cue'));
     expect(cue.props.accessibilityLabel).toBe('Last pick: timed out');
@@ -183,10 +184,11 @@ describe('QuickCompareScreen verdict cue', () => {
     expect(screen.getByTestId(`${GAME_ID}.comparison-question`)).toBeOnTheScreen();
   });
 
-  it('animates the score live in session and in results', async () => {
+  it('shows the header score in session and animated final score in results', async () => {
     await renderScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

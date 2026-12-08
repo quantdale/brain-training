@@ -9,7 +9,7 @@
 
 import type { SQLiteAdapter } from "./adapter";
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /**
  * Ordered `user_version` of the migration that first backfills
@@ -409,6 +409,27 @@ export const SQL = {
   createGameSessionsCompletedAtIndex: `
     CREATE INDEX IF NOT EXISTS idx_game_sessions_completed_at
       ON game_sessions (completed_at);
+  `,
+
+  /**
+   * Change 081 (PR-09) — SCHEMA CHANGE v16. Expression index on workout
+   * provenance instanceKey so `loadPlayedLegs` resolves owning workout sessions
+   * in bounded indexed time without a `LIMIT 500` cutoff on deep histories.
+   * Guarded with `json_valid(raw_result_json)` so corrupt legacy blobs never
+   * abort `INSERT`/`UPDATE` or v16 migration index builds with `malformed JSON`.
+   */
+  createGameSessionsWorkoutInstanceIndex: `
+    CREATE INDEX IF NOT EXISTS idx_game_sessions_workout_instance
+      ON game_sessions (
+        CASE
+          WHEN json_valid(raw_result_json) THEN json_extract(raw_result_json, '$.workoutProvenance.instanceKey')
+          ELSE NULL
+        END
+      )
+      WHERE CASE
+        WHEN json_valid(raw_result_json) THEN json_extract(raw_result_json, '$.workoutProvenance.instanceKey')
+        ELSE NULL
+      END IS NOT NULL;
   `,
 
   /**
@@ -928,6 +949,15 @@ export const MIGRATIONS: readonly Migration[] = [
         ON currency_ledger (created_at DESC, CAST(id AS TEXT) DESC)`);
       await txn.exec(`CREATE INDEX IF NOT EXISTS idx_xp_awards_event_time
         ON xp_awards (created_at DESC, CAST(id AS TEXT) DESC)`);
+    },
+  },
+  {
+    version: 16,
+    up: async (txn) => {
+      // Change 081 (PR-09): Index workout provenance instanceKey lookups so
+      // deep session histories (>500 sessions) never drop valid leg settlements
+      // and never require a full table scan. Replay-safe via IF NOT EXISTS.
+      await txn.exec(SQL.createGameSessionsWorkoutInstanceIndex);
     },
   },
 ];

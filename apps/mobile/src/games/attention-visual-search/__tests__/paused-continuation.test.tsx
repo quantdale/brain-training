@@ -30,12 +30,18 @@ function finishRound(state: VisualSearchGameState): VisualSearchGameState {
   return reduce(state, { type: 'tap-tile', index: state.targetIndex, nowMs: 100 });
 }
 
+function failRound(state: VisualSearchGameState): VisualSearchGameState {
+  const wrong = (state.targetIndex + 1) % state.gridSize;
+  return reduce(state, { type: 'tap-tile', index: wrong, nowMs: 100 });
+}
+
 async function press(part: string, index = '') {
   await fireEvent.press(screen.getByTestId(testId(GAME_ID, part, index)));
 }
 
-async function playRound(state: VisualSearchGameState, _clock: ReturnType<typeof createFakeClock>) {
-  await press('tile', String(state.targetIndex));
+async function playFailedRound(state: VisualSearchGameState, _clock: ReturnType<typeof createFakeClock>) {
+  const wrong = (state.targetIndex + 1) % state.gridSize;
+  await press('tile', String(wrong));
   expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
 }
 
@@ -96,8 +102,8 @@ describe('result continuation ownership', () => {
 
   it('retires the rendered Next across pause and later results, while fresh presses still advance', async () => {
     const clock = await renderGame();
-    const first = finishRound(start());
-    await playRound(start(), clock);
+    const first = failRound(start());
+    await playFailedRound(start(), clock);
     const oldNext = capturePress('next-round');
     const pause = capturePress('pause');
     await act(async () => { pause(); oldNext(); });
@@ -110,7 +116,7 @@ describe('result continuation ownership', () => {
     await press('next-round');
     expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
     const secondStart = reduce(first, nextAction(first));
-    await playRound(secondStart, clock);
+    await playFailedRound(secondStart, clock);
     await act(async () => oldNext());
     expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();

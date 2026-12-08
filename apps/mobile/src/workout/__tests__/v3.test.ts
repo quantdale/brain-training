@@ -4,9 +4,13 @@ import type { GameDefinition } from "@/sdk";
 
 import {
   buildWorkoutV3Context,
+  computeDomainMembershipWeights,
   explainSignalOrder,
   orderDailyBySignals,
+  selectWeightedDailyWorkout,
 } from "../v3";
+import { WORKOUT_ENGINE_VERSION } from "../metadata";
+import { dailyWorkout, MAX_OVERLAP_WITH_YESTERDAY, previousDate, WORKOUT_SIZE } from "../today";
 import type { WorkoutSelectionReason } from "../personalize";
 
 function game(id: string, primaryCategory: string): GameDefinition {
@@ -137,5 +141,142 @@ describe("explainSignalOrder", () => {
     const ctx = buildWorkoutV3Context({});
     const reasons = explainSignalOrder(GAMES, ctx, (id) => id === "beta");
     expect(reasons.find((r) => r.gameId === "beta")?.kind).toBe("excluded");
+  });
+});
+
+describe("Workout Engine v4 weighted daily membership (ADR-0009)", () => {
+  const EIGHT_DOMAIN_CATALOG: GameDefinition[] = [
+    game("mem-1", "Memory"),
+    game("mem-2", "Memory"),
+    game("att-1", "Attention"),
+    game("att-2", "Attention"),
+    game("spd-1", "Speed"),
+    game("spd-2", "Speed"),
+    game("mth-1", "Math"),
+    game("mth-2", "Math"),
+    game("lng-1", "Language"),
+    game("lng-2", "Language"),
+    game("log-1", "Logic & Problem Solving"),
+    game("log-2", "Logic & Problem Solving"),
+    game("flx-1", "Flexibility"),
+    game("flx-2", "Flexibility"),
+    game("spa-1", "Spatial"),
+    game("spa-2", "Spatial"),
+  ];
+
+  const ALL_DOMAINS: readonly GameDefinition["primaryCategory"][] = [
+    "Memory",
+    "Attention",
+    "Speed",
+    "Math",
+    "Language",
+    "Logic & Problem Solving",
+    "Flexibility",
+    "Spatial",
+  ];
+
+  it("genuinely changes the member set so weak domains enter deterministically", () => {
+    const date = "2026-08-20";
+    // Baseline unweighted daily workout covers 4 of the 8 domains.
+    const unweighted = dailyWorkout(EIGHT_DOMAIN_CATALOG, date);
+    const unweightedDomains = new Set(unweighted.map((g) => g.primaryCategory));
+    const missingDomains = ALL_DOMAINS.filter((d) => !unweightedDomains.has(d));
+    // Pick two domains that were NOT in the unweighted seeded workout.
+    const [weakDomainA, weakDomainB] = missingDomains;
+    expect(weakDomainA).toBeDefined();
+    expect(weakDomainB).toBeDefined();
+
+    const ctx = buildWorkoutV3Context({
+      nowMs: 1_700_000_000_000,
+      ratings: [
+        { domain: weakDomainA, rating: 820, sessions: 8, updatedAt: 1_700_000_000_000 },
+        { domain: weakDomainB, rating: 890, sessions: 8, updatedAt: 1_700_000_000_000 },
+        ...([...unweightedDomains].map((domain) => ({
+          domain,
+          rating: 1120,
+          sessions: 10,
+          updatedAt: 1_700_000_000_000,
+        }))),
+      ],
+    });
+
+    const first = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date,
+      context: ctx,
+    });
+    const second = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date,
+      context: ctx,
+    });
+
+    expect(first.engineVersion).toBe(WORKOUT_ENGINE_VERSION);
+    expect(first.games).toHaveLength(WORKOUT_SIZE);
+    expect(first.reasons).toHaveLength(WORKOUT_SIZE);
+    // Deterministic across repeated calls.
+    expect(first.games.map((g) => g.id)).toEqual(second.games.map((g) => g.id));
+    // Both weak domains genuinely entered the 4-game member set!
+    const selectedDomains = new Set(first.games.map((g) => g.primaryCategory));
+    expect(selectedDomains.has(weakDomainA)).toBe(true);
+    expect(selectedDomains.has(weakDomainB)).toBe(true);
+    // Distinct domain diversity preserved.
+    expect(selectedDomains.size).toBe(WORKOUT_SIZE);
+  });
+
+  it("pulls undertrained domains into the member set once the player has established history", () => {
+    const date = "2026-08-21";
+    const unweighted = dailyWorkout(EIGHT_DOMAIN_CATALOG, date);
+    const unweightedDomains = new Set(unweighted.map((g) => g.primaryCategory));
+    const targetUndertrained = ALL_DOMAINS.find((d) => !unweightedDomains.has(d))!;
+
+    const ctx = buildWorkoutV3Context({
+      nowMs: 1_700_000_000_000,
+      ratings: ALL_DOMAINS
+        .filter((d) => d !== targetUndertrained)
+        .map((domain) => ({
+          domain,
+          rating: 1080,
+          sessions: 12,
+          updatedAt: 1_700_000_000_000,
+        })),
+    });
+
+    const weights = computeDomainMembershipWeights(EIGHT_DOMAIN_CATALOG, ctx);
+    expect(weights.get(targetUndertrained)).toBeGreaterThan(1);
+
+    const result = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date,
+      context: ctx,
+    });
+    expect(result.games).toHaveLength(WORKOUT_SIZE);
+    expect(result.games.some((g) => g.primaryCategory === targetUndertrained)).toBe(true);
+  });
+
+  it("preserves soft consecutive-day avoidance even with weighted membership", () => {
+    const date = "2026-08-22";
+    const yesterday = dailyWorkout(EIGHT_DOMAIN_CATALOG, previousDate(date));
+    const yesterdayIds = new Set(yesterday.map((g) => g.id));
+    const ctx = buildWorkoutV3Context({
+      nowMs: 1_700_000_000_000,
+      ratings: [
+        { domain: "Memory", rating: 810, sessions: 10, updatedAt: 1_700_000_000_000 },
+        { domain: "Spatial", rating: 840, sessions: 10, updatedAt: 1_700_000_000_000 },
+      ],
+    });
+    const result = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date,
+      context: ctx,
+      previousGames: yesterday,
+    });
+    const overlap = result.games.filter((g) => yesterdayIds.has(g.id)).length;
+    expect(overlap).toBeLessThanOrEqual(MAX_OVERLAP_WITH_YESTERDAY);
+  });
+
+  it("stays neutral for a brand-new player with no ratings", () => {
+    const ctx = buildWorkoutV3Context({ nowMs: 1_700_000_000_000 });
+    expect(computeDomainMembershipWeights(EIGHT_DOMAIN_CATALOG, ctx).size).toBe(0);
   });
 });

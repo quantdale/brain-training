@@ -13,7 +13,11 @@
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
+  ADAPTIVE_TIERS,
+  INITIAL_ADAPTIVE_TIER,
+  adaptiveParamsForTier,
   escalatedDistractorClasses,
+  nextAdaptiveTier,
   resolveTargetCountDifficulty,
   targetCountParamsFromProfile,
 } from './difficulty';
@@ -43,11 +47,16 @@ export function targetCountGameReducer(
       const profile = resolveTargetCountDifficulty(state.difficulty);
       const params = targetCountParamsFromProfile(profile);
       const rng = createRng(action.seed);
+      const adaptiveTier = INITIAL_ADAPTIVE_TIER;
+      const baseRoundParams =
+        state.difficulty === 'adaptive'
+          ? adaptiveParamsForTier(adaptiveTier, params.rounds)
+          : params;
       // Streak is 0 at session start: round 1 always plays at tier base, even
       // on a restart from results (the previous session's streak must not leak).
       const effectiveParams = {
-        ...params,
-        distractorClasses: escalatedDistractorClasses(params, INITIAL_STATS.streak),
+        ...baseRoundParams,
+        distractorClasses: escalatedDistractorClasses(baseRoundParams, INITIAL_STATS.streak),
       };
       const currentRound = generateRound({
         rng,
@@ -62,8 +71,10 @@ export function targetCountGameReducer(
         profile,
         inputEpoch: state.inputEpoch + 1,
         roundStartedAtMs: action.nowMs,
-        deadlineMs: action.nowMs + params.roundTimeMs,
-        remainingMs: params.roundTimeMs,
+        deadlineMs: action.nowMs + effectiveParams.roundTimeMs,
+        remainingMs: effectiveParams.roundTimeMs,
+        currentRoundTimeMs: effectiveParams.roundTimeMs,
+        adaptiveTier,
         seed: action.seed,
         sessionId: action.sessionId,
         startedAtMs: action.startedAtMs,
@@ -94,7 +105,7 @@ export function targetCountGameReducer(
         return state;
       }
       const params = targetCountParamsFromProfile(state.profile);
-      const roundTimeMs = params.roundTimeMs;
+      const roundTimeMs = state.currentRoundTimeMs > 0 ? state.currentRoundTimeMs : params.roundTimeMs;
       const timedOut = action.nowMs >= state.deadlineMs;
       if (action.selectedCount === null && !timedOut) return state;
       const selectedCount = timedOut ? null : action.selectedCount;
@@ -147,15 +158,24 @@ export function targetCountGameReducer(
         return { ...state, phase: 'results', selectedCount: null, roundCorrect: null, roundOutcome: null };
       }
       const rng = createRng(state.seed);
+      const adaptiveTier =
+        state.difficulty === 'adaptive'
+          ? nextAdaptiveTier(state.adaptiveTier, state.roundCorrect === true)
+          : state.adaptiveTier;
+      const roundBaseParams =
+        state.difficulty === 'adaptive'
+          ? adaptiveParamsForTier(adaptiveTier, params.rounds)
+          : params;
       // Within-session escalation: the streak BEFORE this round decides how
       // much distractor variety the next grid carries (see difficulty.ts).
+      const effectiveParams = {
+        ...roundBaseParams,
+        distractorClasses: escalatedDistractorClasses(roundBaseParams, state.stats.streak),
+      };
       const currentRound = generateRound({
         rng,
         roundIndex: nextIndex,
-        params: {
-          ...params,
-          distractorClasses: escalatedDistractorClasses(params, state.stats.streak),
-        },
+        params: effectiveParams,
         prevRound: state.currentRound,
       });
       return {
@@ -163,8 +183,10 @@ export function targetCountGameReducer(
         phase: 'showGrid',
         roundIndex: nextIndex,
         roundStartedAtMs: action.nowMs,
-        deadlineMs: action.nowMs + params.roundTimeMs,
-        remainingMs: params.roundTimeMs,
+        deadlineMs: action.nowMs + effectiveParams.roundTimeMs,
+        remainingMs: effectiveParams.roundTimeMs,
+        currentRoundTimeMs: effectiveParams.roundTimeMs,
+        adaptiveTier,
         currentRound,
         prevRound: state.currentRound,
         selectedCount: null,
@@ -248,6 +270,7 @@ export function targetCountGameReducer(
         ...state,
         phase: 'results',
         paused: false,
+        adaptiveTier: state.difficulty === 'adaptive' ? ADAPTIVE_TIERS.length - 1 : state.adaptiveTier,
         selectedCount: null,
         roundCorrect: null,
         roundOutcome: null,

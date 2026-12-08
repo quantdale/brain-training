@@ -24,28 +24,75 @@ import type { DifficultyLevel, DifficultyProfile } from '@/sdk';
 
 import type { FlexibilityDifficultyParams } from './types';
 
-/** Fixed-level tuning: alphabet size, rounds, switch frequency, notice, speed. */
+/** Fixed-level tuning: 3-dim (Easy/Normal) → 4-dim (Hard/Expert) WCST parameters. */
 export const FLEXIBILITY_DIFFICULTY_PARAMS: Readonly<
   Record<Exclude<DifficultyLevel, 'adaptive'>, FlexibilityDifficultyParams>
 > = {
-  easy: { numShapes: 3, numColors: 3, rounds: 8, switchEvery: 4, noticeMs: 2000, speedTargetMs: 6000, discoveryRate: 0 },
-  normal: { numShapes: 3, numColors: 3, rounds: 10, switchEvery: 3, noticeMs: 1600, speedTargetMs: 5000, discoveryRate: 0.34 },
-  hard: { numShapes: 4, numColors: 4, rounds: 12, switchEvery: 2, noticeMs: 1200, speedTargetMs: 4000, discoveryRate: 0.5 },
-  expert: { numShapes: 4, numColors: 4, rounds: 12, switchEvery: 1, noticeMs: 900, speedTargetMs: 3000, discoveryRate: 0.66 },
+  easy: {
+    numShapes: 3,
+    numColors: 3,
+    numCounts: 3,
+    numFills: 1,
+    numDimensions: 3,
+    rounds: 8,
+    switchEvery: 4,
+    noticeMs: 2000,
+    speedTargetMs: 6000,
+    discoveryRate: 0,
+  },
+  normal: {
+    numShapes: 3,
+    numColors: 3,
+    numCounts: 3,
+    numFills: 1,
+    numDimensions: 3,
+    rounds: 10,
+    switchEvery: 3,
+    noticeMs: 1600,
+    speedTargetMs: 5000,
+    discoveryRate: 0.34,
+  },
+  hard: {
+    numShapes: 4,
+    numColors: 4,
+    numCounts: 4,
+    numFills: 3,
+    numDimensions: 4,
+    rounds: 12,
+    switchEvery: 2,
+    noticeMs: 1200,
+    speedTargetMs: 4000,
+    discoveryRate: 0.6,
+  },
+  expert: {
+    numShapes: 4,
+    numColors: 4,
+    numCounts: 4,
+    numFills: 3,
+    numDimensions: 4,
+    rounds: 12,
+    switchEvery: 1,
+    noticeMs: 900,
+    speedTargetMs: 3000,
+    discoveryRate: 0.75,
+  },
 };
 
 /**
- * Adaptive tuning: neutral 3×3 alphabet; the switch frequency moves within
+ * Adaptive tuning: 4-dimension WCST alphabet; the switch frequency moves within
  * [1, 4] per block based on the previous block's accuracy.
  */
 export const ADAPTIVE_PARAMS: Readonly<FlexibilityDifficultyParams> = Object.freeze({
   numShapes: 3,
   numColors: 3,
+  numCounts: 3,
+  numFills: 3,
+  numDimensions: 4,
   rounds: 10,
   switchEvery: 2,
   noticeMs: 1200,
   speedTargetMs: 4000,
-  discoveryRate: 0.4,
+  discoveryRate: 0.5,
   minSwitchEvery: 1,
   maxSwitchEvery: 4,
 });
@@ -88,6 +135,9 @@ export function flexibilityParamsFromProfile(
   return {
     numShapes: requireNumber('numShapes'),
     numColors: requireNumber('numColors'),
+    numCounts: p.numCounts === undefined ? 3 : requireNumber('numCounts'),
+    numFills: p.numFills === undefined ? 1 : requireNumber('numFills'),
+    numDimensions: p.numDimensions === undefined ? 3 : requireNumber('numDimensions'),
     rounds: requireNumber('rounds'),
     switchEvery: requireNumber('switchEvery'),
     noticeMs: requireNumber('noticeMs'),

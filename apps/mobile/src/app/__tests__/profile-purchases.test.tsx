@@ -20,6 +20,7 @@
  * mocking pattern of data-management.test.tsx / visual-baselines.test.tsx.
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { AccessibilityInfo } from 'react-native';
 import {
   act,
   fireEvent,
@@ -29,8 +30,10 @@ import {
 } from 'expo-router/testing-library';
 
 import ProfileScreen from '@/app/(tabs)/profile';
+import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motion';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import { ToastHost, resetToastQueueForTests } from '@/components/ui';
+import { RewardCelebrationHost } from '@/rewards/celebration';
 import {
   AppDatabase,
   InsufficientFundsError,
@@ -164,6 +167,7 @@ async function renderProfile() {
       profile: () => (
         <SettingsProvider>
           <ToastHost />
+          <RewardCelebrationHost />
           <ProfileScreen />
         </SettingsProvider>
       ),
@@ -192,6 +196,8 @@ async function findLoadedBuyButton(balance: number) {
 beforeEach(() => {
   jest.clearAllMocks();
   resetToastQueueForTests();
+  resetReducedMotionStoreForTests();
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   resetProgressionFocusSyncForTests();
   mockDbState.balance = 0;
   mockDbState.settings = {};
@@ -203,6 +209,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetReducedMotionStoreForTests();
   jest.restoreAllMocks();
 });
 

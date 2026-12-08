@@ -30,9 +30,17 @@ function startSession(
   return state;
 }
 
-/** Tap the live target's exact center (a deterministic hit). */
+/** Resolve the live target correctly (tap Go-orb; let X-decoy expire cleanly). */
 function tapLiveTarget(state: TapRushGameState, nowMs: number): TapRushGameState {
   const target = state.targets[state.targetIndex];
+  if (target.kind === 'decoy') {
+    const expiryMs = state.deadlineMs ?? nowMs + state.windowMs;
+    return tapRushGameReducer(state, {
+      type: 'target-expired',
+      stamp: targetStamp(state),
+      nowMs: expiryMs,
+    });
+  }
   return tapRushGameReducer(state, { type: 'tap', stamp: targetStamp(state), geometry: FIELD, x: target.x, y: target.y, nowMs });
 }
 
@@ -106,8 +114,29 @@ describe('start-session', () => {
         roundIndex: 0,
         count: 10,
         radius: 0.075,
+        decoyRate: 0.2,
       }),
     );
+  });
+
+  it('supports null spawnedAtMs until commit-onset fires after layout', () => {
+    let state = tapRushGameReducer(createInitialTapRushState(), {
+      type: 'start-session',
+      seed: 'gated',
+      sessionId: 'g1',
+      startedAtMs: 0,
+      spawnedAtMs: null,
+    });
+    expect(state.phase).toBe('active');
+    expect(state.spawnedAtMs).toBeNull();
+    expect(state.deadlineMs).toBeNull();
+    state = tapRushGameReducer(state, {
+      type: 'commit-onset',
+      nowMs: 250,
+      stamp: targetStamp(state),
+    });
+    expect(state.spawnedAtMs).toBe(250);
+    expect(state.deadlineMs).toBe(250 + state.windowMs);
   });
 
   it('uses the selected difficulty params', () => {
@@ -177,10 +206,12 @@ describe('target-expired', () => {
 });
 
 describe('round completion', () => {
-  it('passes a round when every target is hit and awards the perfect bonus', () => {
+  it('passes a round when every Go-orb is hit and every X-decoy is avoided, awarding the perfect bonus', () => {
     let state = startSession('round-pass');
+    const goCount = state.targets.filter((t) => t.kind !== 'decoy').length;
+    const decoyCount = state.targets.length - goCount;
     for (let i = 0; i < 10; i += 1) {
-      state = tapLiveTarget(state, 1000); // instant hits
+      state = tapLiveTarget(state, state.spawnedAtMs ?? 1000);
     }
     expect(state.phase).toBe('roundResult');
     expect(state.roundOutcome).toBe('passed');
@@ -190,16 +221,18 @@ describe('round completion', () => {
     expect(state.stats.roundsPassed).toBe(1);
     expect(state.stats.perfectRounds).toBe(1);
     expect(state.stats.targetsHit).toBe(10);
-    // 10 instant hits × 150 pts + 500 perfect-round bonus
-    expect(state.stats.score).toBe(2000);
+    // Go instant hits = 150 pts, X-decoy avoids = 100 pts, + 500 perfect-round bonus
+    expect(state.stats.score).toBe(goCount * 150 + decoyCount * 100 + 500);
     expect(state.stats.bestStreak).toBe(10);
   });
 
   it('fails a round with any miss/wrong and skips the bonus', () => {
     let state = startSession('round-fail');
+    const restGo = state.targets.slice(1).filter((t) => t.kind !== 'decoy').length;
+    const restDecoy = state.targets.slice(1).length - restGo;
     state = tapOutside(state, 1000); // wrong tap → miss
     for (let i = 1; i < 10; i += 1) {
-      state = tapLiveTarget(state, 1000);
+      state = tapLiveTarget(state, state.spawnedAtMs ?? 1000);
     }
     expect(state.phase).toBe('roundResult');
     expect(state.roundOutcome).toBe('failed');
@@ -207,7 +240,7 @@ describe('round completion', () => {
     expect(state.stats.roundsPlayed).toBe(1);
     expect(state.stats.roundsPassed).toBe(0);
     expect(state.stats.perfectRounds).toBe(0);
-    expect(state.stats.score).toBe(9 * 150); // no perfect bonus
+    expect(state.stats.score).toBe(restGo * 150 + restDecoy * 100); // no perfect bonus
   });
 });
 
@@ -215,7 +248,7 @@ describe('next-round', () => {
   it('shrinks the window after a passed round and regenerates targets', () => {
     let state = startSession('escalate');
     for (let i = 0; i < 10; i += 1) {
-      state = tapLiveTarget(state, 1000);
+      state = tapLiveTarget(state, state.spawnedAtMs ?? 1000);
     }
     state = tapRushGameReducer(state, { type: 'next-round', stamp: targetStamp(state), spawnedAtMs: 2000 });
     expect(state.phase).toBe('active');
@@ -223,7 +256,7 @@ describe('next-round', () => {
     expect(state.windowMs).toBe(1000);
     expect(state.targets).toHaveLength(10);
     expect(state.targets).not.toEqual(
-      generateRoundTargets({ rng: createRng('escalate'), roundIndex: 0, count: 10, radius: 0.075 }),
+      generateRoundTargets({ rng: createRng('escalate'), roundIndex: 0, count: 10, radius: 0.075, decoyRate: 0.2 }),
     );
     expect(state.spawnedAtMs).toBe(2000);
     expect(state.deadlineMs).toBe(3000);
@@ -232,7 +265,7 @@ describe('next-round', () => {
   it('ignores a next-round queued before auto-pause (no live target while paused)', () => {
     let state = startSession('paused-next');
     for (let i = 0; i < 10; i += 1) {
-      state = tapLiveTarget(state, 1000);
+      state = tapLiveTarget(state, state.spawnedAtMs ?? 1000);
     }
     expect(state.phase).toBe('roundResult');
     const paused = tapRushGameReducer(state, { type: 'pause' });
@@ -274,7 +307,7 @@ describe('adaptive', () => {
   it('shrinks the window on a pass and widens it on a failure', () => {
     let passed = startSession('adaptive-pass', 'adaptive');
     for (let i = 0; i < 10; i += 1) {
-      passed = tapLiveTarget(passed, 1000);
+      passed = tapLiveTarget(passed, passed.spawnedAtMs ?? 1000);
     }
     passed = tapRushGameReducer(passed, { type: 'next-round', stamp: targetStamp(passed), spawnedAtMs: 2000 });
     expect(passed.windowMs).toBe(1000);
@@ -282,7 +315,7 @@ describe('adaptive', () => {
     let failed = startSession('adaptive-fail', 'adaptive');
     failed = tapOutside(failed, 1000);
     for (let i = 1; i < 10; i += 1) {
-      failed = tapLiveTarget(failed, 1000);
+      failed = tapLiveTarget(failed, failed.spawnedAtMs ?? 1000);
     }
     failed = tapRushGameReducer(failed, { type: 'next-round', stamp: targetStamp(failed), spawnedAtMs: 2000 });
     expect(failed.windowMs).toBe(1200);
@@ -387,7 +420,7 @@ describe('QA force hooks (state shaping)', () => {
   it('force-lose from a scored round result keeps the recorded outcome', () => {
     let state = startSession('qa-lose2');
     for (let i = 0; i < 10; i += 1) {
-      state = tapLiveTarget(state, 1000);
+      state = tapLiveTarget(state, state.spawnedAtMs ?? 1000);
     }
     expect(state.roundOutcome).toBe('passed');
     const result = tapRushGameReducer(state, { type: 'qa/force-lose' });

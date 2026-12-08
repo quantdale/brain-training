@@ -437,41 +437,35 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
                 type="bodyLarge"
                 themeColor="text"
                 testID={testId(GAME_ID, 'reveal-status')}>
-                Memorize the pattern…
+                Study the crease…
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {state.foldLabel}
               </ThemedText>
               <GridView
                 grid={state.sourceGrid}
+                crease={state.foldType}
                 testID={testId(GAME_ID, 'source-grid')}
-                accessibilityLabel="Source pattern"
+                accessibilityLabel="Source pattern with fold crease"
               />
             </>
           ) : null}
 
           {state.phase === 'choice' ? (
             <>
-              {/* Inference contract: the applied fold is NOT announced here —
-               * the player must infer it from the candidate grids (which stay
-               * visually distinct as before). The label is revealed in the
-               * round-result feedback below. */}
               <ThemedText
                 type="bodyLarge"
                 themeColor="text"
                 testID={testId(GAME_ID, 'choice-status')}>
                 Which grid is folded correctly?
               </ThemedText>
-              <View style={styles.scoreRow}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score-live')}
-                />
-              </View>
+              <GridView
+                grid={state.sourceGrid}
+                crease={state.foldType}
+                cellSize={38}
+                testID={testId(GAME_ID, 'source-grid')}
+                accessibilityLabel="Source pattern with fold crease"
+              />
               {renderOptions(false)}
             </>
           ) : null}
@@ -490,7 +484,7 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'passed' ? 'success' : 'danger'
+                  state.roundOutcome === 'passed' ? 'successText' : 'dangerText'
                 }
                 testID={testId(
                   GAME_ID,
@@ -502,11 +496,17 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
                   ? 'Correct fold!'
                   : 'Not quite'}
               </ThemedText>
-              {/* Round-result feedback is where the applied fold is named —
-               * never during the choice phase itself (inference contract). */}
               <ThemedText type="small" themeColor="textSecondary">
                 {state.foldLabel}
               </ThemedText>
+              <GridView
+                grid={state.sourceGrid}
+                crease={state.foldType}
+                cellSize={38}
+                animateFold
+                testID={testId(GAME_ID, 'source-grid')}
+                accessibilityLabel="Source pattern with fold crease"
+              />
               {renderOptions(true)}
               <GameButton
                 testID={testId(GAME_ID, 'next-round')}
@@ -573,11 +573,6 @@ const styles = StyleSheet.create({
   options: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.two,
   },
 });

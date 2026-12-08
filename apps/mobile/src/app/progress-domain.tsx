@@ -1,75 +1,34 @@
 /**
- * Per-domain drill-down — `/progress-domain?domain=...`.
+ * Per-domain drill-down — `/progress-domain?domain=...` (Atelier Light & Dark).
  *
- * Shows one cognitive domain's rating history and the games that contribute to
- * it, all derived from stored evidence: current rating with freshness, the
- * all-time personal best rating, window-scoped session/average/best stats, an
- * in-window rating trend (falling back to all-time when the window holds fewer
- * than two updates), per-game contribution counts with best results, and the
- * domain's recent sessions. Unseen domains render an explanatory state (no
- * fabricated rating). Neutral wording throughout.
- *
- * V2 (campaign 010) additions: a statistical trend summary of the in-window
- * rating series (spread/consistency/slope), plus accuracy, reaction-time and
- * difficulty-progression views over the domain's own sessions — each shown
- * only when the underlying games actually stored the metric.
+ * Shows one cognitive domain's flat-2D emblem, canonical rating, window-scoped
+ * stats, rating trend, available metric trends, emerald activity heatmap,
+ * contributing games (via `resolveGameMetadata`), and recent sessions.
  */
 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import {
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
-import {
-  StyleSheet,
-  View,
-} from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
 import {
   buildAccuracyTrend,
   buildActivityCalendar,
   buildDifficultyProgression,
   buildDomainInsights,
   buildReactionTrend,
-  explainMetric,
   filterByWindow,
   formatDaysSinceProse,
   isWithinWindow,
   loadProgressSnapshot,
   summarizePointTrend,
   trendImproved,
+  type CalendarDay,
   type ProgressSnapshot,
   type TimeWindowKey,
+  WINDOW_DAYS,
   WINDOW_LABELS,
   WINDOW_ORDER,
-  WINDOW_DAYS,
 } from '@/analytics';
-import { ScreenShell } from '@/components/screen-shell';
-import { StateCard } from '@/components/shell';
-import { ThemedText } from '@/components/themed-text';
-import { MiniBarChart, CalendarHeatmap } from '@/components/progress-charts';
-import {
-  BackLink,
-  Badge,
-  Card,
-
-  ListRow,
-  SectionGrid,
-  SegmentedControl,
-  Skeleton,
-  SkeletonText,
-  Button,
-  ReportRow,
-  useSafeBack,
-} from '@/components/ui';
-import { DomainColors, Radii, Spacing, type ColorFamily, type DomainName } from '@/constants/theme';
-import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import type { AppDatabase, GameSessionRecord, RatingHistoryEntry } from '@/db';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useDbData } from '@/hooks/use-db-data';
-import { useTheme } from '@/hooks/use-theme';
-import { getGameDefinition } from '@/registry/registry';
-import { parseCanonicalDomain } from '@/routing/route-params';
 import {
   directionArrow,
   formatDayLabel,
@@ -77,7 +36,35 @@ import {
   formatPercent,
   formatSigned,
   plural,
+  sparsePointLabels,
 } from '@/analytics/format';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { DomainArtwork } from '@/components/discovery/domain-artwork';
+import { MiniBarChart } from '@/components/progress-charts';
+import { ScreenShell } from '@/components/screen-shell';
+import { StateCard } from '@/components/shell';
+import { domainKeyFor, domainSlug } from '@/components/shell/domain';
+import { ThemedText } from '@/components/themed-text';
+import {
+  BackLink,
+  Badge,
+  Button,
+  Card,
+  ListRow,
+  ReportRow,
+  SectionGrid,
+  SegmentedControl,
+  Skeleton,
+  SkeletonText,
+  useSafeBack,
+} from '@/components/ui';
+import { DomainColors, Radii, Spacing, type ColorFamily } from '@/constants/theme';
+import type { AppDatabase, GameSessionRecord, RatingHistoryEntry } from '@/db';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useDbData } from '@/hooks/use-db-data';
+import { useTheme } from '@/hooks/use-theme';
+import { resolveGameMetadata } from '@/registry/registry';
+import { parseCanonicalDomain } from '@/routing/route-params';
 
 const EMPTY: ProgressSnapshot = {
   ratings: [],
@@ -98,7 +85,7 @@ function sessionsForDomain(
   domain: string,
 ): GameSessionRecord[] {
   return sessions.filter((s) => {
-    const def = getGameDefinition(s.gameId);
+    const def = resolveGameMetadata(s.gameId);
     if (!def) return false;
     return (
       String(def.primaryCategory) === domain ||
@@ -107,14 +94,19 @@ function sessionsForDomain(
   });
 }
 
+function emeraldOpacity(intensity: number): number {
+  if (intensity <= 0) return 0;
+  if (intensity < 0.34) return 0.32;
+  if (intensity < 0.67) return 0.58;
+  if (intensity < 0.9) return 0.8;
+  return 1;
+}
+
 export default function ProgressDomainScreen() {
   const theme = useTheme();
-  // 058: cold deep links land with an empty stack — fall back to /progress.
   const goBack = useSafeBack('/progress');
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const params = useLocalSearchParams<{ domain?: string }>();
-  // App-owned input envelope (Campaign 053): malformed/oversized domains
-  // render the empty-domain state instead of being queried.
   const domain = parseCanonicalDomain(params.domain) ?? '';
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -127,7 +119,6 @@ export default function ProgressDomainScreen() {
   );
 
   const { data, loaded, error } = useDbData(load, [refreshKey, domain], EMPTY);
-  // Recovery action for the error state: bumping the key reruns the load.
   const retry = useCallback(() => setRefreshKey((k) => k + 1), []);
   const [windowKey, setWindowKey] = useState<TimeWindowKey>('30d');
 
@@ -141,7 +132,6 @@ export default function ProgressDomainScreen() {
     [domainSessions, nowMs, windowKey],
   );
 
-  // Window average + lifetime best of the stored normalized results.
   const windowAvg = useMemo(
     () =>
       windowedDomainSessions.length === 0
@@ -173,8 +163,6 @@ export default function ProgressDomainScreen() {
     [data.ratingHistory, domain],
   );
 
-  // Prefer the in-window slice for the trend; fall back to all-time when the
-  // window holds fewer than two updates (a single point has no shape).
   const windowHistoryPoints = useMemo(
     () => historyPoints.filter((p) => isWithinWindow(p.t, nowMs, windowKey)),
     [historyPoints, nowMs, windowKey],
@@ -184,10 +172,11 @@ export default function ProgressDomainScreen() {
   const chartLabels = sparsePointLabels(chartPoints);
   const chartCaption =
     windowHistoryPoints.length >= 2
-      ? `${windowHistoryPoints.length} rating updates in this window.`
-      : `${historyPoints.length} recorded updates — all-time shown (fewer than 2 in this window).`;
+      ? `${plural(windowHistoryPoints.length, 'update')} in ${WINDOW_LABELS[windowKey]}`
+      : `${plural(historyPoints.length, 'update')} all-time`;
 
-  const calendarDays = windowKey === 'all' ? 84 : (WINDOW_DAYS[windowKey] ?? 84);
+  const calendarDays =
+    windowKey === 'all' ? 84 : Math.min(WINDOW_DAYS[windowKey] ?? 84, 84);
   const calendar = useMemo(
     () => buildActivityCalendar(domainSessions, calendarDays, nowMs),
     [domainSessions, calendarDays, nowMs],
@@ -201,15 +190,11 @@ export default function ProgressDomainScreen() {
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [domainSessions]);
 
-  // V2: statistical summary of the domain's rating series — in-window when the
-  // window holds at least two updates, all-time otherwise (same fallback the
-  // chart above uses).
   const trendSummary = useMemo(() => {
     const inWindow = historyPoints.filter((p) => isWithinWindow(p.t, nowMs, windowKey));
     return summarizePointTrend(inWindow.length >= 2 ? inWindow : historyPoints);
   }, [historyPoints, nowMs, windowKey]);
 
-  // V2: metric trends over this domain's own sessions (only when stored).
   const accuracyTrend = useMemo(() => buildAccuracyTrend(domainSessions), [domainSessions]);
   const reactionTrend = useMemo(() => buildReactionTrend(domainSessions), [domainSessions]);
   const difficultyTrend = useMemo(
@@ -226,11 +211,13 @@ export default function ProgressDomainScreen() {
           No domain selected.
         </ThemedText>
         <Button
-          variant="ghost" label="Back to Progress"
+          variant="ghost"
+          label="Back to Progress"
           testID="progress-domain-back-link"
           onPress={() => router.replace('/progress')}
           style={styles.textLinkRow}
-          accessibilityLabel="Back to Progress" />
+          accessibilityLabel="Back to Progress"
+        />
       </ScreenShell>
     );
   }
@@ -245,44 +232,42 @@ export default function ProgressDomainScreen() {
 
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <View
-            style={[styles.domainDot, { backgroundColor: family ? family.base : theme.accent }]}
-          />
+          {key ? (
+            <View
+              style={[
+                styles.emblemFrame,
+                { backgroundColor: family ? family.soft : theme.surfaceSunken },
+              ]}
+              testID={`progress-domain-emblem-${domainSlug(domain)}`}>
+              <DomainArtwork name={key} size={32} />
+            </View>
+          ) : (
+            <View
+              style={[styles.domainDot, { backgroundColor: family ? family.base : theme.accent }]}
+            />
+          )}
           <ThemedText type="title" style={styles.titleText} testID="progress-domain-title">
             {domain}
           </ThemedText>
         </View>
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          Your current rating, recorded results and contributing games.
-        </ThemedText>
       </View>
 
-      {/* Quiet window row (lock §5/§8): tracked kicker + segmented control
-          between hairline rules — the same grammar as the Progress tab. */}
       {loaded && !error && !unseen ? (
-      <View
-        style={[styles.windowRow, { borderTopColor: theme.border, borderBottomColor: theme.border }]}
-        testID="progress-domain-window-row">
-        <ThemedText type="label" themeColor="textSecondary">Activity & rating-movement window</ThemedText>
-        {/* Review fix: constrain the control to the remaining row width so
-            the options cannot lay out past the screen edge at compact. */}
-        <View style={styles.windowControlSlot}>
-          <SegmentedControl
-            testID="progress-domain-window"
-            value={windowKey}
-            onChange={(next) => setWindowKey(next as TimeWindowKey)}
-            compact
-            options={WINDOW_ORDER.map((k) => ({
-              value: k,
-              label: WINDOW_LABELS[k],
-              testID: `progress-domain-window-${k}`,
-            }))}
-          />
+        <View style={styles.windowRow} testID="progress-domain-window-row">
+          <View style={styles.windowControlSlot}>
+            <SegmentedControl
+              testID="progress-domain-window"
+              value={windowKey}
+              onChange={(next) => setWindowKey(next as TimeWindowKey)}
+              compact
+              options={WINDOW_ORDER.map((k) => ({
+                value: k,
+                label: WINDOW_LABELS[k],
+                testID: `progress-domain-window-${k}`,
+              }))}
+            />
+          </View>
         </View>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Current rating and game records are all-time. Metric trends below use all recorded domain sessions.
-        </ThemedText>
-      </View>
       ) : null}
 
       {!loaded ? (
@@ -300,300 +285,320 @@ export default function ProgressDomainScreen() {
         />
       ) : (
         <>
-      {unseen ? (
-        <StateCard variant="empty" title="Not trained yet"
-          message={`Complete a ${domain} session to build this rating. Until then, its starting rating (${insight?.rating ?? 1000}) contributes to your overall rating.`}
-          testID="progress-domain-unseen" action={{ label: 'Browse games', onPress: () => router.replace('/games') }} />
-      ) : (
-        <Card style={styles.evidenceCard} testID="progress-domain-summary" variant="outlined">
-          <View style={styles.cardHeader}>
-            <ThemedText type="eyebrow" themeColor="textSecondary">
-              Current rating
-            </ThemedText>
-            <Badge
-              label={insight?.status === 'stale' ? 'Stale' : 'Fresh'}
-              tone={insight?.status === 'stale' ? 'warning' : 'success'}
-              size="sm"
+          {unseen ? (
+            <StateCard
+              variant="empty"
+              title="Not trained yet"
+              message={`Complete a ${domain} session to build this rating. Until then, its starting rating (${insight?.rating ?? 1000}) contributes to your overall rating.`}
+              testID="progress-domain-unseen"
+              action={{ label: 'Browse games', onPress: () => router.replace('/games') }}
             />
-          </View>
-          <View style={styles.ratingRow}>
-            <ThemedText type="numeralXl">
-              {insight?.rating ?? '—'}
-            </ThemedText>
-            {insight && insight.windowMovement !== 0 ? (
-              <ThemedText
-                type="headline" testID="progress-domain-movement"
-                themeColor={insight.direction === 'up' ? 'success' : 'danger'}>
-                {directionArrow(insight.direction)} {formatSigned(insight.windowMovement)}
-              </ThemedText>
-            ) : null}
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {insight?.status === 'stale'
-              ? `Stale — last trained ${formatDaysSinceProse(insight.daysSinceUpdate)}.`
-              : `Fresh — trained ${formatDaysSinceProse(insight?.daysSinceUpdate ?? null)}.`}{' '}
-            {plural(insight?.sessions ?? 0, 'session')} · {plural(insight?.windowEntries ?? 0, 'update')} in this window.
-          </ThemedText>
-          {insight?.bestRating !== null ? (
-            <ThemedText
-              type="caption"
-              themeColor="textSecondary"
-              testID="progress-domain-best">
-              Personal best {insight.bestRating}
-              {insight.bestRatingAt !== null ? ` · set ${formatDayLabel(insight.bestRatingAt)}` : ''}
-            </ThemedText>
-          ) : null}
-          <View testID="progress-domain-stats">
-            <ReportRow
-              label={`Sessions (${WINDOW_LABELS[windowKey]})`}
-              value={String(windowedDomainSessions.length)}
-            />
-            <ReportRow
-              label={`Avg performance (${WINDOW_LABELS[windowKey]})`}
-              value={windowAvg === null ? '—' : formatPercent(windowAvg)}
-            />
-            <ReportRow
-              label="Best session performance"
-              value={lifetimeBest === null ? '—' : formatPercent(lifetimeBest)}
-              divider={false}
-            />
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Session performance follows each game’s scoring rules. Domain ratings combine results over time.
-          </ThemedText>
-        </Card>
-      )}
-
-      {!unseen ? (<>
-      <SectionGrid>
-      <Card style={styles.evidenceCard} testID="progress-domain-history">
-        <DomainHeading label="Rating over time" family={family} />
-        <MiniBarChart
-          values={chartValues}
-          testID="progress-domain-history-chart"
-          labels={chartLabels}
-          emptyLabel="No rating updates in this window"
-          summary={
-            chartValues.length === 0
-              ? 'No rating updates in this window'
-              : `Rating history with ${chartValues.length} updates, latest ${chartValues[chartValues.length - 1]}. ${chartCaption}`
-          }
-        />
-        <ThemedText type="caption" themeColor="textSecondary">
-          {chartCaption}{chartPoints.length > 0 ? ` ${formatDayLabel(chartPoints[0].t)} to ${formatDayLabel(chartPoints[chartPoints.length - 1].t)}, oldest to newest. ${Math.round(chartPoints[0].value)} → ${Math.round(chartPoints[chartPoints.length - 1].value)} rating points.` : ''}
-        </ThemedText>
-      </Card>
-
-      {trendSummary.count >= 2 ? (
-        <Card style={styles.evidenceCard} testID="progress-domain-trend">
-          <View style={styles.cardHeader}>
-            <DomainHeading label="Trend summary" family={family} />
-            {domainTrendImproved !== null ? (
-              <ThemedText
-                type="smallBold"
-                themeColor={domainTrendImproved ? 'success' : 'danger'}
-                testID="progress-domain-trend-direction">
-                {directionArrow(trendSummary.direction)}{' '}
-                {formatSigned(Math.round(trendSummary.delta ?? 0))}
-              </ThemedText>
-            ) : null}
-          </View>
-          <View>
-            <ReportRow
-              label="Updates in series"
-              value={String(trendSummary.count)}
-            />
-            <ReportRow
-              label="Consistency"
-              value={
-                trendSummary.consistency === null
-                  ? '—'
-                  : formatPercent(trendSummary.consistency)
-              }
-            />
-            <ReportRow
-              label="Rating points / day"
-              value={
-                trendSummary.slopePerDay === null
-                  ? '—'
-                  : `${formatSigned(Math.round(trendSummary.slopePerDay * 10) / 10)}`
-              }
-              divider={false}
-            />
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {explainMetric('trend-summary')}
-          </ThemedText>
-        </Card>
-      ) : null}
-      </SectionGrid>
-
-      <SectionGrid>
-      {accuracyTrend.available ? (
-        <Card style={styles.evidenceCard} testID="progress-domain-accuracy">
-          <View style={styles.cardHeader}>
-            <DomainHeading label="Accuracy over time" family={family} />
-            <ThemedText type="smallBold">
-              {accuracyTrend.recentMean === null
-                ? '—'
-                : formatPercent(accuracyTrend.recentMean)}{' '}
-              recent
-            </ThemedText>
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {formatDayLabel(accuracyTrend.series[0].t)} to {formatDayLabel(accuracyTrend.series[accuracyTrend.series.length - 1].t)} · {accuracyTrend.count} recorded values.
-          </ThemedText>
-          <MiniBarChart
-            values={accuracyTrend.series.map((p) => p.value)}
-            testID="progress-domain-accuracy-chart"
-            tone="success"
-            labels={sparsePointLabels(accuracyTrend.series)}
-            summary={
-              accuracyTrend.recentMean === null
-                ? 'Accuracy trend with no recent average yet.'
-                : `Accuracy trend across ${plural(accuracyTrend.series.length, 'session')}, recent average ${formatPercent(accuracyTrend.recentMean)}.`
-            }
-          />
-          <ThemedText type="caption" themeColor="textSecondary">
-            All-time domain sessions; recent is the latest five available values. {explainMetric('accuracy-trend')}
-          </ThemedText>
-        </Card>
-      ) : null}
-
-      {reactionTrend.available ? (
-        <Card style={styles.evidenceCard} testID="progress-domain-reaction">
-          <View style={styles.cardHeader}>
-            <DomainHeading label="Reaction time (lower is better)" family={family} />
-            <ThemedText type="smallBold">
-              {reactionTrend.recentMean === null ? '—' : formatMs(reactionTrend.recentMean)} recent
-            </ThemedText>
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {formatDayLabel(reactionTrend.series[0].t)} to {formatDayLabel(reactionTrend.series[reactionTrend.series.length - 1].t)} · {reactionTrend.count} recorded values.
-          </ThemedText>
-          <MiniBarChart
-            values={reactionTrend.series.map((p) => p.value)}
-            testID="progress-domain-reaction-chart"
-            tone="info"
-            labels={sparsePointLabels(reactionTrend.series)}
-            summary={
-              reactionTrend.recentMean === null
-                ? 'Reaction trend with no recent average yet.'
-                : `Reaction-time trend across ${plural(reactionTrend.series.length, 'session')}, recent average ${formatMs(reactionTrend.recentMean)}. Lower is better.`
-            }
-          />
-          <ThemedText type="caption" themeColor="textSecondary">
-            All-time domain sessions; recent is the latest five available values. {explainMetric('reaction-trend')}
-          </ThemedText>
-        </Card>
-      ) : null}
-      </SectionGrid>
-
-      {difficultyTrend.available ? (
-        <Card style={styles.evidenceCard} testID="progress-domain-difficulty">
-          <DomainHeading label="Difficulty attempted" family={family} />
-          <MiniBarChart
-            values={difficultyTrend.series.map((p) => p.value)}
-            testID="progress-domain-difficulty-chart"
-            labels={sparsePointLabels(difficultyTrend.series)}
-            summary={`Difficulty attempted across ${plural(difficultyTrend.series.length, 'session')}, first ${formatPercent(difficultyTrend.first ?? 0)}, latest ${formatPercent(difficultyTrend.latest ?? 0)}, peak ${formatPercent(difficultyTrend.peak ?? 0)}.`}
-          />
-          <ThemedText type="caption" themeColor="textSecondary">
-            First {formatPercent(difficultyTrend.first ?? 0)} → latest{' '}
-            {formatPercent(difficultyTrend.latest ?? 0)} · peak{' '}
-            {formatPercent(difficultyTrend.peak ?? 0)}.{' '}
-            All-time domain sessions. {explainMetric('difficulty-progression')}
-          </ThemedText>
-        </Card>
-      ) : null}
-
-      <Card style={styles.evidenceCard} testID="progress-domain-activity">
-        <DomainHeading label="Activity" family={family} />
-        <CalendarHeatmap days={calendar.days} maxCount={calendar.busiest?.count ?? 0}
-          testID="progress-domain-heatmap" />
-        <ThemedText type="caption" themeColor="textSecondary">
-          {plural(calendar.activeDays, 'active day')} · {plural(calendar.totalSessions, 'session')} in this view{windowKey === 'all' ? ' · latest 84 days shown' : ''}.
-        </ThemedText>
-      </Card>
-
-      <Card style={styles.evidenceCard} testID="progress-domain-games">
-        <DomainHeading label="Games in this domain" family={family} />
-        {byGame.length > 0 ? (
-          <View style={styles.rows}>
-            {byGame.map(([gameId, count]) => {
-              const aggregate = data.aggregates.find((a) => a.gameId === gameId);
-              return (
-                <ListRow
-                  key={gameId}
-                  title={getGameDefinition(gameId)?.name ?? gameId}
-                  meta={`${count}×${aggregate ? ` · best ${Math.round(aggregate.bestNormalized * 100)}%` : ''}`}
-                  onPress={() => router.push(`/progress-game?gameId=${encodeURIComponent(gameId)}`)}
-                  accessibilityHint={`Open ${getGameDefinition(gameId)?.name ?? gameId} analytics`}
-                  testID={`progress-domain-game-${gameId}`}
+          ) : (
+            <Card style={styles.evidenceCard} testID="progress-domain-summary" variant="outlined">
+              <View style={styles.cardHeader}>
+                <ThemedText type="eyebrow" themeColor="textSecondary">
+                  Current rating
+                </ThemedText>
+                <Badge
+                  label={insight?.status === 'stale' ? 'Stale' : 'Fresh'}
+                  tone={insight?.status === 'stale' ? 'warning' : 'success'}
+                  size="sm"
                 />
-              );
-            })}
-          </View>
-        ) : (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
-            No sessions recorded for this domain.
-          </ThemedText>
-        )}
-      </Card>
+              </View>
+              <View style={styles.ratingRow}>
+                <ThemedText type="numeralXl">{insight?.rating ?? '—'}</ThemedText>
+                {insight && insight.windowMovement !== 0 ? (
+                  <ThemedText
+                    type="headline"
+                    testID="progress-domain-movement"
+                    themeColor={insight.direction === 'up' ? 'successText' : 'dangerText'}>
+                    {directionArrow(insight.direction)} {formatSigned(insight.windowMovement)}
+                  </ThemedText>
+                ) : null}
+              </View>
+              <ThemedText type="caption" themeColor="textSecondary">
+                Last trained {formatDaysSinceProse(insight?.daysSinceUpdate ?? null)} ·{' '}
+                {plural(insight?.sessions ?? 0, 'session')}
+              </ThemedText>
+              {insight?.bestRating !== null ? (
+                <ThemedText
+                  type="caption"
+                  themeColor="textSecondary"
+                  testID="progress-domain-best">
+                  Personal best {insight.bestRating}
+                  {insight.bestRatingAt !== null ? ` · ${formatDayLabel(insight.bestRatingAt)}` : ''}
+                </ThemedText>
+              ) : null}
+              <View testID="progress-domain-stats">
+                <ReportRow
+                  label={`Sessions (${WINDOW_LABELS[windowKey]})`}
+                  value={String(windowedDomainSessions.length)}
+                />
+                <ReportRow
+                  label={`Avg performance (${WINDOW_LABELS[windowKey]})`}
+                  value={windowAvg === null ? '—' : formatPercent(windowAvg)}
+                />
+                <ReportRow
+                  label="Best session performance"
+                  value={lifetimeBest === null ? '—' : formatPercent(lifetimeBest)}
+                  divider={false}
+                />
+              </View>
+            </Card>
+          )}
 
-      <Card style={styles.evidenceCard} testID="progress-domain-recent">
-        <DomainHeading label="Recent sessions" family={family} />
-        {domainSessions.length > 0 ? (
-          <View style={styles.rows}>
-            {domainSessions.slice(0, 10).map((s) => (
-              <ListRow
-                key={s.id}
-                title={`${getGameDefinition(s.gameId)?.name ?? s.gameId} · ${formatDayLabel(s.completedAt)}`}
-                meta={formatPercent(s.normalizedResult)}
-                onPress={() => router.push(`/results?id=${s.id}`)}
-                accessibilityHint="Open session results"
-                testID={`progress-domain-session-${s.id}`}
-              />
-            ))}
-          </View>
-        ) : (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
-            No sessions yet.
-          </ThemedText>
-        )}
-      </Card>
-      </>) : null}
+          {!unseen ? (
+            <>
+              <SectionGrid>
+                <Card style={styles.evidenceCard} testID="progress-domain-history">
+                  <DomainHeading label="Rating over time" family={family} />
+                  <MiniBarChart
+                    values={chartValues}
+                    testID="progress-domain-history-chart"
+                    labels={chartLabels}
+                    emptyLabel="No rating updates in this window"
+                    summary={
+                      chartValues.length === 0
+                        ? 'No rating updates in this window'
+                        : `Rating history with ${chartValues.length} updates, latest ${chartValues[chartValues.length - 1]}. ${chartCaption}`
+                    }
+                  />
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {chartCaption}
+                    {chartPoints.length > 0
+                      ? ` · ${Math.round(chartPoints[0].value)} → ${Math.round(chartPoints[chartPoints.length - 1].value)}`
+                      : ''}
+                  </ThemedText>
+                </Card>
+
+                {trendSummary.count >= 2 ? (
+                  <Card style={styles.evidenceCard} testID="progress-domain-trend">
+                    <View style={styles.cardHeader}>
+                      <DomainHeading label="Trend summary" family={family} />
+                      {domainTrendImproved !== null ? (
+                        <ThemedText
+                          type="label"
+                          themeColor={domainTrendImproved ? 'successText' : 'dangerText'}
+                          testID="progress-domain-trend-direction">
+                          {directionArrow(trendSummary.direction)}{' '}
+                          {formatSigned(Math.round(trendSummary.delta ?? 0))}
+                        </ThemedText>
+                      ) : null}
+                    </View>
+                    <View>
+                      <ReportRow label="Updates in series" value={String(trendSummary.count)} />
+                      <ReportRow
+                        label="Consistency"
+                        value={
+                          trendSummary.consistency === null
+                            ? '—'
+                            : formatPercent(trendSummary.consistency)
+                        }
+                      />
+                      <ReportRow
+                        label="Rating points / day"
+                        value={
+                          trendSummary.slopePerDay === null
+                            ? '—'
+                            : `${formatSigned(Math.round(trendSummary.slopePerDay * 10) / 10)}`
+                        }
+                        divider={false}
+                      />
+                    </View>
+                  </Card>
+                ) : null}
+              </SectionGrid>
+
+              <SectionGrid>
+                {accuracyTrend.available ? (
+                  <Card style={styles.evidenceCard} testID="progress-domain-accuracy">
+                    <View style={styles.cardHeader}>
+                      <DomainHeading label="Accuracy" family={family} />
+                      <ThemedText type="label">
+                        {accuracyTrend.recentMean === null
+                          ? '—'
+                          : formatPercent(accuracyTrend.recentMean)}{' '}
+                        recent
+                      </ThemedText>
+                    </View>
+                    <MiniBarChart
+                      values={accuracyTrend.series.map((p) => p.value)}
+                      testID="progress-domain-accuracy-chart"
+                      tone="success"
+                      labels={sparsePointLabels(accuracyTrend.series)}
+                      summary={
+                        accuracyTrend.recentMean === null
+                          ? 'Accuracy trend with no recent average yet.'
+                          : `Accuracy trend across ${plural(accuracyTrend.series.length, 'session')}, recent average ${formatPercent(accuracyTrend.recentMean)}.`
+                      }
+                    />
+                  </Card>
+                ) : null}
+
+                {reactionTrend.available ? (
+                  <Card style={styles.evidenceCard} testID="progress-domain-reaction">
+                    <View style={styles.cardHeader}>
+                      <DomainHeading label="Reaction time" family={family} />
+                      <ThemedText type="label">
+                        {reactionTrend.recentMean === null ? '—' : formatMs(reactionTrend.recentMean)}{' '}
+                        recent
+                      </ThemedText>
+                    </View>
+                    <MiniBarChart
+                      values={reactionTrend.series.map((p) => p.value)}
+                      testID="progress-domain-reaction-chart"
+                      tone="info"
+                      labels={sparsePointLabels(reactionTrend.series)}
+                      summary={
+                        reactionTrend.recentMean === null
+                          ? 'Reaction trend with no recent average yet.'
+                          : `Reaction-time trend across ${plural(reactionTrend.series.length, 'session')}, recent average ${formatMs(reactionTrend.recentMean)}. Lower is better.`
+                      }
+                    />
+                  </Card>
+                ) : null}
+              </SectionGrid>
+
+              {difficultyTrend.available ? (
+                <Card style={styles.evidenceCard} testID="progress-domain-difficulty">
+                  <DomainHeading label="Difficulty" family={family} />
+                  <MiniBarChart
+                    values={difficultyTrend.series.map((p) => p.value)}
+                    testID="progress-domain-difficulty-chart"
+                    labels={sparsePointLabels(difficultyTrend.series)}
+                    summary={`Difficulty attempted across ${plural(difficultyTrend.series.length, 'session')}, first ${formatPercent(difficultyTrend.first ?? 0)}, latest ${formatPercent(difficultyTrend.latest ?? 0)}, peak ${formatPercent(difficultyTrend.peak ?? 0)}.`}
+                  />
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {formatPercent(difficultyTrend.first ?? 0)} →{' '}
+                    {formatPercent(difficultyTrend.latest ?? 0)} · peak{' '}
+                    {formatPercent(difficultyTrend.peak ?? 0)}
+                  </ThemedText>
+                </Card>
+              ) : null}
+
+              <Card style={styles.evidenceCard} testID="progress-domain-activity">
+                <View style={styles.cardHeader}>
+                  <DomainHeading label="Activity" family={family} />
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {plural(calendar.activeDays, 'active day')} ·{' '}
+                    {plural(calendar.totalSessions, 'session')}
+                  </ThemedText>
+                </View>
+                <DomainEmeraldHeatmap
+                  days={calendar.days}
+                  maxCount={calendar.busiest?.count ?? 0}
+                  testID="progress-domain-heatmap"
+                />
+              </Card>
+
+              <Card style={styles.evidenceCard} testID="progress-domain-games">
+                <DomainHeading label="Games" family={family} />
+                {byGame.length > 0 ? (
+                  <View style={styles.rows}>
+                    {byGame.map(([gameId, count]) => {
+                      const aggregate = data.aggregates.find((a) => a.gameId === gameId);
+                      const name = resolveGameMetadata(gameId)?.name ?? gameId;
+                      return (
+                        <ListRow
+                          key={gameId}
+                          title={name}
+                          meta={`${count}×${aggregate ? ` · best ${Math.round(aggregate.bestNormalized * 100)}%` : ''}`}
+                          onPress={() =>
+                            router.push(`/progress-game?gameId=${encodeURIComponent(gameId)}`)
+                          }
+                          accessibilityHint={`Open ${name} analytics`}
+                          testID={`progress-domain-game-${gameId}`}
+                        />
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <ThemedText type="bodySmall" themeColor="textSecondary">
+                    No sessions recorded for this domain.
+                  </ThemedText>
+                )}
+              </Card>
+
+              <Card style={styles.evidenceCard} testID="progress-domain-recent">
+                <DomainHeading label="Recent sessions" family={family} />
+                {domainSessions.length > 0 ? (
+                  <View style={styles.rows}>
+                    {domainSessions.slice(0, 10).map((s) => (
+                      <ListRow
+                        key={s.id}
+                        title={`${resolveGameMetadata(s.gameId)?.name ?? s.gameId} · ${formatDayLabel(s.completedAt)}`}
+                        meta={formatPercent(s.normalizedResult)}
+                        onPress={() => router.push(`/results?id=${s.id}`)}
+                        accessibilityHint="Open session results"
+                        testID={`progress-domain-session-${s.id}`}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <ThemedText type="bodySmall" themeColor="textSecondary">
+                    No sessions yet.
+                  </ThemedText>
+                )}
+              </Card>
+            </>
+          ) : null}
         </>
       )}
     </ScreenShell>
   );
 }
 
-/** Domain identity key for a display domain name (folds display casing and the long logic label). */
-function domainKeyFor(domain: string): DomainName | null {
-  const normalized = domain.trim().toLowerCase();
-  if (normalized.startsWith('logic')) return 'logic';
-  return normalized in DomainColors.light ? (normalized as DomainName) : null;
-}
+function DomainEmeraldHeatmap({
+  days,
+  maxCount,
+  testID,
+}: {
+  days: readonly CalendarDay[];
+  maxCount: number;
+  testID: string;
+}) {
+  const theme = useTheme();
+  const totalSessions = days.reduce((sum, day) => sum + day.count, 0);
+  const activeDays = days.filter((day) => day.count > 0).length;
+  const summary =
+    days.length === 0
+      ? 'No activity in this view'
+      : `${activeDays} of ${days.length} days active, ${plural(totalSessions, 'session')}`;
 
-/** Sparse date labels (first/middle/last) so trend bars carry axis context without clutter. */
-function sparsePointLabels(points: readonly { t: number }[]): string[] {
-  const count = points.length;
-  if (count === 0) return [];
-  const middle = Math.floor((count - 1) / 2);
-  return points.map((point, index) =>
-    index === 0 || index === count - 1 || (count > 4 && index === middle)
-      ? formatDayLabel(point.t)
-      : '',
+  const columns: CalendarDay[][] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    columns.push(days.slice(i, i + 7));
+  }
+
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={summary}
+      style={styles.heatmapGrid}>
+      {columns.map((col, colIndex) => (
+        <View key={colIndex} style={styles.heatmapCol}>
+          {col.map((day) => {
+            const intensity = maxCount > 0 ? day.count / maxCount : 0;
+            return (
+              <View
+                key={day.dateKey}
+                style={[
+                  styles.heatmapSquare,
+                  intensity <= 0
+                    ? { backgroundColor: theme.surfaceSunken }
+                    : { backgroundColor: theme.success, opacity: emeraldOpacity(intensity) },
+                ]}
+              />
+            );
+          })}
+        </View>
+      ))}
+    </View>
   );
 }
 
-/**
- * Domain section heading: a small domain-hued bar plus the title in the
- * domain text slot, so every card on this screen carries the identity of the
- * domain being drilled into (colour is never the only signal — the title
- * already names it).
- */
 function DomainHeading({ label, family }: { label: string; family: ColorFamily | null }) {
   const theme = useTheme();
   return (
@@ -612,6 +617,13 @@ const styles = StyleSheet.create({
   evidenceCard: { gap: Spacing.two },
   header: {
     gap: Spacing.one,
+  },
+  emblemFrame: {
+    width: 40,
+    height: 40,
+    borderRadius: Radii.small,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textLinkRow: {
     minHeight: MIN_TOUCH_TARGET,
@@ -663,9 +675,19 @@ const styles = StyleSheet.create({
   rows: {
     gap: Spacing.two,
   },
-  heatmap: {
+  heatmapGrid: {
     flexDirection: 'row',
     gap: Spacing.half,
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  heatmapCol: {
+    flex: 1,
+    gap: Spacing.half,
+    maxWidth: 22,
+  },
+  heatmapSquare: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: Radii.extraSmall,
   },
 });

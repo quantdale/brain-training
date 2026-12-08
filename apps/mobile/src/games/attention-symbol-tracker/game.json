@@ -5,10 +5,10 @@
   "secondaryDomains": [
     "Memory"
   ],
-  "description": "Watch which tokens are highlighted, then the board scrambles and adds distractors. Pick out the tokens you were told to track by what they are.",
+  "description": "Track the highlighted orbs as they move across the arena, then pick them out when they stop.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.3.1",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true
 }

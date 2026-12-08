@@ -68,6 +68,7 @@ export function wordScrambleGameReducer(
         pausedDurationMs: 0,
         roundIndex: 0,
         currentRound: round,
+        placedTileIndices: [],
         selectedIndex: -1,
         submitted: false,
         roundOutcome: null,
@@ -88,6 +89,81 @@ export function wordScrambleGameReducer(
       };
     }
 
+    case 'place-letter': {
+      if (
+        state.phase !== 'play' ||
+        state.paused ||
+        state.submitted ||
+        state.currentRound === null
+      ) {
+        return state;
+      }
+      const { tileIndex } = action;
+      if (
+        !Number.isInteger(tileIndex) ||
+        tileIndex < 0 ||
+        tileIndex >= state.currentRound.scrambled.length ||
+        state.placedTileIndices.includes(tileIndex)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        placedTileIndices: [...state.placedTileIndices, tileIndex],
+      };
+    }
+
+    case 'unplace-letter': {
+      if (state.phase !== 'play' || state.paused || state.submitted) {
+        return state;
+      }
+      const { slotIndex } = action;
+      if (
+        !Number.isInteger(slotIndex) ||
+        slotIndex < 0 ||
+        slotIndex >= state.placedTileIndices.length
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        placedTileIndices: [
+          ...state.placedTileIndices.slice(0, slotIndex),
+          ...state.placedTileIndices.slice(slotIndex + 1),
+        ],
+      };
+    }
+
+    case 'backspace-letter': {
+      if (
+        state.phase !== 'play' ||
+        state.paused ||
+        state.submitted ||
+        state.placedTileIndices.length === 0
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        placedTileIndices: state.placedTileIndices.slice(0, -1),
+      };
+    }
+
+    case 'clear-letters': {
+      if (
+        state.phase !== 'play' ||
+        state.paused ||
+        state.submitted ||
+        state.placedTileIndices.length === 0
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        placedTileIndices: [],
+      };
+    }
+
     case 'select-option': {
       if (state.phase !== 'play' || state.paused || state.submitted) {
         return state;
@@ -99,10 +175,19 @@ export function wordScrambleGameReducer(
       if (state.phase !== 'play' || state.paused || state.profile === null) {
         return state;
       }
-      if (state.selectedIndex < 0 || state.currentRound === null) {
+      if (state.currentRound === null) {
         return state;
       }
-      const correct = state.selectedIndex === state.currentRound.correctIndex;
+      const hasFullTiles =
+        state.placedTileIndices.length === state.currentRound.scrambled.length;
+      if (!hasFullTiles && state.selectedIndex < 0) {
+        return state;
+      }
+      const correct = hasFullTiles
+        ? state.placedTileIndices
+            .map((i) => state.currentRound!.scrambled[i])
+            .join('') === state.currentRound.answer
+        : state.selectedIndex === state.currentRound.correctIndex;
       const totalTaps = state.stats.totalTaps + 1;
 
       if (correct) {
@@ -174,6 +259,7 @@ export function wordScrambleGameReducer(
         phase: 'play',
         roundIndex: nextIndex,
         currentRound: round,
+        placedTileIndices: [],
         selectedIndex: -1,
         submitted: false,
         roundOutcome: null,

@@ -11,9 +11,11 @@
  * reading at the exact render where `active` turns true (see screen.tsx
  * `goAtMs`).
  */
-import { memo } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { ThemedText } from '@/components/themed-text';
 import { Elevation, Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,6 +32,10 @@ export interface TriggerButtonProps {
   testID: string;
 }
 
+const RING_SIZE = 164;
+const RING_RADIUS = 72;
+const RING_STROKE = 4;
+
 export const TriggerButton = memo(function TriggerButton({
   active,
   hold = false,
@@ -38,7 +44,63 @@ export const TriggerButton = memo(function TriggerButton({
   testID,
 }: TriggerButtonProps) {
   const theme = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  // Deduplicate physical press-down (`onPressIn`) followed by finger-lift
+  // (`onPress`) while preserving `onPress` fallback for accessibility/tests.
+  const pressInHandledRef = useRef(false);
+  const [pulse] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    pressInHandledRef.current = false;
+  }, [active, hold]);
+
+  // Steady non-spoiling anticipation pulse during wait; burst/lock on reveal.
+  // Respects reduced motion by holding static scale = 1.
+  useEffect(() => {
+    if (reducedMotion || disabled) {
+      pulse.setValue(1);
+      return;
+    }
+    if (!active) {
+      pulse.setValue(0.96);
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, {
+            toValue: 1.03,
+            duration: 700,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulse, {
+            toValue: 0.96,
+            duration: 700,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+      loop.start();
+      return () => {
+        loop.stop();
+      };
+    }
+    pulse.setValue(0.9);
+    const snap = Animated.timing(pulse, {
+      toValue: 1,
+      duration: 140,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    });
+    snap.start();
+    return () => {
+      snap.stop();
+    };
+  }, [active, disabled, pulse, reducedMotion]);
+
   // Stimulus class drives the whole visual: neutral wait → green GO → red HOLD.
+  // Crucially, when `active` is false, `isGo` and `isHold` are both false so
+  // wait-phase visuals and accessibility text are byte-identical across Go and
+  // No-Go trials.
   const isGo = active && !hold;
   const isHold = active && hold;
   // Change 076: GO is the success stimulus (green "tap now"), HOLD danger
@@ -48,17 +110,32 @@ export const TriggerButton = memo(function TriggerButton({
   // Label/glyph drawn ON the fill: the `on` slot keeps GO/HOLD legible in
   // both themes (Campaign 026 colour sweep — never a raw white literal).
   const onFill = isGo ? theme.successOn : theme.dangerOn;
+  const ringStroke = isGo ? theme.successOn : isHold ? theme.dangerOn : theme.speed;
+
+  const handlePressIn = () => {
+    pressInHandledRef.current = true;
+    onPress();
+  };
+
+  const handlePress = () => {
+    if (pressInHandledRef.current) {
+      pressInHandledRef.current = false;
+      return;
+    }
+    onPress();
+  };
 
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={
-        isGo ? 'GO — tap now' : isHold ? 'NO-GO — do not tap' : 'Tap when the signal appears'
+        isGo ? 'GO — tap now' : isHold ? 'NO-GO — do not tap' : 'Wait for signal'
       }
       accessibilityState={{ disabled, busy: false }}
       disabled={disabled}
-      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPress={handlePress}
       style={({ pressed }) => [
         styles.trigger,
         {
@@ -67,16 +144,49 @@ export const TriggerButton = memo(function TriggerButton({
         },
         (pressed || disabled) && styles.dim,
       ]}>
-      {isHold ? (
-        <ThemedText type="title" style={[styles.marker, { color: theme.dangerOn }]}>
-          ✕
+      <Animated.View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[StyleSheet.absoluteFill, styles.ringLayer, { transform: [{ scale: pulse }] }]}>
+        <Svg
+          testID={`${testID}.tension-ring`}
+          width={RING_SIZE}
+          height={RING_SIZE}
+          viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+          <Circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke={ringStroke}
+            strokeOpacity={active ? 0.25 : 0.18}
+            strokeWidth={RING_STROKE}
+            fill="none"
+          />
+          <Circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke={ringStroke}
+            strokeOpacity={active ? 0.85 : 0.55}
+            strokeWidth={RING_STROKE}
+            strokeDasharray={isHold ? '10 10' : active ? undefined : '28 14'}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </Svg>
+      </Animated.View>
+      <View style={styles.content}>
+        {isHold ? (
+          <ThemedText type="title" style={[styles.marker, { color: theme.dangerOn }]}>
+            ✕
+          </ThemedText>
+        ) : null}
+        <ThemedText
+          type="title"
+          style={{ color: isGo || isHold ? onFill : theme.textSecondary }}>
+          {isGo ? 'GO!' : isHold ? "DON'T TAP" : 'Wait…'}
         </ThemedText>
-      ) : null}
-      <ThemedText
-        type="title"
-        style={{ color: isGo || isHold ? onFill : theme.textSecondary }}>
-        {isGo ? 'GO!' : isHold ? "DON'T TAP" : 'Tap when it turns green'}
-      </ThemedText>
+      </View>
     </Pressable>
   );
 });
@@ -95,7 +205,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.four,
-    gap: Spacing.two,
+    overflow: 'hidden',
+  },
+  ringLayer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
   },
   marker: {
     // The ✕ marker only renders on the HOLD (danger) fill.

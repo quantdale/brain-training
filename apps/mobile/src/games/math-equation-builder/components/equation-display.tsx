@@ -25,6 +25,8 @@ export interface EquationDisplayProps {
   tokens: readonly EquationToken[];
   result: number | null;
   isCorrect: boolean | null;
+  /** Actionable validation feedback shown when Submit rejects an incomplete/invalid equation. */
+  validationHint?: string | null;
 }
 
 function formatToken(token: EquationToken): string {
@@ -33,7 +35,13 @@ function formatToken(token: EquationToken): string {
   return token;
 }
 
-export function EquationDisplay({ target, tokens, result, isCorrect }: EquationDisplayProps) {
+export function EquationDisplay({
+  target,
+  tokens,
+  result,
+  isCorrect,
+  validationHint = null,
+}: EquationDisplayProps) {
   const theme = useTheme();
   const equationStr = tokens.length > 0
     ? tokens.map(formatToken).join(' ')
@@ -67,7 +75,7 @@ export function EquationDisplay({ target, tokens, result, isCorrect }: EquationD
         </ThemedText>
         <ThemedText
           type="headline"
-          themeColor="accent"
+          themeColor="accentText"
           testID={testId(GAME_ID, 'target')}>
           {target}
         </ThemedText>
@@ -80,6 +88,19 @@ export function EquationDisplay({ target, tokens, result, isCorrect }: EquationD
           {equationStr} = ?
         </ThemedText>
       </View>
+
+      {verdict === null && validationHint !== null ? (
+        <View
+          style={styles.hintRow}
+          accessibilityLiveRegion="polite">
+          <ThemedText
+            type="small"
+            themeColor="warningText"
+            testID={testId(GAME_ID, 'validation-hint')}>
+            {validationHint}
+          </ThemedText>
+        </View>
+      ) : null}
 
       {result !== null && verdict !== null ? (
         <View
@@ -105,7 +126,7 @@ export function EquationDisplay({ target, tokens, result, isCorrect }: EquationD
           </View>
           <ThemedText
             type="small"
-            themeColor={verdict === 'correct' ? 'success' : 'danger'}
+            themeColor={verdict === 'correct' ? 'successText' : 'dangerText'}
             testID={testId(GAME_ID, 'result')}>
             {verdict === 'correct' ? 'Correct!' : `Your answer: ${result}`}
           </ThemedText>
@@ -129,6 +150,9 @@ const styles = StyleSheet.create({
   equationRow: {
     alignItems: 'center',
     paddingVertical: Spacing.two,
+  },
+  hintRow: {
+    alignItems: 'center',
   },
   resultRow: {
     flexDirection: 'row',

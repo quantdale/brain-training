@@ -61,7 +61,10 @@ jest.mock('@/workout/today', () => {
 let playCounter = 0;
 async function playLeg(gameId: string, instanceKey: string, legIndex: number) {
   playCounter += 1;
-  await getDb().sessions.completeSession({
+  // 083 Task 1.1: completeSession atomically advances the owned workout leg
+  // inside the same SQLite transaction; any follow-up advanceWorkoutForSession
+  // is an idempotent no-op.
+  const completed = await getDb().sessions.completeSession({
     session: {
       id: `play-${playCounter}-${gameId}`,
       gameId,
@@ -79,11 +82,12 @@ async function playLeg(gameId: string, instanceKey: string, legIndex: number) {
       workoutProvenance: { instanceKey, legIndex, gameId },
     },
   });
-  const result = await advanceWorkoutForSession({
+  expect(completed.workoutAdvance?.advanced).toBe(true);
+  const replay = await advanceWorkoutForSession({
     gameId,
     workoutProvenance: { instanceKey, legIndex, gameId },
   });
-  expect(result.advanced).toBe(true);
+  expect(replay.advanced).toBe(false);
 }
 
 describe('workout lifecycle (real db + real registry)', () => {

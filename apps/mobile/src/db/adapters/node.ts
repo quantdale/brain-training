@@ -4,8 +4,10 @@ import { REQUIRED_BUSY_TIMEOUT_MS, REQUIRED_JOURNAL_MODE, REQUIRED_SYNCHRONOUS }
 import type { SQLiteValue } from '../types';
 import {
   TransactionScopeRegistry,
+  type TransactionScopeOptions,
   connectionKeyOf,
   reentrantTransactionError,
+  registerReadFencedTransactionRunner,
   runInTransactionScope,
 } from '../transaction-scope';
 
@@ -72,6 +74,7 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
   // rejected. Keeping ONE implementation and two front ends is what stops the
   // backends from drifting into different behaviors again.
   const run = async (sql: string, params: SQLiteValue[] = []): Promise<SQLiteRunResult> => {
+    scopes.assertNotPoisoned(key);
     const info = db.prepare(sql).run(...params);
     return {
       changes: info.changes,
@@ -80,11 +83,13 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
   };
 
   const get = async <T>(sql: string, params: SQLiteValue[] = []): Promise<T | null> => {
+    scopes.assertNotPoisoned(key);
     const row = db.prepare(sql).get(...params);
     return row === undefined ? null : (row as T);
   };
 
   const all = async <T>(sql: string, params: SQLiteValue[] = []): Promise<T[]> => {
+    scopes.assertNotPoisoned(key);
     return db.prepare(sql).all(...params) as T[];
   };
 
@@ -94,13 +99,42 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
   // it far more often than through `exec`, and on this backend that mistake
   // silently joins the outer transaction instead of hanging — so the guard is
   // what makes the two backends observably identical. Reads (`get`/`all`)
-  // PARTICIPATE in the connection's current transaction rather than rejecting
-  // (see their notes below), matching the device backend exactly.
+  // PARTICIPATE in normal transactions and wait on the read fence during
+  // isolated dry-run transactions, matching the device backend exactly.
   const rejectIfInTransaction = (entryPoint: 'exec' | 'run'): void => {
+    scopes.assertNotPoisoned(key);
     if (scopes.isOpen(key)) {
       throw reentrantTransactionError(entryPoint);
     }
   };
+
+  const runTransaction = <T>(
+    fn: (txn: SQLiteAdapter) => Promise<T>,
+    scopeOptions: TransactionScopeOptions = {},
+  ): Promise<T> =>
+    runInTransactionScope(
+      scopes,
+      key,
+      // The body receives the scope-local adapter. It is the same driver
+      // handle with the scope check and read fence bypassed, which is what
+      // lets a body use `txn.run(...)`/`txn.get(...)`/`txn.exec(...)` normally
+      // while the root adapter keeps rejecting writes and fencing external
+      // reads during isolated previews.
+      scopeAdapter,
+      async () => {
+        db.exec('BEGIN IMMEDIATE');
+      },
+      fn,
+      {
+        commit: async () => {
+          db.exec('COMMIT');
+        },
+        rollback: async () => {
+          db.exec('ROLLBACK');
+        },
+      },
+      scopeOptions,
+    );
 
   const adapter: SQLiteAdapter = {
     // Connection-level `exec` reached through the ROOT adapter while a
@@ -120,18 +154,18 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
       return run(sql, params);
     },
 
-    // Reads PARTICIPATE in the connection's current transaction rather than
-    // rejecting: they have no side effects, a transaction body reading through
-    // the root adapter sees exactly the view it wants (its own uncommitted
-    // state), and an independent concurrent reader is advisory (every claim
-    // path re-validates inside its own transaction). Rejecting reads instead
-    // broke legitimate concurrent readers — a claim-all racing a single claim
-    // lost every reward behind one refused read.
+    // Reads PARTICIPATE in normal transactions rather than rejecting, and wait
+    // on the read fence during isolated dry-run transactions so concurrent
+    // callers never observe uncommitted preview rows.
     async get<T>(sql: string, params: SQLiteValue[] = []) {
+      scopes.assertNotPoisoned(key);
+      await scopes.waitForReadFence(key);
       return get<T>(sql, params);
     },
 
     async all<T>(sql: string, params: SQLiteValue[] = []) {
+      scopes.assertNotPoisoned(key);
+      await scopes.waitForReadFence(key);
       return all<T>(sql, params);
     },
 
@@ -142,27 +176,7 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
     // backend has no such check to reach, so depending on it is the
     // divergence this change removes.
     async transaction(fn) {
-      return runInTransactionScope(
-        scopes,
-        key,
-        // The body receives the scope-local adapter. It is the same driver
-        // handle with the scope check bypassed, which is what lets a body use
-        // `txn.run(...)`/`txn.get(...)`/`txn.exec(...)` normally while the
-        // root adapter keeps rejecting.
-        scopeAdapter,
-        async () => {
-          db.exec('BEGIN IMMEDIATE');
-        },
-        fn,
-        {
-          commit: async () => {
-            db.exec('COMMIT');
-          },
-          rollback: async () => {
-            db.exec('ROLLBACK');
-          },
-        },
-      );
+      return runTransaction(fn);
     },
 
     async close() {
@@ -172,19 +186,24 @@ export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
 
   const scopeAdapter: SQLiteAdapter = {
     ...adapter,
-    // The body's adapter: the same driver handle with the precondition
-    // bypassed for ordinary statements, which is what lets a body use
+    // The body's adapter: the same driver handle with the precondition and read
+    // fence bypassed for ordinary statements, which is what lets a body use
     // `txn.run(...)`/`txn.get(...)`/`txn.all(...)`/`txn.exec(...)` normally
-    // while the ROOT adapter rejects each of them. `transaction` is NOT
-    // overridden: a nested `txn.transaction(...)` must still be rejected, and
-    // the spread keeps the guarded form.
+    // while the ROOT adapter rejects writes and fences external reads.
+    // `transaction` is NOT overridden: a nested `txn.transaction(...)` must
+    // still be rejected, and the spread keeps the guarded form.
     exec: async (sql: string) => {
+      scopes.assertNotPoisoned(key);
       db.exec(sql);
     },
     run,
     get,
     all,
   };
+
+  registerReadFencedTransactionRunner(adapter, (fn) =>
+    runTransaction(fn, { isolateReads: true }),
+  );
 
   return adapter;
 }

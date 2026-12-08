@@ -1,37 +1,29 @@
 /**
  * Deterministic round generation for the Deduction Table game.
  *
- * A session's seed is recorded with its result, so the full session is
- * reproducible from `(RNG_ALGORITHM_VERSION, gameVersion, generatorVersion,
- * seed, difficulty)` per the SDK generator rule.
- *
- * Generation strategy (always terminating, uniqueness proven):
- *   1. Build a full random assignment: for each chosen attribute, assign a
- *      random bijective permutation of `entityCount` distinct values to the
- *      entities.
- *   2. Pick a target question (entity + attribute); its answer is the value
- *      in the full assignment.
- *   3. Derive candidate clues from the assignment (equalities, exclusions,
- *      and — for ordered attributes — pairwise inequalities).
- *   4. Split candidates into SAFE vs GIVEAWAY: a clue that ALONE determines
- *      the asked cell (campaign 014) is never shipped while safe clues can
- *      carry the round.
- *   5. Add safe candidates (shuffled) until the INDEPENDENT solver
- *      (`isUniquelySolvable`) confirms the target has exactly one answer,
- *      then pad with further safe candidates up to `clueCount`. Because adding
- *      clues can only shrink the solution space, once a uniquely-solvable
- *      subset is found, further clues keep it uniquely solvable. A full set
- *      of equalities always determines everything, so uniqueness is ALWAYS
- *      achievable → the loop can never spin forever.
- *   6. Outer retries (bounded) re-draw with a fresh attempt salt and avoid
- *      near-duplicate (same entities + question) rounds.
- *
- * `validateGeneratedRound` reuses the solver so callers/tests can verify any
- * round independently of how it was made.
+ * Generates genuine Einstein-style cross-attribute deduction puzzles with
+ * proven deduction depth >= 2:
+ *   1. Pick `entityCount` entities and `attributeCount` attributes, slicing
+ *      each attribute's domain to `entityCount` active values (true bijection).
+ *   2. Pick a target question (entity + targetAttr) and a distinct bridge
+ *      attribute (when attributeCount >= 2).
+ *   3. Seed a cross-attribute bridge clue linking `bridgeAttr` to `targetAttr`
+ *      for the target entity ("The one with <bridge> has <target>").
+ *   4. Prove the bridge attribute's assignment for the target entity using
+ *      non-giveaway single-attribute or cross-attribute clues, NEVER bypassing
+ *      the cross-attribute bridge on `targetAttr`.
+ *   5. Verify via the independent solver (`isUniquelySolvable` and
+ *      `requiresCrossAttributeDeduction`) that the puzzle has a unique answer,
+ *      no lone-giveaway clue, and strictly requires cross-attribute deduction.
  */
 import type { Rng } from "@/sdk";
 
-import { answerSet, isUniquelySolvable } from "./solver";
+import {
+  answerSet,
+  isCrossAttributeClue,
+  isUniquelySolvable,
+  requiresCrossAttributeDeduction,
+} from "./solver";
 import type {
   AttributeDef,
   Clue,
@@ -100,6 +92,32 @@ function orderIndex(attr: AttributeDef, value: string): number {
   return attr.values.indexOf(value);
 }
 
+function sliceActiveAttributes(
+  rng: Rng,
+  entityCount: number,
+  attributeCount: number,
+): AttributeDef[] {
+  const picked = rng.shuffle(ATTRIBUTE_POOL.slice()).slice(0, attributeCount);
+  return picked.map((attr) => {
+    if (attr.ordered && attr.order !== undefined) {
+      const selectedSet = new Set(
+        rng.shuffle(attr.values.slice()).slice(0, entityCount),
+      );
+      const activeOrder = attr.order.filter((v) => selectedSet.has(v));
+      return {
+        ...attr,
+        values: activeOrder,
+        order: activeOrder,
+      };
+    }
+    const activeValues = rng.shuffle(attr.values.slice()).slice(0, entityCount);
+    return {
+      ...attr,
+      values: activeValues,
+    };
+  });
+}
+
 function buildAssignment(
   rng: Rng,
   entities: readonly string[],
@@ -110,8 +128,7 @@ function buildAssignment(
     assignment[e] = {};
   }
   for (const attr of attributes) {
-    const selected = rng.shuffle(attr.values.slice()).slice(0, entities.length);
-    const perm = rng.shuffle(selected);
+    const perm = rng.shuffle(attr.values.slice());
     entities.forEach((e, i) => {
       assignment[e][attr.id] = perm[i];
     });
@@ -174,6 +191,41 @@ function deriveCandidates(
       }
     }
   }
+
+  // Cross-attribute Einstein clues linking pairs of distinct attributes.
+  for (let i = 0; i < attributes.length; i += 1) {
+    for (let j = i + 1; j < attributes.length; j += 1) {
+      const a1 = attributes[i];
+      const a2 = attributes[j];
+      for (const e of entities) {
+        const v1 = assignment[e][a1.id];
+        const v2 = assignment[e][a2.id];
+        clues.push({
+          text: `The one with ${a1.label} ${v1} has ${a2.label} ${v2}`,
+          kind: "cross-match",
+          entity: "",
+          attribute: a1.id,
+          value: v1,
+          otherAttribute: a2.id,
+          otherValue: v2,
+        });
+        for (const otherV2 of a2.values) {
+          if (otherV2 !== v2) {
+            clues.push({
+              text: `The one with ${a1.label} ${v1} does not have ${a2.label} ${otherV2}`,
+              kind: "cross-exclude",
+              entity: "",
+              attribute: a1.id,
+              value: v1,
+              otherAttribute: a2.id,
+              otherValue: otherV2,
+            });
+          }
+        }
+      }
+    }
+  }
+
   return rng.shuffle(clues);
 }
 
@@ -184,9 +236,6 @@ function roundWith(
   question: Question,
   answer: string,
 ): LogicDeductionRound {
-  // The solver only reads `entities`, `attributes`, `clues`, and `question`.
-  // `answer`/`options`/`correctIndex` are filled by the caller; we provide
-  // placeholders here so the probe object satisfies the round shape.
   return {
     entities,
     attributes,
@@ -212,17 +261,6 @@ function isNearDuplicate(
   );
 }
 
-/**
- * True when this clue BY ITSELF already forces a unique answer to the round's
- * question — e.g. the direct equality naming the asked entity+attribute, or
- * (on tiny domains) an exclusion collapsing the asked cell to one value.
- *
- * Campaign 014: such clues used to leak in via post-uniqueness padding and
- * converted a deduction puzzle into reading comprehension. We reuse the
- * solver's candidate tracking (`answerSet`) on the single-clue probe to test
- * the asked CELL specifically; anything that collapses it to one value is a
- * giveaway and must not ship while safe clues can carry the round.
- */
 function aloneDeterminesAskedCell(
   entities: readonly string[],
   attributes: readonly AttributeDef[],
@@ -241,12 +279,13 @@ function buildRound(
   const entities = Array.from({ length: params.entityCount }, (_, i) =>
     entityLabel(i),
   );
-  const attributes = rng
-    .shuffle(ATTRIBUTE_POOL.slice())
-    .slice(0, params.attributeCount);
+  const attributes = sliceActiveAttributes(
+    rng,
+    params.entityCount,
+    params.attributeCount,
+  );
   const assignment = buildAssignment(rng, entities, attributes);
 
-  // Pick a target question.
   const targetEntity = rng.pick(entities);
   const targetAttr = rng.pick(attributes);
   const answer = assignment[targetEntity][targetAttr.id];
@@ -257,122 +296,172 @@ function buildRound(
   };
 
   const candidates = deriveCandidates(rng, entities, attributes, assignment);
-
-  // Anti-giveaway partition (campaign 014): both the uniqueness phase and the
-  // padding draw only from safe candidates. When the safe pool cannot prove
-  // uniqueness WITHIN the clueCount reading-load budget, we retry from the
-  // full candidate list under the same cap, and finally signal failure so
-  // `generateRound` retries with a fresh question/assignment. A round that is
-  // over budget or ambiguous must never ship (the old defensive fallback
-  // pushed every candidate, shipping 25-clue rounds against clueCount=11).
   const safeCandidates = candidates.filter(
     (cand) => !aloneDeterminesAskedCell(entities, attributes, cand, question),
   );
-  const cap = Math.max(1, params.clueCount);
+  const cap = Math.max(2, params.clueCount);
 
-  /**
-   * Two-phase minimal proof over `pool`, capped at `cap`:
-   * 1. Asked-cell exclusions first — each strictly removes one candidate
-   *    answer, and they only combine into a proof in PAIRS+ (no single one
-   *    narrows anything until its siblings arrive), so they must be taken
-   *    before greedy scoring can see progress.
-   * 2. Greedy max-reduction over the remaining pool (ties by pool order,
-   *    deterministic) — equalities/pins/inequalities on other cells.
-   * Null when uniqueness stays unreachable within the cap.
-   */
-  const proveWithinCap = (pool: readonly Clue[]): Clue[] | null => {
-    const chosen: Clue[] = [];
-    const used = new Set<Clue>();
-    let currentSize = Infinity;
-    const probeSize = (extra: Clue): number =>
-      answerSet(roundWith(entities, attributes, [...chosen, extra], question, answer), question)
-        .size;
+  const chosen: Clue[] = [];
+  const used = new Set<Clue>();
 
-    // Phase 1: asked-cell exclusions (never alone-determining when the value
-    // pool has ≥3 entries, so they survive the anti-giveaway filter).
-    for (const cand of pool) {
-      if (chosen.length >= cap) {
-        break;
-      }
-      if (
-        used.has(cand) ||
-        cand.entity !== question.entity ||
-        cand.attribute !== question.attribute ||
-        cand.kind !== "exclusion"
-      ) {
-        continue;
-      }
-      used.add(cand);
-      chosen.push(cand);
-      currentSize = Math.min(currentSize, probeSize(cand));
-      if (currentSize === 1) {
-        return chosen;
-      }
+  // When >= 2 attributes are present (all standard difficulties), seed a genuine
+  // cross-attribute Einstein bridge linking a bridge attribute to targetAttr.
+  const otherAttrs = attributes.filter((a) => a.id !== targetAttr.id);
+  const needCross = otherAttrs.length > 0;
+
+  if (needCross) {
+    const bridgeAttr = rng.pick(otherAttrs);
+    const bridgeVal = assignment[targetEntity][bridgeAttr.id];
+    // Find the cross-match clue linking (bridgeAttr = bridgeVal) <-> (targetAttr = answer).
+    const bridgeClue = safeCandidates.find(
+      (c) =>
+        c.kind === "cross-match" &&
+        ((c.attribute === bridgeAttr.id &&
+          c.value === bridgeVal &&
+          c.otherAttribute === targetAttr.id &&
+          c.otherValue === answer) ||
+          (c.attribute === targetAttr.id &&
+            c.value === answer &&
+            c.otherAttribute === bridgeAttr.id &&
+            c.otherValue === bridgeVal)),
+    );
+    if (bridgeClue === undefined) {
+      return null;
     }
+    chosen.push(bridgeClue);
+    used.add(bridgeClue);
 
-    // Phase 2: greedy max-reduction.
+    // Determine targetEntity's bridgeAttr value using clues on bridgeAttr (never
+    // bypassing via direct targetAttr clues).
+    const bridgeQuestion: Question = {
+      entity: targetEntity,
+      attribute: bridgeAttr.id,
+      text: "",
+    };
+    const bridgePool = safeCandidates.filter(
+      (c) => !used.has(c) && !isCrossAttributeClue(c) && c.attribute === bridgeAttr.id,
+    );
+
+    // Prefer indirect bridge deductions (exclusions / inequalities / other-entity
+    // equalities) before falling back to direct equality on bridgeAttr.
+    const indirectBridge = bridgePool.filter(
+      (c) => !(c.kind === "equality" && c.entity === targetEntity),
+    );
+    const directBridge = bridgePool.filter(
+      (c) => c.kind === "equality" && c.entity === targetEntity,
+    );
+
+    let bridgeSize = answerSet(
+      roundWith(entities, attributes, chosen, bridgeQuestion, bridgeVal),
+      bridgeQuestion,
+    ).size;
+
+    const addFromPool = (pool: readonly Clue[]): void => {
+      while (chosen.length < cap && bridgeSize > 1) {
+        let best: Clue | null = null;
+        let bestSize = bridgeSize;
+        for (const cand of pool) {
+          if (used.has(cand)) continue;
+          const size = answerSet(
+            roundWith(entities, attributes, [...chosen, cand], bridgeQuestion, bridgeVal),
+            bridgeQuestion,
+          ).size;
+          if (size < bestSize) {
+            best = cand;
+            bestSize = size;
+            if (size === 1) break;
+          }
+        }
+        if (best === null) break;
+        chosen.push(best);
+        used.add(best);
+        bridgeSize = bestSize;
+      }
+    };
+
+    // First try indirect clues (depth >= 3 when combined with cross-match); if
+    // budget is tight, allow direct bridge equality (depth === 2: entity -> bridge -> target).
+    if (cap >= 4) {
+      addFromPool(indirectBridge);
+    }
+    if (bridgeSize > 1) {
+      addFromPool(directBridge);
+    }
+  } else {
+    // Fallback for synthetic 1-attribute unit tests.
+    let currentSize = Infinity;
     while (chosen.length < cap && currentSize > 1) {
       let best: Clue | null = null;
       let bestSize = currentSize;
-      for (const cand of pool) {
-        if (used.has(cand)) {
-          continue;
-        }
-        const size = probeSize(cand);
+      for (const cand of safeCandidates) {
+        if (used.has(cand)) continue;
+        const size = answerSet(
+          roundWith(entities, attributes, [...chosen, cand], question, answer),
+          question,
+        ).size;
         if (size < bestSize) {
           best = cand;
           bestSize = size;
-          if (size === 1) {
-            break;
-          }
+          if (size === 1) break;
         }
       }
-      if (best === null) {
-        return null; // stalled: nothing narrows the solution space anymore
-      }
+      if (best === null) break;
       chosen.push(best);
       used.add(best);
       currentSize = bestSize;
     }
-    return currentSize === 1 ? chosen : null;
-  };
+  }
 
-  let chosen = proveWithinCap(safeCandidates);
-  if (chosen === null) {
-    // The anti-giveaway property is absolute (campaign 014): we never ship a
-    // clue that alone reveals the asked cell, even if that costs this
-    // assignment. Signal failure so `generateRound` redraws entity/attribute
-    // assignment + question and retries — a compliant configuration is
-    // almost always found on the next attempt.
+  const baseProbe = roundWith(entities, attributes, chosen, question, answer);
+  if (!isUniquelySolvable(baseProbe)) {
     return null;
   }
-  // Pad toward the reading-load target, preferring SAFE candidates so the
-  // anti-giveaway property survives padding. Shipping fewer than `clueCount`
-  // clues is acceptable — uniqueness stays proven either way.
-  const used = new Set(chosen);
-  for (const cand of [...safeCandidates, ...candidates]) {
+  if (needCross && !requiresCrossAttributeDeduction(baseProbe)) {
+    return null;
+  }
+
+  // Pad toward `clueCount` with safe clues that do NOT bypass the cross-attribute bridge.
+  for (const cand of safeCandidates) {
     if (chosen.length >= cap) {
       break;
     }
-    if (!used.has(cand)) {
-      chosen.push(cand);
-      used.add(cand);
+    if (used.has(cand)) continue;
+    // Never add a single-attribute clue on targetAttr that collapses the non-cross proof.
+    if (needCross && !isCrossAttributeClue(cand) && cand.attribute === targetAttr.id) {
+      const nonCrossWithCand = roundWith(
+        entities,
+        attributes,
+        [...chosen.filter((c) => !isCrossAttributeClue(c)), cand],
+        question,
+        answer,
+      );
+      if (answerSet(nonCrossWithCand, question).size <= 1) {
+        continue;
+      }
     }
+    chosen.push(cand);
+    used.add(cand);
   }
 
+  const finalClues = rng.shuffle(chosen);
   const options = rng.shuffle(targetAttr.values.slice());
   const correctIndex = options.indexOf(answer);
-  return {
+  const round: LogicDeductionRound = {
     entities,
     attributes,
-    clues: chosen,
+    clues: finalClues,
     question,
     answer,
     options,
     correctIndex,
     entityCount: entities.length,
-    clueCount: chosen.length,
+    clueCount: finalClues.length,
   };
+
+  if (needCross && !requiresCrossAttributeDeduction(round)) {
+    return null;
+  }
+  return round;
 }
 
 /** Generate one validated, uniquely-solvable round (bounded retries). */
@@ -382,9 +471,6 @@ export function generateRound(input: GenerateRoundInput): LogicDeductionRound {
   for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {
     const fork = rng.fork(`round:${roundIndex}:attempt:${attempt}`);
     const round = buildRound(fork, roundIndex, params);
-    // buildRound returns null when no compliant (unique, in-budget) round
-    // exists for that assignment — a fresh attempt redraws entity/attribute
-    // assignment and question, which changes the safe-candidate structure.
     if (round === null) {
       continue;
     }
@@ -393,9 +479,6 @@ export function generateRound(input: GenerateRoundInput): LogicDeductionRound {
       return round;
     }
   }
-  // Extremely unlikely fallback: accept the last deterministically built
-  // round (legacy behavior). `last` is null only if EVERY attempt failed to
-  // build any round at all, which requires a structurally impossible param set.
   if (last === null) {
     throw new Error(
       `logic-deduction-table: generation produced no round after ${MAX_GENERATION_ATTEMPTS} attempts`,

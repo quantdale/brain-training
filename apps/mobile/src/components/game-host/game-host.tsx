@@ -11,8 +11,19 @@
  * interception, dev-only QA panel placement, tutorial completion, and
  * every `testId(gameId, …)` the automation harness depends on.
  */
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useRouteFocusEffect } from '@/routing/use-route-focus-effect';
 import { NavigationContext } from 'expo-router/react-navigation';
 
@@ -31,7 +42,8 @@ import {
   PauseOverlay,
   SessionHeader,
 } from '@/components/game-ui';
-import { Button } from '@/components/ui';
+import { Badge, Button, Card } from '@/components/ui';
+import { useGameLaunchParams } from './launch-params';
 import { getGameDefinition } from '@/registry/registry';
 import { Radii, Spacing, type DomainName } from '@/constants/theme';
 import type { ThemeColor } from '@/theme/tokens';
@@ -41,6 +53,106 @@ import { useWorkoutSessionLaunch } from '@/workout/session-launch-context';
 
 /** Which chrome the host renders around the game's content. */
 export type GameHostView = 'intro' | 'session' | 'results';
+
+/** Host presentation mode: standalone (default) or embedded inside `/workout/[key]`. */
+export type GameHostMode = 'standalone' | 'workout';
+
+/** Workout leg metadata passed to `<GameHost mode="workout">`. */
+export interface WorkoutLegInfo {
+  readonly legIndex: number;
+  readonly totalLegs: number;
+  readonly canSkip?: boolean;
+  readonly onSkipLeg?: () => void;
+}
+
+/** Completion payload forwarded to the continuous workout runner when a leg finishes. */
+export interface WorkoutLegOutcome {
+  readonly sessionId: string;
+  readonly normalizedResult: number;
+  readonly xp: number;
+  readonly currency: number;
+  readonly scoreLabel?: string;
+  readonly accuracy?: number | null;
+}
+
+/** Context payload supplied by `/workout/[key]` so embedded game screens run in workout mode. */
+export interface WorkoutRunnerHostConfig {
+  readonly mode: GameHostMode;
+  readonly workoutLegInfo?: WorkoutLegInfo;
+  readonly onWorkoutLegComplete?: (outcome: WorkoutLegOutcome) => void;
+  readonly onWorkoutExit?: () => void;
+  /** When true, the surrounding workout runner is holding an overlay (e.g. exit confirm) and the active leg should stay paused. */
+  readonly externalPaused?: boolean;
+}
+
+const WorkoutRunnerHostContext = createContext<WorkoutRunnerHostConfig | null>(null);
+
+export function WorkoutRunnerHostProvider({
+  value,
+  children,
+}: {
+  readonly value: WorkoutRunnerHostConfig | null;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <WorkoutRunnerHostContext.Provider value={value}>
+      {children}
+    </WorkoutRunnerHostContext.Provider>
+  );
+}
+
+export function useWorkoutRunnerHost(): WorkoutRunnerHostConfig | null {
+  return useContext(WorkoutRunnerHostContext);
+}
+
+interface ExtractedResultsProps {
+  readonly hasPersistState: boolean;
+  readonly persistState?: 'idle' | 'started' | 'succeeded' | 'failed';
+  readonly normalizedResult?: number;
+  readonly xp?: number;
+  readonly currency?: number;
+  readonly lastError?: string | null;
+}
+
+/**
+ * Inspect `GameHost`'s `results` children to read `<GameResults>` persistence
+ * and reward props without mounting standalone results chrome in workout mode.
+ */
+function extractGameResultsProps(node: ReactNode): ExtractedResultsProps {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement(child)) continue;
+    const props = child.props as Record<string, unknown> | null;
+    if (!props) continue;
+    if (
+      typeof props.persistState === 'string' ||
+      typeof props.normalizedResult === 'number' ||
+      (props.reward !== null && typeof props.reward === 'object')
+    ) {
+      const reward = props.reward as { xp?: unknown; coins?: unknown } | undefined;
+      return {
+        hasPersistState: typeof props.persistState === 'string',
+        persistState: props.persistState as ExtractedResultsProps['persistState'],
+        normalizedResult:
+          typeof props.normalizedResult === 'number' && Number.isFinite(props.normalizedResult)
+            ? props.normalizedResult
+            : undefined,
+        xp: typeof reward?.xp === 'number' && Number.isFinite(reward.xp) ? reward.xp : undefined,
+        currency:
+          typeof reward?.coins === 'number' && Number.isFinite(reward.coins)
+            ? reward.coins
+            : undefined,
+        lastError: typeof props.lastError === 'string' ? props.lastError : null,
+      };
+    }
+    if (props.children !== undefined) {
+      const nested = extractGameResultsProps(props.children as ReactNode);
+      if (nested.hasPersistState || nested.normalizedResult !== undefined) {
+        return nested;
+      }
+    }
+  }
+  return { hasPersistState: false };
+}
 
 /**
  * Registry category → domain identity colour key. Categories are player-facing
@@ -139,6 +251,14 @@ export interface GameHostProps {
   readonly tutorialOpen?: boolean;
   /** True during an active session: hardware back pauses instead of leaving. */
   readonly interceptBack?: boolean;
+  /** Host mode: `'standalone'` (default) or `'workout'` inside `/workout/[key]`. */
+  readonly mode?: GameHostMode;
+  /** Workout leg metadata when `mode === 'workout'`. */
+  readonly workoutLegInfo?: WorkoutLegInfo;
+  /** Called once when a workout leg completes and persists (instead of rendering standalone results). */
+  readonly onWorkoutLegComplete?: (outcome: WorkoutLegOutcome) => void;
+  /** Called when the player quits from pause in workout mode. */
+  readonly onWorkoutExit?: () => void;
   /** Session body (`view === 'session'`) or results content (`results`). */
   readonly children?: React.ReactNode;
 }
@@ -165,9 +285,97 @@ export function GameHost({
   tutorial,
   tutorialOpen = false,
   interceptBack = false,
+  mode,
+  workoutLegInfo,
+  onWorkoutLegComplete,
+  onWorkoutExit,
   children,
 }: GameHostProps) {
   const theme = useTheme();
+  const runnerContext = useWorkoutRunnerHost();
+  const launchParams = useGameLaunchParams();
+  const effectiveMode: GameHostMode = mode ?? runnerContext?.mode ?? 'standalone';
+  const isWorkoutMode = effectiveMode === 'workout';
+  const effectiveLegInfo = workoutLegInfo ?? runnerContext?.workoutLegInfo;
+  const effectiveOnWorkoutLegComplete =
+    onWorkoutLegComplete ?? runnerContext?.onWorkoutLegComplete;
+  const effectiveOnWorkoutExit = onWorkoutExit ?? runnerContext?.onWorkoutExit;
+  const externalPaused = runnerContext?.externalPaused ?? false;
+
+  // Apply validated route launch preferences (?difficulty=...&skipIntro=1)
+  // once per mount while preserving first-play tutorials. Defer `onStart()`
+  // to a cancellable microtask so parent game screens' own mount `useEffect`
+  // (which opens first-play tutorials) commits and cancels auto-start first.
+  const appliedLaunchDifficultyRef = useRef(false);
+  const appliedSkipIntroRef = useRef(false);
+  useEffect(() => {
+    appliedLaunchDifficultyRef.current = false;
+    appliedSkipIntroRef.current = false;
+  }, [gameId]);
+
+  useEffect(() => {
+    if (view !== 'intro') return;
+    if (
+      !appliedLaunchDifficultyRef.current &&
+      launchParams.initialDifficulty !== undefined
+    ) {
+      appliedLaunchDifficultyRef.current = true;
+      if (difficulty !== launchParams.initialDifficulty) {
+        onSelectDifficulty(launchParams.initialDifficulty);
+        return;
+      }
+    }
+    if (
+      !appliedSkipIntroRef.current &&
+      launchParams.skipIntro &&
+      !tutorialOpen &&
+      (launchParams.initialDifficulty === undefined ||
+        difficulty === launchParams.initialDifficulty)
+    ) {
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled || appliedSkipIntroRef.current) return;
+        appliedSkipIntroRef.current = true;
+        onStart();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [
+    view,
+    difficulty,
+    tutorialOpen,
+    launchParams.initialDifficulty,
+    launchParams.skipIntro,
+    onSelectDifficulty,
+    onStart,
+  ]);
+
+  // Pause/resume active leg when workout runner holds an exit confirmation
+  // overlay so the mounted game preserves its reducer/session state without
+  // overriding a pre-existing manual pause.
+  const prevExternalPausedRef = useRef(externalPaused);
+  const pausedByExternalRef = useRef(false);
+  useEffect(() => {
+    const prev = prevExternalPausedRef.current;
+    prevExternalPausedRef.current = externalPaused;
+    if (view !== 'session') {
+      pausedByExternalRef.current = false;
+      return;
+    }
+    if (!prev && externalPaused && !paused) {
+      pausedByExternalRef.current = true;
+      onPause();
+    } else if (prev && !externalPaused) {
+      const shouldResume = pausedByExternalRef.current;
+      pausedByExternalRef.current = false;
+      if (shouldResume && paused) {
+        onResume();
+      }
+    }
+  }, [externalPaused, view, paused, onPause, onResume]);
+
   // Latest paused/onPause via refs so each focused Back subscription stays stable.
   const backStateRef = useRef({ paused, onPause });
   useEffect(() => {
@@ -275,6 +483,70 @@ export function GameHost({
   // height and leaves a painted/touchable Start behind its clipped content.
   const showingTutorial = view === 'intro' && tutorialOpen && tutorial !== undefined;
 
+  // Workout mode: intercept `view === 'results'` so standalone `GameResults`
+  // never mounts inside `/workout/[key]`. Instead, inspect the results child's
+  // persistence/reward props and notify the runner once per session.
+  const extractedResults =
+    isWorkoutMode && view === 'results'
+      ? extractGameResultsProps(children)
+      : { hasPersistState: false };
+  const workoutLegReadyToReport =
+    isWorkoutMode &&
+    view === 'results' &&
+    (!extractedResults.hasPersistState || extractedResults.persistState === 'succeeded');
+  const reportedWorkoutSessionRef = useRef<string | null>(null);
+  const onWorkoutLegCompleteRef = useRef(effectiveOnWorkoutLegComplete);
+  useEffect(() => {
+    onWorkoutLegCompleteRef.current = effectiveOnWorkoutLegComplete;
+  });
+
+  useEffect(() => {
+    if (!isWorkoutMode || view !== 'results') {
+      reportedWorkoutSessionRef.current = null;
+      return;
+    }
+    if (!workoutLegReadyToReport) {
+      return;
+    }
+    const reportKey = `${gameId}:${sessionId ?? 'anonymous'}`;
+    if (reportedWorkoutSessionRef.current === reportKey) {
+      return;
+    }
+    reportedWorkoutSessionRef.current = reportKey;
+    const normalized = extractedResults.normalizedResult ?? 0;
+    onWorkoutLegCompleteRef.current?.({
+      sessionId: sessionId ?? '',
+      normalizedResult: normalized,
+      xp: extractedResults.xp ?? 0,
+      currency: extractedResults.currency ?? 0,
+      scoreLabel: score !== undefined ? formatHudScore(score) : undefined,
+      accuracy:
+        extractedResults.normalizedResult !== undefined
+          ? Math.round(extractedResults.normalizedResult * 100)
+          : null,
+    });
+  }, [
+    isWorkoutMode,
+    view,
+    workoutLegReadyToReport,
+    gameId,
+    sessionId,
+    extractedResults.normalizedResult,
+    extractedResults.xp,
+    extractedResults.currency,
+    score,
+  ]);
+
+  const legNumber =
+    effectiveLegInfo !== undefined
+      ? effectiveLegInfo.legIndex + 1
+      : (workoutPosition ?? 1);
+  const legTotal = effectiveLegInfo?.totalLegs;
+  const handlePauseQuit =
+    isWorkoutMode && effectiveOnWorkoutExit !== undefined
+      ? effectiveOnWorkoutExit
+      : onQuit;
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]} testID={testId(gameId, 'screen')}>
       {showingTutorial ? (
@@ -286,7 +558,75 @@ export function GameHost({
         importantForAccessibility={paused ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={paused}
         accessible={false}>
-        {view === 'intro' ? (
+        {view === 'intro' && isWorkoutMode ? (
+          // Change 083 (Task 1.4): concise Leg Ready card for continuous
+          // workout mode. Suppresses standalone "Back to games" and difficulty
+          // chrome while never starting gameplay clocks until Begin Leg N.
+          <View style={styles.legReadyWrapper} testID="workout-leg-ready">
+            <Card
+              variant="raised"
+              padding="lg"
+              style={styles.legReadyCard}
+              testID={testId(gameId, 'intro')}>
+              <View style={styles.legReadyHeader}>
+                <ThemedText type="eyebrow" themeColor="textMuted">
+                  {legTotal !== undefined ? `Leg ${legNumber} of ${legTotal}` : `Leg ${legNumber}`}
+                </ThemedText>
+                {categoryLabel !== undefined && categoryLabel !== gameName ? (
+                  <Badge
+                    label={categoryLabel}
+                    tone={tone ?? 'accent'}
+                    size="sm"
+                    testID="game-category"
+                  />
+                ) : null}
+              </View>
+
+              <ThemedText type="headline" testID="game-title">
+                {gameName}
+              </ThemedText>
+
+              {rules !== undefined && rules.length > 0 ? (
+                <ThemedText type="bodyRead" themeColor="textSecondary" testID="game-description">
+                  {rules}
+                </ThemedText>
+              ) : null}
+
+              <View style={styles.legReadyActions}>
+                <Button
+                  testID="workout-begin-leg"
+                  label={`Begin Leg ${legNumber}`}
+                  size="lg"
+                  accessibilityHint={`Begin ${gameName}`}
+                  onPress={onStart}
+                />
+                {effectiveLegInfo?.canSkip && effectiveLegInfo.onSkipLeg ? (
+                  <Button
+                    testID="workout-skip-leg"
+                    label="Skip leg"
+                    variant="secondary"
+                    size="md"
+                    accessibilityHint="Skip this leg and move to the next game"
+                    onPress={effectiveLegInfo.onSkipLeg}
+                  />
+                ) : null}
+                {tutorialOpen ? null : (
+                  <Button
+                    testID={testId(gameId, 'help')}
+                    label="How to play"
+                    variant="ghost"
+                    size="sm"
+                    onPress={onHelp}
+                  />
+                )}
+              </View>
+
+              {isDevBuild() ? qaPanel : null}
+            </Card>
+          </View>
+        ) : null}
+
+        {view === 'intro' && !isWorkoutMode ? (
           // Campaign 055: the intro is a game-world Stage — world art leads,
           // the identity kicker and title follow, then workout context, rules,
           // difficulty, the Start key and How to play.
@@ -358,7 +698,7 @@ export function GameHost({
                     <ThemedText type="eyebrow" themeColor="textMuted">
                       Reward
                     </ThemedText>
-                    <ThemedText type="numeral" themeColor="xp">
+                    <ThemedText type="numeral" themeColor="xpText">
                       {rewardHint}
                     </ThemedText>
                   </View>
@@ -435,7 +775,34 @@ export function GameHost({
           </View>
         ) : null}
 
-        {view === 'results' ? children : null}
+        {view === 'results' && !isWorkoutMode ? children : null}
+        {view === 'results' && isWorkoutMode ? (
+          extractedResults.persistState === 'failed' ? (
+            <Card variant="outlined" padding="lg" style={styles.legReadyCard} testID="workout-leg-save-error">
+              <ThemedText type="headline" themeColor="dangerText">
+                Could not save leg
+              </ThemedText>
+              {extractedResults.lastError ? (
+                <ThemedText type="bodySmall" themeColor="textSecondary">
+                  {extractedResults.lastError}
+                </ThemedText>
+              ) : null}
+              <Button
+                label="Exit workout"
+                variant="secondary"
+                size="md"
+                onPress={handlePauseQuit}
+              />
+            </Card>
+          ) : (
+            <View style={styles.savingBox} testID="workout-leg-saving">
+              <ActivityIndicator color={theme.accent} />
+              <ThemedText type="bodySmall" themeColor="textSecondary">
+                Saving leg progress…
+              </ThemedText>
+            </View>
+          )
+        ) : null}
       </View>}
 
       {(view === 'session' || view === 'results') && sessionId ? (
@@ -452,7 +819,7 @@ export function GameHost({
       ) : null}
 
       {paused && view === 'session' ? (
-        <PauseOverlay gameId={gameId} onResume={onResume} onQuit={onQuit} />
+        <PauseOverlay gameId={gameId} onResume={onResume} onQuit={handlePauseQuit} />
       ) : null}
 
     </View>
@@ -479,6 +846,31 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     gap: Spacing.three,
+  },
+  legReadyWrapper: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: Spacing.three,
+  },
+  legReadyCard: {
+    gap: Spacing.three,
+  },
+  legReadyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  legReadyActions: {
+    gap: Spacing.oneHalf,
+    marginTop: Spacing.one,
+  },
+  savingBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.six,
   },
   section: {
     gap: Spacing.three,

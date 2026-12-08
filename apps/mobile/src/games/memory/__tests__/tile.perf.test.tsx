@@ -62,4 +62,32 @@ describe('Memory Tile accessibility', () => {
     expect(el.props.accessibilityLabel).toBe('Correct: Tile 5');
     expect(el.props.accessibilityState).toMatchObject({ selected: true, disabled: false });
   });
+
+  it('announces lit tiles during playback with Lit label and busy state', async () => {
+    const { getByTestId } = await render(
+      <Tile index={2} visual="revealed" disabled onPressTile={() => {}} />,
+    );
+    const el = getByTestId(testId(GAME_ID, 'tile', '2'));
+    expect(el.props.accessibilityLabel).toBe('Lit: Tile 3');
+    expect(el.props.accessibilityState).toMatchObject({
+      selected: false,
+      disabled: true,
+      busy: true,
+    });
+    expect(
+      getByTestId(`${testId(GAME_ID, 'tile', '2')}.glow`, { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+  });
+
+  it('renders trail afterglow without announcing as currently lit', async () => {
+    const { getByTestId } = await render(
+      <Tile index={1} visual="trail" disabled onPressTile={() => {}} />,
+    );
+    const el = getByTestId(testId(GAME_ID, 'tile', '1'));
+    expect(el.props.accessibilityLabel).toBe('Tile 2');
+    expect(el.props.accessibilityState).toMatchObject({ selected: false, disabled: true });
+    expect(
+      getByTestId(`${testId(GAME_ID, 'tile', '1')}.trail`, { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+  });
 });

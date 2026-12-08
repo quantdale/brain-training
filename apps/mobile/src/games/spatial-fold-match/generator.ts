@@ -367,6 +367,50 @@ function buildDistractors(
     accept(applyFold(alt, fold));
   }
 
+  // 6: deterministic cell-flip fallback (PR-17). Guarantees exact `optionCount`
+  // even when random source draws collide (e.g., dense/small grids).
+  const totalCells = resultRows * resultCols;
+  if (candidates.length < optionCount - 1 && totalCells > 0) {
+    const cellIndices = dRng
+      .fork('fallback:flip1')
+      .shuffle(Array.from({ length: totalCells }, (_, i) => i));
+    for (const pos of cellIndices) {
+      if (candidates.length >= optionCount - 1) break;
+      const mutated = cloneGrid(correct);
+      const r = Math.floor(pos / resultCols);
+      const c = pos % resultCols;
+      mutated[r][c] = !mutated[r][c];
+      accept(mutated);
+    }
+  }
+  if (candidates.length < optionCount - 1 && totalCells > 1) {
+    const pairs: [number, number][] = [];
+    for (let a = 0; a < totalCells; a += 1) {
+      for (let b = a + 1; b < totalCells; b += 1) {
+        pairs.push([a, b]);
+      }
+    }
+    for (const [a, b] of dRng.fork('fallback:flip2').shuffle(pairs)) {
+      if (candidates.length >= optionCount - 1) break;
+      const mutated = cloneGrid(correct);
+      mutated[Math.floor(a / resultCols)][a % resultCols] = !mutated[Math.floor(a / resultCols)][a % resultCols];
+      mutated[Math.floor(b / resultCols)][b % resultCols] = !mutated[Math.floor(b / resultCols)][b % resultCols];
+      accept(mutated);
+    }
+  }
+  if (candidates.length < optionCount - 1 && totalCells > 0 && totalCells <= 16) {
+    const maxMask = 1 << totalCells;
+    for (let mask = 0; mask < maxMask && candidates.length < optionCount - 1; mask += 1) {
+      const grid = makeEmptyGrid(resultRows, resultCols);
+      for (let bit = 0; bit < totalCells; bit += 1) {
+        if ((mask & (1 << bit)) !== 0) {
+          grid[Math.floor(bit / resultCols)][bit % resultCols] = true;
+        }
+      }
+      accept(grid);
+    }
+  }
+
   return candidates.slice(0, optionCount - 1);
 }
 

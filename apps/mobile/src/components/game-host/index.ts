@@ -36,5 +36,6 @@ export type {
 } from './use-game-session';
 
 export { useGameDeadlineTimeout, useGameInterval, useGameTimeout } from './timers';
+export type { TimerRegistrationToken } from './timers';
 
 export { createSessionId, randomSeed, resolveSessionSeed } from './session-identity';

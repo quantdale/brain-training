@@ -28,9 +28,9 @@ describe('catalog game identity', () => {
     const registryIds = registry.map((game) => game.id).sort();
     const identityIds = Object.keys(GAME_IDENTITIES).sort();
 
-    expect(registryIds).toHaveLength(42);
+    expect(registryIds).toHaveLength(35);
     expect(identityIds).toEqual(registryIds);
-    expect(new Set(identityIds).size).toBe(42);
+    expect(new Set(identityIds).size).toBe(35);
   });
 
   it('uses all eight mechanic families with complete copy', () => {

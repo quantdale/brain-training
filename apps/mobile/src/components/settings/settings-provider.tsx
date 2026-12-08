@@ -25,6 +25,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { readCosmeticSettings, setActiveCosmetics } from '@/cosmetics';
 import { DEFAULT_THEME_ID, getThemeOption, THEME_SETTINGS_KEY } from '@/theme/registry';
 import {
   completePreferenceHydration,
@@ -36,6 +37,9 @@ import {
 /** Sensory setting keys exposed as toggles. */
 export type SettingKey = 'sfx' | 'haptics';
 
+/** Profile settings JSON key for the explicit reduced-motion override (ADR-0008). */
+export const REDUCE_ANIMATIONS_SETTINGS_KEY = 'reduceAnimations' as const;
+
 export type Settings = Record<SettingKey, boolean>;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,10 +47,28 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: true,
 };
 
+/**
+ * Read the persisted `reduceAnimations` override from a profile settings object.
+ * Returns `undefined` when unset so consumers fall back to OS Reduce Motion.
+ */
+export function readReduceAnimationsSetting(
+  profileSettings: Record<string, unknown> | undefined | null,
+): boolean | undefined {
+  const value = profileSettings?.[REDUCE_ANIMATIONS_SETTINGS_KEY];
+  return typeof value === 'boolean' ? value : undefined;
+}
+
 export interface SettingsContextValue {
   settings: Settings;
   /** Set one toggle; other toggles are preserved. */
   setSetting: (key: SettingKey, value: boolean) => void;
+  /**
+   * Explicit user override for `reduceAnimations` (`true` / `false`), or
+   * `undefined` when unset (follow OS Reduce Motion).
+   */
+  reduceAnimationsOverride: boolean | undefined;
+  /** Persist an explicit `reduceAnimations` override (`true` or `false`). */
+  setReduceAnimations: (value: boolean) => void;
   /** Selected theme id (see `src/theme/registry.ts`). */
   themeId: string;
   setThemeId: (id: string) => void;
@@ -66,17 +88,26 @@ export function SettingsProvider({
   children,
   initialThemeId = DEFAULT_THEME_ID,
   initialSettings,
+  initialReduceAnimations,
   onSettingsChange,
+  onReduceAnimationsChange,
 }: {
   children: ReactNode;
   /** Persisted theme id read from profile settings at startup. */
   initialThemeId?: string;
   /** Persisted sensory settings read from profile settings at startup. */
   initialSettings?: Partial<Settings>;
+  /** Persisted explicit `reduceAnimations` override (`undefined` follows OS). */
+  initialReduceAnimations?: boolean;
   /** Called whenever a sensory toggle changes, for persistence. */
   onSettingsChange?: (settings: Settings) => void | Promise<void>;
+  /** Called whenever `reduceAnimations` is explicitly toggled, for persistence. */
+  onReduceAnimationsChange?: (value: boolean) => void | Promise<void>;
 }) {
   const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, ...initialSettings });
+  const [reduceAnimationsOverride, setReduceAnimationsOverride] = useState<boolean | undefined>(
+    initialReduceAnimations,
+  );
   const [themeId, updateThemeId] = useState<string>(initialThemeId);
   // Latest committed settings, so two synchronous toggles compose correctly
   // without reading state inside a setState updater. Persistence is a side
@@ -84,6 +115,7 @@ export function SettingsProvider({
   // render must never double-persist. `settings` only changes through
   // `setSetting` or authoritative hydration, which update this ref together.
   const settingsRef = useRef(settings);
+  const reduceAnimationsRef = useRef(reduceAnimationsOverride);
   const [preferenceHydrationError, setPreferenceHydrationError] = useState<string | null>(null);
   const [preferenceHydrationBusy, setPreferenceHydrationBusy] = useState(false);
   const hydrationReadRef = useRef<(() => Promise<Record<string, unknown>>) | null>(null);
@@ -100,6 +132,16 @@ export function SettingsProvider({
     [onSettingsChange],
   );
 
+  const setReduceAnimations = useCallback(
+    (value: boolean) => {
+      if (preferenceChangesBlocked()) return;
+      reduceAnimationsRef.current = value;
+      setReduceAnimationsOverride(value);
+      onReduceAnimationsChange?.(value);
+    },
+    [onReduceAnimationsChange],
+  );
+
   const setThemeId = useCallback((id: string) => {
     if (!preferenceChangesBlocked()) updateThemeId(id);
   }, []);
@@ -111,8 +153,12 @@ export function SettingsProvider({
     };
     settingsRef.current = next;
     setSettings(next);
+    const nextReduce = readReduceAnimationsSetting(profileSettings);
+    reduceAnimationsRef.current = nextReduce;
+    setReduceAnimationsOverride(nextReduce);
     const theme = profileSettings[THEME_SETTINGS_KEY];
     updateThemeId(getThemeOption(typeof theme === 'string' ? theme : DEFAULT_THEME_ID).id);
+    setActiveCosmetics(readCosmeticSettings(profileSettings).equipped);
     completePreferenceHydration();
   }, []);
 
@@ -144,10 +190,12 @@ export function SettingsProvider({
   }, [reconcilePreferences]);
 
   const value = useMemo(
-    () => ({ settings, setSetting, themeId, setThemeId, hydratePreferences,
-      preferenceHydrationError, preferenceHydrationBusy, reconcilePreferences, retryPreferenceHydration }),
-    [settings, setSetting, themeId, setThemeId, hydratePreferences,
-      preferenceHydrationError, preferenceHydrationBusy, reconcilePreferences, retryPreferenceHydration],
+    () => ({ settings, setSetting, reduceAnimationsOverride, setReduceAnimations, themeId, setThemeId,
+      hydratePreferences, preferenceHydrationError, preferenceHydrationBusy, reconcilePreferences,
+      retryPreferenceHydration }),
+    [settings, setSetting, reduceAnimationsOverride, setReduceAnimations, themeId, setThemeId,
+      hydratePreferences, preferenceHydrationError, preferenceHydrationBusy, reconcilePreferences,
+      retryPreferenceHydration],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

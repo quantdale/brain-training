@@ -40,23 +40,49 @@ export const CARD_COLORS = ['red', 'blue', 'green', 'yellow'] as const;
 
 export type ColorId = (typeof CARD_COLORS)[number];
 
-/** The two classification rules; the game switches between them. */
-export const RULES = ['color', 'shape'] as const;
+/** Count alphabet (1..4 shapes per card; difficulties select the first N). */
+export const CARD_COUNTS = [1, 2, 3, 4] as const;
+
+export type CardCount = (typeof CARD_COUNTS)[number];
+
+/** CVD-safe fill/pattern alphabet (solid, outline, diagonal stripes). */
+export const CARD_FILLS = ['solid', 'outline', 'striped'] as const;
+
+export type FillId = (typeof CARD_FILLS)[number];
+
+/** All four WCST classification rules (3 on Easy/Normal, 4 on Hard/Expert/Adaptive). */
+export const RULES = ['color', 'shape', 'count', 'fill'] as const;
 
 export type RuleId = (typeof RULES)[number];
 
-/** One card: a shape/color pair drawn from the active alphabet. */
+/** Active rule pool for a given dimension count (3 or 4). */
+export function activeRulesFor(numDimensions: number): readonly RuleId[] {
+  return RULES.slice(0, Math.max(3, Math.min(RULES.length, numDimensions)));
+}
+
+/** One card: a 4-attribute WCST stimulus (shape × color × count × fill). */
 export interface Card {
   readonly shape: ShapeId;
   readonly color: ColorId;
+  readonly count: CardCount;
+  readonly fill: FillId;
 }
 
 /** True when `card` matches `target` under `rule`. */
 export function matchesUnder(rule: RuleId, card: Card, target: Card): boolean {
-  return rule === 'color' ? card.color === target.color : card.shape === target.shape;
+  switch (rule) {
+    case 'color':
+      return card.color === target.color;
+    case 'shape':
+      return card.shape === target.shape;
+    case 'count':
+      return card.count === target.count;
+    case 'fill':
+      return card.fill === target.fill;
+  }
 }
 
-/** The other classification rule (color ⇄ shape). */
+/** Legacy 2-rule toggle helper retained for callers/tests referencing color ⇄ shape. */
 export function otherRule(rule: RuleId): RuleId {
   return rule === 'color' ? 'shape' : 'color';
 }
@@ -67,6 +93,12 @@ export interface FlexibilityDifficultyParams {
   readonly numShapes: number;
   /** Number of colors in the alphabet (3 or 4). */
   readonly numColors: number;
+  /** Number of counts in the alphabet (3 or 4). */
+  readonly numCounts: number;
+  /** Number of fill patterns in the alphabet (1 on Easy/Normal, 3 on Hard/Expert/Adaptive). */
+  readonly numFills: number;
+  /** Number of active classification dimensions (3 on Easy/Normal, 4 on Hard/Expert/Adaptive). */
+  readonly numDimensions: number;
   /** Total rounds in a session. */
   readonly rounds: number;
   /** Rounds per rule block before the rule switches (1..4). */

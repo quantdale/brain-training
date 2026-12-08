@@ -1,10 +1,9 @@
 /**
- * Tutorial — explains the Color Stroop game mechanics (campaign 006R canary A).
+ * Tutorial — interactive 3-trial Ink vs Word practice for Color Stroop.
  *
- * Multi-step card: welcome, the INK rule, rule-change flips, and speed. The
- * local board/demo pieces stay here; the consistent card shell + testID are
- * provided by the shared `TutorialFrame` so per-game copies don't each
- * reinvent the same surface. `GameButton` is the shared primitive.
+ * Trial 1 (INK): incongruent word/ink — tap the INK color.
+ * Trial 2 (INK): second incongruent ink trial to lock in inhibition.
+ * Trial 3 (WORD): rule flip — tap the color the WORD says.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -15,10 +14,49 @@ import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { GameButton, TutorialFrame } from '@/components/game-ui';
 
-import { GAME_ID, STROOP_COLOR_HEX } from '../types';
+import { GAME_ID } from '../types';
+import type { AnswerRule, StroopColor } from '../types';
+import { AnswerButtons } from './answer-buttons';
+import { StimulusDisplay } from './stimulus-display';
 
 /** Fixed seed for the tutorial demo trial. */
 export const TUTORIAL_DEMO_SEED = 'tutorial-demo';
+
+interface PracticeTrial {
+  readonly word: string;
+  readonly inkColor: StroopColor;
+  readonly rule: AnswerRule;
+  readonly correctAnswer: StroopColor;
+  readonly prompt: string;
+  readonly wrongHint: string;
+}
+
+export const TUTORIAL_PRACTICE_TRIALS: readonly PracticeTrial[] = [
+  {
+    word: 'BLUE',
+    inkColor: 'red',
+    rule: 'ink',
+    correctAnswer: 'red',
+    prompt: 'Rule: INK — tap the color of the ink.',
+    wrongHint: 'Not quite — ignore the word and tap the INK color (red).',
+  },
+  {
+    word: 'GREEN',
+    inkColor: 'yellow',
+    rule: 'ink',
+    correctAnswer: 'yellow',
+    prompt: 'Rule: INK — tap the ink color again.',
+    wrongHint: 'Tap the INK color (yellow), not the word.',
+  },
+  {
+    word: 'GREEN',
+    inkColor: 'blue',
+    rule: 'word',
+    correctAnswer: 'green',
+    prompt: 'RULE CHANGE! Rule: WORD — now tap what the word says.',
+    wrongHint: 'The rule flipped to WORD — tap green.',
+  },
+];
 
 interface TutorialProps {
   onComplete: () => void;
@@ -26,96 +64,94 @@ interface TutorialProps {
 }
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
-  const [step, setStep] = useState(0);
+  const [trialIndex, setTrialIndex] = useState(0);
+  const [wrongAttempt, setWrongAttempt] = useState(false);
   const theme = useTheme();
 
-  const steps = [
-    {
-      title: 'Welcome to Color Stroop!',
-      body: 'You will see color words displayed in different ink colors.',
-    },
-    {
-      title: 'Answer the INK Color',
-      body: 'By default, tap the button matching the color the word is written in, not what the word says.',
-    },
-    {
-      title: 'Watch for Rule Changes!',
-      body: 'Sometimes a "RULE CHANGE!" banner appears. After that, tap the color the WORD says instead.',
-    },
-    {
-      title: 'Speed Matters',
-      body: 'Faster correct answers earn more points. Try to respond quickly but accurately!',
-    },
-  ];
+  const isDone = trialIndex >= TUTORIAL_PRACTICE_TRIALS.length;
+  const trial = !isDone ? TUTORIAL_PRACTICE_TRIALS[trialIndex] : null;
 
-  const currentStep = steps[step];
-  const isLast = step === steps.length - 1;
+  const handleAnswer = (color: StroopColor) => {
+    if (!trial) return;
+    if (color === trial.correctAnswer) {
+      setWrongAttempt(false);
+      setTrialIndex((prev) => prev + 1);
+    } else {
+      setWrongAttempt(true);
+    }
+  };
 
   return (
     <TutorialFrame gameId={GAME_ID}>
-      <View style={styles.content}>
-        <ThemedText type="title" style={styles.title}>
-          {currentStep.title}
-        </ThemedText>
-        <ThemedText type="bodyLarge" style={styles.body}>
-          {currentStep.body}
-        </ThemedText>
-
-        {step === 1 && (
-          <View style={[styles.demo, { borderColor: theme.border }]}>
-            <ThemedText type="bodyLarge" style={{ color: STROOP_COLOR_HEX.red, fontWeight: '700' }}>
-              RED
-            </ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary" style={styles.demoLabel}>
-              Word says RED, but it&apos;s written in red ink → Answer: red
-            </ThemedText>
-          </View>
-        )}
-
-        {step === 2 && (
-          <View style={[styles.demo, { borderColor: theme.border }]}>
-            <ThemedText type="caption" themeColor="warningText" style={styles.ruleChange}>
-              RULE CHANGE! Answer the WORD
-            </ThemedText>
-            <ThemedText type="bodyLarge" style={{ color: STROOP_COLOR_HEX.blue, fontWeight: '700' }}>
-              GREEN
-            </ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary" style={styles.demoLabel}>
-              Word says GREEN, written in blue → Answer: green (word says)
-            </ThemedText>
-          </View>
-        )}
-
-        <View style={styles.buttons}>
+      {isDone ? (
+        <View style={styles.content} testID={testId(GAME_ID, 'tutorial-complete')}>
+          <ThemedText type="headline" style={styles.title}>
+            You&apos;re ready
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.body}>
+            Track the active rule (INK or WORD) as it flips during the session.
+          </ThemedText>
           <GameButton
-            testID={testId(GAME_ID, 'tutorial-next')}
-            label={isLast ? 'Got it!' : 'Next'}
-            onPress={() => {
-              if (isLast) {
-                onComplete();
-              } else {
-                setStep(step + 1);
-              }
-            }}
+            testID={testId(GAME_ID, 'tutorial-done')}
+            label="Got it!"
+            onPress={onComplete}
           />
-          {isDevBuild() && onSkip && (
+        </View>
+      ) : trial ? (
+        <View style={styles.content}>
+          <ThemedText type="caption" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-step')}>
+            Practice {trialIndex + 1}/{TUTORIAL_PRACTICE_TRIALS.length}
+          </ThemedText>
+          <View
+            style={[
+              styles.ruleBadge,
+              {
+                backgroundColor: trial.rule === 'word' ? theme.warningSoft : theme.accentSoft,
+                borderColor: trial.rule === 'word' ? theme.warning : theme.border,
+              },
+            ]}
+            testID={testId(GAME_ID, 'tutorial-rule')}>
+            <ThemedText
+              type="smallBold"
+              themeColor={trial.rule === 'word' ? 'warningText' : 'text'}>
+              {trial.rule === 'ink' ? 'Rule: INK COLOR' : 'RULE CHANGE: WORD'}
+            </ThemedText>
+          </View>
+          <ThemedText
+            type="small"
+            themeColor={wrongAttempt ? 'dangerText' : 'textSecondary'}
+            style={styles.body}
+            testID={testId(GAME_ID, 'tutorial-prompt')}>
+            {wrongAttempt ? trial.wrongHint : trial.prompt}
+          </ThemedText>
+          <StimulusDisplay
+            word={trial.word}
+            inkColor={trial.inkColor}
+            testID={testId(GAME_ID, 'tutorial-stimulus')}
+          />
+          <AnswerButtons
+            onPress={handleAnswer}
+            testID={testId(GAME_ID, 'tutorial-answers')}
+          />
+          {isDevBuild() && onSkip ? (
             <GameButton
               testID={testId(GAME_ID, 'tutorial-skip')}
               label="Skip (QA)"
               variant="secondary"
               onPress={onSkip}
             />
-          )}
+          ) : null}
         </View>
-      </View>
+      ) : null}
     </TutorialFrame>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
+    width: '100%',
     maxWidth: 400,
-    gap: Spacing.three,
+    gap: Spacing.two,
     alignItems: 'center',
   },
   title: {
@@ -124,21 +160,10 @@ const styles = StyleSheet.create({
   body: {
     textAlign: 'center',
   },
-  demo: {
-    alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: Radii.medium,
+  ruleBadge: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: Radii.pill,
     borderWidth: 1,
-    gap: Spacing.two,
-  },
-  demoLabel: {
-    textAlign: 'center',
-  },
-  ruleChange: {
-    fontWeight: '700',
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: Spacing.two,
   },
 });

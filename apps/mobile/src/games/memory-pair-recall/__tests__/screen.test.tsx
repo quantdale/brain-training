@@ -271,10 +271,45 @@ describe("PairRecallScreen", () => {
     expect((input.session.rawResult as { forced: boolean }).forced).toBe(true);
   });
 
-  it("opens the tutorial on demand", async () => {
+  it("opens the tutorial on demand and completes interactive bind and re-bind practice", async () => {
     await renderScreen({ seed: "tutorial" });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "help")));
     expect(screen.getByTestId(testId(GAME_ID, "tutorial"))).toBeTruthy();
+
+    // Advance into Step 1: bind practice (Circle -> K = 6).
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "tutorial-next")));
+    // Wrong pick first (J = 5) shows amber coaching feedback.
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-response", "5")),
+    );
+    expect(
+      screen.getByTestId(testId(GAME_ID, "tutorial-feedback")),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(testId(GAME_ID, "tutorial-rebind-next")),
+    ).toBeNull();
+    // Correct pick (K = 6) unlocks re-bind step.
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-response", "6")),
+    );
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-rebind-next")),
+    );
+
+    // Step 2: re-bind twist (Circle -> J = 5). Stale K = 6 gives twist feedback.
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-response", "6")),
+    );
+    expect(
+      screen.getByTestId(testId(GAME_ID, "tutorial-feedback")),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, "tutorial-done"))).toBeNull();
+    // New partner J = 5 completes the tutorial.
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-response", "5")),
+    );
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "tutorial-done")));
+    expect(screen.queryByTestId(testId(GAME_ID, "tutorial"))).toBeNull();
   });
 
   it("the screen's deterministic content matches the module generator", () => {

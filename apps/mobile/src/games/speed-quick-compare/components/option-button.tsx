@@ -50,7 +50,11 @@ export const OptionButton = memo(function OptionButton({
   const borderColor =
     highlight === 'correct' ? theme.success : highlight === 'wrong' ? theme.danger : theme.borderStrong;
   const labelColor =
-    highlight === 'correct' ? theme.success : highlight === 'wrong' ? theme.danger : theme.text;
+    highlight === 'correct'
+      ? theme.successSoftText
+      : highlight === 'wrong'
+        ? theme.dangerSoftText
+        : theme.text;
   const badgeIcon = highlight === 'correct' ? 'check' : highlight === 'wrong' ? 'close' : null;
   const badgeFill =
     highlight === 'correct' ? theme.success : highlight === 'wrong' ? theme.danger : null;

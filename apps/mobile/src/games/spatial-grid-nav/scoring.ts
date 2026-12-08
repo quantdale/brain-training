@@ -9,8 +9,11 @@
  *
  *   accuracy      = correctPicks / roundsPlayed                  (0..1)
  *   speed         = clamp01(1 - averageResponseMs / speedTargetMs)
- *   hardAccuracy  = hardPlayed>0 ? hardCorrect/hardPlayed : 0
- *   value         = clamp01(accuracy * (0.6 + 0.2*speed + 0.2*hardAccuracy))
+ *   if hardPlayed > 0:
+ *     hardAccuracy = hardCorrect / hardPlayed
+ *     value        = clamp01(accuracy * (0.6 + 0.2*speed + 0.2*hardAccuracy))
+ *   else (PR-17: tiers with no hard rounds are not capped at 0.8):
+ *     value        = clamp01(accuracy * (0.8 + 0.2*speed))
  *
  * Accuracy is the base; speed contributes up to 20% and hard-round accuracy
  * up to 20%. Difficulty itself is deliberately NOT folded into the value — it
@@ -70,8 +73,13 @@ export function normalizeSpatialGridNavResult(
 ): NormalizedPerformance {
   const accuracy = accuracyOf(raw.correctPicks, raw.roundsPlayed);
   const speed = speedScoreOf(raw.averageResponseMs, raw.speedTargetMs);
-  const hardAccuracy = hardAccuracyOf(raw.hardCorrect, raw.hardPlayed);
-  const value = clamp01(accuracy * (0.6 + 0.2 * speed + 0.2 * hardAccuracy));
+  const value =
+    raw.hardPlayed > 0
+      ? clamp01(
+          accuracy *
+            (0.6 + 0.2 * speed + 0.2 * hardAccuracyOf(raw.hardCorrect, raw.hardPlayed)),
+        )
+      : clamp01(accuracy * (0.8 + 0.2 * speed));
   return { value, scale: '0..1', raw: { ...raw } };
 }
 

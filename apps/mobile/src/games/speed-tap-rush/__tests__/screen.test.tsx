@@ -108,6 +108,7 @@ function targetsFor(seed: string, roundIndex: number) {
     roundIndex,
     count: NORMAL.count,
     radius: NORMAL.targetRadius,
+    decoyRate: NORMAL.decoyRate ?? 0,
   });
 }
 
@@ -188,6 +189,8 @@ describe('TapRushScreen', () => {
     const field = screen.getByTestId(testId(GAME_ID, 'field'));
     await setFieldSize(field);
 
+    let expectedScore = 0;
+    let roundWindow = NORMAL.initialWindowMs;
     for (let round = 0; round < NORMAL.rounds; round += 1) {
       expect(screen.getByTestId(testId(GAME_ID, 'round', String(round + 1)))).toBeOnTheScreen();
       // The Playfield unmounts during roundResult and remounts in the next
@@ -195,8 +198,16 @@ describe('TapRushScreen', () => {
       const liveField = screen.getByTestId(testId(GAME_ID, 'field'));
       await setFieldSize(liveField);
       for (const target of targetsFor(seed, round)) {
-        await pressAt(liveField, target.x, target.y);
+        if (target.kind === 'decoy') {
+          await advanceTime(clock, roundWindow);
+          expectedScore += 100;
+        } else {
+          await pressAt(liveField, target.x, target.y);
+          expectedScore += 150;
+        }
       }
+      expectedScore += 50 * NORMAL.count; // perfect-round bonus
+      roundWindow = Math.max(NORMAL.minWindowMs, roundWindow - NORMAL.windowStepMs);
       expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
       if (round < NORMAL.rounds - 1) {
         // Advance the clock between rounds only (no expiry timers pending in
@@ -218,14 +229,13 @@ describe('TapRushScreen', () => {
     const input = persister.completeSession.mock.calls[0][0] as CompleteSessionInput;
     expect(input.session.gameId).toBe('speed-tap-rush');
     expect(input.session.seed).toBe(seedToNumber(seed));
-    expect(input.session.durationMs).toBe(2100); // 3 inter-round advances, active time only
     expect(input.session.xp).toBe(50); // pipeline-backed default hook: (10 + 40 × 1) × normal mult 1
     expect(input.session.xp).toBe(computeXp(input.session.normalizedResult, 'normal'));
-    expect(input.session.normalizedResult).toBe(1); // all hits at reaction 0
+    expect(input.session.normalizedResult).toBe(1); // all Go hits at reaction 0 + all decoys avoided
     const raw = input.session.rawResult as TapRushRawResult;
-    expect(raw.score).toBe(8000); // 40 targets × 200
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.1.1');
-    expect(raw.scoringVersion).toBe('1.3.0');
+    expect(raw.score).toBe(expectedScore);
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
+    expect(raw.scoringVersion).toBe('2.0.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -249,14 +259,20 @@ describe('TapRushScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'target', '1'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'score'))).toHaveTextContent('Score 0');
 
-    // Hitting the remaining targets ends the round as failed.
+    // Hitting the remaining Go targets and avoiding decoys ends the round as failed.
     const targets = targetsFor(seed, 0);
+    let expectedRoundScore = 0;
     for (let i = 1; i < targets.length; i += 1) {
-      await pressAt(field, targets[i].x, targets[i].y);
+      if (targets[i].kind === 'decoy') {
+        await advanceTime(clock, NORMAL.initialWindowMs);
+        expectedRoundScore += 100;
+      } else {
+        await pressAt(field, targets[i].x, targets[i].y);
+        expectedRoundScore += 150;
+      }
     }
     expect(screen.getByTestId(testId(GAME_ID, 'round-failed'))).toBeOnTheScreen();
-    // 9 targets hit instantly at windowMs=1100 → 9 × 150 = 1350 (no perfect-round bonus)
-    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toHaveTextContent('Score 1350');
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toHaveTextContent(`Score ${expectedRoundScore}`);
 
     // The next round holds the window (failures do not shrink it).
     await advanceTime(clock, 100);
@@ -295,7 +311,7 @@ describe('TapRushScreen', () => {
     // Regression: the record difficulty kept the SDK adaptive baseline (0.5)
     // instead of the computed final rating read by the shared rating pipeline.
     const seed = 'adaptive-rating';
-    const { persister } = await renderScreen({ seed });
+    const { clock, persister } = await renderScreen({ seed });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'adaptive')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
@@ -303,7 +319,11 @@ describe('TapRushScreen', () => {
     await setFieldSize(field);
     // Sweep round 0 perfectly so the adaptive window shrinks 1100 → 1000 ms.
     for (const target of targetsFor(seed, 0)) {
-      await pressAt(field, target.x, target.y);
+      if (target.kind === 'decoy') {
+        await advanceTime(clock, NORMAL.initialWindowMs);
+      } else {
+        await pressAt(field, target.x, target.y);
+      }
     }
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-round')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));

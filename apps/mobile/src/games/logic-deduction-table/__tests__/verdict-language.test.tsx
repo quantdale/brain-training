@@ -178,11 +178,49 @@ describe("LogicDeductionScreen verdict language", () => {
     ).toBeOnTheScreen();
   });
 
-  it("shows the animated live score while the session runs", async () => {
+  it("shows live score in the session header without a duplicate stage strip", async () => {
     await renderScreen("verdict-score");
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
-    const live = screen.getByTestId(testId(GAME_ID, "score-live"));
-    expect(live).toBeOnTheScreen();
-    expect(live).toHaveTextContent("0");
+    const headerScore = screen.getByTestId(testId(GAME_ID, "score"));
+    expect(headerScore).toBeOnTheScreen();
+    expect(headerScore).toHaveTextContent("Score 0");
+    expect(screen.queryByTestId(testId(GAME_ID, "score-live"))).toBeNull();
+  });
+
+  it("cycles interactive pencil-grid cells blank -> eliminated -> confirmed -> blank", async () => {
+    const seed = "verdict-pencil";
+    await renderScreen(seed);
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
+    const first = firstRound(seed);
+    const attr = first.attributes.find((a) => a.id === first.question.attribute)!;
+    const entity = first.entities[0];
+    const val = attr.values[0];
+    const cellId = testId(GAME_ID, "grid-cell", `${attr.id}-${entity}-${val}`);
+
+    const cell = screen.getByTestId(cellId);
+    expect(cell).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: blank`,
+    );
+
+    await fireEvent.press(cell);
+    expect(screen.getByTestId(cellId)).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: eliminated`,
+    );
+    expect(screen.getByTestId(cellId)).toHaveTextContent("✗");
+
+    await fireEvent.press(screen.getByTestId(cellId));
+    expect(screen.getByTestId(cellId)).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: confirmed`,
+    );
+    expect(screen.getByTestId(cellId)).toHaveTextContent("✓");
+
+    await fireEvent.press(screen.getByTestId(cellId));
+    expect(screen.getByTestId(cellId)).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: blank`,
+    );
   });
 });

@@ -10,8 +10,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { COLOR_PALETTE } from './color-picker';
+import { COLOR_NAMES, COLOR_PALETTE } from './color-picker';
+import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 import { useCodePegSize } from './use-code-peg-size';
+import { GAME_ID } from '../types';
 
 export interface SecretRevealProps {
   /** The secret code to reveal. */
@@ -22,20 +24,22 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
   const theme = useTheme();
   const { pegSize, onLayout } = useCodePegSize(secretCode.length);
   return (
-    <View style={styles.container} testID={testId('logic-code-cracker', 'secret-reveal')}>
+    <View style={styles.container} testID={testId(GAME_ID, 'secret-reveal')}>
       <ThemedText type="caption" themeColor="textSecondary">
         The code was:
       </ThemedText>
-      <View style={styles.pegs} onLayout={onLayout} testID={testId('logic-code-cracker', 'secret-pegs')}>
+      <View style={styles.pegs} onLayout={onLayout} testID={testId(GAME_ID, 'secret-pegs')}>
         {secretCode.map((colorIndex, i) => (
           <View
             key={i}
-            testID={testId('logic-code-cracker', 'secret-peg', String(i))}
+            testID={testId(GAME_ID, 'secret-peg', String(i))}
+            accessibilityLabel={`${COLOR_NAMES[colorIndex]} ${PEG_SHAPE_NAMES[colorIndex]}`}
             style={[
               styles.peg,
               { width: pegSize, height: pegSize, backgroundColor: COLOR_PALETTE[colorIndex], borderColor: theme.border },
-            ]}
-          />
+            ]}>
+            <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.55)} />
+          </View>
         ))}
       </View>
     </View>
@@ -58,5 +62,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     borderRadius: 22,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

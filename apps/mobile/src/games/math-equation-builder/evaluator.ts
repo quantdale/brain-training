@@ -11,39 +11,91 @@
  */
 import type { Operator, EquationToken } from './types';
 
+/** Specific failure reason for an equation that cannot be evaluated. */
+export type EquationEvaluationError =
+  | 'empty'
+  | 'incomplete'
+  | 'unbalanced-parens'
+  | 'divide-by-zero'
+  | 'non-exact-division'
+  | 'invalid';
+
+export interface EquationEvaluationResult {
+  readonly value: number | null;
+  readonly error: EquationEvaluationError | null;
+}
+
+/** Whether every '(' has a matching ')' and depth never drops below zero. */
+export function areParensBalanced(tokens: readonly EquationToken[]): boolean {
+  let depth = 0;
+  for (const token of tokens) {
+    if (token === '(') {
+      depth += 1;
+    } else if (token === ')') {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
 /**
- * Evaluate a sequence of equation tokens.
- * Returns the numeric result, or null if the equation is invalid
- * (malformed structure, division by zero, non-integer division).
- *
- * This is the canonical evaluator used by:
- * - UI: to evaluate the player's equation
- * - Solver: to verify puzzle solvability
- * - Tutorial: to evaluate demo equations
- * - Generator: to validate generated puzzles
+ * Evaluate a sequence of equation tokens and report a specific, actionable
+ * error when evaluation fails (empty, incomplete, unbalanced parentheses,
+ * division by zero, or non-exact integer division).
  */
-export function evaluateEquation(tokens: readonly EquationToken[]): number | null {
+export function evaluateEquationWithReason(
+  tokens: readonly EquationToken[],
+): EquationEvaluationResult {
+  if (tokens.length === 0) {
+    return { value: null, error: 'empty' };
+  }
+  if (!areParensBalanced(tokens)) {
+    return { value: null, error: 'unbalanced-parens' };
+  }
+
   let pos = 0;
+  let failure: EquationEvaluationError | null = null;
+
+  function fail(reason: EquationEvaluationError): null {
+    if (failure === null) {
+      failure = reason;
+    }
+    return null;
+  }
 
   function parseFactor(): number | null {
-    if (pos >= tokens.length) return null;
+    if (pos >= tokens.length) return fail('incomplete');
 
     const token = tokens[pos];
 
     if (typeof token === 'number') {
       pos += 1;
-      return Number.isFinite(token) ? token : null;
+      return Number.isFinite(token) ? token : fail('invalid');
     }
 
     if (token === '(') {
       pos += 1;
       const result = parseExpr();
-      if (pos >= tokens.length || tokens[pos] !== ')') return null;
+      if (result === null) return null;
+      if (pos >= tokens.length || tokens[pos] !== ')') {
+        return fail('unbalanced-parens');
+      }
       pos += 1;
       return result;
     }
 
-    return null;
+    return fail('invalid');
+  }
+
+  function applyChecked(left: number, op: Operator, right: number): number | null {
+    if (op === '÷') {
+      if (right === 0) return fail('divide-by-zero');
+      if (left % right !== 0) return fail('non-exact-division');
+      return left / right;
+    }
+    const combined = applyOperator(left, op, right);
+    return combined === null ? fail('invalid') : combined;
   }
 
   function parseProduct(): number | null {
@@ -54,7 +106,7 @@ export function evaluateEquation(tokens: readonly EquationToken[]): number | nul
       pos += 1;
       const right = parseFactor();
       if (right === null) return null;
-      const combined = applyOperator(value, op, right);
+      const combined = applyChecked(value, op, right);
       if (combined === null) return null;
       value = combined;
     }
@@ -69,7 +121,7 @@ export function evaluateEquation(tokens: readonly EquationToken[]): number | nul
       pos += 1;
       const right = parseProduct();
       if (right === null) return null;
-      const combined = applyOperator(value, op, right);
+      const combined = applyChecked(value, op, right);
       if (combined === null) return null;
       value = combined;
     }
@@ -77,8 +129,28 @@ export function evaluateEquation(tokens: readonly EquationToken[]): number | nul
   }
 
   const result = parseExpr();
-  if (result === null || pos !== tokens.length) return null;
-  return result;
+  if (result === null) {
+    return { value: null, error: failure ?? 'invalid' };
+  }
+  if (pos !== tokens.length) {
+    return { value: null, error: 'invalid' };
+  }
+  return { value: result, error: null };
+}
+
+/**
+ * Evaluate a sequence of equation tokens.
+ * Returns the numeric result, or null if the equation is invalid
+ * (malformed structure, division by zero, non-integer division).
+ *
+ * This is the canonical evaluator used by:
+ * - UI: to evaluate the player's equation
+ * - Solver: to verify puzzle solvability
+ * - Tutorial: to evaluate demo equations
+ * - Generator: to validate generated puzzles
+ */
+export function evaluateEquation(tokens: readonly EquationToken[]): number | null {
+  return evaluateEquationWithReason(tokens).value;
 }
 
 /**

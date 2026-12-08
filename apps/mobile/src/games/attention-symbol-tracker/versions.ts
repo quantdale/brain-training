@@ -9,8 +9,8 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-// Normalization uses the persisted, actually reachable recall reference.
-export const SCORING_VERSION = '1.2.0';
+// 1.3: Pylyshyn MOT animated trajectories and 3-state found/missed/extra verdict (AT-07).
+export const SCORING_VERSION = '1.3.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

@@ -1,43 +1,56 @@
 /**
- * Grid rendering for the Spatial Grid Navigator game.
+ * Live interactive SVG GridBoard for the Spatial Grid Navigator game.
  *
- * `GridBoard` draws an N×N board: the start cell shows a direction arrow, and
- * any `markers` (e.g. the correct final cell, or the player's wrong pick) are
- * tinted. `OptionCell` renders one answer option as a mini board whose single
- * highlighted cell is the candidate final cell. `CommandList` renders the
- * command sequence as readable text. Plain Views/Text only (no Skia).
+ * Replaces the old 4 tiny 96dp mini-boards with ONE direct tap-the-cell SVG
+ * board:
+ *  - Renders an N×N SVG grid with crisp tiles and obstacle cells (hatched blocks).
+ *  - Speaks the start coordinates and facing direction in `accessibilityLabel` (PR-19).
+ *  - Accepts direct taps on any non-obstacle cell to submit the final destination.
+ *  - On reveal (`revealPath`), draws the executed SVG polyline and smoothly glides
+ *    a marker along the executed path using React Native's `Animated` API
+ *    (respecting `useReducedMotion()`).
  */
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Circle, G, Line, Polyline, Rect } from 'react-native-svg';
+
+import { usePrefersReducedMotion } from '@/components/game-ui';
 import { AppIcon } from '@/components/ui/app-icon';
-import { Pressable, StyleSheet, View } from "react-native";
-
-import { testId } from "@/sdk";
-import { ThemedText } from "@/components/themed-text";
+import { testId } from '@/sdk';
+import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
-import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from '@/hooks/use-theme';
 
-import { GAME_ID } from "../types";
-import type { Cell, Command, Dir } from "../types";
-import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { GAME_ID, cellsEqual } from '../types';
+import type { Cell, Command, Dir } from '../types';
 
 /** Unicode arrow glyphs per facing direction. */
 export const DIR_ARROW: Readonly<Record<Dir, string>> = {
-  N: "↑",
-  E: "→",
-  S: "↓",
-  W: "←",
+  N: '↑',
+  E: '→',
+  S: '↓',
+  W: '←',
+};
+
+/** Spoken direction names for screen readers (PR-19). */
+export const DIR_NAME: Readonly<Record<Dir, string>> = {
+  N: 'north',
+  E: 'east',
+  S: 'south',
+  W: 'west',
 };
 
 /** Human-readable label for a command. */
 export function commandLabel(command: Command): string {
   switch (command.type) {
-    case "forward":
-      return "Move forward";
-    case "back":
-      return "Move back";
-    case "left":
-      return "Turn left";
-    case "right":
-      return "Turn right";
+    case 'forward':
+      return 'Move forward';
+    case 'back':
+      return 'Move back';
+    case 'left':
+      return 'Turn left';
+    case 'right':
+      return 'Turn right';
   }
 }
 
@@ -51,8 +64,7 @@ export interface GridMarker {
    */
   readonly border?: string;
   /**
-   * Centered ✓/✕ icon. Decorative for assistive tech (the verdict wording
-   * lives in the option labels and the result headline); hidden from the
+   * Centered ✓/✕ icon. Decorative for assistive tech; hidden from the
    * accessibility tree where rendered.
    */
   readonly icon?: 'check' | 'close';
@@ -64,83 +76,332 @@ export interface GridBoardProps {
   readonly side: number;
   readonly start?: Cell | null;
   readonly startDir?: Dir;
+  /** Obstacle cells rendered as hatched impassable blocks. */
+  readonly obstacles?: readonly Cell[];
+  /** Executed cell-by-cell path from start to finalCell (drawn on `revealPath`). */
+  readonly path?: readonly Cell[];
+  /** When true (on verdict), draws the executed path and glides the marker along it. */
+  readonly revealPath?: boolean;
   readonly markers?: readonly GridMarker[];
+  /** Direct tap-the-cell handler; omitted on read-only previews. */
+  readonly onPressCell?: (cell: Cell) => void;
+  /** Disables cell taps (e.g., after the round verdict is shown). */
+  readonly disabled?: boolean;
+  /** Optional board pixel size (default 264). */
+  readonly size?: number;
   readonly testID: string;
   /**
-   * Accessibility label for the board. When omitted, NO label prop is set at
-   * all — an unlabeled plain View does not become an Android a11y grouping
-   * node. This matters: a labeled container nested inside an accessibility
-   * button (e.g. decorative option boards) collapses the Android a11y tree
-   * on Fabric — campaign 011 device finding (PauseOverlay subtree vanished
-   * from uiautomator/TalkBack while such options were mounted).
+   * Optional accessibility label override. When omitted and `start`/`startDir`
+   * are provided, a spoken label including the start coordinates is generated
+   * automatically (PR-19).
    */
   readonly accessibilityLabel?: string;
-  /** Miniature answer boards keep seven-column geometry legible at 96dp. */
-  readonly compact?: boolean;
 }
 
-/** The N×N board with the start marker and any highlight markers. */
+const DEFAULT_BOARD_SIZE = 264;
+const CELL_GAP = 4;
+const GLIDE_STEP_MS = 180;
+
+/** Build the PR-19 spoken accessibility label including start coordinates. */
+export function buildBoardAccessibilityLabel(
+  side: number,
+  start?: Cell | null,
+  startDir?: Dir,
+  obstacleCount = 0,
+): string {
+  const parts = [`Game board, ${side} by ${side}.`];
+  if (start && startDir) {
+    parts.push(
+      `Start at row ${start.row + 1}, column ${start.col + 1}, facing ${DIR_NAME[startDir]}.`,
+    );
+  }
+  if (obstacleCount > 0) {
+    parts.push(`${obstacleCount} obstacle ${obstacleCount === 1 ? 'cell' : 'cells'}.`);
+  }
+  return parts.join(' ');
+}
+
+/** One live interactive N×N SVG board with obstacles, direct cell tap, and path glide. */
 export function GridBoard({
   side,
   start,
   startDir,
+  obstacles = [],
+  path = [],
+  revealPath = false,
   markers = [],
+  onPressCell,
+  disabled = false,
+  size = DEFAULT_BOARD_SIZE,
   testID,
   accessibilityLabel,
-  compact = false,
 }: GridBoardProps) {
   const theme = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
+
+  const cellStride = (size - CELL_GAP * (side - 1)) / side;
+  const tileRx = Math.min(8, Math.max(4, Math.round(cellStride * 0.16)));
+
+  const cellLeft = (col: number) => col * (cellStride + CELL_GAP);
+  const cellTop = (row: number) => row * (cellStride + CELL_GAP);
+  const cellCenterX = (col: number) => cellLeft(col) + cellStride / 2;
+  const cellCenterY = (row: number) => cellTop(row) + cellStride / 2;
+
+  const [glideX] = useState(() => new Animated.Value(0));
+  const [glideY] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!revealPath || path.length < 2) {
+      if (start) {
+        glideX.setValue(cellCenterX(start.col));
+        glideY.setValue(cellCenterY(start.row));
+      }
+      return;
+    }
+    const last = path[path.length - 1];
+    if (reducedMotion) {
+      glideX.setValue(cellCenterX(last.col));
+      glideY.setValue(cellCenterY(last.row));
+      return;
+    }
+    const first = path[0];
+    glideX.setValue(cellCenterX(first.col));
+    glideY.setValue(cellCenterY(first.row));
+    const steps = path.slice(1).map((step) =>
+      Animated.parallel([
+        Animated.timing(glideX, {
+          toValue: cellCenterX(step.col),
+          duration: GLIDE_STEP_MS,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(glideY, {
+          toValue: cellCenterY(step.row),
+          duration: GLIDE_STEP_MS,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    const anim = Animated.sequence(steps);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealPath, path, side, size, reducedMotion]);
+
   const markerAt = (row: number, col: number): GridMarker | undefined =>
     markers.find((m) => m.cell.row === row && m.cell.col === col);
+  const isObstacleAt = (row: number, col: number): boolean =>
+    obstacles.some((o) => o.row === row && o.col === col);
+
+  const resolvedLabel =
+    accessibilityLabel ??
+    buildBoardAccessibilityLabel(side, start, startDir, obstacles.length);
+
+  const polylinePoints =
+    revealPath && path.length >= 2
+      ? path.map((c) => `${cellCenterX(c.col)},${cellCenterY(c.row)}`).join(' ')
+      : '';
+
+  const glideDotSize = Math.max(12, Math.min(18, cellStride * 0.34));
 
   return (
     <View
-      style={styles.grid}
+      style={[styles.boardWrap, { width: size, height: size }]}
       testID={testID}
-      {...(accessibilityLabel !== undefined ? { accessibilityLabel } : {})}
-    >
+      accessibilityLabel={resolvedLabel}>
+      {/* Vector board layer: tiles, hatched obstacles, and revealed path */}
+      <Svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        style={styles.svgLayer}
+        pointerEvents="none">
+        {Array.from({ length: side * side }, (_, index) => {
+          const row = Math.floor(index / side);
+          const col = index % side;
+          const x = cellLeft(col);
+          const y = cellTop(row);
+          const obstacle = isObstacleAt(row, col);
+          const marker = markerAt(row, col);
+          const hasVerdictBorder = marker !== undefined && marker.border !== undefined;
+          const fill = obstacle
+            ? theme.border
+            : marker !== undefined
+              ? marker.color
+              : theme.surface;
+          const stroke = obstacle
+            ? theme.textSecondary
+            : hasVerdictBorder
+              ? marker!.border!
+              : theme.border;
+          const strokeWidth = hasVerdictBorder ? 3 : 1.5;
+
+          return (
+            <G key={index}>
+              <Rect
+                x={x}
+                y={y}
+                width={cellStride}
+                height={cellStride}
+                rx={tileRx}
+                fill={fill}
+                stroke={stroke}
+                strokeWidth={strokeWidth}
+              />
+              {obstacle ? (
+                <G opacity={0.55}>
+                  <Line
+                    x1={x + 5}
+                    y1={y + 5}
+                    x2={x + cellStride - 5}
+                    y2={y + cellStride - 5}
+                    stroke={theme.textSecondary}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                  <Line
+                    x1={x + cellStride - 5}
+                    y1={y + 5}
+                    x2={x + 5}
+                    y2={y + cellStride - 5}
+                    stroke={theme.textSecondary}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                </G>
+              ) : null}
+            </G>
+          );
+        })}
+
+        {/* Executed path polyline + step dots on reveal */}
+        {polylinePoints.length > 0 ? (
+          <G>
+            <Polyline
+              points={polylinePoints}
+              fill="none"
+              stroke={theme.spatial}
+              strokeWidth={3}
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {path.map((step, i) => (
+              <Circle
+                key={i}
+                cx={cellCenterX(step.col)}
+                cy={cellCenterY(step.row)}
+                r={i === path.length - 1 ? 5 : 3}
+                fill={theme.spatial}
+              />
+            ))}
+          </G>
+        ) : null}
+      </Svg>
+
+      {/* Interactive cell overlay (direct tap targets + start/verdict icons) */}
       {Array.from({ length: side * side }, (_, index) => {
         const row = Math.floor(index / side);
         const col = index % side;
-        const isStart =
-          start !== null &&
-          start !== undefined &&
-          start.row === row &&
-          start.col === col;
+        const cell: Cell = { row, col };
+        const isStart = start !== null && start !== undefined && cellsEqual(start, cell);
+        const obstacle = isObstacleAt(row, col);
         const marker = markerAt(row, col);
         const isMarked = marker !== undefined;
-        const cellColor = isMarked ? marker!.color : theme.surface;
-        const hasVerdictBorder = isMarked && marker!.border !== undefined;
+        const interactive = onPressCell !== undefined && !disabled && !obstacle;
+
+        const cellA11yLabel = obstacle
+          ? `Row ${row + 1} column ${col + 1}, obstacle`
+          : isStart && startDir
+            ? `Row ${row + 1} column ${col + 1}, start facing ${DIR_NAME[startDir]}`
+            : `Row ${row + 1} column ${col + 1}`;
+
+        const content = (
+          <>
+            {isStart && startDir ? (
+              <ThemedText
+                type={side >= 6 ? 'bodyLarge' : 'headline'}
+                style={{ color: theme.spatial }}
+                testID={testId(GAME_ID, 'start-marker')}>
+                {DIR_ARROW[startDir]}
+              </ThemedText>
+            ) : null}
+            {!isStart && isMarked && marker!.icon ? (
+              <View importantForAccessibility="no-hide-descendants">
+                <AppIcon
+                  name={marker!.icon}
+                  color={marker!.iconColor ?? theme.text}
+                  size={side >= 6 ? 16 : 20}
+                />
+              </View>
+            ) : null}
+          </>
+        );
+
+        const posStyle = {
+          left: cellLeft(col),
+          top: cellTop(row),
+          width: cellStride,
+          height: cellStride,
+        };
+
+        if (onPressCell !== undefined) {
+          return (
+            <Pressable
+              key={index}
+              testID={testId(GAME_ID, 'cell', `${row}-${col}`)}
+              accessibilityRole="button"
+              accessibilityLabel={cellA11yLabel}
+              accessibilityState={{ disabled: !interactive }}
+              disabled={!interactive}
+              onPress={() => onPressCell(cell)}
+              style={({ pressed }) => [
+                styles.cellOverlay,
+                posStyle,
+                pressed && interactive
+                  ? { backgroundColor: theme.spatial, opacity: 0.25, borderRadius: tileRx }
+                  : null,
+              ]}>
+              {content}
+            </Pressable>
+          );
+        }
+
         return (
-          <View key={index} style={[styles.cell, compact && styles.miniCell, { width: `${100 / side}%` }]}>
-            <View
-              testID={testId(GAME_ID, "cell", String(index))}
-              style={[
-                styles.tile,
-                {
-                  backgroundColor: cellColor,
-                  borderColor: hasVerdictBorder ? marker!.border! : theme.border,
-                  borderWidth: hasVerdictBorder ? 3 : 1.5,
-                },
-              ]}
-            >
-              {isStart && startDir ? (
-                <ThemedText
-                  type="headline"
-                  testID={testId(GAME_ID, "start-marker")}
-                >
-                  {DIR_ARROW[startDir]}
-                </ThemedText>
-              ) : null}
-              {!isStart && isMarked && marker!.icon ? (
-                <View importantForAccessibility="no-hide-descendants">
-                  <AppIcon name={marker!.icon} color={marker!.iconColor ?? theme.text} size={20} />
-                </View>
-              ) : null}
-            </View>
+          <View
+            key={index}
+            testID={testId(GAME_ID, 'cell', `${row}-${col}`)}
+            style={[styles.cellOverlay, posStyle]}>
+            {content}
           </View>
         );
       })}
+
+      {/* Gliding marker along executed path on reveal */}
+      {revealPath && path.length >= 2 ? (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          testID={testId(GAME_ID, 'path-marker')}
+          style={[
+            styles.glideDot,
+            {
+              width: glideDotSize,
+              height: glideDotSize,
+              borderRadius: glideDotSize / 2,
+              backgroundColor: theme.spatial,
+              borderColor: theme.surface,
+              transform: [
+                { translateX: Animated.subtract(glideX, glideDotSize / 2) },
+                { translateY: Animated.subtract(glideY, glideDotSize / 2) },
+              ],
+            },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -158,8 +419,7 @@ export function CommandList({ commands, testID }: CommandListProps) {
         <ThemedText
           key={i}
           type="bodyLarge"
-          testID={testId(GAME_ID, "command", String(i))}
-        >
+          testID={testId(GAME_ID, 'command', String(i))}>
           {`${i + 1}. ${commandLabel(command)}`}
         </ThemedText>
       ))}
@@ -167,139 +427,29 @@ export function CommandList({ commands, testID }: CommandListProps) {
   );
 }
 
-export interface OptionCellProps {
-  readonly index: number;
-  readonly side: number;
-  readonly cell: Cell;
-  readonly selected: boolean;
-  readonly correct: boolean;
-  readonly disabled?: boolean;
-  readonly onPress?: () => void;
-}
-
-/** One answer option: a mini board highlighting the candidate final cell. */
-export function OptionCell({
-  index,
-  side,
-  cell,
-  selected,
-  correct,
-  disabled = false,
-  onPress,
-}: OptionCellProps) {
-  const theme = useTheme();
-
-  // Verdicts change fill AND border AND icon, never colour alone
-  // (PATTERNS-PLAY 6, spatial-transform-match canary): the correct route gets
-  // a success-soft fill plus a ✓ badge, the wrong step a danger-soft fill
-  // plus a ✕ badge. Badges are decorative for assistive tech; the button's
-  // accessibility label carries the verdict in words. Both states stay
-  // visible together on the trial result. The inner mini board keeps the
-  // game's own accent candidate marker (mechanic, not verdict).
-  const isWrongPick = selected && !correct;
-  const verdictIcon = correct ? 'check' : isWrongPick ? 'close' : null;
-  const backgroundColor = correct
-    ? theme.successSoft
-    : isWrongPick
-      ? theme.dangerSoft
-      : undefined;
-  const borderColor = correct
-    ? theme.success
-    : isWrongPick
-      ? theme.danger
-      : theme.border;
-  const accessibilityLabel = correct
-    ? `Option ${index + 1}, cell row ${cell.row + 1} column ${cell.col + 1}, correct`
-    : isWrongPick
-      ? `Option ${index + 1}, cell row ${cell.row + 1} column ${cell.col + 1}, wrong pick`
-      : `Option ${index + 1}, cell row ${cell.row + 1} column ${cell.col + 1}`;
-
-  const markers: GridMarker[] = [{ cell, color: theme.spatial }];
-
-  return (
-    <Pressable
-      testID={testId(GAME_ID, "option", String(index))}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.optionContainer,
-        {
-          backgroundColor,
-          borderColor,
-          borderWidth: verdictIcon !== null ? 3 : 2,
-          opacity: pressed || disabled ? 0.8 : 1,
-        },
-      ]}
-    >
-      {/* The mini board is purely decorative: the outer button already
-       * announces "Option N, cell row X column Y", so the inner board gets
-       * NO accessibilityLabel (an unlabeled plain View creates no Android
-       * a11y grouping node). Campaign 011 device finding: deep view nests
-       * inside accessibility buttons corrupt the Android a11y tree on
-       * Fabric — see the paused-gating note in screen.tsx. */}
-      <GridBoard
-        side={side}
-        compact
-        markers={markers}
-        testID={testId(GAME_ID, "option-grid", String(index))}
-      />
-      {verdictIcon !== null ? (
-        <View
-          testID={testId(GAME_ID, "option-verdict", String(index))}
-          style={[
-            styles.verdict,
-            { backgroundColor: correct ? theme.success : theme.danger },
-          ]}
-          importantForAccessibility="no-hide-descendants"
-        >
-          <AppIcon name={verdictIcon} color={correct ? theme.successOn : theme.dangerOn} size={16} />
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignSelf: "stretch",
+  boardWrap: {
+    alignSelf: 'center',
+    position: 'relative',
   },
-  cell: {
-    padding: Spacing.one,
+  svgLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
-  miniCell: { padding: 1 },
-  tile: {
-    aspectRatio: 1,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
+  cellOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radii.small,
+  },
+  glideDot: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    borderWidth: 2,
   },
   commandList: {
     gap: Spacing.one,
-  },
-  optionContainer: {
-    // Percent-width cells need a finite parent width. Without it Yoga grows
-    // each miniature into another full board and buries the later options.
-    width: 96,
-    borderWidth: 2,
-    borderRadius: 8,
-    padding: Spacing.one,
-    minWidth: MIN_TOUCH_TARGET,
-    minHeight: MIN_TOUCH_TARGET,
-  },
-  verdict: {
-    position: "absolute",
-    top: Spacing.one,
-    right: Spacing.one,
-    width: Spacing.four,
-    height: Spacing.four,
-    borderRadius: Radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

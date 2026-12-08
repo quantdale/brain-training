@@ -208,9 +208,115 @@ describe('useGameTimeout', () => {
 
     await rendered.rerender({ active: false, keyName: 'round-1' });
     await rendered.rerender({ active: true, keyName: 'round-2' });
+    clock.advance(999);
     jest.advanceTimersByTime(999);
     expect(onFire).toHaveBeenCalledTimes(1);
+    clock.advance(1);
     jest.advanceTimersByTime(1);
     expect(onFire).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards stale useGameTimeout callbacks after cueEpoch advance or pause (PR-16)', async () => {
+    const capturedCallbacks: (() => void)[] = [];
+    const setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      cb: () => void,
+    ) => {
+      capturedCallbacks.push(cb);
+      return capturedCallbacks.length as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout);
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout').mockImplementation(() => {});
+
+    try {
+      const onFire = jest.fn<() => void>();
+      const rendered = await renderHook(
+        ({ active, cueEpoch }: { active: boolean; cueEpoch: number }) =>
+          useGameTimeout(active, onFire, 500, cueEpoch),
+        { initialProps: { active: true, cueEpoch: 1 } },
+      );
+
+      expect(capturedCallbacks).toHaveLength(1);
+      const staleEpoch1Callback = capturedCallbacks[0];
+
+      // Advance to cueEpoch 2: epoch 1's queued callback must be discarded.
+      await rendered.rerender({ active: true, cueEpoch: 2 });
+      expect(capturedCallbacks).toHaveLength(2);
+      const epoch2Callback = capturedCallbacks[1];
+
+      staleEpoch1Callback();
+      expect(onFire).not.toHaveBeenCalled();
+
+      // Pause while epoch 2 is pending: epoch 2's callback must also be discarded.
+      await rendered.rerender({ active: false, cueEpoch: 2 });
+      epoch2Callback();
+      expect(onFire).not.toHaveBeenCalled();
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
+
+  it('discards stale useGameDeadlineTimeout callbacks after cueEpoch advance or pause (PR-16)', async () => {
+    const capturedCallbacks: (() => void)[] = [];
+    const setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      cb: () => void,
+    ) => {
+      capturedCallbacks.push(cb);
+      return capturedCallbacks.length as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout);
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout').mockImplementation(() => {});
+
+    try {
+      const clock = createFakeClock(0);
+      const onFire = jest.fn<() => void>();
+      const rendered = await renderHook(
+        ({ active, cueEpoch }: { active: boolean; cueEpoch: number }) =>
+          useGameDeadlineTimeout(active, onFire, 1_000, clock, 'round-1', cueEpoch),
+        { initialProps: { active: true, cueEpoch: 1 } },
+      );
+
+      expect(capturedCallbacks).toHaveLength(1);
+      const staleEpoch1Callback = capturedCallbacks[0];
+
+      // Advance cueEpoch to 2 and move clock past epoch 1's deadline.
+      clock.advance(1_000);
+      await rendered.rerender({ active: true, cueEpoch: 2 });
+      expect(capturedCallbacks).toHaveLength(2);
+      const epoch2Callback = capturedCallbacks[1];
+
+      // Stale epoch 1 callback fires late -> must be discarded as a no-op.
+      staleEpoch1Callback();
+      expect(onFire).not.toHaveBeenCalled();
+
+      // Pause epoch 2 -> its queued callback must also be discarded.
+      clock.advance(1_000);
+      await rendered.rerender({ active: false, cueEpoch: 2 });
+      epoch2Callback();
+      expect(onFire).not.toHaveBeenCalled();
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    }
+  });
+
+  it('reschedules early-wake setTimeout against active monotonic clock instead of firing early (PR-16)', async () => {
+    const clock = createFakeClock(1_000);
+    const onFire = jest.fn<() => void>();
+    await renderHook(() => useGameDeadlineTimeout(true, onFire, 1_000, clock, 'early-wake', 1));
+
+    // Simulate JS timer waking after 1_000ms while monotonic clock only advanced 650ms.
+    clock.advance(650);
+    jest.advanceTimersByTime(1_000);
+    expect(onFire).not.toHaveBeenCalled();
+
+    // Another early wake: monotonic clock advances 200ms (total 850ms < 1_000ms),
+    // while rescheduled 350ms timer fires early. Still must reschedule 150ms.
+    clock.advance(200);
+    jest.advanceTimersByTime(350);
+    expect(onFire).not.toHaveBeenCalled();
+
+    // Final wake reaches the exact 1_000ms monotonic deadline -> fires once.
+    clock.advance(150);
+    jest.advanceTimersByTime(150);
+    expect(onFire).toHaveBeenCalledTimes(1);
   });
 });

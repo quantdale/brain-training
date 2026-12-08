@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from '@jest/globals';
-import { loadContentPack, type ContentPack } from '@/games/language-word-match/content-validation';
+import { loadContentPack, type ContentPack } from '@/games/language-context-fit/content-validation';
 import { getBundledPacks, getPack, getStorageSummary } from '../registry';
 import type { BundledPackSource } from '../registry';
 
@@ -58,11 +58,11 @@ describe('registry defensive gates (injected sources)', () => {
 
   it('still accepts well-formed injected packs alongside the bundled one', () => {
     const sources = [
-      source('language-word-match', loadContentPack()),
+      source('language-context-fit', loadContentPack()),
       source('game-b', variantPack('another-pack', '2.1.3')),
     ];
     const packs = getBundledPacks(sources);
-    expect(packs.map((p) => p.packId)).toEqual(['another-pack', 'language-word-match-core-v1']);
+    expect(packs.map((p) => p.packId)).toEqual(['another-pack', 'language-context-fit-core-v1']);
     expect(packs.every((p) => Object.isFrozen(p))).toBe(true);
   });
 });
@@ -91,7 +91,7 @@ describe('multi-source aggregation', () => {
   it('aggregates per-pack lookups over several valid sources', () => {
     const sources = [
       source('game-b', variantPack('bbb-pack')),
-      source('language-word-match', loadContentPack()),
+      source('language-context-fit', loadContentPack()),
       source('game-c', variantPack('aaa-pack')),
     ];
     const packs = getBundledPacks(sources);

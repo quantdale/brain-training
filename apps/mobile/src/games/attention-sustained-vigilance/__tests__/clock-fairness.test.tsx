@@ -40,7 +40,8 @@ const NORMAL = VIGILANCE_DIFFICULTY_PARAMS.normal;
 const SLOT = NORMAL.stimulusOnMs + NORMAL.isiMs;
 
 async function setup() {
-  const timers = jest.spyOn(global, 'setInterval');
+  const timers = jest.spyOn(global, 'setTimeout');
+  const intervals = jest.spyOn(global, 'setInterval');
   const clock = createFakeClock();
   const store = createInMemoryTutorialStore();
   store.setTutorialState(GAME_ID, { completed: true, replayRequested: false, version: '1.0.0' });
@@ -49,11 +50,12 @@ async function setup() {
   }));
   await render(<VigilanceScreen clock={clock} tutorialStore={store} sessionSeed={SEED} persistSession={{ completeSession }} />);
   await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+  expect(intervals).not.toHaveBeenCalled();
   const stream = generateStream(createRng(SEED), NORMAL);
   expect(stream.trials.slice(0, 2).map((trial) => trial.isTarget)).toEqual([false, false]);
   const ticker = () => {
-    const callback = timers.mock.calls.filter((call) => call[1] === 250).at(-1)?.[0];
-    if (typeof callback !== 'function') throw new Error('No real Vigilance ticker scheduled');
+    const callback = timers.mock.calls.at(-1)?.[0];
+    if (typeof callback !== 'function') throw new Error('No real Vigilance phase deadline scheduled');
     return callback as () => void;
   };
   const tick = async () => { await act(async () => { ticker()(); }); };
@@ -286,12 +288,12 @@ describe('Vigilance real caller exposure and lifecycle fairness', () => {
     expect(completeSession).toHaveBeenCalledTimes(1);
     const holds = stream.trials.filter((trial) => trial.isTarget).length;
     expect(completeSession.mock.calls[0][0].session).toMatchObject({
-      gameVersion: 1_002_000,
-      scoringVersion: 1_002_000,
+      gameVersion: 1_003_000,
+      scoringVersion: 1_003_000,
       generatorVersion: 1_000_000,
       durationMs: 10_000 + (NORMAL.trials - 1) * SLOT,
       rawResult: {
-        gameVersion: '1.2.0', scoringVersion: '1.2.0', generatorVersion: '1.0.0',
+        gameVersion: '1.3.0', scoringVersion: '1.3.0', generatorVersion: '1.0.0',
         seed: SEED, trialsTotal: NORMAL.trials, trialsPlayed: NORMAL.trials,
         omissions: 1, hits: NORMAL.trials - holds - 1, correctHolds: holds,
         commissions: 0, meanReactionMs: 400, diagnosticMetadata: { pausedDurationMs: 0 },

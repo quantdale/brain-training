@@ -123,6 +123,7 @@ function expectedRound(
     roundIndex,
     pool: NORMAL_POOL,
     decoyPool: PACK.decoyPool,
+    extraDistractorPool: PACK.chains.flatMap((c) => c.words),
     params: NORMAL_PARAMS,
     usedChainIds: used,
     previousRound: previous,
@@ -184,10 +185,15 @@ describe("WordChainScreen", () => {
       roundIndex: 0,
       pool: filterByTiers(PACK.chains, ["t1"]),
       decoyPool: PACK.decoyPool,
+      extraDistractorPool: PACK.chains.flatMap((c) => c.words),
       params: TUTORIAL_DEMO_PARAMS,
       usedChainIds: new Set(),
       previousRound: null,
     });
+    // AT-02: tutorial chain never prints `${requiredFirstLetter}…` spoiler.
+    expect(
+      screen.queryByText(`${demo.steps[0].requiredFirstLetter}…`),
+    ).toBeNull();
     await fireEvent.press(
       screen.getByTestId(
         testId(GAME_ID, "option", String(demo.steps[0].correctIndex)),
@@ -224,6 +230,7 @@ describe("WordChainScreen", () => {
       roundIndex: 0,
       pool: filterByTiers(PACK.chains, ["t1"]),
       decoyPool: PACK.decoyPool,
+      extraDistractorPool: PACK.chains.flatMap((c) => c.words),
       params: TUTORIAL_DEMO_PARAMS,
       usedChainIds: new Set(),
       previousRound: null,
@@ -245,6 +252,7 @@ describe("WordChainScreen", () => {
       roundIndex: 1,
       pool: filterByTiers(PACK.chains, ["t1"]),
       decoyPool: PACK.decoyPool,
+      extraDistractorPool: PACK.chains.flatMap((c) => c.words),
       params: TUTORIAL_DEMO_PARAMS,
       usedChainIds: new Set(),
       previousRound: null,
@@ -277,6 +285,11 @@ describe("WordChainScreen", () => {
       used.add(expected.chainId);
       previous = expected;
       for (const step of expected.steps) {
+        // AT-02: never print `${requiredFirstLetter}…` spoiler on the active blank.
+        expect(screen.queryByText(`${step.requiredFirstLetter}…`)).toBeNull();
+        expect(
+          screen.getByTestId(testId(GAME_ID, "chain-word", String(step.position))),
+        ).toHaveTextContent("?");
         await fireEvent.press(
           screen.getByTestId(
             testId(GAME_ID, "option", String(step.correctIndex)),
@@ -324,7 +337,7 @@ describe("WordChainScreen", () => {
     expect(raw.contentPackId).toBe(CONTENT_PACK_ID);
     expect(raw.contentPackVersion).toBe(CONTENT_PACK_VERSION);
     expect(raw.roundOutcomes).toHaveLength(NORMAL_PARAMS.rounds);
-    expect(raw.diagnosticMetadata.gameVersion).toBe("1.1.0");
+    expect(raw.diagnosticMetadata.gameVersion).toBe("1.2.0");
     expect(input.session.difficulty).toEqual(
       expect.objectContaining({ level: "normal", challengeRating: 0.5 }),
     );
@@ -529,8 +542,8 @@ describe("WordChainScreen", () => {
     const expected = expectedRound(seed, 0, new Set(), null);
     const step = expected.steps[0];
     const wrongIndex = (step.correctIndex + 1) % step.options.length;
-    // Live score is visible while the question is answerable.
-    expect(screen.getByTestId(testId(GAME_ID, "score", "live"))).toBeOnTheScreen();
+    // Duplicate in-stage live score strip is removed (SessionHeader owns Score).
+    expect(screen.queryByTestId(testId(GAME_ID, "score", "live"))).toBeNull();
     await fireEvent.press(
       screen.getByTestId(testId(GAME_ID, "option", String(wrongIndex))),
     );

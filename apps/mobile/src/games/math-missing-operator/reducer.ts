@@ -99,12 +99,10 @@ export function mathMissingOperatorGameReducer(
       const params = mathMissingOperatorParamsFromProfile(state.profile);
       const budgetMs = budgetForRound(params, state.roundIndex);
       const responseMs = Math.max(0, action.responseMs);
-      // Answers strictly past the budget converge on the timeout outcome (the
-      // screen timer may not have fired yet at tap time), so a slow frame can
-      // never convert an expired round into points — matching the sibling math
-      // games. An answer exactly at the budget stays correct with base score
-      // only (see roundScore's zero-speed base).
-      if (responseMs > budgetMs) {
+      // Answers at or past the budget converge on the timeout outcome (aligned
+      // with the screen timer's `remaining <= 0` deadline boundary), so both
+      // callback orders at the exact deadline produce the identical outcome.
+      if (responseMs >= budgetMs) {
         return {
           ...state,
           phase: 'roundResult',
@@ -130,8 +128,8 @@ export function mathMissingOperatorGameReducer(
         roundsCorrect: state.stats.roundsCorrect + (correct ? 1 : 0),
         bestStreak: Math.max(state.stats.bestStreak, streak),
         streak,
-        // Response time is recorded for every answered round (correct or not).
-        totalResponseMs: state.stats.totalResponseMs + responseMs,
+        // Only correct answers contribute to response-time / speed scoring (AT-08).
+        totalResponseMs: state.stats.totalResponseMs + (correct ? responseMs : 0),
         timeouts: state.stats.timeouts,
       };
       const adaptiveRating =

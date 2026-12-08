@@ -66,11 +66,13 @@ function generateRoundAt(
   pool: ReturnType<typeof eligiblePool>,
   params: WordChainDifficultyParams,
 ): WordChainRound {
+  const pack = loadContentPack();
   return generateRound({
     rng: createRng(seed),
     roundIndex,
     pool,
-    decoyPool: loadContentPack().decoyPool,
+    decoyPool: pack.decoyPool,
+    extraDistractorPool: pack.chains.flatMap((c) => c.words),
     params,
     usedChainIds,
     previousRound,
@@ -290,16 +292,21 @@ function reduceGameState(
         // Premature (defensive): the chain is not expired yet.
         return state;
       }
-      // Timeout records exactly the budget as the answer time for the step.
-      const budget = state.roundBudgetMs;
+      // Timeout records the remaining step time (on step 0 this equals the full
+      // budget; on later steps it avoids double-counting earlier step durations).
+      const stepTimeoutMs = Math.min(
+        state.roundBudgetMs,
+        Math.max(0, state.roundDeadlineMs - state.stepStartedAtMs),
+      );
+      const ratio = answerRatio(stepTimeoutMs, state.roundBudgetMs);
       return {
         ...state,
         phase: "roundResult",
         roundOutcome: "timeout",
         lastAnswerIndex: null,
-        lastAnswerMs: budget,
+        lastAnswerMs: stepTimeoutMs,
         roundOutcomes: [...state.roundOutcomes, "timeout"],
-        stats: failedChainStats(state, budget, 1),
+        stats: failedChainStats(state, stepTimeoutMs, ratio),
       };
     }
 

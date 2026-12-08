@@ -1,17 +1,21 @@
 /**
  * Rating pipeline — the real XP/rating/currency engine (constitution §15:
  * raw result → normalized performance → expected-difficulty comparison →
- * domain update → overall composite; §17: XP/level + currency).
+ * domain update → overall composite; §17: XP/level + currency; ADR-0009:
+ * Rating Engine v2 calibrated lifetime+recency estimator).
  *
  * Games keep their own raw scoring and normalization; this pipeline converts
  * the persisted `NormalizedPerformance` (0..1) into:
  *
  * - XP:   engagement reward. Poor attempts still earn XP; better play earns
  *         more, scaled by difficulty multiplier.
- * - Rating deltas per cognitive domain: `k * (normalized - expected)`
- *         against a difficulty-level expected-performance baseline, capped
- *         per session so ratings move gradually. The primary domain moves at
- *         full weight; secondary domains at half weight.
+ * - Rating deltas per cognitive domain (v2):
+ *         `expected = sigmoid((currentRating - difficultyAnchor) / RATING_SCALE)`
+ *         `delta = round(confidenceK(sessionsPlayed) * (normalized - expected) * weight)`
+ *         capped per session so ratings move gradually and converge smoothly
+ *         to a calibrated skill equilibrium instead of drifting forever.
+ *         The primary domain moves at full weight; secondary domains at half.
+ *         Manual Easy never produces a positive delta (constitution §9).
  * - Currency: 1 coin per XP_CURRENCY_RATE XP (append-only ledger entry).
  *
  * Ratings never decay on inactivity — consumers mark stale via
@@ -29,6 +33,37 @@ import type {
   RatingService,
 } from "@/db/types";
 
+/** Authoritative rating-engine version (ADR-0009: v2 calibrated logistic model). */
+export const RATING_ENGINE_VERSION = 2;
+
+/** Default prior rating when a caller does not supply a domain's current rating. */
+export const RATING_INITIAL_ANCHOR = 1000;
+
+/** Logistic scale parameter for Rating Engine v2 expected performance. */
+export const RATING_SCALE = 200;
+
+/**
+ * Monotonic difficulty rating anchors (ADR-0009). At `currentRating === anchor`,
+ * `sigmoid(0) = 0.50` expected performance. Harder difficulties carry higher
+ * anchors, lowering expected performance and rewarding strong play more.
+ */
+export const DIFFICULTY_RATING_ANCHOR: Readonly<Record<string, number>> = {
+ easy: 800,
+ normal: 1000,
+ hard: 1200,
+ expert: 1400,
+ adaptive: 1100,
+};
+
+/** Early-session sensitivity (higher recency responsiveness when evidence is sparse). */
+export const RATING_K_INITIAL = 32;
+
+/** Long-run sensitivity floor (lifetime stability as domain sessions accumulate). */
+export const RATING_K_FLOOR = 16;
+
+/** Sessions at which confidence-weighted K reaches the midpoint between initial and floor. */
+export const RATING_K_HALF_LIFE_SESSIONS = 10;
+
 /** XP multiplier per difficulty level (Adaptive sits between Normal and Hard). */
 export const DIFFICULTY_XP_MULTIPLIER: Readonly<Record<string, number>> = {
  easy: 0.8,
@@ -39,9 +74,8 @@ export const DIFFICULTY_XP_MULTIPLIER: Readonly<Record<string, number>> = {
 };
 
 /**
- * Expected normalized performance per difficulty level. Playing far above the
- * baseline gains rating; far below loses it. Easy has a high baseline so
- * easy play cannot inflate ratings (constitution §9).
+ * Legacy v1 expected normalized performance per difficulty level.
+ * Retained for backwards compatibility with existing exports/tests.
  */
 export const DIFFICULTY_EXPECTED_PERFORMANCE: Readonly<Record<string, number>> =
  {
@@ -51,6 +85,98 @@ export const DIFFICULTY_EXPECTED_PERFORMANCE: Readonly<Record<string, number>> =
   expert: 0.3,
   adaptive: 0.5,
  };
+
+/** Numerically stable logistic sigmoid `1 / (1 + exp(-x))`. */
+export function sigmoid(x: number): number {
+ if (!Number.isFinite(x)) {
+  return 0.5;
+ }
+ if (x >= 0) {
+  const z = Math.exp(-x);
+  return 1 / (1 + z);
+ }
+ const z = Math.exp(x);
+ return z / (1 + z);
+}
+
+/**
+ * Map a continuous challenge rating (0..1) monotonically to a Rating Engine v2
+ * difficulty anchor. Matches the fixed-level anchors at the canonical points
+ * (easy 0.2→800, normal 0.5→1000, hard 0.8→1200, expert 0.95→1400).
+ * Non-finite inputs fall back to the Normal anchor (1000).
+ */
+export function difficultyAnchorFromChallenge(challengeRating: number): number {
+ if (!Number.isFinite(challengeRating)) {
+  return DIFFICULTY_RATING_ANCHOR.normal;
+ }
+ const cr = Math.min(1, Math.max(0, challengeRating));
+ const anchors = [
+  { cr: 0.2, anchor: DIFFICULTY_RATING_ANCHOR.easy },
+  { cr: 0.5, anchor: DIFFICULTY_RATING_ANCHOR.normal },
+  { cr: 0.8, anchor: DIFFICULTY_RATING_ANCHOR.hard },
+  { cr: 0.95, anchor: DIFFICULTY_RATING_ANCHOR.expert },
+ ];
+ if (cr <= anchors[0].cr) {
+  const slope =
+   (anchors[1].anchor - anchors[0].anchor) / (anchors[1].cr - anchors[0].cr);
+  return anchors[0].anchor + slope * (cr - anchors[0].cr);
+ }
+ if (cr >= anchors[anchors.length - 1].cr) {
+  const slope =
+   (anchors[anchors.length - 1].anchor - anchors[anchors.length - 2].anchor) /
+   (anchors[anchors.length - 1].cr - anchors[anchors.length - 2].cr);
+  return (
+   anchors[anchors.length - 1].anchor +
+   slope * (cr - anchors[anchors.length - 1].cr)
+  );
+ }
+ for (let i = 0; i < anchors.length - 1; i++) {
+  if (cr >= anchors[i].cr && cr <= anchors[i + 1].cr) {
+   const slope =
+    (anchors[i + 1].anchor - anchors[i].anchor) /
+    (anchors[i + 1].cr - anchors[i].cr);
+   return anchors[i].anchor + slope * (cr - anchors[i].cr);
+  }
+ }
+ return DIFFICULTY_RATING_ANCHOR.normal;
+}
+
+/**
+ * Rating Engine v2 expected normalized performance from current domain rating
+ * relative to the played difficulty's monotonic anchor:
+ * `sigmoid((currentRating - difficultyAnchor) / RATING_SCALE)`.
+ */
+export function computeExpectedPerformance(
+ currentRating: number,
+ difficultyLevel: string,
+ challengeRating?: number,
+): number {
+ const rating = Number.isFinite(currentRating)
+  ? Math.max(0, currentRating)
+  : RATING_INITIAL_ANCHOR;
+ const anchor =
+  typeof challengeRating === "number" && Number.isFinite(challengeRating)
+   ? difficultyAnchorFromChallenge(challengeRating)
+   : (DIFFICULTY_RATING_ANCHOR[difficultyLevel] ??
+     DIFFICULTY_RATING_ANCHOR.normal);
+ return sigmoid((rating - anchor) / RATING_SCALE);
+}
+
+/**
+ * Bounded confidence-weighted K-factor (ADR-0009): higher sensitivity for
+ * early sessions, decaying smoothly toward {@link RATING_K_FLOOR} as lifetime
+ * domain sessions accumulate.
+ */
+export function computeConfidenceK(sessionsPlayed = 0): number {
+ const sessions = Number.isFinite(sessionsPlayed)
+  ? Math.max(0, sessionsPlayed)
+  : 0;
+ return (
+  RATING_K_FLOOR +
+  (RATING_K_INITIAL - RATING_K_FLOOR) /
+   (1 + sessions / RATING_K_HALF_LIFE_SESSIONS)
+ );
+}
 
 /**
  * Map a continuous challenge rating (0..1) to expected normalized performance.
@@ -142,7 +268,19 @@ export function computeXp(normalized: number, difficultyLevel: string): number {
 }
 
 /**
- * Rating delta for one domain: `k * (normalized - expected) * weight`,
+ * Optional domain calibration state passed into Rating Engine v2. Callers
+ * that omit this context fall back to `currentRating = RATING_INITIAL_ANCHOR`
+ * (1000) and `sessionsPlayed = 0` for backwards compatibility.
+ */
+export interface RatingCalibrationContext {
+ currentRating?: number;
+ sessionsPlayed?: number;
+}
+
+/**
+ * Rating delta for one domain (Rating Engine v2, ADR-0009):
+ * `confidenceK(sessionsPlayed) * (normalized - expected) * weight`, where
+ * `expected = sigmoid((currentRating - difficultyAnchor) / RATING_SCALE)`,
  * rounded and capped at ±MAX_RATING_DELTA_PER_SESSION. Manual Easy never
  * produces a positive delta.
  */
@@ -151,14 +289,25 @@ export function computeRatingDelta(
  difficultyLevel: string,
  weight = 1,
  challengeRating?: number,
+ context?: RatingCalibrationContext,
 ): number {
- let expected: number;
- if (typeof challengeRating === "number" && Number.isFinite(challengeRating)) {
-  expected = expectedPerformanceFromChallenge(challengeRating);
- } else {
-  expected = DIFFICULTY_EXPECTED_PERFORMANCE[difficultyLevel] ?? 0.6; // default to normal
- }
- const raw = RATING_K * (clamp01(normalized) - expected) * weight;
+ const currentRating =
+  typeof context?.currentRating === "number" &&
+  Number.isFinite(context.currentRating)
+   ? context.currentRating
+   : RATING_INITIAL_ANCHOR;
+ const sessionsPlayed =
+  typeof context?.sessionsPlayed === "number" &&
+  Number.isFinite(context.sessionsPlayed)
+   ? context.sessionsPlayed
+   : 0;
+ const expected = computeExpectedPerformance(
+  currentRating,
+  difficultyLevel,
+  challengeRating,
+ );
+ const k = computeConfidenceK(sessionsPlayed);
+ const raw = k * (clamp01(normalized) - expected) * weight;
  const rounded = Math.round(raw);
  // Constitution §9: manual Easy may earn XP but must not inflate a rating. A
  // high baseline alone still let perfect Easy runs add points without limit.
@@ -207,6 +356,7 @@ function challengeRatingOf(session: GameSessionRecord): number | undefined {
 export function computeRatingOutcome(
  session: GameSessionRecord,
  getDomains: (gameId: string) => readonly string[],
+ getDomainContext?: (domain: string) => RatingCalibrationContext | undefined,
 ): RatingOutcome {
  const level = difficultyLevelOf(session);
  const challengeRating = challengeRatingOf(session);
@@ -229,27 +379,97 @@ export function computeRatingOutcome(
     level,
     index === 0 ? 1 : SECONDARY_DOMAIN_WEIGHT,
     challengeRating,
+    getDomainContext?.(domain),
    ),
   }));
 
  return { xp, currency: computeCurrency(xp), deltas };
 }
 
+/**
+ * In-flight session calibration metadata handed from `createRatingPipeline`
+ * to `RatingRepository.applyDeltas` inside the same `completeSession`
+ * transaction so v2 deltas are calibrated against the authoritative stored
+ * `(rating, sessions)` row without altering `RatingService` or `sessions.ts`.
+ */
+export interface PendingSessionCalibration {
+ normalized: number;
+ difficultyLevel: string;
+ challengeRating?: number;
+ weightsByDomain: ReadonlyMap<string, number>;
+ defaultDeltasByDomain: ReadonlyMap<string, number>;
+}
+
+const MAX_PENDING_CALIBRATIONS = 64;
+const pendingCalibrations = new Map<string, PendingSessionCalibration>();
+
+function recordPendingCalibration(
+ sessionId: string,
+ calibration: PendingSessionCalibration,
+): void {
+ if (pendingCalibrations.has(sessionId)) {
+  pendingCalibrations.delete(sessionId);
+ }
+ pendingCalibrations.set(sessionId, calibration);
+ while (pendingCalibrations.size > MAX_PENDING_CALIBRATIONS) {
+  const oldestKey = pendingCalibrations.keys().next().value;
+  if (oldestKey === undefined) break;
+  pendingCalibrations.delete(oldestKey);
+ }
+}
+
+/** Consume once inside `RatingRepository.applyDeltas` to apply v2 calibration. */
+export function consumePendingSessionCalibration(
+ sessionId: string,
+): PendingSessionCalibration | undefined {
+ const entry = pendingCalibrations.get(sessionId);
+ if (entry) {
+  pendingCalibrations.delete(sessionId);
+ }
+ return entry;
+}
+
 export interface RatingPipelineOptions {
  /** Domain list per game id: primary category first, then secondary domains. */
  getDomains(gameId: string): readonly string[];
+ /** Optional calibration context lookup for pure callers outside the db layer. */
+ getDomainContext?(domain: string): RatingCalibrationContext | undefined;
 }
 
 /**
  * Build the `RatingService` consumed by `SessionRepository.completeSession`.
- * Pure computation; the db layer applies the outcome atomically.
+ * Pure computation; the db layer applies the outcome atomically and passes the
+ * stored domain rating/session count into Rating Engine v2 calibration.
  */
 export function createRatingPipeline(
  options: RatingPipelineOptions,
 ): RatingService {
  return {
   async compute(input: { session: GameSessionRecord }): Promise<RatingOutcome> {
-   return computeRatingOutcome(input.session, options.getDomains);
+   const outcome = computeRatingOutcome(
+    input.session,
+    options.getDomains,
+    options.getDomainContext,
+   );
+   if (!options.getDomainContext && outcome.deltas.length > 0) {
+    const weightsByDomain = new Map<string, number>();
+    const defaultDeltasByDomain = new Map<string, number>();
+    outcome.deltas.forEach((entry, index) => {
+     weightsByDomain.set(
+      entry.domain,
+      index === 0 ? 1 : SECONDARY_DOMAIN_WEIGHT,
+     );
+     defaultDeltasByDomain.set(entry.domain, entry.delta);
+    });
+    recordPendingCalibration(input.session.id, {
+     normalized: clamp01(input.session.normalizedResult),
+     difficultyLevel: difficultyLevelOf(input.session),
+     challengeRating: challengeRatingOf(input.session),
+     weightsByDomain,
+     defaultDeltasByDomain,
+    });
+   }
+   return outcome;
   },
  };
 }

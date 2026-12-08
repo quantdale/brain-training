@@ -62,6 +62,8 @@ it.each(['merge', 'replace', 'wipe'] as const)('keeps %s committed, blocks stale
   await renderRouter({ _layout: RootLayout, ...rootLayoutRoutes({ 'data-management': Route }) }, { initialUrl: '/data-management' });
   // Router starts with fake timers. Keep one clock through render, actions
   // and cleanup: switching mid-tree stalls React's async act on Node 22.
+  const advancedToggle = await screen.findByTestId('data-advanced-json-toggle');
+  await fireEvent.press(advancedToggle);
   await screen.findByTestId('data-import-input');
   const profile = getDb().profile;
   await profile.update({ settings: { sfx: false, haptics: false, theme: 'dark' } });

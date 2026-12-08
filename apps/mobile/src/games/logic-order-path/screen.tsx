@@ -47,6 +47,7 @@ import {
 import type { GameHostView } from "@/components/game-host";
 
 import { ConstraintList } from "./components/constraint-list";
+import { DagDiagram } from "./components/dag-diagram";
 import { QaPanel } from "./components/qa-panel";
 import { Tutorial } from "./components/tutorial";
 import {
@@ -388,19 +389,17 @@ export default function OrderPathScreen(props: OrderPathScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
           {state.currentRound !== null ? (
-            <ConstraintList constraints={state.currentRound.constraints} />
+            <>
+              <DagDiagram
+                items={state.currentRound.items}
+                edges={state.currentRound.edges}
+                placedItems={state.placedItems}
+                disabled={state.phase !== "round" || state.paused}
+                onSelectItem={handleSelectItem}
+              />
+              <ConstraintList constraints={state.currentRound.constraints} />
+            </>
           ) : null}
 
           {state.phase === "round" && state.currentRound !== null ? (
@@ -493,10 +492,10 @@ export default function OrderPathScreen(props: OrderPathScreenProps = {}) {
                   type="headline"
                   themeColor={
                     state.roundOutcome === "correct"
-                      ? "success"
+                      ? "successText"
                       : state.roundOutcome === "timeout"
-                        ? "warning"
-                        : "danger"
+                        ? "warningText"
+                        : "dangerText"
                   }
                   testID={testId(
                     GAME_ID,
@@ -519,7 +518,7 @@ export default function OrderPathScreen(props: OrderPathScreenProps = {}) {
                 {state.roundOutcome === "wrong" && state.selectedItem !== null ? (
                   <ThemedText
                     type="small"
-                    themeColor="danger"
+                    themeColor="dangerText"
                     testID={testId(GAME_ID, "wrong-pick")}
                     accessibilityLabel={`Wrong pick: ${state.selectedItem}`}
                   >
@@ -615,11 +614,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-  },
-  scoreStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
   },
   finalScore: {
     alignItems: "center",

@@ -92,6 +92,7 @@ export function speedGameReducer(
         delayMs,
         isNoGoRound: isNoGo,
         goAtMs: null,
+        goOnsetCommitted: false,
         roundOutcome: null,
         stats: { ...INITIAL_STATS },
         forced: false,
@@ -112,7 +113,24 @@ export function speedGameReducer(
       if (state.waitAtMs !== null && action.goAtMs < state.waitAtMs + state.delayMs) return state;
       // The waiting trigger's queued press must not become a reaction to a
       // signal the player had not seen when that handler was rendered.
-      return { ...state, phase: 'go', goAtMs: action.goAtMs, inputEpoch: state.inputEpoch + 1 };
+      return {
+        ...state,
+        phase: 'go',
+        goAtMs: action.goAtMs,
+        goOnsetCommitted: false,
+        inputEpoch: state.inputEpoch + 1,
+      };
+    }
+
+    case 'commit-go-onset': {
+      if (state.paused || state.phase !== 'go' || state.goOnsetCommitted) {
+        return state;
+      }
+      return {
+        ...state,
+        goAtMs: action.goAtMs,
+        goOnsetCommitted: true,
+      };
     }
 
     case 'tap': {
@@ -284,6 +302,7 @@ export function speedGameReducer(
           noGoProbability: params.noGoProbability,
         }),
         goAtMs: null,
+        goOnsetCommitted: false,
         roundOutcome: null,
       };
     }
@@ -361,6 +380,10 @@ export function speedGameReducer(
         ...state,
         phase: 'results',
         paused: false,
+        delayMinMs:
+          state.difficulty === 'adaptive'
+            ? (params.minDelayBoundMs ?? params.minDelayMs)
+            : state.delayMinMs,
         roundOutcome: null,
         forced: true,
         stats: {
@@ -391,6 +414,10 @@ export function speedGameReducer(
         ...state,
         phase: 'results',
         paused: false,
+        delayMinMs:
+          state.difficulty === 'adaptive'
+            ? (params.minDelayBoundMs ?? params.minDelayMs)
+            : state.delayMinMs,
         roundOutcome: null,
         forced: true,
         stats: {

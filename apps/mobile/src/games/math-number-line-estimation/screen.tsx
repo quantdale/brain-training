@@ -344,7 +344,7 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
           edge: theme.success,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successText' as const,
           headline: 'round-hit',
         }
       : state.outcome === 'miss'
@@ -355,7 +355,7 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
             edge: theme.danger,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerText' as const,
             headline: 'round-miss',
           }
         : {
@@ -365,7 +365,7 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
             edge: theme.warning,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warning' as const,
+            text: 'warningText' as const,
             headline: 'round-timeout',
           };
 
@@ -394,31 +394,21 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
       qaPanel={<QaPanel onForceWin={qaHooks.forceWin} onForceLose={qaHooks.forceLose} />}
       tutorialOpen={state.tutorialOpen}
       tutorial={
-        <Tutorial onComplete={completeTutorial} onSkip={isDevBuild() ? skipTutorial : undefined} />
+        <Tutorial
+          onComplete={completeTutorial}
+          onSkip={isDevBuild() ? skipTutorial : undefined}
+          numberLineWidth={numberLineWidth}
+        />
       }>
       {inSession && round !== null ? (
         <>
-          {/* Live score: count-up readout beside the HUD score in every session
-          phase, so a hit reads as movement. The GameHost `score` prop above
-          is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'estimating' ? (
             <>
               <ThemedText
                 type="bodyLarge"
                 themeColor="text"
                 testID={testId(GAME_ID, 'prompt')}>
-                Where does this number belong? Choose a position, adjust it, then submit.
+                Where does this number belong?
               </ThemedText>
               <ThemedText
                 type="caption"
@@ -434,6 +424,7 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
                 onEstimate={handleEstimate}
                 disabled={state.paused}
                 width={numberLineWidth}
+                showTicks={state.difficulty !== 'hard' && state.difficulty !== 'expert'}
               />
             </>
           ) : null}
@@ -467,6 +458,8 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
                 estimate={state.estimateValue}
                 outcome={state.outcome}
                 width={numberLineWidth}
+                showTicks={state.difficulty !== 'hard' && state.difficulty !== 'expert'}
+                tolerancePct={state.tolerancePct}
               />
               <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'reveal')}>
                 The target was {round.target}.
@@ -547,11 +540,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

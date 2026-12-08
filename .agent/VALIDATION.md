@@ -1,3 +1,17 @@
+# Atelier Redesign & Core Integrity (`081`–`087`) — 2026-12-08
+
+Validated on Windows/Node 24 on branch `feat/atelier-redesign-081-087` (base `origin/main` `7ae92739`):
+
+- **Jest CI (`npm run test:ci -- --json --outputFile=jest-summary.json`):** **693 passed / 0 failed** suites (4 opt-in skipped), **7,728 passed / 0 failed** tests, **5/5 snapshots** passed, `node scripts/certification/validate-jest-signal.mjs` → `"pass": true` (5 classified skips, 0 unclassified).
+- **Typecheck & Lint:** `npm run typecheck` (`tsc --noEmit`) → exit 0; `npx eslint . --max-warnings=0` → exit 0.
+- **Web export smoke:** `npx expo export --platform web` → exit 0 (21 static routes including `/workout/[key]` and `/+not-found`, 40 bundles; `dist/` removed after check).
+- **Node QA suites:** `scripts/android/install.test.mjs`, `scripts/qa/__tests__/artifact-integrity.commit-tree.test.mjs`, `scripts/qa/verify-artifacts.cli.test.mjs` → **75/75 PASS**; `scripts/qa/coverage-contract.test.mjs`, `coverage-contract.adversarial.test.mjs`, `merge-coverage.test.mjs`, `tutorial-solver.test.mjs` → **149/149 PASS** (updated 2 retired `memory-sequence-memory` fixtures to active `attention-sustained-vigilance`).
+- **Repository gates & OpenSpec:** `validate-repo-state`, `generate-game-registry --check`, `generate-spec-store --check` (149 specs), `validate-offline --check`, `validate-secrets --check`, `validate-workflows`, `validate-affected --check-sync`, `validate-expo-alignment`, `validate-provenance --check --base=origin/main` + `--self-test`, `validate-dependency-audit` + `--self-test`, `validate-task-ownership.cjs`, `qa/validate-runtime-qa-contract`, `artwork/generate-covers --check` (35 covers), `artwork/generate-emblems --check` (9 emblems), `audio/generate-sfx --check` (7 SFX), all `Repository Integrity` CLI-contract/validator self-tests & allowlist freshness checks, and `openspec validate --all --strict` (**221/221**) → all exit 0.
+- **Native Android (`atd35`, API 35 / Android 15, headless, zero host input):**
+  - Clean `npx expo prebuild --platform android --clean --no-install` + Gradle debug APK build (`BUILD SUCCESSFUL` in 10m 37s) + `BT_AVD_NAME=atd35 scripts/android/install.sh` SHA-256 verified (`cc3508a6494254fe01f19cc211bc8570a1c242e00fc1deacbfff3fb1a4c4d5e8`).
+  - Cold launch on `emulator-5554` with offline Metro: Fabric enabled, JSI interop installed, `libreanimated.so` & `libexpo-sqlite.so` loaded, `bootstrap-db-init` 401.7 ms (`success`), `bootstrap-progression` 557.3 ms (`success`), zero app crashes across 6 deep-linked routes (`Home`, `Games`, `Progress`, `Profile`, `Rewards`, `Data Management`), `meminfo` PSS 498–638 MiB (debug + Metro), ARTEMIS `mobile_diagnose` `verdict: "ready"` (5/5 checks, 34 UI elements).
+  - **BLOCKED / NOT VALIDATED:** `braintraining-qa36` reproduced the 2026-12-04 ADB-shell timeout; ARTEMIS Flash task `bdf98804-9d5a-4bd3-a75e-d10b84ca526b` failed externally with `LLMPermanentError: 401 Invalid credential` in external ARTEMIS config. Full interactive 35-game native gameplay sweep, headless SurfaceFlinger frame capture (`Total frames rendered: 0`), physical Android/ARM64, and local iOS Simulator/physical iOS runtime remain **NOT VALIDATED** locally (iOS compile/launch smoke and clean Android release build run in hosted PR CI).
+
 # Save New and CI artifact containment follow-up
 
 Windows/Node 24: `node node_modules/jest/bin/jest.js --ci --maxWorkers=2 --json`

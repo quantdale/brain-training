@@ -1,30 +1,26 @@
 /**
  * Tutorial — first-play interactive tutorial for the Spatial Grid Navigator game.
  *
- * Three steps: a short explanation, a live demo on a small grid (a deterministic
- * command sequence the player must "execute" to find the final cell), and a
- * completion screen. Completion marks the tutorial done via the tutorial
+ * Three steps: a short explanation, a live direct-tap demo on a small SVG grid,
+ * and a completion screen. Completion marks the tutorial done via the tutorial
  * lifecycle; a dev-only skip button (rendered by the parent only in dev builds)
  * uses the QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which resets
- * its internal state without any setState-in-effect cascades.
- *
- * Migrated to shared `TutorialFrame` + `GameButton`; mechanics stay local.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { createRng, testId } from '@/sdk';
+import { testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { TutorialFrame } from '@/components/game-ui';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
-import { GAME_ID } from '../types';
+import { GAME_ID, cellsEqual } from '../types';
 import type { Cell, Command, Dir } from '../types';
 import { simulate } from '../generator';
 import { GameButton } from './button';
-import { CommandList, DIR_ARROW, GridBoard, OptionCell } from './grid';
+import { CommandList, DIR_ARROW, GridBoard } from './grid';
+import type { GridMarker } from './grid';
 
 /** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'spatial-grid-nav-tutorial-v1';
@@ -58,7 +54,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
           <ThemedText type="small" themeColor="textSecondary">
             A marker sits on the grid facing a direction (shown by the arrow). Read the commands:
             move forward/back along the way it faces, or turn left/right to change facing. Tap the
-            cell where the marker ends up.
+            cell where the marker ends up directly on the grid.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
@@ -79,7 +75,6 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
       {step === 'demo' ? (
         <DemoRound
           key={attempt}
-          attempt={attempt}
           onCorrect={() => setStep('done')}
           onWrong={() => setAttempt((value) => value + 1)}
           onSkip={onSkip}
@@ -104,76 +99,71 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 }
 
 interface DemoRoundProps {
-  attempt: number;
   onCorrect: () => void;
   onWrong: () => void;
   onSkip?: () => void;
 }
 
-/** One demo run: shows the start + commands, then validates the player's pick. */
-function DemoRound({ attempt, onCorrect, onWrong, onSkip }: DemoRoundProps) {
+/** One live direct-tap demo run: shows the start + commands and accepts cell taps. */
+function DemoRound({ onCorrect, onWrong, onSkip }: DemoRoundProps) {
+  const theme = useTheme();
   const sim = simulate(DEMO_START, DEMO_DIR, DEMO_COMMANDS, DEMO_SIDE);
   const correct = sim.finalCell;
+  const [wrongCell, setWrongCell] = useState<Cell | null>(null);
 
-  // Deterministic distractors: a couple of neighbouring cells.
-  const rng = createRng(`${TUTORIAL_DEMO_SEED}:${attempt}`);
-  const candidates: Cell[] = [correct];
-  const seen = new Set<string>([`${correct.row},${correct.col}`]);
-  let guard = 0;
-  while (candidates.length < 3 && guard < 50) {
-    const candidate: Cell = {
-      row: Math.max(0, Math.min(DEMO_SIDE - 1, correct.row + (rng.nextInt(3) - 1))),
-      col: Math.max(0, Math.min(DEMO_SIDE - 1, correct.col + (rng.nextInt(3) - 1))),
-    };
-    const k = `${candidate.row},${candidate.col}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      candidates.push(candidate);
-    }
-    guard += 1;
-  }
-  const options = rng.shuffle(candidates);
-  const correctIndex = options.findIndex((c) => c.row === correct.row && c.col === correct.col);
-
-  const [selected, setSelected] = useState<number | null>(null);
-  const isCorrect = selected === correctIndex;
-
-  const handlePress = (index: number) => {
-    setSelected(index);
-    if (index === correctIndex) {
+  const handleTapCell = (cell: Cell) => {
+    if (cellsEqual(cell, correct)) {
       onCorrect();
     } else {
-      onWrong();
+      setWrongCell(cell);
     }
   };
+
+  const markers: GridMarker[] =
+    wrongCell !== null
+      ? [
+          {
+            cell: wrongCell,
+            color: theme.dangerSoft,
+            border: theme.danger,
+            icon: 'close',
+            iconColor: theme.danger,
+          },
+        ]
+      : [];
 
   return (
     <View style={styles.body}>
       <ThemedText type="headline">Demo</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-demo-status')}>
-        {`Facing ${DIR_ARROW[DEMO_DIR]} at the marked cell, follow the commands. Choose the small board that marks the final cell.`}
+        {`Facing ${DIR_ARROW[DEMO_DIR]} at the marked cell, follow the commands and tap the final cell directly on the grid.`}
       </ThemedText>
-      <View
-        style={styles.board}
-        testID={testId(GAME_ID, 'tutorial-board')}
-        accessibilityLabel="Demo board">
-        <GridBoard side={DEMO_SIDE} start={DEMO_START} startDir={DEMO_DIR} testID={testId(GAME_ID, 'tutorial-grid')} />
+      <View style={styles.board} testID={testId(GAME_ID, 'tutorial-board')}>
+        <GridBoard
+          side={DEMO_SIDE}
+          start={DEMO_START}
+          startDir={DEMO_DIR}
+          markers={markers}
+          size={216}
+          onPressCell={handleTapCell}
+          disabled={wrongCell !== null}
+          testID={testId(GAME_ID, 'tutorial-grid')}
+        />
       </View>
       <CommandList commands={DEMO_COMMANDS} testID={testId(GAME_ID, 'tutorial-commands')} />
-      <View style={styles.optionRow}>
-        {options.map((cell, i) => (
-          <OptionCell
-            key={i}
-            index={i}
-            side={DEMO_SIDE}
-            cell={cell}
-            selected={selected === i}
-            correct={selected === i && isCorrect}
-            disabled={selected !== null}
-            onPress={() => handlePress(i)}
+      {wrongCell !== null ? (
+        <>
+          <ThemedText type="small" themeColor="warningText" testID={testId(GAME_ID, 'tutorial-wrong')}>
+            Not quite — step forward north once, turn right (east), then move forward two cells.
+          </ThemedText>
+          <GameButton
+            testID={testId(GAME_ID, 'tutorial-try-again')}
+            label="Try again"
+            variant="secondary"
+            onPress={onWrong}
           />
-        ))}
-      </View>
+        </>
+      ) : null}
       {onSkip !== undefined ? (
         <GameButton
           testID={testId(GAME_ID, 'tutorial-skip')}
@@ -192,12 +182,5 @@ const styles = StyleSheet.create({
   },
   board: {
     alignSelf: 'center',
-    width: '100%',
-    maxWidth: 200,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
   },
 });

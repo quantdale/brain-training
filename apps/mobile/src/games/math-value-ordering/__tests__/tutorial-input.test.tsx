@@ -17,7 +17,12 @@ function capture(part: string) {
 }
 async function press(part: string) { await fireEvent.press(screen.getByTestId(testId(GAME_ID, part))); }
 function nativeInput() { return { nativeEvent: {} } as GestureResponderEvent; }
-async function solve() { await press('tutorial-next'); }
+async function solve() {
+  await press('tutorial-next');
+  await press('tile.12');
+  await press('tile.15');
+  await press('tile.19');
+}
 describe('tutorial native input ownership', () => {
   afterEach(() => { jest.restoreAllMocks(); });
 

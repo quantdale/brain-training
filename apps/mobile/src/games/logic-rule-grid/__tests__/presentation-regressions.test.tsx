@@ -89,15 +89,17 @@ describe('Rule Grid presented puzzle invariants', () => {
       .toBeGreaterThan(StyleSheet.flatten(other.props.style).borderWidth);
   });
 
-  it('explains the exact tutorial row, column and displayed answer', async () => {
+  it('explains the exact tutorial row, column and interactive answer', async () => {
     const square = generateSquare(3, createRng(TUTORIAL_DEMO_SEED));
     const rowValues = square[1].filter((_, column) => column !== 1).map((value) => value + 1);
     const columnValues = square.filter((_, row) => row !== 1).map((row) => row[1] + 1);
-    const answer = square[1][1] + 1;
+    const answerVal = square[1][1];
+    const answer = answerVal + 1;
     await render(<Tutorial onComplete={() => {}} />);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
     expect(screen.getByText(new RegExp(`row already has ${rowValues.join(' and ')}`))).toBeTruthy();
     expect(screen.getByText(new RegExp(`column already has ${columnValues.join(' and ')}`))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-option', String(answerVal))));
     expect(screen.getByText(new RegExp(`missing symbol is ${answer}`))).toBeTruthy();
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-cell', '4'))).toHaveTextContent(String(answer));
     expect(screen.getAllByTestId(new RegExp(`^${GAME_ID}\\.grid-row\\.`))).toHaveLength(3);

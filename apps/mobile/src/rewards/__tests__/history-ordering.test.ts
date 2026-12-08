@@ -13,7 +13,7 @@ import { describe, expect, it } from '@jest/globals';
 import { AppDatabase, ProfileRepository } from '@/db';
 import type { LedgerEntry, XpAward } from '@/db';
 import { createMigratedDb } from '@/db/__tests__/helpers';
-import { loadRewardHistory, mergeRewardHistory } from '../history';
+import { describeLedgerReason, describeXpSource, loadRewardHistory, mergeRewardHistory } from '../history';
 
 const award = (id: number, createdAt: number, source = 'quest:qd3', amount = 20): XpAward => ({
   id,
@@ -72,6 +72,42 @@ describe('mergeRewardHistory — equal-timestamp determinism', () => {
 
   it('limit 0 yields an empty feed without throwing', () => {
     expect(mergeRewardHistory([award(1, 1)], [entry(1, 1)], 0)).toEqual([]);
+  });
+
+  it('maps milestone:<id> XP awards to a Streak milestone label (PR-21)', () => {
+    expect(describeXpSource('milestone:mil-7')).toEqual({
+      label: 'Streak milestone',
+      detail: 'mil-7',
+    });
+    expect(describeXpSource('streak-milestone:mil-30')).toEqual({
+      label: 'Streak milestone',
+      detail: 'mil-30',
+    });
+    const merged = mergeRewardHistory(
+      [award(10, 5000, 'milestone:mil-7', 40)],
+      [],
+      5,
+    );
+    expect(merged[0]).toMatchObject({
+      label: 'Streak milestone',
+      detail: 'mil-7',
+      xp: 40,
+    });
+  });
+
+  it('maps both reroll and workout-reroll ledger reasons to Workout reroll (PR-07)', () => {
+    expect(describeLedgerReason('reroll')).toEqual({ label: 'Workout reroll' });
+    expect(describeLedgerReason('workout-reroll')).toEqual({ label: 'Workout reroll' });
+    const merged = mergeRewardHistory(
+      [],
+      [entry(11, 6000, 'workout-reroll', -25)],
+      5,
+    );
+    expect(merged[0]).toMatchObject({
+      label: 'Workout reroll',
+      coins: -25,
+    });
+    expect(merged[0].detail).toBeUndefined();
   });
 });
 

@@ -1,46 +1,50 @@
 /**
- * Games — storefront (Campaign 032; Campaign 055 storefront pass).
+ * Games — Atelier Games Library (change 087).
  *
- * The route has two explicit jobs: Suggested Next answers “what should I play
- * now?” from the existing personalization snapshot, while Browse All answers
- * “what can I choose?” through the complete registry-backed library. Search and
- * filters intentionally hide the suggestion so an intentional lookup never
- * competes with a recommendation.
- *
- * Campaign 055 composition, compacted by change 076: search and the filter
- * rail sit directly under the title so an intentional lookup is always at
- * the top of the screen; the recommendation is a quiet bordered row (never a
- * decorative hero pushing the tools down); the library below is a dense
- * poster grid of `GamePosterTile`s — identity (board-still world art) before
- * metadata. Routing, search matching, favourites and mastery semantics are
- * unchanged.
+ * Renders the 35 active playable games (`getPlayableGames()`):
+ * - Clean title + search (`Search 35 games`)
+ * - Horizontal domain filter pills with color dots (zero helper text)
+ * - ONE domain-tinted Recommended card with direct Play CTA
+ * - Flat-2D cover grid with 5-dot mastery indicators
  */
 
 import { useMemo, useState } from 'react';
-import { StyleSheet, ScrollView, View, useWindowDimensions } from 'react-native';
-
-import { ScreenShell } from '@/components/screen-shell';
-import { ThemedText } from '@/components/themed-text';
 import {
-  AppIcon,
-  Button,
-  Chip,
-  EmptyState,
-  IconButton,
-  TextField,
-} from '@/components/ui';
-import { SectionHeader } from '@/components/shell';
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { useDiscoveryData } from '@/components/discovery/discovery-data';
-import { GamePosterTile } from '@/components/discovery/game-poster-tile';
 import { getGameIdentity } from '@/components/discovery/game-identity';
+import { GamePosterTile } from '@/components/discovery/game-poster-tile';
 import { SuggestedNext } from '@/components/discovery/suggested-next';
+import { ScreenShell } from '@/components/screen-shell';
+import { domainKeyFor } from '@/components/shell/domain';
+import { ThemedText } from '@/components/themed-text';
+import { AppIcon, Button, EmptyState } from '@/components/ui';
+import { HAIRLINE } from '@/components/ui/radius';
+import { Tappable } from '@/components/ui/tappable';
+import { useTheme } from '@/hooks/use-theme';
 import { useGridColumns } from '@/platform/layout';
-import { getAllGameDefinitions, type GameDefinition } from '@/registry/registry';
+import { getPlayableGames, type GameDefinition } from '@/registry/registry';
 import { GAME_CATEGORIES } from '@/sdk';
-import { Spacing } from '@/theme/tokens';
+import { Fonts, Radii, Spacing, Typography, type ColorTheme } from '@/theme/tokens';
 
 function categoryTestID(category: string): string {
   return `games-filter-${category.toLowerCase().replace(/[^a-z]/g, '')}`;
+}
+
+function categoryPillLabel(category: string): string {
+  return category === 'Logic & Problem Solving' ? 'Logic' : category;
+}
+
+function domainDotColor(category: string, theme: ColorTheme): string {
+  const key = domainKeyFor(category);
+  return key ? theme[key] : theme.accent;
 }
 
 /** Split the visible games into poster rows of `columns` tiles. */
@@ -56,34 +60,79 @@ function chunkRows(
   return rows;
 }
 
+interface FilterPillProps {
+  label: string;
+  accessibilityLabel?: string;
+  selected: boolean;
+  onPress: () => void;
+  dotColor?: string;
+  icon?: 'favorite';
+  testID: string;
+}
+
+function FilterPill({
+  label,
+  accessibilityLabel,
+  selected,
+  onPress,
+  dotColor,
+  icon,
+  testID,
+}: FilterPillProps) {
+  const theme = useTheme();
+  return (
+    <Tappable
+      testID={testID}
+      onPress={onPress}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected }}
+      renderedSize={MIN_TOUCH_TARGET}
+      style={[
+        styles.pill,
+        {
+          backgroundColor: selected ? theme.ctaPrimary : theme.surface,
+          borderColor: selected ? theme.ctaPrimary : theme.border,
+        },
+      ]}
+      pressedStyle={{ opacity: 0.86 }}>
+      {dotColor ? (
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.pillDot, { backgroundColor: dotColor }]}
+        />
+      ) : null}
+      {icon ? (
+        <AppIcon
+          name={icon}
+          size={14}
+          tone={selected ? 'ctaPrimaryOn' : 'warningText'}
+        />
+      ) : null}
+      <ThemedText
+        type="label"
+        themeColor={selected ? 'ctaPrimaryOn' : 'text'}
+        numberOfLines={1}>
+        {label}
+      </ThemedText>
+    </Tappable>
+  );
+}
+
 export default function GamesScreen() {
-  const games = getAllGameDefinitions();
+  const theme = useTheme();
+  const games = getPlayableGames();
   const { width, fontScale } = useWindowDimensions();
   const gridColumns = useGridColumns();
-  // A large-text or narrow phone uses full-width entries rather than clipping
-  // the essential game name to preserve a decorative two-column poster grid.
   const columns = fontScale >= 1.5 || width < 360 ? 1 : Math.max(2, gridColumns);
-  // Single snapshot for Suggested Next and poster badges (favourites +
-  // mastery); refreshes on focus so detail-screen toggles land without a
-  // remount.
   const discovery = useDiscoveryData();
 
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [category, setCategory] = useState<string | null>(null);
   const [favOnly, setFavOnly] = useState(false);
 
-  // Per-category counts keep the filter chips informative at a glance
-  // (information density without a separate stats surface).
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const game of games) {
-      counts.set(game.primaryCategory, (counts.get(game.primaryCategory) ?? 0) + 1);
-    }
-    return counts;
-  }, [games]);
-
   const normalizedQuery = query.trim().toLowerCase();
-  // Discovery rails never compete with an intentional lookup.
   const isDefaultView = normalizedQuery.length === 0 && category === null && !favOnly;
 
   const visible = useMemo(
@@ -128,17 +177,9 @@ export default function GamesScreen() {
 
   return (
     <ScreenShell>
-      <View style={styles.headerBlock}>
-        <ThemedText type="eyebrow" themeColor="accentText">
-          Explore your skills
-        </ThemedText>
-        <ThemedText type="title" testID="games-title">
-          Games
-        </ThemedText>
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          {games.length} games across eight skills. Find your next challenge.
-        </ThemedText>
-      </View>
+      <ThemedText type="title" testID="games-title">
+        Games
+      </ThemedText>
 
       {games.length === 0 ? (
         <EmptyState
@@ -149,60 +190,68 @@ export default function GamesScreen() {
         />
       ) : (
         <>
-          {/* Search + filters first (change 076): the tools are reachable at
-              the top of the screen; the quiet suggestion row follows. */}
-          <View style={styles.searchRow}>
-            <View style={styles.searchField}>
-              <TextField
-                testID="games-search"
-                accessibilityLabel="Search all games"
-                placeholder="Search games…"
-                value={query}
-                onChangeText={setQuery}
-                returnKeyType="search"
-              />
-            </View>
+          <View
+            style={[
+              styles.searchBox,
+              {
+                backgroundColor: theme.surface,
+                borderColor: searchFocused ? theme.borderStrong : theme.border,
+              },
+            ]}>
+            <AppIcon name="search" size={18} tone="textMuted" />
+            <TextInput
+              testID="games-search"
+              accessibilityLabel="Search all games"
+              placeholder={`Search ${games.length} games`}
+              placeholderTextColor={theme.textMuted}
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              returnKeyType="search"
+              style={[styles.searchInput, { color: theme.text }]}
+            />
             {query.length > 0 ? (
-              <IconButton
+              <Tappable
                 testID="games-search-clear"
-                label="Clear search"
+                accessibilityLabel="Clear search"
                 onPress={() => setQuery('')}
-                icon={
-                  <AppIcon name="close" />
-                }
-              />
+                style={styles.clearButton}>
+                <AppIcon name="close" size={18} tone="textSecondary" />
+              </Tappable>
             ) : null}
           </View>
 
           <View style={styles.browseBlock} testID="games-browse-all">
-            {/* One scrollable rail instead of a wrapping pill cloud
-                (campaign 052: crowded filters pushed the grid down). */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterRow}
               testID="games-filters">
-              <Chip
+              <FilterPill
                 testID="games-filter-all"
                 label="All"
-                count={games.length}
-                selected={category === null}
-                onPress={() => setCategory(null)}
+                selected={category === null && !favOnly}
+                onPress={() => {
+                  setCategory(null);
+                  setFavOnly(false);
+                }}
               />
               {GAME_CATEGORIES.map((c) => (
-                <Chip
+                <FilterPill
                   key={c}
                   testID={categoryTestID(c)}
-                  label={c}
-                  count={categoryCounts.get(c) ?? 0}
+                  label={categoryPillLabel(c)}
+                  accessibilityLabel={c}
+                  dotColor={domainDotColor(c, theme)}
                   selected={category === c}
                   onPress={() => setCategory(category === c ? null : c)}
                 />
               ))}
-              <Chip
+              <FilterPill
                 testID="games-filter-favorites"
                 label="Favorites"
-                count={discovery.error == null && discovery.loaded ? discovery.favorites.size : undefined}
+                icon="favorite"
                 selected={favOnly}
                 onPress={() => setFavOnly((value) => !value)}
               />
@@ -217,33 +266,50 @@ export default function GamesScreen() {
                 />
               ) : null}
             </ScrollView>
-            <ThemedText type="caption" themeColor="textSecondary" testID="games-filter-scroll-hint">
-              Swipe to see all skills and favorites
-            </ThemedText>
           </View>
 
           {discovery.loaded && discovery.error != null ? (
-            <EmptyState testID="games-data-error" icon={<AppIcon name="retry" size={28} tone="dangerText" />}
+            <EmptyState
+              testID="games-data-error"
+              icon={<AppIcon name="retry" size={28} tone="dangerText" />}
               title="Couldn’t load your game activity"
               message="Your favorites and recommendations couldn’t be read. The full library is still available."
-              actionLabel="Try again" onAction={discovery.retry} />
-          ) : isDefaultView ? <SuggestedNext data={discovery} /> : null}
+              actionLabel="Try again"
+              onAction={discovery.retry}
+            />
+          ) : isDefaultView ? (
+            <SuggestedNext data={discovery} />
+          ) : null}
 
-          <SectionHeader title="Browse all games" />
-          <ThemedText type="caption" themeColor="textSecondary" testID="games-count">
-            {favOnly && (!discovery.loaded || discovery.error != null)
-              ? discovery.loaded ? 'Favorites unavailable' : 'Loading favorites…'
-              : `Showing ${visible.length} of ${games.length} games`}
-          </ThemedText>
+          {hasActiveFilters ? (
+            <ThemedText type="caption" themeColor="textSecondary" testID="games-count">
+              {favOnly && (!discovery.loaded || discovery.error != null)
+                ? discovery.loaded
+                  ? 'Favorites unavailable'
+                  : 'Loading favorites…'
+                : `Showing ${visible.length} of ${games.length} games`}
+            </ThemedText>
+          ) : null}
 
           {favOnly && (!discovery.loaded || discovery.error != null) ? (
-            <ThemedText type="bodySmall" themeColor="textSecondary" testID="games-favorites-unavailable">
-              {discovery.loaded ? 'Favorites are temporarily unavailable. Try loading your activity again.' : 'Loading your favorite games…'}
+            <ThemedText
+              type="bodySmall"
+              themeColor="textSecondary"
+              testID="games-favorites-unavailable">
+              {discovery.loaded
+                ? 'Favorites are temporarily unavailable. Try loading your activity again.'
+                : 'Loading your favorite games…'}
             </ThemedText>
           ) : visible.length === 0 ? (
             <EmptyState
               testID={favoritesEmpty ? 'games-favorites-empty' : 'games-no-results'}
-              icon={<AppIcon name={favoritesEmpty ? 'favorite' : 'search'} size={32} tone="textMuted" />}
+              icon={
+                <AppIcon
+                  name={favoritesEmpty ? 'favorite' : 'search'}
+                  size={32}
+                  tone="textMuted"
+                />
+              }
               title={favoritesEmpty ? 'No favorites yet' : 'No matches'}
               message={
                 favoritesEmpty
@@ -266,7 +332,6 @@ export default function GamesScreen() {
                       />
                     </View>
                   ))}
-                  {/* Keep the last row on the grid's column width. */}
                   {row.length < columns
                     ? Array.from({ length: columns - row.length }, (_, index) => (
                         <View key={`spacer-${index}`} style={styles.gridCell} />
@@ -276,7 +341,6 @@ export default function GamesScreen() {
               ))}
             </View>
           )}
-
         </>
       )}
     </ScreenShell>
@@ -284,16 +348,30 @@ export default function GamesScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerBlock: {
-    gap: Spacing.half,
-  },
-  searchRow: {
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: MIN_TOUCH_TARGET,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.two,
+    borderWidth: HAIRLINE,
+    borderRadius: Radii.medium,
     gap: Spacing.two,
   },
-  searchField: {
+  searchInput: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: Spacing.two,
+    fontFamily: Fonts.sans,
+    fontSize: Typography.body.size,
+    lineHeight: Typography.body.lineHeight,
+    fontWeight: Typography.body.weight,
+  },
+  clearButton: {
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   browseBlock: {
     gap: Spacing.two,
@@ -304,12 +382,29 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingRight: Spacing.three,
   },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.oneHalf,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Radii.pill,
+    borderWidth: HAIRLINE,
+  },
+  pillDot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.pill,
+  },
   grid: {
-    gap: Spacing.two,
+    gap: Spacing.three,
   },
   gridRow: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    gap: Spacing.three,
   },
   gridCell: {
     flex: 1,

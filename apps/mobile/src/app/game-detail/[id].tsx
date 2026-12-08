@@ -48,17 +48,18 @@ import {
   EmptyState,
   HAIRLINE,
   ProgressRing,
-  Spark,
   Tappable,
   useSafeBackAffordance,
 } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
+import { DifficultySelector } from "@/components/game-ui";
 import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
+import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -98,7 +99,13 @@ const EMPTY_DETAIL: DetailData = {
 
 export default function GameDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
+    id: string;
+    difficulty?: string | string[];
+  }>();
+  const rawDiff = Array.isArray(rawDifficulty) ? rawDifficulty[0] : rawDifficulty;
+  const initialDifficulty: DifficultyLevel =
+    typeof rawDiff === "string" && isDifficultyLevel(rawDiff) ? rawDiff : "normal";
   // App-owned input envelope (Campaign 053): malformed or oversized ids never
   // reach catalog lookup or persistence and fall through to the unknown-game
   // fallback below.
@@ -123,13 +130,20 @@ export default function GameDetailScreen() {
   );
   const [favoriteOverride, setFavoriteOverride] = useState<{ gameId: string; value: boolean } | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>(initialDifficulty);
   const [favoriteIdentity, setFavoriteIdentity] = useState(routeGameId);
+  const routeDifficultyKey = `${routeGameId ?? ""}:${initialDifficulty}`;
+  const [difficultyIdentity, setDifficultyIdentity] = useState(routeDifficultyKey);
   if (favoriteIdentity !== routeGameId) {
     // Drop old identity state in this render, including A → B → A navigation
     // while A's write is still pending. Its eventual callback is invalidated below.
     setFavoriteIdentity(routeGameId);
     setFavoriteOverride(null);
     setToggleError(null);
+  }
+  if (difficultyIdentity !== routeDifficultyKey) {
+    setDifficultyIdentity(routeDifficultyKey);
+    setSelectedDifficulty(initialDifficulty);
   }
   const favoriteGeneration = useRef(0);
   useLayoutEffect(() => () => {
@@ -187,7 +201,7 @@ export default function GameDetailScreen() {
         </ThemedText>
         <Card variant="outlined" testID="game-detail-unknown">
           <EmptyState
-            icon={<Spark size={36} color={theme.textMuted} />}
+            icon={<AppIcon name="sparkles" size={36} color={theme.textMuted} />}
             title="Unknown game"
             message="This game is not in your library. It may have been renamed or removed — browse the library to find something to play."
           />
@@ -299,12 +313,29 @@ export default function GameDetailScreen() {
             </ThemedText>
           ) : null}
 
-          {/* The screen's one red primary action (lock §5). */}
+          {/* Single-step standalone launch (change 083 task 1.5): difficulty
+              is chosen once here and forwarded via `?difficulty=&skipIntro=1`
+              so Play enters gameplay directly without a second intro wall. */}
+          <View style={styles.difficultyBlock} testID="game-detail-difficulty">
+            <ThemedText type="eyebrow" themeColor="textMuted">
+              DIFFICULTY
+            </ThemedText>
+            <DifficultySelector
+              gameId={game.id}
+              selected={selectedDifficulty}
+              onSelect={setSelectedDifficulty}
+            />
+          </View>
+
           <Button
             label={`Play ${game.name}`}
             size="lg"
             testID="game-detail-play"
-            onPress={() => router.push(`/game/${game.id}`)}
+            onPress={() =>
+              router.push(
+                `/game/${game.id}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
+              )
+            }
           />
         </View>
       </Card>
@@ -328,7 +359,7 @@ export default function GameDetailScreen() {
       {toggleError === routeGameId ? (
         <ThemedText
           type="caption"
-          themeColor="danger"
+          themeColor="dangerText"
           testID="game-detail-fav-error"
           accessibilityLiveRegion="polite"
         >
@@ -597,6 +628,10 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
+  difficultyBlock: {
+    gap: Spacing.oneHalf,
+    paddingTop: Spacing.one,
+  },
   identityRow: {
     flexDirection: "row",
     flexWrap: 'wrap',
@@ -640,7 +675,7 @@ const styles = StyleSheet.create({
   },
   factValue: {
     flexShrink: 0,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   masteryRow: {
     flexDirection: "row",

@@ -12,13 +12,11 @@ import {
   resolveValueOrderingDifficulty,
 } from '../difficulty';
 import {
-  EXPRESSION_OPERATORS,
-  evaluateExpression,
+  evaluateTileExpression,
   generateSessionRounds,
   sortedValuesOf,
   validateRound,
 } from '../generator';
-import type { ExpressionOperator } from '../generator';
 import {
   clamp01,
   normalizeValueOrderingResult,
@@ -58,12 +56,8 @@ describe('generator', () => {
             if (tile.kind === 'plain') {
               expect(tile.display).toBe(String(tile.value));
             } else {
-              // "a <op> b" must evaluate back to the comparison value.
-              const [a, operator, b] = tile.display.split(' ');
-              expect(EXPRESSION_OPERATORS).toContain(operator);
-              expect(
-                evaluateExpression(operator as ExpressionOperator, Number(a), Number(b)),
-              ).toBe(tile.value);
+              // Expression display must evaluate back to the comparison value.
+              expect(evaluateTileExpression(tile.display)).toBe(tile.value);
               expect(tile.value).toBeGreaterThanOrEqual(0);
             }
           }

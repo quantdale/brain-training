@@ -1,4 +1,4 @@
-# Design System — "Play Lab" (change 077)
+# Design System — "Atelier" (change 082)
 
 This document describes the visual language in the current app source. Campaign
 077 implementation and native acceptance landed and are validated (Campaigns
@@ -42,16 +42,16 @@ identities are flattened into the theme key space (e.g. `theme.memory`,
 | `softText` | text drawn on `soft` | 4.5:1 |
 | `on` | text/glyph drawn on `base` | 4.5:1 |
 
-- **Light:** cool canvas `#F6F7FB`, white card surface `#FFFFFF`, borders
-  `#DCE2EC`, ink `#17243B`.
-- **Dark:** navy canvas `#0D1728`, card surface `#172132`, border `#34445D`,
-  off-white ink `#F3F6FC`. Luminous family fills use their dark `on` ink.
-- **Primary action:** blue (`#0061EF` light / `#8DBBFF` dark), paired with
-  `accentOn`. Pressed state uses `accentStrong` (`#004FC7` / `#B2D2FF`).
-  Success (`#157A46`/`#4CC98A`) and error (`#A32014`/`#FF7B67`) retain
+- **Light:** warm alabaster canvas `#FAFBF9`, white card & stage surface `#FFFFFF`, borders
+  `#E4E7EC`, ink `#111827`.
+- **Dark:** deep obsidian canvas `#0E1117`, card & stage surface `#161B22`, border `#2A323F`,
+  off-white ink `#F3F5F8`. Luminous family fills use their dark `on` ink.
+- **Primary action:** indigo accent (`#2563EB` light / `#60A5FA` dark), paired with
+  `accentOn` and high-contrast graphite/ivory `ctaPrimary` (`#14181F` / `#F4F6FA`).
+  Success (`#0D7F57`/`#34D399`) and error (`#C81E1E`/`#F87171`) retain
   separate semantics and carry text/shape on their soft grounds.
 - **Metric identities (fixed, never reassigned):** XP violet, streak orange,
-  currency amber, time blue, accuracy green, score accent.
+  currency warm amber-gold in both modes (`#9A6700` light / `#FBBF24` dark), time blue, accuracy green, score accent.
 - **Domain identities (8):** attention orange, flexibility violet, language
   sky, logic teal, math blue, memory pink, spatial green, speed yellow. Every
   category surface (library, charts, mastery, game intro) uses the same hue.
@@ -68,7 +68,7 @@ breakpoints. Native font names and weights are embedded through Expo-font.
 
 ## 4. Geometry, elevation and the button lip
 
-Radii: extraSmall 4 · small 8 · medium 8 · large 12 · extraLarge 16 · pill 999.
+Radii: extraSmall 4 · small 8 · medium 12 · large 16 · extraLarge 22 · pill 999.
 Pills mark actions and selected chips; content cards use quieter corners.
 Cards carry a 1.5 px hairline border;
 separation in dark
@@ -86,7 +86,7 @@ confetti, which renders no pieces when motion is reduced.
 ## 6. Kit (`@/components/ui`)
 
 `Tappable`, `Button` (lip), `IconButton`, `AppIcon` (Lucide public per-icon
-imports), `Card` (plain/outlined/raised/hero, family `tone`), `ArcadePanel`,
+imports), `Card` (plain/outlined/raised/hero/stage, family `tone`),
 `Report`, `ReportRow`, `SectionGrid`, `BackLink`, `Entrance`, `Chip`, `Badge`,
 `ListRow`, `EmptyState`, `Skeleton`, `TextField`, `ToastHost`, `ProgressBar`,
 `ProgressRing`, `AnimatedNumber`, `StatBlock`, `SegmentedControl`, plus

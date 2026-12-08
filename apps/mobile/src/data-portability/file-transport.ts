@@ -326,9 +326,65 @@ export interface PickedBackupFile {
  text: string;
 }
 
+function normalizeFileUri(uri: string): string {
+  return uri.replace(/\/+$/, "");
+}
+
+/**
+ * Returns true ONLY when `uri` is a `file://` path strictly contained inside
+ * the app's own cache directory (`Paths.cache`), with no query/hash suffix or
+ * path-traversal segments. Prevents picker cleanup from ever touching
+ * user-owned external URIs (`content://`, Downloads, documents, etc.).
+ */
+function isAppOwnedPickerCacheUri(
+  uri: string,
+  cacheDirUri: string | undefined,
+): boolean {
+  if (!cacheDirUri || !uri) return false;
+  const normalizedCache = normalizeFileUri(cacheDirUri);
+  if (!normalizedCache.startsWith("file://") || !uri.startsWith("file://")) {
+    return false;
+  }
+  if (uri.includes("?") || uri.includes("#")) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(uri);
+  } catch {
+    return false;
+  }
+  if (!decoded.startsWith(`${normalizedCache}/`)) return false;
+  const relative = decoded.slice(normalizedCache.length + 1);
+  if (!relative) return false;
+  const segments = relative.split("/");
+  return !segments.some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
+function cleanupPickedCacheUri(
+  fs: FileSystemModule,
+  uri: string | undefined,
+): void {
+  if (!uri) return;
+  const cacheUri = fs.Paths?.cache?.uri;
+  if (!isAppOwnedPickerCacheUri(uri, cacheUri)) {
+    return;
+  }
+  try {
+    const tempFile = new fs.File(uri);
+    if (tempFile.exists) {
+      tempFile.delete();
+    }
+  } catch {
+    // Best-effort cleanup: never mask a successful read or the original error.
+  }
+}
+
 /**
  * Let the user choose a backup JSON from outside the app sandbox (Downloads,
  * Drive, other apps). Resolves `null` when the picker is canceled.
+ *
+ * Always cleans up app-owned temporary cache copies produced by
+ * `copyToCacheDirectory: true` across success, cancellation, and error paths
+ * without ever touching user-owned external URIs.
  */
 export async function pickBackupFile(): Promise<PickedBackupFile | null> {
  const picker = documentPicker();
@@ -339,17 +395,24 @@ export async function pickBackupFile(): Promise<PickedBackupFile | null> {
   copyToCacheDirectory: true,
   multiple: false,
  });
- if (result.canceled || result.assets.length === 0) {
-  return null;
+ const assets = Array.isArray(result.assets) ? result.assets : [];
+ try {
+  if (result.canceled || assets.length === 0) {
+   return null;
+  }
+  const asset = assets[0];
+  const file = new fs.File(asset.uri);
+  if (!file.exists) {
+   throw new Error(`Picked file "${asset.name}" could not be opened`);
+  }
+  // Provider metadata describes the original, not necessarily the copy.
+  // Check both sizes before materializing the document in JS.
+  return { name: asset.name, text: await readPickedBackupFile(file, asset.name, asset.size) };
+ } finally {
+  for (const asset of assets) {
+   cleanupPickedCacheUri(fs, asset?.uri);
+  }
  }
- const asset = result.assets[0];
- const file = new fs.File(asset.uri);
- if (!file.exists) {
-  throw new Error(`Picked file "${asset.name}" could not be opened`);
- }
- // Provider metadata describes the original, not necessarily the copy.
- // Check both sizes before materializing the document in JS.
- return { name: asset.name, text: await readPickedBackupFile(file, asset.name, asset.size) };
 }
 
 /**

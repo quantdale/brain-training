@@ -44,6 +44,14 @@ export const SPEED_BONUS_POINTS = 50;
 // Re-exported from the shared SDK (single source: canonicalClamp01).
 export { clamp01 };
 
+/** Per-problem speed factor in [0, 1] using that problem's own budget. */
+export function problemSpeedFactor(elapsedMs: number, budgetMs: number): number {
+  if (budgetMs <= 0) {
+    return 1;
+  }
+  return clamp01(1 - elapsedMs / budgetMs);
+}
+
 /**
  * Points for one correct answer. `budgetMs <= 0` means untimed (flat base).
  * The response time is the active-only elapsed ms at submit; answers past the
@@ -53,7 +61,7 @@ export function problemScore(elapsedMs: number, budgetMs: number): number {
   if (budgetMs <= 0) {
     return BASE_PROBLEM_POINTS;
   }
-  const speed = clamp01(1 - elapsedMs / budgetMs);
+  const speed = problemSpeedFactor(elapsedMs, budgetMs);
   return BASE_PROBLEM_POINTS + Math.round(SPEED_BONUS_POINTS * speed);
 }
 
@@ -88,7 +96,17 @@ export function normalizeMathResult(
   _context: NormalizeContext,
 ): NormalizedPerformance {
   const accuracy = accuracyOf(raw.problemsCorrect, raw.problemsPlayed);
-  const speed = speedFactor(raw.avgCorrectMs, raw.timeBudgetMs);
+  // PR-17: prefer mean per-problem speed factor (each problem normalized
+  // against its own budget, which varies per step in Adaptive mode). Fall back
+  // to legacy avgCorrectMs / timeBudgetMs for historical records/fixtures.
+  const speed =
+    raw.meanSpeedFactor !== undefined
+      ? raw.meanSpeedFactor === null
+        ? raw.timeBudgetMs <= 0
+          ? 1
+          : 0
+        : clamp01(raw.meanSpeedFactor)
+      : speedFactor(raw.avgCorrectMs, raw.timeBudgetMs);
   const value = clamp01(accuracy * (0.5 + 0.5 * speed));
   return { value, scale: '0..1', raw: { ...raw } };
 }

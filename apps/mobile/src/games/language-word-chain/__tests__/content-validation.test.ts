@@ -13,7 +13,7 @@ describe("loadContentPack", () => {
   it("loads and validates the bundled pack (memoized)", () => {
     const pack = loadContentPack();
     expect(pack.packId).toBe("language-word-chain-core-v1");
-    expect(pack.packVersion).toBe("1.3.0");
+    expect(pack.packVersion).toBe("1.4.0");
     expect(pack.chainCount).toBe(90);
     expect(pack.chains.length).toBe(90);
     expect(pack.chainCount).toBe(pack.chains.length);

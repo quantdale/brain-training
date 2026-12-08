@@ -250,6 +250,25 @@ describe('generateRoundData + validateRound', () => {
     expect(correctCount).toBe(1);
   });
 
+  it('PR-17: guarantees exact optionCount even under forced fallback on saturated grids', () => {
+    // A 2×4 grid with 8 filled cells has every cell filled, so every alt-source
+    // fold produces the exact same all-true 2×2 grid; only the deterministic
+    // cell-flip fallback can produce 4 distinct options.
+    const data = generateRoundData({
+      rng: createRng('forced-fallback-seed'),
+      roundIndex: 0,
+      gridRows: 2,
+      gridCols: 4,
+      filledCells: 8,
+      foldsAllowed: ['foldV'],
+      optionCount: 4,
+      prevSource: null,
+      prevFold: null,
+    });
+    expect(data.options).toHaveLength(4);
+    expect(() => validateRound(data)).not.toThrow();
+  });
+
   it('the correct pattern always equals applyFold(source, foldType)', () => {
     for (const seed of ['inv-1', 'inv-2', 'inv-3']) {
       const data = generateRoundData({

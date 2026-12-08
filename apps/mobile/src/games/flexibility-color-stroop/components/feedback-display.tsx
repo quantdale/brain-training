@@ -50,7 +50,7 @@ export function FeedbackDisplay({
           edge: theme.success,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successText' as const,
         }
       : timedOut
         ? {
@@ -60,7 +60,7 @@ export function FeedbackDisplay({
             edge: theme.warning,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warning' as const,
+            text: 'warningText' as const,
           }
         : {
             title: 'Wrong!',
@@ -69,7 +69,7 @@ export function FeedbackDisplay({
             edge: theme.danger,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerText' as const,
           };
 
   return (

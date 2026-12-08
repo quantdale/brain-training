@@ -1,25 +1,21 @@
 /**
  * Cell — one grid cell of the Symbol Tracker board.
  *
- * Visual states: `idle`, `target` (highlighted during observe), `selected`
- * (the player's own respond-phase tap), `correct` (was tracked, after
- * scoring), `error` (wrong symbol, after scoring). The glyph is rendered in
- * the symbol's own color so identity never leans on a single visual channel.
+ * Visual states:
+ * - `idle`: unselected cell during live play
+ * - `target`: highlighted during observe/demo
+ * - `selected`: the player's own respond-phase tap
+ * - `correct`: tracked symbol that the player FOUND (emerald fill + ✓ badge)
+ * - `missed`: tracked symbol that the player MISSED (AT-07: amber soft fill +
+ *   dashed amber border + amber dashed ring ○ badge — NEVER green ✓!)
+ * - `error`: non-tracked symbol wrongly selected (crimson fill + ✕ badge)
  *
- * Verdicts are multi-channel (PATTERNS-PLAY 6): `correct`/`error` change the
- * fill AND the border weight AND add a ✓/✕ badge, so a wrong tap never reads
- * as correct. The badge is decorative for screen readers — the cell's
- * accessibility label carries the verdict ("Correct: …" / "Wrong pick: …").
- *
- * Accessibility: the label names the symbol's identity ("red circle") — never
- * "this is a target" — while the round is live. The verdict prefix only
- * appears after scoring, when the board already reveals the solution. A cell
- * is only marked `selected` via the a11y state when it is the player's own
- * respond-phase selection, so the tracked set can never be read off the
- * accessibility tree.
+ * Verdicts are multi-channel (PATTERNS-PLAY 6): every post-scoring state
+ * changes fill, border weight/style, icon shape, AND accessibility label.
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { testId } from '@/sdk';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -37,6 +33,7 @@ export type CellVisualState =
   | 'target'
   | 'selected'
   | 'correct'
+  | 'missed'
   | 'error';
 
 export interface CellProps {
@@ -67,23 +64,31 @@ export const Cell = memo(function Cell({
         ? theme.dangerSoft
         : visual === 'correct'
           ? theme.successSoft
-          : visual === 'selected'
-            ? theme.attentionSoft
-            : theme.surface;
+          : visual === 'missed'
+            ? theme.warningSoft
+            : visual === 'selected'
+              ? theme.attentionSoft
+              : theme.surface;
   const borderColor =
     visual === 'error'
       ? theme.danger
       : visual === 'correct'
         ? theme.success
-        : theme.border;
-  const borderWidth = visual === 'error' || visual === 'correct' ? 3 : 1.5;
+        : visual === 'missed'
+          ? theme.warning
+          : theme.border;
+  const borderWidth =
+    visual === 'error' || visual === 'correct' || visual === 'missed' ? 3 : 1.5;
+  const borderStyle = visual === 'missed' ? 'dashed' : 'solid';
   const accessibilityLabel = empty
     ? 'Empty slot'
     : visual === 'error'
       ? `Wrong pick: ${symbol.label}`
       : visual === 'correct'
         ? `Correct: ${symbol.label}`
-        : symbol.label;
+        : visual === 'missed'
+          ? `Missed target: ${symbol.label}`
+          : symbol.label;
 
   return (
     <Pressable
@@ -95,7 +100,7 @@ export const Cell = memo(function Cell({
       onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
       style={({ pressed }) => [
         styles.cell,
-        { backgroundColor, borderColor, borderWidth },
+        { backgroundColor, borderColor, borderWidth, borderStyle },
         (pressed || visual === 'target') && styles.dim,
       ]}
     >
@@ -120,6 +125,24 @@ export const Cell = memo(function Cell({
           <AppIcon name="check" color={theme.successOn} size={13} style={{ height: 18 }} />
         </View>
       ) : null}
+      {visual === 'missed' ? (
+        <View
+          style={[styles.verdict, { backgroundColor: theme.warning }]}
+          testID={testId(GAME_ID, 'cell-verdict', String(index))}
+          importantForAccessibility="no-hide-descendants">
+          <Svg width={13} height={18} viewBox="0 0 24 24">
+            <Circle
+              cx={12}
+              cy={12}
+              r={8}
+              fill="none"
+              stroke={theme.warningOn}
+              strokeWidth={3}
+              strokeDasharray="4 3"
+            />
+          </Svg>
+        </View>
+      ) : null}
     </Pressable>
   );
 });
@@ -127,8 +150,6 @@ export const Cell = memo(function Cell({
 const styles = StyleSheet.create({
   cell: {
     aspectRatio: 1,
-    // Explicit touch-target floor; the grid layout sizes cells well above it
-    // on every tier, so this only guards degenerate widths.
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
     borderRadius: Radii.medium,
@@ -142,8 +163,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
   },
-  // Verdict badge: content-sized disc pinned to the cell corner. The fill +
-  // glyph pair is the non-colour-alone verdict channel.
   verdict: {
     position: 'absolute',
     right: Spacing.one,

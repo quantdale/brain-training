@@ -119,7 +119,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       "flex": 1,
                     },
                     {
-                      "backgroundColor": "#F6F7FB",
+                      "backgroundColor": "#FAFBF9",
                     },
                   ]
                 }
@@ -162,58 +162,43 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         ]
                       }
                     >
-                      <Text
-                        maxFontSizeMultiplier={2}
+                      <View
                         style={
-                          [
-                            {
-                              "color": "#0054D0",
-                            },
-                            {
-                              "fontFamily": "Manrope",
-                              "fontSize": 12,
-                              "fontWeight": "600",
-                              "letterSpacing": 0.6,
-                              "lineHeight": 16,
-                            },
-                            false,
-                            false,
-                            false,
-                            false,
-                            false,
-                            undefined,
-                          ]
+                          {
+                            "alignItems": "center",
+                            "flexDirection": "row",
+                            "gap": 8,
+                            "justifyContent": "space-between",
+                          }
                         }
-                        testID="home-brand"
                       >
-                        BRAIN TRAINING
-                      </Text>
-                      <Text
-                        maxFontSizeMultiplier={1.6}
-                        style={
-                          [
-                            {
-                              "color": "#17243B",
-                            },
-                            {
-                              "fontFamily": "Manrope",
-                              "fontSize": 28,
-                              "fontWeight": "700",
-                              "letterSpacing": -0.5,
-                              "lineHeight": 36,
-                            },
-                            false,
-                            false,
-                            false,
-                            false,
-                            false,
-                            undefined,
-                          ]
-                        }
-                        testID="home-title"
-                      >
-                        Home
-                      </Text>
+                        <Text
+                          maxFontSizeMultiplier={1.6}
+                          style={
+                            [
+                              {
+                                "color": "#111827",
+                              },
+                              {
+                                "fontFamily": "Manrope",
+                                "fontSize": 28,
+                                "fontWeight": "700",
+                                "letterSpacing": -0.5,
+                                "lineHeight": 36,
+                              },
+                              false,
+                              false,
+                              false,
+                              false,
+                              false,
+                              undefined,
+                            ]
+                          }
+                          testID="home-title"
+                        >
+                          Today
+                        </Text>
+                      </View>
                       <View
                         style={
                           [
@@ -221,8 +206,8 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                               "overflow": "hidden",
                             },
                             {
-                              "backgroundColor": "#F9E2DE",
-                              "borderRadius": 8,
+                              "backgroundColor": "#FEE2E2",
+                              "borderRadius": 12,
                               "boxShadow": "none",
                               "elevation": 0,
                               "padding": 16,
@@ -245,7 +230,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                             style={
                               [
                                 {
-                                  "color": "#7C180E",
+                                  "color": "#991B1B",
                                 },
                                 {
                                   "fontFamily": "Manrope",
@@ -269,7 +254,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                             style={
                               [
                                 {
-                                  "color": "#7C180E",
+                                  "color": "#991B1B",
                                 },
                                 {
                                   "fontFamily": "Manrope",
@@ -325,8 +310,8 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                               {
                                 "alignItems": "center",
                                 "alignSelf": "stretch",
-                                "backgroundColor": "#EBEEF5",
-                                "borderColor": "#DCE2EC",
+                                "backgroundColor": "#F1F3F5",
+                                "borderColor": "#E4E7EC",
                                 "borderRadius": 999,
                                 "flexDirection": "row",
                                 "gap": 8,
@@ -357,7 +342,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 style={
                                   [
                                     {
-                                      "color": "#17243B",
+                                      "color": "#111827",
                                     },
                                     {
                                       "fontFamily": "Manrope",
@@ -405,8 +390,8 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                               },
                               {
                                 "backgroundColor": "#FFFFFF",
-                                "borderColor": "#DCE2EC",
-                                "borderRadius": 8,
+                                "borderColor": "#E4E7EC",
+                                "borderRadius": 12,
                                 "borderWidth": 0.5,
                                 "boxShadow": "none",
                                 "elevation": 0,
@@ -449,7 +434,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                   style={
                                     [
                                       {
-                                        "color": "#17243B",
+                                        "color": "#111827",
                                       },
                                       {
                                         "fontFamily": "Manrope",
@@ -499,7 +484,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 minX={0}
                                 minY={0}
                                 pointerEvents="none"
-                                stroke="#0054D0"
+                                stroke="#1D4ED8"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 strokeWidth={2}
@@ -534,7 +519,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                   }
                                   stroke={
                                     {
-                                      "payload": 4278211792,
+                                      "payload": 4280110808,
                                       "type": 0,
                                     }
                                   }
@@ -555,7 +540,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4278211792,
+                                        "payload": 4280110808,
                                         "type": 0,
                                       }
                                     }
@@ -580,7 +565,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4278211792,
+                                        "payload": 4280110808,
                                         "type": 0,
                                       }
                                     }
@@ -605,7 +590,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4278211792,
+                                        "payload": 4280110808,
                                         "type": 0,
                                       }
                                     }
@@ -630,7 +615,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4278211792,
+                                        "payload": 4280110808,
                                         "type": 0,
                                       }
                                     }
@@ -656,7 +641,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4278211792,
+                                        "payload": 4280110808,
                                         "type": 0,
                                       }
                                     }
@@ -671,7 +656,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 style={
                                   [
                                     {
-                                      "color": "#17243B",
+                                      "color": "#111827",
                                     },
                                     {
                                       "fontFamily": "Manrope",
@@ -698,7 +683,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 style={
                                   [
                                     {
-                                      "color": "#45546B",
+                                      "color": "#4B5563",
                                     },
                                     {
                                       "fontFamily": "Manrope",
@@ -725,7 +710,6 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 {
                                   "alignItems": "center",
                                   "flexDirection": "row",
-                                  "flexWrap": "wrap",
                                   "gap": 6,
                                 }
                               }
@@ -746,7 +730,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 minX={0}
                                 minY={0}
                                 pointerEvents="none"
-                                stroke="#5C6A80"
+                                stroke="#5F6B7A"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 strokeWidth={2}
@@ -781,7 +765,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                   }
                                   stroke={
                                     {
-                                      "payload": 4284246656,
+                                      "payload": 4284443514,
                                       "type": 0,
                                     }
                                   }
@@ -803,7 +787,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4284246656,
+                                        "payload": 4284443514,
                                         "type": 0,
                                       }
                                     }
@@ -825,7 +809,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                     }
                                     stroke={
                                       {
-                                        "payload": 4284246656,
+                                        "payload": 4284443514,
                                         "type": 0,
                                       }
                                     }
@@ -840,7 +824,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 style={
                                   [
                                     {
-                                      "color": "#5C6A80",
+                                      "color": "#5F6B7A",
                                     },
                                     {
                                       "fontFamily": "Manrope",
@@ -879,7 +863,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
           {
             "backgroundColor": "#FFFFFF",
             "borderColor": "rgb(216, 216, 216)",
-            "borderTopColor": "#DCE2EC",
+            "borderTopColor": "#E4E7EC",
             "borderTopWidth": 1,
             "bottom": 0,
             "elevation": 0,
@@ -1027,7 +1011,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     pointerEvents="none"
                     style={
                       {
-                        "backgroundColor": "#E7EFFF",
+                        "backgroundColor": "#DBEAFE",
                         "borderRadius": 999,
                         "paddingHorizontal": 16,
                         "paddingVertical": 4,
@@ -1050,7 +1034,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#0054D0"
+                      stroke="#1D4ED8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -1085,7 +1069,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4278211792,
+                            "payload": 4280110808,
                             "type": 0,
                           }
                         }
@@ -1107,7 +1091,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1129,7 +1113,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1185,7 +1169,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#45546B"
+                      stroke="#4B5563"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -1220,7 +1204,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4282733675,
+                            "payload": 4283127139,
                             "type": 0,
                           }
                         }
@@ -1242,7 +1226,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1264,7 +1248,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1282,7 +1266,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -1296,7 +1280,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     false,
                     false,
                     {
-                      "color": "#0054D0",
+                      "color": "#1D4ED8",
                       "fontFamily": "Manrope",
                       "fontSize": 11,
                       "fontWeight": "600",
@@ -1411,7 +1395,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     pointerEvents="none"
                     style={
                       {
-                        "backgroundColor": "#E7EFFF",
+                        "backgroundColor": "#DBEAFE",
                         "borderRadius": 999,
                         "paddingHorizontal": 16,
                         "paddingVertical": 4,
@@ -1434,7 +1418,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#0054D0"
+                      stroke="#1D4ED8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -1469,7 +1453,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4278211792,
+                            "payload": 4280110808,
                             "type": 0,
                           }
                         }
@@ -1490,7 +1474,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1515,7 +1499,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1540,7 +1524,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1565,7 +1549,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1591,7 +1575,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -1647,7 +1631,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#45546B"
+                      stroke="#4B5563"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -1682,7 +1666,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4282733675,
+                            "payload": 4283127139,
                             "type": 0,
                           }
                         }
@@ -1703,7 +1687,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1728,7 +1712,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1753,7 +1737,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1778,7 +1762,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1804,7 +1788,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -1822,7 +1806,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -1836,7 +1820,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     false,
                     false,
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                       "fontFamily": "Manrope",
                       "fontSize": 11,
                       "fontWeight": "600",
@@ -1951,7 +1935,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     pointerEvents="none"
                     style={
                       {
-                        "backgroundColor": "#E7EFFF",
+                        "backgroundColor": "#DBEAFE",
                         "borderRadius": 999,
                         "paddingHorizontal": 16,
                         "paddingVertical": 4,
@@ -1974,7 +1958,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#0054D0"
+                      stroke="#1D4ED8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -2009,7 +1993,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4278211792,
+                            "payload": 4280110808,
                             "type": 0,
                           }
                         }
@@ -2031,7 +2015,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2053,7 +2037,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2075,7 +2059,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2097,7 +2081,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2153,7 +2137,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#45546B"
+                      stroke="#4B5563"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -2188,7 +2172,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4282733675,
+                            "payload": 4283127139,
                             "type": 0,
                           }
                         }
@@ -2210,7 +2194,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2232,7 +2216,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2254,7 +2238,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2276,7 +2260,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2294,7 +2278,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -2308,7 +2292,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     false,
                     false,
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                       "fontFamily": "Manrope",
                       "fontSize": 11,
                       "fontWeight": "600",
@@ -2423,7 +2407,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     pointerEvents="none"
                     style={
                       {
-                        "backgroundColor": "#E7EFFF",
+                        "backgroundColor": "#DBEAFE",
                         "borderRadius": 999,
                         "paddingHorizontal": 16,
                         "paddingVertical": 4,
@@ -2446,7 +2430,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#0054D0"
+                      stroke="#1D4ED8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -2481,7 +2465,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4278211792,
+                            "payload": 4280110808,
                             "type": 0,
                           }
                         }
@@ -2505,7 +2489,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           r="5"
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2527,7 +2511,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -2583,7 +2567,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#45546B"
+                      stroke="#4B5563"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -2618,7 +2602,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         }
                         stroke={
                           {
-                            "payload": 4282733675,
+                            "payload": 4283127139,
                             "type": 0,
                           }
                         }
@@ -2642,7 +2626,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           r="5"
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2664,7 +2648,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                           }
                           stroke={
                             {
-                              "payload": 4282733675,
+                              "payload": 4283127139,
                               "type": 0,
                             }
                           }
@@ -2682,7 +2666,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -2696,7 +2680,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     false,
                     false,
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                       "fontFamily": "Manrope",
                       "fontSize": 11,
                       "fontWeight": "600",
@@ -2757,7 +2741,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
             "flex": 1,
           },
           {
-            "backgroundColor": "#F6F7FB",
+            "backgroundColor": "#FAFBF9",
           },
         ]
       }
@@ -2800,90 +2784,32 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
               ]
             }
           >
-            <View
+            <Text
+              maxFontSizeMultiplier={1.6}
               style={
-                {
-                  "gap": 2,
-                }
+                [
+                  {
+                    "color": "#111827",
+                  },
+                  {
+                    "fontFamily": "Manrope",
+                    "fontSize": 28,
+                    "fontWeight": "700",
+                    "letterSpacing": -0.5,
+                    "lineHeight": 36,
+                  },
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  undefined,
+                ]
               }
+              testID="games-title"
             >
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#0054D0",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 12,
-                      "fontWeight": "600",
-                      "letterSpacing": 0.6,
-                      "lineHeight": 16,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                Explore your skills
-              </Text>
-              <Text
-                maxFontSizeMultiplier={1.6}
-                style={
-                  [
-                    {
-                      "color": "#17243B",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 28,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.5,
-                      "lineHeight": 36,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-                testID="games-title"
-              >
-                Games
-              </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#45546B",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 14,
-                      "fontWeight": "400",
-                      "lineHeight": 21,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                0
-                 games across eight skills. Find your next challenge.
-              </Text>
-            </View>
+              Games
+            </Text>
             <View
               style={
                 {
@@ -2912,7 +2838,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                 minX={0}
                 minY={0}
                 pointerEvents="none"
-                stroke="#0054D0"
+                stroke="#1D4ED8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={2}
@@ -2947,7 +2873,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                   }
                   stroke={
                     {
-                      "payload": 4278211792,
+                      "payload": 4280110808,
                       "type": 0,
                     }
                   }
@@ -2968,7 +2894,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     }
                     stroke={
                       {
-                        "payload": 4278211792,
+                        "payload": 4280110808,
                         "type": 0,
                       }
                     }
@@ -2993,7 +2919,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     }
                     stroke={
                       {
-                        "payload": 4278211792,
+                        "payload": 4280110808,
                         "type": 0,
                       }
                     }
@@ -3018,7 +2944,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     }
                     stroke={
                       {
-                        "payload": 4278211792,
+                        "payload": 4280110808,
                         "type": 0,
                       }
                     }
@@ -3043,7 +2969,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     }
                     stroke={
                       {
-                        "payload": 4278211792,
+                        "payload": 4280110808,
                         "type": 0,
                       }
                     }
@@ -3069,7 +2995,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     }
                     stroke={
                       {
-                        "payload": 4278211792,
+                        "payload": 4280110808,
                         "type": 0,
                       }
                     }
@@ -3084,7 +3010,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -3111,7 +3037,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                 style={
                   [
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -3183,7 +3109,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
             "flex": 1,
           },
           {
-            "backgroundColor": "#F6F7FB",
+            "backgroundColor": "#FAFBF9",
           },
         ]
       }
@@ -3226,58 +3152,43 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
               ]
             }
           >
-            <Text
-              maxFontSizeMultiplier={2}
+            <View
               style={
-                [
-                  {
-                    "color": "#0054D0",
-                  },
-                  {
-                    "fontFamily": "Manrope",
-                    "fontSize": 12,
-                    "fontWeight": "600",
-                    "letterSpacing": 0.6,
-                    "lineHeight": 16,
-                  },
-                  false,
-                  false,
-                  false,
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 8,
+                  "justifyContent": "space-between",
+                }
               }
-              testID="home-brand"
             >
-              BRAIN TRAINING
-            </Text>
-            <Text
-              maxFontSizeMultiplier={1.6}
-              style={
-                [
-                  {
-                    "color": "#17243B",
-                  },
-                  {
-                    "fontFamily": "Manrope",
-                    "fontSize": 28,
-                    "fontWeight": "700",
-                    "letterSpacing": -0.5,
-                    "lineHeight": 36,
-                  },
-                  false,
-                  false,
-                  false,
-                  false,
-                  false,
-                  undefined,
-                ]
-              }
-              testID="home-title"
-            >
-              Home
-            </Text>
+              <Text
+                maxFontSizeMultiplier={1.6}
+                style={
+                  [
+                    {
+                      "color": "#111827",
+                    },
+                    {
+                      "fontFamily": "Manrope",
+                      "fontSize": 28,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.5,
+                      "lineHeight": 36,
+                    },
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+                testID="home-title"
+              >
+                Today
+              </Text>
+            </View>
             <View
               style={
                 [
@@ -3285,8 +3196,8 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                     "overflow": "hidden",
                   },
                   {
-                    "backgroundColor": "#F9E2DE",
-                    "borderRadius": 8,
+                    "backgroundColor": "#FEE2E2",
+                    "borderRadius": 12,
                     "boxShadow": "none",
                     "elevation": 0,
                     "padding": 16,
@@ -3309,7 +3220,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                   style={
                     [
                       {
-                        "color": "#7C180E",
+                        "color": "#991B1B",
                       },
                       {
                         "fontFamily": "Manrope",
@@ -3333,7 +3244,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                   style={
                     [
                       {
-                        "color": "#7C180E",
+                        "color": "#991B1B",
                       },
                       {
                         "fontFamily": "Manrope",
@@ -3389,8 +3300,8 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                     {
                       "alignItems": "center",
                       "alignSelf": "stretch",
-                      "backgroundColor": "#EBEEF5",
-                      "borderColor": "#DCE2EC",
+                      "backgroundColor": "#F1F3F5",
+                      "borderColor": "#E4E7EC",
                       "borderRadius": 999,
                       "flexDirection": "row",
                       "gap": 8,
@@ -3421,7 +3332,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       style={
                         [
                           {
-                            "color": "#17243B",
+                            "color": "#111827",
                           },
                           {
                             "fontFamily": "Manrope",
@@ -3469,8 +3380,8 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                     },
                     {
                       "backgroundColor": "#FFFFFF",
-                      "borderColor": "#DCE2EC",
-                      "borderRadius": 8,
+                      "borderColor": "#E4E7EC",
+                      "borderRadius": 12,
                       "borderWidth": 0.5,
                       "boxShadow": "none",
                       "elevation": 0,
@@ -3513,7 +3424,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                         style={
                           [
                             {
-                              "color": "#17243B",
+                              "color": "#111827",
                             },
                             {
                               "fontFamily": "Manrope",
@@ -3563,7 +3474,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#0054D0"
+                      stroke="#1D4ED8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -3598,7 +3509,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                         }
                         stroke={
                           {
-                            "payload": 4278211792,
+                            "payload": 4280110808,
                             "type": 0,
                           }
                         }
@@ -3619,7 +3530,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -3644,7 +3555,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -3669,7 +3580,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -3694,7 +3605,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -3720,7 +3631,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4278211792,
+                              "payload": 4280110808,
                               "type": 0,
                             }
                           }
@@ -3735,7 +3646,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       style={
                         [
                           {
-                            "color": "#17243B",
+                            "color": "#111827",
                           },
                           {
                             "fontFamily": "Manrope",
@@ -3762,7 +3673,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       style={
                         [
                           {
-                            "color": "#45546B",
+                            "color": "#4B5563",
                           },
                           {
                             "fontFamily": "Manrope",
@@ -3789,7 +3700,6 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       {
                         "alignItems": "center",
                         "flexDirection": "row",
-                        "flexWrap": "wrap",
                         "gap": 6,
                       }
                     }
@@ -3810,7 +3720,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       minX={0}
                       minY={0}
                       pointerEvents="none"
-                      stroke="#5C6A80"
+                      stroke="#5F6B7A"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
@@ -3845,7 +3755,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                         }
                         stroke={
                           {
-                            "payload": 4284246656,
+                            "payload": 4284443514,
                             "type": 0,
                           }
                         }
@@ -3867,7 +3777,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4284246656,
+                              "payload": 4284443514,
                               "type": 0,
                             }
                           }
@@ -3889,7 +3799,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                           }
                           stroke={
                             {
-                              "payload": 4284246656,
+                              "payload": 4284443514,
                               "type": 0,
                             }
                           }
@@ -3904,7 +3814,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       style={
                         [
                           {
-                            "color": "#5C6A80",
+                            "color": "#5F6B7A",
                           },
                           {
                             "fontFamily": "Manrope",
@@ -3978,7 +3888,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
             "flex": 1,
           },
           {
-            "backgroundColor": "#F6F7FB",
+            "backgroundColor": "#FAFBF9",
           },
         ]
       }
@@ -4026,7 +3936,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
               style={
                 [
                   {
-                    "color": "#17243B",
+                    "color": "#111827",
                   },
                   {
                     "fontFamily": "Manrope",
@@ -4056,7 +3966,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                   },
                   {
                     "backgroundColor": "#FFFFFF",
-                    "borderRadius": 8,
+                    "borderRadius": 12,
                     "boxShadow": "none",
                     "elevation": 0,
                     "padding": 16,
@@ -4071,7 +3981,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                 style={
                   [
                     {
-                      "color": "#931C11",
+                      "color": "#B91C1C",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -4096,7 +4006,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                 style={
                   [
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -4151,8 +4061,8 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                 style={
                   {
                     "alignItems": "center",
-                    "backgroundColor": "#EBEEF5",
-                    "borderColor": "#DCE2EC",
+                    "backgroundColor": "#F1F3F5",
+                    "borderColor": "#E4E7EC",
                     "borderRadius": 999,
                     "flexDirection": "row",
                     "gap": 8,
@@ -4184,7 +4094,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                     style={
                       [
                         {
-                          "color": "#17243B",
+                          "color": "#111827",
                         },
                         {
                           "fontFamily": "Manrope",
@@ -4260,7 +4170,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
             "flex": 1,
           },
           {
-            "backgroundColor": "#F6F7FB",
+            "backgroundColor": "#FAFBF9",
           },
         ]
       }
@@ -4315,7 +4225,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                 style={
                   [
                     {
-                      "color": "#17243B",
+                      "color": "#111827",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -4336,30 +4246,6 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
               >
                 Progress
               </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#45546B",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 14,
-                      "fontWeight": "400",
-                      "lineHeight": 21,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                Your recorded performance and training activity.
-              </Text>
             </View>
             <View
               accessibilityLiveRegion="polite"
@@ -4370,7 +4256,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                   },
                   {
                     "backgroundColor": "#FFFFFF",
-                    "borderRadius": 8,
+                    "borderRadius": 12,
                     "boxShadow": "none",
                     "elevation": 0,
                     "padding": 16,
@@ -4385,7 +4271,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                 style={
                   [
                     {
-                      "color": "#931C11",
+                      "color": "#B91C1C",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -4410,7 +4296,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                 style={
                   [
                     {
-                      "color": "#45546B",
+                      "color": "#4B5563",
                     },
                     {
                       "fontFamily": "Manrope",
@@ -4465,8 +4351,8 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                 style={
                   {
                     "alignItems": "center",
-                    "backgroundColor": "#EBEEF5",
-                    "borderColor": "#DCE2EC",
+                    "backgroundColor": "#F1F3F5",
+                    "borderColor": "#E4E7EC",
                     "borderRadius": 999,
                     "flexDirection": "row",
                     "gap": 8,
@@ -4498,7 +4384,7 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                     style={
                       [
                         {
-                          "color": "#17243B",
+                          "color": "#111827",
                         },
                         {
                           "fontFamily": "Manrope",

@@ -280,11 +280,12 @@ describe("SignalWatchScreen verdict cues", () => {
     expectNeutralControl(testId(GAME_ID, "signal"));
   });
 
-  it("animates the live score, reports HUD round progress and lands a final score", async () => {
+  it("shows live score in SessionHeader without duplicate stage strip, reports HUD round progress and lands a final score", async () => {
     await enterStream("verdict-score-seed");
 
-    // Live count-up readout visible during play.
-    expect(screen.getByTestId(testId(GAME_ID, "score-live"))).toBeOnTheScreen();
+    // Live score lives in SessionHeader only; no duplicate in-stage score strip.
+    expect(screen.getByTestId(testId(GAME_ID, "score"))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, "score-live"))).toBeNull();
 
     // The bounded session reports real position to the shared HUD.
     const progress = screen.getByTestId("session-progress");
@@ -298,5 +299,50 @@ describe("SignalWatchScreen verdict cues", () => {
 
     expect(screen.getByTestId(testId(GAME_ID, "results"))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, "score-final"))).toBeOnTheScreen();
+  });
+
+  it("walks through the interactive 4-item practice stream tutorial", async () => {
+    const store = createInMemoryTutorialStore();
+    store.setTutorialState(GAME_ID, {
+      completed: true,
+      replayRequested: false,
+      version: "1.0.0",
+    });
+    const clock = createFakeClock(1000);
+    await render(
+      <SignalWatchScreen
+        clock={clock}
+        tutorialStore={store}
+        sessionSeed="tutorial-stream"
+      />,
+    );
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "help")));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "tutorial-next")));
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "tutorial-briefing-start")),
+    );
+
+    // Item 1 (filler) -> wrong tap SIGNAL shows coaching feedback, then GO advances.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "signal")));
+    expect(
+      screen.getByTestId(testId(GAME_ID, "tutorial-feedback")),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(testId(GAME_ID, "tutorial-practice-progress")),
+    ).toHaveTextContent("1/4");
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "go")));
+    expect(
+      screen.getByTestId(testId(GAME_ID, "tutorial-practice-progress")),
+    ).toHaveTextContent("2/4");
+
+    // Item 2 (signal), Item 3 (filler), Item 4 (signal) -> done!
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "signal")));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "go")));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "signal")));
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "tutorial-done")));
+    expect(screen.queryByTestId(testId(GAME_ID, "tutorial"))).toBeNull();
   });
 });

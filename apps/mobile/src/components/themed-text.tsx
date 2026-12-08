@@ -148,6 +148,6 @@ const styles = StyleSheet.create({
   linkPrimary: { textDecorationLine: 'underline', fontWeight: '700' },
   code: {
     fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: '700' as const }) ?? '500',
+    fontWeight: Platform.select({ android: '700' as const }) ?? '600',
   },
 });

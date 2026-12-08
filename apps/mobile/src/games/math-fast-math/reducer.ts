@@ -27,7 +27,7 @@ import {
   resolveMathDifficulty,
 } from './difficulty';
 import { generateProblem, problemSignature } from './generator';
-import { perfectSessionScore, problemScore } from './scoring';
+import { perfectSessionScore, problemScore, problemSpeedFactor } from './scoring';
 import { ownsContinuation, INITIAL_STATS, createInitialMathState } from './types';
 import type { MathAction, MathGameState, MathStats } from './types';
 
@@ -174,8 +174,9 @@ export function mathGameReducer(
       const correct = Number(state.input) === problem.answer;
       if (correct) {
         const streak = state.stats.streak + 1;
+        const problemBudget = params.timeBudgetMs ?? 0;
         const stats: MathStats = {
-          score: state.stats.score + problemScore(elapsed, params.timeBudgetMs ?? 0),
+          score: state.stats.score + problemScore(elapsed, problemBudget),
           problemsPlayed: state.stats.problemsPlayed + 1,
           problemsCorrect: state.stats.problemsCorrect + 1,
           bestStreak: Math.max(state.stats.bestStreak, streak),
@@ -185,6 +186,8 @@ export function mathGameReducer(
               ? elapsed
               : Math.min(state.stats.fastestMs, elapsed),
           totalCorrectMs: state.stats.totalCorrectMs + elapsed,
+          totalSpeedFactor:
+            state.stats.totalSpeedFactor + problemSpeedFactor(elapsed, problemBudget),
         };
         return {
           ...state,
@@ -362,6 +365,7 @@ export function mathGameReducer(
           // Instant answers: fastest/avg-correct = 0 → normalized 1.
           fastestMs: 0,
           totalCorrectMs: 0,
+          totalSpeedFactor: rounds,
         },
       };
     }

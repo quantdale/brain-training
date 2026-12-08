@@ -26,13 +26,11 @@ for(const module of ['memory-attention-speed','math-language-logic','spatial-fle
   const file=path.join(root,`scripts/artwork/${module}.mjs`);
   if(fs.existsSync(file)){const m=await import(`./${module}.mjs`);for(const id of Object.keys(m.SCENES)){if(scenes[id])throw Error(`Duplicate ${id}`);}Object.assign(scenes,m.SCENES);}
 }
-// The accepted ImageGen source is normalized once, then pinned like other artwork.
-const reactionSource=path.join(root,'scripts/artwork/sources/reaction-time.png');
-if(fs.existsSync(reactionSource))scenes['speed-reaction-time']={domain:'speed',concept:'One stationary green signal button: wait, then react.',mechanic:'Wait for the signal; respond quickly to green and withhold on no-go trials.',interaction:'Tap the stationary signal after it appears.',object:'Raised green signal button.',distinction:'One stationary signal, rather than the changing positions of Tap Rush.',png:fs.readFileSync(reactionSource),labels:[]};
+// All 42 covers compile deterministically through the flat-2D Atelier SVG pipeline.
 const games=fs.readdirSync(path.join(root,'apps/mobile/src/games')).flatMap(dir=>{
   const f=path.join(root,'apps/mobile/src/games',dir,'game.json');return fs.existsSync(f)?[JSON.parse(fs.readFileSync(f,'utf8'))]:[];
 }).sort((a,b)=>a.id.localeCompare(b.id));
-if(!pilot&&(games.length!==42||games.some(g=>!scenes[g.id])||Object.keys(scenes).some(id=>!games.some(g=>g.id===id))))throw Error('Exactly 42 registered cover mappings required');
+if(!pilot&&(games.length===0||games.some(g=>!scenes[g.id])||Object.keys(scenes).some(id=>!games.some(g=>g.id===id))))throw Error(`Exact 1:1 cover mappings required for all ${games.length} registered games`);
 const entries=[],preview=[],matrix=[];
 for(const game of games){
   const s=scenes[game.id];if(!s)continue;
@@ -53,9 +51,9 @@ emit(path.join(out,'inventory.json'),JSON.stringify({schemaVersion:1,width:512,h
 // Numbered only, at the actual 179×112dp illustration footprint; no game titles.
 for(const dark of [false,true]){
  const cols=6,w=190,h=140,rows=Math.ceil(preview.length/cols);
- const fg=dark?'#F3F6FC':'#17243B';
- const backgrounds=dark?{memory:'#422337',attention:'#43291C',speed:'#423715',math:'#1B304E',language:'#153746',logic:'#143A36',flexibility:'#30264E',spatial:'#183A29'}:{memory:'#F8DFEA',attention:'#FFE5D5',speed:'#FFF0BE',math:'#DEE9FF',language:'#D9F3FA',logic:'#D8F3EE',flexibility:'#EDE2FA',spatial:'#DDF5E7'};
- let body=`<rect width="${cols*w}" height="${rows*h}" fill="${dark?'#0D1728':'#F6F7FB'}"/>`;
+ const fg=dark?'#F3F5F8':'#111827';
+ const backgrounds=dark?{memory:'#3B1828',attention:'#3A1F12',speed:'#352B0B',math:'#152542',language:'#102B3D',logic:'#0F2F2C',flexibility:'#261B42',spatial:'#122D1D'}:{memory:'#FCE7F3',attention:'#FFEDD5',speed:'#FEF3C7',math:'#DBEAFE',language:'#E0F2FE',logic:'#CCFBF1',flexibility:'#EDE9FE',spatial:'#DCFCE7'};
+ let body=`<rect width="${cols*w}" height="${rows*h}" fill="${dark?'#0E1117':'#FAFBF9'}"/>`;
  preview.forEach((p,i)=>{const x=i%cols*w,y=Math.floor(i/cols)*h;body+=`<rect x="${x+5}" y="${y+5}" width="180" height="112" rx="8" fill="${backgrounds[scenes[p.game.id].domain]}"/><svg x="${x+5}" y="${y+5}" width="179.2" height="112" viewBox="0 0 320 200">${p.svg}</svg><text x="${x+95}" y="${y+133}" text-anchor="middle" fill="${fg}" font-family="Manrope" font-size="12">${i+1}</text>`;});
  emit(path.join(evidence,`contact-sheet${pilot?'-pilot':''}-${dark?'dark':'light'}.png`),render(`<svg xmlns="http://www.w3.org/2000/svg" width="${cols*w}" height="${rows*h}">${body}</svg>`));
 }

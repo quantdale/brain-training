@@ -8,14 +8,16 @@
  * and length-labelled history rows. All components are purely
  * presentational — every fixture is built by hand, no db/clock/registry.
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import {
+  LegCompleteBeat,
   WorkoutCompletionCard,
   WorkoutFocusExplanation,
   WorkoutHistoryRow,
   WorkoutLengthChips,
+  WorkoutStepper,
   WorkoutTemplateChips,
   WorkoutTemplateDetails,
 } from "@/components/workout";
@@ -361,5 +363,98 @@ describe("WorkoutHistoryRow readability", () => {
     );
     expect(getByTestId("hist-d-name").props.children).toBe("Today's Workout");
     expect(textOf(getByTestId("hist-d-detail"))).toContain("In progress");
+  });
+});
+
+describe("WorkoutStepper", () => {
+  it("renders exit button, N segments with statuses, and tabular leg label", async () => {
+    const onExit = jest.fn();
+    const { getByTestId } = await render(
+      <WorkoutStepper
+        segments={[
+          { status: "completed", domain: "memory", label: "Order Path" },
+          { status: "skipped", domain: "math", label: "Number Line" },
+          { status: "current", domain: "logic", label: "Rule Grid" },
+          { status: "upcoming", domain: "speed", label: "Quick Compare" },
+        ]}
+        currentLegNumber={3}
+        totalLegs={4}
+        onExit={onExit}
+      />,
+    );
+
+    expect(getByTestId("workout-stepper")).toBeTruthy();
+    expect(textOf(getByTestId("workout-leg-label"))).toBe("Leg 3 / 4");
+    expect(getByTestId("workout-stepper-segment-1-skipped")).toBeTruthy();
+
+    await fireEvent.press(getByTestId("workout-exit-button"));
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LegCompleteBeat", () => {
+  it("renders completed game stats, Up Next preview, Continue and Take a break actions", async () => {
+    const onContinue = jest.fn();
+    const onExit = jest.fn();
+    const { getByTestId } = await render(
+      <LegCompleteBeat
+        completedGameName="Order Path"
+        accuracyPercent={92}
+        xp={25}
+        currency={5}
+        nextGameName="Number Line"
+        nextDomainLabel="Math"
+        nextDomainTone="math"
+        onContinue={onContinue}
+        onExit={onExit}
+      />,
+    );
+
+    expect(getByTestId("workout-leg-complete-beat")).toBeTruthy();
+    expect(textOf(getByTestId("workout-beat-game-name"))).toBe("Order Path");
+    expect(textOf(getByTestId("workout-beat-score"))).toBe("92%");
+    expect(getByTestId("workout-beat-xp")).toBeTruthy();
+    expect(getByTestId("workout-beat-coins")).toBeTruthy();
+    expect(getByTestId("workout-beat-next-domain")).toBeTruthy();
+
+    await fireEvent.press(getByTestId("workout-continue-next-leg"));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(getByTestId("workout-beat-exit"));
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WorkoutCompletionCard unified mode", () => {
+  it("shows emblem, coins, streak, expandable breakdown, and Done CTA", async () => {
+    const onDone = jest.fn();
+    const summary = makeSummary({
+      key: "2026-12-08-unified",
+      outcomes: [makeOutcome()],
+    });
+    const { getByTestId, queryByTestId } = await render(
+      <WorkoutCompletionCard
+        mode="unified"
+        summary={summary}
+        totalCoins={30}
+        streakDays={5}
+        resolveGameName={() => "Memory Match"}
+        resolveGameDomain={() => ({ label: "Memory", tone: "memory" })}
+        onDone={onDone}
+        testID="unified"
+      />,
+    );
+
+    expect(getByTestId("unified-emblem")).toBeTruthy();
+    expect(getByTestId("unified-streak")).toBeTruthy();
+    expect(getByTestId("unified-coins")).toBeTruthy();
+    expect(queryByTestId("unified-outcomes")).toBeNull();
+
+    await fireEvent.press(getByTestId("unified-breakdown-toggle"));
+    expect(getByTestId("unified-outcomes")).toBeTruthy();
+    expect(getByTestId("unified-outcome-memory-match")).toBeTruthy();
+
+    await fireEvent.press(getByTestId("workout-summary-done"));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

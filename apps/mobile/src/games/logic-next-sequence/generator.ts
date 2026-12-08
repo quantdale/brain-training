@@ -91,26 +91,29 @@ export interface SolvedPattern {
  * fewer than two terms). The function is total on arbitrary integer input —
  * it never throws and never guesses.
  */
-export function solveSequence(terms: readonly number[]): SolvedPattern | null {
+export function allMatchingPatterns(terms: readonly number[]): SolvedPattern[] {
   if (terms.length < 2) {
-    return null;
+    return [];
   }
+  const matches: SolvedPattern[] = [];
 
   // 1. Arithmetic: all consecutive differences equal.
-  const d = terms[1] - terms[0];
-  let fits = true;
-  for (let i = 2; i < terms.length; i += 1) {
-    if (terms[i] - terms[i - 1] !== d) {
-      fits = false;
-      break;
+  {
+    const d = terms[1] - terms[0];
+    let fits = true;
+    for (let i = 2; i < terms.length; i += 1) {
+      if (terms[i] - terms[i - 1] !== d) {
+        fits = false;
+        break;
+      }
     }
-  }
-  if (fits) {
-    return {
-      family: 'arithmetic',
-      next: terms[terms.length - 1] + d,
-      params: { difference: d },
-    };
+    if (fits) {
+      matches.push({
+        family: 'arithmetic',
+        next: terms[terms.length - 1] + d,
+        params: { difference: d },
+      });
+    }
   }
 
   // 2. Geometric: constant integer ratio ≥ 2 (needs ≥ 3 terms to verify).
@@ -127,11 +130,11 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
         }
       }
       if (isGeometric) {
-        return {
+        matches.push({
           family: 'geometric',
           next: terms[terms.length - 1] * ratio,
           params: { ratio },
-        };
+        });
       }
     }
   }
@@ -153,7 +156,11 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
       }
       if (areSquares) {
         const base = k + terms.length;
-        return { family: 'squares', next: base * base + c, params: { base: k, offset: c } };
+        matches.push({
+          family: 'squares',
+          next: base * base + c,
+          params: { base: k, offset: c },
+        });
       }
     }
   }
@@ -179,11 +186,11 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
           }
           if (areCubes) {
             const base = k + terms.length;
-            return {
+            matches.push({
               family: 'cubes',
               next: base * base * base + c,
               params: { base: k, offset: c },
-            };
+            });
           }
         }
       }
@@ -200,18 +207,16 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
       }
     }
     if (isFib) {
-      return {
+      matches.push({
         family: 'fibonacci',
         next: terms[terms.length - 1] + terms[terms.length - 2],
         params: { first: terms[0], second: terms[1] },
-      };
+      });
     }
   }
 
   // 6. Alternating: two interleaved arithmetic progressions with different
-  //    steps (even indices step by d1, odd indices by d2). Needs ≥ 5 terms:
-  //    with only 4 terms (2 even + 2 odd points) every sequence fits
-  //    trivially, so the check would be meaningless.
+  //    steps (even indices step by d1, odd indices by d2). Needs ≥ 5 terms.
   if (terms.length >= 5) {
     const stepA = terms[2] - terms[0];
     const stepB = terms[3] - terms[1];
@@ -232,14 +237,11 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
         n % 2 === 0
           ? terms[0] + (n / 2) * stepA
           : terms[1] + ((n - 1) / 2) * stepB;
-      return { family: 'alternating', next, params: { first: terms[0], stepA, stepB } };
+      matches.push({ family: 'alternating', next, params: { first: terms[0], stepA, stepB } });
     }
   }
 
-  // 7. Increments: consecutive differences grow by a constant k ≠ 0.
-  //    Needs ≥ 4 terms: with only 3 terms (2 differences) every sequence fits
-  //    trivially, so the check would be meaningless. (k = 0 would be plain
-  //    arithmetic, handled above.)
+  // 7. Increments: consecutive differences grow by a constant k ≠ 0 (needs ≥ 4 terms).
   if (terms.length >= 4) {
     const firstDiff = terms[1] - terms[0];
     const k = terms[2] - terms[1] - firstDiff;
@@ -255,16 +257,33 @@ export function solveSequence(terms: readonly number[]): SolvedPattern | null {
       }
       if (areIncrements) {
         const lastDiff = terms[terms.length - 1] - terms[terms.length - 2];
-        return {
+        matches.push({
           family: 'increments',
           next: terms[terms.length - 1] + lastDiff + k,
           params: { first: terms[0], firstDiff, increment: k },
-        };
+        });
       }
     }
   }
 
-  return null;
+  return matches;
+}
+
+/**
+ * True when the visible prefix has a single unambiguous continuation across
+ * every supported recipe family (no two matching families predict different next terms).
+ */
+export function hasUniqueVisiblePrefix(terms: readonly number[]): boolean {
+  const matches = allMatchingPatterns(terms);
+  if (matches.length === 0) {
+    return false;
+  }
+  const continuations = new Set(matches.map((m) => m.next));
+  return continuations.size === 1;
+}
+
+export function solveSequence(terms: readonly number[]): SolvedPattern | null {
+  return allMatchingPatterns(terms)[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -548,10 +567,16 @@ export function generatePuzzle(input: GeneratePuzzleInput): LogicPuzzle {
     const visible = spec.terms.slice(0, visibleLength);
     const answer = spec.terms[visibleLength];
 
-    // Solver validation: the canonical pattern must be the intended family
-    // and its continuation must be exactly the generated answer.
+    // Solver validation + visible-prefix uniqueness: the canonical pattern must
+    // be the intended family, its continuation must match `answer`, and no other
+    // recipe family may predict a conflicting continuation for `visible`.
     const solved = solveSequence(visible);
-    if (solved === null || solved.family !== family || solved.next !== answer) {
+    if (
+      solved === null ||
+      solved.family !== family ||
+      solved.next !== answer ||
+      !hasUniqueVisiblePrefix(visible)
+    ) {
       continue;
     }
 

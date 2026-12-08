@@ -83,6 +83,23 @@ function expectedRound(seed: string, roundIndex: number, prevAnswer: string | nu
   });
 }
 
+function tileOrderForWord(scrambled: string, target: string): number[] {
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const ch of target) {
+    const idx = scrambled.split('').findIndex((c, i) => c === ch && !used.has(i));
+    used.add(idx);
+    order.push(idx);
+  }
+  return order;
+}
+
+async function spellTiles(scrambled: string, target: string) {
+  for (const idx of tileOrderForWord(scrambled, target)) {
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'letter-tile', String(idx))));
+  }
+}
+
 describe('WordScrambleScreen', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -101,10 +118,10 @@ describe('WordScrambleScreen', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'normal')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
     expect(screen.getByTestId(testId(GAME_ID, 'round', '1'))).toBeOnTheScreen();
-    for (let i = 0; i < NORMAL.optionsCount; i += 1) {
-      expect(screen.getByTestId(testId(GAME_ID, 'option', String(i)))).toBeOnTheScreen();
-    }
+    expect(screen.getByTestId(testId(GAME_ID, 'answer-slots'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'letter-rack'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'submit'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score', 'live'))).toBeNull();
   });
 
   it('opens the tutorial on first play and the dev-only QA button skips it', async () => {
@@ -126,9 +143,7 @@ describe('WordScrambleScreen', () => {
       const expected = expectedRound(seed, round, prevAnswer);
       prevAnswer = expected.answer;
       expect(screen.getByTestId(testId(GAME_ID, 'round', String(round + 1)))).toBeOnTheScreen();
-      await fireEvent.press(
-        screen.getByTestId(testId(GAME_ID, 'option', String(expected.correctIndex))),
-      );
+      await spellTiles(expected.scrambled, expected.answer);
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
       if (round < NORMAL_ROUNDS - 1) {
         expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
@@ -183,9 +198,7 @@ describe('WordScrambleScreen', () => {
       maxWordLength: ADAPTIVE_PARAMS.maxWordLength,
       prevAnswer: null,
     });
-    await fireEvent.press(
-      screen.getByTestId(testId(GAME_ID, 'option', String(round0.correctIndex))),
-    );
+    await spellTiles(round0.scrambled, round0.answer);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-round')));
 
@@ -201,17 +214,25 @@ describe('WordScrambleScreen', () => {
     expect(difficulty.challengeRating).not.toBe(0.5);
   });
 
-  it('marks the wrong pick and the correct word with the scrambled stem visible', async () => {
+  it('supports tactile tile placement, slot return, Backspace/Clear, and shows verdict with scrambled stem visible', async () => {
     const seed = 'verdict-stem';
     await renderScreen({ seed });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'normal')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
 
     const expected = expectedRound(seed, 0, null);
-    const wrongIndex = (expected.correctIndex + 1) % expected.options.length;
-    // Live score is visible while the round is answerable.
-    expect(screen.getByTestId(testId(GAME_ID, 'score', 'live'))).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', String(wrongIndex))));
+    // Tap first tile, return via placed slot, tap two tiles, Backspace, then Clear.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'letter-tile', '0')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'answer-slot', '0')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'letter-tile', '0')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'letter-tile', '1')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'backspace')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'clear')));
+
+    // Submit the raw scrambled order (guaranteed !== answer) to trigger a wrong verdict.
+    for (let i = 0; i < expected.scrambled.length; i += 1) {
+      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'letter-tile', String(i))));
+    }
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
 
     // Verdict headline + panel, derived from the reducer's resolved outcome.
@@ -227,13 +248,6 @@ describe('WordScrambleScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'scrambled-word'))).toHaveTextContent(
       expected.scrambled.toUpperCase(),
     );
-    // Multi-channel verdict: correct option and wrong pick read in words.
-    expect(
-      screen.getByLabelText(`Correct: ${expected.options[expected.correctIndex]}`),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByLabelText(`Wrong pick: ${expected.options[wrongIndex]}`),
-    ).toBeOnTheScreen();
   });
 
   it('tutorial copy matches the untimed mechanics (no speed bonus, no expiry)', async () => {

@@ -85,6 +85,14 @@ export interface GameSessionController {
    */
   begin(): SessionStartIdentity;
   /**
+   * Idempotent start guard: starts a new session only when no non-terminal
+   * session is running (null, `completed`, or `abandoned`), returning `true`
+   * (and optionally invoking `onBegin` with the new `SessionStartIdentity`).
+   * If a session is already active or paused (e.g. double-tapped Start),
+   * returns `false` cleanly without throwing `DuplicateSessionStartError`.
+   */
+  beginIfIdle(onBegin?: (identity: SessionStartIdentity) => void): boolean;
+  /**
    * Guarded pause: refuses (returning false) when no session is running,
    * the lifecycle is not `active`, or `canPause()` returns false; otherwise
    * pauses the lifecycle (freezing timers) and fires `onPause`.
@@ -180,63 +188,82 @@ export function useGameSession(options: UseGameSessionOptions): GameSessionContr
     return () => subscription.remove();
   }, [requestPause]);
 
-  return {
-    // 074: guarded against a DUPLICATE start, and made exception-safe.
-    //
-    // `begin()` used to REPLACE `lifecycleRef.current` without stopping the
-    // previous lifecycle. A second call — a double-tap on a start control, a
-    // remount racing the first mount, a QA hook firing twice — therefore
-    // silently abandoned a live session: its timer kept running, the new
-    // session was persisted, and the abandoned one's completion was dropped with
-    // no error anywhere.
-    //
-    // Two distinct cases, handled differently on purpose:
-    //   - a NON-TERMINAL previous session means the caller is about to discard
-    //     live state, so this THROWS and leaves everything untouched. Silently
-    //     replacing it is the bug; auto-abandoning it would hide a real caller
-    //     error and lose a session the user may still be playing.
-    //   - a TERMINAL previous session (completed/abandoned) is a legitimate
-    //     restart — the normal end of a game followed by a replay. Its timer is
-    //     already frozen by the terminal transition, so there is nothing to
-    //     release and nothing to warn about.
-    begin: useCallback((): SessionStartIdentity => {
+  // 074: guarded against a DUPLICATE start, and made exception-safe.
+  //
+  // `begin()` used to REPLACE `lifecycleRef.current` without stopping the
+  // previous lifecycle. A second call — a double-tap on a start control, a
+  // remount racing the first mount, a QA hook firing twice — therefore
+  // silently abandoned a live session: its timer kept running, the new
+  // session was persisted, and the abandoned one's completion was dropped with
+  // no error anywhere.
+  //
+  // Two distinct cases, handled differently on purpose:
+  //   - a NON-TERMINAL previous session means the caller is about to discard
+  //     live state, so this THROWS and leaves everything untouched. Silently
+  //     replacing it is the bug; auto-abandoning it would hide a real caller
+  //     error and lose a session the user may still be playing.
+  //   - a TERMINAL previous session (completed/abandoned) is a legitimate
+  //     restart — the normal end of a game followed by a replay. Its timer is
+  //     already frozen by the terminal transition, so there is nothing to
+  //     release and nothing to warn about.
+  const begin = useCallback((): SessionStartIdentity => {
+    const previous = lifecycleRef.current;
+    if (previous !== null && !isTerminalSessionStatus(previous.status)) {
+      throw new DuplicateSessionStartError(gameId, previous.status);
+    }
+
+    const lifecycle = new SessionLifecycle({ clock });
+    lifecycle.start();
+    // Publish the new lifecycle BEFORE any work that can throw, so a failure
+    // below can find and release it rather than orphaning a running timer.
+    lifecycleRef.current = lifecycle;
+    try {
+      finalizedRef.current = false;
+      // Perf mark (dev-only no-op in release): opens the game-start→first-
+      // interaction latency window that <GameHost>'s session-body touch
+      // observer closes (campaign 010, debt D4).
+      markGameSessionStart(gameId);
+      const sessionId = createSessionId(gameId);
+      currentSessionIdRef.current = sessionId;
+      // Query parameters are untrusted input. The route parser already
+      // validates their shape; the game-id check here prevents a tampered
+      // launch tuple from claiming a different game's completion.
+      if (workoutLaunch?.gameId === gameId) {
+        registerWorkoutSessionLaunch(sessionId, workoutLaunch);
+      }
+      return { sessionId, startedAtMs: Date.now() };
+    } catch (error) {
+      // A start that fails after the lifecycle is running must not leave a
+      // live timer nobody owns. `abandon()` is the terminal transition, which
+      // freezes the timer; the ref is cleared so the next `begin()` is a
+      // clean first start rather than a duplicate-start refusal against
+      // debris this call created.
+      lifecycle.abandon();
+      lifecycleRef.current = null;
+      currentSessionIdRef.current = null;
+      throw error;
+    }
+  }, [clock, gameId, workoutLaunch]);
+
+  // Idempotent start guard for UI Start controls: double-tapping Start before
+  // React unmounts the intro button must be a clean no-op (`false`) rather
+  // than throwing `DuplicateSessionStartError`.
+  const beginIfIdle = useCallback(
+    (onBegin?: (identity: SessionStartIdentity) => void): boolean => {
       const previous = lifecycleRef.current;
       if (previous !== null && !isTerminalSessionStatus(previous.status)) {
-        throw new DuplicateSessionStartError(gameId, previous.status);
+        return false;
       }
+      const identity = begin();
+      onBegin?.(identity);
+      return true;
+    },
+    [begin],
+  );
 
-      const lifecycle = new SessionLifecycle({ clock });
-      lifecycle.start();
-      // Publish the new lifecycle BEFORE any work that can throw, so a failure
-      // below can find and release it rather than orphaning a running timer.
-      lifecycleRef.current = lifecycle;
-      try {
-        finalizedRef.current = false;
-        // Perf mark (dev-only no-op in release): opens the game-start→first-
-        // interaction latency window that <GameHost>'s session-body touch
-        // observer closes (campaign 010, debt D4).
-        markGameSessionStart(gameId);
-        const sessionId = createSessionId(gameId);
-        currentSessionIdRef.current = sessionId;
-        // Query parameters are untrusted input. The route parser already
-        // validates their shape; the game-id check here prevents a tampered
-        // launch tuple from claiming a different game's completion.
-        if (workoutLaunch?.gameId === gameId) {
-          registerWorkoutSessionLaunch(sessionId, workoutLaunch);
-        }
-        return { sessionId, startedAtMs: Date.now() };
-      } catch (error) {
-        // A start that fails after the lifecycle is running must not leave a
-        // live timer nobody owns. `abandon()` is the terminal transition, which
-        // freezes the timer; the ref is cleared so the next `begin()` is a
-        // clean first start rather than a duplicate-start refusal against
-        // debris this call created.
-        lifecycle.abandon();
-        lifecycleRef.current = null;
-        currentSessionIdRef.current = null;
-        throw error;
-      }
-    }, [clock, gameId, workoutLaunch]),
+  return {
+    begin,
+    beginIfIdle,
 
     requestPause,
 

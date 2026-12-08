@@ -30,7 +30,7 @@ Children should be able to use the general experience appropriately, but child a
 - Expo
 - TypeScript
 - SQLite as canonical local persistence
-- Motion uses React Native `Animated` through the shared `usePressFeedback` hook. `react-native-reanimated` is not a first-party dependency; it remains installed only as a required `expo-router` peer (ADR 0001, amended 2026-09-30 / Change 071). A later return to Reanimated needs a new ADR.
+- Motion uses already-installed `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-svg` for direct manipulation, vector game canvases, and shared transitions alongside `usePressFeedback`, with mandatory monotonic gameplay-clock decoupling and persisted `reduceAnimations` parity (`docs/adr/0008-first-party-reanimated-gesture-svg.md`).
 - Skia where specific games benefit from richer 2D rendering
 
 Native Swift/Kotlin modules are not the default and require demonstrated need. No planned wholesale native rewrite.
@@ -94,7 +94,7 @@ Every game is a self-contained module with its own mechanics, generator/content 
 
 Shared SDK responsibilities include session lifecycle, timers, pause/resume, seeded RNG, results, XP/rating integration, audio/haptics, diagnostics, QA hooks, and version metadata.
 
-Meaningful variants may exist under one core game. Poor/redundant games can be redesigned/deprecated/removed.
+Meaningful variants may exist under one core game. Poor/redundant games can be redesigned/deprecated/removed. Retired/merged games retain append-only tombstone metadata (`docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`) so historical sessions, analytics, achievements, and backups remain intact without mutating historical rows.
 
 If the process is killed mid-game, restart that short game rather than implementing exact mid-session restoration. Completed sessions persist atomically. Backgrounding while alive auto-pauses.
 
@@ -112,7 +112,7 @@ Home is a mixed dashboard with Today's Workout as the primary CTA, followed by s
 
 ## 14. Daily Workout
 
-Normally four games. Selection balances weaker/declining/undertrained domains, recency avoidance, randomness, and occasional stronger-domain variety. Softly avoid same-game consecutive days when alternatives exist.
+Normally four games. Selection balances weaker/declining/undertrained domains, recency avoidance, randomness, and occasional stronger-domain variety (implemented via deterministic membership weighting per `docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`). Softly avoid same-game consecutive days when alternatives exist.
 
 One free reroll; additional rerolls may cost normal in-game currency. Daily systems use the local calendar date and deterministic date-derived seeds where useful.
 
@@ -122,7 +122,7 @@ Every game converts raw results through game-specific normalization before share
 
 raw result -> normalized performance -> expected-difficulty comparison -> domain update -> overall composite.
 
-Expose a transparent overall performance score plus separate domain ratings. Ratings move gradually using hybrid history: lifetime provides stability while recent evidence has greater weight. Inactivity should not directly decay ratings; instead reduce confidence/mark stale.
+Expose a transparent overall performance score plus separate domain ratings. Ratings move gradually using calibrated lifetime+recency estimation (`ratingEngineVersion = 2`, `docs/adr/0009-calibrated-ratings-workout-membership-and-tombstones.md`): lifetime provides stability while recent evidence has greater weight, converging stably without unbounded drift. Inactivity should not directly decay ratings; instead reduce confidence/mark stale.
 
 ## 16. Results and records
 

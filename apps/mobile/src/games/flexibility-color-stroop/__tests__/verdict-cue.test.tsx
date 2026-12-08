@@ -81,8 +81,9 @@ describe('ColorStroopScreen verdict cues', () => {
     const trial = await startTrial('verdict-wrong');
     const wrong = STROOP_COLORS.find((color) => color !== trial.correctAnswer) ?? 'red';
 
-    // The live score readout is visible during play.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Score is shown in the SessionHeader without a duplicate in-stage score strip.
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await answer(wrong);
 
@@ -112,8 +113,8 @@ describe('ColorStroopScreen verdict cues', () => {
     const trial = firstTrial('verdict-timeout');
 
     await act(async () => {
-      clock.advance(2500);
-      jest.advanceTimersByTime(2500);
+      clock.advance(1500);
+      jest.advanceTimersByTime(1500);
     });
 
     const feedback = screen.getByTestId(testId(GAME_ID, 'feedback'));

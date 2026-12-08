@@ -38,6 +38,7 @@ export function describeXpSource(source: string): { label: string; detail?: stri
     case 'achievement':
       return { label: 'Achievement reward', detail: id || undefined };
     case 'streak-milestone':
+    case 'milestone':
       return { label: 'Streak milestone', detail: id || undefined };
     default:
       return { label: 'XP award', detail: source || undefined };
@@ -65,6 +66,7 @@ export function describeLedgerReason(reason: string): { label: string; detail?: 
     case 'cosmetic':
       return { label: 'Cosmetic purchase' };
     case 'reroll':
+    case 'workout-reroll':
       return { label: 'Workout reroll' };
     default:
       return { label: 'Coin update', detail: reason || undefined };

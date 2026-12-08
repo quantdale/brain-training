@@ -9,9 +9,9 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-// 077: only the current rendered, unpaused round may resolve; deadline taps
-// are expired. Historical records retain their original rule version.
-export const SCORING_VERSION = '1.3.0';
+// 1.4 anchors GO RT to committed presentation onset, switches Adaptive rating
+// to parameter-based challenge, and removes wait-phase No-Go spoilers.
+export const SCORING_VERSION = '1.4.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

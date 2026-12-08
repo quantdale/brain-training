@@ -5,6 +5,7 @@ import { createRng } from '@/sdk';
 import { gridSizeFor, VISUAL_SEARCH_DIFFICULTY_PARAMS } from '../difficulty';
 import {
   MAX_TARGET_ATTEMPTS,
+  generateConjunctionRound,
   generateRoundTarget,
   generateSessionTargets,
   isNearDuplicateTarget,
@@ -105,5 +106,33 @@ describe('targetDistance / isNearDuplicateTarget / isValidLayout', () => {
     expect(isValidLayout(0, 0)).toBe(false);
     expect(isValidLayout(4.5, 1)).toBe(false);
     expect(isValidLayout(4, 1.5)).toBe(false);
+  });
+});
+
+describe('generateConjunctionRound (Treisman conjunction search)', () => {
+  it('places exactly one unique target amidst same-shape and same-tone conjunction distractors', () => {
+    const rng = createRng('conjunction-check');
+    for (let r = 0; r < 40; r += 1) {
+      const gridSize = r % 2 === 0 ? 4 : 16;
+      const round = generateConjunctionRound({ rng, roundIndex: r, gridSize, prevTargetIndex: null });
+      expect(round.items).toHaveLength(gridSize);
+      expect(round.items[round.targetIndex]).toEqual(round.target);
+
+      const exactMatches = round.items.filter(
+        (item) => item.shape === round.target.shape && item.tone === round.target.tone,
+      );
+      expect(exactMatches).toHaveLength(1);
+
+      const distractors = round.items.filter((_, idx) => idx !== round.targetIndex);
+      const sameShapeDiffTone = distractors.filter(
+        (d) => d.shape === round.target.shape && d.tone !== round.target.tone,
+      );
+      const diffShapeSameTone = distractors.filter(
+        (d) => d.shape !== round.target.shape && d.tone === round.target.tone,
+      );
+      // Both partial-match classes must be present so neither feature pops out in O(1).
+      expect(sameShapeDiffTone.length).toBeGreaterThanOrEqual(1);
+      expect(diffShapeSameTone.length).toBeGreaterThanOrEqual(1);
+    }
   });
 });

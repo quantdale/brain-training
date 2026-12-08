@@ -149,6 +149,32 @@ describe('next-round', () => {
     expect(state.currentRound?.size).toBe(4);
   });
 
+  it('ignores next-round while paused (PR-16)', () => {
+    let state = startSession('paused-next');
+    state = ruleGridGameReducer(state, { type: 'answer', selectedValue: state.currentRound!.answer, elapsedMs: 500 });
+    state = ruleGridGameReducer(state, { type: 'pause' });
+    const blocked = ruleGridGameReducer(state, { type: 'next-round' });
+    expect(blocked.phase).toBe('roundResult');
+    expect(blocked.roundIndex).toBe(0);
+  });
+
+  it('ladders grid size across 3x3 to 6x6 on adaptive difficulty (PR-13)', () => {
+    let state = startSession('adaptive-ladder', 'adaptive');
+    expect(state.currentRound?.size).toBe(4);
+    // Correct -> escalates to 5, then 6, then caps at 6.
+    state = ruleGridGameReducer(state, { type: 'answer', selectedValue: state.currentRound!.answer, elapsedMs: 500 });
+    state = ruleGridGameReducer(state, { type: 'next-round' });
+    expect(state.currentRound?.size).toBe(5);
+    state = ruleGridGameReducer(state, { type: 'answer', selectedValue: state.currentRound!.answer, elapsedMs: 500 });
+    state = ruleGridGameReducer(state, { type: 'next-round' });
+    expect(state.currentRound?.size).toBe(6);
+    // Miss -> eases down to 5.
+    const wrong = (state.currentRound!.answer + 1) % 6;
+    state = ruleGridGameReducer(state, { type: 'answer', selectedValue: wrong, elapsedMs: 500 });
+    state = ruleGridGameReducer(state, { type: 'next-round' });
+    expect(state.currentRound?.size).toBe(5);
+  });
+
   it('moves to results after the final round', () => {
     let state = startSession('final', 'easy'); // 6 rounds
     for (let round = 0; round < 6; round += 1) {

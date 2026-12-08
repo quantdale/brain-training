@@ -16,7 +16,7 @@ export { PauseOverlay } from './pause-overlay';
 export type { PauseOverlayProps } from './pause-overlay';
 
 export { TutorialFrame } from './tutorial-frame';
-export type { TutorialFrameProps } from './tutorial-frame';
+export type { TutorialFeedback, TutorialFrameProps } from './tutorial-frame';
 
 export { QaPanelShell } from './qa-panel-shell';
 export type { QaPanelShellProps } from './qa-panel-shell';
@@ -33,4 +33,4 @@ export type { DifficultySelectorProps } from './difficulty-selector';
 export { Countdown } from './countdown';
 export type { CountdownProps } from './countdown';
 
-export { usePrefersReducedMotion } from './use-reduced-motion';
+export { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';

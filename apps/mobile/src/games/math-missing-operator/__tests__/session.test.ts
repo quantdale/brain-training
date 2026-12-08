@@ -69,7 +69,7 @@ describe('buildMathMissingOperatorRawResult', () => {
     expect(raw.scoringVersion).toBe('1.0.0');
     expect(raw.difficulty).toBe('normal');
     expect(raw.accuracy).toBeCloseTo(0.6);
-    expect(raw.avgResponseMs).toBe(3000); // 12000 / (5 − 1)
+    expect(raw.avgResponseMs).toBe(4000); // 12000 / 3 correct rounds (AT-08 excludes wrong/timeout)
     expect(raw.generatorInfo).toEqual(
       expect.objectContaining({
         minA: 6,

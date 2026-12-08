@@ -1,0 +1,14 @@
+# Phase A Visual Design Contact Sheet & Baseline Comparison
+
+All 8 design sheets below are isolated Phase A planning assets (not imported into `apps/mobile/`). Compare directly against the real native Android baseline screenshots in `docs/bugfixes/ui-scaling/screenshots/`.
+
+| # | Target Mockup (Atelier Light & Dark) | Baseline Reference Screenshot | Key Transformation |
+| --- | --- | --- | --- |
+| 01 | [01-art-direction-contact-sheet.jpg](./01-art-direction-contact-sheet.jpg) | `apps/mobile/assets/artwork/*.png` & `game-covers/*.png` | Replaces 923 KB unused 3D clay PNGs (w/ Logic/Spatial green collision) & glossy-bar covers with one unified original flat-2D geometric language across all 8 domains + Today's Workout hero |
+| 02 | [02-home-light-dark.jpg](./02-home-light-dark.jpg) | `docs/bugfixes/ui-scaling/screenshots/default-font1-light-home.png` | Replaces clinical blue 10-section dashboard & 4 duplicate subtitles with warm alabaster / deep obsidian canvas, 5-day streak strip, ONE commanding `Today's Workout` hero card, compact 4-game list + `Customize` |
+| 03 | [03-workout-continuous-flow.jpg](./03-workout-continuous-flow.jpg) | `default-font1-dark-start.png` + `default-font1-light-results.png` | Replaces 8-hop disconnected `Intro → Play → Standalone Results` stack with ONE continuous `/workout/[key]` runner, 4-segment stepper, inline Leg Beat, and unified Workout Complete Summary |
+| 04 | [04-games-library-light-dark.jpg](./04-games-library-light-dark.jpg) | `default-font1-light-games.png` | Cuts helper text (`"Swipe to see..."`, `"Open game details"`), adds direct `Play` CTA on Recommended card and unified flat-2D covers across 35 active games |
+| 05 | [05-gameplay-domains-1-4.jpg](./05-gameplay-domains-1-4.jpg) | `default-font1-light-active.png` | Removes dark stage inside light mode & duplicate Score strip; shows Grid Recall 3-state verdict, true animated MOT orbs, Quick Compare direct-tap duel, and spoiler-free Number Line drag ruler |
+| 06 | [06-gameplay-domains-5-8.jpg](./06-gameplay-domains-5-8.jpg) | `default-font1-light-active.png` | Shows Sentence Builder magnetic word rail, Order Path SVG DAG, unified 4-dim WCST Card Sort (auto-advancing), and visible-crease Fold Match |
+| 07 | [07-tutorial-and-standalone-results.jpg](./07-tutorial-and-standalone-results.jpg) | `default-font1-light-tutorial.png` + `default-font1-light-results.png` | Replaces plain white text-wall tutorial with Brilliant-style play-to-learn 3-slot interactive puzzle & emerald drawer; replaces sterile invoice Results with crisp dark-mode summary |
+| 08 | [08-progress-and-profile-light-dark.jpg](./08-progress-and-profile-light-dark.jpg) | `default-font1-light-progress.png` + `default-font1-light-profile.png` | Cuts 17-card textbook disclaimers & Profile helper subtitles; adds Atoms/Brilliant 12-week heatmap, clean domain rows, Appearance segmented control, and `Reduce Animations` toggle |

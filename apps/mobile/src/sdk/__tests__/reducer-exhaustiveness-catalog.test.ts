@@ -72,7 +72,7 @@ describe('every game reducer asserts exhaustiveness', () => {
   it('covers the whole catalog', () => {
     // A guard that silently scanned zero files would pass every other case
     // here, so the count is asserted first.
-    expect(games).toHaveLength(42);
+    expect(games).toHaveLength(35);
   });
 
   it('has the exhaustiveness assertion in every reducer', () => {
@@ -80,7 +80,7 @@ describe('every game reducer asserts exhaustiveness', () => {
       const source = readFileSync(join(GAMES_DIR, game, 'reducer.ts'), 'utf8');
       return !hasExhaustivenessAssertion(source);
     });
-    expect({ checked: games.length, missing }).toEqual({ checked: 42, missing: [] });
+    expect({ checked: games.length, missing }).toEqual({ checked: 35, missing: [] });
   });
 
   it('has no silent `default: return state` fallback left', () => {

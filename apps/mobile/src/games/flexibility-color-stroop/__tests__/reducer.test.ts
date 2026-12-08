@@ -422,3 +422,50 @@ describe('restart resets the previous session outcome', () => {
     expect(state.authoritativeDeltas).toEqual([]);
   });
 });
+
+describe('live adaptive difficulty scaling (PR-13)', () => {
+  it('steps incongruent ratio up and response window down on a correct streak', () => {
+    let state = startSession('adaptive-up', 'adaptive');
+    const initialRatio = state.currentIncongruentRatio;
+    const initialWindow = state.currentStimulusMs;
+    for (let i = 0; i < 3; i += 1) {
+      const trial = state.trials[state.trialIndex];
+      state = colorStroopGameReducer(state, {
+        type: 'submit-answer',
+        answer: trial.correctAnswer,
+        nowMs: state.roundStartedAtMs + 200,
+        stamp: inputStamp(state),
+      });
+      state = colorStroopGameReducer(state, {
+        type: 'next-trial',
+        nowMs: state.roundStartedAtMs + 200,
+        stamp: inputStamp(state),
+      });
+    }
+    expect(state.currentIncongruentRatio).toBeGreaterThan(initialRatio);
+    expect(state.currentStimulusMs).toBeLessThan(initialWindow);
+  });
+
+  it('steps incongruent ratio down and response window up on consecutive misses', () => {
+    let state = startSession('adaptive-down', 'adaptive');
+    const initialRatio = state.currentIncongruentRatio;
+    const initialWindow = state.currentStimulusMs;
+    for (let i = 0; i < 3; i += 1) {
+      const trial = state.trials[state.trialIndex];
+      const wrong = trial.correctAnswer === 'red' ? 'blue' : 'red';
+      state = colorStroopGameReducer(state, {
+        type: 'submit-answer',
+        answer: wrong,
+        nowMs: state.roundStartedAtMs + 200,
+        stamp: inputStamp(state),
+      });
+      state = colorStroopGameReducer(state, {
+        type: 'next-trial',
+        nowMs: state.roundStartedAtMs + 200,
+        stamp: inputStamp(state),
+      });
+    }
+    expect(state.currentIncongruentRatio).toBeLessThan(initialRatio);
+    expect(state.currentStimulusMs).toBeGreaterThan(initialWindow);
+  });
+});

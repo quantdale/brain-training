@@ -71,6 +71,10 @@ export interface ColorStroopDifficultyParams {
   readonly minIncongruentRatio?: number;
   /** Adaptive-only: incongruent ratio upper bound. */
   readonly maxIncongruentRatio?: number;
+  /** Adaptive-only: stimulus window lower bound in ms (fastest/hardest). */
+  readonly minStimulusMs?: number;
+  /** Adaptive-only: stimulus window upper bound in ms (slowest/easiest). */
+  readonly maxStimulusMs?: number;
 }
 
 export type ColorStroopPhase =
@@ -259,6 +263,12 @@ export interface ColorStroopGameState {
   currentCorrect: boolean | null;
   /** Previous trial's outcome for streak tracking. */
   previousCorrect: boolean | null;
+  /** Live incongruent ratio (steps dynamically in adaptive mode). */
+  currentIncongruentRatio: number;
+  /** Live stimulus response window in ms (steps dynamically in adaptive mode). */
+  currentStimulusMs: number;
+  /** Recent trial outcomes (rolling window for adaptive difficulty stepping). */
+  recentOutcomes: readonly boolean[];
   stats: ColorStroopStats;
   forced: boolean;
   xp: number;
@@ -304,6 +314,9 @@ export function createInitialColorStroopState(): ColorStroopGameState {
     currentResponseTimeMs: null,
     currentCorrect: null,
     previousCorrect: null,
+    currentIncongruentRatio: 0.4,
+    currentStimulusMs: 1500,
+    recentOutcomes: [],
     stats: { ...INITIAL_STATS },
     forced: false,
     xp: 0,

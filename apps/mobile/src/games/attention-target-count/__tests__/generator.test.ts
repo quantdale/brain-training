@@ -111,6 +111,32 @@ describe('buildCountOptions', () => {
     const options = buildCountOptions(rng.fork('distinct'), 5, 36);
     expect(new Set(options).size).toBe(options.length);
   });
+
+  it('distributes the correct count across all 5 option slots over 500 seeded Normal/Hard/Expert rounds (PR-15)', () => {
+    const levels: (keyof typeof TARGET_COUNT_DIFFICULTY_PARAMS)[] = ['normal', 'hard', 'expert'];
+    for (const level of levels) {
+      const params = TARGET_COUNT_DIFFICULTY_PARAMS[level];
+      const slotCounts = [0, 0, 0, 0, 0];
+      const totalRounds = 500;
+      let prev: TargetCountRound | null = null;
+      const levelRng = createRng(`pr15-uniform-${level}`);
+      for (let i = 0; i < totalRounds; i += 1) {
+        const round = generateRound({ rng: levelRng, roundIndex: i, params, prevRound: prev });
+        expect(round.options).toHaveLength(5);
+        const slot = round.options.indexOf(round.targetCount);
+        expect(slot).toBeGreaterThanOrEqual(0);
+        expect(slot).toBeLessThan(5);
+        slotCounts[slot] += 1;
+        prev = round;
+      }
+      // Every single slot 0..4 must be populated — never locked to the median (slot 2).
+      for (let slot = 0; slot < 5; slot += 1) {
+        expect(slotCounts[slot]).toBeGreaterThan(20);
+      }
+      // Median slot must not dominate the distribution (previously ~100%).
+      expect(slotCounts[2] / totalRounds).toBeLessThan(0.35);
+    }
+  });
 });
 
 describe('countTargets', () => {

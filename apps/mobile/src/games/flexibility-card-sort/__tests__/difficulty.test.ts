@@ -18,6 +18,9 @@ describe('Flexibility difficulty parameter mapping', () => {
     expect(FLEXIBILITY_DIFFICULTY_PARAMS.easy).toEqual({
       numShapes: 3,
       numColors: 3,
+      numCounts: 3,
+      numFills: 1,
+      numDimensions: 3,
       rounds: 8,
       switchEvery: 4,
       noticeMs: 2000,
@@ -27,6 +30,9 @@ describe('Flexibility difficulty parameter mapping', () => {
     expect(FLEXIBILITY_DIFFICULTY_PARAMS.normal).toEqual({
       numShapes: 3,
       numColors: 3,
+      numCounts: 3,
+      numFills: 1,
+      numDimensions: 3,
       rounds: 10,
       switchEvery: 3,
       noticeMs: 1600,
@@ -36,20 +42,26 @@ describe('Flexibility difficulty parameter mapping', () => {
     expect(FLEXIBILITY_DIFFICULTY_PARAMS.hard).toEqual({
       numShapes: 4,
       numColors: 4,
+      numCounts: 4,
+      numFills: 3,
+      numDimensions: 4,
       rounds: 12,
       switchEvery: 2,
       noticeMs: 1200,
       speedTargetMs: 4000,
-      discoveryRate: 0.5,
+      discoveryRate: 0.6,
     });
     expect(FLEXIBILITY_DIFFICULTY_PARAMS.expert).toEqual({
       numShapes: 4,
       numColors: 4,
+      numCounts: 4,
+      numFills: 3,
+      numDimensions: 4,
       rounds: 12,
       switchEvery: 1,
       noticeMs: 900,
       speedTargetMs: 3000,
-      discoveryRate: 0.66,
+      discoveryRate: 0.75,
     });
   });
 
@@ -65,11 +77,14 @@ describe('Flexibility difficulty parameter mapping', () => {
     expect(ADAPTIVE_PARAMS).toEqual({
       numShapes: 3,
       numColors: 3,
+      numCounts: 3,
+      numFills: 3,
+      numDimensions: 4,
       rounds: 10,
       switchEvery: 2,
       noticeMs: 1200,
       speedTargetMs: 4000,
-      discoveryRate: 0.4,
+      discoveryRate: 0.5,
       minSwitchEvery: 1,
       maxSwitchEvery: 4,
     });

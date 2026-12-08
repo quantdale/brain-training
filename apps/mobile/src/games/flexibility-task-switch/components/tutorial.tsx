@@ -186,7 +186,7 @@ function Demo({ onWrong, onDone, onSkip }: DemoProps) {
         {(round.options as readonly string[]).map((option, index) => (
           <GameButton
             key={index}
-            testID={`${testId(GAME_ID, "tutorial-grid")}.option.${index}`}
+            testID={testId(GAME_ID, "tutorial-grid", "option", String(index))}
             label={option}
             onPress={() => handlePick(index)}
             variant={visualFor(index) === "error" ? "danger" : "primary"}

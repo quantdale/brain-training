@@ -79,7 +79,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               onPress={this.handleReset}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
             >
-              <ThemedText type="smallBold" themeColor="accent">
+              <ThemedText type="smallBold" themeColor="accentText">
                 Try Again
               </ThemedText>
             </Pressable>

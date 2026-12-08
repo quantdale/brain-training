@@ -137,7 +137,7 @@ describe('SymbolTrackerScreen', () => {
   });
 
   it('renders the intro with difficulty options and starts a session', async () => {
-    await renderScreen({ seed: 'intro' });
+    const { clock } = await renderScreen({ seed: 'intro' });
     expect(screen.getByTestId(testId(GAME_ID, 'intro'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'help'))).toBeOnTheScreen();
@@ -155,10 +155,13 @@ describe('SymbolTrackerScreen', () => {
     expect(
       screen.getByTestId(testId(GAME_ID, 'observe-board')),
     ).toBeOnTheScreen();
-    // hard grid is 4×4 = 16 cells; cell 15 exists, 16 does not.
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '1'))).toBeOnTheScreen();
+
+    // After the MOT observe window completes, the 4×4 respond board appears (cells 0..15).
+    await advanceTime(clock, SYMBOL_TRACKER_DIFFICULTY_PARAMS.hard.observeMs);
+    expect(screen.getByTestId(testId(GAME_ID, 'respond-board'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'cell', '15'))).toBeOnTheScreen();
     expect(screen.queryByTestId(testId(GAME_ID, 'cell', '16'))).toBeNull();
-    expect(screen.getByTestId(testId(GAME_ID, 'round', '1'))).toBeOnTheScreen();
   });
 
   it('opens the tutorial on first play, completes it, and does not reopen it', async () => {
@@ -280,7 +283,7 @@ describe('SymbolTrackerScreen', () => {
     expect(input.session.normalizedResult).toBe(1);
     const raw = input.session.rawResult as SymbolTrackerRawResult;
     expect(raw.score).toBe(perfectSessionScore(NORMAL));
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.1');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);

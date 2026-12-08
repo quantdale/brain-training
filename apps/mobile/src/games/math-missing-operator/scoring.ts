@@ -58,10 +58,9 @@ export function accuracyOf(roundsCorrect: number, roundsPlayed: number): number 
 // Re-exported from the shared SDK (single source: canonicalClamp01).
 export { clamp01 };
 
-/** Mean response time (ms) over answered rounds; 0 when none answered. */
+/** Mean response time (ms) over correct rounds only; 0 when none correct (AT-08). */
 export function avgResponseMs(stats: MathMissingOperatorStats): number {
-  const answered = stats.roundsPlayed - stats.timeouts;
-  return answered > 0 ? stats.totalResponseMs / answered : 0;
+  return stats.roundsCorrect > 0 ? stats.totalResponseMs / stats.roundsCorrect : 0;
 }
 
 /** Raw → normalized (see module docs for the formula). */

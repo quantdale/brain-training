@@ -49,7 +49,7 @@ export function GameNotReady({
             {/* Touch target lives on the label: expo-router's Link asChild
                 clone hides the Pressable's own style from the rendered tree,
                 so the 44pt minimum is guaranteed by the visible child. */}
-            <ThemedText type="smallBold" themeColor="accent" style={MinTouchTarget}>
+            <ThemedText type="smallBold" themeColor="accentText" style={MinTouchTarget}>
               {isLoading ? 'Cancel' : 'Back to library'}
             </ThemedText>
           </Pressable>

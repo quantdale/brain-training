@@ -5,10 +5,11 @@
  * comes from this file. Screens and components must not hardcode magic colours
  * or sizes; add a token here instead of inventing a one-off value.
  *
- * Play Lab (change 077, evidence/ART_DIRECTION.md): a cool canvas, humanist
- * bundled type and blue interaction emphasis. Domain/stimulus identities keep
- * their semantic colors. Quiet navy game stages preserve readable task ink;
- * original illustrations live outside the interactive cognitive task.
+ * Atelier Light & Dark (change 082, REFERO_AND_DESIGN_SYSTEM.md): warm alabaster
+ * Light (`#FAFBF9`/`#FFFFFF`) and deep obsidian Dark (`#0E1117`/`#161B22`),
+ * bundled humanist Manrope type, theme-native game stages (`stage` matches
+ * `surface`), warm amber-gold `currency` in both modes, and 8 non-colliding
+ * domain identities.
  *
  * Colour contract: every family exposes five slots so callers pick the right
  * one instead of guessing contrast:
@@ -73,53 +74,54 @@ export type DomainName =
  */
 export const Families = {
   light: {
-    // Blue belongs to interaction: primary action, active destination, selection.
-    accent: { base: '#0061EF', text: '#0054D0', soft: '#E7EFFF', softText: '#163F88', on: '#FFFFFF' },
-    success: { base: '#157A46', text: '#116939', soft: '#DFF2E7', softText: '#0F5230', on: '#FFFFFF' },
-    warning: { base: '#8C5A00', text: '#795000', soft: '#FFF0C8', softText: '#604000', on: '#FFFFFF' },
-    danger: { base: '#A32014', text: '#931C11', soft: '#F9E2DE', softText: '#7C180E', on: '#FFFFFF' },
-    info: { base: '#0D628C', text: '#0B587D', soft: '#D9F1FA', softText: '#084764', on: '#FFFFFF' },
-    streak: { base: '#A94318', text: '#963A14', soft: '#FFE3D4', softText: '#72300F', on: '#FFFFFF' },
-    xp: { base: '#633BAF', text: '#58339D', soft: '#EDE4FA', softText: '#482A7E', on: '#FFFFFF' },
-    currency: { base: '#705900', text: '#624D00', soft: '#F8EEC7', softText: '#4E3D00', on: '#FFFFFF' },
+    // Indigo belongs to interactive focus/selection; primary hero CTAs use `ctaPrimary`.
+    accent: { base: '#2563EB', text: '#1D4ED8', soft: '#DBEAFE', softText: '#1E40AF', on: '#FFFFFF' },
+    success: { base: '#0D7F57', text: '#0B6E4B', soft: '#D1FAE5', softText: '#065F46', on: '#FFFFFF' },
+    warning: { base: '#A16207', text: '#854D0E', soft: '#FEF3C7', softText: '#713F12', on: '#FFFFFF' },
+    danger: { base: '#C81E1E', text: '#B91C1C', soft: '#FEE2E2', softText: '#991B1B', on: '#FFFFFF' },
+    info: { base: '#0373AD', text: '#0369A1', soft: '#E0F2FE', softText: '#075985', on: '#FFFFFF' },
+    streak: { base: '#C2410C', text: '#9A3412', soft: '#FFEDD5', softText: '#7C2D12', on: '#FFFFFF' },
+    xp: { base: '#6D28D9', text: '#5B21B6', soft: '#EDE9FE', softText: '#4C1D95', on: '#FFFFFF' },
+    currency: { base: '#9A6700', text: '#7C5200', soft: '#FEF3C7', softText: '#664300', on: '#FFFFFF' },
   },
   dark: {
     // Luminous fills use dark `on` ink; never force white on a light fill.
-    accent: { base: '#8DBBFF', text: '#A9CCFF', soft: '#223753', softText: '#CFDFFF', on: '#0C2343' },
-    success: { base: '#4CC98A', text: '#6FD8A4', soft: '#12301F', softText: '#9AE8C0', on: '#06281A' },
-    warning: { base: '#FFD166', text: '#FFDB82', soft: '#3C321A', softText: '#FFE6A3', on: '#332400' },
-    danger: { base: '#FF7B67', text: '#FF9A89', soft: '#3A1410', softText: '#FFC0B5', on: '#340B07' },
-    info: { base: '#69C9F0', text: '#8ADAF7', soft: '#143545', softText: '#A9E6FB', on: '#08212D' },
-    streak: { base: '#FF9D5C', text: '#FFB77E', soft: '#3B281A', softText: '#FFD0A5', on: '#321506' },
-    xp: { base: '#B99AFF', text: '#CBB3FF', soft: '#2A2248', softText: '#DFD0FF', on: '#1A1030' },
-    currency: { base: '#62DEC9', text: '#83EBDD', soft: '#143C38', softText: '#A7F4E8', on: '#062B26' },
+    accent: { base: '#60A5FA', text: '#93C5FD', soft: '#152542', softText: '#BFDBFE', on: '#0B1933' },
+    success: { base: '#34D399', text: '#6EE7B7', soft: '#0D2E22', softText: '#A7F3D0', on: '#052318' },
+    warning: { base: '#FBBF24', text: '#FCD34D', soft: '#332507', softText: '#FDE68A', on: '#2B1D00' },
+    danger: { base: '#F87171', text: '#FCA5A5', soft: '#381518', softText: '#FECACA', on: '#330A0A' },
+    info: { base: '#38BDF8', text: '#7DD3FC', soft: '#102B3D', softText: '#BAE6FD', on: '#072230' },
+    streak: { base: '#FB923C', text: '#FDBA74', soft: '#3A1F12', softText: '#FED7AA', on: '#331405' },
+    xp: { base: '#A78BFA', text: '#C4B5FD', soft: '#261B42', softText: '#DDD6FE', on: '#1B0E38' },
+    currency: { base: '#FBBF24', text: '#FDE047', soft: '#332507', softText: '#FEF08A', on: '#2B1D00' },
   },
 } as const satisfies { light: Record<SemanticName, ColorFamily>; dark: Record<SemanticName, ColorFamily> };
 
 /**
- * Domain identity colours. A user learns "Memory is indigo, Speed is gold"
- * once and recognises it in the library, in charts and on mastery surfaces.
+ * Domain identity colours: 8 non-colliding palettes (Memory rose, Attention
+ * orange, Speed amber, Math blue, Language sky, Logic teal, Flexibility
+ * violet, Spatial emerald).
  */
 export const DomainColors = {
   light: {
-    memory: { base: '#A52A5E', text: '#982554', soft: '#F8DFEA', softText: '#762046', on: '#FFFFFF' },
-    attention: { base: '#B34A16', text: '#9F3F12', soft: '#FFE5D5', softText: '#83330D', on: '#FFFFFF' },
-    speed: { base: '#8A6400', text: '#795700', soft: '#FFF0BE', softText: '#654800', on: '#FFFFFF' },
-    math: { base: '#1B55B7', text: '#194DA6', soft: '#DEE9FF', softText: '#153D83', on: '#FFFFFF' },
-    language: { base: '#086A86', text: '#075F79', soft: '#D9F3FA', softText: '#075166', on: '#FFFFFF' },
-    logic: { base: '#0C6E66', text: '#0B625B', soft: '#D8F3EE', softText: '#07534E', on: '#FFFFFF' },
-    flexibility: { base: '#6B36A5', text: '#603092', soft: '#EDE2FA', softText: '#512276', on: '#FFFFFF' },
-    spatial: { base: '#0D743B', text: '#0C6936', soft: '#DDF5E7', softText: '#0C5A31', on: '#FFFFFF' },
+    memory: { base: '#C82D6B', text: '#A82257', soft: '#FCE7F3', softText: '#831843', on: '#FFFFFF' },
+    attention: { base: '#C54815', text: '#A83B10', soft: '#FFEDD5', softText: '#7C2D12', on: '#FFFFFF' },
+    speed: { base: '#9A6700', text: '#7C5200', soft: '#FEF3C7', softText: '#664300', on: '#FFFFFF' },
+    math: { base: '#2563EB', text: '#1D4ED8', soft: '#DBEAFE', softText: '#1E40AF', on: '#FFFFFF' },
+    language: { base: '#0373AD', text: '#0369A1', soft: '#E0F2FE', softText: '#075985', on: '#FFFFFF' },
+    logic: { base: '#0F7A72', text: '#0F766E', soft: '#CCFBF1', softText: '#115E59', on: '#FFFFFF' },
+    flexibility: { base: '#7C3AED', text: '#6D28D9', soft: '#EDE9FE', softText: '#5B21B6', on: '#FFFFFF' },
+    spatial: { base: '#15803D', text: '#166534', soft: '#DCFCE7', softText: '#14532D', on: '#FFFFFF' },
   },
   dark: {
-    memory: { base: '#F28BBC', text: '#FFB4D2', soft: '#422337', softText: '#FFD0E1', on: '#3A0D25' },
-    attention: { base: '#FFAB70', text: '#FFC08E', soft: '#43291C', softText: '#FFD8B7', on: '#351506' },
-    speed: { base: '#FFD75E', text: '#FFE28A', soft: '#423715', softText: '#FFEBAA', on: '#342800' },
-    math: { base: '#78B5FF', text: '#A0CBFF', soft: '#1B304E', softText: '#C7E0FF', on: '#091D35' },
-    language: { base: '#5AD3F3', text: '#8DE2F9', soft: '#153746', softText: '#BDEFFC', on: '#062B39' },
-    logic: { base: '#55DDC6', text: '#83E8D7', soft: '#143A36', softText: '#B1F4E8', on: '#052B26' },
-    flexibility: { base: '#C3A9FF', text: '#D4C0FF', soft: '#30264E', softText: '#E3D7FF', on: '#211337' },
-    spatial: { base: '#6BE39A', text: '#91EEB3', soft: '#183A29', softText: '#B6F5CA', on: '#072B17' },
+    memory: { base: '#F472B6', text: '#F9A8D4', soft: '#3B1828', softText: '#FBCFE8', on: '#380920' },
+    attention: { base: '#FB923C', text: '#FDBA74', soft: '#3A1F12', softText: '#FED7AA', on: '#331405' },
+    speed: { base: '#FACC15', text: '#FDE047', soft: '#352B0B', softText: '#FEF08A', on: '#2B2100' },
+    math: { base: '#60A5FA', text: '#93C5FD', soft: '#152542', softText: '#BFDBFE', on: '#0B1933' },
+    language: { base: '#38BDF8', text: '#7DD3FC', soft: '#102B3D', softText: '#BAE6FD', on: '#072230' },
+    logic: { base: '#2DD4BF', text: '#5EEAD4', soft: '#0F2F2C', softText: '#99F6E4', on: '#052622' },
+    flexibility: { base: '#A78BFA', text: '#C4B5FD', soft: '#261B42', softText: '#DDD6FE', on: '#1B0E38' },
+    spatial: { base: '#4ADE80', text: '#86EFAC', soft: '#122D1D', softText: '#BBF7D0', on: '#052613' },
   },
 } as const satisfies { light: Record<DomainName, ColorFamily>; dark: Record<DomainName, ColorFamily> };
 
@@ -151,14 +153,12 @@ interface NeutralTheme {
   backgroundSelected: string;
   /** Card/sheet surface above the page background. */
   surface: string;
-  /** Immersive play/result stage panel (change 076 lock section 1): charcoal
-   *  in both schemes, always paired with {@link stageInk} copy. */
+  /** Theme-native play/result stage panel (change 082): matches the active
+   *  theme surface (`#FFFFFF` light / `#161B22` dark), paired with {@link stageInk}. */
   stage: string;
   /** Reading type drawn on the stage panel. */
   stageInk: string;
-  /** Urgent/warning text ON the stage panel (review fix: the light-scheme
-   *  warning/danger families measure <4.5:1 on charcoal; these stage pairs
-   *  are contrast-verified against `stage` in both schemes). */
+  /** Urgent/warning text ON the stage panel (contrast-verified against `stage`). */
   stageWarn: string;
   /** Error text ON the stage panel. */
   stageError: string;
@@ -178,6 +178,10 @@ interface NeutralTheme {
   border: string;
   /** Interactive boundary (inputs, toggles, outlines) — ≥3:1 vs surface. */
   borderStrong: string;
+  /** Primary pill CTA fill (high-contrast graphite in light, ivory in dark). */
+  ctaPrimary: string;
+  /** Text/glyph drawn on {@link ctaPrimary} — ≥4.5:1. */
+  ctaPrimaryOn: string;
   /** Pressed/active variant of the brand accent (tactile button states). */
   accentStrong: string;
   /** Scrim behind completion/celebration overlays. */
@@ -192,52 +196,56 @@ interface NeutralTheme {
 
 const NEUTRALS = {
   light: {
-    text: '#17243B',
-    textSecondary: '#45546B',
-    textMuted: '#5C6A80',
-    background: '#F6F7FB',
-    backgroundElement: '#EBEEF5',
-    backgroundSelected: '#DFE7F4',
+    text: '#111827',
+    textSecondary: '#4B5563',
+    textMuted: '#5F6B7A',
+    background: '#FAFBF9',
+    backgroundElement: '#F1F3F5',
+    backgroundSelected: '#E4E9F0',
     surface: '#FFFFFF',
     surfaceRaised: '#FFFFFF',
-    surfaceSunken: '#EDF0F6',
-    meterTrack: '#EDF0F6',
-    stage: '#172132',
-    stageInk: '#FFFFFF',
-    stageWarn: '#FFDB82',
-    stageError: '#FF9A89',
-    stageMuted: '#B9C8DD',
-    stageBorder: 'rgba(255, 255, 255, 0.28)',
-    stageFill: 'rgba(255, 255, 255, 0.08)',
-    border: '#DCE2EC',
-    borderStrong: '#61718B',
-    accentStrong: '#004FC7',
+    surfaceSunken: '#F1F3F5',
+    meterTrack: '#E4E7EC',
+    stage: '#FFFFFF',
+    stageInk: '#111827',
+    stageWarn: '#854D0E',
+    stageError: '#B91C1C',
+    stageMuted: '#5F6B7A',
+    stageBorder: '#E4E7EC',
+    stageFill: '#F1F3F5',
+    border: '#E4E7EC',
+    borderStrong: '#667085',
+    ctaPrimary: '#14181F',
+    ctaPrimaryOn: '#FFFFFF',
+    accentStrong: '#1D4ED8',
     scrim: 'rgba(12, 13, 15, 0.58)',
     overlaySurface: 'rgba(16, 17, 19, 0.94)',
     overlayText: '#FFFFFF',
     overlayTextMuted: '#D9D9D6',
   },
   dark: {
-    text: '#F3F6FC',
-    textSecondary: '#C1CCDC',
-    textMuted: '#A4B2C7',
-    background: '#0D1728',
-    backgroundElement: '#1D2C42',
-    backgroundSelected: '#293D59',
-    surface: '#172132',
-    surfaceRaised: '#203047',
-    surfaceSunken: '#09111F',
-    meterTrack: '#34445D',
-    stage: '#172132',
-    stageInk: '#FFFFFF',
-    stageWarn: '#FFDB82',
-    stageError: '#FF9A89',
-    stageMuted: '#B9C8DD',
-    stageBorder: 'rgba(255, 255, 255, 0.28)',
-    stageFill: 'rgba(255, 255, 255, 0.08)',
-    border: '#34445D',
-    borderStrong: '#91A2BC',
-    accentStrong: '#B2D2FF',
+    text: '#F3F5F8',
+    textSecondary: '#A1ACBC',
+    textMuted: '#8C98A9',
+    background: '#0E1117',
+    backgroundElement: '#1F2630',
+    backgroundSelected: '#273140',
+    surface: '#161B22',
+    surfaceRaised: '#1F2630',
+    surfaceSunken: '#0A0D12',
+    meterTrack: '#2A323F',
+    stage: '#161B22',
+    stageInk: '#F3F5F8',
+    stageWarn: '#FCD34D',
+    stageError: '#FCA5A5',
+    stageMuted: '#A1ACBC',
+    stageBorder: 'rgba(243, 245, 248, 0.18)',
+    stageFill: 'rgba(243, 245, 248, 0.07)',
+    border: '#2A323F',
+    borderStrong: '#8B949E',
+    ctaPrimary: '#F4F6FA',
+    ctaPrimaryOn: '#0E1117',
+    accentStrong: '#93C5FD',
     scrim: 'rgba(5, 6, 8, 0.72)',
     overlaySurface: 'rgba(10, 11, 13, 0.95)',
     overlayText: '#FFFFFF',
@@ -304,35 +312,6 @@ export const Colors: { readonly light: ColorTheme; readonly dark: ColorTheme } =
     ...flattenDomains(DomainColors.dark),
   } as ColorTheme,
 };
-
-/**
- * Non-semantic art pigments used by the code-native Signal Arcade illustrations.
- * UI copy and controls still use `Colors`; these values are deliberately
- * stable so an eight-domain world keeps its recognizable poster ink in both
- * themes without leaking arbitrary hex values into screens.
- */
-export const ArcadePalette = {
-  light: {
-    ink: '#17181A',
-    paper: '#F7F6F3',
-    paperBright: '#FFFFFF',
-    coral: '#D6293A',
-    cyan: '#167E9E',
-    yellow: '#D9A514',
-    mint: '#2E8B6A',
-    violet: '#633BAF',
-  },
-  dark: {
-    ink: '#0B0C0D',
-    paper: '#101114',
-    paperBright: '#1B1D21',
-    coral: '#FF4A57',
-    cyan: '#58B8D8',
-    yellow: '#E8B93E',
-    mint: '#4CC98A',
-    violet: '#B99AFF',
-  },
-} as const;
 
 /** Semantic colour slot usable by themed components (`ThemedView`, `ThemedText`). */
 export type ThemeColor = keyof ColorTheme;
@@ -408,9 +387,9 @@ export const Spacing = {
 export const Radii = {
   extraSmall: 4,
   small: 8,
-  medium: 8,
-  large: 12,
-  extraLarge: 16,
+  medium: 12,
+  large: 16,
+  extraLarge: 22,
   pill: 999,
 } as const;
 

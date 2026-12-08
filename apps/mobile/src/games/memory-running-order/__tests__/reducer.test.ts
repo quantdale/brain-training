@@ -112,22 +112,20 @@ describe("start-session", () => {
   it("uses the selected difficulty params", () => {
     const expert = startSession("e", "expert");
     expect(expert.recallLength).toBe(4);
-    expect(expert.stream).toHaveLength(8);
+    expect(expert.stream).toHaveLength(10);
     const easy = startSession("e2", "easy");
     expect(easy.recallLength).toBe(2);
-    expect(easy.stream).toHaveLength(3);
+    expect(easy.stream).toHaveLength(5);
   });
 });
 
 describe("reveal-tick", () => {
   it("advances through the stream and then moves to input", () => {
-    let state = startSession("r"); // streamLen 4, revealedIndex 0
-    state = runningOrderGameReducer(state, { type: "reveal-tick" });
-    expect(state.revealedIndex).toBe(1);
-    state = runningOrderGameReducer(state, { type: "reveal-tick" });
-    expect(state.revealedIndex).toBe(2);
-    state = runningOrderGameReducer(state, { type: "reveal-tick" });
-    expect(state.revealedIndex).toBe(3);
+    let state = startSession("r"); // streamLen 6, revealedIndex 0
+    for (let i = 1; i < NORMAL.streamLen; i += 1) {
+      state = runningOrderGameReducer(state, { type: "reveal-tick" });
+      expect(state.revealedIndex).toBe(i);
+    }
     state = runningOrderGameReducer(state, { type: "reveal-tick" });
     expect(state.phase).toBe("input");
     expect(state.revealedIndex).toBe(-1);

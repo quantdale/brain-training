@@ -67,9 +67,11 @@ export type RoundOutcome = "correct" | "wrong" | "timeout";
 export interface ChainStep {
   /** Position in the full chain (`words[position]` is the answer). */
   readonly position: number;
-  /** The letter the next word must start with (last letter of `words[position-1]`). */
+  /** The letter the blank word must start with (last letter of `words[position-1]`). */
   readonly requiredFirstLetter: string;
-  /** Shuffled answer options; exactly one starts with `requiredFirstLetter`. */
+  /** The letter the blank word must end with (first letter of `words[position+1]`). */
+  readonly requiredLastLetter: string;
+  /** Shuffled answer options; all start with `requiredFirstLetter`, only one ends with `requiredLastLetter`. */
   readonly options: readonly string[];
   /** Index into `options` of the correct word. */
   readonly correctIndex: number;

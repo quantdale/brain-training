@@ -508,21 +508,6 @@ export default function SignalWatchScreen(
       }>
       {inSession && round !== null ? (
         <>
-          {/* Live score: count-up readout mounted across every session phase
-          so a score change reads as movement, not a jump (R5). The GameHost
-          `score` prop above is untouched. */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
-
           {state.phase === "briefing" ? (
             <>
               <BriefingPanel round={round} survivorIds={survivorIds} />
@@ -565,6 +550,7 @@ export default function SignalWatchScreen(
               </View>
               <StreamView
                 item={currentItem}
+                itemIndex={state.itemIndex}
                 fractionRemaining={
                   1 - Math.min(windowElapsedMs, itemMs) / itemMs
                 }
@@ -591,7 +577,7 @@ export default function SignalWatchScreen(
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "passed" ? "success" : "danger"
+                  state.roundOutcome === "passed" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,
@@ -716,11 +702,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: Spacing.two,
-  },
-  scoreStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
   },
   finalScore: {
     alignItems: "center",

@@ -116,7 +116,7 @@ describe("buildSessionRecord", () => {
         xp: 0, startedAtMs: 10, completedAtMs: 110, activeDurationMs: 100,
       });
       expect(raw.scoringVersion).toBe(scoringVersion);
-      expect(record.scoringVersion).toBe(scoringVersion === '1.1.0' ? 1_001_000 : 1_002_000);
+      expect(record.scoringVersion).toBe(scoringVersion === '1.1.0' ? 1_001_000 : 1_003_000);
       expect(record.rawResult).toBe(raw);
     }
   });

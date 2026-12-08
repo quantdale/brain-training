@@ -57,6 +57,45 @@ function buildForwardEdges(solution: readonly string[]): [string, string][] {
   return edges;
 }
 
+function isSortedInSolutionOrder(
+  edges: readonly (readonly [string, string])[],
+  solution: readonly string[],
+): boolean {
+  if (edges.length < 2) return false;
+  const pos = new Map<string, number>();
+  solution.forEach((item, idx) => pos.set(item, idx));
+  for (let i = 1; i < edges.length; i += 1) {
+    const prevFrom = pos.get(edges[i - 1][0]) ?? 0;
+    const prevTo = pos.get(edges[i - 1][1]) ?? 0;
+    const curFrom = pos.get(edges[i][0]) ?? 0;
+    const curTo = pos.get(edges[i][1]) ?? 0;
+    if (curFrom < prevFrom || (curFrom === prevFrom && curTo < prevTo)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Shuffle displayed precedence clues independently of solution order so the
+ * clue list never leaks the answer via top-to-bottom ordering (PR-15).
+ */
+function shuffleEdges(
+  edges: readonly (readonly [string, string])[],
+  solution: readonly string[],
+  rng: Rng,
+): [string, string][] {
+  const copy: [string, string][] = edges.map(([u, v]) => [u, v]);
+  const shuffled = rng.shuffle(copy);
+  if (shuffled.length >= 2 && isSortedInSolutionOrder(shuffled, solution)) {
+    const last = shuffled.length - 1;
+    const tmp = shuffled[0];
+    shuffled[0] = shuffled[last];
+    shuffled[last] = tmp;
+  }
+  return shuffled;
+}
+
 function constraintText(edges: readonly (readonly [string, string])[]): string[] {
   return edges.map(([from, to]) => `${from} before ${to}`);
 }
@@ -88,7 +127,11 @@ export function generateRound(input: GenerateRoundInput): OrderPathRound {
     }
 
     const fullEdges = buildForwardEdges(solution);
-    const kept = sparsifyEdges(fullEdges, solution, edgeDensityTarget, fork);
+    const kept = shuffleEdges(
+      sparsifyEdges(fullEdges, solution, edgeDensityTarget, fork),
+      solution,
+      fork,
+    );
 
     const round: OrderPathRound = {
       items: [...chosenItems],
@@ -106,7 +149,7 @@ export function generateRound(input: GenerateRoundInput): OrderPathRound {
   const fork = rng.fork(`round:${roundIndex}:attempt:${MAX_ATTEMPTS - 1}`);
   const chosenItems = fork.shuffle(ITEM_POOL).slice(0, itemCount).sort();
   const solution = fork.shuffle(chosenItems);
-  const fullEdges = buildForwardEdges(solution);
+  const fullEdges = shuffleEdges(buildForwardEdges(solution), solution, fork);
   const round: OrderPathRound = {
     items: [...chosenItems],
     edges: fullEdges,

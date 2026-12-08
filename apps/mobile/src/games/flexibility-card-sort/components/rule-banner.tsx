@@ -25,10 +25,12 @@ export interface RuleBannerProps {
   masked?: boolean;
 }
 
-/** Player-facing rule labels ("match by COLOR" / "match by SHAPE"). */
+/** Player-facing rule labels across all 4 WCST dimensions. */
 export const RULE_LABELS: Readonly<Record<RuleId, string>> = {
   color: 'Match by COLOR',
   shape: 'Match by SHAPE',
+  count: 'Match by COUNT',
+  fill: 'Match by FILL',
 };
 
 export function RuleBanner({ rule, masked = false }: RuleBannerProps) {

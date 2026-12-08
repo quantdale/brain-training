@@ -4,7 +4,7 @@
  * Mechanics stay here; the card shell is the shared `TutorialFrame` and all
  * generic buttons are the shared `GameButton`. Per-game `BlockShape` boards stay local.
  */
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { createRng, testId } from '@/sdk';
@@ -59,13 +59,28 @@ export interface TutorialProps {
 }
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
-  const [step, setStep] = useState<TutorialStep>('intro');
-  const [demoIndex, setDemoIndex] = useState(0);
+  const [nav, setNav] = useState<{ step: TutorialStep; demoIndex: number }>({
+    step: 'intro',
+    demoIndex: 0,
+  });
   const [attempt, setAttempt] = useState(0);
   const [rounds] = useState<readonly RotationRound[]>(() => [
     buildDemoRound(TUTORIAL_DEMO_SEED, 'same', 'same'),
     buildDemoRound(TUTORIAL_DEMO_SEED, 'different', 'different'),
   ]);
+  const { step, demoIndex } = nav;
+  const currentRound = rounds[demoIndex] ?? null;
+
+  const handleDemoCorrect = useCallback(() => {
+    setNav((prev) => {
+      if (prev.step !== 'demo') return prev;
+      const next = prev.demoIndex + 1;
+      if (next >= rounds.length) {
+        return { step: 'done', demoIndex: prev.demoIndex };
+      }
+      return { step: 'demo', demoIndex: next };
+    });
+  }, [rounds.length]);
 
   return (
     <TutorialFrame gameId={GAME_ID}>
@@ -77,7 +92,11 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
             its color in the same arrangement — answer “Same”. If it is mirrored or has a block changed, answer
             “Different”. Answer before the timer runs out.
           </ThemedText>
-          <GameButton testID={testId(GAME_ID, 'tutorial-next')} label="Try an example" onPress={() => setStep('demo')} />
+          <GameButton
+            testID={testId(GAME_ID, 'tutorial-next')}
+            label="Try an example"
+            onPress={() => setNav({ step: 'demo', demoIndex: 0 })}
+          />
           {onSkip !== undefined ? (
             <GameButton
               testID={testId(GAME_ID, 'tutorial-skip')}
@@ -89,16 +108,13 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         </View>
       ) : null}
 
-      {step === 'demo' ? (
+      {step === 'demo' && currentRound !== null ? (
         <DemoCard
           key={`${demoIndex}:${attempt}`}
-          round={rounds[demoIndex]}
+          round={currentRound}
           roundNumber={demoIndex + 1}
           roundCount={rounds.length}
-          onCorrect={() => {
-            if (demoIndex + 1 >= rounds.length) setStep('done');
-            else setDemoIndex((index) => index + 1);
-          }}
+          onCorrect={handleDemoCorrect}
           onWrong={() => setAttempt((value) => value + 1)}
           onSkip={onSkip}
         />
@@ -129,11 +145,18 @@ interface DemoCardProps {
 
 function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }: DemoCardProps) {
   const [wrongAnswer, setWrongAnswer] = useState<RoundKind | null>(null);
+  // Synchronous lock prevents rapid double-taps before React commits from
+  // firing `onCorrect()` twice and advancing past the end of `rounds` (PR-16).
+  const answeredRef = useRef(false);
 
   const handleAnswer = (answer: RoundKind) => {
-    if (wrongAnswer !== null) return;
-    if (answer === round.kind) onCorrect();
-    else setWrongAnswer(answer);
+    if (answeredRef.current || wrongAnswer !== null) return;
+    if (answer === round.kind) {
+      answeredRef.current = true;
+      onCorrect();
+    } else {
+      setWrongAnswer(answer);
+    }
   };
 
   return (
@@ -160,7 +183,7 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
       </View>
 
       {wrongAnswer !== null ? (
-        <ThemedText type="small" themeColor="warning" testID={testId(GAME_ID, 'tutorial-wrong')}>
+        <ThemedText type="small" themeColor="warningText" testID={testId(GAME_ID, 'tutorial-wrong')}>
           {round.kind === 'same'
             ? 'Not quite — the candidate IS the target rotated. Compare block positions and colors.'
             : 'Not quite — the candidate is NOT a rotation (it is mirrored or has a changed block).'}

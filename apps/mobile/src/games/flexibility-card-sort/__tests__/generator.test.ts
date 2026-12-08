@@ -9,36 +9,39 @@ import {
   generateRound,
   isDiscoveryBlock,
   pickInitialRule,
+  pickNextRule,
   planDiscoveryBlocks,
   validateRound,
 } from '../generator';
 import { FLEXIBILITY_DIFFICULTY_PARAMS } from '../difficulty';
 import type { FlexibilityDifficultyParams, GeneratedRound, RuleId } from '../types';
-import { matchesUnder, otherRule } from '../types';
+import { activeRulesFor, matchesUnder } from '../types';
 
-/** Rule of round `i` for fixed params: blocks alternate from the seed's rule. */
-function ruleForRound(initialRule: RuleId, roundIndex: number, switchEvery: number): RuleId {
-  const block = Math.floor(roundIndex / switchEvery);
-  return block % 2 === 0 ? initialRule : otherRule(initialRule);
-}
-
-/** Full session: consecutive rounds with alternating rules and target avoidance. */
+/** Full session: consecutive rounds with 3–4 dim rule shifts and target avoidance. */
 function fullSession(
   seed: string,
   params: FlexibilityDifficultyParams,
 ): GeneratedRound[] {
   const rng = createRng(seed);
-  const initialRule = pickInitialRule(rng);
+  let rule = pickInitialRule(rng, params.numDimensions);
+  let lastBlock = 0;
   const rounds: GeneratedRound[] = [];
   let prevTarget = null;
   for (let roundIndex = 0; roundIndex < params.rounds; roundIndex += 1) {
-    const rule = ruleForRound(initialRule, roundIndex, params.switchEvery);
+    const block = Math.floor(roundIndex / params.switchEvery);
+    if (block !== lastBlock) {
+      rule = pickNextRule(rng, block, rule, params.numDimensions);
+      lastBlock = block;
+    }
     const round = generateRound({
       rng,
       roundIndex,
       rule,
       numShapes: params.numShapes,
       numColors: params.numColors,
+      numCounts: params.numCounts,
+      numFills: params.numFills,
+      numDimensions: params.numDimensions,
       prevTarget,
     });
     rounds.push(round);
@@ -72,7 +75,9 @@ describe('generateRound', () => {
       prevTarget: null,
     });
     expect(round.candidates).toHaveLength(CANDIDATE_COUNT);
-    expect(new Set(round.candidates.map((card) => `${card.shape}:${card.color}`)).size).toBe(4);
+    expect(
+      new Set(round.candidates.map((card) => `${card.shape}:${card.color}:${card.count}:${card.fill}`)).size,
+    ).toBe(4);
     expect(round.correctIndex).toBeGreaterThanOrEqual(0);
     expect(round.correctIndex).toBeLessThan(4);
   });
@@ -103,19 +108,32 @@ describe('generateRound', () => {
       for (let seed = 1; seed <= 50; seed += 1) {
         const sessions = fullSession(String(seed), params);
         for (const round of sessions) {
-          expect(validateRound(round, params.numShapes, params.numColors)).toEqual([]);
+          expect(
+            validateRound(
+              round,
+              params.numShapes,
+              params.numColors,
+              params.numCounts,
+              params.numFills,
+              params.numDimensions,
+            ),
+          ).toEqual([]);
         }
       }
     }
   });
 
-  it('makes the rule switch meaningful: the correct card disagrees across rules', () => {
+  it('makes the rule switch meaningful: the correct card disagrees across all inactive rules', () => {
+    const params = FLEXIBILITY_DIFFICULTY_PARAMS.hard;
+    const activeRules = activeRulesFor(params.numDimensions);
     for (let seed = 1; seed <= 40; seed += 1) {
-      const sessions = fullSession(String(seed), FLEXIBILITY_DIFFICULTY_PARAMS.normal);
+      const sessions = fullSession(String(seed), params);
       for (const round of sessions) {
         const correct = round.candidates[round.correctIndex];
         expect(matchesUnder(round.rule, correct, round.target)).toBe(true);
-        expect(matchesUnder(otherRule(round.rule), correct, round.target)).toBe(false);
+        for (const inactive of activeRules.filter((r) => r !== round.rule)) {
+          expect(matchesUnder(inactive, correct, round.target)).toBe(false);
+        }
         for (let i = 0; i < round.candidates.length; i += 1) {
           if (i !== round.correctIndex) {
             expect(matchesUnder(round.rule, round.candidates[i], round.target)).toBe(false);
@@ -125,24 +143,27 @@ describe('generateRound', () => {
     }
   });
 
-  it('works on the 4×4 alphabet too', () => {
-    const rng = createRng('alphabet-16');
+  it('works on the 4-dimension alphabet (color × shape × count × fill)', () => {
+    const rng = createRng('alphabet-4d');
     const round = generateRound({
       rng,
       roundIndex: 0,
-      rule: 'shape',
+      rule: 'fill',
       numShapes: 4,
       numColors: 4,
+      numCounts: 4,
+      numFills: 3,
+      numDimensions: 4,
       prevTarget: null,
     });
     expect(round.candidates).toHaveLength(4);
-    expect(cardAlphabet(4, 4)).toHaveLength(16);
-    expect(validateRound(round, 4, 4)).toEqual([]);
+    expect(cardAlphabet(4, 4, 4, 3)).toHaveLength(192);
+    expect(validateRound(round, 4, 4, 4, 3, 4)).toEqual([]);
   });
 
   it('is bounded: generation always terminates deterministically', () => {
     const rng = createRng('budget');
-    const prevTarget = { shape: 'circle' as const, color: 'red' as const };
+    const prevTarget = { shape: 'circle' as const, color: 'red' as const, count: 1 as const, fill: 'solid' as const };
     const round = generateRound({
       rng,
       roundIndex: 1,
@@ -156,13 +177,22 @@ describe('generateRound', () => {
   });
 });
 
-describe('pickInitialRule', () => {
-  it('is deterministic and picks a valid rule', () => {
+describe('pickInitialRule & pickNextRule', () => {
+  it('is deterministic and picks across 3–4 active dimensions (no 2-rule giveaway)', () => {
     for (let seed = 1; seed <= 20; seed += 1) {
-      const rule = pickInitialRule(createRng(String(seed)));
-      expect(['color', 'shape'] as RuleId[]).toContain(rule);
+      const rule3 = pickInitialRule(createRng(String(seed)), 3);
+      expect(['color', 'shape', 'count'] as RuleId[]).toContain(rule3);
+      const rule4 = pickInitialRule(createRng(String(seed)), 4);
+      expect(['color', 'shape', 'count', 'fill'] as RuleId[]).toContain(rule4);
     }
-    expect(pickInitialRule(createRng('s'))).toBe(pickInitialRule(createRng('s')));
+    expect(pickInitialRule(createRng('s'), 4)).toBe(pickInitialRule(createRng('s'), 4));
+
+    // After switching away from 'color' with 4 dims, multiple next rules occur across seeds.
+    const nextRules = new Set(
+      Array.from({ length: 30 }, (_, i) => pickNextRule(createRng(`n${i}`), 1, 'color', 4)),
+    );
+    expect(nextRules.has('color')).toBe(false);
+    expect(nextRules.size).toBeGreaterThan(1);
   });
 
   it('produces variety across seeds', () => {

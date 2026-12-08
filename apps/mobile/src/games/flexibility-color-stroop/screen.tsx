@@ -16,7 +16,6 @@
  * trial wrong WITHOUT ending the session.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import { StyleSheet, View } from "react-native";
 import {
   isDevBuild,
   liveAudioHaptics,
@@ -28,7 +27,6 @@ import { pipelineXpRatingHook } from "@/rating/xp-hook";
 import { ThemedText } from "@/components/themed-text";
 import { AnimatedNumber, useSafeBack } from "@/components/ui";
 import { GameButton, StatRow } from "@/components/game-ui";
-import { Spacing } from "@/constants/theme";
 import {
   GameHost,
   GameResults,
@@ -82,6 +80,9 @@ export interface ColorStroopScreenProps {
   /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
+
+/** Crisp non-blocking auto-advance delay after trial feedback (ms). */
+export const FEEDBACK_AUTO_ADVANCE_MS = 350;
 
 export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
   const {
@@ -169,6 +170,23 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     `flip:${state.sessionId}:${state.trialIndex}:${state.deadlineMs}:${remainingWindowMs}`,
   );
 
+  // ---- Crisp non-blocking auto-advance after trial feedback (pause cancels).
+  useEffect(() => {
+    if (state.phase !== 'feedback' || state.paused || state.tutorialOpen) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) {
+        applyGameplayAction({ type: 'next-trial', nowMs: clock.now(), stamp });
+      }
+    }, FEEDBACK_AUTO_ADVANCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.tutorialOpen, applyGameplayAction, clock, stamp]);
+
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
@@ -195,11 +213,19 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     const pausedDurationMs = session.pausedDurationMs();
     const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
     const difficulty = state.difficulty ?? "normal";
-    const resolvedParams = colorStroopParamsFromProfile(state.profile);
+    const baseParams = colorStroopParamsFromProfile(state.profile);
+    const resolvedParams =
+      difficulty === "adaptive"
+        ? {
+            ...baseParams,
+            incongruentRatio: state.currentIncongruentRatio,
+            stimulusMs: state.currentStimulusMs,
+          }
+        : baseParams;
     const challengeRating = sessionChallengeRating(
       difficulty,
       state.profile,
-      resolvedParams.incongruentRatio,
+      state.currentIncongruentRatio,
     );
 
     const raw = buildColorStroopRawResult({
@@ -280,6 +306,8 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     state.trials,
     state.forced,
     state.difficulty,
+    state.currentIncongruentRatio,
+    state.currentStimulusMs,
     session,
     xpHook,
     persistSession,
@@ -409,19 +437,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
       }>
       {inSession && currentTrial ? (
         <>
-          {/* Live score: count-up readout mounted across the trial phases so a
-          score change reads as movement the moment the trial is scored. The
-          header `score` line above is untouched (existing testID contract). */}
-          <View style={styles.scoreRow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
           {state.phase === "flipCue" && (
             <FlipCueBanner
               newRule={state.currentRule}
@@ -521,11 +536,3 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     </GameHost>
   );
 }
-
-const styles = StyleSheet.create({
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-  },
-});

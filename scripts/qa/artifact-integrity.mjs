@@ -330,6 +330,44 @@ export function computeSha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
+/**
+ * Read committed blob bytes for a list of repo-relative paths at `commitSha`
+ * in a single `git cat-file --batch` invocation (orders of magnitude faster
+ * than spawning `git show` per file while hashing the exact committed blobs).
+ */
+export function readCommittedBlobs(root, commitSha, relativePaths) {
+  if (relativePaths.length === 0) return new Map();
+  const request = relativePaths.map((rel) => `${commitSha}:${rel}\n`).join('');
+  const raw = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: root,
+    input: request,
+    windowsHide: true,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const blobs = new Map();
+  let offset = 0;
+  for (const rel of relativePaths) {
+    const nl = raw.indexOf(0x0a, offset);
+    if (nl === -1) {
+      throw new Error(`unexpected EOF reading committed blob header for '${rel}' at ${commitSha}`);
+    }
+    const header = raw.subarray(offset, nl).toString('utf8');
+    offset = nl + 1;
+    if (header.endsWith(' missing')) {
+      throw new Error(`committed input '${rel}' is missing at ${commitSha}`);
+    }
+    const parts = header.split(' ');
+    const size = Number(parts[2]);
+    if (!Number.isSafeInteger(size) || size < 0 || offset + size > raw.length) {
+      throw new Error(`invalid git cat-file header '${header}' for '${rel}' at ${commitSha}`);
+    }
+    blobs.set(rel, raw.subarray(offset, offset + size));
+    offset += size;
+    if (raw[offset] === 0x0a) offset += 1;
+  }
+  return blobs;
+}
+
 /** Load the parent build manifest, verify its APK and every tracked app input. */
 export function loadBuildManifest(file, repoRoot = process.cwd()) {
   const manifestPath = path.resolve(file);
@@ -369,15 +407,43 @@ export function loadBuildManifest(file, repoRoot = process.cwd()) {
     throw new Error(`build manifest APK drift: expected ${manifest.apk.bytes} bytes/${manifest.apk.sha256}, found ${apkBytes.length} bytes/${apkSha256}`);
   }
 
-  let trackedFiles;
+  // Bind verification to the resolved Git commit tree for `manifest.sourceSha`
+  // (PR-14 / PR-22 / PR-23): reading working-tree files via `git ls-files` and
+  // `fs.readFileSync` let working-tree edits spoof or drift from the claimed
+  // commit. Every app input must exist in and hash against `git show <sha>:<path>`.
+  let resolvedCommitSha;
   try {
-    trackedFiles = execFileSync('git', ['ls-files', '--', 'apps/mobile'],
-      { cwd: root, encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
+    resolvedCommitSha = execFileSync(
+      'git',
+      ['rev-parse', '--verify', `${manifest.sourceSha}^{commit}`],
+      { cwd: root, encoding: 'utf8', windowsHide: true },
+    ).trim().toLowerCase();
   } catch (error) {
-    throw new Error(`cannot enumerate tracked app inputs: ${error.stderr?.toString().trim() || error.message}`);
+    throw new Error(
+      `build manifest sourceSha '${manifest.sourceSha}' is not a resolvable Git commit: ${error.stderr?.toString().trim() || error.message}`,
+    );
   }
-  const expectedInputs = new Set(trackedFiles);
+  if (resolvedCommitSha !== manifest.sourceSha.toLowerCase()) {
+    throw new Error(
+      `build manifest sourceSha '${manifest.sourceSha}' resolved to unexpected commit '${resolvedCommitSha}'`,
+    );
+  }
+
+  let committedFiles;
+  try {
+    committedFiles = execFileSync(
+      'git',
+      ['ls-tree', '-r', '--name-only', resolvedCommitSha, '--', 'apps/mobile'],
+      { cwd: root, encoding: 'utf8', windowsHide: true },
+    ).split(/\r?\n/).filter(Boolean);
+  } catch (error) {
+    throw new Error(
+      `cannot enumerate committed app inputs at ${resolvedCommitSha}: ${error.stderr?.toString().trim() || error.message}`,
+    );
+  }
+  const expectedInputs = new Set(committedFiles);
   const seen = new Set();
+  const validatedInputs = [];
   for (const [index, input] of manifest.files.entries()) {
     const fileName = input?.file;
     if (!isRecord(input) || typeof fileName !== 'string' || !sha256Shape(input.sha256)) {
@@ -387,20 +453,42 @@ export function loadBuildManifest(file, repoRoot = process.cwd()) {
     if (!resolved.ok) throw new Error(`build manifest files[${index}] has unsafe path: ${resolved.reason}`);
     if (seen.has(resolved.ownershipKey)) throw new Error(`build manifest repeats input path '${fileName}'`);
     seen.add(resolved.ownershipKey);
-    if (!expectedInputs.has(resolved.relative)) throw new Error(`build manifest input '${fileName}' is not a tracked app build input`);
-    let currentBytes;
-    try { currentBytes = fs.readFileSync(resolved.absolute); }
-    catch (error) { throw new Error(`build manifest input '${fileName}' is unreadable: ${error.code || error.message}`); }
-    const actual = computeSha256(currentBytes);
-    if (actual !== input.sha256.toLowerCase()) {
-      throw new Error(`build manifest input drift for '${fileName}': expected ${input.sha256}, found ${actual}`);
+    if (!expectedInputs.has(resolved.relative)) {
+      throw new Error(`build manifest input '${fileName}' is not present in committed tree ${resolvedCommitSha}`);
+    }
+    validatedInputs.push({ fileName, relative: resolved.relative, expectedSha: input.sha256.toLowerCase() });
+  }
+  let committedBlobs;
+  try {
+    committedBlobs = readCommittedBlobs(
+      root,
+      resolvedCommitSha,
+      validatedInputs.map((item) => item.relative),
+    );
+  } catch (error) {
+    throw new Error(
+      `build manifest committed inputs unreadable at ${resolvedCommitSha}: ${error.stderr?.toString().trim() || error.message}`,
+    );
+  }
+  for (const item of validatedInputs) {
+    const committedBytes = committedBlobs.get(item.relative);
+    if (!committedBytes) {
+      throw new Error(`build manifest committed input '${item.fileName}' is unreadable at ${resolvedCommitSha}`);
+    }
+    const actual = computeSha256(committedBytes);
+    if (actual !== item.expectedSha) {
+      throw new Error(
+        `build manifest committed-tree input drift for '${item.fileName}' at ${resolvedCommitSha}: expected ${item.expectedSha}, found ${actual}`,
+      );
     }
   }
   const missingInputs = [...expectedInputs].filter((input) => !seen.has(resolveArtifactPath(input, root).ownershipKey));
   if (missingInputs.length) throw new Error(`build manifest app input coverage is incomplete (${missingInputs.length} missing; first: ${missingInputs[0]})`);
 
   return {
-    sourceSha: manifest.sourceSha.toLowerCase(),
+    sourceSha: resolvedCommitSha,
+    resolvedCommitSha,
+    verifiedAgainstCommitTree: true,
     apkSha256: manifest.apk.sha256.toLowerCase(),
     apkBytes: manifest.apk.bytes,
     inputCount: seen.size,

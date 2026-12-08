@@ -22,9 +22,20 @@
  */
 
 import { useLocalSearchParams } from "expo-router";
-import { lazy, Suspense, useMemo, useState, type ComponentType } from "react";
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useState,
+  type ComponentType,
+} from "react";
 import { StyleSheet } from "react-native";
 
+import {
+  GameLaunchParamsProvider,
+  useGameLaunchParams,
+  type GameLaunchParams,
+} from "@/components/game-host/launch-params";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GameNotReady } from "@/components/game-not-ready";
 import { ScreenShell } from "@/components/screen-shell";
@@ -35,9 +46,16 @@ import { getGameDefinition, getValidatedGameModule } from "@/registry/registry";
 import { gameScreenLoaders } from "@/registry/registry.generated";
 import { usePersistentTutorialStore } from "@/hooks/use-persistent-tutorial-store";
 import { parseCanonicalGameId } from "@/routing/route-params";
-import type { GameScreenProps } from "@/sdk";
+import { isDifficultyLevel, type DifficultyLevel, type GameScreenProps } from "@/sdk";
 import { WorkoutSessionLaunchProvider } from "@/workout/session-launch-context";
 import { parseWorkoutLaunchProvenance } from "@/workout/session-provenance";
+
+export { useGameLaunchParams, type GameLaunchParams };
+
+type RoutedGameScreenProps = GameScreenProps & {
+  initialDifficulty?: DifficultyLevel;
+  skipIntro?: boolean;
+};
 
 /**
  * Cache lazy-loaded game components to prevent unnecessary remounts.
@@ -50,9 +68,9 @@ import { parseWorkoutLaunchProvenance } from "@/workout/session-provenance";
  * that matters is "a non-conforming module is never made available for
  * rendering", not "the shell looks healthy".
  */
-const lazyComponentCache = new Map<string, ComponentType<GameScreenProps>>();
+const lazyComponentCache = new Map<string, ComponentType<RoutedGameScreenProps>>();
 
-function getLazyGameComponent(gameId: string): ComponentType<GameScreenProps> | undefined {
+function getLazyGameComponent(gameId: string): ComponentType<RoutedGameScreenProps> | undefined {
   if (lazyComponentCache.has(gameId)) {
     return lazyComponentCache.get(gameId);
   }
@@ -67,7 +85,7 @@ function getLazyGameComponent(gameId: string): ComponentType<GameScreenProps> | 
   const LazyComponent = lazy(async () => {
     try {
       const moduleSurface = await getValidatedGameModule(gameId);
-      return { default: moduleSurface.default as ComponentType<GameScreenProps> };
+      return { default: moduleSurface.default as ComponentType<RoutedGameScreenProps> };
     } catch (error) {
       // React.lazy retains rejections forever. Retire only this failed type;
       // successful identities remain stable across renders and route reopens.
@@ -80,10 +98,12 @@ function getLazyGameComponent(gameId: string): ComponentType<GameScreenProps> | 
 }
 
 export default function GameScreen() {
-  const { id, workoutKey, workoutIndex } = useLocalSearchParams<{
+  const { id, workoutKey, workoutIndex, difficulty, skipIntro } = useLocalSearchParams<{
     id: string;
     workoutKey?: string | string[];
     workoutIndex?: string | string[];
+    difficulty?: string | string[];
+    skipIntro?: string | string[];
   }>();
   // App-owned input envelope: a malformed or oversized id never reaches
   // registry lookup or workout-launch selection; it falls through to the
@@ -99,6 +119,17 @@ export default function GameScreen() {
       }),
     [routeGameId, workoutKey, workoutIndex],
   );
+  // Single-step standalone launch (change 083 task 1.5): validate optional
+  // `?difficulty=` and `?skipIntro=1` params from game-detail so standalone
+  // play can enter active play directly with the chosen difficulty.
+  const launchParams = useMemo<GameLaunchParams>(() => {
+    const rawDifficulty = Array.isArray(difficulty) ? difficulty[0] : difficulty;
+    const rawSkipIntro = Array.isArray(skipIntro) ? skipIntro[0] : skipIntro;
+    return {
+      initialDifficulty: isDifficultyLevel(rawDifficulty) ? rawDifficulty : undefined,
+      skipIntro: rawSkipIntro === "1" || rawSkipIntro === "true",
+    };
+  }, [difficulty, skipIntro]);
 
   // Task 10.1: Cache the lazy component identity outside render (lazy creation is intentionally memoized).
   // Deps include `game` itself: getLazyGameComponent is a pure id-keyed cache
@@ -160,7 +191,7 @@ export default function GameScreen() {
             {game.name}
           </ThemedText>
           <ThemedView type="accentSoft" style={styles.categoryPill} testID="game-category">
-            <ThemedText type="caption" themeColor="accent">
+            <ThemedText type="caption" themeColor="accentText">
               {game.primaryCategory}
             </ThemedText>
           </ThemedView>
@@ -194,13 +225,21 @@ export default function GameScreen() {
             }}
           >
             <Suspense fallback={<GameNotReady variant="loading" />}>
-              <WorkoutSessionLaunchProvider provenance={workoutProvenance}>
-                {/* eslint-disable-next-line react-hooks/static-components --
-                    Identity is stable: `lazyComponentCache` is module-level and
-                    keyed by game id, so this returns the same component object
-                    on every render. See the note at the lookup above. */}
-                <GameScreenComponent tutorialStore={tutorialStore} />
-              </WorkoutSessionLaunchProvider>
+              <GameLaunchParamsProvider value={launchParams}>
+                <WorkoutSessionLaunchProvider provenance={workoutProvenance}>
+                  {/* eslint-disable-next-line react-hooks/static-components --
+                      Identity is stable: `lazyComponentCache` is module-level and
+                      keyed by game id, so this returns the same component object
+                      on every render. See the note at the lookup above. */}
+                  <GameScreenComponent
+                    tutorialStore={tutorialStore}
+                    {...(launchParams.initialDifficulty !== undefined
+                      ? { initialDifficulty: launchParams.initialDifficulty }
+                      : {})}
+                    {...(launchParams.skipIntro ? { skipIntro: true } : {})}
+                  />
+                </WorkoutSessionLaunchProvider>
+              </GameLaunchParamsProvider>
             </Suspense>
           </ErrorBoundary>
         )

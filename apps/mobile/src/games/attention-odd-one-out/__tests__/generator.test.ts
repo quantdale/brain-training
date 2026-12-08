@@ -3,10 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import { createRng } from '@/sdk';
 
 import {
+  ANOMALY_PALETTE_HEX,
   DEVIATION_VARIANTS,
   MAX_BOARD_ATTEMPTS,
   MIN_ODD_DISTANCE,
+  STRUCTURAL_DIMENSIONS,
+  describeGlyphSpec,
   generateBoard,
+  isColorOnlyDeviation,
   isConfusable,
   manhattanDistance,
   renderSpecFor,
@@ -47,7 +51,7 @@ describe('generateBoard', () => {
     expect(a).not.toEqual(b);
   });
 
-  it('generates exactly one odd item per board, genuinely different by the deviation dimension', () => {
+  it('generates exactly one odd item per board, genuinely different by one structural dimension', () => {
     for (let subtlety = 0; subtlety < DEVIATION_VARIANTS.length; subtlety += 1) {
       for (let seed = 1; seed <= 12; seed += 1) {
         const board = generateBoard({
@@ -70,14 +74,49 @@ describe('generateBoard', () => {
             index === board.oddIndex ? oddSpec : majoritySpec,
           );
         }
-        // ...and the odd item differs in EXACTLY one dimension.
-        const dims = ['glyph', 'color', 'rotation'] as const;
-        const differing = dims.filter(
+        // ...and the odd item differs in EXACTLY one structural dimension,
+        // never by color alone.
+        expect(oddSpec.palette).toBe(majoritySpec.palette);
+        const differing = STRUCTURAL_DIMENSIONS.filter(
           (dim) => oddSpec[dim] !== majoritySpec[dim],
         );
         expect(differing).toHaveLength(1);
       }
     }
+  });
+
+  it('produces >= 50 unique procedural CVD-safe variants across seeds with zero color-only pairs', () => {
+    const allVariants = DEVIATION_VARIANTS.flat();
+    const catalogKeys = new Set(allVariants.map((v) => v.key));
+    expect(catalogKeys.size).toBe(allVariants.length);
+    expect(catalogKeys.size).toBeGreaterThanOrEqual(50);
+
+    // Every catalog variant must be structurally distinct, CVD-safe, and have
+    // distinct structural accessibility labels for majority vs odd.
+    for (const variant of allVariants) {
+      expect(isColorOnlyDeviation(variant)).toBe(false);
+      expect(variant.majority.palette).toBe(variant.odd.palette);
+      expect(describeGlyphSpec(variant.odd)).not.toBe(describeGlyphSpec(variant.majority));
+    }
+
+    // Palette must not expose red/green keys or legacy red-green hex traps.
+    expect(Object.keys(ANOMALY_PALETTE_HEX)).not.toContain('red');
+    expect(Object.keys(ANOMALY_PALETTE_HEX)).not.toContain('green');
+    expect(Object.values(ANOMALY_PALETTE_HEX)).not.toContain('#1E9E62');
+    expect(Object.values(ANOMALY_PALETTE_HEX)).not.toContain('#D5485B');
+
+    // Across deterministic seeded sessions, the generator surfaces >= 50 unique variants.
+    const observedKeys = new Set<string>();
+    for (let subtlety = 0; subtlety < DEVIATION_VARIANTS.length; subtlety += 1) {
+      for (let seed = 1; seed <= 40; seed += 1) {
+        const boards = boardsForSession(`cvd-variety-${seed}`, 9, subtlety, 6);
+        for (const board of boards) {
+          expect(isColorOnlyDeviation(board.deviation)).toBe(false);
+          observedKeys.add(board.deviation.key);
+        }
+      }
+    }
+    expect(observedKeys.size).toBeGreaterThanOrEqual(50);
   });
 
   it('works on the 16-item grid too', () => {

@@ -23,15 +23,22 @@ import {
   type DomainRatingWithStaleness,
 } from '@/rating/composite';
 import {
+  computeConfidenceK,
   computeCurrency,
+  computeExpectedPerformance,
   computeRatingDelta,
   computeRatingOutcome,
   computeXp,
   createRatingPipeline,
+  difficultyAnchorFromChallenge,
   DIFFICULTY_EXPECTED_PERFORMANCE,
+  DIFFICULTY_RATING_ANCHOR,
   expectedPerformanceFromChallenge,
   MAX_RATING_DELTA_PER_SESSION,
-  RATING_K,
+  RATING_ENGINE_VERSION,
+  RATING_INITIAL_ANCHOR,
+  RATING_K_FLOOR,
+  RATING_SCALE,
   clamp01,
 } from '@/rating/pipeline';
 import {
@@ -281,9 +288,7 @@ describe('domain list de-duplication', () => {
     );
     expect(outcome.deltas.map((d) => d.domain)).toEqual(['Memory', 'Attention']);
     const memory = outcome.deltas.find((d) => d.domain === 'Memory')!;
-    expect(memory.delta).toBe(
-      Math.min(MAX_RATING_DELTA_PER_SESSION, Math.round(RATING_K * (1 - 0.6))),
-    );
+    expect(memory.delta).toBe(computeRatingDelta(1, 'normal', 1));
   });
 
   it('duplicate secondaries collapse without changing the primary delta', () => {
@@ -399,5 +404,140 @@ describe('composite invariants', () => {
     expect(result40.composite).toBe(result36.composite);
     expect(result40.staleDomainCount).toBe(result36.staleDomainCount);
     expect(result40.domains).toEqual(result36.domains);
+  });
+});
+
+describe('Rating Engine v2 calibrated convergence and equilibrium invariants (ADR-0009)', () => {
+  it('exposes RATING_ENGINE_VERSION = 2', () => {
+    expect(RATING_ENGINE_VERSION).toBe(2);
+  });
+
+  it('constant 80% Normal play over 30 sessions converges smoothly to a bounded equilibrium (pure)', () => {
+    // Analytical equilibrium where sigmoid((R* - 1000) / 200) === 0.8:
+    // R* = 1000 + 200 * ln(0.8 / 0.2) ≈ 1277.26.
+    const theoreticalEquilibrium =
+      DIFFICULTY_RATING_ANCHOR.normal + RATING_SCALE * Math.log(0.8 / 0.2);
+
+    let currentRating = RATING_INITIAL_ANCHOR;
+    const deltas: number[] = [];
+    for (let s = 0; s < 30; s++) {
+      const delta = computeRatingDelta(0.8, 'normal', 1, undefined, {
+        currentRating,
+        sessionsPlayed: s,
+      });
+      deltas.push(delta);
+      currentRating += delta;
+    }
+
+    // Gains shrink smoothly (no linear drift) and approach equilibrium without overshooting.
+    expect(deltas[0]).toBeGreaterThan(deltas[29]);
+    expect(deltas[29]).toBeLessThanOrEqual(4);
+    expect(currentRating).toBeGreaterThan(RATING_INITIAL_ANCHOR + 100);
+    expect(currentRating).toBeLessThanOrEqual(Math.ceil(theoreticalEquilibrium));
+
+    // Even after 120 more sessions, rating remains strictly bounded near equilibrium.
+    for (let s = 30; s < 150; s++) {
+      const delta = computeRatingDelta(0.8, 'normal', 1, undefined, {
+        currentRating,
+        sessionsPlayed: s,
+      });
+      currentRating += delta;
+    }
+    expect(currentRating).toBeLessThanOrEqual(Math.ceil(theoreticalEquilibrium));
+    expect(
+      computeRatingDelta(0.8, 'normal', 1, undefined, {
+        currentRating,
+        sessionsPlayed: 150,
+      }),
+    ).toBe(0);
+  });
+
+  it('constant 80% Normal play over 30 persisted sessions converges through db/rating.ts without mutating history', async () => {
+    const adapter = await createMigratedDb();
+    const pipeline = createRatingPipeline({
+      getDomains: (id) => (id === 'memory' ? ['Memory'] : []),
+    });
+    const sessions = new SessionRepository(adapter, () => T0, pipeline);
+    const ratings = new RatingRepository(adapter, () => T0);
+
+    const theoreticalEquilibrium =
+      DIFFICULTY_RATING_ANCHOR.normal + RATING_SCALE * Math.log(0.8 / 0.2);
+
+    const appliedDeltas: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const res = await sessions.completeSession({
+        session: makeSession({
+          id: `conv-${i}`,
+          normalizedResult: 0.8,
+          difficulty: { level: 'normal' },
+          completedAt: T0 + (i + 1) * 60_000,
+        }),
+      });
+      appliedDeltas.push(res.completionOutcome!.deltas[0].delta);
+    }
+
+    const finalRating = await ratings.getRating('Memory');
+    expect(finalRating?.sessions).toBe(30);
+    expect(finalRating!.rating).toBeGreaterThan(INITIAL_RATING + 100);
+    expect(finalRating!.rating).toBeLessThanOrEqual(Math.ceil(theoreticalEquilibrium));
+    expect(appliedDeltas[0]).toBeGreaterThan(appliedDeltas[29]);
+
+    const history = await ratings.getHistory(100);
+    expect(history).toHaveLength(30);
+  });
+
+  it('monotonicity holds across arbitrary current ratings and session counts', () => {
+    for (const currentRating of [600, 1000, 1300, 1600]) {
+      for (const sessionsPlayed of [0, 5, 25]) {
+        const ctx = { currentRating, sessionsPlayed };
+        // Higher performance yields >= delta.
+        for (const level of DIFFICULTIES) {
+          let prev = Number.NEGATIVE_INFINITY;
+          for (let n = 0; n <= 20; n++) {
+            const delta = computeRatingDelta(n / 20, level, 1, undefined, ctx);
+            expect(delta).toBeGreaterThanOrEqual(prev);
+            prev = delta;
+          }
+        }
+        // Harder difficulty at same performance yields >= delta.
+        for (let n = 0; n <= 20; n++) {
+          const perf = n / 20;
+          const easy = computeRatingDelta(perf, 'easy', 1, undefined, ctx);
+          const normal = computeRatingDelta(perf, 'normal', 1, undefined, ctx);
+          const hard = computeRatingDelta(perf, 'hard', 1, undefined, ctx);
+          const expert = computeRatingDelta(perf, 'expert', 1, undefined, ctx);
+          expect(easy).toBeLessThanOrEqual(normal);
+          expect(normal).toBeLessThanOrEqual(hard);
+          expect(hard).toBeLessThanOrEqual(expert);
+        }
+      }
+    }
+  });
+
+  it('manual Easy never increases rating at any current rating or performance', () => {
+    for (const currentRating of [0, 400, 800, 1000, 1400]) {
+      for (let n = 0; n <= 20; n++) {
+        const delta = computeRatingDelta(n / 20, 'easy', 1, undefined, {
+          currentRating,
+          sessionsPlayed: 0,
+        });
+        expect(delta).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  it('difficulty anchor rises monotonically with challengeRating and expected performance falls', () => {
+    let prevAnchor = Number.NEGATIVE_INFINITY;
+    let prevExpected = Number.POSITIVE_INFINITY;
+    for (let c = 0; c <= 100; c++) {
+      const cr = c / 100;
+      const anchor = difficultyAnchorFromChallenge(cr);
+      const expected = computeExpectedPerformance(1000, 'adaptive', cr);
+      expect(anchor).toBeGreaterThanOrEqual(prevAnchor);
+      expect(expected).toBeLessThanOrEqual(prevExpected);
+      prevAnchor = anchor;
+      prevExpected = expected;
+    }
+    expect(computeConfidenceK(1000)).toBeGreaterThanOrEqual(RATING_K_FLOOR);
   });
 });

@@ -403,11 +403,14 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
       if (state.phase === 'roundResult') {
         const isTarget = state.targets.includes(index);
         const isSelected = state.selections.includes(index);
-        if (isSelected && !isTarget) {
-          return 'error';
+        if (isTarget && isSelected) {
+          return 'found';
         }
-        if (isTarget) {
-          return 'correct';
+        if (isTarget && !isSelected) {
+          return 'missed';
+        }
+        if (!isTarget && isSelected) {
+          return 'extra';
         }
         return 'idle';
       }
@@ -436,6 +439,7 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
       onResume={resumeSession}
       onQuit={quitToLibrary}
       interceptBack={inSession}
+      score={String(state.stats.score)}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       header={
         <>
@@ -463,18 +467,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'study' ? (
             <>
               <ThemedText
@@ -547,7 +539,7 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'passed' ? 'success' : 'danger'
+                  state.roundOutcome === 'passed' ? 'successText' : 'dangerText'
                 }
                 testID={testId(
                   GAME_ID,
@@ -662,11 +654,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

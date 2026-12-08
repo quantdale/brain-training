@@ -156,10 +156,10 @@ function DemoBoard({ onDone, onSkip, clock }: DemoBoardProps) {
       return targetSet.has(index) ? "target" : "idle";
     }
     if (targetSet.has(index) && selections.includes(index)) {
-      return "correct";
+      return "found";
     }
     if (!targetSet.has(index) && selections.includes(index)) {
-      return "error";
+      return "extra";
     }
     return "idle";
   };

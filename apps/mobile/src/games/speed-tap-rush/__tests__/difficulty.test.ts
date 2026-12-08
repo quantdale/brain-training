@@ -21,6 +21,7 @@ describe('Tap Rush difficulty parameter mapping', () => {
       minWindowMs: 900,
       windowStepMs: 100,
       targetRadius: 0.09,
+      decoyRate: 0,
     });
     expect(TAP_RUSH_DIFFICULTY_PARAMS.normal).toEqual({
       count: 10,
@@ -29,6 +30,7 @@ describe('Tap Rush difficulty parameter mapping', () => {
       minWindowMs: 700,
       windowStepMs: 100,
       targetRadius: 0.075,
+      decoyRate: 0.2,
     });
     expect(TAP_RUSH_DIFFICULTY_PARAMS.hard).toEqual({
       count: 12,
@@ -37,6 +39,7 @@ describe('Tap Rush difficulty parameter mapping', () => {
       minWindowMs: 550,
       windowStepMs: 100,
       targetRadius: 0.06,
+      decoyRate: 0.25,
     });
     expect(TAP_RUSH_DIFFICULTY_PARAMS.expert).toEqual({
       count: 14,
@@ -45,6 +48,7 @@ describe('Tap Rush difficulty parameter mapping', () => {
       minWindowMs: 450,
       windowStepMs: 100,
       targetRadius: 0.05,
+      decoyRate: 0.3,
     });
   });
 
@@ -56,6 +60,7 @@ describe('Tap Rush difficulty parameter mapping', () => {
       minWindowMs: 600,
       windowStepMs: 100,
       targetRadius: 0.075,
+      decoyRate: 0.2,
       maxWindowBoundMs: 1600,
     });
     // (1100 - 600) / (1600 - 600) = 0.5 → rating 1 - 0.5 = 0.5

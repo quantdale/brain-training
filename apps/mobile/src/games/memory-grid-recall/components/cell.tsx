@@ -2,32 +2,31 @@
  * Cell — one grid cell of the Grid Recall board.
  *
  * Visual states: `idle`, `target` (shown during study), `selected` (the
- * player's own input-phase tap), `correct` (was a target, after scoring),
- * `error` (wrong tap, after scoring).
+ * player's own input-phase tap), `found` (target tapped by player, emerald ✓),
+ * `missed` (target not tapped by player, amber dashed border + outline ring ○ —
+ * NEVER green ✓, fixing AT-07), `extra` (wrong tap on non-target, crimson ✕).
  *
- * Verdicts are multi-channel (PATTERNS-PLAY 6, copying the
- * attention-symbol-tracker cell): `correct`/`error` change the fill AND the
- * border weight AND add a ✓/✕ badge, so a wrong tap never reads as correct.
- * The badge is decorative for screen readers — the cell's accessibility label
- * carries the verdict ("Correct: …" / "Wrong pick: …").
+ * Verdicts are multi-channel: fill + border style/weight + corner glyph/ring
+ * + explicit accessibility label so color is never the sole channel.
  *
- * Accessibility: visible study highlights are named; input labels return to
- * neutral positions ("Cell N") after the pattern is hidden. The
- * `correct`/`error` states are only ever produced for the post-submit
- * round-result board, so the verdict wording (and the solution itself) can
- * never be read off the accessibility tree during the obscured input/pause
- * phases. A cell is only marked `selected` via the a11y state when it is the
- * player's own input-phase selection.
+ * Flip/reveal animation uses React Native's `Animated` (`rotateY`) and snaps
+ * immediately when `usePrefersReducedMotion()` is enabled.
  */
-import { memo } from "react";
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from "react-native";
+import { memo, useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
 
 import { testId } from "@/sdk";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Radii } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { Spacing } from "@/theme/tokens";
-import { MIN_TOUCH_TARGET } from "@/components/a11y";
+import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from "@/components/a11y";
 
 import { GAME_ID } from "../types";
 
@@ -35,8 +34,9 @@ export type CellVisualState =
   | "idle"
   | "target"
   | "selected"
-  | "correct"
-  | "error";
+  | "found"
+  | "missed"
+  | "extra";
 
 export interface CellProps {
   /** 0-based cell index; also the stable part of the semantic testID. */
@@ -47,6 +47,8 @@ export interface CellProps {
   onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 
+const FLIP_DURATION_MS = 180;
+
 export const Cell = memo(function Cell({
   index,
   visual,
@@ -54,56 +56,133 @@ export const Cell = memo(function Cell({
   onPressCell,
 }: CellProps) {
   const theme = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const [flipAnim] = useState(() => new Animated.Value(0));
+  const prevVisualRef = useRef<CellVisualState>(visual);
+
+  useEffect(() => {
+    const prev = prevVisualRef.current;
+    prevVisualRef.current = visual;
+    if (prev === visual) return;
+    if (reducedMotion) {
+      flipAnim.setValue(0);
+      return;
+    }
+    flipAnim.setValue(1);
+    const anim = Animated.timing(flipAnim, {
+      toValue: 0,
+      duration: FLIP_DURATION_MS,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [visual, reducedMotion, flipAnim]);
+
+  const rotateY = flipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "90deg"],
+  });
+
   const backgroundColor =
     visual === "target"
       ? theme.memory
-      : visual === "error"
+      : visual === "extra"
         ? theme.dangerSoft
-        : visual === "correct"
+        : visual === "found"
           ? theme.successSoft
-          : visual === "selected"
-            ? theme.memorySoft
-            : theme.surface;
+          : visual === "missed"
+            ? theme.warningSoft
+            : visual === "selected"
+              ? theme.memorySoft
+              : theme.stage;
   const borderColor =
-    visual === "error"
+    visual === "extra"
       ? theme.danger
-      : visual === "correct"
+      : visual === "found"
         ? theme.success
-        : theme.border;
-  const borderWidth = visual === "error" || visual === "correct" ? 3 : 1.5;
-  const verdictIcon = visual === "correct" ? "check" : visual === "error" ? "close" : null;
-  const verdictFill = visual === "correct" ? theme.success : visual === "error" ? theme.danger : null;
+        : visual === "missed"
+          ? theme.warning
+          : visual === "selected"
+            ? theme.memory
+            : theme.stageBorder;
+  const borderWidth =
+    visual === "extra" || visual === "found"
+      ? 3
+      : visual === "missed"
+        ? 2.5
+        : visual === "selected"
+          ? 2
+          : 1.5;
+  const borderStyle = visual === "missed" ? "dashed" : "solid";
+
+  const verdictIcon =
+    visual === "found" ? "check" : visual === "extra" ? "close" : null;
+  const verdictFill =
+    visual === "found"
+      ? theme.success
+      : visual === "extra"
+        ? theme.danger
+        : null;
   const verdictOn =
-    visual === "correct" ? theme.successOn : visual === "error" ? theme.dangerOn : null;
+    visual === "found"
+      ? theme.successOn
+      : visual === "extra"
+        ? theme.dangerOn
+        : null;
+
   const accessibilityLabel =
-    visual === "correct"
+    visual === "found"
       ? `Correct: Cell ${index + 1}`
-      : visual === "error"
-        ? `Wrong pick: Cell ${index + 1}`
-        : visual === "target" ? `Cell ${index + 1}, highlighted` : `Cell ${index + 1}`;
+      : visual === "missed"
+        ? `Missed target: Cell ${index + 1}`
+        : visual === "extra"
+          ? `Wrong pick: Cell ${index + 1}`
+          : visual === "target"
+            ? `Cell ${index + 1}, highlighted`
+            : `Cell ${index + 1}`;
 
   return (
-    <Pressable
-      testID={testId(GAME_ID, "cell", String(index))}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected: visual === "selected" }}
-      disabled={disabled}
-      onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
-      style={({ pressed }) => [
-        styles.cell,
-        { backgroundColor, borderColor, borderWidth },
-        (pressed || visual === "target") && styles.dim,
-      ]}>
-      {verdictIcon !== null && verdictFill !== null && verdictOn !== null ? (
-        <View
-          testID={testId(GAME_ID, "cell-verdict", String(index))}
-          style={[styles.verdict, { backgroundColor: verdictFill }]}
-          importantForAccessibility="no-hide-descendants">
-          <AppIcon name={verdictIcon} color={verdictOn} size={12} />
-        </View>
-      ) : null}
-    </Pressable>
+    <Animated.View style={{ transform: [{ perspective: 600 }, { rotateY }] }}>
+      <Pressable
+        testID={testId(GAME_ID, "cell", String(index))}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled, selected: visual === "selected" }}
+        disabled={disabled}
+        onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
+        style={({ pressed }) => [
+          styles.cell,
+          { backgroundColor, borderColor, borderWidth, borderStyle },
+          (pressed || visual === "target") && styles.dim,
+        ]}>
+        {verdictIcon !== null && verdictFill !== null && verdictOn !== null ? (
+          <View
+            testID={testId(GAME_ID, "cell-verdict", String(index))}
+            style={[styles.verdict, { backgroundColor: verdictFill }]}
+            importantForAccessibility="no-hide-descendants">
+            <AppIcon name={verdictIcon} color={verdictOn} size={12} />
+          </View>
+        ) : null}
+        {visual === "missed" ? (
+          <View
+            testID={testId(GAME_ID, "cell-verdict", String(index))}
+            style={[
+              styles.verdict,
+              styles.missedBadge,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.warning,
+              },
+            ]}
+            importantForAccessibility="no-hide-descendants">
+            <View
+              testID={testId(GAME_ID, "cell-verdict-missed", String(index))}
+              style={[styles.missedRing, { borderColor: theme.warning }]}
+            />
+          </View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
   );
 });
 
@@ -121,8 +200,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   // Verdict badge: content-sized disc pinned to the cell corner. The fill +
-  // glyph pair is the non-colour-alone verdict channel. No animation here, so
-  // there is nothing for reduced motion to collapse.
+  // glyph/ring pair is the non-colour-alone verdict channel.
   verdict: {
     position: "absolute",
     top: Spacing.one,
@@ -132,5 +210,14 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  missedBadge: {
+    borderWidth: 1.5,
+  },
+  missedRing: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 2,
   },
 });

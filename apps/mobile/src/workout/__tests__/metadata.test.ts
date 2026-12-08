@@ -18,6 +18,7 @@ import {
   parseWorkoutMetadata,
   templateInstanceKey,
   templateSelectionSeed,
+  WORKOUT_ENGINE_VERSION,
   WORKOUT_METADATA_VERSION,
   WORKOUT_SELECTION_SEED_VERSION,
 } from '@/workout/metadata';
@@ -70,10 +71,11 @@ describe('instance keys', () => {
   });
 
   it('pins the version constants', () => {
-    // Campaign 014 Workout V3 bumped metadata to v2 (signal-ranked ordering +
-    // the extended reason vocabulary); the parser still accepts v1 rows.
+    // ADR-0009 Workout V4 bumped engine/seed version to 4 (deterministic weak &
+    // undertrained domain membership weighting); metadata shape stays v3.
     expect(WORKOUT_METADATA_VERSION).toBe(3);
-    expect(WORKOUT_SELECTION_SEED_VERSION).toBe(3);
+    expect(WORKOUT_ENGINE_VERSION).toBe(4);
+    expect(WORKOUT_SELECTION_SEED_VERSION).toBe(4);
   });
 });
 

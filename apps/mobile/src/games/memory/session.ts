@@ -18,7 +18,13 @@ import type { CompleteSessionInput, CompleteSessionResult, GameSessionRecord } f
 
 import { accuracyOf } from './scoring';
 import { GAME_ID } from './types';
-import type { MemoryDifficultyParams, MemoryRawResult, MemoryStats } from './types';
+import type {
+  MemoryDifficultyParams,
+  MemoryRawResult,
+  MemoryRoundMode,
+  MemorySessionMode,
+  MemoryStats,
+} from './types';
 import { versionToNumber } from './versions';
 
 /** Persistence seam so tests can substitute the db layer. */
@@ -37,6 +43,8 @@ export interface BuildRawResultInput {
   readonly generatorVersion: string | null;
   readonly scoringVersion: string;
   readonly difficulty: DifficultyLevel;
+  readonly sessionMode?: MemorySessionMode;
+  readonly modesPlayed?: readonly MemoryRoundMode[];
   readonly params: MemoryDifficultyParams;
   readonly challengeRating: number;
   readonly seed: string;
@@ -53,11 +61,14 @@ export interface BuildRawResultInput {
  * per the SDK generator rule and constitution §21.
  */
 export function buildMemoryRawResult(input: BuildRawResultInput): MemoryRawResult {
+  const sessionMode: MemorySessionMode = input.sessionMode ?? 'mixed';
+  const modesPlayed: readonly MemoryRoundMode[] = input.modesPlayed ?? [];
   const generatorInfo = {
     gridSize: input.params.gridSize,
     revealMs: input.params.revealMs,
     rounds: input.params.rounds,
     initialSequenceLength: input.params.initialSequenceLength,
+    sessionMode,
     rngAlgorithm: RNG_ALGORITHM_VERSION,
   };
   const diagnosticMetadata: DiagnosticMetadata = createDiagnosticMetadata({
@@ -85,6 +96,8 @@ export function buildMemoryRawResult(input: BuildRawResultInput): MemoryRawResul
     revealMs: input.params.revealMs,
     challengeRating: input.challengeRating,
     difficulty: input.difficulty,
+    sessionMode,
+    modesPlayed,
     seed: input.seed,
     gameVersion: input.gameVersion,
     generatorVersion: input.generatorVersion,

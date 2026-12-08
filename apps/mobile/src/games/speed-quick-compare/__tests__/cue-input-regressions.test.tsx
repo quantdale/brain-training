@@ -4,7 +4,7 @@ import type { ComponentProps, ComponentType } from 'react';
 import type { CompleteSessionInput } from '@/db';
 import { createFakeClock, createInMemoryTutorialStore, liveAudioHaptics, testId } from '@/sdk';
 
-import QuickScreen from '../screen';
+import QuickScreen, { AUTO_ADVANCE_CORRECT_MS } from '../screen';
 import type { QuickCompareScreenProps } from '../screen';
 import { quickCompareGameReducer as compareReducer, createInitialQuickCompareState } from '../reducer';
 import OrderScreen from '../../speed-order-sweep/screen';
@@ -136,7 +136,13 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
   it.each(fixtures)('$id rejects an old round expiry after a new round reaches its own deadline', async (fixture) => {
     const { clock, expire } = await mount(fixture);
     await fixture.solve();
-    await fireEvent.press(screen.getByTestId(nextId(fixture)));
+    if (fixture.id === 'speed-quick-compare') {
+      await act(async () => { jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS); });
+    } else if (fixture.id === 'speed-order-sweep') {
+      await act(async () => { jest.advanceTimersByTime(900); });
+    } else {
+      await fireEvent.press(screen.getByTestId(nextId(fixture)));
+    }
     const nextExpiry = timerAt(fixture.nextBudget);
     clock.advance(fixture.nextBudget);
     const audio = jest.spyOn(liveAudioHaptics, 'feedback');
@@ -237,7 +243,7 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
       const index = planned.round!.correctIndex;
       await fireEvent.press(screen.getByTestId(testId(fixture.id, 'option', String(index))));
       planned = compareReducer(planned, { type: 'answer', index, nowMs: planned.roundStartedAtMs ?? 0 });
-      await fireEvent.press(screen.getByTestId(nextId(fixture)));
+      await act(async () => { jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS); });
       if (round + 1 < compare.stats.roundsTotal) planned = compareReducer(planned, { type: 'next-round', spawnedAtMs: 0 });
     }
     await act(async () => {});
@@ -245,7 +251,7 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
     const raw = completeSession.mock.calls[0][0].session.rawResult as { reactions: number[]; diagnosticMetadata: { pausedDurationMs: number }; scoringVersion: string };
     expect(raw.reactions).toEqual([2000, ...Array.from({ length: compare.stats.roundsTotal - 1 }, () => 0)]);
     expect(raw.diagnosticMetadata.pausedDurationMs).toBe(5000);
-    expect(raw.scoringVersion).toBe('1.2.0');
+    expect(raw.scoringVersion).toBe('1.3.0');
     expect(raw).not.toHaveProperty('inputEpoch');
   });
 
@@ -270,12 +276,23 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
     expect(raw).not.toHaveProperty('inputEpoch');
   });
 
-  it.each(fixtures.slice(0, 2))('$id rejects a queued Next while its result is paused', async (fixture) => {
+  it('Quick Compare freezes auto-advance while feedback is paused', async () => {
+    const fixture = fixtures[0];
     await mount(fixture);
     await fixture.solve();
-    const oldNext = mockPress.get(nextId(fixture))!;
     await fireEvent.press(screen.getByTestId(testId(fixture.id, 'pause')));
-    await act(async () => oldNext());
+    await act(async () => { jest.advanceTimersByTime(AUTO_ADVANCE_CORRECT_MS * 3); });
+    await fireEvent.press(screen.getByTestId(testId(fixture.id, 'resume')));
+    expect(screen.queryByTestId(testId(fixture.id, 'round', '1'))).not.toBeNull();
+    expect(screen.queryByTestId(testId(fixture.id, 'round', '2'))).toBeNull();
+  });
+
+  it('Order Sweep freezes auto-advance while its result is paused', async () => {
+    const fixture = fixtures[1];
+    await mount(fixture);
+    await fixture.solve();
+    await fireEvent.press(screen.getByTestId(testId(fixture.id, 'pause')));
+    await act(async () => { jest.advanceTimersByTime(3000); });
     await fireEvent.press(screen.getByTestId(testId(fixture.id, 'resume')));
     expect(screen.queryByTestId(testId(fixture.id, 'round', '1'))).not.toBeNull();
     expect(screen.queryByTestId(testId(fixture.id, 'round', '2'))).toBeNull();
@@ -284,28 +301,39 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
   it('Word Chain does not replay the first rendered answer into an unseen next link', async () => {
     const fixture = fixtures[2];
     await mount(fixture);
-    expect(word.currentRound!.steps.map((step) => step.correctIndex)).toEqual([3, 1, 2]);
-    const first = mockPress.get('language-word-chain.option.3')!;
-    const unseenSecond = mockPress.get('language-word-chain.option.1')!;
+    const steps = word.currentRound!.steps;
+    expect(steps.length).toBeGreaterThanOrEqual(2);
+    const firstIdx = steps[0]!.correctIndex;
+    const secondIdx = steps[1]!.correctIndex;
+    const totalLinks = steps.length;
+    const first = mockPress.get(`language-word-chain.option.${firstIdx}`)!;
+    const unseenSecond = mockPress.get(`language-word-chain.option.${secondIdx}`)!;
     const audio = jest.spyOn(liveAudioHaptics, 'feedback');
     await act(async () => { first(); first(); unseenSecond(); });
     expect(hasResult(fixture)).toBe(false);
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('1 of 3 links filled');
+    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`1 of ${totalLinks} links filled`);
     expect(audio).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId('language-word-chain.option.1'));
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('2 of 3 links filled');
+    await fireEvent.press(screen.getByTestId(`language-word-chain.option.${secondIdx}`));
+    if (totalLinks === 2) {
+      expect(hasResult(fixture)).toBe(true);
+    } else {
+      expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`2 of ${totalLinks} links filled`);
+    }
   });
 
   it('Word Chain ignores a first-step callback replayed after the next step rendered', async () => {
     const fixture = fixtures[2];
     await mount(fixture);
-    const first = mockPress.get('language-word-chain.option.3')!;
-    await fireEvent.press(screen.getByTestId('language-word-chain.option.3'));
+    const steps = word.currentRound!.steps;
+    const firstIdx = steps[0]!.correctIndex;
+    const totalLinks = steps.length;
+    const first = mockPress.get(`language-word-chain.option.${firstIdx}`)!;
+    await fireEvent.press(screen.getByTestId(`language-word-chain.option.${firstIdx}`));
     const audio = jest.spyOn(liveAudioHaptics, 'feedback');
     await act(async () => first());
     expect(hasResult(fixture)).toBe(false);
     expect(audio).not.toHaveBeenCalled();
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('1 of 3 links filled');
+    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`1 of ${totalLinks} links filled`);
   });
 
   it('Order Sweep accepts rapid distinct visible tokens and ignores a duplicate cleared token', async () => {

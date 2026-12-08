@@ -122,6 +122,10 @@ export interface WordScrambleRound {
 export type WordScrambleAction =
   | { type: 'select-difficulty'; level: DifficultyLevel }
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number }
+  | { type: 'place-letter'; tileIndex: number }
+  | { type: 'unplace-letter'; slotIndex: number }
+  | { type: 'backspace-letter' }
+  | { type: 'clear-letters' }
   | { type: 'select-option'; index: number }
   | { type: 'submit-answer' }
   | { type: 'next-round' ; stamp: ResultContinuationStamp }
@@ -174,7 +178,9 @@ export interface WordScrambleGameState {
   roundIndex: number;
   /** Current round data (answer, scrambled, options, category). */
   currentRound: WordScrambleRound | null;
-  /** Index of the selected option (-1 = none selected). */
+  /** Indices into `currentRound.scrambled` placed in the answer slots so far. */
+  placedTileIndices: readonly number[];
+  /** Legacy index of the selected option (-1 = none selected). */
   selectedIndex: number;
   /** Whether the answer has been submitted. */
   submitted: boolean;
@@ -214,6 +220,7 @@ export function createInitialWordScrambleState(): WordScrambleGameState {
     pausedDurationMs: 0,
     roundIndex: 0,
     currentRound: null,
+    placedTileIndices: [],
     selectedIndex: -1,
     submitted: false,
     roundOutcome: null,

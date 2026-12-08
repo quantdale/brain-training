@@ -13,6 +13,7 @@
  */
 import type { AppDatabase } from '@/db';
 import { InsufficientFundsError } from '@/db';
+import { setActiveCosmeticSlot } from './active';
 import { equipCosmetic, grantOwned, isCosmeticOwned } from './state';
 import type { CosmeticDef, CosmeticProgression } from './types';
 
@@ -95,7 +96,7 @@ export async function equipCosmeticPersisted(
   def: CosmeticDef,
   progression: CosmeticProgression,
 ): Promise<boolean> {
-  return db.transaction(async (txn) => {
+  const equipped = await db.transaction(async (txn) => {
     const settings = (await db.profile.get(txn))?.settings ?? {};
     if (!isCosmeticOwned(def, progression, settings)) {
       return false;
@@ -103,4 +104,8 @@ export async function equipCosmeticPersisted(
     await db.profile.update({ settings: equipCosmetic(settings, def.slot, def.id) }, txn);
     return true;
   });
+  if (equipped) {
+    setActiveCosmeticSlot(def.slot, def.id);
+  }
+  return equipped;
 }

@@ -1,21 +1,17 @@
 /**
- * MemoryScreen — the Memory game (sequence-recall variant).
+ * MemoryScreen — flagship Memory game (Path, Reverse, Blind, and Timed modes).
  *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Memory-specific — the reducer wiring, the reveal pacing timer,
- * the scoring/persistence pipeline, and the grid view.
+ * GameHost-based slice (campaign 010, architecture-debt D1; upgraded in 084):
+ * shared session lifecycle, auto-pause, tutorial/QA gating, intro/pause/results
+ * chrome and the Android back-guard live in `@/components/game-host`; this
+ * module owns the reducer wiring, committed-onset recall timing, reveal/timed
+ * pacing, constellation trail rendering, and scoring/persistence.
  *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels reveal
- * pacing; resuming re-schedules from the current tile. The board is covered
- * by the opaque shared `PauseOverlay` and hidden from the accessibility tree
- * while paused.
+ * Pause semantics: pausing freezes the lifecycle timer and cancels reveal and
+ * timed-recall pacing; resuming re-schedules from the frozen remainder. The
+ * board is covered by the opaque shared `PauseOverlay` while paused.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
@@ -25,13 +21,14 @@ import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
 import { StatRow } from '@/components/game-ui';
-import { Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   GameHost,
   GameResults,
   resolveSessionSeed,
   useGameDeadlineTimeout,
+  useGameInterval,
   useGameSession,
 } from '@/components/game-host';
 import type { GameHostView } from '@/components/game-host';
@@ -41,8 +38,13 @@ import { TileGrid } from './components/grid';
 import type { TileVisualState } from './components/tile';
 import { QaPanel } from './components/qa-panel';
 import { Tutorial } from './components/tutorial';
-import { memoryParamsFromProfile, sessionChallengeRating } from './difficulty';
+import {
+  confirmsEachTapForMode,
+  memoryParamsFromProfile,
+  sessionChallengeRating,
+} from './difficulty';
 import { gameDefinition } from './game-definition';
+import { expectedSequenceForMode } from './generator';
 import { createMemoryQaForceStateHooks, createMemoryTutorialLifecycle } from './hooks';
 import { memoryGameReducer } from './reducer';
 import { normalizeMemoryResult } from './scoring';
@@ -53,8 +55,29 @@ import {
   persistMemorySession,
 } from './session';
 import type { SessionPersistence } from './session';
-import { GAME_ID, createInitialMemoryState, isCurrentWindow, revealStamp, windowStamp } from './types';
+import {
+  GAME_ID,
+  createInitialMemoryState,
+  isCurrentWindow,
+  revealStamp,
+  windowStamp,
+} from './types';
+import type { MemoryRoundMode, MemorySessionMode } from './types';
 import { SCORING_VERSION } from './versions';
+
+const MODE_LABELS: Readonly<Record<MemoryRoundMode, string>> = {
+  path: 'Path',
+  reverse: 'Reverse',
+  blind: 'Blind',
+  timed: 'Timed',
+};
+
+const INPUT_PROMPTS: Readonly<Record<MemoryRoundMode, string>> = {
+  path: 'Now repeat it',
+  reverse: 'Tap back in reverse',
+  blind: 'Repeat without hints',
+  timed: 'Repeat before time runs out',
+};
 
 export interface MemoryScreenProps {
   /** Injectable clock for session timing (tests); defaults to the system clock. */
@@ -63,6 +86,8 @@ export interface MemoryScreenProps {
   tutorialStore?: TutorialStore;
   /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
+  /** Optional initial session mode (`mixed` by default). */
+  initialMode?: MemorySessionMode;
   /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
   /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
@@ -74,12 +99,18 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     clock = systemClock,
     tutorialStore,
     sessionSeed,
+    initialMode = 'mixed',
     persistSession = dbSessionPersister,
     xpHook = pipelineXpRatingHook,
   } = props;
   const theme = useTheme();
   const goBack = useSafeBack('/games');
-  const [state, dispatch] = useReducer(memoryGameReducer, undefined, createInitialMemoryState);
+  const [state, dispatch] = useReducer(
+    memoryGameReducer,
+    initialMode,
+    (mode) => ({ ...createInitialMemoryState(), sessionMode: mode }),
+  );
+  const [, setTimerTick] = useState(0);
 
   const stateRef = useRef(state);
   const deliveredPresses = useRef(new WeakSet<object>());
@@ -125,6 +156,24 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     state.phase === 'reveal' || state.phase === 'input' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
+  const expectedSequence = useMemo(
+    () => expectedSequenceForMode(state.sequence, state.roundMode),
+    [state.sequence, state.roundMode],
+  );
+
+  // Committed-onset stamp for the recall (`input`) phase: fires synchronously
+  // after React commits the input board so timed-recall budgets never charge
+  // the player for render/layout latency.
+  useLayoutEffect(() => {
+    if (state.phase === 'input' && !state.paused && state.recallOnsetMs === null) {
+      applyGameplayAction({
+        type: 'commit-recall-onset',
+        nowMs: clock.now(),
+        stamp: renderedWindow,
+      });
+    }
+  }, [state.phase, state.paused, state.recallOnsetMs, clock, renderedWindow, applyGameplayAction]);
+
   // Wakeups follow the same absolute exposure deadline that the reducer
   // checks. A queued or cancelled timer cannot advance a new tile early.
   const revealRemainingMs = Math.ceil(Math.max(0, state.revealDeadlineMs - clock.now()));
@@ -135,6 +184,24 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     clock,
     `reveal:${state.sessionId}:${state.roundIndex}:${state.revealedIndex}:${state.revealDeadlineMs}:${revealRemainingMs}`,
   );
+
+  // Timed recall countdown: pause-safe absolute deadline armed on committed onset.
+  const timedRecallActive =
+    state.phase === 'input' &&
+    !state.paused &&
+    state.roundMode === 'timed' &&
+    state.recallOnsetMs !== null;
+  const recallRemainingMs = timedRecallActive
+    ? Math.ceil(Math.max(0, state.recallDeadlineMs - clock.now()))
+    : state.recallRemainingMs;
+  useGameDeadlineTimeout(
+    timedRecallActive,
+    () => applyGameplayAction({ type: 'recall-timeout', nowMs: clock.now(), stamp: renderedWindow }),
+    recallRemainingMs,
+    clock,
+    `recall:${state.sessionId}:${state.roundIndex}:${state.inputEpoch}:${state.recallDeadlineMs}`,
+  );
+  useGameInterval(timedRecallActive, () => setTimerTick((tick) => tick + 1), 100);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -170,6 +237,8 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
       generatorVersion: gameDefinition.generatorVersion,
       scoringVersion: SCORING_VERSION,
       difficulty,
+      sessionMode: state.sessionMode,
+      modesPlayed: state.modesPlayed,
       params: resolvedParams,
       challengeRating,
       seed: state.seed,
@@ -233,12 +302,14 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     state.forced,
     state.length,
     state.difficulty,
+    state.sessionMode,
+    state.modesPlayed,
     session,
     xpHook,
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
+  // ---- Session controls.
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -266,7 +337,11 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
       const nativePress = event?.nativeEvent;
       if (nativePress == null || deliveredPresses.current.has(nativePress)) return;
       deliveredPresses.current.add(nativePress);
-      const next = applyGameplayAction({ type: 'tap-tile', index, stamp: { ...renderedWindow, inputIndex: current.inputIndex } });
+      const next = applyGameplayAction({
+        type: 'tap-tile',
+        index,
+        stamp: { ...renderedWindow, inputIndex: current.inputIndex },
+      });
       if (next === null) return;
       if (next.stats.correctTaps > current.stats.correctTaps) {
         liveAudioHaptics.playSfx('memory-tile-correct');
@@ -282,6 +357,7 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
   const handleStart = useCallback(() => {
     const current = stateRef.current;
     if (current.phase !== 'intro' && current.phase !== 'results') return;
+    if (session.status() === 'active') return;
     const seed = current.seedOverride ?? resolveSessionSeed(sessionSeed);
     const identity = session.begin();
     applyGameplayAction({
@@ -311,29 +387,61 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Tile visuals (see TileVisualState). Stable across the per-round
-  // re-renders: depends only on round-transition state, never on any tick,
-  // so the memoized grid skips re-rendering tiles whose visual is unchanged.
-  // The wrong pick is checked before the matched prefix so the failed tile
-  // stays error-marked in roundResult (a repeat tap on an already-matched
-  // tile must read as the mistake, not as a correct tap); the expected
-  // sequence itself stays listed as text beside the board.
+  // ---- Tile visuals (see TileVisualState). Stable across per-round renders so
+  // the memoized grid skips tiles whose visual state is unchanged.
   const visualFor = useCallback(
     (index: number): TileVisualState => {
       if (state.phase === 'reveal') {
-        return index === state.sequence[state.revealedIndex] ? 'revealed' : 'idle';
+        if (index === state.sequence[state.revealedIndex]) {
+          return 'revealed';
+        }
+        if (state.sequence.slice(0, state.revealedIndex).includes(index)) {
+          return 'trail';
+        }
+        return 'idle';
       }
-      if (state.phase === 'input' || state.phase === 'roundResult') {
-        if (state.roundOutcome === 'failed' && state.taps[state.taps.length - 1] === index) {
+      if (state.phase === 'input') {
+        if (!confirmsEachTapForMode(state.roundMode)) {
+          return 'idle';
+        }
+        if (expectedSequence.slice(0, state.inputIndex).includes(index)) {
+          return 'selected';
+        }
+        return 'idle';
+      }
+      if (state.phase === 'roundResult') {
+        const failedTap = state.roundOutcome === 'failed' && !state.timedOut;
+        if (failedTap && state.taps[state.taps.length - 1] === index) {
           return 'error';
         }
-        if (state.sequence.slice(0, state.inputIndex).includes(index)) {
+        const matchedCount = failedTap ? Math.max(0, state.inputIndex - 1) : state.inputIndex;
+        if (expectedSequence.slice(0, matchedCount).includes(index)) {
           return 'selected';
         }
       }
       return 'idle';
     },
-    [state.phase, state.revealedIndex, state.sequence, state.inputIndex, state.roundOutcome, state.taps],
+    [
+      state.phase,
+      state.revealedIndex,
+      state.sequence,
+      state.roundMode,
+      state.inputIndex,
+      state.roundOutcome,
+      state.timedOut,
+      state.taps,
+      expectedSequence,
+    ],
+  );
+
+  const revealTrail = useMemo(
+    () => (state.phase === 'reveal' && state.revealedIndex >= 0 ? state.sequence.slice(0, state.revealedIndex + 1) : undefined),
+    [state.phase, state.revealedIndex, state.sequence],
+  );
+
+  const resultTrail = useMemo(
+    () => (state.phase === 'roundResult' && state.roundOutcome === 'passed' ? expectedSequence : undefined),
+    [state.phase, state.roundOutcome, expectedSequence],
   );
 
   const view: GameHostView =
@@ -355,8 +463,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
       onQuit={quitToLibrary}
       interceptBack={inSession}
       header={
-        // Change 076: the chip rides the stage instrument strip, so it reads
-        // in stageInk (the host strip is charcoal in both schemes).
         <ThemedText
           type="subtitle"
           themeColor="stageInk"
@@ -373,19 +479,27 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. The
-          GameHost `score` prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
+          <View style={styles.modeRow}>
+            <View
+              style={[styles.modePill, { backgroundColor: theme.memorySoft }]}
+              testID={testId(GAME_ID, 'mode-badge')}>
+              <ThemedText
+                type="caption"
+                themeColor="text"
+                style={{ color: theme.memorySoftText }}>
+                {MODE_LABELS[state.roundMode]}
+              </ThemedText>
+            </View>
+            {state.phase === 'input' && state.roundMode === 'timed' ? (
+              <ThemedText
+                type="numeral"
+                themeColor={recallRemainingMs < 2000 ? 'dangerText' : 'text'}
+                testID={testId(GAME_ID, 'recall-timer')}>
+                {(recallRemainingMs / 1000).toFixed(1)}s
+              </ThemedText>
+            ) : null}
           </View>
+
           {state.phase === 'reveal' ? (
             <>
               <ThemedText
@@ -398,6 +512,7 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
                 gridSize={gridSize}
                 testID={testId(GAME_ID, 'reveal-grid')}
                 visualFor={visualFor}
+                trail={revealTrail}
                 disabled
                 onPressTile={handleTapTile}
               />
@@ -411,7 +526,7 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
                   type="bodyLarge"
                   themeColor="text"
                   testID={testId(GAME_ID, 'input-status')}>
-                  Now repeat it
+                  {INPUT_PROMPTS[state.roundMode]}
                 </ThemedText>
                 <View
                   style={styles.dots}
@@ -441,20 +556,25 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'passed' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'passed' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
-                {state.roundOutcome === 'passed' ? 'Round passed!' : 'Round failed'}
+                {state.roundOutcome === 'passed'
+                  ? 'Round passed!'
+                  : state.timedOut
+                    ? 'Time’s up'
+                    : 'Round failed'}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 Sequence length {state.length}
                 {state.roundOutcome === 'failed'
-                  ? ` — expected ${state.sequence.map((tile) => tile + 1).join(' · ')}`
+                  ? ` — expected ${expectedSequence.map((tile) => tile + 1).join(' · ')}`
                   : ''}
               </ThemedText>
               <TileGrid
                 gridSize={gridSize}
                 testID={testId(GAME_ID, 'round-result-grid')}
                 visualFor={visualFor}
+                trail={resultTrail}
                 disabled
                 onPressTile={handleTapTile}
               />
@@ -481,7 +601,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Animated final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score
@@ -522,11 +641,20 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
   );
 }
 
-/** One label/value row on the results screen is provided by the shared `StatRow`. */
-
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  modePill: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: Radii.pill,
   },
   statusRow: {
     flexDirection: 'row',
@@ -542,11 +670,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

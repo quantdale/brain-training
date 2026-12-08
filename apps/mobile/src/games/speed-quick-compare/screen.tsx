@@ -30,7 +30,7 @@ import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
-import { Countdown, GameButton, StatRow } from '@/components/game-ui';
+import { Countdown, StatRow } from '@/components/game-ui';
 import { Spacing } from '@/constants/theme';
 import {
   GameHost,
@@ -59,6 +59,11 @@ import type { SessionPersistence } from './session';
 import { GAME_ID, createInitialQuickCompareState } from './types';
 import type { QuickCompareAction, QuickCompareCueStamp } from './types';
 import { SCORING_VERSION } from './versions';
+
+/** Non-blocking auto-advance delay after a correct pick (ms). */
+export const AUTO_ADVANCE_CORRECT_MS = 450;
+/** Non-blocking auto-advance delay after a wrong pick or timeout (ms). */
+export const AUTO_ADVANCE_OTHER_MS = 900;
 
 export interface QuickCompareScreenProps {
   /** Injectable clock for session timing (tests); defaults to the system clock. */
@@ -130,7 +135,6 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
   const params = state.profile !== null ? quickCompareParamsFromProfile(state.profile) : null;
   const rounds = params?.rounds ?? 10;
   const inSession = state.phase === 'active' || state.phase === 'feedback';
-  const isLastRound = state.roundIndex + 1 >= rounds;
 
   // ---- Window expiry: one timer per live round, scheduled from the monotonic
   // deadline. Pause deactivates the timer; resume re-schedules it from the
@@ -153,6 +157,34 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
     timer = setTimeout(expire, Math.max(0, deadlineMs - readActiveTime()));
     return () => { stopped = true; clearTimeout(timer); };
   }, [state.phase, state.paused, state.deadlineMs, cue, readActiveTime, readStatus, dispatch]);
+
+  // ---- Non-blocking auto-advance after feedback pulse: pauses cleanly when
+  // the session pauses and never fires for a stale round/session cue.
+  useEffect(() => {
+    if (state.phase !== 'feedback' || state.paused) return;
+    const delayMs =
+      state.lastVerdict === 'correct' ? AUTO_ADVANCE_CORRECT_MS : AUTO_ADVANCE_OTHER_MS;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      const current = stateRef.current;
+      if (
+        stopped ||
+        readStatus() !== 'active' ||
+        current.paused ||
+        current.phase !== 'feedback' ||
+        current.sessionId !== cue.sessionId ||
+        current.roundIndex !== cue.roundIndex ||
+        current.inputEpoch !== cue.inputEpoch
+      ) {
+        return;
+      }
+      dispatch({ type: 'next-round', spawnedAtMs: readActiveTime(), cue });
+    }, delayMs);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.lastVerdict, cue, readActiveTime, readStatus, dispatch]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -306,11 +338,6 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
     [readActiveTime, readStatus, cue, dispatch],
   );
 
-  const handleNext = useCallback(() => {
-    if (readStatus() !== 'active') return;
-    dispatch({ type: 'next-round', spawnedAtMs: readActiveTime(), cue });
-  }, [readActiveTime, readStatus, cue, dispatch]);
-
   const handleStart = useCallback(() => {
     const current = stateRef.current;
     const status = readStatus();
@@ -371,7 +398,8 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
         <>
           <ThemedText
             type="subtitle"
-            testID={testId(GAME_ID, 'round', String(state.roundIndex + 1))} themeColor="stageInk">
+            testID={testId(GAME_ID, 'round', String(state.roundIndex + 1))}
+            themeColor="stageInk">
             Round {state.roundIndex + 1}/{rounds}
           </ThemedText>
           <ThemedText
@@ -382,6 +410,7 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
           </ThemedText>
         </>
       }
+      score={String(Math.round(state.stats.score))}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       qaPanel={<QaPanel onForceWin={forceWin} onForceLose={forceLose} />}
       tutorialOpen={state.tutorialOpen}
@@ -390,20 +419,6 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
       }>
       {inSession && state.round !== null ? (
         <>
-          {/* Live score: count-up readout visible throughout the session so a
-          resolved round reads as movement. The HUD owns its own score chip. */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
-
           {/* Verdict cue: fixed-size slot, empty while the round is live and
           resolved from the reducer's outcome during feedback. */}
           <VerdictCue verdict={state.phase === 'feedback' ? state.lastVerdict : null} />
@@ -417,9 +432,8 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
             />
           ) : null}
 
-          {/* The prompt (question + stimulus cards) stays mounted during
-          feedback; options keep their resolved highlights but stop accepting
-          taps, so a wrong pick is reviewed beside the correct option (R2/R3). */}
+          {/* The split-card duel stays mounted during the brief feedback pulse;
+          cards show their resolved highlights while refusing taps. */}
           <Comparison
             round={state.round}
             selectedIndex={state.selectedIndex}
@@ -433,12 +447,13 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
             <View style={styles.section} testID={testId(GAME_ID, 'feedback')}>
               <ThemedText
                 type="headline"
+                style={styles.verdictText}
                 themeColor={
                   state.lastVerdict === 'correct'
-                    ? 'success'
+                    ? 'successText'
                     : state.lastVerdict === 'miss'
-                      ? 'warning'
-                      : 'danger'
+                      ? 'warningText'
+                      : 'dangerText'
                 }
                 testID={testId(GAME_ID, 'verdict')}>
                 {state.lastVerdict === 'correct'
@@ -447,11 +462,6 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
                     ? 'Too slow'
                     : 'Not quite'}
               </ThemedText>
-              <GameButton
-                testID={testId(GAME_ID, 'next')}
-                label={isLastRound ? 'See results' : 'Next round'}
-                onPress={handleNext}
-              />
             </View>
           ) : null}
         </>
@@ -522,12 +532,11 @@ export default function QuickCompareScreen(props: QuickCompareScreenProps = {}) 
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.three,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
+    gap: Spacing.two,
     alignItems: 'center',
-    justifyContent: 'space-between',
+  },
+  verdictText: {
+    textAlign: 'center',
   },
   finalScore: {
     alignItems: 'center',

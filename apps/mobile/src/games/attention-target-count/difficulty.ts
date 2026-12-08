@@ -91,7 +91,7 @@ export const TARGET_COUNT_DIFFICULTY_PARAMS: Readonly<
   },
 };
 
-/** Adaptive tuning: starts at normal-ish settings. */
+/** Adaptive tuning: starts at normal-ish settings and steps across tiers. */
 export const ADAPTIVE_PARAMS: Readonly<TargetCountDifficultyParams> = Object.freeze({
   rows: 4,
   cols: 4,
@@ -100,6 +100,28 @@ export const ADAPTIVE_PARAMS: Readonly<TargetCountDifficultyParams> = Object.fre
   roundTimeMs: 9000,
   rounds: 8,
 });
+
+/** Ordered tier ladder walked by adaptive mode (0=easy .. 3=expert). */
+export const ADAPTIVE_TIERS: readonly TargetCountDifficultyParams[] = Object.freeze([
+  TARGET_COUNT_DIFFICULTY_PARAMS.easy,
+  TARGET_COUNT_DIFFICULTY_PARAMS.normal,
+  TARGET_COUNT_DIFFICULTY_PARAMS.hard,
+  TARGET_COUNT_DIFFICULTY_PARAMS.expert,
+]);
+
+/** Starting adaptive tier index (1 = normal baseline). */
+export const INITIAL_ADAPTIVE_TIER = 1;
+
+/** Advance or relax the adaptive tier index after a round outcome. */
+export function nextAdaptiveTier(prevTier: number, correct: boolean): number {
+  return Math.min(ADAPTIVE_TIERS.length - 1, Math.max(0, prevTier + (correct ? 1 : -1)));
+}
+
+/** Resolve round parameters for the given adaptive tier, preserving session rounds. */
+export function adaptiveParamsForTier(tier: number, rounds: number): TargetCountDifficultyParams {
+  const clamped = Math.min(ADAPTIVE_TIERS.length - 1, Math.max(0, Math.round(tier)));
+  return { ...ADAPTIVE_TIERS[clamped], rounds };
+}
 
 /**
  * Flatten game params into the scalar-only shape the SDK profile accepts
@@ -167,6 +189,7 @@ export function sessionChallengeRating(
   roundsPlayed: number,
   _totalElapsedMs: number,
   _totalBudgetMs: number,
+  finalAdaptiveTier?: number,
 ): number {
   if (level !== 'adaptive') {
     return profile.challengeRating;
@@ -175,6 +198,10 @@ export function sessionChallengeRating(
     return profile.challengeRating;
   }
   const accuracy = roundsCorrect / roundsPlayed;
+  if (finalAdaptiveTier !== undefined) {
+    const tierNorm = Math.min(1, Math.max(0, finalAdaptiveTier / (ADAPTIVE_TIERS.length - 1)));
+    return Math.min(1, Math.max(0.2, 0.2 + tierNorm * 0.6 + accuracy * 0.2));
+  }
   // Scale to [0, 1] from the adaptive baseline.
   return Math.min(1, Math.max(0, 0.5 + accuracy * 0.5));
 }

@@ -64,17 +64,18 @@ export function inBounds(cell: Cell, side: number): boolean {
   return cell.row >= 0 && cell.row < side && cell.col >= 0 && cell.col < side;
 }
 
-/** Simulate a command sequence from a start cell/direction. */
+/** Simulate a command sequence from a start cell/direction, recording every visited cell. */
 export function simulate(
   start: Cell,
   startDir: Dir,
   commands: readonly Command[],
   side: number,
-): { finalCell: Cell; turnCount: number } {
+): { finalCell: Cell; turnCount: number; path: Cell[] } {
   let row = start.row;
   let col = start.col;
   let dir = startDir;
   let turnCount = 0;
+  const path: Cell[] = [{ row, col }];
   for (const command of commands) {
     if (command.type === 'left' || command.type === 'right') {
       dir = rotateDir(dir, command.type);
@@ -84,10 +85,11 @@ export function simulate(
       const { dr, dc } = dirDelta(dir);
       row += dr * step;
       col += dc * step;
+      path.push({ row, col });
     }
   }
   void side; // bounding-box guarantee is enforced at generation time
-  return { finalCell: { row, col }, turnCount };
+  return { finalCell: { row, col }, turnCount, path };
 }
 
 /** Build a command sequence deterministically from an RNG. */
@@ -270,6 +272,26 @@ export function generateRound(
   }
 
   const { commands, start, finalCell, turnCount } = chosen;
+  const { path } = simulate(start, startDir, commands, side);
+
+  // Place deterministic obstacles only on cells never visited by `path`.
+  const visitedKeys = new Set(path.map((c) => `${c.row},${c.col}`));
+  const availableForObstacles: Cell[] = [];
+  for (let r = 0; r < side; r += 1) {
+    for (let c = 0; c < side; c += 1) {
+      if (!visitedKeys.has(`${r},${c}`)) {
+        availableForObstacles.push({ row: r, col: c });
+      }
+    }
+  }
+  const obstacleCount = Math.min(
+    availableForObstacles.length,
+    Math.max(1, Math.min(side - 1, Math.floor(side / 2) + 1)),
+  );
+  const obstacles = rng
+    .fork(`round:${roundIndex}:obstacles`)
+    .shuffle(availableForObstacles)
+    .slice(0, obstacleCount);
 
   const distractors = buildDistractors(start, startDir, commands, finalCell, side, rng.fork(`round:${roundIndex}:distractors`));
   const chosenDistractors = distractors.slice(0, Math.max(0, params.options - 1));
@@ -287,6 +309,8 @@ export function generateRound(
     correctIndex,
     commandCount: commands.length,
     turnCount,
+    path,
+    obstacles,
   };
 }
 
@@ -341,6 +365,16 @@ export function validateRound(round: GeneratedRound, side: number): string[] {
     problems.push(`correctIndex ${round.correctIndex} out of range`);
   } else if (!cellsEqual(round.options[round.correctIndex], round.finalCell)) {
     problems.push(`correctIndex does not point at finalCell`);
+  }
+  const pathKeys = new Set(round.path.map((c) => `${c.row},${c.col}`));
+  for (let i = 0; i < round.obstacles.length; i += 1) {
+    const obs = round.obstacles[i];
+    if (!inBounds(obs, side)) {
+      problems.push(`obstacle ${i} out of bounds: ${JSON.stringify(obs)}`);
+    }
+    if (pathKeys.has(`${obs.row},${obs.col}`)) {
+      problems.push(`obstacle ${i} collides with executed path: ${JSON.stringify(obs)}`);
+    }
   }
   return problems;
 }

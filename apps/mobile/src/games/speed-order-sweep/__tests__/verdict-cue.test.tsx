@@ -91,7 +91,8 @@ describe('OrderSweepScreen verdict cue', () => {
     const round = firstRound(seed);
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
     // No tap yet: the cue slot is present but carries no verdict.
     expect(screen.queryByTestId(testId(GAME_ID, 'verdict'))).toBeNull();
 
@@ -166,21 +167,22 @@ describe('OrderSweepScreen verdict cue', () => {
     // The overdue tap closes the window and immediately presents its miss.
     expect(screen.getByTestId(testId(GAME_ID, 'verdict')).props.accessibilityLabel).toBe('Last round: missed');
 
-    // A later expiry callback leaves the resolved miss unchanged.
+    // A later expiry callback (before auto-advance) leaves the resolved miss unchanged.
     await act(async () => {
-      jest.advanceTimersByTime(NORMAL.initialWindowMs);
+      jest.advanceTimersByTime(500);
     });
     const cue = screen.getByTestId(testId(GAME_ID, 'verdict'));
     expect(cue.props.accessibilityLabel).toBe('Last round: missed');
     expect(within(cue).queryByTestId('status-icon-check', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('animates the score live and shows the animated final score beside the StatRow', async () => {
+  it('displays live score in the session header without a duplicate strip and animates the final score', async () => {
     const seed = 'sweep-cue-score';
     await renderScreen(seed);
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

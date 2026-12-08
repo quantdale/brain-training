@@ -19,7 +19,7 @@ import {
   paramsFromProfile,
   resolveSentenceBuilderDifficulty,
 } from "./difficulty";
-import { bestPositionAccuracy, computeRoundScoreForOrders, sameWord } from "./scoring";
+import { bestPositionAccuracy, computeRoundScoreForOrders } from "./scoring";
 import { INITIAL_STATS, createInitialState } from "./types";
 import type {
   SentenceBuilderAction,
@@ -136,9 +136,7 @@ export function sentenceBuilderReducer(
         return sentenceBuilderReducer(state, { type: "timer-expired", atActiveMs: action.atActiveMs });
       }
       const { scrambled } = state;
-      const expectedIndex = state.inputIndex;
 
-      // Check if the tapped scrambled index matches the expected original word.
       const tappedScrambledIndex = action.index;
       if (
         !Number.isInteger(tappedScrambledIndex) ||
@@ -148,35 +146,111 @@ export function sentenceBuilderReducer(
       ) {
         return state;
       }
-      const tappedWord = scrambled.scrambled[tappedScrambledIndex];
 
-      // Surviving candidates: accepted orders (canonical + curated clause-swap
-      // alternatives) still consistent with every tap made so far.
-      const liveCandidates = scrambled.acceptedOrders.filter((order) =>
-        state.taps.every((tapIdx, pos) => sameWord(order[pos], scrambled.scrambled[tapIdx])),
-      );
-      // The tap is correct when at least one surviving candidate expects this
-      // word here. Final scoring (below) judges the completed sequence against
-      // the best-matching full order, so mid-round leniency cannot award a
-      // perfect score to a hybrid sequence that matches no accepted order.
-      const correct = liveCandidates.some((order) => sameWord(order[expectedIndex], tappedWord));
-
+      // Recoverable magnetic rail: never instant-fail on a single mis-tap.
+      // Append the word to the sentence rail; if all words are placed AND the
+      // completed order matches an accepted order, auto-complete as passed.
+      // Otherwise remain in puzzle phase so the player can tap-to-return,
+      // Undo, Clear, or explicitly submit via Check.
       const newTaps = [...state.taps, tappedScrambledIndex];
-      const nextInputIndex = state.inputIndex + 1;
+      const nextInputIndex = newTaps.length;
 
-      if (correct && nextInputIndex < scrambled.original.length) {
-        // Correct tap, still more words to place. Round stats are credited
-        // once by `advanceStats`, so per-tap increments here would
-        // double-count every completed round.
-        return {
-          ...state,
-          taps: newTaps,
-          inputIndex: nextInputIndex,
-        };
+      if (nextInputIndex === scrambled.original.length) {
+        const playerOrder = newTaps.map((i) => scrambled.scrambled[i]);
+        const { points, passed } = computeRoundScoreForOrders(
+          scrambled.acceptedOrders,
+          playerOrder,
+        );
+        if (passed) {
+          const accuracy = bestPositionAccuracy(scrambled.acceptedOrders, playerOrder);
+          const wordCount = scrambled.original.length;
+          const stats = advanceStats(
+            state.stats,
+            points,
+            true,
+            wordCount,
+            newTaps.length,
+            accuracy,
+          );
+          return {
+            ...state,
+            phase: "roundResult",
+            roundOutcome: "passed",
+            roundPoints: points,
+            taps: newTaps,
+            inputIndex: nextInputIndex,
+            stats,
+          };
+        }
       }
 
-      // Round complete (either all correct or wrong).
-      const playerOrder = newTaps.map((i) => scrambled.scrambled[i]);
+      return {
+        ...state,
+        taps: newTaps,
+        inputIndex: nextInputIndex,
+      };
+    }
+
+    case "unplace-word": {
+      if (state.phase !== "puzzle" || state.paused || state.scrambled === null) {
+        return state;
+      }
+      if (
+        !Number.isInteger(action.railIndex) ||
+        action.railIndex < 0 ||
+        action.railIndex >= state.taps.length
+      ) {
+        return state;
+      }
+      const nextTaps = [
+        ...state.taps.slice(0, action.railIndex),
+        ...state.taps.slice(action.railIndex + 1),
+      ];
+      return {
+        ...state,
+        taps: nextTaps,
+        inputIndex: nextTaps.length,
+      };
+    }
+
+    case "undo-word": {
+      if (state.phase !== "puzzle" || state.paused || state.taps.length === 0) {
+        return state;
+      }
+      const nextTaps = state.taps.slice(0, -1);
+      return {
+        ...state,
+        taps: nextTaps,
+        inputIndex: nextTaps.length,
+      };
+    }
+
+    case "clear-words": {
+      if (state.phase !== "puzzle" || state.paused || state.taps.length === 0) {
+        return state;
+      }
+      return {
+        ...state,
+        taps: [],
+        inputIndex: 0,
+      };
+    }
+
+    case "submit-sentence": {
+      if (
+        state.phase !== "puzzle" ||
+        state.paused ||
+        state.profile === null ||
+        state.scrambled === null ||
+        state.taps.length === 0
+      ) {
+        return state;
+      }
+      if (action.atActiveMs - state.roundStartActiveMs >= paramsFromProfile(state.profile).timeBudgetMs) {
+        return sentenceBuilderReducer(state, { type: "timer-expired", atActiveMs: action.atActiveMs });
+      }
+      const { scrambled } = state;
+      const playerOrder = state.taps.map((i) => scrambled.scrambled[i]);
       const { points, passed } = computeRoundScoreForOrders(
         scrambled.acceptedOrders,
         playerOrder,
@@ -188,17 +262,14 @@ export function sentenceBuilderReducer(
         points,
         passed,
         wordCount,
-        newTaps.length,
+        state.taps.length,
         accuracy,
       );
-
       return {
         ...state,
         phase: "roundResult",
         roundOutcome: passed ? "passed" : points > 0 ? "partial" : "failed",
         roundPoints: points,
-        taps: newTaps,
-        inputIndex: nextInputIndex,
         stats,
       };
     }
@@ -227,6 +298,7 @@ export function sentenceBuilderReducer(
     case "next-round": {
       if (
         state.phase !== "roundResult" ||
+        state.paused ||
         state.profile === null ||
         state.difficulty === null
       ) {

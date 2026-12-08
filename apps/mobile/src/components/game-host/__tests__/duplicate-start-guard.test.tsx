@@ -165,6 +165,37 @@ describe('duplicate start is refused, not silently accepted', () => {
   });
 });
 
+describe('beginIfIdle idempotent start guard', () => {
+  it('starts when idle, returns false on double-tap without throwing, and allows restart after terminal', async () => {
+    const { controller } = await harness();
+    const startedIds: string[] = [];
+
+    // First start succeeds and passes the identity to the optional callback.
+    expect(controller.beginIfIdle((identity) => startedIds.push(identity.sessionId))).toBe(true);
+    expect(controller.status()).toBe('active');
+    expect(startedIds).toHaveLength(1);
+
+    // Double-tap while active returns false and never throws DuplicateSessionStartError.
+    expect(() => {
+      const second = controller.beginIfIdle((identity) => startedIds.push(identity.sessionId));
+      expect(second).toBe(false);
+    }).not.toThrow();
+    expect(startedIds).toHaveLength(1);
+    expect(controller.isCurrentSession(startedIds[0])).toBe(true);
+
+    // While paused, beginIfIdle also returns false cleanly without throwing.
+    controller.requestPause();
+    expect(controller.beginIfIdle()).toBe(false);
+    expect(controller.status()).toBe('paused');
+
+    // After terminal completion, beginIfIdle starts a fresh session again.
+    controller.completeIfActive();
+    expect(controller.beginIfIdle((identity) => startedIds.push(identity.sessionId))).toBe(true);
+    expect(startedIds).toHaveLength(2);
+    expect(controller.isCurrentSession(startedIds[1])).toBe(true);
+  });
+});
+
 describe('isTerminalSessionStatus', () => {
   it('recognises exactly the two terminal statuses', () => {
     expect(isTerminalSessionStatus('completed')).toBe(true);

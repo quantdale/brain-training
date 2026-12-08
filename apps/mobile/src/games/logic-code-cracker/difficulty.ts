@@ -95,6 +95,21 @@ export function nextCodeLength(
 }
 
 /**
+ * Color count for the next round. Adaptive pairs code length with color count
+ * (3→5, 4→6, 5→7, 6→8) so both dimensions scale smoothly together.
+ */
+export function nextColorCount(
+  nextLength: number,
+  level: DifficultyLevel,
+  params: CodeCrackerDifficultyParams,
+): number {
+  if (level === 'adaptive') {
+    return Math.min(8, Math.max(4, nextLength + 2));
+  }
+  return params.colorCount;
+}
+
+/**
  * Final challenge rating of a session. Fixed levels report the SDK default
  * rating; adaptive reports based on average solve efficiency.
  */

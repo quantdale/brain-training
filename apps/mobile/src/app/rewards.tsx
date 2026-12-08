@@ -1,6 +1,5 @@
-/** Rewards separates earned claims, owned cosmetics and locked collection
- * goals while retaining the transactional claim/purchase/equip handlers. */
-import { router } from "expo-router";
+/** Rewards separates earned claims, owned cosmetics, streak protection, and
+ * locked collection goals while retaining transactional handlers. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 
@@ -10,10 +9,11 @@ import { StateCard } from "@/components/shell";
 import { formatGoalProgress } from "@/components/shell/format";
 import { ThemedText } from "@/components/themed-text";
 import { CollectibleTile, type CollectibleState } from "@/components/rewards/collectible-tile";
-import { Radii, Spacing } from "@/constants/theme";
+import { Radii, Spacing, type ThemeColor } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import {
   AppIcon,
+  BackLink,
   Badge,
   Button,
   Card,
@@ -24,9 +24,10 @@ import {
   ReportRow,
   showToast,
   Tappable,
+  useSafeBack,
 } from "@/components/ui";
 import type { AppDatabase } from "@/db";
-import { getDb } from "@/db";
+import { getDb, InsufficientFundsError, purchaseStreakItem } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useContentMaxWidth, useScreenGutter } from "@/platform/layout";
 import { ACHIEVEMENT_DEFINITIONS_V1 } from "@/achievements";
@@ -38,6 +39,7 @@ import {
   isCosmeticOwned,
   purchaseCosmetic,
   resolveEquipped,
+  setActiveCosmetics,
   type CosmeticDef,
   type CosmeticProgression,
   type CosmeticSlot,
@@ -59,10 +61,46 @@ import {
   loadRewardHistory,
   type RewardHistoryEntry,
 } from "@/rewards/history";
-import { celebrateReward, RewardCelebrationHost } from "@/rewards/celebration";
-import { reconstructStreak, readCoveredDates } from "@/streaks";
+import { celebrateReward } from "@/rewards/celebration";
+import {
+  canPurchase,
+  ITEM_COSTS,
+  reconstructStreak,
+  readCoveredDates,
+  type StreakInventory,
+  type StreakItemKind,
+} from "@/streaks";
+import { readInventory } from "@/streaks/inventory";
 import { QUEST_DEFINITIONS_V1 } from "@/quests";
 import { localDateString } from "@/workout/today";
+
+const STREAK_ITEMS: { kind: StreakItemKind; label: string; caption: string }[] =
+  [
+    {
+      kind: "freeze",
+      label: "Freeze",
+      caption: "Protects your streak for one missed day",
+    },
+    {
+      kind: "shield",
+      label: "Shield",
+      caption: "Proactive streak protection (freeze or recovery)",
+    },
+    {
+      kind: "recovery",
+      label: "Recovery",
+      caption: "Restores up to 3 lost streak days",
+    },
+  ];
+
+const STREAK_ITEM_TONES: Record<
+  StreakItemKind,
+  { soft: ThemeColor; ink: ThemeColor }
+> = {
+  freeze: { soft: "infoSoft", ink: "infoText" },
+  shield: { soft: "accentSoft", ink: "accentText" },
+  recovery: { soft: "successSoft", ink: "successText" },
+};
 
 const SLOT_LABELS: Record<CosmeticSlot, string> = {
   avatarFrame: "Avatar frames",
@@ -72,6 +110,7 @@ const SLOT_LABELS: Record<CosmeticSlot, string> = {
 
 interface RewardsData {
   balance: number;
+  inventory: StreakInventory;
   profileSettings: Record<string, unknown>;
   cosmeticProgression: CosmeticProgression;
   equippedIds: Partial<Record<CosmeticSlot, string>>;
@@ -81,6 +120,7 @@ interface RewardsData {
 
 const EMPTY_REWARDS: RewardsData = {
   balance: 0,
+  inventory: { freeze: 0, shield: 0, recovery: 0 },
   profileSettings: {},
   cosmeticProgression: {
     claimedAchievements: new Set(),
@@ -171,9 +211,11 @@ async function loadRewards(
       equippedIds[slot] = equipped[slot]!.id;
     }
   }
+  setActiveCosmetics(equippedIds);
 
   return {
     balance,
+    inventory: readInventory(profileSettings),
     profileSettings,
     cosmeticProgression,
     equippedIds,
@@ -205,6 +247,10 @@ function inboxTestId(item: RewardInboxItem): string {
   return item.key.replace(/[^a-zA-Z0-9]+/g, "-");
 }
 
+function createStreakPurchaseOperationId(kind: StreakItemKind): string {
+  return `streak-item:${kind}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+}
+
 /** How long a purchase stays armed (awaiting its confirming second tap). */
 const PURCHASE_CONFIRM_MS = 4000;
 
@@ -213,6 +259,7 @@ type PurchaseArmTimer = ReturnType<typeof setTimeout>;
 
 export default function RewardsScreen() {
   const theme = useTheme();
+  const goBack = useSafeBack("/(tabs)/profile");
   const { width, fontScale } = useWindowDimensions();
   const availableWidth = useContentMaxWidth() - 2 * useScreenGutter();
   const rowCollection = width < 360 || fontScale >= 1.5;
@@ -227,6 +274,52 @@ export default function RewardsScreen() {
   // while the first is still running. The economy layer is idempotent
   // regardless; this keeps the UI from spamming duplicate celebrations.
   const busyRef = useRef(false);
+  const streakBuyInFlightRef = useRef<Set<StreakItemKind>>(new Set());
+  const streakBuyIntentRef = useRef<Map<StreakItemKind, string>>(new Map());
+
+  const onBuyStreakItem = async (kind: StreakItemKind) => {
+    if (streakBuyInFlightRef.current.has(kind)) {
+      return;
+    }
+    const cost = ITEM_COSTS[kind];
+    if (!canPurchase(data.balance, kind, data.profileSettings, new Date())) {
+      return;
+    }
+    streakBuyInFlightRef.current.add(kind);
+    let operationId = streakBuyIntentRef.current.get(kind);
+    if (operationId === undefined) {
+      operationId = createStreakPurchaseOperationId(kind);
+      streakBuyIntentRef.current.set(kind, operationId);
+    }
+    try {
+      await purchaseStreakItem(getDb(), {
+        kind,
+        cost,
+        operationId,
+        reason: `streak-item-${kind}`,
+      });
+      streakBuyIntentRef.current.delete(kind);
+      refresh();
+      celebrateReward({
+        title: `${kind} purchased`,
+        coins: -cost,
+        emoji: "🛡️",
+      });
+    } catch (error) {
+      if (error instanceof InsufficientFundsError) {
+        showToast({ title: "Not enough coins", tone: "warning" });
+      } else {
+        console.error("[rewards] streak item purchase failed", error);
+        showToast({
+          title: "Purchase failed",
+          detail: "Your coins are unchanged — try again.",
+          tone: "danger",
+        });
+      }
+    } finally {
+      streakBuyInFlightRef.current.delete(kind);
+    }
+  };
 
   // Destructive-action safety: a purchase spends earned currency, so the
   // price pill requires a confirming second tap; the arm expires quickly so
@@ -271,15 +364,10 @@ export default function RewardsScreen() {
           coins: -(def.price ?? 0),
           emoji: def.preview.emoji ?? "✨",
         });
-        showToast({ title: `Unlocked ${def.name}`, tone: "success" });
       } else if (result === "insufficient") {
-        celebrateReward({ title: "Not enough coins", emoji: "⚠️" });
         showToast({ title: "Not enough coins", tone: "warning" });
       } else if (result === "already-owned") {
-        celebrateReward({
-          title: "Already owned",
-          emoji: def.preview.emoji ?? "✨",
-        });
+        showToast({ title: "Already owned", tone: "info" });
       }
     } catch (error) {
       console.error("[rewards] purchase failed", error);
@@ -308,10 +396,6 @@ export default function RewardsScreen() {
       );
       if (ok) {
         refresh();
-        celebrateReward({
-          title: `Equipped ${def.name}`,
-          emoji: def.preview.emoji ?? "🎽",
-        });
         showToast({ title: `Equipped ${def.name}`, tone: "success" });
       } else {
         // Campaign 028 sweep: `false` means the item stopped being owned
@@ -352,7 +436,6 @@ export default function RewardsScreen() {
           coins: outcome.coins,
           emoji: item.kind === "milestone" ? "🔥" : "🏆",
         });
-        showToast({ title: `Claimed ${item.title}`, tone: "success" });
       } else if (outcome.status === "unavailable") {
         // Stale inbox entry (e.g. the period rolled over) — drop it from view.
         refresh();
@@ -387,12 +470,6 @@ export default function RewardsScreen() {
           xp: result.totalXp,
           coins: result.totalCoins,
           emoji: "🎁",
-        });
-        showToast({
-          title: `Claimed ${result.claimedCount} reward${
-            result.claimedCount === 1 ? "" : "s"
-          }`,
-          tone: "success",
         });
       } else {
         // Nothing left (or everything was already claimed by a concurrent
@@ -444,18 +521,9 @@ export default function RewardsScreen() {
 
   return (
     <ScreenShell>
+      <BackLink testID="rewards-back" onPress={goBack} />
       <Entrance index={0}>
-        <View style={styles.headerRow}>
-          <Tappable testID="rewards-back" onPress={() => router.replace("/(tabs)/profile")}
-            accessibilityLabel="Back to profile" style={styles.backButton}
-            pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
-            <AppIcon name="back" tone="text" />
-          </Tappable>
-          <View style={styles.flexText}>
-            <ThemedText type="title" testID="rewards-title">Rewards</ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">Earn it. Collect it. Make it yours.</ThemedText>
-          </View>
-        </View>
+        <ThemedText type="title" testID="rewards-title">Rewards</ThemedText>
       </Entrance>
 
       {!loaded ? (
@@ -474,7 +542,6 @@ export default function RewardsScreen() {
                   <ThemedText type="bodyLarge" themeColor="currencyText" testID="rewards-balance">
                     {data.balance + " coins"}
                   </ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">Earned through play</ThemedText>
                 </View>
               </View>
               {hasInbox ? (
@@ -534,10 +601,50 @@ export default function RewardsScreen() {
             ) : null}
           </Section>
 
+          <Section title="Streak protection" testID="rewards-streak-protection">
+            <Card variant="outlined" padding="md" style={styles.protectionCard}>
+              {STREAK_ITEMS.map((item, index) => {
+                const itemTone = STREAK_ITEM_TONES[item.kind];
+                return (
+                  <View
+                    key={item.kind}
+                    style={[
+                      styles.itemRow,
+                      rowCollection && styles.stack,
+                      index < STREAK_ITEMS.length - 1
+                        ? { borderBottomWidth: HAIRLINE, borderBottomColor: theme.border }
+                        : null,
+                    ]}
+                    testID={"rewards-streak-item-" + item.kind}>
+                    <View style={styles.itemHeading}>
+                      <View style={[styles.itemIcon, { backgroundColor: theme[itemTone.soft] }]}>
+                        <AppIcon name={item.kind === "recovery" ? "retry" : "shield"} size={18} tone={itemTone.ink} />
+                      </View>
+                      <View style={styles.flexText}>
+                        <ThemedText type="bodyLarge">{item.label + " × " + data.inventory[item.kind]}</ThemedText>
+                        <ThemedText type="caption" themeColor="textSecondary">{item.caption}</ThemedText>
+                      </View>
+                    </View>
+                    <Button
+                      label={ITEM_COSTS[item.kind] + " coins"}
+                      size="sm"
+                      variant="secondary"
+                      fullWidth={rowCollection}
+                      testID={"rewards-streak-buy-" + item.kind}
+                      accessibilityLabel={"Buy " + item.label + " for " + ITEM_COSTS[item.kind] + " coins"}
+                      disabled={!canPurchase(data.balance, item.kind, data.profileSettings, new Date())}
+                      onPress={() => { void onBuyStreakItem(item.kind); }}
+                    />
+                  </View>
+                );
+              })}
+            </Card>
+          </Section>
+
           <View style={styles.section} testID="rewards-collection">
             <View style={styles.collectionHeading}>
-              <AppIcon name="layers" tone="accent" />
-              <ThemedText type="subtitle" accessibilityRole="header">Your collection</ThemedText>
+              <AppIcon name="layers" tone="accentText" />
+              <ThemedText type="headline" accessibilityRole="header">Your collection</ThemedText>
             </View>
             <ThemedText type="bodySmall" themeColor="textSecondary" testID="rewards-collection-intro">
               The starter set is included. Earn more through play or use earned coins for new looks.
@@ -651,11 +758,10 @@ export default function RewardsScreen() {
             })}
           </Section>
           <Button label="Done" size="md" variant="ghost" fullWidth={false} testID="rewards-done"
-            accessibilityLabel="Back to profile" onPress={() => router.replace("/(tabs)/profile")}
+            accessibilityLabel="Done" onPress={goBack}
             style={styles.doneButton} />
         </>
       )}
-      <View testID="rewards-celebration-host"><RewardCelebrationHost /></View>
     </ScreenShell>
   );
 }
@@ -663,7 +769,7 @@ export default function RewardsScreen() {
 function Section({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
   return (
     <View style={styles.section} testID={testID}>
-      <ThemedText type="subtitle" accessibilityRole="header">{title}</ThemedText>
+      <ThemedText type="headline" accessibilityRole="header">{title}</ThemedText>
       {children}
     </View>
   );
@@ -689,8 +795,6 @@ function formatHistoryAmount(entry: RewardHistoryEntry): string {
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: "row", alignItems: "center", gap: Spacing.one },
-  backButton: { width: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   flexText: { flex: 1, minWidth: 0, gap: Spacing.half },
   summary: { gap: Spacing.two },
   summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.two },
@@ -698,6 +802,7 @@ const styles = StyleSheet.create({
   claimSummary: { flex: 1, gap: Spacing.one },
   stack: { flexDirection: "column", alignItems: "stretch" },
   section: { gap: Spacing.two },
+  protectionCard: { gap: Spacing.one },
   itemRow: { flexDirection: "row", alignItems: "center", gap: Spacing.two, minHeight: MIN_TOUCH_TARGET, paddingVertical: Spacing.two },
   itemHeading: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.oneHalf, flex: 1 },
   itemIcon: { width: 36, height: 36, borderRadius: Radii.medium, alignItems: "center", justifyContent: "center" },

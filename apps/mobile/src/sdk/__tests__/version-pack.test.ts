@@ -138,6 +138,6 @@ describe('the per-game helper delegates to the shared definition', () => {
         problems.push(`${id}: does not import the shared helper`);
       }
     }
-    expect({ scanned: files.length, problems }).toEqual({ scanned: 42, problems: [] });
+    expect({ scanned: files.length, problems }).toEqual({ scanned: 35, problems: [] });
   });
 });

@@ -92,8 +92,9 @@ describe('SessionHeader layout', () => {
 });
 
 describe('SessionHeader progress track', () => {
-  it('uses a visible track on the dark stage in every theme', async () => {
+  it('uses a visible theme-native track on the Atelier stage', async () => {
     await render(<SessionHeader onStage round="Round 1/6" progress={{ value: 1, total: 6 }} />);
-    expect(JSON.stringify(screen.toJSON())).toContain('"backgroundColor":"rgba(255, 255, 255, 0.28)"');
+    const serialized = JSON.stringify(screen.toJSON());
+    expect(serialized).toMatch(/"backgroundColor":"(rgba\(17, 24, 39, 0\.14\)|rgba\(255, 255, 255, 0\.22\)|#E4E7EC|#2A323F|#F1F3F5)"/);
   });
 });

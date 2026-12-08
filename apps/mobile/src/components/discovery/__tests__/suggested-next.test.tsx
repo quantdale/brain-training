@@ -1,14 +1,15 @@
 /**
- * Suggested Next storefront contract (Campaign 055).
+ * Suggested Next Atelier contract (change 087).
  *
- * The featured moment must present the top pick as a `GameStage` — world art
- * before metadata, one action key — with its factual reason underneath and a
- * compact poster row of alternatives. This is the storefront grammar that
- * replaces the old banner-card hero.
+ * Presents ONE domain-tinted Recommended card with flat-2D artwork, uppercase
+ * domain kicker, title, a direct Play pill CTA (`/game/${id}?skipIntro=1`),
+ * and card tap navigation to `/game-detail/${id}` — without competing
+ * alternative rows or helper-text walls.
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import type { GameDefinition } from '@/registry/registry';
 
@@ -20,7 +21,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => mockViewport,
 }));
-beforeEach(() => { Object.assign(mockViewport, { width: 390, fontScale: 1 }); });
 
 function makeGame(
   id: string,
@@ -40,7 +40,6 @@ function makeGame(
   };
 }
 
-// Exercise real cover IDs: unregistered fixtures intentionally have no artwork.
 const TOP = makeGame('memory', 'Memory Alpha', 'Memory');
 const SECOND = makeGame('attention-odd-one-out', 'Attention Evo', 'Attention');
 const THIRD = makeGame('logic-code-cracker', 'Logic Prime', 'Logic & Problem Solving');
@@ -69,51 +68,62 @@ const SNAPSHOT: DiscoverySnapshot = {
   masteryByGame: new Map(),
 };
 
-describe('suggested next storefront', () => {
-  it.each([{ width: 320, fontScale: 1 }, { width: 390, fontScale: 2 }])('keeps recommendations readable at $width dp and $fontScale font scale', async (viewport) => {
-    Object.assign(mockViewport, viewport);
-    await render(<SuggestedNext data={SNAPSHOT} />);
-    expect(screen.getByTestId('games-suggested-title')).toHaveTextContent(TOP.name);
-    expect(screen.getByTestId('games-suggested-open')).toBeOnTheScreen();
-    expect(screen.queryByTestId('games-featured-world', { includeHiddenElements: true })).toBeNull();
-    expect(screen.getByTestId('games-suggested-alternative-layout')).toHaveStyle({ flexDirection: 'column' });
-    expect(screen.getByTestId(`games-suggested-alternative.${SECOND.id}`)).toBeOnTheScreen();
+describe('suggested next Atelier card', () => {
+  beforeEach(() => {
+    Object.assign(mockViewport, { width: 390, fontScale: 1 });
+    jest.restoreAllMocks();
   });
 
-  it('leads with the top pick as a game stage carrying one action key', async () => {
+  it('renders ONE featured Recommended card with flat-2D art, Play CTA, and card detail tap', async () => {
+    const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => undefined);
     await render(<SuggestedNext data={SNAPSHOT} />);
 
     const suggested = screen.getByTestId('games-suggested-next');
-    expect(within(suggested).getByText('Suggested next')).toBeOnTheScreen();
+    expect(within(suggested).getByText('Recommended')).toBeOnTheScreen();
 
     const primary = within(suggested).getByTestId('games-suggested-primary');
-    const stage = within(primary).getByTestId('games-featured');
-    // World art is decorative (hidden from the a11y tree by design), so the
-    // storefront contract queries it with `includeHiddenElements`.
+    const featured = within(primary).getByTestId('games-featured');
     expect(
-      within(stage).getByTestId('games-featured-world', { includeHiddenElements: true }),
+      within(featured).getByTestId('games-featured-world', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
-    expect(within(stage).getByText('Memory Alpha')).toBeOnTheScreen();
-    expect(within(stage).getByTestId('games-suggested-open')).toBeOnTheScreen();
+    expect(within(featured).getByText('MEMORY')).toBeOnTheScreen();
+    expect(within(featured).getByTestId('games-suggested-title')).toHaveTextContent('Memory Alpha');
+    expect(within(featured).getByTestId('games-suggested-play')).toHaveTextContent('Play');
+    expect(screen.queryByTestId('games-suggested-alternatives')).toBeNull();
 
-    expect(screen.getByTestId('games-suggested-reason')).toHaveTextContent(
-      'You have not tried this game yet.',
-    );
+    await fireEvent.press(within(featured).getByTestId('games-suggested-play'));
+    expect(pushSpy).toHaveBeenCalledWith(`/game/${TOP.id}?skipIntro=1`);
+
+    await fireEvent.press(within(featured).getByTestId('games-suggested-open'));
+    expect(pushSpy).toHaveBeenCalledWith(`/game-detail/${TOP.id}`);
   });
 
-  it('shows the supporting alternatives as compact poster tiles', async () => {
+  it.each([
+    { width: 320, fontScale: 1 },
+    { width: 390, fontScale: 2 },
+  ])('stacks cleanly without decorative art at $width dp and $fontScale font scale', async (viewport) => {
+    Object.assign(mockViewport, viewport);
     await render(<SuggestedNext data={SNAPSHOT} />);
 
-    const alternatives = screen.getByTestId('games-suggested-alternatives');
-    for (const game of [SECOND, THIRD]) {
-      const tile = within(alternatives).getByTestId(`games-suggested-alternative.${game.id}`);
-      expect(
-        within(tile).getByTestId(`games-suggested-alternative.${game.id}-world`, {
-          includeHiddenElements: true,
-        }),
-      ).toBeOnTheScreen();
-    }
-    // The top pick is the stage's job; it never repeats as an alternative.
-    expect(within(alternatives).queryByTestId(`games-suggested-alternative.${TOP.id}`)).toBeNull();
+    expect(screen.getByTestId('games-suggested-title')).toHaveTextContent(TOP.name);
+    expect(screen.getByTestId('games-suggested-play')).toBeOnTheScreen();
+    expect(screen.getByTestId('games-suggested-open')).toBeOnTheScreen();
+    expect(screen.queryByTestId('games-featured-world', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('games-featured')).toHaveStyle({ flexDirection: 'column' });
+  });
+
+  it('renders nothing when no recommendation is available', async () => {
+    await render(
+      <SuggestedNext
+        data={{
+          recommended: [],
+          nearBest: [],
+          rusty: [],
+          favorites: new Set(),
+          masteryByGame: new Map(),
+        }}
+      />,
+    );
+    expect(screen.queryByTestId('games-suggested-next')).toBeNull();
   });
 });

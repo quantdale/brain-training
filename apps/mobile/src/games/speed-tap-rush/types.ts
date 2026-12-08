@@ -21,12 +21,17 @@ import type {
 /** Stable game id (must match game.json). Never rename once shipped. */
 export const GAME_ID = 'speed-tap-rush';
 
+/** Stimulus kind: standard tappable Go-orb or X-decoy that must be withheld. */
+export type TargetKind = 'go' | 'decoy';
+
 /** One target position in normalized field coordinates (both axes 0..1). */
 export interface TargetPosition {
   /** Horizontal center as a fraction of the field width. */
   readonly x: number;
   /** Vertical center as a fraction of the field height. */
   readonly y: number;
+  /** Go-orb (tap) vs X-decoy (hold off). Absent defaults to `'go'`. */
+  readonly kind?: TargetKind;
 }
 
 /** Measured playfield layout, in the same dp units as native touch coordinates. */
@@ -57,14 +62,16 @@ export interface TapRushDifficultyParams {
   readonly windowStepMs: number;
   /** Target radius as a fraction of the field width (normalized 0..1). */
   readonly targetRadius: number;
+  /** Probability [0..1] of spawning an X-decoy instead of a Go-orb (0 on Easy). */
+  readonly decoyRate?: number;
   /** Adaptive-only: per-round window upper bound. */
   readonly maxWindowBoundMs?: number;
 }
 
 export type TapRushPhase = 'intro' | 'active' | 'roundResult' | 'results';
 
-/** Per-target resolution verdict. */
-export type TargetVerdict = 'hit' | 'miss' | 'wrong';
+/** Per-target resolution verdict (`avoid` = X-decoy correctly withheld). */
+export type TargetVerdict = 'hit' | 'avoid' | 'miss' | 'wrong';
 
 /** Accumulated session statistics (all player-facing raw numbers). */
 export interface TapRushStats {
@@ -159,8 +166,17 @@ export type TapRushAction =
       seed: string;
       sessionId: string;
       startedAtMs: number;
-      /** Monotonic clock value at which the first target becomes live. */
-      spawnedAtMs: number;
+      /**
+       * Monotonic clock value at which the first target becomes live, or `null`
+       * when gating clock start on playfield `onLayout` + committed onset.
+       */
+      spawnedAtMs: number | null;
+    }
+  | {
+      type: 'commit-onset';
+      /** Monotonic clock value at committed presentation onset (after layout). */
+      nowMs: number;
+      stamp: TapRushTargetStamp;
     }
   | {
       type: 'tap';
@@ -178,7 +194,7 @@ export type TapRushAction =
       /** Monotonic clock value when the window closed. */
       nowMs: number;
     }
-  | { type: 'next-round'; spawnedAtMs: number; stamp: TapRushTargetStamp }
+  | { type: 'next-round'; spawnedAtMs: number | null; stamp: TapRushTargetStamp }
   | { type: 'pause' }
   | {
       type: 'resume';

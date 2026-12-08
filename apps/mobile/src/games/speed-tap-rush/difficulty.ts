@@ -17,14 +17,14 @@ import type { DifficultyLevel, DifficultyProfile } from '@/sdk';
 
 import type { TapRushDifficultyParams } from './types';
 
-/** Fixed-level tuning: targets per round, rounds, response window, target size. */
+/** Fixed-level tuning: targets per round, rounds, response window, target size, decoy rate. */
 export const TAP_RUSH_DIFFICULTY_PARAMS: Readonly<
   Record<Exclude<DifficultyLevel, 'adaptive'>, TapRushDifficultyParams>
 > = {
-  easy: { count: 8, rounds: 3, initialWindowMs: 1400, minWindowMs: 900, windowStepMs: 100, targetRadius: 0.09 },
-  normal: { count: 10, rounds: 4, initialWindowMs: 1100, minWindowMs: 700, windowStepMs: 100, targetRadius: 0.075 },
-  hard: { count: 12, rounds: 5, initialWindowMs: 850, minWindowMs: 550, windowStepMs: 100, targetRadius: 0.06 },
-  expert: { count: 14, rounds: 5, initialWindowMs: 700, minWindowMs: 450, windowStepMs: 100, targetRadius: 0.05 },
+  easy: { count: 8, rounds: 3, initialWindowMs: 1400, minWindowMs: 900, windowStepMs: 100, targetRadius: 0.09, decoyRate: 0 },
+  normal: { count: 10, rounds: 4, initialWindowMs: 1100, minWindowMs: 700, windowStepMs: 100, targetRadius: 0.075, decoyRate: 0.2 },
+  hard: { count: 12, rounds: 5, initialWindowMs: 850, minWindowMs: 550, windowStepMs: 100, targetRadius: 0.06, decoyRate: 0.25 },
+  expert: { count: 14, rounds: 5, initialWindowMs: 700, minWindowMs: 450, windowStepMs: 100, targetRadius: 0.05, decoyRate: 0.3 },
 };
 
 /**
@@ -38,6 +38,7 @@ export const ADAPTIVE_PARAMS: Readonly<TapRushDifficultyParams> = Object.freeze(
   minWindowMs: 600,
   windowStepMs: 100,
   targetRadius: 0.075,
+  decoyRate: 0.2,
   maxWindowBoundMs: 1600,
 });
 
@@ -72,6 +73,7 @@ export function tapRushParamsFromProfile(
     }
     return value;
   };
+  const decoyRate = p.decoyRate === undefined ? 0 : requireNumber('decoyRate');
   const maxWindowBoundMs =
     p.maxWindowBoundMs === undefined ? undefined : requireNumber('maxWindowBoundMs');
   return {
@@ -81,6 +83,7 @@ export function tapRushParamsFromProfile(
     minWindowMs: requireNumber('minWindowMs'),
     windowStepMs: requireNumber('windowStepMs'),
     targetRadius: requireNumber('targetRadius'),
+    decoyRate,
     ...(maxWindowBoundMs !== undefined ? { maxWindowBoundMs } : {}),
   };
 }

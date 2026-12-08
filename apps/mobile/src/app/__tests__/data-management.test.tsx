@@ -236,7 +236,14 @@ async function renderScreen() {
   await screen.findByTestId('data-management-title', {}, { timeout: 10_000 });
 }
 
+async function ensureAdvancedJsonExpanded() {
+  if (!screen.queryByTestId('data-import-input')) {
+    await fireEvent.press(await screen.findByTestId('data-advanced-json-toggle'));
+  }
+}
+
 async function typeImportJson(text = '{"backup":true}') {
+  await ensureAdvancedJsonExpanded();
   const input = await screen.findByTestId('data-import-input');
   await fireEvent.changeText(input, text);
   // Concurrent React flushes the controlled-value update asynchronously;
@@ -1231,6 +1238,7 @@ describe('data-management honest read states (072)', () => {
     transport.readStrandedArtifact.mockResolvedValue(text);
     await renderScreen();
     await fireEvent.press(await screen.findByTestId(`data-stranded-load-${name}`));
+    await ensureAdvancedJsonExpanded();
     expect(screen.getByTestId('data-import-input')).toHaveProp('value', text);
     expect(transport.readStrandedArtifact).toHaveBeenCalledWith(name);
     expect(transport.deleteStrandedArtifact).not.toHaveBeenCalled();
@@ -1287,5 +1295,24 @@ describe('data-management honest read states (072)', () => {
     expect(screen.queryByTestId('data-counts-hero')).toBeNull();
     expect(screen.queryByTestId('data-counts')).toBeNull();
     expect(screen.getByTestId('data-counts-retry')).toBeTruthy();
+  });
+
+  it('087: collapses raw JSON text behind Advanced: JSON text by default', async () => {
+    await renderScreen();
+
+    const toggle = await screen.findByTestId('data-advanced-json-toggle');
+    expect(toggle.props.accessibilityState?.expanded).toBe(false);
+    expect(screen.queryByTestId('data-import-input')).toBeNull();
+
+    // Exporting still saves the file and offers Share while keeping raw JSON collapsed.
+    await fireEvent.press(screen.getByTestId('data-export-button'));
+    await screen.findByTestId('data-export-share-backup-test.json');
+    expect(screen.queryByTestId('data-export-output')).toBeNull();
+
+    // Expanding the disclosure reveals both raw JSON paste and exported JSON text.
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('data-advanced-json-toggle').props.accessibilityState?.expanded).toBe(true);
+    expect(screen.getByTestId('data-import-input')).toBeOnTheScreen();
+    expect(screen.getByTestId('data-export-output')).toBeOnTheScreen();
   });
 });

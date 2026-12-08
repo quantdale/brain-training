@@ -139,7 +139,7 @@ describe('speedScoreOf', () => {
 });
 
 describe('normalizeSpatialGridNavResult (documented formula)', () => {
-  it('scores a perfect instant run at 0.8 when no hard rounds were played', () => {
+  it('PR-17: scores a perfect instant run at 1.0 when no hard rounds were played', () => {
     const normalized = normalizeSpatialGridNavResult(
       rawResult({
         roundsPlayed: 5,
@@ -152,7 +152,7 @@ describe('normalizeSpatialGridNavResult (documented formula)', () => {
       }),
       { gameId: 'spatial-grid-nav', difficulty: 'normal', durationMs: 0 },
     );
-    expect(normalized.value).toBeCloseTo(0.8, 5);
+    expect(normalized.value).toBeCloseTo(1.0, 5);
   });
 
   it('is 0 when no round was passed', () => {

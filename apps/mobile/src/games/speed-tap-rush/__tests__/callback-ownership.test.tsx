@@ -29,6 +29,13 @@ async function mount() {
   return { clock, completeSession };
 }
 async function finish(clock: ReturnType<typeof createFakeClock>) {
+  // Report playfield layout so post-layout onset gating arms the round clock.
+  const field = screen.queryByTestId(testId(GAME_ID, 'field'));
+  if (field) {
+    await fireEvent(field, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 340, height: 340 } },
+    });
+  }
   // Expire each target with a fresh render, never guess generator coordinates.
   for (let target = 0; target < 10; target += 1) {
     if (screen.queryByTestId(testId(GAME_ID, 'next-round'))) break;

@@ -16,22 +16,46 @@
  * replaces the emoji trophy with the code-native `Spark` mark and the legacy
  * shell `ProgressTrack` with the kit meter; all testIDs are unchanged.
  */
-import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { performanceBand } from '@/components/shell';
 import { ThemedText } from '@/components/themed-text';
-import { usePrefersReducedMotion } from '@/components/game-ui/use-reduced-motion';
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
-import { Card, ListRow, ProgressBar, Spark, StatBlock } from '@/components/ui';
+import { AppIcon, Badge, Button, Card, ListRow, ProgressBar, StatBlock } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
-import { Motion, Spacing } from '@/constants/theme';
+import { Motion, Radii, Spacing, type DomainName } from '@/constants/theme';
 import { liveAudioHaptics } from '@/sdk';
 import { parseInstanceKey } from '@/workout/metadata';
 import type { WorkoutCompletionSummary } from '@/workout/summary';
 import { getWorkoutTemplate } from '@/workout/templates';
 import { celebrateReward } from '@/rewards/celebration';
 import { formatDurationMs } from './format';
+
+const WORKOUT_ASSEMBLY_EMBLEM = require('../../../assets/artwork/workout-assembly.png');
+
+export interface WorkoutCompletionDomainInfo {
+  readonly label: string;
+  readonly tone?: DomainName;
+}
+
+export interface WorkoutCompletionCardProps {
+  readonly summary: WorkoutCompletionSummary;
+  /** Optional game-id → display-name resolver (registry injected by caller). */
+  readonly resolveGameName?: (gameId: string) => string | null;
+  /** Optional game-id → domain badge resolver for unified breakdown rows. */
+  readonly resolveGameDomain?: (gameId: string) => WorkoutCompletionDomainInfo | null;
+  /** `'compact'` (default, Home card) or `'unified'` (continuous runner finish). */
+  readonly mode?: 'compact' | 'unified';
+  /** Total coins earned during this workout (unified summary). */
+  readonly totalCoins?: number;
+  /** Current active streak length in days, when known (unified summary). */
+  readonly streakDays?: number | null;
+  /** Primary "Done" CTA callback (unified summary). */
+  readonly onDone?: () => void;
+  readonly testID?: string;
+}
 
 /**
  * Workout keys already celebrated on this JS session. Prevents replaying the
@@ -44,14 +68,16 @@ const celebratedKeys = new Set<string>();
 export function WorkoutCompletionCard({
   summary,
   resolveGameName,
+  resolveGameDomain,
+  mode = 'compact',
+  totalCoins,
+  streakDays,
+  onDone,
   testID = 'workout-completion-card',
-}: {
-  summary: WorkoutCompletionSummary;
-  /** Optional game-id → display-name resolver (registry injected by caller). */
-  resolveGameName?: (gameId: string) => string | null;
-  testID?: string;
-}) {
+}: WorkoutCompletionCardProps) {
   const theme = useTheme();
+  const isUnified = mode === 'unified';
+  const [breakdownExpanded, setBreakdownExpanded] = useState(false);
   // Performance band over matched sessions; null average (no matched
   // session records) degrades to the neutral "Session complete" band.
   const band = performanceBand(summary.avgNormalized ?? -1);
@@ -119,18 +145,49 @@ export function WorkoutCompletionCard({
         style={styles.card}
         testID={testID}
         accessibilityLiveRegion="polite">
-        <View style={styles.titleRow}>
-          <View style={[styles.mark, { backgroundColor: theme.xpSoft }]}>
-            <Spark size={20} color={theme.xpSoftText} />
-          </View>
-          <View style={styles.titleText}>
+        {isUnified ? (
+          <View style={styles.unifiedHero}>
+            <Image
+              source={WORKOUT_ASSEMBLY_EMBLEM}
+              style={styles.emblem}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+              testID={`${testID}-emblem`}
+            />
             <ThemedText type="eyebrow" themeColor="textSecondary">
               {workoutName}
             </ThemedText>
-            <ThemedText type="headline">Workout complete!</ThemedText>
+            <ThemedText type="headline" testID={`${testID}-headline`}>
+              Workout complete!
+            </ThemedText>
+            {streakDays !== null && streakDays !== undefined && streakDays > 0 ? (
+              <Badge
+                label={`${streakDays} day streak`}
+                tone="streak"
+                size="md"
+                icon={<AppIcon name="streak" size={14} color={theme.streakSoftText} />}
+                testID={`${testID}-streak`}
+              />
+            ) : null}
           </View>
-        </View>
-        <ThemedText type="bodySmall" themeColor={band.tone} testID={`${testID}-band`}>
+        ) : (
+          <View style={styles.titleRow}>
+            <View style={[styles.mark, { backgroundColor: theme.xpSoft }]}>
+              <AppIcon name="sparkles" size={20} color={theme.xpSoftText} />
+            </View>
+            <View style={styles.titleText}>
+              <ThemedText type="eyebrow" themeColor="textSecondary">
+                {workoutName}
+              </ThemedText>
+              <ThemedText type="headline">Workout complete!</ThemedText>
+            </View>
+          </View>
+        )}
+        <ThemedText
+          type="bodySmall"
+          themeColor={band.tone}
+          testID={`${testID}-band`}
+          style={isUnified ? styles.centeredText : undefined}>
           {band.label}
           {summary.avgNormalized !== null
             ? ` · ${Math.round(summary.avgNormalized * 100)}% avg`
@@ -159,16 +216,97 @@ export function WorkoutCompletionCard({
               valueType="numeral"
             />
           </View>
-          <View style={styles.metric}>
-            <StatBlock
-              label="Time"
-              value={formatDurationMs(summary.totalDurationMs)}
-              metric="time"
-              valueType="numeral"
-            />
-          </View>
+          {isUnified && totalCoins !== undefined ? (
+            <View style={styles.metric} testID={`${testID}-coins`}>
+              <StatBlock
+                label="Coins"
+                value={`+${totalCoins}`}
+                metric="currency"
+                valueType="numeral"
+              />
+            </View>
+          ) : (
+            <View style={styles.metric}>
+              <StatBlock
+                label="Time"
+                value={formatDurationMs(summary.totalDurationMs)}
+                metric="time"
+                valueType="numeral"
+              />
+            </View>
+          )}
         </View>
-        {resolveGameName && playedOutcomes.length > 0 ? (
+        {isUnified && summary.outcomes.length > 0 ? (
+          <View style={styles.breakdownSection}>
+            <Pressable
+              onPress={() => setBreakdownExpanded((prev) => !prev)}
+              testID={`${testID}-breakdown-toggle`}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: breakdownExpanded }}
+              accessibilityLabel={`Leg breakdown, ${summary.outcomes.length} legs`}
+              style={[
+                styles.breakdownToggle,
+                {
+                  backgroundColor: theme.surfaceSunken,
+                  borderColor: theme.border,
+                },
+              ]}>
+              <ThemedText type="label" themeColor="text">
+                Leg breakdown ({summary.completedGames}/{summary.totalGames})
+              </ThemedText>
+              <AppIcon
+                name={breakdownExpanded ? 'expand' : 'chevron'}
+                size={16}
+                color={theme.textSecondary}
+              />
+            </Pressable>
+            {breakdownExpanded ? (
+              <View testID={`${testID}-outcomes`} style={styles.outcomes}>
+                {summary.outcomes.map((outcome) => {
+                  const name = resolveGameName?.(outcome.gameId) ?? outcome.gameId;
+                  const domain = resolveGameDomain?.(outcome.gameId) ?? null;
+                  const detail = outcome.skipped
+                    ? 'Skipped'
+                    : outcome.session
+                      ? `${Math.round(outcome.session.normalizedResult * 100)}% · +${outcome.session.xp} XP`
+                      : 'Unplayed';
+                  return (
+                    <View
+                      key={`${outcome.position}-${outcome.gameId}`}
+                      testID={`${testID}-outcome-${outcome.gameId}`}
+                      style={[
+                        styles.unifiedOutcomeRow,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                        },
+                      ]}>
+                      <View style={styles.unifiedOutcomeLeft}>
+                        <ThemedText type="label" themeColor="text">
+                          {name}
+                        </ThemedText>
+                        {domain ? (
+                          <Badge
+                            label={domain.label}
+                            tone={domain.tone ?? 'accent'}
+                            size="sm"
+                          />
+                        ) : null}
+                      </View>
+                      <ThemedText
+                        type="caption"
+                        themeColor={outcome.skipped ? 'textMuted' : 'successText'}
+                        testID={`${testID}-outcome-result-${outcome.gameId}`}
+                        style={styles.tabular}>
+                        {detail}
+                      </ThemedText>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : resolveGameName && playedOutcomes.length > 0 ? (
           <View testID={`${testID}-outcomes`} style={styles.outcomes}>
             {playedOutcomes.map(({ gameId, session }) => {
               const name = resolveGameName(gameId) ?? gameId;
@@ -179,11 +317,22 @@ export function WorkoutCompletionCard({
                   title={name}
                   meta={`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
                   metaTestID={`${testID}-outcome-result-${gameId}`}
-                  icon={<Spark size={12} color={theme.successSoftText} />}
+                  icon={<AppIcon name="sparkles" size={12} color={theme.successSoftText} />}
                   tone="successSoft"
                 />
               );
             })}
+          </View>
+        ) : null}
+        {onDone ? (
+          <View style={styles.doneRow}>
+            <Button
+              testID="workout-summary-done"
+              label="Done"
+              size="lg"
+              onPress={onDone}
+              accessibilityHint="Return to Today"
+            />
           </View>
         ) : null}
       </Card>
@@ -194,6 +343,18 @@ export function WorkoutCompletionCard({
 const styles = StyleSheet.create({
   card: {
     gap: Spacing.two,
+  },
+  unifiedHero: {
+    alignItems: 'center',
+    gap: Spacing.oneHalf,
+    paddingBottom: Spacing.one,
+  },
+  emblem: {
+    width: 88,
+    height: 88,
+  },
+  centeredText: {
+    textAlign: 'center',
   },
   titleRow: {
     flexDirection: 'row',
@@ -221,8 +382,41 @@ const styles = StyleSheet.create({
   metric: {
     flex: 1,
   },
+  breakdownSection: {
+    gap: Spacing.oneHalf,
+    marginTop: Spacing.one,
+  },
+  breakdownToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.twoHalf,
+    paddingVertical: Spacing.two,
+    borderRadius: Radii.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  unifiedOutcomeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.twoHalf,
+    paddingVertical: Spacing.two,
+    borderRadius: Radii.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  unifiedOutcomeLeft: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
   outcomes: {
     gap: Spacing.one,
     marginTop: Spacing.half,
+  },
+  doneRow: {
+    marginTop: Spacing.two,
   },
 });

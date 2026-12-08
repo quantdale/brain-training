@@ -41,6 +41,7 @@ describe('Sentence Builder honest partial outcomes', () => {
       state = sentenceBuilderReducer(state, { type: 'tap-word', atActiveMs: 0, index }) as typeof state;
     }
     state = sentenceBuilderReducer(state, { type: 'tap-word', atActiveMs: 0, index: 9 }) as typeof state;
+    state = sentenceBuilderReducer(state, { type: 'submit-sentence', atActiveMs: 0 }) as typeof state;
     expect(state.roundOutcome).toBe('partial');
     expect(state.stats.score).toBe(50);
     expect(state.stats.roundsPassed).toBe(0);
@@ -93,9 +94,12 @@ describe('Sentence Builder honest partial outcomes', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
     const { original, scrambled } = candidate.round;
     for (const word of original.slice(0, -2)) {
-      await fireEvent.press(screen.getByTestId(`${testId(GAME_ID, 'word-grid')}.word.${scrambled.indexOf(word)}`));
+      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(scrambled.indexOf(word)))));
     }
-    await fireEvent.press(screen.getByTestId(`${testId(GAME_ID, 'word-grid')}.word.${scrambled.indexOf(original[original.length - 1])}`));
+    // Swap the last two words so all words are placed in an incorrect (80% accurate) order, then Check.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(scrambled.indexOf(original[original.length - 1])))));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(scrambled.indexOf(original[original.length - 2])))));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
     expect(screen.getByTestId(testId(GAME_ID, 'round-partial'))).toHaveTextContent('Partial credit');
     expect(screen.queryByTestId(testId(GAME_ID, 'round-passed'))).toBeNull();
     expect(screen.getByTestId(testId(GAME_ID, 'round-answer-reveal'))).toHaveTextContent(`Correct order: ${original.join(' ')}`);
@@ -121,12 +125,12 @@ describe('Sentence Builder honest partial outcomes', () => {
     expect(raw.bestStreak).toBe(0);
     expect(raw.accuracy).toBe(0);
     expect(record.normalizedResult).toBe(0);
-    expect(raw.scoringVersion).toBe('1.3.0');
-    expect(record.scoringVersion).toBe(1_003_000);
+    expect(raw.scoringVersion).toBe('1.4.0');
+    expect(record.scoringVersion).toBe(1_004_000);
   });
 
   it('uses the language on-fill ink for dark-mode word chips', async () => {
-    await render(<WordChips words={['readable']} tappedIndices={[]} testID="ink" onTapWord={() => {}} />);
-    expect(within(screen.getByTestId('ink.word.0')).getByText('readable')).toHaveStyle({ color: Colors.dark.languageOn });
+    await render(<WordChips words={['readable']} tappedIndices={[]} testIDScope="word-grid" onTapWord={() => {}} />);
+    expect(within(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', '0'))).getByText('readable')).toHaveStyle({ color: Colors.dark.languageOn });
   });
 });

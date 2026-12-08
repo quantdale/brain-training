@@ -39,10 +39,6 @@ import * as cardSortGen from '@/games/flexibility-card-sort/generator';
 import { FLEXIBILITY_DIFFICULTY_PARAMS } from '@/games/flexibility-card-sort/difficulty';
 import * as stroopGen from '@/games/flexibility-color-stroop/generator';
 import { COLOR_STROOP_DIFFICULTY_PARAMS } from '@/games/flexibility-color-stroop/difficulty';
-import * as cueShiftGen from '@/games/flexibility-cue-shift/generator';
-import { FLEXIBILITY_CUE_DIFFICULTY_PARAMS } from '@/games/flexibility-cue-shift/difficulty';
-import * as ruleFlipGen from '@/games/flexibility-rule-flip/generator';
-import { FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS } from '@/games/flexibility-rule-flip/difficulty';
 import * as taskSwitchGen from '@/games/flexibility-task-switch/generator';
 import { DIFFICULTY_PARAMS as TASK_SWITCH_PARAMS } from '@/games/flexibility-task-switch/difficulty';
 
@@ -72,16 +68,6 @@ import {
   generateRound as wcGenerateRound,
 } from '@/games/language-word-chain/generator';
 
-import {
-  LANGUAGE_DIFFICULTY_PARAMS,
-  tiersFromMask as wmTiersFromMask,
-} from '@/games/language-word-match/difficulty';
-import { loadContentPack as loadWordMatchPack } from '@/games/language-word-match/content-validation';
-import {
-  filterByTiers as wmFilterByTiers,
-  selectRound as wmSelectRound,
-} from '@/games/language-word-match/generator';
-
 import * as scrambleGen from '@/games/language-word-scramble/generator';
 import { WORD_SCRAMBLE_DIFFICULTY_PARAMS } from '@/games/language-word-scramble/difficulty';
 
@@ -104,14 +90,10 @@ import * as gridRecallGen from '@/games/memory-grid-recall/generator';
 import { GRID_RECALL_DIFFICULTY_PARAMS } from '@/games/memory-grid-recall/difficulty';
 import * as pairRecallGen from '@/games/memory-pair-recall/generator';
 import { PAIR_RECALL_DIFFICULTY_PARAMS } from '@/games/memory-pair-recall/difficulty';
-import * as patternTapGen from '@/games/memory-pattern-tap-back/generator';
-import { DIFFICULTY_PARAMS as PATTERN_TAP_PARAMS } from '@/games/memory-pattern-tap-back/difficulty';
 import * as prospectiveCueGen from '@/games/memory-prospective-cue/generator';
 import { PROSPECTIVE_CUE_DIFFICULTY_PARAMS } from '@/games/memory-prospective-cue/difficulty';
 import * as runningOrderGen from '@/games/memory-running-order/generator';
 import { RUNNING_ORDER_DIFFICULTY_PARAMS } from '@/games/memory-running-order/difficulty';
-import * as sequenceMemoryGen from '@/games/memory-sequence-memory/generator';
-import { SEQUENCE_MEMORY_DIFFICULTY_PARAMS } from '@/games/memory-sequence-memory/difficulty';
 
 // ------------------------- SPATIAL -------------------------
 import * as coordinateTurnGen from '@/games/spatial-coordinate-turn/generator';
@@ -122,12 +104,8 @@ import * as gridNavGen from '@/games/spatial-grid-nav/generator';
 import { DIFFICULTY_PARAMS as GRID_NAV_PARAMS } from '@/games/spatial-grid-nav/difficulty';
 import * as mentalRotationGen from '@/games/spatial-mental-rotation/generator';
 import { SPATIAL_DIFFICULTY_PARAMS } from '@/games/spatial-mental-rotation/difficulty';
-import * as transformMatchGen from '@/games/spatial-transform-match/generator';
-import { DIFFICULTY_PARAMS as TRANSFORM_MATCH_PARAMS } from '@/games/spatial-transform-match/difficulty';
 
 // ------------------------- SPEED -------------------------
-import * as colorMatchGen from '@/games/speed-color-match/generator';
-import { SPEED_COLOR_MATCH_DIFFICULTY_PARAMS } from '@/games/speed-color-match/difficulty';
 import * as orderSweepGen from '@/games/speed-order-sweep/generator';
 import { ORDER_SWEEP_DIFFICULTY_PARAMS } from '@/games/speed-order-sweep/difficulty';
 import * as quickCompareGen from '@/games/speed-quick-compare/generator';
@@ -165,7 +143,8 @@ const GAMES: GameAdapter[] = [
       const rounds: unknown[] = [];
       let prev: unknown = null;
       const span = p.maxSubtlety - p.minSubtlety + 1;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const subtlety = p.minSubtlety + (i % span);
         const board = (oddOneOutGen as any).generateBoard({
           rng,
@@ -179,16 +158,16 @@ const GAMES: GameAdapter[] = [
       }
       return rounds;
     },
-    branch: (r) => [label(r.board.deviation)],
+    branch: (r) => [label(r.board.deviation?.kind ?? r.board.deviation)],
     expectedBranches: (level) => {
       const p = (ODD_ONE_OUT_DIFFICULTY_PARAMS as any)[level];
       const variantsTable = (oddOneOutGen as any)
-        .DEVIATION_VARIANTS as Record<string, readonly unknown[]>;
-      const out: string[] = [];
+        .DEVIATION_VARIANTS as Record<string, readonly { kind?: string }[]>;
+      const out = new Set<string>();
       for (let s = p.minSubtlety; s <= p.maxSubtlety; s += 1) {
-        for (const v of variantsTable[s] ?? []) out.push(label(v));
+        for (const v of variantsTable[s] ?? []) out.add(label(v?.kind ?? v));
       }
-      return out;
+      return [...out];
     },
   },
   {
@@ -208,7 +187,8 @@ const GAMES: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round: any = (symbolTrackerGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -231,7 +211,8 @@ const GAMES: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (targetCountGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -265,7 +246,8 @@ const GAMES: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prevTarget: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const rule = (i > 0 && i % Math.max(1, p.switchEvery) === 0) ? 'shape' : 'color';
         const round = (cardSortGen as any).generateRound({
           rng,
@@ -300,38 +282,6 @@ const GAMES: GameAdapter[] = [
     expectedBranches: () => ['congruent', 'incongruent'],
   },
   {
-    id: 'flexibility-cue-shift',
-    build: (seed, level) => {
-      const rounds = (cueShiftGen as any).generateSession(
-        seed,
-        (FLEXIBILITY_CUE_DIFFICULTY_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    branch: (r) => [String(r.rule)],
-    expectedBranches: () => ['color', 'shape', 'number'],
-    validator: (round, level) => {
-      const p = (FLEXIBILITY_CUE_DIFFICULTY_PARAMS as any)[level];
-      return (cueShiftGen as any).validateRound(round, p.numShapes, p.numColors, p.numNumbers);
-    },
-  },
-  {
-    id: 'flexibility-rule-flip',
-    build: (seed, level) => {
-      const rounds = (ruleFlipGen as any).generateSession(
-        seed,
-        (FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    branch: (r) => [String(r.rule)],
-    expectedBranches: () => ['color', 'shape', 'number'],
-    validator: (round, level) => {
-      const p = (FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS as any)[level];
-      return (ruleFlipGen as any).validateRound(round, p.numShapes, p.numColors, p.numNumbers);
-    },
-  },
-  {
     id: 'flexibility-task-switch',
     build: (seed, level) => {
       const rounds = (taskSwitchGen as any).generateSession(
@@ -356,7 +306,8 @@ const GAMES_LANGUAGE: GameAdapter[] = [
       const used = new Set<string>();
       let previous: any = null;
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round: any = cfSelectRound({
           rng,
           roundIndex: i,
@@ -380,7 +331,8 @@ const GAMES_LANGUAGE: GameAdapter[] = [
       const rounds: unknown[] = [];
       let prevCategory: any = null;
       const usedCategories = new Set<string>();
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const result: any = (sentenceBuilderGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -412,7 +364,8 @@ const GAMES_LANGUAGE: GameAdapter[] = [
       const used = new Set<string>();
       let previous: any = null;
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round: any = wcGenerateRound({
           rng,
           roundIndex: i,
@@ -423,30 +376,6 @@ const GAMES_LANGUAGE: GameAdapter[] = [
           previousRound: previous,
         });
         used.add(round.chainId);
-        previous = round;
-        rounds.push(round);
-      }
-      return rounds;
-    },
-  },
-  {
-    id: 'language-word-match',
-    build: (seed, level) => {
-      const p = (LANGUAGE_DIFFICULTY_PARAMS as any)[level];
-      const pool = wmFilterByTiers(loadWordMatchPack().items, wmTiersFromMask(p.tierMask));
-      const rng = createRng(seed);
-      const used = new Set<string>();
-      let previous: any = null;
-      const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
-        const round = wmSelectRound({
-          rng,
-          roundIndex: i,
-          pool,
-          usedItemIds: used,
-          previousRound: previous,
-        });
-        used.add(round.itemId);
         previous = round;
         rounds.push(round);
       }
@@ -476,7 +405,8 @@ const GAMES_LOGIC: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const code: any = (codeCrackerGen as any).generateSecretCode({
           rng,
           roundIndex: i,
@@ -497,7 +427,8 @@ const GAMES_LOGIC: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (deductionGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -518,7 +449,8 @@ const GAMES_LOGIC: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const puzzle = (nextSequenceGen as any).generatePuzzle({
           rng,
           roundIndex: i,
@@ -547,7 +479,8 @@ const GAMES_LOGIC: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (orderPathGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -569,7 +502,8 @@ const GAMES_LOGIC: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (ruleGridGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -593,7 +527,8 @@ const GAMES_MEMORY: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const seq: any = (memoryGen as any).generateRoundSequence({
           rng,
           roundIndex: i,
@@ -614,7 +549,8 @@ const GAMES_MEMORY: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const targets: any = (gridRecallGen as any).generateTargetCells({
           rng,
           roundIndex: i,
@@ -635,7 +571,8 @@ const GAMES_MEMORY: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round: any = (pairRecallGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -650,34 +587,14 @@ const GAMES_MEMORY: GameAdapter[] = [
     validator: (round) => (pairRecallGen as any).validateRound(round, null),
   },
   {
-    id: 'memory-pattern-tap-back',
-    build: (seed, level) => {
-      const p = (PATTERN_TAP_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
-        const seq: any = (patternTapGen as any).generateRoundSequence({
-          rng,
-          roundIndex: i,
-          length: p.initialSequenceLength,
-          gridSize: p.gridSize,
-          prevSequence: prev,
-        });
-        rounds.push({ round: i, sequence: seq });
-        prev = seq;
-      }
-      return rounds;
-    },
-  },
-  {
     id: 'memory-prospective-cue',
     build: (seed, level) => {
       const p = (PROSPECTIVE_CUE_DIFFICULTY_PARAMS as any)[level];
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round: any = (prospectiveCueGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -698,7 +615,8 @@ const GAMES_MEMORY: GameAdapter[] = [
       const rng = createRng(seed);
       const rounds: unknown[] = [];
       let prev: readonly number[] | null = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const stream: any = (runningOrderGen as any).generateStream({
           rng,
           roundIndex: i,
@@ -710,32 +628,6 @@ const GAMES_MEMORY: GameAdapter[] = [
         prev = stream;
       }
       return rounds;
-    },
-  },
-  {
-    id: 'memory-sequence-memory',
-    build: (seed, level) => {
-      const p = (SEQUENCE_MEMORY_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: readonly number[] | null = null;
-      for (let i = 0; i < 6; i += 1) {
-        const seq: any = (sequenceMemoryGen as any).generateSequence({
-          rng,
-          sequenceIndex: i,
-          length: p.baseLength + i,
-          tileCount: p.tileCount,
-          prevSequence: prev,
-        });
-        rounds.push({ round: i, sequence: seq });
-        prev = seq;
-      }
-      return rounds;
-    },
-    validator: (round, level) => {
-      const p = (SEQUENCE_MEMORY_DIFFICULTY_PARAMS as any)[level];
-      const seq = (round as any).sequence as readonly number[];
-      return (sequenceMemoryGen as any).isValidSequence(seq, p.tileCount, seq.length);
     },
   },
 ];
@@ -760,7 +652,8 @@ const GAMES_SPATIAL: GameAdapter[] = [
       const rounds: unknown[] = [];
       let prevSource: unknown = null;
       let prevFold: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const data = (foldMatchGen as any).generateRoundData({
           rng,
           roundIndex: i,
@@ -803,7 +696,8 @@ const GAMES_SPATIAL: GameAdapter[] = [
       const p = (SPATIAL_DIFFICULTY_PARAMS as any)[level];
       const rng = createRng(seed);
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (mentalRotationGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -820,59 +714,17 @@ const GAMES_SPATIAL: GameAdapter[] = [
         (SPATIAL_DIFFICULTY_PARAMS as any)[level],
       ),
   },
-  {
-    id: 'spatial-transform-match',
-    build: (seed, level) => {
-      const p = (TRANSFORM_MATCH_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prevSource: unknown = null;
-      let prevTransform: unknown = null;
-      for (let i = 0; i < p.rounds; i += 1) {
-        const data = (transformMatchGen as any).generateRoundData({
-          rng,
-          roundIndex: i,
-          gridSize: p.gridSize,
-          side: Math.sqrt(p.gridSize),
-          filledCells: p.filledCells,
-          allowedTransforms: p.allowedTransforms,
-          optionCount: p.optionCount,
-          prevSource,
-          prevTransform,
-        });
-        rounds.push(data);
-        prevSource = data.source;
-        prevTransform = data.transformType;
-      }
-      return rounds;
-    },
-    branch: (r) => [String(r.transformType)],
-    expectedBranches: (level) => (TRANSFORM_MATCH_PARAMS as any)[level].allowedTransforms,
-  },
 ];
 
 const GAMES_SPEED: GameAdapter[] = [
-  {
-    id: 'speed-color-match',
-    build: (seed, level) => {
-      const p = (SPEED_COLOR_MATCH_DIFFICULTY_PARAMS as any)[level];
-      const trials = (colorMatchGen as any).generateTrials({
-        rng: createRng(seed),
-        totalTrials: p.trials,
-        incongruentCount: Math.round(p.trials * p.incongruentRatio),
-      });
-      return trials as unknown[];
-    },
-    branch: (r) => [r.swatchColor === r.labelColor ? 'congruent' : 'incongruent'],
-    expectedBranches: () => ['congruent', 'incongruent'],
-  },
   {
     id: 'speed-order-sweep',
     build: (seed, level) => {
       const p = (ORDER_SWEEP_DIFFICULTY_PARAMS as any)[level];
       const rng = createRng(seed);
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const round = (orderSweepGen as any).generateRound({
           rng,
           roundIndex: i,
@@ -910,7 +762,8 @@ const GAMES_SPEED: GameAdapter[] = [
       const p = (SPEED_DIFFICULTY_PARAMS as any)[level];
       const rng = createRng(seed);
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const delay = (reactionTimeGen as any).generateRoundDelay({
           rng,
           roundIndex: i,
@@ -928,7 +781,8 @@ const GAMES_SPEED: GameAdapter[] = [
       const p = (TAP_RUSH_DIFFICULTY_PARAMS as any)[level];
       const rng = createRng(seed);
       const rounds: unknown[] = [];
-      for (let i = 0; i < p.rounds; i += 1) {
+      const sampleRounds = Math.max(p.rounds, 16);
+      for (let i = 0; i < sampleRounds; i += 1) {
         const targets = (tapRushGen as any).generateRoundTargets({
           rng,
           roundIndex: i,

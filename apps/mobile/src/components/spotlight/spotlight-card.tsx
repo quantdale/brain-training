@@ -7,25 +7,31 @@
  * identity (the "daily featured" beat) with a code-native spark mark, so it
  * reads as a distinct moment rather than another library row.
  */
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { SectionHeader } from "@/components/shell";
-import { Badge, Button, Card, Spark } from "@/components/ui";
+import { AppIcon, Badge, Button, Card } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { Spacing } from "@/theme/tokens";
 import { useDbData } from "@/hooks/use-db-data";
-import { getAllGameDefinitions, getGameDefinition } from "@/registry/registry";
-import { dailySpotlight, localDayWindow } from "@/spotlight/spotlight";
+import { getGameDefinition, getPlayableGames } from "@/registry/registry";
+import {
+  dailySpotlight,
+  eligibleSpotlightGameIds,
+  formatSpotlightDifficulty,
+  localDayWindow,
+  spotlightLaunchHref,
+} from "@/spotlight/spotlight";
 import { localDateString } from "@/workout/today";
 
 export function SpotlightCard() {
   const theme = useTheme();
   const date = localDateString();
   const spotlight = useMemo(
-    () => dailySpotlight(getAllGameDefinitions().map((g) => g.id), date),
+    () => dailySpotlight(eligibleSpotlightGameIds(getPlayableGames()), date),
     [date],
   );
   const [reloadToken, setReloadToken] = useState(0);
@@ -49,6 +55,7 @@ export function SpotlightCard() {
     return null;
   }
   const game = getGameDefinition(spotlight.gameId);
+  const difficultyLabel = formatSpotlightDifficulty(spotlight.difficulty);
   const done = completedCount > 0;
 
   return (
@@ -57,7 +64,7 @@ export function SpotlightCard() {
       <Card tone="warningSoft">
         <View style={styles.body}>
           <View style={styles.metaRow}>
-            <Spark size={20} color={theme.warning} />
+            <AppIcon name="sparkles" size={20} color={theme.warning} />
             <ThemedText
               type="eyebrow"
               themeColor="warningSoftText"
@@ -72,7 +79,7 @@ export function SpotlightCard() {
             type="bodySmall"
             themeColor="warningSoftText"
             testID="home-spotlight-difficulty">
-            Featured difficulty: {spotlight.difficulty}
+            Featured difficulty: {difficultyLabel}
           </ThemedText>
           {done ? (
             <Badge
@@ -85,10 +92,10 @@ export function SpotlightCard() {
               variant="secondary"
               label="Play the spotlight"
               testID="home-spotlight-play"
-              accessibilityLabel={`Play today's spotlight: ${game?.name ?? spotlight.gameId}`}
+              accessibilityLabel={`Play today's spotlight: ${game?.name ?? spotlight.gameId} (${difficultyLabel})`}
               onPress={() => {
                 setReloadToken((t) => t + 1);
-                router.push(`/game-detail/${spotlight.gameId}`);
+                router.push(spotlightLaunchHref(spotlight) as Href);
               }}
             />
           )}

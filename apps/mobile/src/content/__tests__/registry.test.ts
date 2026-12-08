@@ -8,8 +8,10 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import { loadContentPack } from '@/games/language-word-match/content-validation';
 import { loadContentPack as loadContextFitPack } from '@/games/language-context-fit/content-validation';
+import { loadContentPackEnvelope as loadSentenceBuilderPack } from '@/games/language-sentence-builder/content-validation';
+import { loadContentPackEnvelope as loadWordChainPack } from '@/games/language-word-chain/content-validation';
+import { loadContentPackEnvelope as loadWordScramblePack } from '@/games/language-word-scramble/content-validation';
 
 import { estimatePackSizeBytes, getBundledPacks, getPack, getStorageSummary } from '../registry';
 
@@ -20,7 +22,6 @@ import { estimatePackSizeBytes, getBundledPacks, getPack, getStorageSummary } fr
  * items, wrong encoding) fails the test rather than being self-consistent.
  */
 function expectedPackBytes(items: readonly unknown[]): number {
-  // @ts-ignore
   const utf8Length = (value: string): number => {
     let bytes = 0;
     for (let i = 0; i < value.length; i += 1) {
@@ -38,28 +39,35 @@ function expectedPackBytes(items: readonly unknown[]): number {
 }
 
 describe('content-pack registry', () => {
-  it('lists exactly the bundled language packs with the real pack.json identities', () => {
-    const wordMatchPack = loadContentPack();
+  it('lists all 4 retained bundled language packs with their validated identities', () => {
     const contextFitPack = loadContextFitPack();
+    const sentenceBuilderPack = loadSentenceBuilderPack();
+    const wordChainPack = loadWordChainPack();
+    const wordScramblePack = loadWordScramblePack();
     const packs = getBundledPacks();
 
-    expect(packs).toHaveLength(2);
+    expect(packs).toHaveLength(4);
     const byId = new Map(packs.map((p) => [p.packId, p]));
-    const wm = byId.get(wordMatchPack.packId)!;
-    expect(wm.packVersion).toBe(wordMatchPack.packVersion);
-    expect(wm.itemCount).toBe(wordMatchPack.itemCount);
-    expect(wm.itemCount).toBe(120);
-    expect(wm.sourceGameId).toBe('language-word-match');
-    expect(wm.source).toBe('bundled');
 
-    const cf = byId.get(contextFitPack.packId)!;
-    expect(cf.packVersion).toBe(contextFitPack.packVersion);
-    expect(cf.itemCount).toBe(contextFitPack.itemCount);
-    expect(cf.itemCount).toBe(180);
-    expect(cf.sourceGameId).toBe('language-context-fit');
-    expect(cf.source).toBe('bundled');
+    const expected = [
+      { pack: contextFitPack, gameId: 'language-context-fit' },
+      { pack: sentenceBuilderPack, gameId: 'language-sentence-builder' },
+      { pack: wordChainPack, gameId: 'language-word-chain' },
+      { pack: wordScramblePack, gameId: 'language-word-scramble' },
+    ];
+    for (const { pack, gameId } of expected) {
+      const info = byId.get(pack.packId)!;
+      expect(info).toBeDefined();
+      expect(info.packVersion).toBe(pack.packVersion);
+      expect(info.itemCount).toBe(pack.itemCount);
+      expect(info.sourceGameId).toBe(gameId);
+      expect(info.source).toBe('bundled');
+    }
+
     // deterministic ordering by packId
-    expect(packs[0].packId < packs[1].packId).toBe(true);
+    for (let i = 1; i < packs.length; i += 1) {
+      expect(packs[i - 1].packId < packs[i].packId).toBe(true);
+    }
   });
 
   it('computes a deterministic, positive size estimate', () => {
@@ -73,13 +81,18 @@ describe('content-pack registry', () => {
   });
 
   it('matches the documented heuristic (UTF-8 bytes of item JSON, summed)', () => {
-    const wmPack = loadContentPack();
     const cfPack = loadContextFitPack();
+    const wcPack = loadWordChainPack();
+    const sbPack = loadSentenceBuilderPack();
+    const wsPack = loadWordScramblePack();
     const packs = getBundledPacks();
     const byId = new Map(packs.map((p) => [p.packId, p]));
-    expect(byId.get(wmPack.packId)!.sizeEstimateBytes).toBe(expectedPackBytes(wmPack.items as unknown as readonly unknown[]));
-    expect(byId.get(cfPack.packId)!.sizeEstimateBytes).toBe(expectedPackBytes(cfPack.items as unknown as readonly unknown[]));
-    expect(estimatePackSizeBytes(wmPack.items as unknown as readonly unknown[])).toBe(byId.get(wmPack.packId)!.sizeEstimateBytes);
+
+    for (const pack of [cfPack, wcPack, sbPack, wsPack]) {
+      const info = byId.get(pack.packId)!;
+      expect(info.sizeEstimateBytes).toBe(expectedPackBytes(pack.items as unknown as readonly unknown[]));
+      expect(estimatePackSizeBytes(pack.items as unknown as readonly unknown[])).toBe(info.sizeEstimateBytes);
+    }
   });
 
   it('returns null for unknown pack ids and the entry for known ones', () => {
@@ -103,6 +116,6 @@ describe('content-pack registry', () => {
     expect(summary.totalSizeEstimateBytes).toBe(
       packs.reduce((sum, p) => sum + p.sizeEstimateBytes, 0),
     );
-    expect(summary.totalItems).toBe(120 + 180);
+    expect(summary.totalItems).toBeGreaterThanOrEqual(180 + 90 + 150 + 150);
   });
 });

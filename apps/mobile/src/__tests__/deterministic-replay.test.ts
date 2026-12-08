@@ -16,9 +16,9 @@ import { createRng } from '@/sdk';
 // Procedural: memory game
 import { generateRoundSequence } from '@/games/memory/generator';
 
-// Curated: language-word-match
-import { selectRound } from '@/games/language-word-match/generator';
-import type { PackItem } from '@/games/language-word-match/content-validation';
+// Curated: language-context-fit
+import { selectRound } from '@/games/language-context-fit/generator';
+import { loadContentPack } from '@/games/language-context-fit/content-validation';
 
 // Hybrid: math-equation-builder
 import { generatePuzzle } from '@/games/math-equation-builder/generator';
@@ -72,14 +72,11 @@ describe('Deterministic replay — procedural (memory)', () => {
   });
 });
 
-describe('Deterministic replay — curated (language-word-match)', () => {
+describe('Deterministic replay — curated (language-context-fit)', () => {
   it('same seed + roundIndex produces same round', () => {
-    const seed = 'word-match-test-seed-1';
+    const seed = 'context-fit-test-seed-1';
     const rng = createRng(seed);
-    const pack: readonly PackItem[] = [
-      { id: 'w1', prompt: 'happy', options: ['joyful', 'sad', 'angry', 'tired'], correctIndex: 0, correctWord: 'joyful', tier: 't1', family: 'emotion' },
-      { id: 'w2', prompt: 'fast', options: ['quick', 'slow', 'lazy', 'heavy'], correctIndex: 0, correctWord: 'quick', tier: 't1', family: 'speed' },
-    ];
+    const pack = loadContentPack().items.slice(0, 6);
 
     const result1 = selectRound({
       rng,

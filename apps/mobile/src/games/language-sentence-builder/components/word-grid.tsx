@@ -12,16 +12,20 @@
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { MinTouchTarget } from '@/components/a11y/touch-target';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { GAME_ID } from '../types';
+
 export interface WordChipsProps {
   words: readonly string[];
   tappedIndices: readonly number[];
   disabled?: boolean;
-  testID: string;
+  /** Semantic testID scope segment (e.g. 'word-grid' or 'tutorial-grid'). */
+  testIDScope: string;
   onTapWord: (scrambledIndex: number) => void;
 }
 
@@ -31,21 +35,21 @@ const WordChip = memo(function WordChip({
   index,
   isTapped,
   disabled,
-  testID,
+  testIDScope,
   onTapWord,
 }: {
   word: string;
   index: number;
   isTapped: boolean;
   disabled: boolean;
-  testID: string;
+  testIDScope: string;
   onTapWord?: (scrambledIndex: number) => void;
 }) {
   const theme = useTheme();
   const isDisabled = disabled || isTapped;
   return (
     <Pressable
-      testID={`${testID}.word.${index}`}
+      testID={testId(GAME_ID, testIDScope, 'word', String(index))}
       accessibilityRole="button"
       accessibilityLabel={word}
       accessibilityState={{ disabled: isDisabled }}
@@ -70,13 +74,13 @@ export const WordChips = memo(function WordChips({
   words,
   tappedIndices,
   disabled = false,
-  testID,
+  testIDScope,
   onTapWord,
 }: WordChipsProps) {
   const tappedSet = useMemo(() => new Set(tappedIndices), [tappedIndices]);
 
   return (
-    <View style={styles.grid} testID={testID}>
+    <View style={styles.grid} testID={testId(GAME_ID, testIDScope)}>
       {words.map((word, index) => (
         <WordChip
           key={`${word}-${index}`}
@@ -84,7 +88,7 @@ export const WordChips = memo(function WordChips({
           index={index}
           isTapped={tappedSet.has(index)}
           disabled={disabled}
-          testID={testID}
+          testIDScope={testIDScope}
           onTapWord={onTapWord}
         />
       ))}

@@ -22,6 +22,7 @@
  */
 import type { Rng } from "@/sdk";
 
+import { MIN_DROPPED_ITEMS } from "./difficulty";
 import { SYMBOL_COUNT } from "./symbols";
 
 /** Upper bound on re-draw attempts before the last candidate is accepted. */
@@ -45,9 +46,13 @@ export interface GenerateStreamInput {
 /** Generate the full stimulus stream for a round. */
 export function generateStream(input: GenerateStreamInput): number[] {
  const { rng, roundIndex, streamLen, recallLength, prevTarget } = input;
- if (streamLen <= 0 || recallLength <= 0 || recallLength > streamLen) {
+ if (
+  streamLen <= 0 ||
+  recallLength <= 0 ||
+  streamLen < recallLength + MIN_DROPPED_ITEMS
+ ) {
   throw new RangeError(
-   `generateStream: need 0 < recallLength <= streamLen, got recallLength=${recallLength} streamLen=${streamLen}`,
+   `generateStream: need 0 < recallLength and streamLen >= recallLength + ${MIN_DROPPED_ITEMS}, got recallLength=${recallLength} streamLen=${streamLen}`,
   );
  }
 

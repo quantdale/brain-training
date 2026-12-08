@@ -10,8 +10,10 @@
 import { packVersion } from '@/sdk/version-pack';
 
 // 1.1 rejects premature/stale expiry and measures input on the active clock.
-// Expiry exclusively owns the exact deadline; equality is not an answer.
-export const SCORING_VERSION = '1.2.0';
+// 1.2: expiry exclusively owns the exact deadline; equality is not an answer.
+// 1.3 (085 AT-08): exclude wrong taps from speedFactors so spamming fast wrong
+// answers never inflates speed score; direct-tap split-card duel timing.
+export const SCORING_VERSION = '1.3.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

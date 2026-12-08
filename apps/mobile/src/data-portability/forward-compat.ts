@@ -173,14 +173,23 @@ export function detectUnrecognizedContent(parsed: {
     }
   }
 
-  const declaredSchema = parsed.data.schemaVersion ?? parsed.envelope.schemaVersion;
-  if (typeof declaredSchema === 'number' && Number.isFinite(declaredSchema)) {
-    if (declaredSchema > SCHEMA_VERSION) {
-      add(
-        'schema-version',
-        `data.schemaVersion=${declaredSchema} (this app supports ${SCHEMA_VERSION})`,
-      );
-    }
+  const dataSchema =
+    typeof parsed.data.schemaVersion === 'number' && Number.isFinite(parsed.data.schemaVersion)
+      ? parsed.data.schemaVersion
+      : null;
+  const envelopeSchema =
+    typeof parsed.envelope.schemaVersion === 'number' && Number.isFinite(parsed.envelope.schemaVersion)
+      ? parsed.envelope.schemaVersion
+      : null;
+  const declaredSchema =
+    dataSchema !== null && envelopeSchema !== null
+      ? Math.max(dataSchema, envelopeSchema)
+      : (dataSchema ?? envelopeSchema);
+  if (declaredSchema !== null && declaredSchema > SCHEMA_VERSION) {
+    add(
+      'schema-version',
+      `data.schemaVersion=${declaredSchema} (this app supports ${SCHEMA_VERSION})`,
+    );
   }
 
   const sorted = items.sort((a, b) => a.path.localeCompare(b.path));

@@ -19,7 +19,7 @@ import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { View } from 'react-native';
 
 import RootLayout from '@/app/_layout';
-import BootstrapRecovery from '@/app/bootstrap-recovery';
+import BootstrapRecovery from '@/components/recovery/bootstrap-recovery';
 import { expectConsoleNoise, rootLayoutRoutes } from '@/test-utils';
 
 /** Test-controlled stage switches (hoisted-safe `mock` prefix). */

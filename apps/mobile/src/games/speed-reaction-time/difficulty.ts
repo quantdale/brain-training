@@ -171,25 +171,35 @@ export function nextDelayMinMs(
 
 /**
  * Final challenge rating of a session. Fixed levels report the SDK default
- * rating; adaptive maps the player's median reaction time linearly into [0, 1]
- * over [targetMs, failMs] (a faster median earns a higher rating). A session
- * with no valid reaction rates 0.
+ * rating; adaptive maps how far the player pushed the adaptive `delayMinMs`
+ * parameter into [0, 1] piecewise-linearly through (minDelayBoundMs → 1,
+ * initial minDelayMs → 0.5, maxDelayBoundMs → 0), inverted so a shorter
+ * minimum wait (less preparation time) is a higher challenge. Non-finite or
+ * null values fall back to the profile baseline.
  */
 export function sessionChallengeRating(
   level: DifficultyLevel,
   profile: DifficultyProfile,
-  medianReactionMs: number | null,
+  finalDelayMinMs: number | null,
 ): number {
   if (level !== 'adaptive') {
     return profile.challengeRating;
   }
   const params = speedParamsFromProfile(profile);
-  if (medianReactionMs === null) {
-    return 0;
+  const minBound = params.minDelayBoundMs ?? params.minDelayMs;
+  const maxBound = params.maxDelayBoundMs ?? params.maxDelayMs;
+  const span = maxBound - minBound;
+  if (!(span > 0) || finalDelayMinMs === null || !Number.isFinite(finalDelayMinMs)) {
+    return profile.challengeRating;
   }
-  const span = params.failMs - params.targetMs;
-  if (span <= 0) {
-    return medianReactionMs <= params.targetMs ? 1 : 0;
+  const clamped = Math.min(maxBound, Math.max(minBound, finalDelayMinMs));
+  const hardSpan = params.minDelayMs - minBound;
+  const easySpan = maxBound - params.minDelayMs;
+  if (clamped <= params.minDelayMs && hardSpan > 0) {
+    return Math.min(1, Math.max(0, 0.5 + (0.5 * (params.minDelayMs - clamped)) / hardSpan));
   }
-  return Math.min(1, Math.max(0, (params.failMs - medianReactionMs) / span));
+  if (easySpan > 0) {
+    return Math.min(1, Math.max(0, (0.5 * (maxBound - clamped)) / easySpan));
+  }
+  return 0.5;
 }

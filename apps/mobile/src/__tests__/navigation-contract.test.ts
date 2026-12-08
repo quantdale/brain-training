@@ -106,7 +106,7 @@ describe('navigation contract: no bare back outside the shared helper', () => {
     // match `games/...` rather than an absolute `src/games/...`.
     const sources = scanModuleSources(SRC);
     const gameScreens = sources.filter((f) => /^games[\\/].*[\\/]screen\.tsx$/.test(f.rel));
-    expect(gameScreens.length).toBe(42);
+    expect(gameScreens.length).toBe(35);
     for (const { text } of gameScreens) {
       expect(text).toMatch(/useSafeBack\(\s*['"]\/games['"]\s*\)/);
     }
@@ -157,12 +157,14 @@ describe('navigation contract: top-level destinations are replaced, not pushed',
   it('classifies places as top-level and detail screens as nested', () => {
     // The guard's classifier is a shared decision, so it gets its own test
     // rather than being trusted through the guard that consumes it.
-    for (const href of ['/games', '/progress', '/rewards', '/data-management', '/results', '/']) {
+    for (const href of ['/games', '/progress', '/profile', '/results', '/']) {
       expect(isTopLevelHref(href)).toBe(true);
     }
     for (const href of [
       '/game/memory',
       '/game-detail/memory',
+      '/rewards',
+      '/data-management',
       '/progress-detail',
       '/progress-domain?domain=memory',
       '/progress-game?gameId=memory',
@@ -189,7 +191,6 @@ describe('navigation contract: top-level destinations are replaced, not pushed',
       '/games',
       '/progress',
       '/profile',
-      '/rewards',
     ]));
   });
 });

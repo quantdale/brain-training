@@ -342,6 +342,17 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   const verdictFor = (answer: RoundKind): AnswerVerdict =>
     answer === state.kind ? 'correct' : answer === pickedAnswer ? 'wrong' : 'neutral';
 
+  // Candidate was rotated counter-clockwise in screen coordinates by
+  // `candidateDegrees` (90° → +90° CW spin-back, 180° → +180°, 270° → -90°).
+  const spinBackDegrees =
+    state.candidateDegrees === 90
+      ? 90
+      : state.candidateDegrees === 180
+        ? 180
+        : state.candidateDegrees === 270
+          ? -90
+          : 0;
+
   return (
     <GameHost
       gameId={GAME_ID}
@@ -394,16 +405,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                 testID={testId(GAME_ID, 'play-status')}>
                 Is the candidate the target rotated?
               </ThemedText>
-              <View style={styles.scoreRow}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score-live')}
-                />
-              </View>
               <View style={styles.shapesRow}>
                 <View style={styles.shapeSlot}>
                   <ThemedText type="caption" themeColor="textSecondary">
@@ -449,7 +450,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === 'passed' ? 'success' : state.roundOutcome === 'timeout' ? 'warning' : 'danger'
+                  state.roundOutcome === 'passed' ? 'successText' : state.roundOutcome === 'timeout' ? 'warningText' : 'dangerText'
                 }
                 testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
                 {outcomeText}
@@ -491,7 +492,12 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                   <ThemedText type="caption" themeColor="textSecondary">
                     Candidate
                   </ThemedText>
-                  <BlockShape blocks={state.candidate} kind="candidate" />
+                  <BlockShape
+                    blocks={state.candidate}
+                    kind="candidate"
+                    spinBackDegrees={spinBackDegrees}
+                    animateSpinBack
+                  />
                 </View>
               </View>
               <GameButton
@@ -573,11 +579,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   shapeSlot: {
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  scoreRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
   },

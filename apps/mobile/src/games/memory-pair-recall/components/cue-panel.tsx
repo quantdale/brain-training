@@ -29,6 +29,7 @@ import { responseById, stimulusById } from "../pairs";
 import { GAME_ID } from "../types";
 import type { PairRecallRound } from "../types";
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { StimulusToken } from "./stimulus-token";
 
 /** Reducer-authoritative outcome of the cue currently being replayed. */
 export interface CueVerdict {
@@ -179,16 +180,14 @@ export function CuePanel({
   return (
     <View style={styles.panel}>
       <View
-        style={styles.cueCard}
+        style={[
+          styles.cueCard,
+          { backgroundColor: theme.stage, borderColor: theme.stageBorder },
+        ]}
         testID={testId(GAME_ID, cueTestIDKey)}
         accessibilityLabel={`Which partner goes with ${stimulus.label}?`}
       >
-        <Text
-          style={[styles.stimulus, { color: stimulus.color }]}
-          allowFontScaling={false}
-        >
-          {stimulus.glyph}
-        </Text>
+        <StimulusToken stimulus={stimulus} size={40} showLabel layout="row" />
         <Text style={[styles.cueQuestion, { color: theme.textSecondary }]}>→ ?</Text>
       </View>
       <View style={styles.palette} testID={testId(GAME_ID, paletteTestIDKey)}>
@@ -220,10 +219,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
-  },
-  stimulus: {
-    fontSize: 44,
-    fontWeight: "700",
   },
   cueQuestion: {
     fontSize: 28,

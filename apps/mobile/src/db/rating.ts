@@ -1,4 +1,8 @@
 import type { SQLiteAdapter } from './adapter';
+import {
+  computeRatingDelta,
+  consumePendingSessionCalibration,
+} from '@/rating/pipeline';
 import { MAX_READ_LIMIT, clampLimit, joinAnd, normalizeOffset, requireFiniteNumber } from './query';
 import type { SQLiteValue , AppliedRatingDelta, RatingDelta } from './types';
 
@@ -150,15 +154,39 @@ export class RatingRepository {
       }
       domains.add(delta.domain);
     }
+    const calibration = consumePendingSessionCalibration(sessionId);
     const applied: AppliedRatingDelta[] = [];
 
     for (const delta of deltas) {
       const current = await txn.get<DomainRatingRow>(SELECT_ONE, [delta.domain]);
       const previousRating = current?.rating ?? INITIAL_RATING;
-      const ratingAfter = Math.max(MIN_RATING, previousRating + delta.delta);
+      const previousSessions = current?.sessions ?? 0;
+      // ADR-0009 (Rating Engine v2): when deltas came from `createRatingPipeline`,
+      // calibrate each domain's movement against its authoritative in-transaction
+      // `(rating, sessions)` row so repeated constant play converges smoothly.
+      // Direct `applyDeltas` callers and custom test `RatingService`s keep their
+      // explicit delta values untouched.
+      const weight = calibration?.weightsByDomain.get(delta.domain);
+      const expectedDefaultDelta = calibration?.defaultDeltasByDomain.get(delta.domain);
+      const requestedDelta =
+        calibration &&
+        weight !== undefined &&
+        expectedDefaultDelta === delta.delta
+          ? computeRatingDelta(
+              calibration.normalized,
+              calibration.difficultyLevel,
+              weight,
+              calibration.challengeRating,
+              {
+                currentRating: previousRating,
+                sessionsPlayed: previousSessions,
+              },
+            )
+          : delta.delta;
+      const ratingAfter = Math.max(MIN_RATING, previousRating + requestedDelta);
       // Task 9.1: Store actual applied delta, not requested delta
       const appliedDelta = ratingAfter - previousRating;
-      const sessions = (current?.sessions ?? 0) + 1;
+      const sessions = previousSessions + 1;
 
       // Task 9.2: Use session event time for freshness, not processing time
       // This ensures old evidence doesn't look fresh when processed later.

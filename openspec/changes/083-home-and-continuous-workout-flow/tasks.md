@@ -1,0 +1,8 @@
+# Tasks — 083-home-and-continuous-workout-flow
+
+- [x] 1.1 Refactor `db/sessions.ts` and `db/workout.ts` to support atomic single-transaction `completeSession` + `advanceForSessionInTx` with idempotent `operation_id` and CAS ownership proof.
+- [x] 1.2 Fix `use-workout.ts`, `rewards/history.ts`, and `app/(tabs)/index.tsx` for `PR-06` (explicit state union + authoritative `null` + committed jump tuple), `PR-07` (durable paid-reroll receipt + `"workout-reroll"` label), and `PR-08` (wait for loaded ratings/recency + exact `(templateId, length)` template state).
+- [x] 1.3 Redesign `app/(tabs)/index.tsx` to match Atelier Home (`mockups/02-home-light-dark.jpg`): compact `Today` header + streak/coin pills, 5-day streak strip, commanding Today's Workout hero card, compact 4-game preview, progressively disclosed `Customize` sheet, and remove redundant Quick Actions/copy bloat.
+- [x] 1.4 Implement `app/workout/[key].tsx` Continuous Workout Runner (`mockups/03-workout-continuous-flow.jpg`) with persistent 4-leg stepper, `GameHost mode="workout"`, compact Leg Ready card, inline Leg Complete Beat, optional mid-workout skip, and Unified Workout Complete Summary for Daily + Focus workouts.
+- [x] 1.5 Unify duplicated `GameResults` and `app/results.tsx` presentation via shared `SessionResultSummary`, fix `PR-20` invalid `?id=` handling, and add difficulty selection to `game-detail/[id].tsx` to eliminate the double-intro launch wall.
+- [x] 1.6 Add full unit & integration tests (4-leg continuous run, pause/exit/resume, process-kill leg restart, Wipe/Replace retained Home, paid-reroll lost-ack, cross-length template independence, invalid `/results?id=`) and run `typecheck`, `eslint`, and Jest.

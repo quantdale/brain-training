@@ -73,6 +73,8 @@ export interface GenerateRoundInput {
   readonly pool: readonly ChainItem[];
   /** Words used only as distractors (disjoint from every chain word). */
   readonly decoyPool: readonly string[];
+  /** Optional extra distractor vocabulary (e.g. all pack chain words) for same-initial bridge distractors. */
+  readonly extraDistractorPool?: readonly string[];
   /** Resolved difficulty tuning (blank count + options per step). */
   readonly params: WordChainDifficultyParams;
   /** Chain ids already used this session (never reused). */
@@ -81,21 +83,83 @@ export interface GenerateRoundInput {
   readonly previousRound: WordChainRound | null;
 }
 
-/** Build the answer options for one blank (exactly one valid link). */
+/**
+ * Enumerate all ascending non-adjacent subsets of `{1..length-2}` of size `k`.
+ * Every position `p` in such a subset has revealed neighbors `p - 1` and
+ * `p + 1`, guaranteeing a real bidirectional bridge constraint.
+ */
+function nonAdjacentInteriorSubsets(length: number, k: number): number[][] {
+  const results: number[][] = [];
+  const maxPos = length - 2;
+  const current: number[] = [];
+  const dfs = (start: number) => {
+    if (current.length === k) {
+      results.push([...current]);
+      return;
+    }
+    for (let p = start; p <= maxPos; p += 1) {
+      current.push(p);
+      dfs(p + 2);
+      current.pop();
+    }
+  };
+  dfs(1);
+  return results;
+}
+
+/**
+ * Build the answer options for one interior bridge blank (AT-02 fix):
+ * distractors ALSO start with `requiredFirstLetter` but FAIL the outgoing
+ * chain bridge (`lastLetter(d) !== requiredLastLetter`), so scanning first
+ * letters can never solve the round.
+ */
 function buildOptions(
   fork: Rng,
   correctWord: string,
   requiredFirstLetter: string,
-  decoyPool: readonly string[],
+  requiredLastLetter: string,
+  chainWords: ReadonlySet<string>,
+  candidatePool: readonly string[],
   optionsPerStep: number,
 ): { options: string[]; correctIndex: number } {
-  // Distractors must not equal the answer and must NOT start with the required
-  // letter, so none of them is a valid lexical link.
-  const distractors = fork
-    .shuffle(decoyPool)
-    .filter((d) => d !== correctWord && d[0] !== requiredFirstLetter)
-    .slice(0, Math.max(0, optionsPerStep - 1));
-  const options = fork.shuffle([correctWord, ...distractors]);
+  const needed = Math.max(0, optionsPerStep - 1);
+  const shuffled = fork.shuffle(candidatePool);
+
+  // Primary: same requiredFirstLetter, fails outgoing bridge (wrong last letter).
+  const sameInitial: string[] = [];
+  const seen = new Set<string>([correctWord]);
+  for (const word of shuffled) {
+    if (
+      word.length > 0 &&
+      !seen.has(word) &&
+      !chainWords.has(word) &&
+      word[0] === requiredFirstLetter &&
+      lastLetter(word) !== requiredLastLetter
+    ) {
+      seen.add(word);
+      sameInitial.push(word);
+      if (sameInitial.length >= needed) break;
+    }
+  }
+
+  // Fallback only for tiny synthetic test fixtures lacking enough same-initial words:
+  // pick words failing the outgoing bridge (never valid bridge answers).
+  if (sameInitial.length < needed) {
+    for (const word of shuffled) {
+      if (
+        word.length > 0 &&
+        !seen.has(word) &&
+        !chainWords.has(word) &&
+        !(word[0] === requiredFirstLetter && lastLetter(word) === requiredLastLetter)
+      ) {
+        seen.add(word);
+        sameInitial.push(word);
+        if (sameInitial.length >= needed) break;
+      }
+    }
+  }
+
+  const options = fork.shuffle([correctWord, ...sameInitial]);
   return { options, correctIndex: options.indexOf(correctWord) };
 }
 
@@ -105,6 +169,7 @@ function drawCandidate(
   attempt: number,
   pool: readonly ChainItem[],
   decoyPool: readonly string[],
+  extraDistractorPool: readonly string[] | undefined,
   params: WordChainDifficultyParams,
   usedChainIds: ReadonlySet<string>,
   previousRound: WordChainRound | null,
@@ -126,37 +191,40 @@ function drawCandidate(
   }
 
   const length = chain.words.length;
-  const maxBlanks = Math.max(1, Math.min(params.maxBlanks, length - 1));
+  // Non-adjacent interior blanks: max count is floor((length - 1) / 2),
+  // e.g. 1 for length 4, 2 for length 5 or 6. Every blank has a revealed
+  // word immediately before and immediately after it.
+  const maxInteriorBlanks = Math.max(1, Math.floor((length - 1) / 2));
+  const maxBlanks = Math.max(1, Math.min(params.maxBlanks, maxInteriorBlanks));
   const minBlanks = Math.min(params.minBlanks, maxBlanks);
   const blankCount = fork.nextIntRange(minBlanks, maxBlanks + 1);
 
-  // Choose `blankCount` distinct positions from {1..length-1} (position 0 is
-  // always the revealed anchor), then sort ascending so steps fill in order.
-  const candidatePositions = Array.from(
-    { length: length - 1 },
-    (_, i) => i + 1,
-  );
-  const blankPositions = fork
-    .shuffle(candidatePositions)
-    .slice(0, blankCount)
-    .sort((a, b) => a - b);
+  const subsets = nonAdjacentInteriorSubsets(length, blankCount);
+  const blankPositions = fork.pick(subsets);
   const blankSet = new Set(blankPositions);
 
   const fixed: boolean[] = chain.words.map((_, i) => !blankSet.has(i));
+  const chainWordSet = new Set(chain.words);
+  const poolWords = extraDistractorPool ?? pool.flatMap((c) => c.words);
+  const candidatePool = [...decoyPool, ...poolWords];
 
   const steps: ChainStep[] = blankPositions.map((position) => {
     const requiredFirstLetter = lastLetter(chain.words[position - 1]);
+    const requiredLastLetter = chain.words[position + 1][0];
     const correctWord = chain.words[position];
     const { options, correctIndex } = buildOptions(
       fork.fork(`step:${position}`),
       correctWord,
       requiredFirstLetter,
-      decoyPool,
+      requiredLastLetter,
+      chainWordSet,
+      candidatePool,
       params.optionsPerStep,
     );
     return {
       position,
       requiredFirstLetter,
+      requiredLastLetter,
       options,
       correctIndex,
       correctWord,
@@ -183,6 +251,7 @@ export function generateRound(input: GenerateRoundInput): WordChainRound {
     roundIndex,
     pool,
     decoyPool,
+    extraDistractorPool,
     params,
     usedChainIds,
     previousRound,
@@ -195,6 +264,7 @@ export function generateRound(input: GenerateRoundInput): WordChainRound {
         attempt,
         pool,
         decoyPool,
+        extraDistractorPool,
         params,
         usedChainIds,
         previousRound,
@@ -215,6 +285,7 @@ export function generateRound(input: GenerateRoundInput): WordChainRound {
     MAX_GENERATION_ATTEMPTS - 1,
     pool,
     decoyPool,
+    extraDistractorPool,
     params,
     usedChainIds,
     previousRound,
@@ -223,10 +294,10 @@ export function generateRound(input: GenerateRoundInput): WordChainRound {
 }
 
 /**
- * Validate a generated round: every step has exactly one option that starts
- * with the required letter (and it equals the correct word), no distractor
- * starts with that letter (so the solution is unique), and the fixed mask
- * matches the step positions.
+ * Validate a generated round: every step is a non-adjacent interior bridge
+ * position (`1 <= position <= words.length - 2` with revealed right neighbor),
+ * exactly one option satisfies BOTH `requiredFirstLetter` and
+ * `requiredLastLetter`, and the fixed mask matches the step positions.
  */
 export function validateGeneratedRound(round: WordChainRound): boolean {
   if (round.steps.length === 0 || round.blankCount !== round.steps.length) {
@@ -239,12 +310,18 @@ export function validateGeneratedRound(round: WordChainRound): boolean {
     }
   }
   for (const step of round.steps) {
-    if (step.position < 1 || step.position >= round.words.length) {
+    if (step.position < 1 || step.position >= round.words.length - 1) {
+      return false;
+    }
+    if (!round.fixed[step.position + 1]) {
       return false;
     }
     if (
       lastLetter(round.words[step.position - 1]) !== step.requiredFirstLetter
     ) {
+      return false;
+    }
+    if (round.words[step.position + 1][0] !== step.requiredLastLetter) {
       return false;
     }
     if (step.correctWord !== round.words[step.position]) {
@@ -255,11 +332,14 @@ export function validateGeneratedRound(round: WordChainRound): boolean {
     }
     let validCount = 0;
     for (const option of step.options) {
-      if (option[0] === step.requiredFirstLetter) {
+      if (
+        option[0] === step.requiredFirstLetter &&
+        lastLetter(option) === step.requiredLastLetter
+      ) {
         validCount += 1;
       }
     }
-    // Exactly one valid link → unambiguous unique solution.
+    // Exactly one valid bidirectional bridge link → unambiguous unique solution.
     if (validCount !== 1) {
       return false;
     }

@@ -174,7 +174,7 @@ describe('TargetCountScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'qa-toggle'))).toBeTruthy();
   });
 
-  it('opens tutorial', async () => {
+  it('opens interactive practice tutorial and completes on correct count', async () => {
     await render(
       <TargetCountScreen
         tutorialStore={completedStore()}
@@ -183,6 +183,17 @@ describe('TargetCountScreen', () => {
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'help')));
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial'))).toBeTruthy();
+
+    // Wrong pick reveals retry drawer.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'count-option', '2')));
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-feedback-wrong'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-retry')));
+
+    // Correct pick (4 stars) reveals emerald drawer with Start playing.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'count-option', '4')));
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-feedback-correct'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
+    expect(screen.queryByTestId(testId(GAME_ID, 'tutorial'))).toBeNull();
   });
 
   it('pausing freezes the round window and resume continues the remainder', async () => {

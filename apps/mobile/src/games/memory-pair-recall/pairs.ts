@@ -11,12 +11,26 @@
  * reveal whether a response is the correct partner; correctness is only ever
  * conveyed after the player answers.
  */
+export type StimulusShape =
+  | "circle"
+  | "square"
+  | "triangle"
+  | "star"
+  | "diamond"
+  | "heart"
+  | "chevron"
+  | "ring";
+
 export interface StimulusSymbol {
   /** Stable 0-based id (index into the palette). */
   readonly id: number;
-  /** Unicode glyph rendered as the stimulus shape. */
+  /** Geometric SVG shape identifier (CVD-safe primary channel). */
+  readonly shape: StimulusShape;
+  /** Short visible shape name paired with the SVG token (never color-only). */
+  readonly shortName: string;
+  /** Unicode glyph fallback/metadata. */
   readonly glyph: string;
-  /** Hex color string for the glyph. */
+  /** CVD-safe Okabe-Ito-aligned hex color for the token fill/stroke. */
   readonly color: string;
   /** Spoken/written identity label (accessibility + tutorial). */
   readonly label: string;
@@ -31,16 +45,16 @@ export interface ResponseLetter {
   readonly label: string;
 }
 
-/** Stimulus shapes (8): enough for the largest pair count with re-draw room. */
+/** Stimulus shapes (8): CVD-safe distinct silhouettes + Okabe-Ito-aligned hues. */
 export const PAIR_STIMULI: readonly StimulusSymbol[] = Object.freeze([
-  { id: 0, glyph: "●", color: "#EF4444", label: "red circle" },
-  { id: 1, glyph: "■", color: "#3B82F6", label: "blue square" },
-  { id: 2, glyph: "▲", color: "#22C55E", label: "green triangle" },
-  { id: 3, glyph: "★", color: "#F59E0B", label: "orange star" },
-  { id: 4, glyph: "◆", color: "#A855F7", label: "purple diamond" },
-  { id: 5, glyph: "♥", color: "#EC4899", label: "pink heart" },
-  { id: 6, glyph: "▼", color: "#14B8A6", label: "teal triangle-down" },
-  { id: 7, glyph: "○", color: "#64748B", label: "gray ring" },
+  { id: 0, shape: "circle", shortName: "Circle", glyph: "●", color: "#D55E00", label: "vermilion circle" },
+  { id: 1, shape: "square", shortName: "Square", glyph: "■", color: "#0072B2", label: "blue square" },
+  { id: 2, shape: "triangle", shortName: "Triangle", glyph: "▲", color: "#009E73", label: "emerald triangle" },
+  { id: 3, shape: "star", shortName: "Star", glyph: "★", color: "#C27803", label: "amber star" },
+  { id: 4, shape: "diamond", shortName: "Diamond", glyph: "◆", color: "#7E22CE", label: "violet diamond" },
+  { id: 5, shape: "heart", shortName: "Heart", glyph: "♥", color: "#BE185D", label: "rose heart" },
+  { id: 6, shape: "chevron", shortName: "Arrow", glyph: "▼", color: "#0F766E", label: "teal arrow" },
+  { id: 7, shape: "ring", shortName: "Ring", glyph: "○", color: "#475569", label: "slate ring" },
 ]);
 
 /** Response letters (12): disjoint from the stimulus set. */

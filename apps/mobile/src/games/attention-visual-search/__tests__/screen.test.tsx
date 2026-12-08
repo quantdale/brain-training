@@ -17,7 +17,7 @@ import { computeXp } from '@/rating/pipeline';
 import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
 import { generateRoundTarget, generateSessionTargets } from '../generator';
 import { ADAPTIVE_PARAMS, VISUAL_SEARCH_DIFFICULTY_PARAMS, gridSizeFor } from '../difficulty';
-import VisualSearchScreen from '../screen';
+import VisualSearchScreen, { AUTO_ADVANCE_MS } from '../screen';
 import { seedToNumber } from '../session';
 import type { SessionPersistence } from '../session';
 import { GAME_ID } from '../types';
@@ -159,9 +159,14 @@ describe('VisualSearchScreen', () => {
       expect(screen.getByTestId(testId(GAME_ID, 'round', String(round + 1)))).toBeOnTheScreen();
 
       // Instant taps (clock never advanced) → full speed bonus per round.
+      // Cleared rounds auto-advance after a crisp 350ms feedback beat (no manual Next button).
+      expect(screen.getByTestId(testId(GAME_ID, 'target-cue'))).toBeOnTheScreen();
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(target))));
       expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
-      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-round')));
+      expect(screen.queryByTestId(testId(GAME_ID, 'next-round'))).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(AUTO_ADVANCE_MS);
+      });
     }
 
     expect(screen.getByTestId(testId(GAME_ID, 'results'))).toBeOnTheScreen();
@@ -187,7 +192,7 @@ describe('VisualSearchScreen', () => {
     const raw = input.session.rawResult as VisualSearchRawResult;
     expect(raw.score).toBe(2_400); // 12 rounds × 200
     expect(raw.avgSpeedRatio).toBe(1);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.2.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -300,7 +305,9 @@ describe('VisualSearchScreen', () => {
     // baseline, moving the final computed rating off 0.5.
     const target = generateSessionTargets('adaptive-rating', ADAPTIVE_PARAMS)[0];
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tile', String(target))));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-round')));
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_ADVANCE_MS);
+    });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

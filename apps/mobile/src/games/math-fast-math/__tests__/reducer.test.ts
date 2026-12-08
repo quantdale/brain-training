@@ -93,6 +93,7 @@ describe('start-session', () => {
       streak: 0,
       fastestMs: null,
       totalCorrectMs: 0,
+      totalSpeedFactor: 0,
     });
     expect(state.sessionId).toBe('s1');
     expect(state.startedAtMs).toBe(100);

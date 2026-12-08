@@ -121,6 +121,7 @@ function DemoRound({ attempt, onRetry, onDone, onSkip }: DemoRoundProps) {
       roundIndex: attempt,
       pool: filterByTiers(loadContentPack().chains, ["t1"]),
       decoyPool: loadContentPack().decoyPool,
+      extraDistractorPool: loadContentPack().chains.flatMap((c) => c.words),
       params: TUTORIAL_DEMO_PARAMS,
       usedChainIds: new Set(),
       previousRound: null,
@@ -152,8 +153,8 @@ function DemoRound({ attempt, onRetry, onDone, onSkip }: DemoRoundProps) {
         testID={testId(GAME_ID, "tutorial-demo-status")}
       >
         {answered && !correct
-          ? "Not quite — here’s the word that continues the chain."
-          : `Pick the word that follows “${round.words[step.position - 1]}” (it must start with “${step.requiredFirstLetter}”).`}
+          ? "Not quite — here’s the word that bridges the chain."
+          : `Pick the word that bridges “${round.words[step.position - 1]}” and “${round.words[step.position + 1]}”.`}
       </ThemedText>
       <View style={styles.chain} testID={testId(GAME_ID, "tutorial-chain")}>
         {round.words.map((word, index) => (
@@ -164,7 +165,7 @@ function DemoRound({ attempt, onRetry, onDone, onSkip }: DemoRoundProps) {
                 index === step.position ? styles.chipBlank : styles.chipWord
               }
             >
-              {index === step.position ? `${step.requiredFirstLetter}…` : word}
+              {index === step.position ? "?" : word}
             </ThemedText>
           </View>
         ))}

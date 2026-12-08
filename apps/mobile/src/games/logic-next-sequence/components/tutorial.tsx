@@ -151,7 +151,7 @@ function DemoPuzzle({ attempt, onWrong, onDone, onSkip }: DemoPuzzleProps) {
         <>
           <ThemedText
             type="small"
-            themeColor="danger"
+            themeColor="dangerText"
             testID={testId(GAME_ID, 'tutorial-feedback')}>
             Not quite — {describePattern(puzzle.family, puzzle.params)} Try again.
           </ThemedText>

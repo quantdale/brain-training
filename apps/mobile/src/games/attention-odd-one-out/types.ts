@@ -49,29 +49,75 @@ export interface OddOneOutDifficultyParams {
 export type OddOneOutPhase = 'intro' | 'playing' | 'roundResult' | 'results';
 
 /**
- * One board's deviation: a render description for the majority items plus the
- * single odd item. `color` is a fixed hex (palette chosen for light+dark
- * surfaces) or null, in which case the tile renders with the theme text
- * color. This is the complete visual vocabulary — a board is exactly
- * `{ oddIndex, deviation }`.
+ * Supported geometric outer shapes for procedural SVG anomaly tiles.
+ */
+export type AnomalyShape =
+  | 'circle'
+  | 'square'
+  | 'triangle'
+  | 'diamond'
+  | 'hexagon'
+  | 'pentagon'
+  | 'shield'
+  | 'arrow';
+
+/**
+ * Fill pattern / hatching modes rendered with crisp SVG geometry.
+ */
+export type AnomalyFillStyle =
+  | 'solid'
+  | 'outline'
+  | 'striped-h'
+  | 'striped-d'
+  | 'half-left'
+  | 'checkered';
+
+/**
+ * Inner geometric feature rendered inside the tile's primary shape.
+ */
+export type AnomalyInnerGeometry = 'none' | 'dot' | 'ring' | 'cross' | 'bar' | 'star-dot';
+
+/**
+ * Directional notch/cutout on one side of the primary shape.
+ */
+export type AnomalyNotchSide = 'none' | 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * CVD-safe Atelier palette identifiers (never red-green, never color-only).
+ * `'ink'` resolves to the active theme's primary ink color.
+ */
+export type AnomalyPalette = 'ink' | 'cobalt' | 'amber' | 'plum' | 'teal';
+
+/**
+ * Complete procedural SVG specification for one rendered tile.
+ */
+export interface AnomalyGlyphSpec {
+  readonly shape: AnomalyShape;
+  readonly fillStyle: AnomalyFillStyle;
+  readonly innerGeometry: AnomalyInnerGeometry;
+  readonly dotCount: 0 | 1 | 2 | 3;
+  readonly notchSide: AnomalyNotchSide;
+  readonly rotation: number;
+  readonly palette: AnomalyPalette;
+}
+
+/** Structural anomaly category (never color-only). */
+export type DeviationKind = 'shape' | 'fill' | 'inner' | 'dots' | 'notch' | 'orientation';
+
+/**
+ * One board's deviation: a procedural SVG description for the majority items
+ * plus the single odd item. Majority and odd ALWAYS share the same CVD-safe
+ * palette and differ on exactly one structural geometric dimension.
  */
 export interface DeviationSpec {
-  /** 'shape' | 'color' | 'orientation'; recorded for diagnostics. */
-  readonly kind: 'shape' | 'color' | 'orientation';
-  /** Stable variant id (e.g. `shape-circle-square`); near-duplicate detection key. */
+  /** Structural anomaly category; recorded for diagnostics. */
+  readonly kind: DeviationKind;
+  /** Stable variant id (e.g. `shape-circle-square-solid`); near-duplicate key. */
   readonly key: string;
-  /** Majority glyph. */
-  readonly glyph: string;
-  /** Majority color (hex) or null → theme text color. */
-  readonly color: string | null;
-  /** Majority rotation in degrees. */
-  readonly rotation: number;
-  /** Odd item's glyph. */
-  readonly oddGlyph: string;
-  /** Odd item's color (hex) or null → theme text color. */
-  readonly oddColor: string | null;
-  /** Odd item's rotation in degrees. */
-  readonly oddRotation: number;
+  /** Majority item's procedural SVG spec. */
+  readonly majority: AnomalyGlyphSpec;
+  /** Odd item's procedural SVG spec. */
+  readonly odd: AnomalyGlyphSpec;
 }
 
 /** A generated board: exactly one odd item at `oddIndex`, everything else identical. */

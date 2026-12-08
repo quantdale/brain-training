@@ -15,7 +15,6 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '.
 export { IconButton, type IconButtonProps } from './icon-button';
 export { AppIcon, type AppIconName, type AppIconProps } from './app-icon';
 export { Card, type CardPadding, type CardProps, type CardShape, type CardVariant } from './card';
-export { ArcadePanel, type ArcadePanelProps, type PanelPadding } from './arcade-panel';
 export { Report, ReportRow, type ReportProps, type ReportRowProps } from './report';
 export { SectionGrid, type SectionGridProps } from './section-grid';
 export {
@@ -35,7 +34,6 @@ export { ListRow, type ListRowProps } from './list-row';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { Skeleton, SkeletonText, type SkeletonProps } from './skeleton';
 export { TextField, type TextFieldProps } from './text-field';
-export { Spark, type SparkProps } from './spark';
 export { Confetti, type ConfettiProps } from './confetti';
 export { StreakStrip, type StreakStripProps } from './streak-strip';
 export {

@@ -76,6 +76,9 @@ export interface CardSortScreenProps {
   xpHook?: XpRatingHook;
 }
 
+/** Crisp non-blocking auto-advance delay after round feedback (ms). */
+export const AUTO_ADVANCE_MS = 350;
+
 export default function CardSortScreen(props: CardSortScreenProps = {}) {
   const {
     clock = systemClock,
@@ -126,7 +129,7 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
   });
 
   const renderedContinuation = useMemo(() => continuationStamp(state), [state]);
-  const handleContinue = () => {
+  const handleContinue = useCallback(() => {
     if (session.status() !== 'active' || !session.isCurrentSession(renderedContinuation.sessionId)) {
       return;
     }
@@ -138,7 +141,7 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
     if (next === current) return;
     stateRef.current = next;
     dispatch(action);
-  };
+  }, [renderedContinuation, session]);
 
   const handleNoticeContinue = useCallback(() => {
     const current = stateRef.current;
@@ -178,6 +181,23 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
       roundStartRef.current = clock.now();
     }
   }, [state.phase, state.roundIndex, clock]);
+
+  // ---- Crisp 350ms non-blocking auto-advance after round feedback (pause cancels).
+  useEffect(() => {
+    if (state.phase !== 'roundResult' || state.paused || state.tutorialOpen) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) {
+        handleContinue();
+      }
+    }, AUTO_ADVANCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.tutorialOpen, handleContinue]);
 
   // ---- Rule-switch notice: one timer per notice; pause cancels it (timers
   // frozen), resume re-schedules from scratch.
@@ -456,16 +476,6 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
                 testID={testId(GAME_ID, 'pick-status')}>
                 Pick the matching card
               </ThemedText>
-              <View style={styles.scoreRow}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score-live')}
-                />
-              </View>
               <CardGrid
                 candidates={state.round.candidates}
                 testID={testId(GAME_ID, 'card-grid')}
@@ -482,7 +492,7 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
               <RuleBanner rule={state.round.rule} masked={state.discoveryBlock} />
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'correct' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'correct' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'correct' ? 'round-correct' : 'round-wrong')}>
                 {state.roundOutcome === 'correct' ? 'Correct!' : 'Not quite'}
               </ThemedText>
@@ -614,9 +624,11 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
   );
 }
 
-/** Human-readable card description ("red circle"). */
-function describeCard(card: { shape: string; color: string }): string {
-  return `${card.color} ${card.shape}`;
+/** Human-readable card description ("2 red circles" / "red circle"). */
+function describeCard(card: { shape: string; color: string; count?: number; fill?: string }): string {
+  const fillPart = card.fill && card.fill !== 'solid' ? ` ${card.fill}` : '';
+  const countPart = card.count && card.count > 1 ? `${card.count} ` : '';
+  return `${countPart}${card.color}${fillPart} ${card.shape}`;
 }
 
 const styles = StyleSheet.create({
@@ -625,10 +637,5 @@ const styles = StyleSheet.create({
   },
   targetRow: {
     alignItems: 'center',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
   },
 });

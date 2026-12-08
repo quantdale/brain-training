@@ -19,8 +19,9 @@ async function playFirstLeg(db: AppDatabase, id: string, xp: number, completedAt
     gameVersion: 1, generatorVersion: 1, scoringVersion: 1, seed: 1,
     difficulty: {}, rawResult: { workoutProvenance }, normalizedResult: xp / 100,
   };
-  await db.sessions.completeSession({ session });
-  expect((await db.workouts.advanceForSession(session)).advanced).toBe(true);
+  const outcome = await db.sessions.completeSession({ session });
+  expect(outcome.workoutAdvance?.advanced).toBe(true);
+  expect((await db.workouts.advanceForSession(session)).advanced).toBe(false);
 }
 
 describe('workout provenance and clock corrections survive a backup round trip', () => {

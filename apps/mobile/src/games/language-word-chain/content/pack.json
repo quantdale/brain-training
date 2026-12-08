@@ -1,6 +1,6 @@
 {
   "packId": "language-word-chain-core-v1",
-  "packVersion": "1.3.0",
+  "packVersion": "1.4.0",
   "chainCount": 90,
   "decoyPool": [
     "apple",
@@ -44,7 +44,30 @@
     "kettle",
     "lagoon",
     "magnet",
-    "zinc"
+    "zinc",
+    "jacket",
+    "jester",
+    "juniper",
+    "jockey",
+    "quiver",
+    "quasar",
+    "quince",
+    "quorum",
+    "urchin",
+    "upward",
+    "utopia",
+    "unison",
+    "ukulele",
+    "vortex",
+    "violet",
+    "vanish",
+    "velour",
+    "xenon",
+    "xiphoid",
+    "xerox",
+    "xanthic",
+    "zircon",
+    "zodiac"
   ],
   "chains": [
     {

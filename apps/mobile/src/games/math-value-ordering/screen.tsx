@@ -448,7 +448,7 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
           edge: theme.success,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'success' as const,
+          text: 'successText' as const,
           headline: 'round-perfect',
         }
       : state.outcome === 'mistake'
@@ -459,7 +459,7 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
             edge: theme.danger,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'danger' as const,
+            text: 'dangerText' as const,
             headline: 'round-mistake',
           }
         : {
@@ -469,7 +469,7 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
             edge: theme.warning,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warning' as const,
+            text: 'warningText' as const,
             headline: 'round-timeout',
           };
   const submittedTiles = round !== null ? submittedTilesOf(round, state.tappedIds, state.mistakeTileId) : [];
@@ -508,20 +508,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
       }>
       {inSession && round !== null ? (
         <>
-          {/* Live score: count-up readout beside the HUD score in every session
-          phase, so a perfect round reads as movement. The GameHost `score`
-          prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
           {state.phase === 'ordering' ? (
             <>
               <ThemedText
@@ -670,11 +656,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

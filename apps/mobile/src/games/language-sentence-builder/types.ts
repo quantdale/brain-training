@@ -133,6 +133,10 @@ export type SentenceBuilderAction =
   | { type: 'select-difficulty'; level: DifficultyLevel }
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number }
   | { type: 'tap-word'; index: number; atActiveMs: number }
+  | { type: 'unplace-word'; railIndex: number }
+  | { type: 'undo-word' }
+  | { type: 'clear-words' }
+  | { type: 'submit-sentence'; atActiveMs: number }
   | { type: 'timer-expired'; atActiveMs: number }
   | { type: 'next-round'; startActiveMs: number }
   | { type: 'pause' }

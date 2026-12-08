@@ -134,6 +134,8 @@ async function renderHome() {
     { initialUrl: '/' },
   );
   jest.useRealTimers();
+  const customize = await screen.findByTestId('home-customize-toggle', {}, { timeout: 10_000 });
+  await fireEvent.press(customize);
   await screen.findByTestId('home-workout-reroll', {}, { timeout: 10_000 });
 }
 
@@ -206,6 +208,8 @@ describe('home workout reroll failure path', () => {
     mockDbState.loadFails = false;
     await fireEvent.press(screen.getByTestId('home-workout-retry'));
 
+    const customizeAfterRetry = await screen.findByTestId('home-customize-toggle', {}, { timeout: 10_000 });
+    await fireEvent.press(customizeAfterRetry);
     expect(
       await screen.findByTestId('home-workout-reroll', {}, { timeout: 10_000 }),
     ).toBeOnTheScreen();

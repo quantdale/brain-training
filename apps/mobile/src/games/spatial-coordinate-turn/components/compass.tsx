@@ -12,6 +12,7 @@
  */
 import { AppIcon } from '@/components/ui/app-icon';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg';
 
 import { testId } from '@/sdk';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
@@ -81,32 +82,220 @@ export interface CompassViewProps {
   readonly size?: number;
 }
 
-/** A compass face showing a single heading. */
-export function CompassView({ heading, testID, size = 96 }: CompassViewProps) {
+/** A crisp SVG compass rose showing a single heading. */
+export function CompassView({ heading, testID, size = 112 }: CompassViewProps) {
   const theme = useTheme();
   const angle = DIR_ANGLE[heading];
+  const half = size / 2;
+  const ringR = half - 6;
+  const cardinalOuter = ringR - 2;
+  const cardinalInner = ringR - 9;
+  const interInner = ringR - 6;
+  const labelR = ringR - 17;
+  const needleLen = ringR * 0.54;
+  const tailLen = ringR * 0.24;
+  const needleHalfW = Math.max(4, size * 0.048);
+
+  const ticks = [0, 45, 90, 135, 180, 225, 270, 315];
 
   return (
     <View
       testID={testID}
+      accessible
+      accessibilityRole="image"
       accessibilityLabel={`Heading ${DIR_LABEL[heading]}`}
-      style={[
-        styles.compass,
-        { width: size, height: size, borderRadius: size / 2, borderColor: theme.border },
-      ]}>
-      <View style={styles.needleWrap} pointerEvents="none">
-        <View
-          style={[
-            styles.needle,
-            { height: size * 0.42, backgroundColor: theme.spatial, transform: [{ rotate: `${angle}deg` }] },
-          ]}
+      style={[styles.compass, { width: size, height: size }]}>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {/* Outer compass bezel */}
+        <Circle
+          cx={half}
+          cy={half}
+          r={ringR}
+          fill={theme.surface}
+          stroke={theme.border}
+          strokeWidth={2}
         />
-      </View>
-      <View style={styles.glyphWrap}>
-        <ThemedText type="title" style={{ color: theme.spatial }}>
-          {DIR_ARROW[heading]}
-        </ThemedText>
-      </View>
+        {/* Inner decorative rose ring */}
+        <Circle
+          cx={half}
+          cy={half}
+          r={ringR * 0.62}
+          fill="none"
+          stroke={theme.border}
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          opacity={0.5}
+        />
+        {/* 8-point compass ticks */}
+        {ticks.map((deg) => {
+          const rad = ((deg - 90) * Math.PI) / 180;
+          const isCardinal = deg % 90 === 0;
+          const inner = isCardinal ? cardinalInner : interInner;
+          return (
+            <Line
+              key={deg}
+              x1={half + Math.cos(rad) * inner}
+              y1={half + Math.sin(rad) * inner}
+              x2={half + Math.cos(rad) * cardinalOuter}
+              y2={half + Math.sin(rad) * cardinalOuter}
+              stroke={isCardinal ? theme.text : theme.textSecondary}
+              strokeWidth={isCardinal ? 2 : 1.25}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        {/* Cardinal labels */}
+        <SvgText
+          x={half}
+          y={half - labelR + 4}
+          fontSize={11}
+          fontWeight="700"
+          fill={theme.spatial}
+          textAnchor="middle">
+          N
+        </SvgText>
+        <SvgText
+          x={half + labelR}
+          y={half + 4}
+          fontSize={10}
+          fontWeight="700"
+          fill={theme.textSecondary}
+          textAnchor="middle">
+          E
+        </SvgText>
+        <SvgText
+          x={half}
+          y={half + labelR + 4}
+          fontSize={10}
+          fontWeight="700"
+          fill={theme.textSecondary}
+          textAnchor="middle">
+          S
+        </SvgText>
+        <SvgText
+          x={half - labelR}
+          y={half + 4}
+          fontSize={10}
+          fontWeight="700"
+          fill={theme.textSecondary}
+          textAnchor="middle">
+          W
+        </SvgText>
+        {/* Rotated directional needle */}
+        <G transform={`rotate(${angle}, ${half}, ${half})`}>
+          {/* Forward pointer */}
+          <Polygon
+            points={`${half},${half - needleLen} ${half + needleHalfW},${half} ${half - needleHalfW},${half}`}
+            fill={theme.spatial}
+          />
+          {/* Subtle counter-tail */}
+          <Polygon
+            points={`${half},${half + tailLen} ${half + needleHalfW * 0.7},${half} ${half - needleHalfW * 0.7},${half}`}
+            fill={theme.border}
+          />
+        </G>
+        {/* Center pivot */}
+        <Circle cx={half} cy={half} r={3.5} fill={theme.text} />
+      </Svg>
+    </View>
+  );
+}
+
+export interface AxisPlaneViewProps {
+  /** Starting coordinate (explicitly labeled `(0,0)` on standard position rounds). */
+  readonly start: Coord;
+  /** Optional revealed final coordinate shown on roundResult. */
+  readonly revealPos?: Coord | null;
+  readonly testID: string;
+  /** Square canvas edge length in px (default 148). */
+  readonly size?: number;
+}
+
+/** Explicit `(0,0)` labeled Cartesian axis plane for Expert position rounds. */
+export function AxisPlaneView({
+  start,
+  revealPos = null,
+  testID,
+  size = 148,
+}: AxisPlaneViewProps) {
+  const theme = useTheme();
+  const pad = 20;
+  const inner = size - pad * 2;
+  const half = size / 2;
+  const maxExtent = Math.max(
+    3,
+    Math.abs(start.x) + 1,
+    Math.abs(start.y) + 1,
+    revealPos ? Math.abs(revealPos.x) + 1 : 0,
+    revealPos ? Math.abs(revealPos.y) + 1 : 0,
+  );
+  const step = inner / (maxExtent * 2);
+  const toSvgX = (x: number) => half + x * step;
+  const toSvgY = (y: number) => half - y * step;
+
+  const gridLines: number[] = [];
+  for (let v = -maxExtent; v <= maxExtent; v += 1) {
+    gridLines.push(v);
+  }
+
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Coordinate plane starting at (${start.x}, ${start.y}). North is +Y, East is +X.`}
+      style={[
+        styles.axisPlane,
+        { width: size, height: size, borderColor: theme.border, backgroundColor: theme.surface },
+      ]}>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {/* Subtle integer gridlines */}
+        {gridLines.map((v) => {
+          if (v === 0) return null;
+          const x = toSvgX(v);
+          const y = toSvgY(v);
+          return (
+            <G key={v}>
+              <Line x1={x} y1={pad} x2={x} y2={size - pad} stroke={theme.border} strokeWidth={0.75} opacity={0.45} />
+              <Line x1={pad} y1={y} x2={size - pad} y2={y} stroke={theme.border} strokeWidth={0.75} opacity={0.45} />
+            </G>
+          );
+        })}
+        {/* Primary X and Y axes */}
+        <Line x1={pad} y1={half} x2={size - pad} y2={half} stroke={theme.textSecondary} strokeWidth={1.6} />
+        <Line x1={half} y1={pad} x2={half} y2={size - pad} stroke={theme.textSecondary} strokeWidth={1.6} />
+        {/* Axis direction labels */}
+        <SvgText x={half} y={pad - 5} fontSize={10} fontWeight="700" fill={theme.spatial} textAnchor="middle">
+          +Y (N)
+        </SvgText>
+        <SvgText x={size - pad + 2} y={half + 3} fontSize={9} fontWeight="700" fill={theme.textSecondary} textAnchor="start">
+          +X
+        </SvgText>
+        {/* Origin / start dot and explicit (0,0) label */}
+        <Circle cx={toSvgX(start.x)} cy={toSvgY(start.y)} r={4.5} fill={theme.spatial} />
+        <SvgText
+          x={toSvgX(start.x) + 7}
+          y={toSvgY(start.y) + 12}
+          fontSize={10}
+          fontWeight="700"
+          fill={theme.text}
+          textAnchor="start">
+          {`(${start.x},${start.y})`}
+        </SvgText>
+        {/* Optional revealed destination marker */}
+        {revealPos !== null ? (
+          <G>
+            <Circle
+              cx={toSvgX(revealPos.x)}
+              cy={toSvgY(revealPos.y)}
+              r={5}
+              fill={theme.success}
+              stroke={theme.surface}
+              strokeWidth={1.5}
+            />
+          </G>
+        ) : null}
+      </Svg>
     </View>
   );
 }
@@ -278,25 +467,16 @@ export function OptionCoord({ coord, index, selected, correct, disabled = false,
 
 const styles = StyleSheet.create({
   compass: {
-    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
     alignSelf: 'center',
   },
-  needleWrap: {
-    position: 'absolute',
+  axisPlane: {
+    borderWidth: 1.5,
+    borderRadius: Radii.medium,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  needle: {
-    width: 4,
-    borderRadius: 2,
-  },
-  glyphWrap: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'center',
   },
   commandList: {
     gap: Spacing.one,

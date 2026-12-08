@@ -86,7 +86,7 @@ describe('useWorkoutTemplates (shipped schema v10)', () => {
     );
     expect(instance).not.toBeNull();
     expect(instance!.date).toBe(`${date}::focus-memory::short`);
-    expect(instance!.seedVersion).toBe(3);
+    expect(instance!.seedVersion).toBe(4);
     expect(instance!.gameIds).toHaveLength(2); // short = 2 games
     expect(new Set(instance!.gameIds).size).toBe(2);
 
@@ -335,5 +335,50 @@ describe('useWorkoutTemplates (metadata round-trip on v10)', () => {
     // Misaligned provenance never reaches the UI.
     expect(row.reasons).toBeNull();
     expect(row.metadata).not.toBeNull(); // metadata itself survives
+  });
+
+  it('PR-08: keys template resume/complete status by exact (date, templateId, length) tuple so completing Short never disables Standard or Extended', async () => {
+    const date = localDateString();
+    const shortKey = `${date}::focus-memory::short`;
+    const { result } = await renderTemplates();
+
+    await act(async () => {
+      await result.current.startTemplate('focus-memory', 'short');
+    });
+    // Complete both legs of the Short variant.
+    await getDb().workouts.advance(shortKey);
+    await getDb().workouts.advance(shortKey);
+
+    await act(async () => {
+      result.current.refresh();
+    });
+
+    await waitFor(() =>
+      expect(result.current.getTemplateStatus('focus-memory', 'short')?.status).toBe(
+        'completed',
+      ),
+    );
+
+    // Completing Short MUST NOT mark Standard or Extended as completed or started!
+    expect(result.current.getTemplateStatus('focus-memory', 'standard')).toBeNull();
+    expect(result.current.getTemplateStatus('focus-memory', 'extended')).toBeNull();
+
+    // Starting Standard now works independently and tracks its own active progress.
+    await act(async () => {
+      await result.current.startTemplate('focus-memory', 'standard');
+    });
+    await waitFor(() =>
+      expect(result.current.getTemplateStatus('focus-memory', 'standard')).toMatchObject({
+        templateId: 'focus-memory',
+        length: 'standard',
+        status: 'active',
+        completedGames: 0,
+        totalGames: 4,
+      }),
+    );
+    expect(result.current.getTemplateStatus('focus-memory', 'short')?.status).toBe(
+      'completed',
+    );
+    expect(result.current.getTemplateStatus('focus-memory', 'extended')).toBeNull();
   });
 });

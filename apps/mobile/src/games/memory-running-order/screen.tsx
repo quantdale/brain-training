@@ -15,11 +15,12 @@
  * the opaque shared `PauseOverlay` and hidden from the accessibility tree
  * while paused.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Animated, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { assertDevOnly, isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
+import { usePrefersReducedMotion } from '@/components/a11y';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { GameButton, StatRow } from '@/components/game-ui';
@@ -67,6 +68,13 @@ export interface RunningOrderScreenProps {
   xpHook?: XpRatingHook;
 }
 
+/**
+ * Inter-stimulus interval (ISI) blank gap between consecutive stream items
+ * (fixing AT-06 so repeated identical symbols are always perceptually distinct).
+ */
+export const REVEAL_ISI_MS = 150;
+const REVEAL_ENTRANCE_MS = 140;
+
 interface ExposureWindow {
   readonly sessionId: string | null;
   readonly roundIndex: number;
@@ -92,11 +100,15 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     xpHook = pipelineXpRatingHook,
   } = props;
   const theme = useTheme();
+  const reducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
   const [state, reactDispatch] = useReducer(runningOrderGameReducer, undefined, createInitialRunningOrderState);
+  const [isiDoneKey, setIsiDoneKey] = useState<string | null>(null);
+  const [symbolEntrance] = useState(() => new Animated.Value(1));
 
   const stateRef = useRef(state);
   const exposureRef = useRef<ExposureWindow | null>(null);
+  const isiWindowRef = useRef<ExposureWindow | null>(null);
   const deliveredPresses = useRef(new WeakSet<object>());
   // Claim accepted gameplay and lifecycle boundaries before React commits.
   // Stale events cannot act on a newly queued round or emit optimistic cues.
@@ -107,6 +119,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     if (next.paused || next.tutorialOpen || next.sessionId !== current.sessionId ||
         next.roundIndex !== current.roundIndex || next.phase !== current.phase || next.revealedIndex !== current.revealedIndex) {
       freezeExposure(exposureRef.current, clock.now());
+      freezeExposure(isiWindowRef.current, clock.now());
     }
     stateRef.current = next;
     reactDispatch(action);
@@ -157,20 +170,65 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     phase: state.phase, epoch: state.continuationEpoch }), [state.sessionId, state.roundIndex, state.phase, state.continuationEpoch]);
   const readStatus = session.status;
 
-  // A new symbol receives its complete display exposure from layout commit.
-  // Pause/tutorial boundaries preserve the exact remaining flash time.
+  const isiKey = `${state.sessionId ?? ''}:${state.roundIndex}:${state.revealedIndex}`;
+  const inIsi = state.phase === 'reveal' && state.revealedIndex > 0 && isiDoneKey !== isiKey;
+
+  // Pause-safe 150ms ISI blank gap between consecutive stream items so two
+  // identical symbols in a row are always perceptually distinct (AT-06).
+  // Tracked in its own window so the full `flashMs` symbol exposure starts
+  // only after the blank interval finishes.
   useLayoutEffect(() => {
-    if (state.phase !== 'reveal' || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
+    if (!inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
+    const previous = isiWindowRef.current;
+    const same = previous !== null && previous.sessionId === state.sessionId && previous.roundIndex === state.roundIndex && previous.index === state.revealedIndex;
+    const window: ExposureWindow = {
+      sessionId: state.sessionId,
+      roundIndex: state.roundIndex,
+      index: state.revealedIndex,
+      elapsedMs: same ? previous.elapsedMs : 0,
+      startedAtMs: clock.now(),
+    };
+    isiWindowRef.current = window;
+    return () => freezeExposure(window, clock.now());
+  }, [inIsi, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
+
+  useEffect(() => {
+    if (!inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') {
+      return;
+    }
+    const observed = isiWindowRef.current;
+    if (observed === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const finishIsi = () => {
+      if (cancelled || readStatus() !== 'active' || isiWindowRef.current !== observed) return;
+      const remainingIsi = REVEAL_ISI_MS - exposureMs(observed, clock.now());
+      if (remainingIsi > 0) {
+        timer = setTimeout(finishIsi, remainingIsi);
+      } else {
+        cancelled = true;
+        setIsiDoneKey(isiKey);
+      }
+    };
+    timer = setTimeout(finishIsi, Math.max(0, REVEAL_ISI_MS - exposureMs(observed, clock.now())));
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [inIsi, isiKey, state.paused, state.tutorialOpen, readStatus, clock]);
+
+  // A new symbol receives its complete display exposure from layout commit
+  // once its ISI blank interval has ended. Pause/tutorial boundaries preserve
+  // the exact remaining flash time.
+  useLayoutEffect(() => {
+    if (state.phase !== 'reveal' || inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
     const previous = exposureRef.current;
     const same = previous !== null && previous.sessionId === state.sessionId && previous.roundIndex === state.roundIndex && previous.index === state.revealedIndex;
     const window: ExposureWindow = { sessionId: state.sessionId, roundIndex: state.roundIndex, index: state.revealedIndex,
       elapsedMs: same ? previous.elapsedMs : 0, startedAtMs: clock.now() };
     exposureRef.current = window;
     return () => freezeExposure(window, clock.now());
-  }, [state.phase, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
+  }, [state.phase, inIsi, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
 
   useEffect(() => {
-    if (state.phase !== 'reveal' || state.paused || state.tutorialOpen) return;
+    if (state.phase !== 'reveal' || inIsi || state.paused || state.tutorialOpen) return;
     const observed = exposureRef.current;
     if (observed === null) return;
     const stamp = { ...renderedCue, revealedIndex: state.revealedIndex };
@@ -185,7 +243,24 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     };
     timer = setTimeout(expire, Math.max(0, flashMs - exposureMs(observed, clock.now())));
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [state.phase, state.paused, state.tutorialOpen, state.revealedIndex, renderedCue, readStatus, clock, flashMs, dispatch]);
+  }, [state.phase, inIsi, state.paused, state.tutorialOpen, state.revealedIndex, renderedCue, readStatus, clock, flashMs, dispatch]);
+
+  // Crisp entrance transition whenever a stream symbol appears after the ISI gap.
+  useEffect(() => {
+    if (state.phase !== 'reveal' || inIsi) return;
+    if (reducedMotion) {
+      symbolEntrance.setValue(1);
+      return;
+    }
+    symbolEntrance.setValue(0);
+    const anim = Animated.timing(symbolEntrance, {
+      toValue: 1,
+      duration: REVEAL_ENTRANCE_MS,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [state.phase, state.roundIndex, state.revealedIndex, inIsi, reducedMotion, symbolEntrance]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -389,6 +464,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
       onResume={resumeSession}
       onQuit={quitToLibrary}
       interceptBack={inSession}
+      score={String(state.stats.score)}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       header={
         <ThemedText type="subtitle" testID={testId(GAME_ID, 'round', String(state.roundIndex + 1))} themeColor="stageInk">
@@ -402,31 +478,42 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout visible in every session phase. */}
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, 'score-live')}
-            />
-          </View>
-
           {state.phase === 'reveal' ? (
             <View style={[styles.center, styles.section]} testID={testId(GAME_ID, 'reveal')}>
               <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'reveal-status')}>
                 Watch the stream…
               </ThemedText>
-              {state.revealedIndex >= 0 && state.revealedIndex < state.stream.length ? (
-                <SymbolView
-                  symbolId={state.stream[state.revealedIndex]}
-                  size={80}
-                  testID={testId(GAME_ID, 'reveal-symbol')}
-                />
-              ) : null}
+              <View style={styles.revealStage}>
+                {state.revealedIndex >= 0 && state.revealedIndex < state.stream.length ? (
+                  inIsi ? (
+                    <View
+                      style={styles.isiBlank}
+                      testID={testId(GAME_ID, 'reveal-isi')}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    />
+                  ) : (
+                    <Animated.View
+                      style={{
+                        opacity: symbolEntrance,
+                        transform: [
+                          {
+                            scale: symbolEntrance.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.86, 1],
+                            }),
+                          },
+                        ],
+                      }}>
+                      <SymbolView
+                        symbolId={state.stream[state.revealedIndex]}
+                        size={80}
+                        testID={testId(GAME_ID, 'reveal-symbol')}
+                      />
+                    </Animated.View>
+                  )
+                ) : null}
+              </View>
               <View
                 style={styles.dots}
                 testID={testId(GAME_ID, 'progress')}
@@ -498,7 +585,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               <ThemedText
                 type="headline"
-                themeColor={state.roundOutcome === 'passed' ? 'success' : 'danger'}
+                themeColor={state.roundOutcome === 'passed' ? 'successText' : 'dangerText'}
                 testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
                 {state.roundOutcome === 'passed' ? 'Correct order!' : 'Not quite'}
               </ThemedText>
@@ -600,10 +687,15 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
-  scoreStrip: {
-    flexDirection: 'row',
+  revealStage: {
+    minHeight: 108,
+    minWidth: 108,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+  },
+  isiBlank: {
+    width: 108,
+    height: 108,
   },
   finalScore: {
     alignItems: 'center',

@@ -54,14 +54,14 @@ export interface Token {
 /** Player-facing cue labels for each task. */
 export const TASK_LABELS: Readonly<Record<TaskId, string>> = {
   parity: "Is it EVEN or ODD?",
-  magnitude: "Is it LOW or HIGH?",
+  magnitude: "Is it LOW (1–4) or HIGH (5–9)?",
   color: "What COLOR is it?",
 };
 
 /** Short cue word for compact banners. */
 export const TASK_CUE_WORDS: Readonly<Record<TaskId, string>> = {
   parity: "Parity",
-  magnitude: "Magnitude",
+  magnitude: "Magnitude (1–4 / 5–9)",
   color: "Color",
 };
 

@@ -22,9 +22,10 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { plural } from "@/analytics/format";
-import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { ScreenShell } from "@/components/screen-shell";
+import { DEVICE_BACKUP_NOTE } from "@/components/shell/privacy";
 import { ConfirmButton } from "@/components/settings/confirm-button";
 import { useOptionalSettings } from "@/components/settings/settings-provider";
 import { withAuthoritativePreferences } from "@/components/settings/profile-preferences";
@@ -164,6 +165,7 @@ export default function DataManagementScreen() {
         ? "Ready"
         : "Empty";
   const [showLocalDetails, setShowLocalDetails] = useState(false);
+  const [showAdvancedJson, setShowAdvancedJson] = useState(false);
   const [backupName, setBackupName] = useState("");
   const [exportText, setExportText] = useState<string | null>(null);
   const [lastExportName, setLastExportName] = useState<string | null>(null);
@@ -661,9 +663,6 @@ export default function DataManagementScreen() {
             <ThemedText type="title" testID="data-management-title">
               Backups & data
             </ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              Save a backup, restore your history, or manage data on this phone.
-            </ThemedText>
           </View>
 
         </View>
@@ -680,7 +679,7 @@ export default function DataManagementScreen() {
         // Local Data table built from the zeroed fallback. "0 sessions / 0
         // ledger entries" is a claim the user would act on.
         <Card testID="data-counts-error">
-          <ThemedText type="body" themeColor="warning">
+          <ThemedText type="body" themeColor="warningText">
             Could not read your local data.
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
@@ -815,7 +814,7 @@ export default function DataManagementScreen() {
             ) : null}
           </View>
           {operationMessage('export')}
-          {exportText ? (
+          {exportText && showAdvancedJson ? (
             <View style={styles.exportBox} testID="data-export-output">
               <ScrollView
                 style={[styles.exportScroll, { borderColor: theme.border }]}
@@ -867,7 +866,7 @@ export default function DataManagementScreen() {
             </View>
           ) : backupsStatus === 'error' ? (
             <View testID="data-saved-backups-error" style={styles.rows}>
-              <ThemedText type="body" themeColor="warning">
+              <ThemedText type="body" themeColor="warningText">
                 Could not read your saved backups.
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
@@ -952,7 +951,7 @@ export default function DataManagementScreen() {
             // must never render identically to "none found", or a user whose
             // only backup copy is stuck sees nothing at all.
             <View testID="data-stranded-error" style={styles.rows}>
-              <ThemedText type="body" themeColor="warning">
+              <ThemedText type="body" themeColor="warningText">
                 Could not check for hidden backup files.
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
@@ -975,7 +974,7 @@ export default function DataManagementScreen() {
               testID="data-stranded-artifacts"
               accessibilityLiveRegion="polite"
             >
-              <ThemedText type="caption" themeColor="warning">
+              <ThemedText type="caption" themeColor="warningText">
                 Hidden backup files may contain earlier history. Preview before deleting the only copy.
               </ThemedText>
               {strandedArtifacts.map((name) => (
@@ -1040,7 +1039,7 @@ export default function DataManagementScreen() {
           <Card variant="outlined" padding="sm" testID="data-import-modes">
             <ListRow
               title="Merge"
-              subtitle="Adds what the backup contains that your phone is missing. Nothing currently on the phone is deleted or overwritten."
+              subtitle="Adds missing sessions and history from the backup. Conflicting profile settings or streak item counts may be overwritten or conservatively reduced — check preview notes first."
               icon={<AppIcon name="layers" size={18} color={theme.successText} />}
               tone="successSoft"
             />
@@ -1051,28 +1050,6 @@ export default function DataManagementScreen() {
               tone="dangerSoft"
             />
           </Card>
-          <TextInput
-            testID="data-import-input"
-            placeholder="Paste backup JSON here"
-            placeholderTextColor={theme.textMuted}
-            multiline
-            autoCapitalize="none"
-            autoCorrect={false}
-            // 062: native-side cap matching the supported backup maximum —
-            // equal-to-cap pastes still preview (deserialize uses `>`).
-            maxLength={MAX_BACKUP_TEXT_LENGTH}
-            style={[
-              styles.textArea,
-              {
-                borderColor: theme.border,
-                color: theme.text,
-                fontSize: Typography.bodySmall.size,
-              },
-            ]}
-            value={importText}
-            onChangeText={updateImportText}
-            accessibilityLabel="Backup JSON input"
-          />
           <View style={styles.row}>
             <Button
               label="Load from file…"
@@ -1105,6 +1082,49 @@ export default function DataManagementScreen() {
               onPress={() => void onPreview("replace")}
             />
           </View>
+          {!showAdvancedJson && importText.trim().length > 0 ? (
+            <ThemedText
+              type="caption"
+              themeColor="textSecondary"
+              testID="data-import-loaded-indicator"
+            >
+              Backup loaded — ready to preview.
+            </ThemedText>
+          ) : null}
+          <Button
+            label={showAdvancedJson ? "Hide advanced: JSON text" : "Advanced: JSON text"}
+            variant="ghost"
+            size="sm"
+            fullWidth={false}
+            testID="data-advanced-json-toggle"
+            accessibilityLabel="Advanced: JSON text"
+            accessibilityState={{ expanded: showAdvancedJson }}
+            onPress={() => setShowAdvancedJson((shown) => !shown)}
+          />
+          {showAdvancedJson ? (
+            <TextInput
+              testID="data-import-input"
+              placeholder="Paste backup JSON here"
+              placeholderTextColor={theme.textMuted}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              // 062: native-side cap matching the supported backup maximum —
+              // equal-to-cap pastes still preview (deserialize uses `>`).
+              maxLength={MAX_BACKUP_TEXT_LENGTH}
+              style={[
+                styles.textArea,
+                {
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: Typography.bodySmall.size,
+                },
+              ]}
+              value={importText}
+              onChangeText={updateImportText}
+              accessibilityLabel="Backup JSON input"
+            />
+          ) : null}
           {preview ? (
             <Card
               variant="outlined"
@@ -1122,7 +1142,7 @@ export default function DataManagementScreen() {
                   : preview.error?.message}
               </ThemedText>
               {preview.mode === "replace" && (
-                <ThemedText type="caption" themeColor="warning">
+                <ThemedText type="caption" themeColor="warningText">
                   Replace erases everything currently on this phone before
                   restoring the backup.
                 </ThemedText>
@@ -1135,7 +1155,7 @@ export default function DataManagementScreen() {
                 <View style={styles.rows}>
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID="data-preview-lossy-warning"
                     accessibilityLiveRegion="polite"
                   >
@@ -1165,6 +1185,21 @@ export default function DataManagementScreen() {
                   />
                 </View>
               )}
+              {preview.valid &&
+                preview.mode === "merge" &&
+                preview.streakInventoryConflicts &&
+                preview.streakInventoryConflicts.length > 0 && (
+                  <ThemedText
+                    type="caption"
+                    themeColor="warningText"
+                    testID="data-preview-streak-conflict"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {preview.streakInventoryConflicts.some((c) => c.conservativeDueToCoverage)
+                      ? "Streak item counts will be conservatively reduced to the lower count where streak protection dates were used (see details below)."
+                      : "Streak item counts differ between this device and the backup; the higher count per item will be kept (counts are not summed)."}
+                  </ThemedText>
+                )}
               {preview.notes.map((n, i) => (
                 <ThemedText key={i} type="caption" themeColor="textSecondary">
                   • {n}
@@ -1198,9 +1233,10 @@ export default function DataManagementScreen() {
             />
           </View>
           {operationMessage('import')}
-          <ThemedText type="caption" themeColor="warning">
+          <ThemedText type="caption" themeColor="warningText">
             Replace cannot be undone except by restoring another backup. Not
-            sure which mode you need? Merge is always safe.
+            sure which mode you need? Merge keeps your sessions and history,
+            reconciling conflicting settings and streak items.
           </ThemedText>
         </Card>
       </Entrance>
@@ -1294,13 +1330,6 @@ function CardHeader({ title, soft, ink }: { title: string; soft: ThemeColor; ink
     </View>
   );
 }
-
-// iOS includes the Documents directory in device backups; Android excludes the
-// database but may carry exported files (see with-android-backup-rules).
-const DEVICE_BACKUP_NOTE =
-  Platform.OS === "ios"
-    ? "iCloud and computer backups of this iPhone can include this app's data."
-    : "Android's device backup can carry exported files to a new phone.";
 
 const styles = StyleSheet.create({
   operationMessage: {

@@ -172,9 +172,13 @@ describe('MathMissingOperatorScreen', () => {
       const budget = budgetForRound(PARAMS, round);
 
       await advanceTime(clock, 2000);
-      expect(screen.getByTestId(testId(GAME_ID, 'equation'))).toHaveTextContent(
-        `${equation.a}?${equation.b}=${equation.c}`,
-      );
+      const expectedText =
+        equation.kind === 'precedence' && equation.fixedOperator !== undefined
+          ? `${equation.a}${equation.missingSlot === 0 ? '?' : OPERATOR_GLYPHS[equation.fixedOperator]}${equation.b}${equation.missingSlot === 1 ? '?' : OPERATOR_GLYPHS[equation.fixedOperator]}${equation.c}=${equation.d}`
+          : equation.kind === 'balance' && equation.fixedOperator !== undefined
+            ? `${equation.a}${equation.missingSlot === 0 ? '?' : OPERATOR_GLYPHS[equation.fixedOperator]}${equation.b}=${equation.c}${equation.missingSlot === 1 ? '?' : OPERATOR_GLYPHS[equation.fixedOperator]}${equation.d}`
+            : `${equation.a}?${equation.b}=${equation.c}`;
+      expect(screen.getByTestId(testId(GAME_ID, 'equation'))).toHaveTextContent(expectedText);
 
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'op', equation.answerOperator)));
       expect(screen.getByTestId(testId(GAME_ID, 'round-correct'))).toBeOnTheScreen();
@@ -214,7 +218,7 @@ describe('MathMissingOperatorScreen', () => {
     expect(raw.bestStreak).toBe(7);
     // 1.1.0: campaign-010 W23 content wave (large-operand template block);
     // scoring semantics unchanged, so the rest of this suite still pins the old math.
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);

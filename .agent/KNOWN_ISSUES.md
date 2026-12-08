@@ -1,3 +1,11 @@
+# Atelier Redesign (`081`–`087`) reconciliation — 2026-12-08
+
+- **Resolved in `081`–`087`:** 3D domain emblem/cover visual clash (replaced with flat-2D Atelier emblems -88.5% and 35 unified flat-2D covers); dark answer border contrast & 4-tier WCAG AA surface contrast; unindexed workout provenance `LIMIT 500` & equal-timestamp rating tie-breaking; non-atomic session+workout writes; uncleaned backup picker cache & undisclosed Merge streak-inventory conflict; raw touch-target literals & `<44dp` pencil-grid controls; timer epoch leaks & tutorial interaction gaps; catalog redundancy (`42 → 35` active games with 7 append-only tombstones preserving history).
+- **Still open / NOT VALIDATED locally:**
+  - External ARTEMIS LLM credential returned `401 Invalid credential` on `atd35` (`bdf98804-9d5a-4bd3-a75e-d10b84ca526b`), blocking automated natural-language ARTEMIS journeys until the owner refreshes credentials in external `D:\Tools\artemis\.env`.
+  - `braintraining-qa36` still exhibits the 2026-12-04 ADB-shell timeout on this Windows host (`atd35` with `--no-snapshot` boots and runs cleanly, though headless `-no-window` SurfaceFlinger reports `0` rendered frames).
+  - Physical Android/ARM64, physical iOS, local iOS Simulator, TalkBack/VoiceOver, and 60 FPS hardware smoothness remain **NOT VALIDATED** locally.
+
 # Production-readiness audit — 2026-12-07
 
 See the [current findings register](../docs/audits/production-readiness/FINDINGS.md)

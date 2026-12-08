@@ -165,11 +165,13 @@ describe('OrderPathScreen verdict language', () => {
       }))[0]).toBe('time');
   });
 
-  it('shows the animated live score while the session runs', async () => {
+  it('shows live score in the session header without a duplicate stage strip', async () => {
     await renderScreen('verdict-score');
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    const live = screen.getByTestId(testId(GAME_ID, 'score-live'));
-    expect(live).toBeOnTheScreen();
-    expect(live).toHaveTextContent('0');
+    const headerScore = screen.getByTestId(testId(GAME_ID, 'score'));
+    expect(headerScore).toBeOnTheScreen();
+    expect(headerScore).toHaveTextContent('Score 0');
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
+    expect(screen.getByTestId(testId(GAME_ID, 'dag-diagram'))).toBeOnTheScreen();
   });
 });

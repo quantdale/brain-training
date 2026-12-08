@@ -86,6 +86,9 @@ export interface FlexibilityTaskSwitchScreenProps {
   xpHook?: XpRatingHook;
 }
 
+/** Crisp non-blocking auto-advance delay after trial feedback (ms). */
+export const AUTO_ADVANCE_MS = 350;
+
 export default function TaskSwitchScreen(
   props: FlexibilityTaskSwitchScreenProps = {},
 ) {
@@ -139,8 +142,8 @@ export default function TaskSwitchScreen(
     },
   });
 
-  const renderedContinuation = continuationStamp(state);
-  const handleContinue = () => {
+  const renderedContinuation = useMemo(() => continuationStamp(state), [state]);
+  const handleContinue = useCallback(() => {
     if (session.status() !== 'active' || !session.isCurrentSession(renderedContinuation.sessionId)) {
       return;
     }
@@ -152,7 +155,7 @@ export default function TaskSwitchScreen(
     if (next === current) return;
     stateRef.current = next;
     dispatch(action);
-  };
+  }, [renderedContinuation, session]);
 
   const tutorial = useMemo(
     () => createFlexibilityTaskSwitchTutorialLifecycle(tutorialStore),
@@ -195,6 +198,23 @@ export default function TaskSwitchScreen(
       trialStartRef.current = clock.now();
     }
   }, [state.phase, state.roundIndex, clock]);
+
+  // ---- Crisp non-blocking auto-advance after trial feedback (pause cancels).
+  useEffect(() => {
+    if (state.phase !== "trialResult" || state.paused || state.tutorialOpen) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) {
+        handleContinue();
+      }
+    }, AUTO_ADVANCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.paused, state.tutorialOpen, handleContinue]);
 
   // ---- First play: open the tutorial automatically.
   useEffect(() => {
@@ -457,19 +477,6 @@ export default function TaskSwitchScreen(
       }>
       {inSession ? (
         <>
-          {/* Live score: count-up readout mounted across the trial phases so a
-          score change reads as movement the moment the round is scored. The
-          GameHost `score` prop above is untouched (orchestrator-owned HUD). */}
-          <View style={styles.scoreRow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
           {state.phase === "trialActive" && state.round !== null ? (
             <>
               <View
@@ -486,7 +493,7 @@ export default function TaskSwitchScreen(
                 {state.round.isSwitch ? (
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID={testId(GAME_ID, "task-switch")}
                   >
                     Task switched!
@@ -514,7 +521,7 @@ export default function TaskSwitchScreen(
                 {state.round.options.map((option, index) => (
                   <GameButton
                     key={index}
-                    testID={`${cardGridTestID}.option.${index}`}
+                    testID={testId(GAME_ID, "option-grid", "option", String(index))}
                     label={option}
                     variant={
                       visualFor(index) === "wrong" ? "danger" : "primary"
@@ -547,7 +554,7 @@ export default function TaskSwitchScreen(
                 {state.round.isSwitch ? (
                   <ThemedText
                     type="caption"
-                    themeColor="warning"
+                    themeColor="warningText"
                     testID={testId(GAME_ID, "task-switch")}
                   >
                     Task switched!
@@ -567,7 +574,7 @@ export default function TaskSwitchScreen(
               <ThemedText
                 type="headline"
                 themeColor={
-                  state.roundOutcome === "correct" ? "success" : "danger"
+                  state.roundOutcome === "correct" ? "successText" : "dangerText"
                 }
                 testID={testId(
                   GAME_ID,
@@ -597,7 +604,7 @@ export default function TaskSwitchScreen(
                     index={index}
                     label={option}
                     visual={visualFor(index)}
-                    testID={`${testId(GAME_ID, "round-result-grid")}.option.${index}`}
+                    testID={testId(GAME_ID, "round-result-grid", "option", String(index))}
                   />
                 ))}
               </View>
@@ -680,11 +687,6 @@ const styles = StyleSheet.create({
   },
   targetRow: {
     alignItems: "center",
-  },
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
   },
   options: {
     gap: Spacing.two,

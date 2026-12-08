@@ -135,6 +135,7 @@ export function logicGameReducer(
     case 'next-round': {
       if (
         state.phase !== 'roundResult' ||
+        state.paused ||
         state.profile === null ||
         state.difficulty === null ||
         state.puzzle === null

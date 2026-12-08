@@ -1,15 +1,9 @@
 /**
- * Activity calendar — `/progress-activity`.
+ * Activity calendar — `/progress-activity` (Atelier Light & Dark).
  *
- * A full-frequency view of training over time. Built only from completion
- * timestamps (bucketing by local calendar date, matching the streak). This is a
- * frequency view, not an engagement/streak score — it simply shows how often
- * training happened.
- *
- * V2 (campaign 010) additions: consecutive active-day runs inside the window
- * (window-local frequency, not the engagement streak), a weekday-pattern
- * distribution, and a month-by-month rollup — all pure restatements of the
- * same stored completion timestamps.
+ * Full-frequency view over 182 days (~26 weeks) with a calm emerald activity
+ * heatmap, training rhythm, session frequency buckets, a single weekday bar
+ * chart (no duplicate weekday row list), and monthly totals.
  */
 
 import { router, useFocusEffect } from 'expo-router';
@@ -21,32 +15,33 @@ import {
   activityFrequencyBuckets,
   buildActivityCalendar,
   daysSinceLastSession,
-  explainMetric,
   loadProgressSnapshot,
   monthlyActivity,
   weekdayDistribution,
+  type CalendarDay,
   type ProgressSnapshot,
 } from '@/analytics';
+import { formatDateKeyLabel, plural } from '@/analytics/format';
+import { LabeledBars } from '@/components/progress-charts';
 import { ScreenShell } from '@/components/screen-shell';
 import { StateCard } from '@/components/shell';
 import { ThemedText } from '@/components/themed-text';
-import { CalendarHeatmap, LabeledBars } from '@/components/progress-charts';
 import {
   BackLink,
   Card,
   Entrance,
   ListRow,
+  Report,
+  ReportRow,
   SectionGrid,
   Skeleton,
   SkeletonText,
-  Report,
-  ReportRow,
   useSafeBack,
 } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
 import type { AppDatabase } from '@/db';
 import { useDbData } from '@/hooks/use-db-data';
-import { formatDateKeyLabel, plural } from '@/analytics/format';
+import { useTheme } from '@/hooks/use-theme';
 
 const CALENDAR_DAYS = 182; // ~26 weeks
 
@@ -63,10 +58,17 @@ function load(db: AppDatabase): Promise<ProgressSnapshot> {
   return loadProgressSnapshot(db, Date.now());
 }
 
+function emeraldOpacity(intensity: number): number {
+  if (intensity <= 0) return 0;
+  if (intensity < 0.34) return 0.32;
+  if (intensity < 0.67) return 0.58;
+  if (intensity < 0.9) return 0.8;
+  return 1;
+}
+
 export default function ProgressActivityScreen() {
   const { width, fontScale } = useWindowDimensions();
   const stackedSummary = width < 360 || fontScale >= 1.5;
-  // 058: cold deep links land with an empty stack — fall back to /progress.
   const goBack = useSafeBack('/progress');
   const [refreshKey, setRefreshKey] = useState(0);
   const [nowMs, setNowMs] = useState(0);
@@ -78,7 +80,6 @@ export default function ProgressActivityScreen() {
   );
 
   const { data, loaded, error } = useDbData(load, [refreshKey], EMPTY);
-  // Recovery action for the error state: bumping the key reruns the load.
   const retry = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   const calendar = useMemo(
@@ -91,7 +92,6 @@ export default function ProgressActivityScreen() {
     [data.sessions, nowMs],
   );
 
-  // V2: runs, weekday pattern and monthly rollup over the same window.
   const runs = useMemo(() => activeRuns(calendar), [calendar]);
   const weekdays = useMemo(() => weekdayDistribution(calendar), [calendar]);
   const months = useMemo(() => monthlyActivity(calendar), [calendar]);
@@ -104,9 +104,6 @@ export default function ProgressActivityScreen() {
 
       <ThemedText type="title" testID="progress-activity-title">
         Activity
-      </ThemedText>
-      <ThemedText type="bodySmall" themeColor="textSecondary">
-        Your completed sessions over the last 182 days.
       </ThemedText>
 
       {!loaded ? (
@@ -123,110 +120,170 @@ export default function ProgressActivityScreen() {
           action={{ label: 'Try again', onPress: retry }}
         />
       ) : calendar.totalSessions === 0 ? (
-        <StateCard variant="empty" title="No activity in this view"
+        <StateCard
+          variant="empty"
+          title="No activity in this view"
           message="No completed sessions in the last 182 days. Play a game to add a training day."
-          testID="progress-activity-empty" action={{ label: 'Browse games', onPress: () => router.replace('/games') }} />
+          testID="progress-activity-empty"
+          action={{ label: 'Browse games', onPress: () => router.replace('/games') }}
+        />
       ) : (
         <>
+          <Card
+            style={styles.evidenceCard}
+            variant="outlined"
+            padding="md"
+            testID="progress-activity-summary">
+            <View
+              style={[styles.summaryRow, stackedSummary && styles.summaryStacked]}
+              testID="progress-activity-summary-layout">
+              <SummaryStat label="Sessions" value={String(calendar.totalSessions)} />
+              <SummaryStat label="Active days" value={String(calendar.activeDays)} />
+            </View>
+            <ThemedText type="caption" themeColor="textSecondary" testID="progress-activity-share">
+              {calendar.activeDays} of {CALENDAR_DAYS} days active (
+              {Math.round((calendar.activeDays / CALENDAR_DAYS) * 100)}%). Last session{' '}
+              {daysSinceLast === 0
+                ? 'today'
+                : `${daysSinceLast ?? '—'} ${daysSinceLast === 1 ? 'day' : 'days'} ago`}
+              .
+            </ThemedText>
+          </Card>
 
-      <Card style={styles.evidenceCard} variant="outlined" padding="md" testID="progress-activity-summary">
-        <View style={[styles.summaryRow, stackedSummary && styles.summaryStacked]} testID="progress-activity-summary-layout">
-          <SummaryStat label="Sessions" value={String(calendar.totalSessions)} />
-          <SummaryStat label="Active days" value={String(calendar.activeDays)} />
-        </View>
-        <ThemedText type="caption" themeColor="textSecondary" testID="progress-activity-share">
-          {calendar.activeDays} of {CALENDAR_DAYS} days active ({Math.round((calendar.activeDays / CALENDAR_DAYS) * 100)}%).
-          {' '}Last session {daysSinceLast === 0 ? 'within 24 hours' : `${daysSinceLast ?? '—'} ${daysSinceLast === 1 ? 'day' : 'days'} ago`}.
-        </ThemedText>
-      </Card>
-
-      <Entrance index={1}>
-      <Card style={styles.evidenceCard} testID="progress-activity-heatmap">
-        <ThemedText type="headline">Training days</ThemedText>
-        <CalendarHeatmap days={calendar.days} maxCount={maxCount}
-          testID="progress-activity-calendar" />
-      </Card>
-      </Entrance>
-
-      <Report title="Training rhythm" testID="progress-activity-runs">
-        <ReportRow label="Sessions per active day" value={calendar.avgPerActiveDay > 0 ? calendar.avgPerActiveDay.toFixed(1) : '—'} divider />
-        <ReportRow label="Current run of active days" value={`${runs.current}d`} divider />
-        <ReportRow label="Longest run in this view" value={`${runs.longest}d`} />
-        {calendar.busiest ? <ThemedText type="caption" themeColor="textSecondary">
-          Busiest day: {formatDateKeyLabel(calendar.busiest.dateKey)} ·{plural(calendar.busiest.count, 'session')}.
-        </ThemedText> : null}
-        <ThemedText type="caption" themeColor="textSecondary">{explainMetric('activity-runs')}</ThemedText>
-      </Report>
-
-      <Entrance index={2}>
-      <SectionGrid>
-      <Card style={styles.evidenceCard} testID="progress-activity-distribution">
-        <ThemedText type="subtitle">Frequency</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Days with a given number of sessions.
-        </ThemedText>
-        <View style={styles.rows}>
-          {buckets.map((b) => (
-            <ListRow
-              key={b.perDay}
-              title={`${b.perDay} session${b.perDay === 1 ? '' : 's'} / day`}
-              meta={`${b.days}×`}
-              testID={`progress-activity-bucket-${b.perDay}`}
-            />
-          ))}
-        </View>
-      </Card>
-
-      <Card style={styles.evidenceCard} testID="progress-activity-weekdays">
-        <ThemedText type="subtitle">Weekday pattern</ThemedText>
-        <LabeledBars
-          testID="progress-activity-weekday-bars"
-          bars={weekdays.map((w) => ({ key: String(w.weekday), label: w.label, value: w.sessions }))}
-          formatValue={(v) => `${v}×`}
-          summary={`Sessions by weekday. ${weekdays.map((w) => `${w.label} ${w.sessions}`).join(', ')}.`}
-        />
-        <View style={styles.rows}>
-          {weekdays.map((w) => (
-            <ListRow
-              key={w.weekday}
-              title={w.label}
-              subtitle={`${w.activeDays} active day${w.activeDays === 1 ? '' : 's'}`}
-              meta={`${w.sessions} session${w.sessions === 1 ? '' : 's'}`}
-              testID={`progress-activity-weekday-${w.weekday}`}
-            />
-          ))}
-        </View>
-        <ThemedText type="caption" themeColor="textSecondary">
-          {explainMetric('weekday-pattern')}
-        </ThemedText>
-      </Card>
-      </SectionGrid>
-      </Entrance>
-
-      {months.length > 0 ? (
-        <Entrance index={3}>
-        <Card style={styles.evidenceCard} testID="progress-activity-monthly">
-          <ThemedText type="subtitle">By month</ThemedText>
-          <View style={styles.rows}>
-            {months.map((m) => (
-              <ListRow
-                key={m.monthKey}
-                title={new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m.monthKey}-01T00:00:00Z`))}
-                subtitle={`${m.activeDays} active day${m.activeDays === 1 ? '' : 's'}`}
-                meta={`${m.sessions} session${m.sessions === 1 ? '' : 's'}`}
-                testID={`progress-activity-month-${m.monthKey}`}
+          <Entrance index={1}>
+            <Card style={styles.evidenceCard} testID="progress-activity-heatmap">
+              <ThemedText type="headline">Training days</ThemedText>
+              <FullEmeraldHeatmap
+                days={calendar.days}
+                maxCount={maxCount}
+                testID="progress-activity-calendar"
               />
-            ))}
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Months partially covered by this view include only their covered days.
-          </ThemedText>
-        </Card>
-        </Entrance>
-      ) : null}
+            </Card>
+          </Entrance>
+
+          <Report title="Training rhythm" testID="progress-activity-runs">
+            <ReportRow
+              label="Sessions per active day"
+              value={calendar.avgPerActiveDay > 0 ? calendar.avgPerActiveDay.toFixed(1) : '—'}
+              divider
+            />
+            <ReportRow label="Current run" value={`${runs.current}d`} divider />
+            <ReportRow label="Longest run" value={`${runs.longest}d`} divider={false} />
+            {calendar.busiest ? (
+              <ThemedText type="caption" themeColor="textSecondary">
+                Busiest day: {formatDateKeyLabel(calendar.busiest.dateKey)} ·{' '}
+                {plural(calendar.busiest.count, 'session')}
+              </ThemedText>
+            ) : null}
+          </Report>
+
+          <Entrance index={2}>
+            <SectionGrid>
+              <Card style={styles.evidenceCard} testID="progress-activity-distribution">
+                <ThemedText type="headline">Frequency</ThemedText>
+                <View style={styles.rows}>
+                  {buckets.map((b) => (
+                    <ListRow
+                      key={b.perDay}
+                      title={`${b.perDay} session${b.perDay === 1 ? '' : 's'} / day`}
+                      meta={`${b.days}×`}
+                      testID={`progress-activity-bucket-${b.perDay}`}
+                    />
+                  ))}
+                </View>
+              </Card>
+
+              <Card style={styles.evidenceCard} testID="progress-activity-weekdays">
+                <ThemedText type="headline">Weekday pattern</ThemedText>
+                <LabeledBars
+                  testID="progress-activity-weekday-bars"
+                  bars={weekdays.map((w) => ({
+                    key: String(w.weekday),
+                    label: w.label,
+                    value: w.sessions,
+                  }))}
+                  formatValue={(v) => `${v}×`}
+                  summary={`Sessions by weekday. ${weekdays.map((w) => `${w.label} ${w.sessions}`).join(', ')}.`}
+                />
+              </Card>
+            </SectionGrid>
+          </Entrance>
+
+          {months.length > 0 ? (
+            <Entrance index={3}>
+              <Card style={styles.evidenceCard} testID="progress-activity-monthly">
+                <ThemedText type="headline">By month</ThemedText>
+                <View style={styles.rows}>
+                  {months.map((m) => (
+                    <ListRow
+                      key={m.monthKey}
+                      title={new Intl.DateTimeFormat(undefined, {
+                        month: 'long',
+                        year: 'numeric',
+                        timeZone: 'UTC',
+                      }).format(new Date(`${m.monthKey}-01T00:00:00Z`))}
+                      subtitle={plural(m.activeDays, 'active day')}
+                      meta={plural(m.sessions, 'session')}
+                      testID={`progress-activity-month-${m.monthKey}`}
+                    />
+                  ))}
+                </View>
+              </Card>
+            </Entrance>
+          ) : null}
         </>
       )}
     </ScreenShell>
+  );
+}
+
+function FullEmeraldHeatmap({
+  days,
+  maxCount,
+  testID,
+}: {
+  days: readonly CalendarDay[];
+  maxCount: number;
+  testID: string;
+}) {
+  const theme = useTheme();
+  const totalSessions = days.reduce((sum, day) => sum + day.count, 0);
+  const activeDays = days.filter((day) => day.count > 0).length;
+  const summary = `${activeDays} of ${days.length} days active, ${plural(totalSessions, 'session')}`;
+
+  // Show the most recent 12 weeks as crisp emerald rounded-square columns.
+  const recentDays = days.slice(-84);
+  const columns: CalendarDay[][] = [];
+  for (let i = 0; i < recentDays.length; i += 7) {
+    columns.push(recentDays.slice(i, i + 7));
+  }
+
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={summary}
+      style={styles.heatmapGrid}>
+      {columns.map((col, colIndex) => (
+        <View key={colIndex} style={styles.heatmapCol}>
+          {col.map((day) => {
+            const intensity = maxCount > 0 ? day.count / maxCount : 0;
+            return (
+              <View
+                key={day.dateKey}
+                style={[
+                  styles.heatmapSquare,
+                  intensity <= 0
+                    ? { backgroundColor: theme.surfaceSunken }
+                    : { backgroundColor: theme.success, opacity: emeraldOpacity(intensity) },
+                ]}
+              />
+            );
+          })}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -234,7 +291,9 @@ function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
       <ThemedText type="numeral">{value}</ThemedText>
-      <ThemedText type="bodySmall" themeColor="textSecondary">{label}</ThemedText>
+      <ThemedText type="bodySmall" themeColor="textSecondary">
+        {label}
+      </ThemedText>
     </View>
   );
 }
@@ -251,23 +310,20 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.half,
   },
-  heatmap: {
+  heatmapGrid: {
     flexDirection: 'row',
     gap: Spacing.half,
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
-  legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  legendCells: {
-    flexDirection: 'row',
+  heatmapCol: {
+    flex: 1,
     gap: Spacing.half,
+    maxWidth: 22,
   },
-  legendCell: {
-    width: 14,
+  heatmapSquare: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: Radii.extraSmall,
   },
   rows: {
     gap: Spacing.two,

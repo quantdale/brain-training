@@ -20,8 +20,21 @@
 import { createRng } from '@/sdk';
 import type { Rng } from '@/sdk';
 
+import {
+  SEARCH_SHAPES,
+  SEARCH_TONES,
+  type ConjunctionItem,
+} from './components/conjunction-glyph';
 import { gridSizeFor } from './difficulty';
 import type { VisualSearchDifficultyParams } from './types';
+
+export type { ConjunctionItem };
+
+export interface ConjunctionRound {
+  readonly targetIndex: number;
+  readonly target: ConjunctionItem;
+  readonly items: readonly ConjunctionItem[];
+}
 
 /** Upper bound on re-draw attempts before the last candidate is accepted. */
 export const MAX_TARGET_ATTEMPTS = 12;
@@ -50,6 +63,61 @@ export function generateRoundTarget(input: GenerateRoundTargetInput): number {
 
   // Extremely unlikely fallback: deterministically accept the last candidate.
   return rng.fork(`round:${roundIndex}:attempt:${MAX_TARGET_ATTEMPTS - 1}`).nextInt(gridSize);
+}
+
+/**
+ * Generate a Treisman Conjunction Search round deterministically (AT-05).
+ *
+ * Uses `generateRoundTarget` for `targetIndex` so target placement remains
+ * deterministic and compatible with `generateSessionTargets`. The target is a
+ * unique `(shape, tone)` conjunction; distractors are drawn from the two
+ * partial-match sets (same shape + other tone, other shape + same tone), with
+ * at least one of each partial-match class present whenever `gridSize >= 3`.
+ */
+export function generateConjunctionRound(input: GenerateRoundTargetInput): ConjunctionRound {
+  const targetIndex = generateRoundTarget(input);
+  const { rng, roundIndex, gridSize } = input;
+  const fork = rng.fork(`conjunction:${roundIndex}`);
+
+  const targetShape = fork.pick(SEARCH_SHAPES);
+  const targetTone = fork.pick(SEARCH_TONES);
+  const target: ConjunctionItem = { shape: targetShape, tone: targetTone };
+
+  const otherShapes = SEARCH_SHAPES.filter((s) => s !== targetShape);
+  const otherTones = SEARCH_TONES.filter((t) => t !== targetTone);
+
+  const sameShapePool: ConjunctionItem[] = otherTones.map((tone) => ({ shape: targetShape, tone }));
+  const sameTonePool: ConjunctionItem[] = otherShapes.map((shape) => ({ shape, tone: targetTone }));
+  const allConjunctionDistractors: ConjunctionItem[] = [...sameShapePool, ...sameTonePool];
+
+  const distractorSlots = gridSize - 1;
+  const distractors: ConjunctionItem[] = [];
+  // Guarantee both partial-match classes appear so neither feature pops out in O(1).
+  if (distractorSlots >= 1) {
+    distractors.push(fork.pick(sameShapePool));
+  }
+  if (distractorSlots >= 2) {
+    distractors.push(fork.pick(sameTonePool));
+  }
+  while (distractors.length < distractorSlots) {
+    // Balance same-shape and same-tone distractors roughly 50/50.
+    const pool = distractors.length % 2 === 0 ? sameShapePool : sameTonePool;
+    distractors.push(fork.pick(pool.length > 0 ? pool : allConjunctionDistractors));
+  }
+  const shuffledDistractors = fork.shuffle(distractors);
+
+  const items: ConjunctionItem[] = new Array<ConjunctionItem>(gridSize);
+  let d = 0;
+  for (let i = 0; i < gridSize; i += 1) {
+    if (i === targetIndex) {
+      items[i] = target;
+    } else {
+      items[i] = shuffledDistractors[d];
+      d += 1;
+    }
+  }
+
+  return { targetIndex, target, items };
 }
 
 /**

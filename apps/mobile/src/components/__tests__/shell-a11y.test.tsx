@@ -17,7 +17,7 @@ import { GameNotReady } from '@/components/game-not-ready';
 import { TabButton } from '@/components/app-tabs.web';
 import { SensorySettingsCard } from '@/components/sensory/sensory-settings-card';
 import { SettingsProvider } from '@/components/settings/settings-provider';
-import StorageUnavailable from '@/app/storage-unavailable';
+import StorageUnavailable from '@/components/recovery/storage-unavailable';
 import { expectConsoleNoise } from '@/test-utils';
 
 /** Resolve a Pressable's style prop (may be a fn of press state) to a flat list. */

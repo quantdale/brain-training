@@ -266,8 +266,10 @@ describe('Cross-subsystem rating contract', () => {
 
       // Primary (Memory) should gain more than secondary (Attention)
       expect(memoryDelta!.delta).toBeGreaterThan(attentionDelta!.delta);
-      // Secondary should be approximately half of primary
-      expect(attentionDelta!.delta).toBe(Math.round(memoryDelta!.delta / 2));
+      expect(attentionDelta!.delta).toBeGreaterThan(0);
+      // Rating Engine v2 applies 0.5 secondary weight before integer rounding,
+      // so integer delta stays within ±1 of half the rounded primary delta.
+      expect(Math.abs(attentionDelta!.delta - memoryDelta!.delta / 2)).toBeLessThanOrEqual(1);
     });
   });
 

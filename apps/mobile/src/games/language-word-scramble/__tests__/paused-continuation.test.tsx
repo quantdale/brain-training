@@ -35,8 +35,22 @@ async function press(part: string, index = '') {
   await fireEvent.press(screen.getByTestId(testId(GAME_ID, part, index)));
 }
 
+function tileOrderFor(scrambled: string, target: string): number[] {
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const ch of target) {
+    const idx = scrambled.split('').findIndex((c, i) => c === ch && !used.has(i));
+    used.add(idx);
+    order.push(idx);
+  }
+  return order;
+}
+
 async function playRound(state: WordScrambleGameState, _clock: ReturnType<typeof createFakeClock>) {
-  await press('option', String(state.currentRound!.correctIndex));
+  const round = state.currentRound!;
+  for (const idx of tileOrderFor(round.scrambled, round.answer)) {
+    await press('letter-tile', String(idx));
+  }
   await press('submit');
   expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
 }

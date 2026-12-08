@@ -15,11 +15,18 @@ import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import {
   memoryParamsFromProfile,
   nextSequenceLength,
+  recallBudgetMs,
   resolveMemoryDifficulty,
+  resolveRoundMode,
 } from './difficulty';
-import { generateRoundSequence } from './generator';
+import { expectedSequenceForMode, generateRoundSequence } from './generator';
 import { perfectSessionScore, roundScore } from './scoring';
-import { INITIAL_STATS, createInitialMemoryState, isCurrentWindow } from './types';
+import {
+  INITIAL_STATS,
+  createInitialMemoryState,
+  isCurrentWindow,
+  isMemorySessionMode,
+} from './types';
 import type { MemoryAction, MemoryGameState, MemoryStats } from './types';
 
 export { createInitialMemoryState };
@@ -36,12 +43,20 @@ export function memoryGameReducer(
       return { ...state, difficulty: action.level };
     }
 
+    case 'select-mode': {
+      if (state.phase !== 'intro') {
+        return state;
+      }
+      return { ...state, sessionMode: action.mode };
+    }
+
     case 'start-session': {
       if (state.difficulty === null) {
         return state;
       }
       const profile = resolveMemoryDifficulty(state.difficulty);
       const params = memoryParamsFromProfile(profile);
+      const roundMode = resolveRoundMode(0, state.difficulty, state.sessionMode);
       const rng = createRng(action.seed);
       const sequence = generateRoundSequence({
         rng,
@@ -49,12 +64,15 @@ export function memoryGameReducer(
         length: params.initialSequenceLength,
         gridSize: params.gridSize,
         prevSequence: null,
+        mode: roundMode,
       });
       return {
         ...state,
         phase: 'reveal',
         paused: false,
         profile,
+        roundMode,
+        modesPlayed: [roundMode],
         inputEpoch: state.inputEpoch + 1,
         seed: action.seed,
         sessionId: action.sessionId,
@@ -68,6 +86,10 @@ export function memoryGameReducer(
         revealedIndex: 0,
         revealDeadlineMs: action.nowMs + params.revealMs,
         revealRemainingMs: params.revealMs,
+        recallOnsetMs: null,
+        recallDeadlineMs: 0,
+        recallRemainingMs: 0,
+        timedOut: false,
         inputIndex: 0,
         taps: [],
         roundOutcome: null,
@@ -94,14 +116,71 @@ export function memoryGameReducer(
           !Number.isFinite(action.nowMs) || action.nowMs < state.revealDeadlineMs) {
         return state;
       }
+      const params = memoryParamsFromProfile(state.profile);
       const next = state.revealedIndex + 1;
       if (next >= state.length) {
-        return { ...state, phase: 'input', revealedIndex: -1 };
+        return {
+          ...state,
+          phase: 'input',
+          revealedIndex: -1,
+          recallOnsetMs: null,
+          recallDeadlineMs: 0,
+          recallRemainingMs: state.roundMode === 'timed' ? recallBudgetMs(state.length, params) : 0,
+          timedOut: false,
+        };
       }
       // Start the next tile's full exposure when it can actually be shown;
       // a delayed wakeup must not skip or shorten unseen sequence positions.
-      const revealMs = memoryParamsFromProfile(state.profile).revealMs;
-      return { ...state, revealedIndex: next, revealDeadlineMs: action.nowMs + revealMs, revealRemainingMs: revealMs };
+      return {
+        ...state,
+        revealedIndex: next,
+        revealDeadlineMs: action.nowMs + params.revealMs,
+        revealRemainingMs: params.revealMs,
+      };
+    }
+
+    case 'commit-recall-onset': {
+      if (
+        state.phase !== 'input' ||
+        state.paused ||
+        state.recallOnsetMs !== null ||
+        !isCurrentWindow(state, action.stamp) ||
+        !Number.isFinite(action.nowMs)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        recallOnsetMs: action.nowMs,
+        recallDeadlineMs:
+          state.roundMode === 'timed' ? action.nowMs + state.recallRemainingMs : 0,
+      };
+    }
+
+    case 'recall-timeout': {
+      if (
+        state.phase !== 'input' ||
+        state.paused ||
+        state.roundMode !== 'timed' ||
+        state.recallOnsetMs === null ||
+        !isCurrentWindow(state, action.stamp) ||
+        !Number.isFinite(action.nowMs) ||
+        action.nowMs < state.recallDeadlineMs
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        phase: 'roundResult',
+        roundOutcome: 'failed',
+        timedOut: true,
+        recallRemainingMs: 0,
+        stats: {
+          ...state.stats,
+          roundsPlayed: state.stats.roundsPlayed + 1,
+          streak: 0,
+        },
+      };
     }
 
     case 'tap-tile': {
@@ -109,7 +188,8 @@ export function memoryGameReducer(
           !isCurrentWindow(state, action.stamp) || action.stamp.inputIndex !== state.inputIndex) {
         return state;
       }
-      const expected = state.sequence[state.inputIndex];
+      const expectedSequence = expectedSequenceForMode(state.sequence, state.roundMode);
+      const expected = expectedSequence[state.inputIndex];
       const correct = action.index === expected;
       const totalTaps = state.stats.totalTaps + 1;
 
@@ -180,6 +260,7 @@ export function memoryGameReducer(
       }
       const passed = state.roundOutcome === 'passed';
       const length = nextSequenceLength(state.length, passed, state.difficulty, params);
+      const roundMode = resolveRoundMode(nextIndex, state.difficulty, state.sessionMode);
       const rng = createRng(state.seed);
       const sequence = generateRoundSequence({
         rng,
@@ -187,16 +268,23 @@ export function memoryGameReducer(
         length,
         gridSize: params.gridSize,
         prevSequence: state.sequence,
+        mode: roundMode,
       });
       return {
         ...state,
         phase: 'reveal',
         roundIndex: nextIndex,
+        roundMode,
+        modesPlayed: [...state.modesPlayed, roundMode],
         length,
         sequence,
         revealedIndex: 0,
         revealDeadlineMs: action.nowMs + params.revealMs,
         revealRemainingMs: params.revealMs,
+        recallOnsetMs: null,
+        recallDeadlineMs: 0,
+        recallRemainingMs: 0,
+        timedOut: false,
         inputIndex: 0,
         taps: [],
         roundOutcome: null,
@@ -215,6 +303,10 @@ export function memoryGameReducer(
         revealRemainingMs: state.phase === 'reveal'
           ? Math.max(0, state.revealDeadlineMs - action.nowMs)
           : state.revealRemainingMs,
+        recallRemainingMs:
+          state.phase === 'input' && state.roundMode === 'timed' && state.recallOnsetMs !== null
+            ? Math.max(0, state.recallDeadlineMs - action.nowMs)
+            : state.recallRemainingMs,
       };
     }
 
@@ -227,6 +319,10 @@ export function memoryGameReducer(
         revealDeadlineMs: state.phase === 'reveal'
           ? action.nowMs + state.revealRemainingMs
           : state.revealDeadlineMs,
+        recallDeadlineMs:
+          state.phase === 'input' && state.roundMode === 'timed' && state.recallOnsetMs !== null
+            ? action.nowMs + state.recallRemainingMs
+            : state.recallDeadlineMs,
       };
     }
 
@@ -327,7 +423,11 @@ export function memoryGameReducer(
           : state.difficulty;
       const seedOverride =
         patch.seed !== undefined ? String(patch.seed) : state.seedOverride;
-      return { ...state, difficulty, seedOverride };
+      const sessionMode =
+        patch.mode !== undefined && isMemorySessionMode(patch.mode)
+          ? patch.mode
+          : state.sessionMode;
+      return { ...state, difficulty, seedOverride, sessionMode };
     }
 
     default: {

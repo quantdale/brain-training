@@ -226,9 +226,9 @@ describe('SentenceBuilderScreen', () => {
     expect(input.session.normalizedResult).toBeLessThanOrEqual(1);
     const raw = input.session.rawResult as SentenceBuilderRawResult;
     expect(raw.score).toBeGreaterThan(0);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.0');
-    expect(raw.scoringVersion).toBe('1.3.0');
-    expect(input.session.scoringVersion).toBe(1_003_000);
+    expect(raw.diagnosticMetadata.gameVersion).toBe('1.4.0');
+    expect(raw.scoringVersion).toBe('1.4.0');
+    expect(input.session.scoringVersion).toBe(1_004_000);
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -384,13 +384,11 @@ describe('SentenceBuilderScreen', () => {
     expect(difficulty.challengeRating).not.toBe(0.5);
   });
 
-  it('fails the round on a wrong tap with the correct order revealed and the prompt visible', async () => {
+  it('allows recovering from a wrong tap via tap-to-return, and scores a wrong submitted order cleanly', async () => {
     const seed = 'verdict-fail';
     await renderScreen({ seed });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
 
-    // Accepted orders for round 0 (same generation as the reducer): find a
-    // word that opens no accepted order, so the first tap surely fails.
     const { scrambled } = generateRound({
       rng: createRng(seed),
       roundIndex: 0,
@@ -405,23 +403,33 @@ describe('SentenceBuilderScreen', () => {
     const wrongIdx = scrambled.scrambled.findIndex((word) => !firstWords.has(word.toLowerCase()));
     expect(wrongIdx).toBeGreaterThanOrEqual(0);
 
-    const gridTestId = testId(GAME_ID, 'word-grid');
-    await fireEvent.press(screen.getByTestId(`${gridTestId}.word.${wrongIdx}`));
+    // Tapping a wrong first word does NOT instant-fail: it lands on the magnetic rail.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(wrongIdx))));
+    expect(screen.queryByTestId(testId(GAME_ID, 'round-failed'))).toBeNull();
+    expect(screen.getByTestId(testId(GAME_ID, 'placed-word', '0'))).toBeOnTheScreen();
+
+    // Tap the placed word on the rail to return it to the word bank.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'placed-word', '0')));
+    expect(screen.queryByTestId(testId(GAME_ID, 'placed-word', '0'))).toBeNull();
+
+    // Place all words starting with wrongIdx (wrong order), then tap Check to submit.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(wrongIdx))));
+    for (let i = 0; i < scrambled.scrambled.length; i += 1) {
+      if (i !== wrongIdx) {
+        await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(i))));
+      }
+    }
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit')));
 
     // Verdict headline + panel, derived from the reducer's resolved outcome.
-    expect(screen.getByTestId(testId(GAME_ID, 'round-failed'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'round-result'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'round-feedback'))).toBeOnTheScreen();
     expect(
       screen.getByTestId(testId(GAME_ID, 'round-answer-reveal')),
     ).toHaveTextContent(`Correct order: ${scrambled.original.join(' ')}`);
     expect(screen.getByTestId(testId(GAME_ID, 'round-why'))).toBeOnTheScreen();
-    // The prompt (built sentence, chips, hint) stays visible while feedback
-    // shows, and the strip carries the verdict in words.
     expect(screen.getByTestId(testId(GAME_ID, 'player-sentence'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'word-grid'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'category-hint'))).toBeOnTheScreen();
-    expect(
-      screen.getByLabelText(`Your order: ${scrambled.scrambled[wrongIdx]}`),
-    ).toBeOnTheScreen();
   });
 });

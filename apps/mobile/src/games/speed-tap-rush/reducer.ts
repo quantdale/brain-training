@@ -53,7 +53,7 @@ function isCurrentTarget(state: TapRushGameState, stamp: TapRushTargetStamp): bo
  */
 function resolveAndAdvance(
   state: TapRushGameState,
-  verdict: 'hit' | 'miss' | 'wrong',
+  verdict: 'hit' | 'avoid' | 'miss' | 'wrong',
   nowMs: number,
   params: TapRushDifficultyParams,
   stats: TapRushStats,
@@ -125,7 +125,10 @@ export function tapRushGameReducer(
         roundIndex: 0,
         count: params.count,
         radius: params.targetRadius,
+        decoyRate: params.decoyRate ?? 0,
       });
+      const spawnedAtMs = action.spawnedAtMs;
+      const deadlineMs = spawnedAtMs !== null ? spawnedAtMs + params.initialWindowMs : null;
       return {
         ...state,
         phase: 'active',
@@ -142,8 +145,8 @@ export function tapRushGameReducer(
         targets,
         targetIndex: 0,
         inputEpoch: state.inputEpoch + 1,
-        spawnedAtMs: action.spawnedAtMs,
-        deadlineMs: action.spawnedAtMs + params.initialWindowMs,
+        spawnedAtMs,
+        deadlineMs,
         lastVerdict: null,
         roundOutcome: null,
         roundHits: 0,
@@ -158,6 +161,23 @@ export function tapRushGameReducer(
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
+      };
+    }
+
+    case 'commit-onset': {
+      if (
+        state.phase !== 'active' ||
+        state.paused ||
+        state.spawnedAtMs !== null ||
+        !isCurrentTarget(state, action.stamp) ||
+        !Number.isFinite(action.nowMs)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        spawnedAtMs: action.nowMs,
+        deadlineMs: action.nowMs + state.windowMs,
       };
     }
 
@@ -180,7 +200,8 @@ export function tapRushGameReducer(
       }
       const params = tapRushParamsFromProfile(state.profile);
       const reactionMs = Math.max(0, action.nowMs - state.spawnedAtMs);
-      const hit = tapHitsTarget(action.x, action.y, target, params.targetRadius, action.geometry);
+      const isDecoy = target.kind === 'decoy';
+      const hit = !isDecoy && tapHitsTarget(action.x, action.y, target, params.targetRadius, action.geometry);
 
       if (hit) {
         const factor = speedFactor(state.windowMs, reactionMs);
@@ -232,6 +253,28 @@ export function tapRushGameReducer(
         return state;
       }
       const params = tapRushParamsFromProfile(state.profile);
+      const target = state.targets[state.targetIndex];
+      if (target?.kind === 'decoy') {
+        // X-decoy withheld until expiry: successful inhibition!
+        const streak = state.stats.streak + 1;
+        const stats: TapRushStats = {
+          ...state.stats,
+          score: state.stats.score + 100,
+          targetsHit: state.stats.targetsHit + 1,
+          bestStreak: Math.max(state.stats.bestStreak, streak),
+          streak,
+        };
+        return resolveAndAdvance(
+          state,
+          'avoid',
+          action.nowMs,
+          params,
+          stats,
+          state.roundHits + 1,
+          state.roundMisses,
+          state.roundWrongs,
+        );
+      }
       const stats: TapRushStats = {
         ...state.stats,
         targetsMissed: state.stats.targetsMissed + 1,
@@ -270,7 +313,10 @@ export function tapRushGameReducer(
         roundIndex: nextIndex,
         count: params.count,
         radius: params.targetRadius,
+        decoyRate: params.decoyRate ?? 0,
       });
+      const spawnedAtMs = action.spawnedAtMs;
+      const deadlineMs = spawnedAtMs !== null ? spawnedAtMs + windowMs : null;
       return {
         ...state,
         phase: 'active',
@@ -278,8 +324,8 @@ export function tapRushGameReducer(
         windowMs,
         targets,
         targetIndex: 0,
-        spawnedAtMs: action.spawnedAtMs,
-        deadlineMs: action.spawnedAtMs + windowMs,
+        spawnedAtMs,
+        deadlineMs,
         lastVerdict: null,
         roundOutcome: null,
         roundHits: 0,

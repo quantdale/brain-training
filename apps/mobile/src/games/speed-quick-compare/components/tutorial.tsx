@@ -1,26 +1,56 @@
 /**
- * Tutorial — first-play tutorial for the Quick Compare game.
+ * Tutorial — first-play interactive tutorial for the Quick Compare game.
  *
- * Two steps: a short explanation of the "two values, one fast decision"
- * mechanic, then a completion screen. Completion marks the tutorial done via
- * the tutorial lifecycle; a dev-only skip button (rendered by the parent only
- * in dev builds) uses the QA skip path.
- *
- * The demo intentionally avoids any timing/animation dependency so it never
- * leaks the answer and never depends on nondeterministic rendering. Replaying
- * simply remounts the body via a `key`.
+ * Three steps: a concise intro, two live practice duels using the real
+ * `<Comparison>` split-card board (one larger-side tap and one `=` tie tap),
+ * and a completion screen. Completion marks the tutorial done via the tutorial
+ * lifecycle; a dev-only skip button (rendered by the parent only in dev
+ * builds) uses the QA skip path.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ThemedText } from '@/components/themed-text';
+
 import { TutorialFrame } from '@/components/game-ui';
+import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-
 import { testId } from '@/sdk';
-import { GAME_ID } from '../types';
-import { GameButton } from './button';
 
-type TutorialStep = 'intro' | 'done';
+import { GAME_ID } from '../types';
+import type { QuickCompareRound } from '../types';
+import { GameButton } from './button';
+import { Comparison } from './comparison';
+
+type TutorialStep = 'intro' | 'practice' | 'done';
+
+const PRACTICE_ROUNDS: readonly {
+  readonly round: QuickCompareRound;
+  readonly hint: string;
+}[] = [
+  {
+    round: {
+      promptType: 'magnitude',
+      question: 'Tap the larger number',
+      optionLabels: ['Left', 'Right'],
+      hasTieOption: false,
+      correctIndex: 1,
+      left: { kind: 'single', numbers: [8], display: '8' },
+      right: { kind: 'single', numbers: [14], display: '14' },
+    },
+    hint: '14 is larger than 8 — tap the right card.',
+  },
+  {
+    round: {
+      promptType: 'same-different',
+      question: 'Tap the larger side, or =',
+      optionLabels: ['Left', 'Right', '='],
+      hasTieOption: true,
+      correctIndex: 2,
+      left: { kind: 'single', numbers: [9], display: '9' },
+      right: { kind: 'single', numbers: [9], display: '9' },
+    },
+    hint: 'Both sides equal 9 — tap the center = pill.',
+  },
+];
 
 export interface TutorialProps {
   onComplete: () => void;
@@ -30,6 +60,24 @@ export interface TutorialProps {
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [step, setStep] = useState<TutorialStep>('intro');
+  const [practiceIndex, setPracticeIndex] = useState(0);
+  const [wrongIndex, setWrongIndex] = useState<number | null>(null);
+
+  const currentPractice = PRACTICE_ROUNDS[practiceIndex];
+
+  const handlePracticeSelect = (index: number) => {
+    if (index === currentPractice.round.correctIndex) {
+      setWrongIndex(null);
+      const next = practiceIndex + 1;
+      if (next >= PRACTICE_ROUNDS.length) {
+        setStep('done');
+      } else {
+        setPracticeIndex(next);
+      }
+    } else {
+      setWrongIndex(index);
+    }
+  };
 
   return (
     <TutorialFrame gameId={GAME_ID}>
@@ -37,16 +85,50 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body} key="intro">
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Each round shows two values and a question — Are they the same?
-            Which number is larger? Which sum is larger? Pick the right answer
-            before the bar runs out — at higher tiers the answer hides among
-            plausible look-alike numbers. Faster, correct answers score more.
+            Tap the larger card directly — or tap = when both sides match.
+            Fast, accurate taps score higher; rounds advance automatically.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
-            label="Got it"
-            onPress={() => setStep('done')}
+            label="Try a practice round"
+            onPress={() => {
+              setPracticeIndex(0);
+              setWrongIndex(null);
+              setStep('practice');
+            }}
           />
+          {onSkip !== undefined ? (
+            <GameButton
+              testID={testId(GAME_ID, 'tutorial-skip')}
+              label="Skip tutorial (QA)"
+              variant="secondary"
+              onPress={onSkip}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {step === 'practice' ? (
+        <View style={styles.body} key={`practice-${practiceIndex}`}>
+          <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-practice-step')}>
+            Practice {practiceIndex + 1} of {PRACTICE_ROUNDS.length}
+          </ThemedText>
+          <Comparison
+            round={currentPractice.round}
+            selectedIndex={wrongIndex}
+            lastVerdict={wrongIndex !== null ? 'incorrect' : null}
+            disabled={false}
+            onSelect={handlePracticeSelect}
+            testID={testId(GAME_ID, 'tutorial-comparison')}
+          />
+          {wrongIndex !== null ? (
+            <ThemedText
+              type="small"
+              themeColor="warningText"
+              testID={testId(GAME_ID, 'tutorial-hint')}>
+              {currentPractice.hint}
+            </ThemedText>
+          ) : null}
           {onSkip !== undefined ? (
             <GameButton
               testID={testId(GAME_ID, 'tutorial-skip')}
@@ -60,10 +142,10 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 
       {step === 'done' ? (
         <View style={styles.body} key="done">
-          <ThemedText type="headline">You’ve got it</ThemedText>
+          <ThemedText type="headline">Ready to duel</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Decide fast and accurately. The window shrinks as you climb
-            difficulty, and the board hides while paused.
+            Decide fast and accurately. Higher tiers bring tighter gaps and
+            summed pairs.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-done')}

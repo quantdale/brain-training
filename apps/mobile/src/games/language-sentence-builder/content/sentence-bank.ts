@@ -47,7 +47,7 @@ function s(
  */
 export const SENTENCE_BANK: readonly CuratedSentence[] = Object.freeze([
   // ---- Simple Past Tense (10) ----
-  s('The cat sat on the mat', 'simple-past'),             // 5
+  s('The cat sat on the mat', 'simple-past', ['On the mat the cat sat']),             // 5
   s('She walked to the store yesterday', 'simple-past', ['Yesterday she walked to the store', 'She walked yesterday to the store']),  // 6
   s('They played soccer in the park', 'simple-past', ['In the park they played soccer']),     // 6
   s('He cooked dinner for his family', 'simple-past', ['For his family he cooked dinner']),    // 6
@@ -67,10 +67,10 @@ export const SENTENCE_BANK: readonly CuratedSentence[] = Object.freeze([
   s('The children are playing outside', 'present-continuous', ['Outside the children are playing']),   // 5
   s('She is reading an interesting novel', 'present-continuous'), // 7
   s('They are cooking dinner right now', 'present-continuous', ['Right now they are cooking dinner', 'They are right now cooking dinner']),  // 6
-  s('The birds are singing in the trees', 'present-continuous'), // 7
+  s('The birds are singing in the trees', 'present-continuous', ['In the trees the birds are singing']), // 7
   s('He is working on a new project', 'present-continuous', ['On a new project he is working']),     // 6
   s('We are planning a trip to Paris', 'present-continuous'),    // 6
-  s('The cat is sleeping on the couch', 'present-continuous'),   // 7
+  s('The cat is sleeping on the couch', 'present-continuous', ['On the couch the cat is sleeping']),   // 7
   s('She is learning to play piano', 'present-continuous'),      // 6
   s('The baby is crying very loudly', 'present-continuous', ['Very loudly the baby is crying']),     // 6
   s('It is raining very hard today', 'present-continuous', ['Today it is raining very hard', 'It is raining today very hard']),      // 6

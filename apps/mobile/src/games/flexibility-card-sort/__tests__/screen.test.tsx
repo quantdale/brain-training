@@ -16,12 +16,12 @@ import { computeXp } from '@/rating/pipeline';
 
 import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
 import { RULE_LABELS } from '../components/rule-banner';
-import { generateRound, pickInitialRule, planDiscoveryBlocks } from '../generator';
+import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from '../generator';
 import { flexibilityParamsForLevel } from '../difficulty';
 import CardSortScreen from '../screen';
 import { seedToNumber } from '../session';
 import type { SessionPersistence } from '../session';
-import { GAME_ID, otherRule } from '../types';
+import { GAME_ID } from '../types';
 import type { Card, FlexibilityRawResult, GeneratedRound, RuleId } from '../types';
 
 jest.mock('expo-router', () => ({
@@ -82,18 +82,25 @@ async function advanceTime(clock: ReturnType<typeof createFakeClock>, ms: number
  */
 function expectedRounds(seed: string, level: Exclude<DifficultyLevel, 'adaptive'>): GeneratedRound[] {
   const params = flexibilityParamsForLevel(level);
-  const initialRule = pickInitialRule(createRng(seed));
+  let rule: RuleId = pickInitialRule(createRng(seed), params.numDimensions);
+  let lastBlock = 0;
   const rounds: GeneratedRound[] = [];
   let prevTarget: Card | null = null;
   for (let roundIndex = 0; roundIndex < params.rounds; roundIndex += 1) {
     const block = Math.floor(roundIndex / params.switchEvery);
-    const rule: RuleId = block % 2 === 0 ? initialRule : otherRule(initialRule);
+    if (block !== lastBlock) {
+      rule = pickNextRule(createRng(seed), block, rule, params.numDimensions);
+      lastBlock = block;
+    }
     const round = generateRound({
       rng: createRng(seed),
       roundIndex,
       rule,
       numShapes: params.numShapes,
       numColors: params.numColors,
+      numCounts: params.numCounts,
+      numFills: params.numFills,
+      numDimensions: params.numDimensions,
       prevTarget,
     });
     rounds.push(round);
@@ -266,7 +273,7 @@ describe('CardSortScreen', () => {
     expect(raw.score).toBe(8 * 150); // 100 + full speed bonus per round
     expect(raw.postSwitchPlayed).toBe(1);
     expect(raw.postSwitchCorrect).toBe(1);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.2.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('easy');
     expect(raw.forced).toBe(false);
@@ -305,7 +312,7 @@ describe('CardSortScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'score'))).toHaveTextContent('Score 0');
     const correctCard = rounds[0].candidates[rounds[0].correctIndex];
     expect(screen.getByTestId(testId(GAME_ID, 'round-explainer'))).toHaveTextContent(
-      new RegExp(`The match was ${correctCard.color} ${correctCard.shape}`),
+      new RegExp(`${correctCard.color}.*${correctCard.shape}`),
     );
 
     // The next round continues under the same rule (no switch mid-block).
@@ -448,5 +455,43 @@ describe('CardSortScreen', () => {
     const difficulty = input.session.difficulty as { challengeRating: number };
     expect(difficulty.challengeRating).toBeCloseTo(raw.challengeRating);
     expect(difficulty.challengeRating).not.toBe(0.5);
+  });
+
+  it('auto-advances to the next round after 350ms without blocking manual tap', async () => {
+    const seed = 'auto-advance-card-sort';
+    const { clock } = await startRound(seed, 'easy');
+    const rounds = expectedRounds(seed, 'easy');
+
+    await pickCorrect(rounds[0]);
+    expect(screen.getByTestId(testId(GAME_ID, 'round-correct'))).toBeOnTheScreen();
+
+    await advanceTime(clock, 350);
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
+  });
+
+  it('performs leak-free unannounced shifts on Hard without showing a switch notice', async () => {
+    const params = flexibilityParamsForLevel('hard');
+    let seed = '';
+    for (let s = 0; s < 200; s += 1) {
+      seed = `hard-unannounced-${s}`;
+      if (
+        planDiscoveryBlocks(seed, Math.ceil(params.rounds / params.switchEvery), params.discoveryRate)[1]
+      ) {
+        break;
+      }
+    }
+    const { clock } = await startRound(seed, 'hard');
+    const rounds = expectedRounds(seed, 'hard');
+
+    // Hard block 0 has switchEvery = 2 rounds.
+    await pickCorrect(rounds[0]);
+    await advanceTime(clock, 350);
+    await pickCorrect(rounds[1]);
+    await advanceTime(clock, 350);
+
+    // Block 1 is discovery on Hard → skips SwitchNotice completely, lands directly on Round 3 masked!
+    expect(screen.queryByTestId(testId(GAME_ID, 'switch-notice'))).toBeNull();
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '3'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'rule-banner-masked'))).toBeOnTheScreen();
   });
 });

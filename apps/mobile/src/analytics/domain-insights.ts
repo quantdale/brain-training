@@ -101,7 +101,10 @@ export function buildDomainInsights(
   return domains.map((domain) => {
     const rating = byDomain.get(domain);
     const history = (historyByDomain.get(domain) ?? []).slice().sort(
-      (a, b) => a.createdAt - b.createdAt,
+      (a, b) =>
+        a.createdAt - b.createdAt ||
+        a.id - b.id ||
+        a.sessionId.localeCompare(b.sessionId),
     );
     const windowHistory = filterHistoryByWindow(history, nowMs, windowKey);
     const windowSeries: Point[] = windowHistory.map((entry) => ({

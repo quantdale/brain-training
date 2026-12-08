@@ -85,7 +85,7 @@ describe('tap-word', () => {
     expect(solved.stats.streak).toBe(1);
   });
 
-  it('fails the round on a wrong tap', () => {
+  it('does not instant-fail on a single mis-tap and allows tap-to-return, Undo, Clear, and explicit submit', () => {
     let state = startSession('tap-wrong');
     const scrambled = state.scrambled!;
     // A wrong tap must open none of the accepted reconstructions.
@@ -95,10 +95,25 @@ describe('tap-word', () => {
     );
     expect(wrongIdx).toBeGreaterThanOrEqual(0);
     state = sentenceBuilderReducer(state, { type: 'tap-word', atActiveMs: 0, index: wrongIdx });
-    // The round completes with failure since it mismatches the expected.
-    expect(state.phase).toBe('roundResult');
-    expect(state.roundOutcome).toBe('failed');
-    expect(state.stats.roundsPassed).toBe(0);
+    // Magnetic rail: never instant-fails on a single mis-tap!
+    expect(state.phase).toBe('puzzle');
+    expect(state.taps).toEqual([wrongIdx]);
+
+    // Tap-to-return removes the misplaced word so the player can recover.
+    const returned = sentenceBuilderReducer(state, { type: 'unplace-word', railIndex: 0 });
+    expect(returned.phase).toBe('puzzle');
+    expect(returned.taps).toEqual([]);
+
+    // Undo and Clear also recover cleanly.
+    const rePlaced = sentenceBuilderReducer(returned, { type: 'tap-word', atActiveMs: 0, index: wrongIdx });
+    expect(sentenceBuilderReducer(rePlaced, { type: 'undo-word' }).taps).toEqual([]);
+    expect(sentenceBuilderReducer(rePlaced, { type: 'clear-words' }).taps).toEqual([]);
+
+    // Explicit submit-sentence scores the wrong order as failed.
+    const submitted = sentenceBuilderReducer(rePlaced, { type: 'submit-sentence', atActiveMs: 0 });
+    expect(submitted.phase).toBe('roundResult');
+    expect(submitted.roundOutcome).toBe('failed');
+    expect(submitted.stats.roundsPassed).toBe(0);
   });
 
   it('is ignored during reveal / after the round ended', () => {
@@ -175,8 +190,10 @@ describe('tap-word with alternative word orders', () => {
 
   it('rejects a hybrid sequence that matches no accepted order', () => {
     // "she might join us she might join us" — valid prefix of the alternative
-    // then diverges; must not be scored as a pass.
-    const solved = tapSequence(stateForSentence(), 'She might join us She might join us');
+    // then diverges; must not auto-pass, and submitting scores as failed.
+    let solved = tapSequence(stateForSentence(), 'She might join us She might join us');
+    expect(solved.phase).toBe('puzzle');
+    solved = sentenceBuilderReducer(solved, { type: 'submit-sentence', atActiveMs: 0 });
     expect(solved.roundOutcome).toBe('failed');
     expect(solved.stats.roundsPassed).toBe(0);
   });
@@ -445,6 +462,7 @@ describe('adaptive word-range escalation (audit regression)', () => {
     );
     expect(wrongIdx).toBeGreaterThanOrEqual(0);
     state = sentenceBuilderReducer(state, { type: 'tap-word', atActiveMs: 0, index: wrongIdx });
+    state = sentenceBuilderReducer(state, { type: 'submit-sentence', atActiveMs: 0 });
     expect(state.roundOutcome).toBe('failed');
     state = sentenceBuilderReducer(state, { type: 'next-round', startActiveMs: 0 });
 

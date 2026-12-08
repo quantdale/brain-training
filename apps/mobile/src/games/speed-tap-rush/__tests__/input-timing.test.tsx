@@ -200,9 +200,32 @@ describe('Tap Rush target identity and rendered geometry regressions', () => {
   });
 
   it('rounds a fractional remaining window up so native integer timers cannot strand a target', async () => {
-    const { clock } = await renderGame('normal', 0.25);
-    // Native Android timers and Jest both truncate fractional delays. At
-    // 1099.25 ms a floor-rounded wakeup would fail the deadline guard forever.
+    const { clock } = await renderGame('normal', 0);
+    // Advance by a fractional tick after layout onset, then verify exact deadline.
+    await act(async () => {
+      clock.advance(0.25);
+    });
+    await advance(clock, 1099);
+    expect(screen.getByTestId(testId(GAME_ID, 'target', '0'))).toBeOnTheScreen();
+    await advance(clock, 1);
+    expect(screen.getByTestId(testId(GAME_ID, 'target', '1'))).toBeOnTheScreen();
+  });
+
+  it('PR-17: gates clock start on onLayout so targets never expire before layout completes', async () => {
+    const clock = createFakeClock(0);
+    const tutorialStore = createInMemoryTutorialStore();
+    tutorialStore.setTutorialState(GAME_ID, { completed: true, replayRequested: false, version: '1.0.0' });
+    await render(<TapRushScreen clock={clock} tutorialStore={tutorialStore} sessionSeed="077-tap-rush" />);
+    await act(async () => {
+      mockRenderedOnStart();
+    });
+    // Advance well past the 1100ms window before onLayout fires — target 0 must stay alive!
+    await advance(clock, 5000);
+    expect(screen.getByTestId(testId(GAME_ID, 'target', '0'))).toBeOnTheScreen();
+    // Now fire layout: the full 1100ms window starts from t=5000.
+    await fireEvent(screen.getByTestId(testId(GAME_ID, 'field')), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, ...geometry } },
+    });
     await advance(clock, 1099);
     expect(screen.getByTestId(testId(GAME_ID, 'target', '0'))).toBeOnTheScreen();
     await advance(clock, 1);
