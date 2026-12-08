@@ -36,19 +36,14 @@ export function SensorySettingsCard({ title = 'Settings' }: { title?: string }) 
         <View key={row.key} style={styles.row}>
           <View style={styles.text}>
             <ThemedText type="smallBold">{row.label}</ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary">
-              {row.caption}
-            </ThemedText>
           </View>
           <Switch
             testID={`settings-${row.key}`}
             style={styles.toggle}
             value={settings[row.key]}
             onValueChange={(value) => setSetting(row.key, value)}
-            // Label carries the caption too: the switch is the only focusable
-            // element in the row, so a screen reader user would otherwise never
-            // hear what the toggle actually controls. State ("on/off") is
-            // announced by the platform from `value`.
+            // Label carries the descriptive caption too so screen readers
+            // announce what the toggle controls while keeping visual rows clean.
             accessibilityLabel={`${row.label}. ${row.caption}`}
           />
         </View>
@@ -56,9 +51,6 @@ export function SensorySettingsCard({ title = 'Settings' }: { title?: string }) 
       <View style={styles.row}>
         <View style={styles.text}>
           <ThemedText type="smallBold">{REDUCE_ANIMATIONS_ROW.label}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {REDUCE_ANIMATIONS_ROW.caption}
-          </ThemedText>
         </View>
         <Switch
           testID={`settings-${REDUCE_ANIMATIONS_ROW.key}`}

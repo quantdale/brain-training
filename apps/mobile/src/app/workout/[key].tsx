@@ -30,6 +30,10 @@ import {
   type WorkoutLegOutcome,
   type WorkoutRunnerHostConfig,
 } from '@/components/game-host/game-host';
+import {
+  GameLaunchParamsProvider,
+  type GameLaunchParams,
+} from '@/components/game-host/launch-params';
 import { GameNotReady } from '@/components/game-not-ready';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card } from '@/components/ui';
@@ -177,6 +181,10 @@ export default function ContinuousWorkoutScreen() {
   const [summary, setSummary] = useState<WorkoutCompletionSummary | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  // True only when advancing from `LegCompleteBeat` ("Continue →") so Legs 2..N
+  // enter gameplay directly without a redundant "Begin Leg N" double-tap while
+  // initial entry/resume from Home keeps a safe non-running ready card.
+  const [autoStartLeg, setAutoStartLeg] = useState(false);
 
   const completedLegsRef = useRef<CompletedLegRecord[]>(completedLegs);
   useEffect(() => {
@@ -216,6 +224,7 @@ export default function ContinuousWorkoutScreen() {
       setLoadError(null);
       setPendingBeat(null);
       setExitConfirmOpen(false);
+      setAutoStartLeg(false);
       try {
         const loaded = await getDb().workouts.getByDate(instanceKey);
         if (cancelled) return;
@@ -363,6 +372,7 @@ export default function ContinuousWorkoutScreen() {
   const handleSkipLeg = useCallback(() => {
     if (!instance || skipping || !canSkipLeg(instance)) return;
     setSkipping(true);
+    setAutoStartLeg(false);
     void (async () => {
       try {
         const updated = await getDb().workouts.skipToLeg(
@@ -372,6 +382,19 @@ export default function ContinuousWorkoutScreen() {
         if (updated) {
           setInstance(updated);
           emitWorkoutChanged();
+          if (pendingBeat) {
+            const nextGameId = updated.gameIds[updated.currentIndex];
+            if (nextGameId && updated.status === 'active') {
+              setPendingBeat({
+                ...pendingBeat,
+                nextGameId,
+                nextLegIndex: updated.currentIndex,
+              });
+            } else {
+              setPendingBeat(null);
+              setPhase('active-leg');
+            }
+          }
         }
       } catch (error) {
         console.error('[workout-runner] skip leg failed', error);
@@ -379,7 +402,7 @@ export default function ContinuousWorkoutScreen() {
         setSkipping(false);
       }
     })();
-  }, [instance, skipping]);
+  }, [instance, skipping, pendingBeat]);
 
   const handleDirectExit = useCallback(() => {
     setExitConfirmOpen(false);
@@ -387,9 +410,18 @@ export default function ContinuousWorkoutScreen() {
   }, []);
 
   const handleContinueNextLeg = useCallback(() => {
+    setAutoStartLeg(true);
     setPendingBeat(null);
     setPhase('active-leg');
   }, []);
+
+  const legLaunchParams = useMemo<GameLaunchParams>(
+    () => ({
+      initialDifficulty: undefined,
+      skipIntro: autoStartLeg,
+    }),
+    [autoStartLeg],
+  );
 
   const runnerHostConfig = useMemo<WorkoutRunnerHostConfig | null>(() => {
     if (!instance || phase !== 'active-leg') return null;
@@ -587,6 +619,8 @@ export default function ContinuousWorkoutScreen() {
             nextDomainLabel={resolveDomainInfo(pendingBeat.nextGameId)?.label}
             nextDomainTone={resolveDomainInfo(pendingBeat.nextGameId)?.tone}
             onContinue={handleContinueNextLeg}
+            canSkipNext={canSkipLeg(instance) && !skipping}
+            onSkipNext={handleSkipLeg}
             onExit={handleDirectExit}
           />
         </ScrollView>
@@ -618,9 +652,11 @@ export default function ContinuousWorkoutScreen() {
                 <Suspense fallback={<GameNotReady variant="loading" />}>
                   <WorkoutSessionLaunchProvider provenance={legProvenance}>
                     <WorkoutRunnerHostProvider value={runnerHostConfig}>
-                      {/* eslint-disable-next-line react-hooks/static-components --
-                          Identity is stable: lazyComponentCache is module-level and keyed by game id. */}
-                      <GameScreenComponent tutorialStore={tutorialStore} />
+                      <GameLaunchParamsProvider value={legLaunchParams}>
+                        {/* eslint-disable-next-line react-hooks/static-components --
+                            Identity is stable: lazyComponentCache is module-level and keyed by game id. */}
+                        <GameScreenComponent tutorialStore={tutorialStore} />
+                      </GameLaunchParamsProvider>
                     </WorkoutRunnerHostProvider>
                   </WorkoutSessionLaunchProvider>
                 </Suspense>

@@ -264,6 +264,12 @@ export default function ProgressScreen() {
     () => buildActivityCalendar(data.sessions, calendarDays, nowMs),
     [data.sessions, calendarDays, nowMs],
   );
+  // Overview Activity card always displays the full calm 12-week (84-day)
+  // emerald heatmap grid while header metrics remain scoped to `windowKey`.
+  const heatmapCalendar = useMemo(
+    () => buildActivityCalendar(data.sessions, OVERVIEW_CALENDAR_DAYS, nowMs),
+    [data.sessions, nowMs],
+  );
 
   const rvlWindow: '7d' | '30d' | '90d' = windowKey === 'all' ? '90d' : windowKey;
   const recentVsLifetime = useMemo(
@@ -489,8 +495,8 @@ export default function ProgressScreen() {
                 </ThemedText>
               </View>
               <ActivityHeatmap
-                days={calendar.days}
-                maxCount={calendar.busiest?.count ?? 0}
+                days={heatmapCalendar.days}
+                maxCount={heatmapCalendar.busiest?.count ?? 0}
                 testID="progress-activity-heatmap"
               />
               <ReportRow
@@ -1002,7 +1008,9 @@ export function ActivityHeatmap({
         accessibilityLabel={summary}
         style={styles.heatmapGrid}>
         {columns.map((col, colIndex) => (
-          <View key={colIndex} style={styles.heatmapCol}>
+          <View
+            key={colIndex}
+            style={columns.length >= 10 ? styles.heatmapCol : styles.heatmapColCompact}>
             {col.map((day) => {
               const intensity = maxCount > 0 ? day.count / maxCount : 0;
               return (
@@ -1419,12 +1427,15 @@ const styles = StyleSheet.create({
   heatmapGrid: {
     flexDirection: 'row',
     gap: Spacing.half,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   heatmapCol: {
     flex: 1,
     gap: Spacing.half,
-    maxWidth: 22,
+  },
+  heatmapColCompact: {
+    width: 22,
+    gap: Spacing.half,
   },
   heatmapSquare: {
     width: '100%',

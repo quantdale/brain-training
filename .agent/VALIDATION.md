@@ -1,3 +1,25 @@
+# Atelier Final Product Qualification & Bounded Remediation — 2026-12-08
+
+Validated on Windows/Node 24 on `fix/087-qualification-remediation` over merged PR #3 (`6b35abf2`):
+
+- **Test-count reconciliation (PASS):** `git diff --name-status 7ae92739..6b35abf2` confirmed `760 → 694` suites = 79 deleted per-game suites exclusively from the 7 Gate-A-retired games + 1 dead `spark.test.tsx`, plus 14 new shared/regression suites; all shared-SDK regression classes remain covered across the 35 active games.
+- **Native Android standalone Release x86_64 qualification (`change7api35`, API 35 / Android 15, GPU-enabled headless `-no-window -gpu host -feature -Wifi`, Wi-Fi/data disabled, zero host input):**
+  - Fresh Release APK (`apps/mobile/android/app/build/outputs/apk/release/app-release.apk`, `52,268,515` bytes, `SHA-256: 2520caeea81cd7258dd4f68516cf5dc86ed3bc301aca06bf3e6d7560a79d2619`) built via `./gradlew.bat assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon` (`BUILD SUCCESSFUL`).
+  - **Cold start & memory:** Initial cold start `1676 ms` (`LaunchState: COLD`), post-restart cold start `1102 ms`; `TOTAL PSS: 164,134 KB` (`160.3 MB`), `Native Heap: 45.1 MB`, `Dalvik Heap: 27.8 MB`.
+  - **Frame timing (`dumpsys gfxinfo`):** `Total frames rendered: 141`, `Janky frames: 35 (24.82%)`, `p50: 30ms`, `p90: 53ms`, `p95: 65ms`, `p99: 105ms` (emulator overhead retained honestly).
+  - **35-game + tutorial sweep:** **35/35** active games rendered cleanly with **35/35** first-play tutorials detected and **0** fatal/JS exceptions in `logcat`; 8-domain representative live gameplay screenshots captured and visually inspected.
+  - **Visual fidelity & before/after proof:** Captured and visually inspected all 7 primary/secondary screens in both Light and Dark modes before and after remediation (confirming fixed 12-column Progress Activity heatmap and clutter-free Profile sensory rows) against the 8 approved Atelier mockups + Refero MCP benchmark; generated composite Light/Dark contact sheet (`qa-artifacts/087-qualification/contact-sheet-light-dark.png`).
+  - **Offline, backup & cold-restart persistence:** Verified live offline JSON backup export (`brain-training-backup_2026-12-08_10-16-57.json`) and verified Dark theme + `sfx=false`, `haptics=false`, `reduceAnimations=true` survive `am force-stop` + cold restart.
+- **Static, Jest & Repo-Gate Verification (PASS):**
+  - Full Jest CI (`npm run test:ci`): **694/694 suites passed** (4 opt-in skipped), **7,732/7,732 tests passed** (5 classified skips), **5/5 snapshots passed**, 0 failed (plus new P2-1 `workout-beat-skip-next` test in `continuous-workout.test.tsx`).
+  - `npx tsc --noEmit` → exit 0; `npx eslint . --max-warnings=0` → exit 0.
+  - All 16 repo integrity validators (`validate-repo-state`, `generate-game-registry --check`, `generate-spec-store --check`, `validate-offline --check`, `validate-secrets --check`, `validate-workflows`, `validate-affected --check-sync`, `validate-expo-alignment`, `validate-provenance --check --base=origin/main`, `validate-dependency-audit`, `validate-task-ownership`, `validate-runtime-qa-contract`, `generate-covers --check`, `generate-emblems --check`, `generate-sfx --check`), strict OpenSpec (`openspec validate --all --strict`), and all **224/224** Node QA tests → exit 0.
+  - Independent read-only `mobile-reviewer` subagent audit on all 12 modified files → **APPROVE** (0 P0/P1; both P2 items addressed).
+- **Evidence Boundary (Live Emulator vs. Automated Suites):**
+  - **Live Release APK verified on `change7api35`:** 35/35 active games + first-play tutorials rendered (0 fatals), 8-domain gameplay screenshots, Light/Dark 7-screen before/after captures & contact sheet, Home → `Start Today's Workout` → Leg 1 stepper + first-play tutorial launch, live offline JSON backup export (`brain-training-backup_2026-12-08_10-16-57.json`), offline cold-restart persistence (`sfx=false`, `haptics=false`, `reduceAnimations=true`, Dark theme), cold start (`1676 ms` / `1102 ms`), `TOTAL PSS: 160.3 MB`, Release `gfxinfo` (`p50 30ms / p90 53ms / p99 105ms`, `24.82%` emulator jank).
+  - **Automated integration/unit suites verified (not live emulator playthroughs):** full 4-leg continuous transition (`Begin Leg 1` → `LegCompleteBeat` → single-tap `Continue →` straight into Legs 2..4 → Unified Summary + first-play tutorial auto-start deferral + `Skip next` + mid-workout exit/resume) in `continuous-workout.test.tsx`, and retired-game tombstone backup/restore compatibility in portability/tombstone suites.
+- **BLOCKED / NOT VALIDATED:** External ARTEMIS LLM journeys remain **BLOCKED** by `401 Incorrect API key provided` on `openai` in untouched external `D:\Tools\artemis\.env` (`google` key valid). Physical Android/ARM64, physical iOS, local iOS Simulator, TalkBack/VoiceOver, and physical 60 FPS smoothness remain **NOT VALIDATED** locally.
+
 # Atelier Redesign & Core Integrity (`081`–`087`) — 2026-12-08
 
 Validated on Windows/Node 24 on branch `feat/atelier-redesign-081-087` (base `origin/main` `7ae92739`):
