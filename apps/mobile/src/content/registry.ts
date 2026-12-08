@@ -21,8 +21,10 @@
  * (`packId`/`packVersion`/itemCount) is small and constant by comparison; the
  * seam's purpose is relative storage accounting, not byte-exact on-disk size.
  */
-import { loadContentPack } from '@/games/language-word-match/content-validation';
 import { loadContentPack as loadContextFitPack } from '@/games/language-context-fit/content-validation';
+import { loadContentPackEnvelope as loadSentenceBuilderPack } from '@/games/language-sentence-builder/content-validation';
+import { loadContentPackEnvelope as loadWordChainPack } from '@/games/language-word-chain/content-validation';
+import { loadContentPackEnvelope as loadWordScramblePack } from '@/games/language-word-scramble/content-validation';
 import type { PackEnvelope, PackInfo, StorageSummary } from './types';
 
 /** A bundled pack source: the game module that ships + validates the pack. */
@@ -35,8 +37,10 @@ export interface BundledPackSource {
 
 /** Static enumeration of known bundled packs. Extend here for future packs. */
 const BUNDLED_PACK_SOURCES: readonly BundledPackSource[] = [
-  { sourceGameId: 'language-word-match', load: loadContentPack },
   { sourceGameId: 'language-context-fit', load: loadContextFitPack },
+  { sourceGameId: 'language-sentence-builder', load: loadSentenceBuilderPack },
+  { sourceGameId: 'language-word-chain', load: loadWordChainPack },
+  { sourceGameId: 'language-word-scramble', load: loadWordScramblePack },
 ];
 
 /**

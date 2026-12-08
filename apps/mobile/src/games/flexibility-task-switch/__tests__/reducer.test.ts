@@ -6,7 +6,7 @@ import { flexibilityTaskSwitchParamsFromProfile, resolveFlexibilityTaskSwitchDif
 import { generateSession } from '../generator';
 import { perfectSessionScore, roundScore } from '../scoring';
 import { flexibilityTaskSwitchReducer, createInitialFlexibilityTaskSwitchState } from '../reducer';
-import { continuationStamp, INITIAL_STATS } from '../types';
+import { continuationStamp, INITIAL_STATS, switchCostMsOf } from '../types';
 import type { FlexibilityTaskSwitchGameState, QaForceStatePatch } from '../types';
 
 const NORMAL = flexibilityTaskSwitchParamsFromProfile(
@@ -149,24 +149,44 @@ describe('answer', () => {
     expect(state.stats.bestStreak).toBe(1);
   });
 
-  it('buckets switch and repeat trials by the plan flags', () => {
+  it('buckets switch and repeat trials by the plan flags while excluding trial 0 (PR-17)', () => {
     const seed = 'buckets';
     const plan = generateSession(seed, NORMAL);
-    const switchCount = plan.filter((r) => r.isSwitch).length;
+    const switchCount = plan.filter((r, i) => i > 0 && r.isSwitch).length;
+    const repeatCount = plan.filter((r, i) => i > 0 && !r.isSwitch).length;
     expect(switchCount).toBeGreaterThan(0);
-    expect(switchCount).toBeLessThan(plan.length - 1); // both buckets populated
+    expect(repeatCount).toBeGreaterThan(0);
 
     const final = playPerfectly(startSession(seed), 100);
     expect(final.stats.roundsPlayed).toBe(plan.length);
     expect(final.stats.correctPicks).toBe(plan.length);
     expect(final.stats.switchPlayed).toBe(switchCount);
     expect(final.stats.switchCorrect).toBe(switchCount);
-    expect(final.stats.repeatPlayed).toBe(plan.length - switchCount);
-    expect(final.stats.repeatCorrect).toBe(plan.length - switchCount);
+    expect(final.stats.repeatPlayed).toBe(repeatCount);
+    expect(final.stats.repeatCorrect).toBe(repeatCount);
     expect(final.stats.switchRtSum).toBe(switchCount * 100);
     expect(final.stats.switchRtCount).toBe(switchCount);
-    expect(final.stats.repeatRtSum).toBe((plan.length - switchCount) * 100);
-    expect(final.stats.repeatRtCount).toBe(plan.length - switchCount);
+    expect(final.stats.repeatRtSum).toBe(repeatCount * 100);
+    expect(final.stats.repeatRtCount).toBe(repeatCount);
+    expect(final.stats.switchPlayed + final.stats.repeatPlayed).toBe(plan.length - 1);
+  });
+
+  it('never counts trial 0 (opener) in repeatPlayed, repeatCorrect, or switchCostMs (PR-17)', () => {
+    const started = startSession('opener-exclusion');
+    const afterOpener = flexibilityTaskSwitchReducer(started, {
+      type: 'answer',
+      index: started.round!.correctIndex,
+      responseMs: 2500,
+    });
+    expect(afterOpener.stats.roundsPlayed).toBe(1);
+    expect(afterOpener.stats.correctPicks).toBe(1);
+    expect(afterOpener.stats.switchPlayed).toBe(0);
+    expect(afterOpener.stats.switchCorrect).toBe(0);
+    expect(afterOpener.stats.repeatPlayed).toBe(0);
+    expect(afterOpener.stats.repeatCorrect).toBe(0);
+    expect(afterOpener.stats.repeatRtCount).toBe(0);
+    expect(afterOpener.stats.repeatRtSum).toBe(0);
+    expect(switchCostMsOf(afterOpener.stats)).toBe(0);
   });
 
   it('is ignored outside trialActive or while paused (no double counting)', () => {
@@ -321,11 +341,12 @@ describe('QA force hooks (state shaping)', () => {
     expect(state.stats.correctPicks).toBe(NORMAL.rounds);
     expect(state.stats.mistakes).toBe(0);
     expect(state.stats.score).toBe(perfectSessionScore(NORMAL));
-    const switchCount = state.plan.filter((r) => r.isSwitch).length;
+    const switchCount = state.plan.filter((r, i) => i > 0 && r.isSwitch).length;
+    const repeatCount = state.plan.filter((r, i) => i > 0 && !r.isSwitch).length;
     expect(state.stats.switchPlayed).toBe(switchCount);
     expect(state.stats.switchCorrect).toBe(switchCount);
-    expect(state.stats.repeatPlayed).toBe(NORMAL.rounds - switchCount);
-    expect(state.stats.repeatCorrect).toBe(NORMAL.rounds - switchCount);
+    expect(state.stats.repeatPlayed).toBe(repeatCount);
+    expect(state.stats.repeatCorrect).toBe(repeatCount);
   });
 
   it('force-lose counts an in-flight trial as a mistake', () => {
@@ -389,12 +410,11 @@ describe('QA force hooks (state shaping)', () => {
 });
 
 describe('QA force-loss counter integrity', () => {
-  it('still counts an in-flight repeat trial as played but missed', () => {
-    // Round 0 is always a repeat (no previous task to switch from).
+  it('excludes the opener trial (round 0) from repeatPlayed on force-lose', () => {
     const forced = flexibilityTaskSwitchReducer(startSession('qa-lose-live'), {
       type: 'qa/force-lose',
     });
-    expect(forced.stats.repeatPlayed).toBe(1);
+    expect(forced.stats.repeatPlayed).toBe(0);
     expect(forced.stats.repeatCorrect).toBe(0);
     expect(forced.stats.roundsPlayed).toBe(1);
   });

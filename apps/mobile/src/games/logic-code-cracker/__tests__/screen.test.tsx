@@ -43,7 +43,6 @@ describe('CodeCrackerScreen', () => {
       await render(<CodeCrackerScreen tutorialStore={completedStore()} sessionSeed={seed} persistSession={{ completeSession }} />);
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'adaptive')));
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
       const guesses = outcome === 'solved' ? 1 : 10;
       const guess = outcome === 'solved'
         ? firstSecret
@@ -55,11 +54,11 @@ describe('CodeCrackerScreen', () => {
         await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit-guess')));
       }
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-round')));
-      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
       const length = outcome === 'solved' ? 5 : 3;
+      const nextColors = outcome === 'solved' ? 7 : 5;
       expect(screen.getAllByTestId(new RegExp(`^${GAME_ID}\\.guess-peg\\.`))).toHaveLength(length);
       const secondSecret = generateSecretCode({
-        rng: createRng(seed), roundIndex: 1, codeLength: length, colorCount: 6, prevSecretCode: firstSecret,
+        rng: createRng(seed), roundIndex: 1, codeLength: length, colorCount: nextColors, prevSecretCode: firstSecret,
       });
       for (const color of secondSecret) {
         await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', String(color))));
@@ -96,7 +95,7 @@ describe('CodeCrackerScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'difficulty', 'expert'))).toBeTruthy();
   });
 
-  it('selects difficulty and starts a session', async () => {
+  it('selects difficulty and starts directly in the input phase', async () => {
     await render(
       <CodeCrackerScreen
         tutorialStore={completedStore()}
@@ -107,26 +106,37 @@ describe('CodeCrackerScreen', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'easy')));
     // Start the session
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    // Should be in roundReveal phase
-    expect(screen.getByTestId(testId(GAME_ID, 'round-reveal'))).toBeTruthy();
+    // Should be directly in input phase (no roundReveal gate)
+    expect(screen.getByTestId(testId(GAME_ID, 'input'))).toBeTruthy();
+    expect(screen.getByTestId(testId(GAME_ID, 'submit-guess'))).toBeTruthy();
     expect(screen.getByTestId(testId(GAME_ID, 'round', '1'))).toBeTruthy();
   });
 
-  it('transitions from roundReveal to input', async () => {
+  it('dual-codes pegs with CVD-safe SVG symbols in both ColorPicker and GuessHistory', async () => {
     await render(
       <CodeCrackerScreen
         tutorialStore={completedStore()}
-        sessionSeed="test-seed"
+        sessionSeed="cvd-seed"
       />,
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    // Should be in roundReveal
-    expect(screen.getByTestId(testId(GAME_ID, 'round-reveal'))).toBeTruthy();
-    // Press start guessing
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
-    // Should now be in input phase
-    expect(screen.getByTestId(testId(GAME_ID, 'input'))).toBeTruthy();
-    expect(screen.getByTestId(testId(GAME_ID, 'submit-guess'))).toBeTruthy();
+    expect(
+      screen.getByTestId(testId(GAME_ID, 'color-symbol', '0'), { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId(testId(GAME_ID, 'color-symbol', '5'), { includeHiddenElements: true }),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '0')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '1')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '2')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '3')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'submit-guess')));
+    expect(
+      screen.getByTestId(testId(GAME_ID, 'history-symbol', '0-0'), { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId(testId(GAME_ID, 'history-symbol', '0-3'), { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it('allows selecting colors and submitting a guess', async () => {
@@ -137,7 +147,6 @@ describe('CodeCrackerScreen', () => {
       />,
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
     // Select 4 colors (normal difficulty has codeLength: 4)
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '0')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'color', '1')));
@@ -222,7 +231,6 @@ describe('CodeCrackerScreen', () => {
       />,
     );
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'reveal-start')));
     const secret = generateSecretCode({
       rng: createRng('history-seed'),
       roundIndex: 0,

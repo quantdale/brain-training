@@ -13,7 +13,7 @@ import { packVersion } from '@/sdk/version-pack';
 // 1.4: only in-window, current-trial input scores; deadlines and reaction
 // times use the same active clock. Historical session metadata is preserved.
 // Mean/fastest use only counted correct responses; no samples persist as null.
-export const SCORING_VERSION = '1.6.0';
+export const SCORING_VERSION = '1.7.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

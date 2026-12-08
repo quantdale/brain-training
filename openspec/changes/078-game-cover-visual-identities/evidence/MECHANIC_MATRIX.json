@@ -77,28 +77,6 @@
     "source": "apps/mobile/src/games/flexibility-color-stroop/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "flexibility-cue-shift",
-    "name": "Cue Shift",
-    "category": "Flexibility",
-    "mechanic": "An explicit trial cue selects color, shape or number as the target-matching rule.",
-    "interaction": "Read each cue and select the candidate matching only the named attribute.",
-    "object": "Three attribute selectors above two cards whose shape matches but color and number disagree.",
-    "distinction": "The explicit attribute selector is the subject; the rule may repeat but is cued each trial.",
-    "concept": "A shape cue selects matching triangles while native numbers and colors disagree.",
-    "source": "apps/mobile/src/games/flexibility-cue-shift/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "flexibility-rule-flip",
-    "name": "Rule Flip",
-    "category": "Flexibility",
-    "mechanic": "Maintain a color, shape or number rule across a run of trials, then adapt to block flips and uncued stretches.",
-    "interaction": "Match the target to one candidate, retaining or inferring the rule until it changes.",
-    "object": "A hinged physical rule tile turns from shape to number.",
-    "distinction": "A sustained rule flips at a block boundary; unlike Cue Shift, rule persistence and inference matter.",
-    "concept": "A large raised shape face pivots over the number-rule face with a single flip arrow.",
-    "source": "apps/mobile/src/games/flexibility-rule-flip/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "flexibility-task-switch",
     "name": "Task Switch",
     "category": "Flexibility",
@@ -141,17 +119,6 @@
     "distinction": "Uses spelling endpoints rather than semantic synonyms or sentence grammar.",
     "concept": "Follow CAT → TREE → EAGLE, joining each final letter to the next initial letter.",
     "source": "apps/mobile/src/games/language-word-chain/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "language-word-match",
-    "name": "Word Match",
-    "category": "Language",
-    "mechanic": "Recognize the best synonym of a prompt word among four options.",
-    "interaction": "Tap the word with the same meaning before the deadline.",
-    "object": "Two matching-meaning speech bubbles.",
-    "distinction": "Semantic equivalence rather than identical spelling, anagram formation, or terminal-letter chains.",
-    "concept": "Two facing speech bubbles pair happy and glad across an equivalence sign.",
-    "source": "apps/mobile/src/games/language-word-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "language-word-scramble",
@@ -372,17 +339,6 @@
     "distinction": "Free connected block silhouettes with attached colors, not filled-cell grid transformations.",
     "concept": "Two identical asymmetric polyominoes preserve three distinct block colors through an exact clockwise quarter-turn.",
     "source": "apps/mobile/src/games/spatial-mental-rotation/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "spatial-transform-match",
-    "name": "Transform Match",
-    "category": "Spatial",
-    "mechanic": "Memorize a briefly shown pattern, then infer and select the correct rotated or mirrored result.",
-    "interaction": "Recall the hidden source pattern and tap its correct transformed candidate.",
-    "object": "Equal-size pattern panels on opposite sides of a mirror axis.",
-    "distinction": "Fixed board size and preserved cell count separate reflection from shrinking OR-folds.",
-    "concept": "Two sparse asymmetric patterns reflect exactly across a visible vertical mirror axis.",
-    "source": "apps/mobile/src/games/spatial-transform-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "speed-order-sweep",

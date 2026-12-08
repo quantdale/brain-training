@@ -20,12 +20,13 @@
  * (roundResult → puzzle) because it is carried in the reducer state.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
+import { MinTouchTarget } from '@/components/a11y/touch-target';
 import { AppIcon } from '@/components/ui/app-icon';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
 import { GameButton, StatRow } from '@/components/game-ui';
@@ -276,12 +277,50 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
       if (current.phase !== 'puzzle' || current.paused) {
         return;
       }
-      // Play haptic feedback.
       liveAudioHaptics.haptic('light');
       dispatch({ type: 'tap-word', index: scrambledIndex, atActiveMs: session.elapsedMs() });
     },
     [dispatch, session],
   );
+
+  const handleUnplaceWord = useCallback(
+    (railIndex: number) => {
+      const current = stateRef.current;
+      if (current.phase !== 'puzzle' || current.paused) {
+        return;
+      }
+      liveAudioHaptics.haptic('light');
+      dispatch({ type: 'unplace-word', railIndex });
+    },
+    [dispatch],
+  );
+
+  const handleUndoWord = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'puzzle' || current.paused || current.taps.length === 0) {
+      return;
+    }
+    liveAudioHaptics.haptic('light');
+    dispatch({ type: 'undo-word' });
+  }, [dispatch]);
+
+  const handleClearWords = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'puzzle' || current.paused || current.taps.length === 0) {
+      return;
+    }
+    liveAudioHaptics.haptic('light');
+    dispatch({ type: 'clear-words' });
+  }, [dispatch]);
+
+  const handleSubmitSentence = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'puzzle' || current.paused || current.taps.length === 0) {
+      return;
+    }
+    liveAudioHaptics.haptic('light');
+    dispatch({ type: 'submit-sentence', atActiveMs: session.elapsedMs() });
+  }, [dispatch, session]);
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -350,16 +389,6 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
       }>
       {inSession && state.scrambled !== null ? (
         <>
-          <View style={styles.scoreRow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, 'score', 'live')}
-            />
-          </View>
           {/* Category hint */}
           <ThemedText
             type="caption"
@@ -378,12 +407,8 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
             />
           ) : null}
 
-          {/* Player's ordered words (the sentence being built). At verdict the
-          strip takes the verdict fill + boundary; the accessible name carries
-          the verdict in words. Per-chip verdicts are deliberately absent: a
-          failed round is either a wrong tap or a timeout and the state cannot
-          tell them apart, and accepted-order alternatives make any single
-          "right chip" claim false. */}
+          {/* Magnetic word-bank rail: tap placed words to return them to the
+          bank and reorder freely before submitting. */}
           <View
             style={[
               styles.playerSentence,
@@ -393,7 +418,7 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
                       theme[`${verdictColor}Soft`],
                     borderColor: theme[verdictColor],
                   }
-                : { borderColor: theme.border },
+                : { borderColor: theme.border, backgroundColor: theme.surface },
             ]}
             testID={testId(GAME_ID, 'player-sentence')}
             accessibilityLabel={
@@ -405,23 +430,70 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
             }>
             {playerWords.length === 0 ? (
               <ThemedText type="small" themeColor="textSecondary">
-                Tap the words below in the correct order…
+                Tap words below to build the sentence…
               </ThemedText>
             ) : (
-              playerWords.map((word, i) => (
-                <ThemedText key={i} type="bodyLarge" testID={testId(GAME_ID, 'placed-word', String(i))}>
-                  {word}
-                </ThemedText>
-              ))
+              playerWords.map((word, i) =>
+                state.phase === 'puzzle' ? (
+                  <Pressable
+                    key={`${word}-${i}`}
+                    testID={testId(GAME_ID, 'placed-word', String(i))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${word}`}
+                    onPress={() => handleUnplaceWord(i)}
+                    style={({ pressed }) => [
+                      styles.railChip,
+                      {
+                        backgroundColor: theme.languageSoft,
+                        borderColor: theme.language,
+                        opacity: pressed ? 0.65 : 1,
+                      },
+                    ]}>
+                    <ThemedText type="smallBold" style={{ color: theme.language }}>
+                      {word}
+                    </ThemedText>
+                  </Pressable>
+                ) : (
+                  <ThemedText key={i} type="bodyLarge" testID={testId(GAME_ID, 'placed-word', String(i))}>
+                    {word}
+                  </ThemedText>
+                ),
+              )
             )}
           </View>
+
+          {state.phase === 'puzzle' ? (
+            <View style={styles.railActions}>
+              <GameButton
+                testID={testId(GAME_ID, 'undo')}
+                label="Undo"
+                variant="secondary"
+                disabled={state.taps.length === 0}
+                onPress={handleUndoWord}
+              />
+              <GameButton
+                testID={testId(GAME_ID, 'clear')}
+                label="Clear"
+                variant="secondary"
+                disabled={state.taps.length === 0}
+                onPress={handleClearWords}
+              />
+              {state.taps.length === state.scrambled.original.length ? (
+                <GameButton
+                  testID={testId(GAME_ID, 'submit')}
+                  label="Check"
+                  onPress={handleSubmitSentence}
+                />
+              ) : null}
+            </View>
+          ) : null}
 
           {/* Scrambled word chips */}
           <WordChips
             words={state.scrambled.scrambled}
             tappedIndices={state.taps}
             disabled={state.phase === 'roundResult'}
-            testID={testId(GAME_ID, 'word-grid')}
+            testIDScope="word-grid"
             onTapWord={handleTapWord}
           />
 
@@ -457,7 +529,7 @@ export default function SentenceBuilderScreen(props: SentenceBuilderScreenProps 
                     name={state.roundOutcome === 'passed' ? 'check' : state.roundOutcome === 'partial' ? 'more' : 'close'}
                     size={24}
                     color={theme[`${verdictColor}On`]}
-                    testID={`status-icon-${state.roundOutcome === 'passed' ? 'check' : state.roundOutcome === 'partial' ? 'more' : 'close'}`}
+                    testID={testId(GAME_ID, 'status-icon', state.roundOutcome === 'passed' ? 'check' : state.roundOutcome === 'partial' ? 'more' : 'close')}
                   />
                 </View>
                 {state.roundOutcome !== 'passed' ? (
@@ -554,13 +626,21 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     borderRadius: Radii.medium,
     borderWidth: 1.5,
-    minHeight: 48,
+    minHeight: 56,
     alignItems: 'center',
   },
-  // HUD-adjacent live score: caption + tabular numeral, never covering play.
-  scoreRow: {
-    flexDirection: 'row',
+  railChip: {
+    ...MinTouchTarget,
+    borderRadius: Radii.pill,
+    borderWidth: 1.5,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.twoHalf,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  railActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.two,
   },
   // Verdict panel (PATTERNS-PLAY 7): soft verdict fill + verdict boundary +

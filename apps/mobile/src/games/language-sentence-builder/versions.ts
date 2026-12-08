@@ -9,9 +9,8 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-// 1.3 accepts reviewed reconstructions and rejects taps at the active deadline.
-// The normalized-result formula remains unchanged for historical raw results.
-export const SCORING_VERSION = '1.3.0';
+// 1.4 replaces instant-fail tapping with a recoverable magnetic word rail.
+export const SCORING_VERSION = '1.4.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

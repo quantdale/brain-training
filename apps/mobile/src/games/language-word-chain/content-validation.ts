@@ -26,6 +26,7 @@
  * all disjoint from chain words, with ≥15 distinct initials and no single
  * initial dominating the pool.
  */
+import type { PackEnvelope } from "@/content/types";
 import packJson from "./content/pack.json";
 
 /** Word tiers inside the pack; difficulty selects which tiers are used. */
@@ -333,4 +334,15 @@ export function loadContentPack(): WordChainPack {
     cached = validateWordChainPack(packJson);
   }
   return cached;
+}
+
+/** Unified content-registry adapter exposing the validated pack as a `PackEnvelope`. */
+export function loadContentPackEnvelope(): PackEnvelope {
+  const pack = loadContentPack();
+  return Object.freeze({
+    packId: pack.packId,
+    packVersion: pack.packVersion,
+    itemCount: pack.chainCount,
+    items: pack.chains,
+  });
 }

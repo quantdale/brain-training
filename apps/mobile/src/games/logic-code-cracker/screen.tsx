@@ -91,16 +91,14 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
     stateRef.current = state;
   });
 
-  // Every in-session phase is pausable (reveal / input / round result).
+  // Every in-session phase is pausable (input / round result).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
     canPause: () => {
       const current = stateRef.current;
       return (
-        (current.phase === 'roundReveal' ||
-          current.phase === 'input' ||
-          current.phase === 'roundResult') &&
+        (current.phase === 'input' || current.phase === 'roundResult') &&
         !current.paused
       );
     },
@@ -115,8 +113,7 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
   const colorCount = params?.colorCount ?? 6;
   const guessBudget = params?.guessBudget ?? 10;
   const rounds = params?.rounds ?? 4;
-  const inSession =
-    state.phase === 'roundReveal' || state.phase === 'input' || state.phase === 'roundResult';
+  const inSession = state.phase === 'input' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
   // Verdict derives from the reducer's resolved round outcome — never from the
   // tap handler's optimistic guess — so a post-deadline input cannot present
@@ -331,39 +328,13 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
           Round {state.roundIndex + 1}/{rounds}
         </ThemedText>
       }
-      score={state.phase === 'input' ? String(state.stats.score) : undefined}
+      score={inSession ? String(state.stats.score) : undefined}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       qaPanel={<QaPanel onForceWin={qaHooks.forceWin} onForceLose={qaHooks.forceLose} />}
       tutorialOpen={state.tutorialOpen}
       tutorial={
         <Tutorial onComplete={completeTutorial} onSkip={isDevBuild() ? skipTutorial : undefined} />
       }>
-      {inSession ? (
-        <View style={styles.scoreStrip}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Score
-          </ThemedText>
-          <AnimatedNumber
-            value={state.stats.score}
-            type="numeral"
-            themeColor="text"
-            testID={testId(GAME_ID, 'score-live')}
-          />
-        </View>
-      ) : null}
-      {state.phase === 'roundReveal' ? (
-        <View style={styles.section} testID={testId(GAME_ID, 'round-reveal')}>
-          <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'reveal-status')}>
-            Get ready to crack the code…
-          </ThemedText>
-          <GameButton
-            testID={testId(GAME_ID, 'reveal-start')}
-            label="Start guessing"
-            onPress={() => dispatch({ type: 'reveal-code' })}
-          />
-        </View>
-      ) : null}
-
       {state.phase === 'input' ? (
         <View style={styles.section} testID={testId(GAME_ID, 'input')}>
           <CurrentGuess
@@ -507,11 +478,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-  },
-  scoreStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   finalScore: {
     alignItems: 'center',

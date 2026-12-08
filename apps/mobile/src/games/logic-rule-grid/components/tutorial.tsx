@@ -1,9 +1,9 @@
 /**
  * Tutorial — first-play interactive tutorial for the Rule Grid game.
  *
- * Three steps: a short explanation of the one rule, a static demo of a tiny
- * 3×3 grid with one blank and the unique correct answer highlighted, and a
- * completion screen. Migrated to shared `TutorialFrame` + `GameButton`.
+ * Three steps: a short explanation of the Latin-square rule, an interactive
+ * 3×3 practice where the player deduces and taps the missing center symbol
+ * using row/column crosshairs, and a completion screen.
  */
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -31,6 +31,8 @@ export interface TutorialProps {
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [step, setStep] = useState<TutorialStep>('intro');
+  const [solved, setSolved] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const demo = useMemo(() => {
     const square = generateSquare(DEMO_SIZE, createRng(TUTORIAL_DEMO_SEED));
@@ -38,10 +40,24 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
     const blankRow = Math.floor(blankIndex / DEMO_SIZE);
     const blankCol = blankIndex % DEMO_SIZE;
     const answer = square[blankRow][blankCol];
-    const rowValues = square[blankRow].filter((_, column) => column !== blankCol).map((value) => value + 1);
-    const columnValues = square.filter((_, row) => row !== blankRow).map((row) => row[blankCol] + 1);
+    const rowValues = square[blankRow]
+      .filter((_, column) => column !== blankCol)
+      .map((value) => value + 1);
+    const columnValues = square
+      .filter((_, row) => row !== blankRow)
+      .map((row) => row[blankCol] + 1);
     return { square, blankIndex, answer, rowValues, columnValues };
   }, []);
+
+  const handlePracticePick = (value: number) => {
+    if (solved) return;
+    if (value === demo.answer) {
+      setSolved(true);
+      setFeedback(null);
+    } else {
+      setFeedback('That symbol is already in the highlighted row or column.');
+    }
+  };
 
   return (
     <TutorialFrame gameId={GAME_ID}>
@@ -49,14 +65,13 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Every row and every column contains each symbol exactly once. Several
-            cells are hidden — on harder grids you must chain deductions: a fact
-            you prove first unlocks the next. Find the only symbol that can fit
-            the asked cell.
+            Every row and every column contains each symbol exactly once. Use the
+            highlighted crosshairs and optional pencil notes to deduce the only
+            symbol that fits the asked cell.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
-            label="See an example"
+            label="Try an example"
             onPress={() => setStep('demo')}
           />
           {onSkip !== undefined ? (
@@ -72,22 +87,51 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 
       {step === 'demo' ? (
         <View style={styles.body}>
-          <ThemedText type="headline">Example</ThemedText>
+          <ThemedText type="headline">Practice</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            In this 3×3 grid, the center cell is blank. Its row already has {demo.rowValues.join(' and ')},
-            {' '}and its column already has {demo.columnValues.join(' and ')} — so the missing symbol is {demo.answer + 1}.
+            The center cell&apos;s row already has {demo.rowValues.join(' and ')}, and its
+            column already has {demo.columnValues.join(' and ')}. Pick the missing symbol:
           </ThemedText>
           <Grid
             size={DEMO_SIZE}
             square={demo.square}
             blankIndex={demo.blankIndex}
-            targetValue={demo.answer}
+            targetValue={solved ? demo.answer : undefined}
             renderSymbol={(value) => String(value + 1)}
             testIdCell={(index) => testId(GAME_ID, 'tutorial-cell', String(index))}
           />
+          <View style={styles.optionRow}>
+            {[0, 1, 2].map((val) => (
+              <GameButton
+                key={val}
+                small
+                variant={solved && val === demo.answer ? 'primary' : 'secondary'}
+                testID={testId(GAME_ID, 'tutorial-option', String(val))}
+                label={String(val + 1)}
+                disabled={solved}
+                onPress={() => handlePracticePick(val)}
+              />
+            ))}
+          </View>
+          {feedback !== null ? (
+            <ThemedText
+              type="small"
+              themeColor="dangerText"
+              testID={testId(GAME_ID, 'tutorial-feedback')}>
+              {feedback}
+            </ThemedText>
+          ) : null}
+          {solved ? (
+            <ThemedText
+              type="smallBold"
+              themeColor="successText"
+              testID={testId(GAME_ID, 'tutorial-solved')}>
+              Correct! The missing symbol is {demo.answer + 1}.
+            </ThemedText>
+          ) : null}
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
-            label="Got it"
+            label={solved ? 'Continue' : 'Got it'}
             onPress={() => setStep('done')}
           />
         </View>
@@ -113,5 +157,10 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.three,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    justifyContent: 'center',
   },
 });

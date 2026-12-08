@@ -20,7 +20,30 @@ function capture(part: string) {
 }
 async function press(part: string) { await fireEvent.press(screen.getByTestId(testId(GAME_ID, part))); }
 function nativeInput() { return { nativeEvent: {} } as GestureResponderEvent; }
-async function solve() { await press('tutorial-next'); await press('option.' + round().correctIndex); }
+function tileOrderFor(scrambled: string, target: string): number[] {
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const ch of target) {
+    const idx = scrambled.split('').findIndex((c, i) => c === ch && !used.has(i));
+    used.add(idx);
+    order.push(idx);
+  }
+  return order;
+}
+async function spellTutorialWord(attempt = 0, wrong = false) {
+  const r = round(attempt);
+  const order = wrong
+    ? r.scrambled.split('').map((_, i) => i) // scrambled is guaranteed != answer
+    : tileOrderFor(r.scrambled, r.answer);
+  for (const idx of order) {
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial', 'letter-tile', String(idx))));
+  }
+}
+async function solve() {
+  await press('tutorial-next');
+  await spellTutorialWord(0, false);
+  await press('tutorial-submit');
+}
 describe('tutorial native input ownership', () => {
   afterEach(() => { jest.restoreAllMocks(); });
 
@@ -61,12 +84,12 @@ describe('tutorial native input ownership', () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
-  it('keeps the first choice when wrong and correct native callbacks arrive in one batch', async () => {
+  it('keeps the first submission when two native submit callbacks arrive in one batch', async () => {
     await render(<Tutorial onComplete={jest.fn()} />);
     await press('tutorial-next');
-    const wrong = capture('option.' + ((round().correctIndex + 1) % round().options.length));
-    const correct = capture('option.' + round().correctIndex);
-    await act(async () => { wrong(nativeInput()); correct(nativeInput()); });
+    await spellTutorialWord(0, true);
+    const submit = capture('tutorial-submit');
+    await act(async () => { submit(nativeInput()); submit(nativeInput()); });
     expect(screen.queryByTestId(testId(GAME_ID, 'tutorial-done'))).toBeNull();
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-retry'))).toBeOnTheScreen();
   });
@@ -74,26 +97,30 @@ describe('tutorial native input ownership', () => {
   it('retires the old attempt after retry and accepts the new displayed answer', async () => {
     await render(<Tutorial onComplete={jest.fn()} />);
     await press('tutorial-next');
-    const old = capture('option.' + round().correctIndex);
-    await press('option.' + ((round().correctIndex + 1) % round().options.length));
+    await spellTutorialWord(0, true);
+    const oldSubmit = capture('tutorial-submit');
+    await press('tutorial-submit');
     await press('tutorial-retry');
-    await act(async () => old(nativeInput()));
+    await act(async () => oldSubmit(nativeInput()));
     expect(screen.queryByTestId(testId(GAME_ID, 'tutorial-done'))).toBeNull();
-    await press('option.' + round(1).correctIndex);
+    await spellTutorialWord(1, false);
+    await press('tutorial-submit');
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-done'))).toBeOnTheScreen();
   });
 
   it('rejects a physical delivery reused on a fresh attempt while a new delivery works', async () => {
     await render(<Tutorial onComplete={jest.fn()} />);
     await press('tutorial-next');
-    const wrong = capture('option.' + ((round().correctIndex + 1) % round().options.length));
+    await spellTutorialWord(0, true);
+    const wrongSubmit = capture('tutorial-submit');
     const event = nativeInput();
-    await act(async () => wrong(event));
+    await act(async () => wrongSubmit(event));
     await press('tutorial-retry');
-    const fresh = capture('option.' + round(1).correctIndex);
-    await act(async () => fresh(event));
+    await spellTutorialWord(1, false);
+    const freshSubmit = capture('tutorial-submit');
+    await act(async () => freshSubmit(event));
     expect(screen.queryByTestId(testId(GAME_ID, 'tutorial-done'))).toBeNull();
-    await act(async () => fresh(nativeInput()));
+    await act(async () => freshSubmit(nativeInput()));
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-done'))).toBeOnTheScreen();
   });
 

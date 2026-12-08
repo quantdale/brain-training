@@ -4,9 +4,9 @@ import { createRng } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
 
 import { flexibilityGameReducer } from '../reducer';
-import { continuationStamp, createInitialFlexibilityState, otherRule } from '../types';
+import { continuationStamp, createInitialFlexibilityState } from '../types';
 import type { FlexibilityGameState } from '../types';
-import { generateRound, pickInitialRule, planDiscoveryBlocks } from '../generator';
+import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from '../generator';
 import { perfectSessionScore, roundScore } from '../scoring';
 import { FLEXIBILITY_DIFFICULTY_PARAMS } from '../difficulty';
 
@@ -222,10 +222,11 @@ describe('next-round', () => {
     expect(state.lastPickIndex).toBe(-1);
   });
 
-  it('enters the rule-switch notice at a block boundary', () => {
+  it('enters the rule-switch notice at a block boundary on cued tiers', () => {
+    const initial = pickInitialRule(createRng('block'), 3);
     let state = playCorrectRounds(startSession('block', 'easy'), 4);
     expect(state.phase).toBe('ruleSwitchNotice');
-    expect(state.rule).toBe(otherRule(pickInitialRule(createRng('block'))));
+    expect(state.rule).toBe(pickNextRule(createRng('block'), 1, initial, 3));
     expect(state.blockIndex).toBe(1);
     expect(state.roundsInBlock).toBe(0);
     expect(state.round).toBeNull();
@@ -234,16 +235,19 @@ describe('next-round', () => {
     expect(state.prevTarget).not.toBeNull();
   });
 
-  it('adapts the switch frequency at a block boundary (adaptive)', () => {
+  it('adapts the switch frequency at a block boundary (adaptive) with unannounced discovery shifts', () => {
     // adaptive: switchEvery 2; a perfect first block → 1 (harder).
     let state = playCorrectRounds(startSession('ad', 'adaptive'), 2);
-    expect(state.phase).toBe('ruleSwitchNotice');
+    expect(['ruleSwitchNotice', 'roundActive']).toContain(state.phase);
+    expect(state.blockIndex).toBe(1);
     expect(state.switchEvery).toBe(1);
     // a half-correct block → 3 (easier).
     let state2 = startSession('ad2', 'adaptive');
     state2 = next(correctPick(state2));
     state2 = next(wrongPick(state2));
-    expect(state2.phase).toBe('ruleSwitchNotice');
+    // Discovery shifts on adaptive skip ruleSwitchNotice cleanly (zero leak).
+    expect(state2.discoveryBlock ? state2.phase === 'roundActive' : state2.phase === 'ruleSwitchNotice').toBe(true);
+    expect(state2.blockIndex).toBe(1);
     expect(state2.switchEvery).toBe(3);
   });
 
@@ -350,10 +354,11 @@ describe('notice-expired / notice-continue', () => {
   });
 
   it('tap-to-continue behaves identically to expiry', () => {
+    const initial = pickInitialRule(createRng('nc'), 3);
     let state = playCorrectRounds(startSession('nc', 'easy'), 4);
     state = flexibilityGameReducer(state, { type: 'notice-continue' });
     expect(state.phase).toBe('roundActive');
-    expect(state.round?.rule).toBe(otherRule(pickInitialRule(createRng('nc'))));
+    expect(state.round?.rule).toBe(pickNextRule(createRng('nc'), 1, initial, 3));
   });
 
   it('is ignored while paused', () => {

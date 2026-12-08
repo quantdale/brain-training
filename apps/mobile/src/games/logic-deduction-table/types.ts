@@ -69,13 +69,22 @@ export interface Clue {
   /** Player-facing text. */
   readonly text: string;
   /** Structured form (for the solver + diagnostics). */
-  readonly kind: "equality" | "exclusion" | "inequality";
+  readonly kind:
+    | "equality"
+    | "exclusion"
+    | "inequality"
+    | "cross-match"
+    | "cross-exclude";
   readonly entity: string;
   readonly attribute: string;
-  /** For equality/exclusion: the value. For inequality: the other entity. */
+  /** For equality/exclusion/cross-*: the value. For inequality: the other entity. */
   readonly value?: string;
   /** For inequality: '>' or '<' (entity's attribute compared to `value` entity). */
   readonly relation?: ">" | "<";
+  /** For cross-match / cross-exclude: the linked attribute id. */
+  readonly otherAttribute?: string;
+  /** For cross-match / cross-exclude: the linked attribute value. */
+  readonly otherValue?: string;
 }
 
 /** The targeted question the player must answer. */

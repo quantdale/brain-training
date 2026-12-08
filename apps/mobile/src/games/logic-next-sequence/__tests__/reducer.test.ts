@@ -184,9 +184,20 @@ describe('next-round', () => {
     expect(state.stats.score).toBe(perfectSessionScore(LOGIC_DIFFICULTY_PARAMS.easy));
   });
 
-  it('is ignored outside the round result phase', () => {
+  it('is ignored outside the round result phase or while paused', () => {
     const state = logicGameReducer(startSession('x'), { type: 'next-round' });
     expect(state.phase).toBe('question');
+
+    let inResult = startSession('paused-next');
+    inResult = logicGameReducer(inResult, {
+      type: 'answer-option',
+      index: inResult.puzzle!.answerIndex,
+      responseMs: 1000,
+    });
+    inResult = logicGameReducer(inResult, { type: 'pause' });
+    const blocked = logicGameReducer(inResult, { type: 'next-round' });
+    expect(blocked.phase).toBe('roundResult');
+    expect(blocked.roundIndex).toBe(0);
   });
 });
 

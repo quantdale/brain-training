@@ -39,10 +39,6 @@ import * as cardSortGen from '@/games/flexibility-card-sort/generator';
 import { FLEXIBILITY_DIFFICULTY_PARAMS } from '@/games/flexibility-card-sort/difficulty';
 import * as stroopGen from '@/games/flexibility-color-stroop/generator';
 import { COLOR_STROOP_DIFFICULTY_PARAMS } from '@/games/flexibility-color-stroop/difficulty';
-import * as cueShiftGen from '@/games/flexibility-cue-shift/generator';
-import { FLEXIBILITY_CUE_DIFFICULTY_PARAMS } from '@/games/flexibility-cue-shift/difficulty';
-import * as ruleFlipGen from '@/games/flexibility-rule-flip/generator';
-import { FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS } from '@/games/flexibility-rule-flip/difficulty';
 import * as taskSwitchGen from '@/games/flexibility-task-switch/generator';
 import { DIFFICULTY_PARAMS as TASK_SWITCH_PARAMS } from '@/games/flexibility-task-switch/difficulty';
 
@@ -71,16 +67,6 @@ import {
   filterByLength as wcFilterByLength,
   generateRound as wcGenerateRound,
 } from '@/games/language-word-chain/generator';
-
-import {
-  LANGUAGE_DIFFICULTY_PARAMS,
-  tiersFromMask as wmTiersFromMask,
-} from '@/games/language-word-match/difficulty';
-import { loadContentPack as loadWordMatchPack } from '@/games/language-word-match/content-validation';
-import {
-  filterByTiers as wmFilterByTiers,
-  selectRound as wmSelectRound,
-} from '@/games/language-word-match/generator';
 
 import * as scrambleGen from '@/games/language-word-scramble/generator';
 import { WORD_SCRAMBLE_DIFFICULTY_PARAMS } from '@/games/language-word-scramble/difficulty';
@@ -118,8 +104,6 @@ import * as gridNavGen from '@/games/spatial-grid-nav/generator';
 import { DIFFICULTY_PARAMS as GRID_NAV_PARAMS } from '@/games/spatial-grid-nav/difficulty';
 import * as mentalRotationGen from '@/games/spatial-mental-rotation/generator';
 import { SPATIAL_DIFFICULTY_PARAMS } from '@/games/spatial-mental-rotation/difficulty';
-import * as transformMatchGen from '@/games/spatial-transform-match/generator';
-import { DIFFICULTY_PARAMS as TRANSFORM_MATCH_PARAMS } from '@/games/spatial-transform-match/difficulty';
 
 // ------------------------- SPEED -------------------------
 import * as orderSweepGen from '@/games/speed-order-sweep/generator';
@@ -298,38 +282,6 @@ const GAMES: GameAdapter[] = [
     expectedBranches: () => ['congruent', 'incongruent'],
   },
   {
-    id: 'flexibility-cue-shift',
-    build: (seed, level) => {
-      const rounds = (cueShiftGen as any).generateSession(
-        seed,
-        (FLEXIBILITY_CUE_DIFFICULTY_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    branch: (r) => [String(r.rule)],
-    expectedBranches: () => ['color', 'shape', 'number'],
-    validator: (round, level) => {
-      const p = (FLEXIBILITY_CUE_DIFFICULTY_PARAMS as any)[level];
-      return (cueShiftGen as any).validateRound(round, p.numShapes, p.numColors, p.numNumbers);
-    },
-  },
-  {
-    id: 'flexibility-rule-flip',
-    build: (seed, level) => {
-      const rounds = (ruleFlipGen as any).generateSession(
-        seed,
-        (FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    branch: (r) => [String(r.rule)],
-    expectedBranches: () => ['color', 'shape', 'number'],
-    validator: (round, level) => {
-      const p = (FLEXIBILITY_RULE_FLIP_DIFFICULTY_PARAMS as any)[level];
-      return (ruleFlipGen as any).validateRound(round, p.numShapes, p.numColors, p.numNumbers);
-    },
-  },
-  {
     id: 'flexibility-task-switch',
     build: (seed, level) => {
       const rounds = (taskSwitchGen as any).generateSession(
@@ -424,31 +376,6 @@ const GAMES_LANGUAGE: GameAdapter[] = [
           previousRound: previous,
         });
         used.add(round.chainId);
-        previous = round;
-        rounds.push(round);
-      }
-      return rounds;
-    },
-  },
-  {
-    id: 'language-word-match',
-    build: (seed, level) => {
-      const p = (LANGUAGE_DIFFICULTY_PARAMS as any)[level];
-      const pool = wmFilterByTiers(loadWordMatchPack().items, wmTiersFromMask(p.tierMask));
-      const rng = createRng(seed);
-      const used = new Set<string>();
-      let previous: any = null;
-      const rounds: unknown[] = [];
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const round = wmSelectRound({
-          rng,
-          roundIndex: i,
-          pool,
-          usedItemIds: used,
-          previousRound: previous,
-        });
-        used.add(round.itemId);
         previous = round;
         rounds.push(round);
       }
@@ -786,36 +713,6 @@ const GAMES_SPATIAL: GameAdapter[] = [
         round,
         (SPATIAL_DIFFICULTY_PARAMS as any)[level],
       ),
-  },
-  {
-    id: 'spatial-transform-match',
-    build: (seed, level) => {
-      const p = (TRANSFORM_MATCH_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prevSource: unknown = null;
-      let prevTransform: unknown = null;
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const data = (transformMatchGen as any).generateRoundData({
-          rng,
-          roundIndex: i,
-          gridSize: p.gridSize,
-          side: Math.sqrt(p.gridSize),
-          filledCells: p.filledCells,
-          allowedTransforms: p.allowedTransforms,
-          optionCount: p.optionCount,
-          prevSource,
-          prevTransform,
-        });
-        rounds.push(data);
-        prevSource = data.source;
-        prevTransform = data.transformType;
-      }
-      return rounds;
-    },
-    branch: (r) => [String(r.transformType)],
-    expectedBranches: (level) => (TRANSFORM_MATCH_PARAMS as any)[level].allowedTransforms,
   },
 ];
 

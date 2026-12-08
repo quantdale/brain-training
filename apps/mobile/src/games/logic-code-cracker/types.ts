@@ -36,7 +36,6 @@ export interface CodeCrackerDifficultyParams {
 
 export type CodeCrackerPhase =
   | 'intro'
-  | 'roundReveal'
   | 'input'
   | 'roundResult'
   | 'results';
@@ -129,7 +128,6 @@ export interface QaForceStatePatch extends Readonly<Record<string, unknown>> {
 export type CodeCrackerAction =
   | { type: 'select-difficulty'; level: DifficultyLevel }
   | { type: 'start-session'; seed: string; sessionId: string; startedAtMs: number }
-  | { type: 'reveal-code' }
   | { type: 'select-color'; colorIndex: number }
   | { type: 'clear-current-guess' }
   | { type: 'submit-guess' }

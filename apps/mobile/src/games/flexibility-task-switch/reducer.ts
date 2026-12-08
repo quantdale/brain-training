@@ -111,8 +111,11 @@ export function flexibilityTaskSwitchReducer(
       }
       const correct = action.index === state.round.correctIndex;
       const params = flexibilityTaskSwitchParamsFromProfile(state.profile);
-      const isSwitch = state.round.isSwitch;
-      const isRepeat = !isSwitch;
+      // Trial 0 is the opener (no prior task to switch from or repeat), so it
+      // is excluded from both switch and repeat metrics (PR-17).
+      const isOpener = state.roundIndex === 0;
+      const isSwitch = !isOpener && state.round.isSwitch;
+      const isRepeat = !isOpener && !state.round.isSwitch;
       const responseMs = action.responseMs;
       const stats: FlexibilityTaskSwitchStats = {
         score:
@@ -246,9 +249,9 @@ export function flexibilityTaskSwitchReducer(
       // Perfect run: every trial correct and instant; switch trials also earn
       // the switch-correct share (exactly what the plan encodes).
       const plan = state.plan;
-      const switchPlayed = plan.filter((r) => r.isSwitch).length;
+      const switchPlayed = plan.filter((r, i) => i > 0 && r.isSwitch).length;
       const switchCorrect = switchPlayed;
-      const repeatPlayed = plan.length - switchPlayed;
+      const repeatPlayed = plan.filter((r, i) => i > 0 && !r.isSwitch).length;
       const repeatCorrect = repeatPlayed;
       const params = flexibilityTaskSwitchParamsFromProfile(state.profile);
       return {
@@ -291,10 +294,13 @@ export function flexibilityTaskSwitchReducer(
       // recorded response time; a round already scored in `trialResult` stays
       // as-is.
       const countsRound = state.phase === "trialActive" ? 1 : 0;
+      const isOpener = state.roundIndex === 0;
       const isSwitch =
-        countsRound === 1 && state.round !== null
+        countsRound === 1 && !isOpener && state.round !== null
           ? state.round.isSwitch
           : false;
+      const isRepeat =
+        countsRound === 1 && !isOpener && state.round !== null && !state.round.isSwitch;
       return {
         ...state,
         phase: "results",
@@ -310,10 +316,9 @@ export function flexibilityTaskSwitchReducer(
           scoredPicks: state.stats.scoredPicks + countsRound,
           switchPlayed: state.stats.switchPlayed + (isSwitch ? 1 : 0),
           switchCorrect: state.stats.switchCorrect,
-          // Only an actually counted in-flight repeat trial adds to the
-          // repeat bucket; force-losing from `trialResult` adds nothing (the
-          // scored trial is already reflected in the stats).
-          repeatPlayed: state.stats.repeatPlayed + (countsRound === 1 && !isSwitch ? 1 : 0),
+          // Only an actually counted non-opener in-flight repeat trial adds to
+          // the repeat bucket; opener (trial 0) and already-scored trials add nothing.
+          repeatPlayed: state.stats.repeatPlayed + (isRepeat ? 1 : 0),
           repeatCorrect: state.stats.repeatCorrect,
           switchRtSum: state.stats.switchRtSum,
           switchRtCount: state.stats.switchRtCount,

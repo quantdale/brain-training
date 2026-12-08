@@ -9,6 +9,7 @@ import {
   buildDistractors,
   describePattern,
   generatePuzzle,
+  hasUniqueVisiblePrefix,
   isNearDuplicatePuzzle,
   solveSequence,
 } from '../generator';
@@ -252,11 +253,12 @@ describe('generatePuzzle — emitted-puzzle invariants', () => {
             params,
             prevPuzzle: prev,
           });
-          // Solver identifies the intended family and continuation.
+          // Solver identifies the intended family and continuation, with unique visible prefix.
           const solved = solveSequence(puzzle.terms);
           expect(solved).not.toBeNull();
           expect(solved?.family).toBe(puzzle.family);
           expect(solved?.next).toBe(puzzle.answer);
+          expect(hasUniqueVisiblePrefix(puzzle.terms)).toBe(true);
           checked += 1;
           prev = puzzle;
         }

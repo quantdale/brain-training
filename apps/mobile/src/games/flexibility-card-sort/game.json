@@ -7,8 +7,8 @@
   ],
   "description": "Match cards by the active rule — the rule keeps switching, so stay flexible. Some stretches hide the rule entirely: infer it from which sorts keep or reject.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.2.0",
-  "generatorVersion": "1.1.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true
 }

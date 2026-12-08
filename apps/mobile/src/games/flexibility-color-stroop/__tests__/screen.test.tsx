@@ -81,15 +81,22 @@ describe('ColorStroopScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'trial', '1'))).toBeOnTheScreen();
   });
 
-  it('opens the tutorial on first play, completes it, and does not reopen it', async () => {
+  it('opens the interactive 3-trial tutorial on first play, completes it, and does not reopen it', async () => {
     const store = createInMemoryTutorialStore();
     const { result } = await renderScreen({ seed: 'tut', store });
 
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial'))).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
+    // Trial 1 (INK): BLUE in red ink → wrong tap stays on step 1, red advances.
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-answers-blue')));
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-step'))).toHaveTextContent('Practice 1/3');
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-answers-red')));
+    // Trial 2 (INK): GREEN in yellow ink → yellow advances.
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-step'))).toHaveTextContent('Practice 2/3');
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-answers-yellow')));
+    // Trial 3 (WORD): GREEN in blue ink → green completes practice.
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-step'))).toHaveTextContent('Practice 3/3');
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-answers-green')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
 
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
 
@@ -155,19 +162,23 @@ describe('ColorStroopScreen', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
     expect(screen.getByTestId(testId(GAME_ID, 'stimulus'))).toBeOnTheScreen();
 
-    // Let the stimulus window lapse without answering.
+    // Let the stimulus window lapse without answering (1500 ms on normal).
     await act(async () => {
-      clock.advance(2500);
-      jest.advanceTimersByTime(2500);
+      clock.advance(1500);
+      jest.advanceTimersByTime(1500);
     });
 
     expect(screen.getByTestId(testId(GAME_ID, 'feedback'))).toBeOnTheScreen();
     expect(screen.queryByTestId(testId(GAME_ID, 'results'))).toBeNull();
     expect(screen.getByTestId(testId(GAME_ID, 'feedback'))).toHaveTextContent(/Time's up!/);
 
-    // The session continues with the next trial.
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
+    // Feedback auto-advances cleanly without requiring a manual Next tap.
+    await act(async () => {
+      clock.advance(350);
+      jest.advanceTimersByTime(350);
+    });
     expect(screen.getByTestId(testId(GAME_ID, 'stimulus'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'trial', '2'))).toBeOnTheScreen();
   });
 
   it('the rule-flip banner auto-advances to the next stimulus', async () => {

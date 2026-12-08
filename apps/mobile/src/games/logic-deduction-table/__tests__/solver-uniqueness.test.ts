@@ -188,29 +188,92 @@ describe("generated rounds pass an independent uniqueness check", () => {
    * directly, and collects the distinct answers to the question.
    */
   function independentAnswerSet(round: LogicDeductionRound): Set<string> {
-    const attr = round.attributes.find((a) => a.id === round.question.attribute)!;
     const ei = round.entities.indexOf(round.question.entity);
-    const perms = permutations(attr.values).filter((perm) =>
-      round.clues.every((clue) => {
-        if (clue.attribute !== attr.id) return true;
-        const clueEi = round.entities.indexOf(clue.entity);
-        switch (clue.kind) {
-          case "equality":
-            return perm[clueEi] === clue.value;
-          case "exclusion":
-            return perm[clueEi] !== clue.value;
-          case "inequality": {
-            const otherEi = round.entities.indexOf(clue.value as string);
-            const a1 = attr.order!.indexOf(perm[clueEi]);
-            const a2 = attr.order!.indexOf(perm[otherEi]);
-            return clue.relation === ">" ? a1 > a2 : a1 < a2;
+    const singleConsistent = new Map<string, string[][]>();
+    for (const attr of round.attributes) {
+      const perms = permutations(attr.values).filter((perm) =>
+        round.clues.every((clue) => {
+          if (clue.kind === "cross-match" || clue.kind === "cross-exclude") return true;
+          if (clue.attribute !== attr.id) return true;
+          const clueEi = round.entities.indexOf(clue.entity);
+          switch (clue.kind) {
+            case "equality":
+              return perm[clueEi] === clue.value;
+            case "exclusion":
+              return perm[clueEi] !== clue.value;
+            case "inequality": {
+              const otherEi = round.entities.indexOf(clue.value as string);
+              const a1 = attr.order!.indexOf(perm[clueEi]);
+              const a2 = attr.order!.indexOf(perm[otherEi]);
+              return clue.relation === ">" ? a1 > a2 : a1 < a2;
+            }
+            default:
+              return true;
           }
-          default:
-            return true;
+        }),
+      );
+      singleConsistent.set(attr.id, perms);
+    }
+
+    // Restrict to attributes connected to the questioned attribute via cross clues.
+    const connected = new Set<string>([round.question.attribute]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const clue of round.clues) {
+        if (clue.kind !== "cross-match" && clue.kind !== "cross-exclude") continue;
+        if (clue.otherAttribute === undefined) continue;
+        if (connected.has(clue.attribute) && !connected.has(clue.otherAttribute)) {
+          connected.add(clue.otherAttribute);
+          grew = true;
+        } else if (connected.has(clue.otherAttribute) && !connected.has(clue.attribute)) {
+          connected.add(clue.attribute);
+          grew = true;
         }
-      }),
+      }
+    }
+
+    const attrs = round.attributes
+      .filter((a) => connected.has(a.id))
+      .sort((a, b) => singleConsistent.get(a.id)!.length - singleConsistent.get(b.id)!.length);
+    const crossClues = round.clues.filter(
+      (c) =>
+        (c.kind === "cross-match" || c.kind === "cross-exclude") &&
+        connected.has(c.attribute) &&
+        c.otherAttribute !== undefined &&
+        connected.has(c.otherAttribute),
     );
-    return new Set(perms.map((p) => p[ei]));
+
+    const assigned: Record<string, string[]> = {};
+    const answers = new Set<string>();
+    const dfs = (idx: number): void => {
+      if (answers.size > 1) return;
+      if (idx === attrs.length) {
+        answers.add(assigned[round.question.attribute][ei]);
+        return;
+      }
+      const attr = attrs[idx];
+      for (const perm of singleConsistent.get(attr.id)!) {
+        assigned[attr.id] = perm;
+        let ok = true;
+        for (const clue of crossClues) {
+          const pA = assigned[clue.attribute];
+          const pB = assigned[clue.otherAttribute!];
+          if (!pA || !pB) continue;
+          const pos = pA.indexOf(clue.value!);
+          const matches = pos >= 0 && pB[pos] === clue.otherValue;
+          if (clue.kind === "cross-match" ? !matches : matches) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) dfs(idx + 1);
+        if (answers.size > 1) return;
+      }
+      delete assigned[attr.id];
+    };
+    dfs(0);
+    return answers;
   }
 
   const levels = ["easy", "normal", "hard", "expert"] as const;

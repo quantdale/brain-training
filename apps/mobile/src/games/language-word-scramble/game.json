@@ -7,8 +7,8 @@
   ],
   "description": "Unscramble the letters to form the correct word using the category hint.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.2.0",
-  "generatorVersion": "1.2.0",
-  "contentVersion": "1.0.0",
+  "gameVersion": "2.0.0",
+  "generatorVersion": "1.3.0",
+  "contentVersion": "1.1.0",
   "hasTutorial": true
 }

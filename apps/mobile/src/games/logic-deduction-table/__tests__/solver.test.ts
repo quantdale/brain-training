@@ -1,10 +1,16 @@
 // Jest globals imported explicitly (repo has no @types/jest).
 import { describe, expect, it } from "@jest/globals";
 
+import { createRng } from "@/sdk";
+
+import { LOGIC_DEDUCTION_DIFFICULTY_PARAMS } from "../difficulty";
+import { generateRound } from "../generator";
 import {
   answerSet,
   countSolutions,
+  isCrossAttributeClue,
   isUniquelySolvable,
+  requiresCrossAttributeDeduction,
   solveAttribute,
 } from "../solver";
 import type { AttributeDef, Clue, LogicDeductionRound } from "../types";
@@ -160,5 +166,58 @@ describe("countSolutions / answerSet / isUniquelySolvable", () => {
     expect(() =>
       answerSet(broken, { ...broken.question, attribute: "mood" }),
     ).toThrow();
+  });
+});
+
+describe("cross-attribute Einstein deduction (depth >= 2)", () => {
+  it("solves cross-match and cross-exclude clues jointly", () => {
+    const crossMatch: Clue = {
+      text: "The one with color red has size large",
+      kind: "cross-match",
+      entity: "",
+      attribute: "color",
+      value: "red",
+      otherAttribute: "size",
+      otherValue: "large",
+    };
+    const anchor: Clue = {
+      text: "A's color is red",
+      kind: "equality",
+      entity: "A",
+      attribute: "color",
+      value: "red",
+    };
+    const round: LogicDeductionRound = {
+      entities: ["A", "B"],
+      attributes: [COLOR, SIZE],
+      clues: [crossMatch, anchor],
+      question: { entity: "A", attribute: "size", text: "What is A's size?" },
+      answer: "large",
+      options: ["small", "large"],
+      correctIndex: 1,
+      entityCount: 2,
+      clueCount: 2,
+    };
+    expect(isUniquelySolvable(round)).toBe(true);
+    expect(answerSet(round, round.question)).toEqual(new Set(["large"]));
+    expect(requiresCrossAttributeDeduction(round)).toBe(true);
+  });
+
+  it("proves generated rounds require depth >= 2 cross-attribute clues across seeds and levels", () => {
+    for (const [level, params] of Object.entries(
+      LOGIC_DEDUCTION_DIFFICULTY_PARAMS,
+    )) {
+      for (let seed = 1; seed <= 15; seed += 1) {
+        const round = generateRound({
+          rng: createRng(`einstein-${level}-${seed}`),
+          roundIndex: seed % 4,
+          params,
+          prevRound: null,
+        });
+        expect(isUniquelySolvable(round)).toBe(true);
+        expect(round.clues.some(isCrossAttributeClue)).toBe(true);
+        expect(requiresCrossAttributeDeduction(round)).toBe(true);
+      }
+    }
   });
 });

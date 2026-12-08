@@ -59,7 +59,7 @@ describe('RuleGridScreen', () => {
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'symbol-option', String(round.answer))));
     expect(screen.getByTestId(testId(GAME_ID, 'round-timeout'))).toBeTruthy();
     expect(screen.queryByTestId(testId(GAME_ID, 'round-correct'))).toBeNull();
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toHaveTextContent('0');
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toHaveTextContent('Score 0');
   });
 
   it('excludes paused wall time from the live answer deadline', async () => {

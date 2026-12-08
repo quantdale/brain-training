@@ -119,54 +119,6 @@
       "sha256": "3b8adbb2c45141dc4e44625b82ffcb57983883c40aff27f63e97679fda0e593d"
     },
     {
-      "id": "flexibility-cue-shift",
-      "name": "Cue Shift",
-      "domain": "flexibility",
-      "concept": "A shape cue selects matching triangles while native numbers and colors disagree.",
-      "labels": [
-        {
-          "x": 209,
-          "y": 47,
-          "text": "#",
-          "size": 25,
-          "color": "#6D28D9"
-        },
-        {
-          "x": 94,
-          "y": 134,
-          "text": "3",
-          "size": 24,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 226,
-          "y": 134,
-          "text": "7",
-          "size": 24,
-          "color": "#111827"
-        }
-      ],
-      "bytes": 16115,
-      "sha256": "ab98e6e9c759eff79fd441f078eb5b7f219b4b85eecb724b96b8aea5826145d6"
-    },
-    {
-      "id": "flexibility-rule-flip",
-      "name": "Rule Flip",
-      "domain": "flexibility",
-      "concept": "A large raised shape face pivots over the number-rule face with a single flip arrow.",
-      "labels": [
-        {
-          "x": 160,
-          "y": 132,
-          "text": "#",
-          "size": 43,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 11754,
-      "sha256": "562a533afc8fc66bd23a256b865dc51b8834c1077f7f91054b6256e68c959c43"
-    },
-    {
       "id": "flexibility-task-switch",
       "name": "Task Switch",
       "domain": "flexibility",
@@ -317,37 +269,6 @@
       ],
       "bytes": 8400,
       "sha256": "b69a682092224b9caa08435cf10bd8035b8b5cab3a1f303a5f134d30b24385b2"
-    },
-    {
-      "id": "language-word-match",
-      "name": "Word Match",
-      "domain": "language",
-      "concept": "Two facing speech bubbles pair happy and glad across an equivalence sign.",
-      "labels": [
-        {
-          "x": 83,
-          "y": 89,
-          "text": "happy",
-          "size": 27,
-          "color": "#0369A1"
-        },
-        {
-          "x": 160,
-          "y": 89,
-          "text": "=",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 236,
-          "y": 89,
-          "text": "glad",
-          "size": 29,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 6519,
-      "sha256": "4c73f33fded795d1dac884866bc323bf630d69daf23e20a850914a39cde40545"
     },
     {
       "id": "language-word-scramble",
@@ -1003,15 +924,6 @@
       "labels": [],
       "bytes": 11188,
       "sha256": "a94adce498bc012672eb71643df3ce8b69cfd3538de5935df5bf8bf834c24c08"
-    },
-    {
-      "id": "spatial-transform-match",
-      "name": "Transform Match",
-      "domain": "spatial",
-      "concept": "Two sparse asymmetric patterns reflect exactly across a visible vertical mirror axis.",
-      "labels": [],
-      "bytes": 13227,
-      "sha256": "d42047356f2b118d35294e444995d8fffb7b9c5edff11307f852b804bcc15b90"
     },
     {
       "id": "speed-order-sweep",

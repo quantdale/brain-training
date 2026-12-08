@@ -182,7 +182,7 @@ describe('TaskSwitchScreen', () => {
     );
     // The task switched for the second demo trial.
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-demo-status'))).toHaveTextContent(
-      /Is it LOW or HIGH\?/,
+      /Is it LOW \(1–4\) or HIGH \(5–9\)\?/,
     );
     await fireEvent.press(
       screen.getByTestId(`${testId(GAME_ID, 'tutorial-grid')}.option.${demo.magnitude.correctIndex}`),
@@ -255,7 +255,7 @@ describe('TaskSwitchScreen', () => {
     expect(input.session.normalizedResult).toBeCloseTo(1);
     const raw = input.session.rawResult as FlexibilityTaskSwitchRawResult;
     expect(raw.score).toBe(perfectSessionScore(NORMAL));
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('1.4.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -418,5 +418,25 @@ describe('TaskSwitchScreen', () => {
     const difficulty = input.session.difficulty as { challengeRating: number };
     expect(difficulty.challengeRating).toBeCloseTo(raw.challengeRating);
     expect(difficulty.challengeRating).not.toBe(0.5);
+  });
+
+  it('auto-advances to the next trial after feedback without blocking manual tap', async () => {
+    const seed = 'auto-advance-test';
+    const plan = generateSession(seed, NORMAL);
+    const { clock } = await renderScreen({ seed });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, 'option-grid.option', String(plan[0].correctIndex))),
+    );
+    expect(screen.getByTestId(testId(GAME_ID, 'round-correct'))).toBeOnTheScreen();
+
+    await advanceTime(clock, 350);
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
+  });
+
+  it('explicitly displays the 1–4 / 5–9 magnitude boundary in the rule cue (PR-15)', () => {
+    expect(TASK_CUE_WORDS.magnitude).toContain('1–4');
+    expect(TASK_CUE_WORDS.magnitude).toContain('5–9');
   });
 });

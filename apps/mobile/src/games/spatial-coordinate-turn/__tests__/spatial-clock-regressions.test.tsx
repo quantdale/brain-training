@@ -14,8 +14,6 @@ import MentalScreen from '../../spatial-mental-rotation/screen';
 import { spatialGameReducer as mentalReducer, createInitialSpatialState } from '../../spatial-mental-rotation/reducer';
 import FoldScreen from '../../spatial-fold-match/screen';
 import { gameReducer as foldReducer, createInitialSpatialFoldMatchState } from '../../spatial-fold-match/reducer';
-import TransformScreen from '../../spatial-transform-match/screen';
-import { gameReducer as transformReducer, createInitialState as createTransformState } from '../../spatial-transform-match/reducer';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), navigate: jest.fn(), canGoBack: () => true }),
@@ -42,10 +40,21 @@ jest.mock('../components/compass', () => {
 jest.mock('../../spatial-grid-nav/components/grid', () => {
   const actual = jest.requireActual<typeof import('../../spatial-grid-nav/components/grid')>('../../spatial-grid-nav/components/grid');
   const React = jest.requireActual<typeof import('react')>('react');
-  return { ...actual, OptionCell: (props: ComponentProps<typeof actual.OptionCell>) => {
-    if (props.onPress) mockPressCallbacks.set(`spatial-grid-nav.option.${props.index}`, props.onPress);
-    return React.createElement(actual.OptionCell, props);
-  } };
+  return {
+    ...actual,
+    GridBoard: (props: ComponentProps<typeof actual.GridBoard>) => {
+      if (props.onPressCell) {
+        for (let r = 0; r < props.side; r += 1) {
+          for (let c = 0; c < props.side; c += 1) {
+            mockPressCallbacks.set(`spatial-grid-nav.cell.${r}-${c}`, () =>
+              props.onPressCell?.({ row: r, col: c }),
+            );
+          }
+        }
+      }
+      return React.createElement(actual.GridBoard, props);
+    },
+  };
 });
 jest.mock('../../spatial-mental-rotation/components/button', () => {
   const actual = jest.requireActual<typeof import('../../spatial-mental-rotation/components/button')>('../../spatial-mental-rotation/components/button');
@@ -63,14 +72,6 @@ jest.mock('../../spatial-fold-match/components/option-grid', () => {
     return React.createElement(actual.OptionGrid, props);
   } };
 });
-jest.mock('../../spatial-transform-match/components/option-button', () => {
-  const actual = jest.requireActual<typeof import('../../spatial-transform-match/components/option-button')>('../../spatial-transform-match/components/option-button');
-  const React = jest.requireActual<typeof import('react')>('react');
-  return { ...actual, OptionButton: (props: ComponentProps<typeof actual.OptionButton>) => {
-    if (props.onPressOption) mockPressCallbacks.set(`spatial-transform-match.option.${props.index}`, () => props.onPressOption?.(props.index));
-    return React.createElement(actual.OptionButton, props);
-  } };
-});
 
 const SEED = '077-spatial-active-clock';
 const START = { type: 'start-session' as const, seed: SEED, sessionId: 'plan', startedAtMs: 0 };
@@ -78,7 +79,6 @@ const coordinate = coordinateReducer(createInitialSpatialCoordinateTurnState(), 
 const grid = gridReducer(createGridState(), START);
 const mental = mentalReducer(createInitialSpatialState(), START);
 const fold = foldReducer(createInitialSpatialFoldMatchState(), START);
-const transform = transformReducer(createTransformState(), START);
 
 interface Fixture {
   id: string;
@@ -91,10 +91,9 @@ interface Fixture {
 
 const fixtures: Fixture[] = [
   { id: 'spatial-coordinate-turn', Screen: CoordinateScreen, revealMs: -1, pick: `option.${coordinate.round!.correctIndex}`, resultPhase: 'round-result', finish: 'qa-force-timeout' },
-  { id: 'spatial-grid-nav', Screen: GridScreen, revealMs: 0, pick: `option.${grid.round!.correctIndex}`, resultPhase: 'round-result', finish: 'qa-force-timeout' },
+  { id: 'spatial-grid-nav', Screen: GridScreen, revealMs: 0, pick: `cell.${grid.round!.finalCell.row}-${grid.round!.finalCell.col}`, resultPhase: 'round-result', finish: 'qa-force-timeout' },
   { id: 'spatial-mental-rotation', Screen: MentalScreen, revealMs: 0, pick: mental.kind!, resultPhase: 'round-result', finish: 'force-timeout' },
   { id: 'spatial-fold-match', Screen: FoldScreen, revealMs: 1300, pick: `option.${fold.correctOptionIndex}`, resultPhase: 'round-result', finish: 'force-lose' },
-  { id: 'spatial-transform-match', Screen: TransformScreen, revealMs: 1500, pick: `option.${transform.correctOptionIndex}`, resultPhase: 'round-result', finish: 'force-lose' },
 ];
 
 const pausedFeedbackTransitions = [
@@ -119,12 +118,6 @@ const pausedFeedbackTransitions = [
     const answered = foldReducer(choosing, { type: 'select-option', index: fold.correctOptionIndex, answerMs: 100 });
     const paused = foldReducer(answered, { type: 'pause' });
     return { paused, next: foldReducer(paused, { type: 'next-round' }) };
-  } },
-  { id: 'spatial-transform-match', run: () => {
-    const choosing = transformReducer(transform, { type: 'source-tick' });
-    const answered = transformReducer(choosing, { type: 'select-option', index: transform.correctOptionIndex, answerMs: 100 });
-    const paused = transformReducer(answered, { type: 'pause' });
-    return { paused, next: transformReducer(paused, { type: 'next-round' }) };
   } },
 ];
 
@@ -239,7 +232,6 @@ describe('spatial real-screen active timing and input epochs', () => {
   it.each([
     { fixture: fixtures[0], budgetMs: 12000 },
     { fixture: fixtures[3], budgetMs: 1300 },
-    { fixture: fixtures[4], budgetMs: 1500 },
   ])('$fixture.id expires study at the exact remaining active deadline after a fractional pause', async ({ fixture, budgetMs }) => {
     const { clock } = await mount(fixture);
     await act(async () => { clock.advance(50); jest.advanceTimersByTime(50); });

@@ -91,12 +91,26 @@ describe('RuleGridScreen verdict language', () => {
     }
   });
 
-  it('shows the animated live score while the session runs', async () => {
+  it('shows live score in the session header without a duplicate stage strip', async () => {
     await render(<RuleGridScreen tutorialStore={completedStore()} sessionSeed="test-seed" />);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
-    const live = screen.getByTestId(testId(GAME_ID, 'score-live'));
-    expect(live).toBeTruthy();
-    expect(live).toHaveTextContent('0');
+    const headerScore = screen.getByTestId(testId(GAME_ID, 'score'));
+    expect(headerScore).toBeTruthy();
+    expect(headerScore).toHaveTextContent('Score 0');
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
+  });
+
+  it('toggles pencil notes without submitting an answer', async () => {
+    const round = round0Answer('pencil-seed');
+    await render(<RuleGridScreen tutorialStore={completedStore()} sessionSeed="pencil-seed" />);
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'pencil-toggle')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'symbol-option', String(round.options[0]))));
+    // Still in showGrid (did not submit) and note appears in asked cell.
+    expect(screen.getByTestId(testId(GAME_ID, 'show-grid'))).toBeTruthy();
+    expect(screen.getByTestId(testId(GAME_ID, 'cell-notes', String(round.blankIndex)))).toHaveTextContent(
+      String(round.options[0] + 1),
+    );
   });
 
   it('shows the animated final score on the results screen', async () => {

@@ -129,7 +129,7 @@ describe('ContextFitScreen', () => {
     const input = persister.completeSession.mock.calls[0][0] as CompleteSessionInput;
     const raw = input.session.rawResult as ContextFitRawResult;
     expect(raw.contentPackVersion).toBe('2.2.0');
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.2.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('1.3.0');
   });
 
   it('force-win jumps to a perfect results screen', async () => {
@@ -219,9 +219,12 @@ describe('ContextFitScreen', () => {
       screen.getByTestId(testId('language-context-fit', 'round-answer-reveal')),
     ).toHaveTextContent(`The answer was ${expected.correctWord}`);
     expect(screen.getByTestId(testId('language-context-fit', 'round-why'))).toBeOnTheScreen();
-    // The stem stays visible while feedback shows.
+    // The stem stays visible with the correct word filled inline while feedback shows.
     expect(screen.getByTestId(testId('language-context-fit', 'context'))).toHaveTextContent(
-      expected.context,
+      expected.context.replace('___', expected.correctWord),
+    );
+    expect(screen.getByTestId(testId('language-context-fit', 'context-filled'))).toHaveTextContent(
+      expected.correctWord,
     );
     // Multi-channel verdict: the correct option and the wrong pick both read
     // in words via the accessible name, never colour alone.

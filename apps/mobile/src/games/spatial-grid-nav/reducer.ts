@@ -20,7 +20,7 @@ import {
 } from './difficulty';
 import { generateRound, generateSession } from './generator';
 import { perfectSessionScore, roundScore } from './scoring';
-import { INITIAL_STATS, createInitialState } from './types';
+import { INITIAL_STATS, cellsEqual, createInitialState } from './types';
 import type {
   GeneratedRound,
   SpatialGridNavAction,
@@ -78,6 +78,7 @@ function reduceGameState(
         plan,
         round: plan.length > 0 ? plan[0] : null,
         selectedOptionIndex: null,
+        selectedCell: null,
         roundOutcome: null,
         stats: { ...INITIAL_STATS },
         forced: false,
@@ -124,6 +125,7 @@ function reduceGameState(
           phase: 'trialResult',
           roundOutcome: 'correct',
           selectedOptionIndex: action.index,
+          selectedCell: round.options[action.index] ?? null,
           stats,
         };
       }
@@ -133,6 +135,62 @@ function reduceGameState(
         phase: 'trialResult',
         roundOutcome: 'wrong',
         selectedOptionIndex: action.index,
+        selectedCell: round.options[action.index] ?? null,
+        stats: {
+          ...baseStats,
+          mistakes: state.stats.mistakes + 1,
+          streak: 0,
+        },
+      };
+    }
+
+    case 'tap-cell': {
+      if (state.phase !== 'trialActive' || state.paused || state.profile === null || state.round === null) {
+        return state;
+      }
+      const round = state.round;
+      if (round.obstacles.some((o) => cellsEqual(o, action.cell))) {
+        return state;
+      }
+      const params = paramsFromProfile(state.profile);
+      const correct = cellsEqual(action.cell, round.finalCell);
+      const hard = isHardRound(round, params.longThreshold);
+      const responseMs = action.responseMs;
+
+      const baseStats: SpatialGridNavStats = {
+        ...state.stats,
+        roundsPlayed: state.stats.roundsPlayed + 1,
+        scoredPicks: state.stats.scoredPicks + 1,
+        totalResponseMs: state.stats.totalResponseMs + responseMs,
+        hardPlayed: state.stats.hardPlayed + (hard ? 1 : 0),
+      };
+
+      if (correct) {
+        const streak = state.stats.streak + 1;
+        const stats: SpatialGridNavStats = {
+          ...baseStats,
+          score: state.stats.score + roundScore(true, responseMs, params.speedTargetMs),
+          correctPicks: state.stats.correctPicks + 1,
+          bestStreak: Math.max(state.stats.bestStreak, streak),
+          streak,
+          hardCorrect: state.stats.hardCorrect + (hard ? 1 : 0),
+        };
+        return {
+          ...state,
+          phase: 'trialResult',
+          roundOutcome: 'correct',
+          selectedOptionIndex: round.correctIndex,
+          selectedCell: action.cell,
+          stats,
+        };
+      }
+
+      return {
+        ...state,
+        phase: 'trialResult',
+        roundOutcome: 'wrong',
+        selectedOptionIndex: null,
+        selectedCell: action.cell,
         stats: {
           ...baseStats,
           mistakes: state.stats.mistakes + 1,
@@ -178,6 +236,7 @@ function reduceGameState(
         roundIndex: nextIndex,
         round,
         selectedOptionIndex: null,
+        selectedCell: null,
         roundOutcome: null,
       };
     }
@@ -307,6 +366,7 @@ function reduceGameState(
         paused: false,
         roundOutcome: null,
         selectedOptionIndex: null,
+        selectedCell: null,
         round: null,
         forced: true,
       };

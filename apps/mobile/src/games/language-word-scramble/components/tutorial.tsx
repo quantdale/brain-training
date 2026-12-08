@@ -24,8 +24,7 @@ import { Spacing } from '@/constants/theme';
 
 import { generateRound } from '../generator';
 import { GAME_ID } from '../types';
-import { OptionButton } from './option-button';
-import type { OptionVisualState } from './option-button';
+import { LetterTiles } from './letter-tiles';
 import { ScrambledDisplay } from './scrambled-display';
 
 /** Deterministic demo seed so the tutorial round is identical on every device. */
@@ -102,10 +101,10 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            You&apos;ll see a scrambled word and a category hint. Pick the
-            correct unscrambled word from the options below, then submit.
-            Longer words earn more points — take your time, rounds never
-            expire.
+            You&apos;ll see a scrambled word and a category hint. Tap letter tiles
+            in order to build the word, tap a placed tile or Backspace to adjust,
+            then submit. Longer words earn more points — take your time, rounds
+            never expire.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
@@ -139,7 +138,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">You&apos;ve got it</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Ready to play for real — pick an option, then submit when
+            Ready to play for real — arrange all letter tiles and submit when
             you&apos;re sure. The challenge is hidden while paused.
           </ThemedText>
           <GameButton
@@ -162,7 +161,7 @@ interface DemoRoundProps {
   onSkip?: () => void;
 }
 
-/** One demo run: draws a deterministic round and validates the pick. */
+/** One demo run: draws a deterministic round and lets the player unscramble tiles. */
 function DemoRound({ attempt, onRetry, onDone, onSkip, isCurrentDemo, claimPress }: DemoRoundProps) {
   const [round] = useState(() =>
     generateRound({
@@ -174,30 +173,55 @@ function DemoRound({ attempt, onRetry, onDone, onSkip, isCurrentDemo, claimPress
       prevAnswer: null,
     }),
   );
-  const [pickedIndex, setPickedIndex] = useState<number | null>(null);
-  const pickedRef = useRef(false);
-  const answered = pickedIndex !== null;
-  const correct = pickedIndex === round.correctIndex;
+  const [placed, setPlaced] = useState<readonly number[]>([]);
+  const [submittedOutcome, setSubmittedOutcome] = useState<'passed' | 'failed' | null>(null);
+  const submittedRef = useRef(false);
+  const answered = submittedOutcome !== null;
+  const correct = submittedOutcome === 'passed';
 
-  const visualFor = (index: number): OptionVisualState => {
-    if (!answered) {
-      return 'idle';
-    }
-    if (index === round.correctIndex) {
-      return 'correct';
-    }
-    return index === pickedIndex ? 'wrong' : 'idle';
-  };
-
-  const handlePick = useCallback(
-    (index: number, event?: GestureResponderEvent) => {
-      if (!isCurrentDemo() || pickedRef.current || !claimPress(event)) return;
-      // Keep the first choice even when React batches two native callbacks.
-      pickedRef.current = true;
-      setPickedIndex(index);
-      if (index === round.correctIndex) onDone();
+  const handlePlace = useCallback(
+    (tileIndex: number, event?: GestureResponderEvent) => {
+      if (!isCurrentDemo() || submittedRef.current || !claimPress(event)) return;
+      setPlaced((prev) => (prev.includes(tileIndex) ? prev : [...prev, tileIndex]));
     },
-    [isCurrentDemo, claimPress, round.correctIndex, onDone],
+    [isCurrentDemo, claimPress],
+  );
+
+  const handleUnplace = useCallback(
+    (slotIndex: number, event?: GestureResponderEvent) => {
+      if (!isCurrentDemo() || submittedRef.current || !claimPress(event)) return;
+      setPlaced((prev) => [...prev.slice(0, slotIndex), ...prev.slice(slotIndex + 1)]);
+    },
+    [isCurrentDemo, claimPress],
+  );
+
+  const handleBackspace = useCallback(
+    (event?: GestureResponderEvent) => {
+      if (!isCurrentDemo() || submittedRef.current || !claimPress(event)) return;
+      setPlaced((prev) => prev.slice(0, -1));
+    },
+    [isCurrentDemo, claimPress],
+  );
+
+  const handleClear = useCallback(
+    (event?: GestureResponderEvent) => {
+      if (!isCurrentDemo() || submittedRef.current || !claimPress(event)) return;
+      setPlaced([]);
+    },
+    [isCurrentDemo, claimPress],
+  );
+
+  const handleSubmit = useCallback(
+    (event?: GestureResponderEvent) => {
+      if (!isCurrentDemo() || submittedRef.current || !claimPress(event)) return;
+      if (placed.length < round.scrambled.length) return;
+      submittedRef.current = true;
+      const word = placed.map((i) => round.scrambled[i]).join('');
+      const isCorrect = word === round.answer;
+      setSubmittedOutcome(isCorrect ? 'passed' : 'failed');
+      if (isCorrect) onDone();
+    },
+    [isCurrentDemo, claimPress, placed, round.scrambled, round.answer, onDone],
   );
 
   return (
@@ -206,24 +230,31 @@ function DemoRound({ attempt, onRetry, onDone, onSkip, isCurrentDemo, claimPress
       <ThemedText type="small" themeColor="textSecondary" testID={testId(GAME_ID, 'tutorial-demo-status')}>
         {answered && !correct
           ? 'Not quite — try again!'
-          : 'Unscramble the word and pick the correct option.'}
+          : 'Tap the letter tiles in order to spell the word.'}
       </ThemedText>
       <ScrambledDisplay
         scrambled={round.scrambled}
         category={round.category}
       />
-      <View style={styles.options}>
-        {round.options.map((option, index) => (
-          <OptionButton
-            key={index}
-            index={index}
-            label={option}
-            visual={visualFor(index)}
-            disabled={answered}
-            onPressOption={handlePick}
-          />
-        ))}
-      </View>
+      <LetterTiles
+        scrambled={round.scrambled}
+        placedIndices={placed}
+        disabled={answered}
+        outcome={submittedOutcome}
+        testIdPrefix="tutorial"
+        onPlaceLetter={handlePlace}
+        onUnplaceLetter={handleUnplace}
+        onBackspace={handleBackspace}
+        onClear={handleClear}
+      />
+      {!answered ? (
+        <GameButton
+          testID={testId(GAME_ID, 'tutorial-submit')}
+          label="Submit"
+          disabled={placed.length < round.scrambled.length}
+          onPress={handleSubmit}
+        />
+      ) : null}
       {answered && !correct ? (
         <GameButton
           testID={testId(GAME_ID, 'tutorial-retry')}
@@ -247,8 +278,5 @@ function DemoRound({ attempt, onRetry, onDone, onSkip, isCurrentDemo, claimPress
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.three,
-  },
-  options: {
-    gap: Spacing.two,
   },
 });

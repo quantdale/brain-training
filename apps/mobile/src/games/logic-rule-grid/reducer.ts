@@ -12,7 +12,11 @@
  */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
-import { ruleGridParamsFromProfile, resolveRuleGridDifficulty } from './difficulty';
+import {
+  adaptiveNextParams,
+  ruleGridParamsFromProfile,
+  resolveRuleGridDifficulty,
+} from './difficulty';
 import { generateRound } from './generator';
 import { perfectSessionScore, roundScore } from './scoring';
 import { INITIAL_STATS, createInitialRuleGridState } from './types';
@@ -117,7 +121,12 @@ export function ruleGridGameReducer(
     }
 
     case 'next-round': {
-      if (state.phase !== 'roundResult' || state.profile === null || state.difficulty === null) {
+      if (
+        state.phase !== 'roundResult' ||
+        state.paused ||
+        state.profile === null ||
+        state.difficulty === null
+      ) {
         return state;
       }
       const params = ruleGridParamsFromProfile(state.profile);
@@ -125,17 +134,30 @@ export function ruleGridGameReducer(
       if (nextIndex >= params.rounds) {
         return { ...state, phase: 'results', roundOutcome: null };
       }
+      const nextParams = adaptiveNextParams(
+        state.difficulty,
+        params,
+        state.roundOutcome === 'correct',
+      );
       const rng = createRng(state.seed);
       const currentRound = generateRound({
         rng,
         roundIndex: nextIndex,
-        params,
+        params: nextParams,
         prevRound: state.currentRound,
       });
       return {
         ...state,
         phase: 'showGrid',
         roundIndex: nextIndex,
+        profile: {
+          ...state.profile,
+          parameters: {
+            ...state.profile.parameters,
+            size: nextParams.size,
+            roundTimeMs: nextParams.roundTimeMs,
+          },
+        },
         currentRound,
         prevRound: state.currentRound,
         selectedValue: null,

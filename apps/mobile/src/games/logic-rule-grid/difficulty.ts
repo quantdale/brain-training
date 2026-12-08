@@ -26,12 +26,45 @@ export const RULE_GRID_DIFFICULTY_PARAMS: Readonly<
   expert: { size: 6, rounds: 9, roundTimeMs: 30000 },
 };
 
-/** Adaptive tuning: starts at normal settings. */
+/** Adaptive tuning: starts at normal (4×4) and ladders cleanly across 3×3 → 6×6. */
 export const ADAPTIVE_PARAMS: Readonly<RuleGridDifficultyParams> = Object.freeze({
   size: 4,
   rounds: 7,
   roundTimeMs: 20000,
 });
+
+const ADAPTIVE_MIN_SIZE = 3;
+const ADAPTIVE_MAX_SIZE = 6;
+
+const TIME_BY_SIZE: Readonly<Record<number, number>> = {
+  3: 15000,
+  4: 20000,
+  5: 25000,
+  6: 30000,
+};
+
+/**
+ * Adaptive difficulty ladder (PR-13): scales grid size ±1 within [3, 6] and
+ * pairs the per-round time budget with the new size. Fixed levels stay constant.
+ */
+export function adaptiveNextParams(
+  level: DifficultyLevel,
+  params: RuleGridDifficultyParams,
+  passed: boolean,
+): RuleGridDifficultyParams {
+  if (level !== 'adaptive') {
+    return params;
+  }
+  const nextSize = Math.min(
+    ADAPTIVE_MAX_SIZE,
+    Math.max(ADAPTIVE_MIN_SIZE, params.size + (passed ? 1 : -1)),
+  );
+  return {
+    ...params,
+    size: nextSize,
+    roundTimeMs: TIME_BY_SIZE[nextSize] ?? params.roundTimeMs,
+  };
+}
 
 /** Number of hidden cells (blanks) per level — scales interacting constraints. */
 export function blanksForLevel(level: DifficultyLevel): number {

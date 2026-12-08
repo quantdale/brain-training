@@ -112,6 +112,37 @@ describe('generateRound', () => {
     expect(round.edges).toHaveLength(totalPossible);
   });
 
+  it('shuffles displayed precedence clues independently of solution order across 100 seeds (PR-15)', () => {
+    const isSortedInSolutionOrder = (
+      edges: readonly (readonly [string, string])[],
+      solution: readonly string[],
+    ): boolean => {
+      if (edges.length < 2) return false;
+      const pos = new Map(solution.map((item, idx) => [item, idx]));
+      for (let i = 1; i < edges.length; i += 1) {
+        const prevFrom = pos.get(edges[i - 1][0]) ?? 0;
+        const prevTo = pos.get(edges[i - 1][1]) ?? 0;
+        const curFrom = pos.get(edges[i][0]) ?? 0;
+        const curTo = pos.get(edges[i][1]) ?? 0;
+        if (curFrom < prevFrom || (curFrom === prevFrom && curTo < prevTo)) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const round = roundFor(
+        `shuffle-seed-${seed}`,
+        seed % 5,
+        ORDER_PATH_DIFFICULTY_PARAMS.normal,
+        null,
+      );
+      expect(round.edges.length).toBeGreaterThanOrEqual(2);
+      expect(isSortedInSolutionOrder(round.edges, round.solution)).toBe(false);
+    }
+  });
+
   it('avoids near-duplicate consecutive rounds (different first item)', () => {
     const params = ORDER_PATH_DIFFICULTY_PARAMS.normal;
     let prev = roundFor('near', 0, params, null);

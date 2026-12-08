@@ -15,8 +15,8 @@
  * shared `PauseOverlay` and hidden from the accessibility tree while paused.
  */
 import { AppIcon } from '@/components/ui/app-icon';
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
@@ -295,10 +295,62 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     goBack();
   }, [session, goBack]);
 
+  const roundKey = `${state.sessionId ?? ''}:${state.roundIndex}`;
+  const [notesState, setNotesState] = useState<{
+    roundKey: string;
+    pencilMode: boolean;
+    focusedCell: number | null;
+    pencilMarks: Record<number, number[]>;
+  }>({ roundKey: '', pencilMode: false, focusedCell: null, pencilMarks: {} });
+
+  const activeNotes =
+    notesState.roundKey === roundKey
+      ? notesState
+      : { roundKey, pencilMode: false, focusedCell: null, pencilMarks: {} };
+  const { pencilMode, focusedCell, pencilMarks } = activeNotes;
+
+  const setFocusedCell = useCallback(
+    (cell: number) => {
+      setNotesState((prev) =>
+        prev.roundKey === roundKey
+          ? { ...prev, focusedCell: cell }
+          : { roundKey, pencilMode: false, focusedCell: cell, pencilMarks: {} },
+      );
+    },
+    [roundKey],
+  );
+
+  const togglePencilMode = useCallback(() => {
+    setNotesState((prev) =>
+      prev.roundKey === roundKey
+        ? { ...prev, pencilMode: !prev.pencilMode }
+        : { roundKey, pencilMode: true, focusedCell: null, pencilMarks: {} },
+    );
+  }, [roundKey]);
+
   const handleSelectSymbol = useCallback(
     (value: number) => {
       const current = stateRef.current;
-      if (current.phase !== 'showGrid' || current.paused) {
+      if (current.phase !== 'showGrid' || current.paused || current.currentRound === null) {
+        return;
+      }
+      if (pencilMode) {
+        const target = focusedCell ?? current.currentRound.blankIndex;
+        setNotesState((prev) => {
+          const base =
+            prev.roundKey === roundKey
+              ? prev
+              : { roundKey, pencilMode: true, focusedCell: null, pencilMarks: {} };
+          const existing = base.pencilMarks[target] ?? [];
+          const next = existing.includes(value)
+            ? existing.filter((v) => v !== value)
+            : [...existing, value].sort((a, b) => a - b);
+          return {
+            ...base,
+            pencilMarks: { ...base.pencilMarks, [target]: next },
+          };
+        });
+        liveAudioHaptics.haptic('light');
         return;
       }
       liveAudioHaptics.playSfx('memory-tile-correct');
@@ -309,7 +361,7 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
         elapsedMs: clock.now() - roundStartedAtRef.current,
       });
     },
-    [dispatch, clock],
+    [dispatch, clock, pencilMode, focusedCell, roundKey],
   );
 
   const handleStart = useCallback(() => {
@@ -369,19 +421,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
       tutorial={
         <Tutorial onComplete={completeTutorial} onSkip={isDevBuild() ? skipTutorial : undefined} />
       }>
-      {inSession ? (
-        <View style={styles.scoreStrip}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Score
-          </ThemedText>
-          <AnimatedNumber
-            value={state.stats.score}
-            type="numeral"
-            themeColor="text"
-            testID={testId(GAME_ID, 'score-live')}
-          />
-        </View>
-      ) : null}
       {state.phase === 'showGrid' && state.currentRound !== null ? (
         <View style={styles.section} testID={testId(GAME_ID, 'show-grid')}>
           <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'rule-prompt')}>
@@ -405,7 +444,30 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
             blanks={state.currentRound.blanks}
             renderSymbol={renderSymbol}
             testIdCell={(i) => testId(GAME_ID, 'cell', String(i))}
+            focusedIndex={focusedCell ?? state.currentRound.blankIndex}
+            onFocusCell={setFocusedCell}
+            pencilMarks={pencilMarks}
           />
+
+          <View style={styles.toolbar}>
+            <Pressable
+              testID={testId(GAME_ID, 'pencil-toggle')}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: pencilMode }}
+              accessibilityLabel={`Pencil notes ${pencilMode ? 'on' : 'off'}`}
+              onPress={togglePencilMode}
+              style={[
+                styles.pencilToggle,
+                {
+                  backgroundColor: pencilMode ? theme.logicSoft : theme.surface,
+                  borderColor: pencilMode ? theme.logic : theme.border,
+                },
+              ]}>
+              <ThemedText type="caption" themeColor={pencilMode ? 'accentText' : 'textSecondary'}>
+                {pencilMode ? 'Pencil: ON' : 'Pencil: OFF'}
+              </ThemedText>
+            </Pressable>
+          </View>
 
           <SymbolOptions
             options={state.currentRound.options}
@@ -572,10 +634,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
   },
-  scoreStrip: {
+  toolbar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
+  },
+  pencilToggle: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.oneHalf,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    minHeight: 36,
+    justifyContent: 'center',
   },
   finalScore: {
     alignItems: 'center',

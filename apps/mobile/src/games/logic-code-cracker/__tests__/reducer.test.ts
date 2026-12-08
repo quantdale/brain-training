@@ -21,14 +21,9 @@ function startSession(
   return state;
 }
 
-/** Advance from roundReveal to input phase. */
-function startInput(state: CodeCrackerGameState): CodeCrackerGameState {
-  return codeCrackerGameReducer(state, { type: 'reveal-code' });
-}
-
 /** Submit a guess that matches the secret code (perfect solve). */
 function submitCorrectGuess(state: CodeCrackerGameState): CodeCrackerGameState {
-  let current = startInput(state);
+  let current = state;
   for (const color of current.secretCode) {
     current = codeCrackerGameReducer(current, { type: 'select-color', colorIndex: color });
   }
@@ -48,9 +43,9 @@ describe('select-difficulty', () => {
 });
 
 describe('start-session', () => {
-  it('resolves the difficulty and opens round 1 in the roundReveal phase', () => {
+  it('resolves the difficulty and opens round 1 directly in the input phase', () => {
     const state = startSession('seed-1');
-    expect(state.phase).toBe('roundReveal');
+    expect(state.phase).toBe('input');
     expect(state.profile?.level).toBe('normal');
     expect(state.secretCode).toHaveLength(4);
     expect(state.stats).toEqual({
@@ -91,25 +86,9 @@ describe('start-session', () => {
   });
 });
 
-describe('reveal-code', () => {
-  it('transitions from roundReveal to input', () => {
-    const state = startSession('r');
-    expect(state.phase).toBe('roundReveal');
-    const input = codeCrackerGameReducer(state, { type: 'reveal-code' });
-    expect(input.phase).toBe('input');
-  });
-
-  it('is ignored outside roundReveal phase or while paused', () => {
-    const inInput = startInput(startSession('r'));
-    expect(codeCrackerGameReducer(inInput, { type: 'reveal-code' }).phase).toBe('input');
-    const paused = codeCrackerGameReducer(startSession('r'), { type: 'pause' });
-    expect(codeCrackerGameReducer(paused, { type: 'reveal-code' }).phase).toBe('roundReveal');
-  });
-});
-
 describe('select-color / clear-current-guess', () => {
   it('adds colors to the current guess', () => {
-    let state = startInput(startSession('c'));
+    let state = startSession('c');
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 2 });
     expect(state.currentGuess).toEqual([2]);
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 5 });
@@ -117,7 +96,7 @@ describe('select-color / clear-current-guess', () => {
   });
 
   it('does not exceed the code length', () => {
-    let state = startInput(startSession('c', 'easy')); // codeLength: 3
+    let state = startSession('c', 'easy'); // codeLength: 3
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 0 });
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 1 });
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 2 });
@@ -126,7 +105,7 @@ describe('select-color / clear-current-guess', () => {
   });
 
   it('clear-current-guess resets the guess', () => {
-    let state = startInput(startSession('c'));
+    let state = startSession('c');
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 0 });
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 1 });
     state = codeCrackerGameReducer(state, { type: 'clear-current-guess' });
@@ -134,15 +113,15 @@ describe('select-color / clear-current-guess', () => {
   });
 
   it('select-color is ignored outside input phase or while paused', () => {
-    const inReveal = startSession('c');
-    const result = codeCrackerGameReducer(inReveal, { type: 'select-color', colorIndex: 0 });
+    const paused = codeCrackerGameReducer(startSession('c'), { type: 'pause' });
+    const result = codeCrackerGameReducer(paused, { type: 'select-color', colorIndex: 0 });
     expect(result.currentGuess).toEqual([]);
   });
 });
 
 describe('submit-guess', () => {
   it('validates the guess against the secret code', () => {
-    let state = startInput(startSession('g'));
+    let state = startSession('g');
     // Build a wrong guess (different from secret)
     const wrongColor = (state.secretCode[0] + 1) % 6;
     for (let i = 0; i < 4; i += 1) {
@@ -156,7 +135,7 @@ describe('submit-guess', () => {
   });
 
   it('solves the round when all pegs are exact', () => {
-    let state = startInput(startSession('solve'));
+    let state = startSession('solve');
     for (const color of state.secretCode) {
       state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: color });
     }
@@ -169,7 +148,7 @@ describe('submit-guess', () => {
   });
 
   it('fails the round when budget is exhausted', () => {
-    let state = startInput(startSession('exhaust', 'easy')); // guessBudget: 10, codeLength: 3
+    let state = startSession('exhaust', 'easy'); // guessBudget: 10, codeLength: 3
     // Use all guesses with wrong guesses.
     for (let g = 0; g < 10; g += 1) {
       const wrongColor = (state.secretCode[0] + 1) % 4;
@@ -185,7 +164,7 @@ describe('submit-guess', () => {
   });
 
   it('ignores submit with incomplete guess', () => {
-    let state = startInput(startSession('incomplete'));
+    let state = startSession('incomplete');
     state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: 0 });
     const before = { ...state };
     state = codeCrackerGameReducer(state, { type: 'submit-guess' });
@@ -193,7 +172,7 @@ describe('submit-guess', () => {
   });
 
   it('clears current guess after a successful submit', () => {
-    let state = startInput(startSession('clear'));
+    let state = startSession('clear');
     for (const color of state.secretCode) {
       state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: color });
     }
@@ -220,7 +199,7 @@ describe('next-round', () => {
   it.each(['solved', 'budget-exhausted'] as const)(
     'allows a natural second-round submission after adaptive %s',
     (outcome) => {
-      let state = startInput(startSession(`adaptive-${outcome}`, 'adaptive'));
+      let state = startSession(`adaptive-${outcome}`, 'adaptive');
       if (outcome === 'solved') {
         state = submitCorrectGuess(state);
       } else {
@@ -251,16 +230,23 @@ describe('next-round', () => {
     let state = startSession('next-solve');
     state = submitCorrectGuess(state);
     state = codeCrackerGameReducer(state, { type: 'next-round' });
-    expect(state.phase).toBe('roundReveal');
+    expect(state.phase).toBe('input');
     expect(state.roundIndex).toBe(1);
     expect(state.secretCode).toHaveLength(4);
     expect(state.guessesUsed).toBe(0);
   });
 
+  it('ignores next-round while paused', () => {
+    let state = submitCorrectGuess(startSession('paused-next'));
+    state = codeCrackerGameReducer(state, { type: 'pause' });
+    const next = codeCrackerGameReducer(state, { type: 'next-round' });
+    expect(next.phase).toBe('roundResult');
+    expect(next.roundIndex).toBe(0);
+  });
+
   it('holds code length after a failure on fixed difficulty', () => {
     let state = startSession('next-fail');
     // Submit a wrong guess
-    state = startInput(state);
     const wrongColor = (state.secretCode[0] + 1) % 6;
     for (let i = 0; i < 4; i += 1) {
       state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: wrongColor });
@@ -268,7 +254,6 @@ describe('next-round', () => {
     state = codeCrackerGameReducer(state, { type: 'submit-guess' });
     // Exhaust remaining guesses
     for (let g = 0; g < 9; g += 1) {
-      state = startInput(state);
       for (let i = 0; i < 4; i += 1) {
         state = codeCrackerGameReducer(state, { type: 'select-color', colorIndex: wrongColor });
       }

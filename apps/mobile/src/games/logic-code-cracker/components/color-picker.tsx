@@ -19,6 +19,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID } from '../types';
+import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 
 /** Color palette — 8 distinct colors for the game. Stimulus hues are the
  * mechanic itself (Mastermind-style color identity), so they stay literal
@@ -66,12 +67,21 @@ const ColorSwatch = memo(function ColorSwatch({
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={`${COLOR_NAMES[index]} color`}
+        accessibilityLabel={`${COLOR_NAMES[index]} ${PEG_SHAPE_NAMES[index]}`}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onSelectColor ? () => onSelectColor(index) : undefined}
-        style={[styles.colorCircle, { backgroundColor: COLOR_PALETTE[index], borderColor: theme.border }, disabled && styles.disabled]}
-      />
+        style={[
+          styles.colorCircle,
+          { backgroundColor: COLOR_PALETTE[index], borderColor: theme.border },
+          disabled && styles.disabled,
+        ]}>
+        <PegSymbol
+          colorIndex={index}
+          size={24}
+          testID={testId(GAME_ID, 'color-symbol', String(index))}
+        />
+      </Pressable>
       <ThemedText type="caption" style={styles.label}>
         {COLOR_NAMES[index]}
       </ThemedText>
@@ -117,6 +127,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   disabled: {
     opacity: 0.5,

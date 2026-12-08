@@ -54,6 +54,38 @@ export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>
       secondaryDomains: ['Attention'],
       retiredAtVersion: '2.0.0',
     },
+    'language-word-match': {
+      id: 'language-word-match',
+      name: 'Word Match',
+      primaryCategory: 'Language',
+      secondaryDomains: [],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'language-context-fit',
+    },
+    'flexibility-cue-shift': {
+      id: 'flexibility-cue-shift',
+      name: 'Cue Shift',
+      primaryCategory: 'Flexibility',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'flexibility-card-sort',
+    },
+    'flexibility-rule-flip': {
+      id: 'flexibility-rule-flip',
+      name: 'Rule Flip',
+      primaryCategory: 'Flexibility',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'flexibility-card-sort',
+    },
+    'spatial-transform-match': {
+      id: 'spatial-transform-match',
+      name: 'Transform Match',
+      primaryCategory: 'Spatial',
+      secondaryDomains: ['Logic & Problem Solving'],
+      retiredAtVersion: '2.0.0',
+      supersededByGameId: 'spatial-mental-rotation',
+    },
   });
 
 /** Test-only override installed by unit tests to simulate retired games. */

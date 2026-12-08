@@ -16,6 +16,8 @@
  *   - the bank meets a coverage floor so difficulty tiers have enough
  *     material to draw distinct rounds.
  */
+import type { PackEnvelope } from "@/content/types";
+import gameJson from "./game.json";
 import {
   WORD_BANK as RAW_WORD_BANK,
   WORD_LIST,
@@ -106,6 +108,19 @@ export function loadWordBank(): readonly WordEntry[] {
     cached = validateWordBank(RAW_WORD_BANK);
   }
   return cached;
+}
+
+export const CONTENT_PACK_ID = "language-word-scramble-core-v1";
+
+/** Unified content-registry adapter exposing the validated word bank as a `PackEnvelope`. */
+export function loadContentPackEnvelope(): PackEnvelope {
+  const items = loadWordBank();
+  return Object.freeze({
+    packId: CONTENT_PACK_ID,
+    packVersion: gameJson.contentVersion,
+    itemCount: items.length,
+    items,
+  });
 }
 
 // Re-export the validated bank and its derived helpers so the generator can

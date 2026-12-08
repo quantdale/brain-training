@@ -6,6 +6,7 @@ import {
   ADAPTIVE_PARAMS,
   COLOR_STROOP_DIFFICULTY_PARAMS,
   adaptiveIncongruentRatio,
+  adaptiveStimulusMs,
   colorStroopParamsForLevel,
   colorStroopParamsFromProfile,
   resolveColorStroopDifficulty,
@@ -45,7 +46,7 @@ describe('Color Stroop difficulty parameter mapping', () => {
     });
   });
 
-  it('defines adaptive tuning with min/max incongruent ratio bounds', () => {
+  it('defines adaptive tuning with min/max incongruent ratio and stimulus window bounds', () => {
     expect(ADAPTIVE_PARAMS).toEqual({
       trials: 15,
       incongruentRatio: 0.4,
@@ -54,6 +55,8 @@ describe('Color Stroop difficulty parameter mapping', () => {
       stimulusMs: 1500,
       minIncongruentRatio: 0.2,
       maxIncongruentRatio: 0.8,
+      minStimulusMs: 1000,
+      maxStimulusMs: 2000,
     });
   });
 
@@ -148,5 +151,13 @@ describe('sessionChallengeRating', () => {
     expect(sessionChallengeRating('adaptive', profile, 0.2)).toBeCloseTo(0);
     expect(sessionChallengeRating('adaptive', profile, 0.5)).toBeCloseTo(0.5);
     expect(sessionChallengeRating('adaptive', profile, 0.8)).toBeCloseTo(1);
+  });
+});
+
+describe('adaptiveStimulusMs', () => {
+  it('tightens the stimulus window as incongruent ratio rises', () => {
+    expect(adaptiveStimulusMs(0.2, ADAPTIVE_PARAMS)).toBe(2000);
+    expect(adaptiveStimulusMs(0.5, ADAPTIVE_PARAMS)).toBe(1500);
+    expect(adaptiveStimulusMs(0.8, ADAPTIVE_PARAMS)).toBe(1000);
   });
 });

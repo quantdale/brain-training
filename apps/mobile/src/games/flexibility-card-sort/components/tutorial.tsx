@@ -52,13 +52,12 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             A target card and four cards are shown. Pick the card that matches the target
-            under the active rule — by color, or by shape. The rule keeps switching, so keep
-            an eye on the banner.
+            under the active rule — by color, shape, count, or fill. The rule keeps
+            switching, so stay ready to adapt.
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            On higher difficulties some stretches hide the banner entirely:
-            infer the sorting rule from which sorts are kept or rejected — a
-            miss always reveals the rule you were looking for.
+            On Hard, Expert, and Adaptive, rule shifts happen unannounced: infer the
+            new sorting rule from which sorts are kept or rejected.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
@@ -130,6 +129,9 @@ function Demo({ step, onWrong, onSwitch, onNoticeContinue, onDone, onSkip }: Dem
       rule: 'color',
       numShapes: DEMO_NUM_SHAPES,
       numColors: DEMO_NUM_COLORS,
+      numCounts: 3,
+      numFills: 1,
+      numDimensions: 3,
       prevTarget: null,
     });
     const round2 = generateRound({
@@ -138,6 +140,9 @@ function Demo({ step, onWrong, onSwitch, onNoticeContinue, onDone, onSkip }: Dem
       rule: 'shape',
       numShapes: DEMO_NUM_SHAPES,
       numColors: DEMO_NUM_COLORS,
+      numCounts: 3,
+      numFills: 1,
+      numDimensions: 3,
       prevTarget: round1.target,
     });
     return { round1, round2 };

@@ -82,8 +82,9 @@ describe('TaskSwitchScreen verdict cues', () => {
     const plan = await startSession('verdict-wrong');
     const wrongIndex = (plan[0].correctIndex + 1) % plan[0].options.length;
 
-    // The live score readout is visible during play.
-    expect(screen.getByTestId(testId(GAME_ID, 'score-live'))).toBeOnTheScreen();
+    // Score is shown in the SessionHeader without a duplicate in-stage score strip.
+    expect(screen.getByTestId(testId(GAME_ID, 'score'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'score-live'))).toBeNull();
 
     await fireEvent.press(
       screen.getByTestId(testId(GAME_ID, 'option-grid.option', String(wrongIndex))),

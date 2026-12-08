@@ -6,12 +6,9 @@ import type { CompleteSessionInput } from '@/db';
 import CoordinateScreen from '../screen';
 import { gameReducer as coordinateReducer, createInitialSpatialCoordinateTurnState } from '../reducer';
 import { OptionGrid } from '../../spatial-fold-match/components/option-grid';
-import { OptionButton } from '../../spatial-transform-match/components/option-button';
 import { BlockShape } from '../../spatial-mental-rotation/components/block-shape';
 import FoldScreen from '../../spatial-fold-match/screen';
 import { gameReducer as foldReducer, createInitialSpatialFoldMatchState } from '../../spatial-fold-match/reducer';
-import TransformScreen from '../../spatial-transform-match/screen';
-import { gameReducer as transformReducer, createInitialState as createTransformState } from '../../spatial-transform-match/reducer';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), navigate: jest.fn() }) }));
 
@@ -26,15 +23,6 @@ describe('spatial presented figure and score semantics', () => {
     expect(label).toContain('row 1 column 1');
     expect(label).toContain('row 2 column 2');
     expect(label).not.toMatch(/correct|wrong|fold/i);
-  });
-
-  it('Transform Match describes the actual option cells before any verdict is revealed', async () => {
-    await render(<OptionButton index={0} gridSize={9} pattern={[0, 5]} selected={false} correct={false} />);
-    const label = screen.getByTestId('spatial-transform-match.option.0').props.accessibilityLabel as string;
-    expect(label).toContain('3 rows by 3 columns');
-    expect(label).toContain('row 1 column 1');
-    expect(label).toContain('row 2 column 3');
-    expect(label).not.toMatch(/correct|wrong|rotate|mirror/i);
   });
 
   it('Mental Rotation describes rendered positions and color groups without announcing the relation', async () => {
@@ -65,7 +53,6 @@ describe('spatial presented figure and score semantics', () => {
 
   it.each([
     { id: 'spatial-fold-match', Screen: FoldScreen, initial: () => foldReducer(createInitialSpatialFoldMatchState(), { type: 'start-session', seed: '077-rounded-score', sessionId: 'plan', startedAtMs: 0 }), revealMs: 1300 },
-    { id: 'spatial-transform-match', Screen: TransformScreen, initial: () => transformReducer(createTransformState(), { type: 'start-session', seed: '077-rounded-score', sessionId: 'plan', startedAtMs: 0 }), revealMs: 1500 },
   ])('$id rounds the HUD score while preserving the precise raw score', async (fixture) => {
     const store = createInMemoryTutorialStore();
     store.setTutorialState(fixture.id, { completed: true, replayRequested: false, version: '1.0.0' });

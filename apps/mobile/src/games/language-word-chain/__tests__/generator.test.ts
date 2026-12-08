@@ -192,14 +192,18 @@ describe("validateGeneratedRound", () => {
     });
     expect(validateGeneratedRound(round)).toBe(true);
 
-    // A distractor that also satisfies the link breaks uniqueness.
+    // A distractor that also satisfies BOTH incoming and outgoing bridge links breaks uniqueness.
     const ambiguous = {
       ...round,
       steps: round.steps.map((step, i) =>
         i === 0
           ? {
               ...step,
-              options: [step.correctWord, `${step.requiredFirstLetter}xxx`, "zzz"],
+              options: [
+                step.correctWord,
+                `${step.requiredFirstLetter}xx${step.requiredLastLetter}`,
+                `${step.requiredFirstLetter}zzz`,
+              ],
               correctIndex: 0,
             }
           : step,
@@ -398,5 +402,37 @@ describe("deterministic selection and repetition over repeated sessions", () => 
       }
     }
     expect(allWords.size).toBeGreaterThanOrEqual(90 * 4);
+  });
+
+  it("AT-02: every distractor shares requiredFirstLetter and fails requiredLastLetter across 100 seeded rounds", () => {
+    const allChainWords = PACK.chains.flatMap((c) => c.words);
+    const expertParams = {
+      ...PARAMS,
+      optionsPerStep: 5,
+      minBlanks: 1,
+      maxBlanks: 2,
+    };
+    for (let i = 0; i < 100; i += 1) {
+      const round = generateRound({
+        rng: createRng(`at02-bridge-${i}`),
+        roundIndex: i,
+        pool: PACK.chains,
+        decoyPool: PACK.decoyPool,
+        extraDistractorPool: allChainWords,
+        params: expertParams,
+        usedChainIds: new Set(),
+        previousRound: null,
+      });
+      expect(validateGeneratedRound(round)).toBe(true);
+      for (const step of round.steps) {
+        expect(round.fixed[step.position + 1]).toBe(true);
+        for (const opt of step.options) {
+          expect(opt[0]).toBe(step.requiredFirstLetter);
+          if (opt !== step.correctWord) {
+            expect(opt[opt.length - 1]).not.toBe(step.requiredLastLetter);
+          }
+        }
+      }
+    }
   });
 });

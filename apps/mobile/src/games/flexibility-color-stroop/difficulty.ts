@@ -44,7 +44,7 @@ export const COLOR_STROOP_DIFFICULTY_PARAMS: Readonly<
   },
 };
 
-/** Adaptive tuning: starts at normal baseline; incongruent ratio adjusts. */
+/** Adaptive tuning: starts at normal baseline; incongruent ratio & response window adjust live. */
 export const ADAPTIVE_PARAMS: Readonly<ColorStroopDifficultyParams> = Object.freeze({
   trials: 15,
   incongruentRatio: 0.4,
@@ -53,6 +53,8 @@ export const ADAPTIVE_PARAMS: Readonly<ColorStroopDifficultyParams> = Object.fre
   stimulusMs: 1500,
   minIncongruentRatio: 0.2,
   maxIncongruentRatio: 0.8,
+  minStimulusMs: 1000,
+  maxStimulusMs: 2000,
 });
 
 /** Canonical parameters for a level (fresh object; never the frozen defaults). */
@@ -87,6 +89,10 @@ export function colorStroopParamsFromProfile(
     p.minIncongruentRatio === undefined ? undefined : requireNumber('minIncongruentRatio');
   const maxIncongruentRatio =
     p.maxIncongruentRatio === undefined ? undefined : requireNumber('maxIncongruentRatio');
+  const minStimulusMs =
+    p.minStimulusMs === undefined ? undefined : requireNumber('minStimulusMs');
+  const maxStimulusMs =
+    p.maxStimulusMs === undefined ? undefined : requireNumber('maxStimulusMs');
   return {
     trials: requireNumber('trials'),
     incongruentRatio: requireNumber('incongruentRatio'),
@@ -95,6 +101,8 @@ export function colorStroopParamsFromProfile(
     stimulusMs: requireNumber('stimulusMs'),
     ...(minIncongruentRatio !== undefined ? { minIncongruentRatio } : {}),
     ...(maxIncongruentRatio !== undefined ? { maxIncongruentRatio } : {}),
+    ...(minStimulusMs !== undefined ? { minStimulusMs } : {}),
+    ...(maxStimulusMs !== undefined ? { maxStimulusMs } : {}),
   };
 }
 
@@ -112,6 +120,25 @@ export function adaptiveIncongruentRatio(
   // If accuracy is high (>0.8), increase difficulty; if low (<0.5), decrease.
   const adjustment = (recentAccuracy - 0.65) * 0.3;
   return Math.min(max, Math.max(min, currentRatio + adjustment));
+}
+
+/**
+ * Derive the live adaptive response window (ms) from the current incongruent
+ * ratio: higher incongruent ratio → tighter response window, clamped to
+ * [minStimulusMs, maxStimulusMs] and rounded to 50 ms increments.
+ */
+export function adaptiveStimulusMs(
+  incongruentRatio: number,
+  params: ColorStroopDifficultyParams,
+): number {
+  const minRatio = params.minIncongruentRatio ?? 0.2;
+  const maxRatio = params.maxIncongruentRatio ?? 0.8;
+  const minMs = params.minStimulusMs ?? 1000;
+  const maxMs = params.maxStimulusMs ?? 2000;
+  const span = maxRatio - minRatio;
+  const t = span > 0 ? Math.min(1, Math.max(0, (incongruentRatio - minRatio) / span)) : 0.5;
+  const raw = maxMs - t * (maxMs - minMs);
+  return Math.round(raw / 50) * 50;
 }
 
 /**

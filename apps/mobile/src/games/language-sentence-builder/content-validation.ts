@@ -17,6 +17,8 @@
  *     token multiset) — so accepting them can never change the answer words;
  *   - all ten declared categories are represented in the bank.
  */
+import type { PackEnvelope } from "@/content/types";
+import gameJson from "./game.json";
 import {
   CATEGORY_LABELS,
   SENTENCE_BANK as RAW_SENTENCE_BANK,
@@ -181,6 +183,19 @@ export function loadSentenceBank(): readonly CuratedSentence[] {
     cached = validateSentenceBank(RAW_SENTENCE_BANK);
   }
   return cached;
+}
+
+export const CONTENT_PACK_ID = "language-sentence-builder-core-v1";
+
+/** Unified content-registry adapter exposing the validated sentence bank as a `PackEnvelope`. */
+export function loadContentPackEnvelope(): PackEnvelope {
+  const items = loadSentenceBank();
+  return Object.freeze({
+    packId: CONTENT_PACK_ID,
+    packVersion: gameJson.contentVersion,
+    itemCount: items.length,
+    items,
+  });
 }
 
 // Re-export the validated bank and the category labels so consumers get a

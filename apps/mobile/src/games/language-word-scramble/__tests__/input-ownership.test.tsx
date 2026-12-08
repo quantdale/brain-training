@@ -45,8 +45,24 @@ async function renderGame(autoStart = true) {
   if (autoStart) await press('start');
   return clock;
 }
-async function play(current = start()) { await press('option.' + current.currentRound!.correctIndex); await press('submit'); }
-function inputPart(current = start()) { return 'option.' + current.currentRound!.correctIndex; }
+function tileOrderFor(scrambled: string, target: string): number[] {
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const ch of target) {
+    const idx = scrambled.split('').findIndex((c, i) => c === ch && !used.has(i));
+    used.add(idx);
+    order.push(idx);
+  }
+  return order;
+}
+async function play(current = start()) {
+  const round = current.currentRound!;
+  for (const idx of tileOrderFor(round.scrambled, round.answer)) {
+    await press('letter-tile.' + idx);
+  }
+  await press('submit');
+}
+function inputPart(_current = start()) { return 'letter-tile.0'; }
 describe('rendered input ownership', () => {
   beforeEach(() => { jest.useFakeTimers(); });
   afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
@@ -88,24 +104,29 @@ describe('rendered input ownership', () => {
     await play();
     expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
   });
-  it('keeps one physical choice delivery from replacing the staged option', async () => {
+  it('keeps one physical choice delivery from placing two tiles at once', async () => {
     await renderGame();
-    const choice = capture('option.0');
-    const other = capture('option.1');
+    const first = capture('letter-tile.0');
+    const second = capture('letter-tile.1');
     const event = nativeInput();
-    await act(async () => { choice(event); other(event); });
-    expect(screen.getByTestId(testId(GAME_ID, 'option', '0')).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId(testId(GAME_ID, 'option', '1')).props.accessibilityState.selected).toBe(false);
-    await act(async () => other(nativeInput()));
-    expect(screen.getByTestId(testId(GAME_ID, 'option', '1')).props.accessibilityState.selected).toBe(true);
+    await act(async () => { first(event); second(event); });
+    expect(screen.getByTestId(testId(GAME_ID, 'letter-tile', '0')).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId(testId(GAME_ID, 'letter-tile', '1')).props.accessibilityState.disabled).toBe(false);
+    await act(async () => second(nativeInput()));
+    expect(screen.getByTestId(testId(GAME_ID, 'letter-tile', '1')).props.accessibilityState.disabled).toBe(true);
   });
 
-  it('submits a same-batch staged choice exactly once', async () => {
+  it('submits a same-batch completed word exactly once', async () => {
     await renderGame();
-    const choice = capture(inputPart());
+    const round = start().currentRound!;
+    const order = tileOrderFor(round.scrambled, round.answer);
+    for (const idx of order.slice(0, -1)) {
+      await press('letter-tile.' + idx);
+    }
+    const lastTile = capture('letter-tile.' + order[order.length - 1]);
     const submit = capture('submit');
     const feedback = jest.spyOn(liveAudioHaptics, 'playSfx');
-    await act(async () => { choice(nativeInput()); submit(nativeInput()); submit(nativeInput()); });
+    await act(async () => { lastTile(nativeInput()); submit(nativeInput()); submit(nativeInput()); });
     expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
     expect(feedback).toHaveBeenCalledTimes(1);
   });

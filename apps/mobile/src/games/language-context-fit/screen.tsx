@@ -9,15 +9,15 @@
  * comes from the injectable SDK monotonic clock; pause freezes and rebases
  * the round deadline (reducer contract) so paused time is never played on.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
-import { Countdown, StatRow } from '@/components/game-ui';
+import { Countdown, StatRow, usePrefersReducedMotion } from '@/components/game-ui';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -55,6 +55,119 @@ export interface ContextFitScreenProps {
   sessionSeed?: string | number;
   persistSession?: SessionPersistence;
   xpHook?: XpRatingHook;
+}
+
+interface ContextPromptProps {
+  context: string;
+  filledWord?: string;
+  outcome?: 'correct' | 'wrong' | 'timeout' | null;
+}
+
+/**
+ * Sentence prompt with inline blank highlighting during the question phase
+ * and a reduced-motion-aware animated inline fill during the verdict phase.
+ */
+function ContextPrompt({ context, filledWord, outcome }: ContextPromptProps) {
+  const theme = useTheme();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [fillAnim] = useState(
+    () => new Animated.Value(filledWord !== undefined ? (prefersReducedMotion ? 1 : 0) : 1),
+  );
+
+  useEffect(() => {
+    if (filledWord === undefined) {
+      fillAnim.setValue(1);
+      return;
+    }
+    if (prefersReducedMotion) {
+      fillAnim.setValue(1);
+      return;
+    }
+    fillAnim.setValue(0);
+    const anim = Animated.timing(fillAnim, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [filledWord, prefersReducedMotion, fillAnim]);
+
+  const parts = context.split('___');
+  const before = parts[0] ?? context;
+  const after = parts.slice(1).join('___');
+  const hasBlank = parts.length > 1;
+
+  if (!hasBlank) {
+    return (
+      <ThemedText
+        type="headline"
+        testID={testId(GAME_ID, 'context')}
+        accessibilityLabel={`Fill the blank: ${context}`}>
+        {context}
+      </ThemedText>
+    );
+  }
+
+  if (filledWord === undefined) {
+    return (
+      <ThemedText
+        type="headline"
+        testID={testId(GAME_ID, 'context')}
+        accessibilityLabel={`Fill the blank: ${context}`}>
+        {before}
+        <ThemedText
+          type="headline"
+          style={[
+            styles.inlineBlank,
+            { backgroundColor: theme.languageSoft, color: theme.language },
+          ]}>
+          ___
+        </ThemedText>
+        {after}
+      </ThemedText>
+    );
+  }
+
+  const fillColor =
+    outcome === 'correct'
+      ? theme.successText
+      : outcome === 'timeout'
+        ? theme.warningText
+        : theme.language;
+  const fillBg =
+    outcome === 'correct'
+      ? theme.successSoft
+      : outcome === 'timeout'
+        ? theme.warningSoft
+        : theme.languageSoft;
+  const completedText = `${before}${filledWord}${after}`;
+
+  return (
+    <Animated.View
+      style={{
+        opacity: fillAnim.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+        transform: [
+          {
+            scale: fillAnim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }),
+          },
+        ],
+      }}>
+      <ThemedText
+        type="headline"
+        testID={testId(GAME_ID, 'context')}
+        accessibilityLabel={`Completed sentence: ${completedText}`}>
+        {before}
+        <ThemedText
+          type="headline"
+          testID={testId(GAME_ID, 'context-filled')}
+          style={[styles.inlineBlank, { backgroundColor: fillBg, color: fillColor }]}>
+          {filledWord}
+        </ThemedText>
+        {after}
+      </ThemedText>
+    </Animated.View>
+  );
 }
 
 export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
@@ -330,25 +443,10 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
       }>
       {state.phase === 'question' && state.round !== null ? (
         <View style={styles.section}>
-          <View style={styles.scoreRow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              testID={testId(GAME_ID, 'score', 'live')}
-            />
-          </View>
           <ThemedText type="caption" themeColor="textSecondary">
             Pick the word that best fits the blank
           </ThemedText>
-          <ThemedText
-            type="headline"
-            testID={testId(GAME_ID, 'context')}
-            accessibilityLabel={`Fill the blank: ${state.round.context}`}>
-            {state.round.context}
-          </ThemedText>
+          <ContextPrompt context={state.round.context} />
           <ThemedText type="caption" themeColor="textSecondary" testID={testId(GAME_ID, 'time-budget')}>
             Answer within {budgetSeconds}s
           </ThemedText>
@@ -394,12 +492,11 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
             )}>
             {roundResultMessage}
           </ThemedText>
-          <ThemedText
-            type="headline"
-            testID={testId(GAME_ID, 'context')}
-            accessibilityLabel={`Fill the blank: ${state.round.context}`}>
-            {state.round.context}
-          </ThemedText>
+          <ContextPrompt
+            context={state.round.context}
+            filledWord={state.round.correctWord}
+            outcome={state.roundOutcome}
+          />
           <View
             style={[
               styles.feedback,
@@ -494,11 +591,9 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
 const styles = StyleSheet.create({
   section: { gap: Spacing.three },
   options: { gap: Spacing.two },
-  // HUD-adjacent live score: caption + tabular numeral, never covering play.
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+  inlineBlank: {
+    borderRadius: Radii.small,
+    overflow: 'hidden',
   },
   // Inline verdict panel (PATTERNS-PLAY 7): compact, below the verdict
   // headline and above the options — the prompt stem stays visible via the

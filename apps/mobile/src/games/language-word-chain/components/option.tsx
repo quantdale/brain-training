@@ -95,7 +95,7 @@ export const Option = memo(function Option({
           name={visual === 'correct' ? 'check' : 'close'}
           size={20}
           color={foregroundColor}
-          testID={`status-icon-${visual === 'correct' ? 'check' : 'close'}`}
+          testID={testId(GAME_ID, 'status-icon', visual === 'correct' ? 'check' : 'close')}
         />
       ) : null}
       <ThemedText

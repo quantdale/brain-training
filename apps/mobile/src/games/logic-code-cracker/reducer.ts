@@ -15,6 +15,7 @@ import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import {
   codeCrackerParamsFromProfile,
   nextCodeLength,
+  nextColorCount,
   resolveCodeCrackerDifficulty,
 } from './difficulty';
 import { computeFeedback, generateSecretCode } from './generator';
@@ -52,7 +53,7 @@ export function codeCrackerGameReducer(
       });
       return {
         ...state,
-        phase: 'roundReveal',
+        phase: 'input',
         paused: false,
         profile,
         seed: action.seed,
@@ -80,14 +81,6 @@ export function codeCrackerGameReducer(
         authoritativeCurrency: null,
         authoritativeDeltas: [],
       };
-    }
-
-    case 'reveal-code': {
-      // Transition from the brief reveal phase to input phase.
-      if (state.phase !== 'roundReveal' || state.paused) {
-        return state;
-      }
-      return { ...state, phase: 'input' };
     }
 
     case 'select-color': {
@@ -190,7 +183,7 @@ export function codeCrackerGameReducer(
     }
 
     case 'next-round': {
-      if (state.phase !== 'roundResult' || state.profile === null || state.difficulty === null) {
+      if (state.phase !== 'roundResult' || state.paused || state.profile === null || state.difficulty === null) {
         return state;
       }
       const params = codeCrackerParamsFromProfile(state.profile);
@@ -206,17 +199,18 @@ export function codeCrackerGameReducer(
         state.difficulty,
         params,
       );
+      const colorCount = nextColorCount(codeLength, state.difficulty, params);
       const rng = createRng(state.seed);
       const secretCode = generateSecretCode({
         rng,
         roundIndex: nextIndex,
         codeLength,
-        colorCount: params.colorCount,
+        colorCount,
         prevSecretCode: state.secretCode,
       });
       return {
         ...state,
-        phase: 'roundReveal',
+        phase: 'input',
         roundIndex: nextIndex,
         // The screen, selection cap and submit guard all consume this profile.
         // Publish the new round length atomically with its secret, while
@@ -227,6 +221,7 @@ export function codeCrackerGameReducer(
             ...state.profile.parameters,
             initialCodeLength: params.initialCodeLength ?? params.codeLength,
             codeLength,
+            colorCount,
           },
         },
         secretCode,

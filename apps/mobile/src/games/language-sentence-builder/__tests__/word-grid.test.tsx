@@ -11,8 +11,10 @@
 import { describe, expect, it } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { testId } from '@/sdk';
 
 import { WordChips } from '../components/word-grid';
+import { GAME_ID } from '../types';
 
 function effectiveVerticalTarget(style: unknown): number {
   const flat = StyleSheet.flatten(style as never) as { minHeight?: number; height?: number } | null;
@@ -25,13 +27,13 @@ describe('WordChips touch targets', () => {
       <WordChips
         words={['alpha', 'beta']}
         tappedIndices={[]}
-        testID="contract.word-grid"
+        testIDScope="word-grid"
         onTapWord={() => {}}
       />,
     );
 
     for (const [index, word] of ['alpha', 'beta'].entries()) {
-      const chip = screen.getByTestId(`contract.word-grid.word.${index}`);
+      const chip = screen.getByTestId(testId(GAME_ID, 'word-grid', 'word', String(index)));
       expect(chip.props.accessibilityLabel).toBe(word);
       expect(chip.props.accessibilityRole).toBe('button');
       expect(effectiveVerticalTarget(chip.props.style)).toBeGreaterThanOrEqual(44);

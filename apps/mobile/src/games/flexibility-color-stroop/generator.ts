@@ -163,6 +163,35 @@ function generateSingleTrial(
 }
 
 /**
+ * Generate a single adaptive trial deterministically from the session seed,
+ * trial index, rule, and live incongruent ratio. Neutral trials remain
+ * restricted to 'ink' rule slots.
+ */
+export function generateAdaptiveTrial(
+  rng: Rng,
+  trialIndex: number,
+  rule: AnswerRule,
+  isFlipPoint: boolean,
+  incongruentRatio: number,
+): StroopTrial {
+  const roll = rng.fork(`adaptive:trial:${trialIndex}:type`).next();
+  let trialType: 'congruent' | 'incongruent' | 'neutral';
+  if (roll < incongruentRatio) {
+    trialType = 'incongruent';
+  } else if (rule === 'ink' && roll < incongruentRatio + (1 - incongruentRatio) * 0.25) {
+    trialType = 'neutral';
+  } else {
+    trialType = 'congruent';
+  }
+  return generateSingleTrial(
+    rng.fork(`adaptive:trial:${trialIndex}:content`),
+    trialType,
+    rule,
+    isFlipPoint,
+  );
+}
+
+/**
  * Validate a trial sequence for correctness.
  * Returns true if all invariants hold.
  */

@@ -218,7 +218,7 @@ describe('SpatialScreen', () => {
     const raw = input.session.rawResult as SpatialRawResult;
     expect(raw.score).toBe(735);
     expect(raw.accuracy).toBe(1);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('1.1.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('1.2.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('normal');
     expect(raw.forced).toBe(false);
@@ -359,5 +359,30 @@ describe('SpatialScreen', () => {
     expect(persister.completeSession).toHaveBeenCalledTimes(1);
     const input = persister.completeSession.mock.calls[0][0] as CompleteSessionInput;
     expect((input.session.rawResult as SpatialRawResult).timeouts).toBe(1);
+  });
+
+  it('PR-16: rapid double-tap in the tutorial demo does not crash or skip out of bounds', async () => {
+    const store = createInMemoryTutorialStore();
+    await renderScreen({ seed: 'tut-double-tap', store });
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
+
+    // Rapidly fire two presses on Example 1's correct answer ("Same") using the
+    // same rendered button instance to simulate a double-tap before unmount.
+    const sameBtn = screen.getByTestId(testId(GAME_ID, 'tutorial-same'));
+    await fireEvent.press(sameBtn);
+    await fireEvent.press(sameBtn);
+
+    // Must cleanly land on Example 2 (not crash with undefined round or jump to done).
+    expect(screen.getByText('Example 2 of 2')).toBeOnTheScreen();
+
+    // Rapidly fire two presses on Example 2's correct answer ("Different").
+    const diffBtn = screen.getByTestId(testId(GAME_ID, 'tutorial-different'));
+    await fireEvent.press(diffBtn);
+    await fireEvent.press(diffBtn);
+
+    expect(screen.getByTestId(testId(GAME_ID, 'tutorial-done'))).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
+    expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
   });
 });

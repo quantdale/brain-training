@@ -10,9 +10,11 @@ import { testId } from '@/sdk';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { COLOR_PALETTE } from './color-picker';
+import { COLOR_NAMES, COLOR_PALETTE } from './color-picker';
 import { GameButton } from './button';
+import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 import { useCodePegSize } from './use-code-peg-size';
+import { GAME_ID } from '../types';
 
 export interface CurrentGuessProps {
   /** The colors currently selected (0-based indices). */
@@ -35,14 +37,19 @@ export function CurrentGuess({
   const { pegSize, onLayout } = useCodePegSize(codeLength);
 
   return (
-    <View style={styles.container} testID={testId('logic-code-cracker', 'current-guess')}>
-      <View style={styles.pegs} onLayout={onLayout} testID={testId('logic-code-cracker', 'guess-pegs')}>
+    <View style={styles.container} testID={testId(GAME_ID, 'current-guess')}>
+      <View style={styles.pegs} onLayout={onLayout} testID={testId(GAME_ID, 'guess-pegs')}>
         {Array.from({ length: codeLength }, (_, i) => {
           const colorIndex = i < currentGuess.length ? currentGuess[i] : null;
           return (
             <View
               key={i}
-              testID={testId('logic-code-cracker', 'guess-peg', String(i))}
+              testID={testId(GAME_ID, 'guess-peg', String(i))}
+              accessibilityLabel={
+                colorIndex !== null
+                  ? `Slot ${i + 1}: ${COLOR_NAMES[colorIndex]} ${PEG_SHAPE_NAMES[colorIndex]}`
+                  : `Slot ${i + 1}: empty`
+              }
               style={[
                 styles.peg,
                 {
@@ -51,8 +58,11 @@ export function CurrentGuess({
                   backgroundColor: colorIndex !== null ? COLOR_PALETTE[colorIndex] : theme.border,
                   borderColor: theme.border,
                 },
-              ]}
-            />
+              ]}>
+              {colorIndex !== null ? (
+                <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.55)} />
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -60,7 +70,7 @@ export function CurrentGuess({
         <GameButton
           small
           variant="secondary"
-          testID={testId('logic-code-cracker', 'clear-guess')}
+          testID={testId(GAME_ID, 'clear-guess')}
           label="Clear"
           onPress={onClear}
         />
@@ -85,5 +95,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     borderRadius: 22,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

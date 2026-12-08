@@ -111,9 +111,13 @@ describe("SpatialGridNavScreen", () => {
       screen.getByTestId(testId(GAME_ID, "command-list")),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(testId(GAME_ID, "options-grid")),
+      screen.getByTestId(testId(GAME_ID, "tap-prompt")),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, "round", "1"))).toBeOnTheScreen();
+    // PR-19: spoken start coordinates included in the live grid's accessibilityLabel.
+    expect(
+      screen.getByTestId(testId(GAME_ID, "grid")).props.accessibilityLabel,
+    ).toMatch(/Start at row \d+, column \d+, facing (north|east|south|west)\./);
   });
 
   it("opens the tutorial on first play and can be skipped (dev)", async () => {
@@ -157,12 +161,10 @@ describe("SpatialGridNavScreen", () => {
     const rounds = DIFFICULTY_PARAMS.normal.rounds;
 
     for (let round = 0; round < rounds; round += 1) {
-      expect(
-        screen.getByTestId(testId(GAME_ID, "options-grid")),
-      ).toBeOnTheScreen();
-      const correctIndex = plan[round].correctIndex;
+      expect(screen.getByTestId(testId(GAME_ID, "grid"))).toBeOnTheScreen();
+      const target = plan[round].finalCell;
       await fireEvent.press(
-        screen.getByTestId(testId(GAME_ID, "option", String(correctIndex))),
+        screen.getByTestId(testId(GAME_ID, "cell", `${target.row}-${target.col}`)),
       );
       if (round < rounds - 1) {
         expect(
@@ -198,7 +200,7 @@ describe("SpatialGridNavScreen", () => {
     const raw = input.session.rawResult as SpatialGridNavRawResult;
     expect(raw.score).toBe(DIFFICULTY_PARAMS.normal.rounds * 150);
     expect(raw.correctPicks).toBe(DIFFICULTY_PARAMS.normal.rounds);
-    expect(raw.diagnosticMetadata.gameVersion).toBe("1.2.0");
+    expect(raw.diagnosticMetadata.gameVersion).toBe("2.0.0");
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe("normal");
     expect(raw.forced).toBe(false);
@@ -209,15 +211,18 @@ describe("SpatialGridNavScreen", () => {
     await renderScreen({ seed });
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
-    expect(
-      screen.getByTestId(testId(GAME_ID, "options-grid")),
-    ).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, "grid"))).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "option", "0")));
+    const params = paramsFromProfile(resolveSpatialGridNavDifficulty("normal"));
+    const round0 = generateSession(seed, params)[0];
+    const wrongCell = round0.options.find(
+      (c) => c.row !== round0.finalCell.row || c.col !== round0.finalCell.col,
+    )!;
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "cell", `${wrongCell.row}-${wrongCell.col}`)),
+    );
 
-    const passed = screen.queryByTestId(testId(GAME_ID, "round-correct"));
-    const failed = screen.queryByTestId(testId(GAME_ID, "round-wrong"));
-    expect(passed !== null || failed !== null).toBe(true);
+    expect(screen.getByTestId(testId(GAME_ID, "round-wrong"))).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "next-round")));
     expect(screen.getByTestId(testId(GAME_ID, "round", "2"))).toBeOnTheScreen();
@@ -239,7 +244,7 @@ describe("SpatialGridNavScreen", () => {
     // subtree vanish from the Android a11y tree, leaving Resume/Quit
     // unreachable — see the screen.tsx paused-gating note). The opaque
     // overlay covers them, so no pick can happen and nothing leaks through.
-    expect(screen.queryByTestId(testId(GAME_ID, "option", "0"))).toBeNull();
+    expect(screen.queryByTestId(testId(GAME_ID, "grid"))).toBeNull();
     expect(screen.queryByTestId(testId(GAME_ID, "round-result"))).toBeNull();
 
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, "resume")));

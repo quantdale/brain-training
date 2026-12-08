@@ -453,20 +453,10 @@ export default function LogicDeductionScreen(
       }>
       {inSession ? (
         <>
-          <View style={styles.scoreStrip}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Score
-            </ThemedText>
-            <AnimatedNumber
-              value={state.stats.score}
-              type="numeral"
-              themeColor="text"
-              testID={testId(GAME_ID, "score-live")}
-            />
-          </View>
           {state.phase === "question" && state.round !== null ? (
             <View style={styles.section}>
               <ClueTable
+                key={`grid:${state.sessionId}:${state.roundIndex}`}
                 round={state.round}
                 testID={testId(GAME_ID, "clue-table")}
               />
@@ -525,7 +515,9 @@ export default function LogicDeductionScreen(
           {state.phase === "roundResult" && state.round !== null ? (
             <View style={styles.section} testID={testId(GAME_ID, "round-result")}>
               <ClueTable
+                key={`${state.sessionId}:${state.roundIndex}:result`}
                 round={state.round}
+                disabled
                 testID={testId(GAME_ID, "clue-table")}
               />
               <ThemedText
@@ -716,11 +708,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-  },
-  scoreStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
   },
   finalScore: {
     alignItems: "center",

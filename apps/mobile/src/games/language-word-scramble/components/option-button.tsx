@@ -96,7 +96,7 @@ export const OptionButton = memo(function OptionButton({
           name={visual === 'correct' ? 'check' : 'close'}
           size={20}
           color={textColor}
-          testID={`status-icon-${visual === 'correct' ? 'check' : 'close'}`}
+          testID={testId(GAME_ID, 'status-icon', visual === 'correct' ? 'check' : 'close')}
         />
       ) : null}
       <ThemedText type="bodyLarge" style={{ color: textColor, textAlign: 'center' }}>

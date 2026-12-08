@@ -356,22 +356,13 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
         <>
           {state.phase === 'question' ? (
             <View style={styles.section} testID={testId(GAME_ID, 'question')}>
-              <View style={styles.scoreRow}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score', 'live')}
-                />
-              </View>
               <ThemedText type="small" themeColor="textSecondary">
                 Find the pattern, then pick the next term.
               </ThemedText>
               <SequenceChips
                 terms={puzzle.terms}
                 nextValue={null}
+                family={puzzle.family}
                 testID={testId(GAME_ID, 'sequence')}
               />
               <View style={styles.options}>
@@ -395,6 +386,7 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
               <SequenceChips
                 terms={puzzle.terms}
                 nextValue={puzzle.answer}
+                family={puzzle.family}
                 testID={testId(GAME_ID, 'result-sequence')}
               />
               <ThemedText
@@ -480,12 +472,6 @@ const styles = StyleSheet.create({
   options: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  // HUD-adjacent live score: caption + tabular numeral, never covering play.
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.two,
   },
   // Results hero: the animated final score above the metric rows.

@@ -35,7 +35,7 @@ import {
 } from '@/components/game-host';
 import type { GameHostView } from '@/components/game-host';
 
-import { OptionButton } from './components/option-button';
+import { LetterTiles } from './components/letter-tiles';
 import { QaPanel } from './components/qa-panel';
 import { ScrambledDisplay } from './components/scrambled-display';
 import { Tutorial } from './components/tutorial';
@@ -262,14 +262,54 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
     goBack();
   }, [session, goBack]);
 
-  const handleSelectOption = useCallback(
-    (index: number, event?: GestureResponderEvent) => {
+  const handlePlaceLetter = useCallback(
+    (tileIndex: number, event?: GestureResponderEvent) => {
       if (!ownsRenderedInput() || !claimPress(event)) return;
       const current = stateRef.current;
       if (current.phase !== 'play' || current.paused || current.submitted) {
         return;
       }
-      dispatchContinuation({ type: 'select-option', index });
+      liveAudioHaptics.haptic('light');
+      dispatchContinuation({ type: 'place-letter', tileIndex });
+    },
+    [dispatchContinuation, ownsRenderedInput, claimPress],
+  );
+
+  const handleUnplaceLetter = useCallback(
+    (slotIndex: number, event?: GestureResponderEvent) => {
+      if (!ownsRenderedInput() || !claimPress(event)) return;
+      const current = stateRef.current;
+      if (current.phase !== 'play' || current.paused || current.submitted) {
+        return;
+      }
+      liveAudioHaptics.haptic('light');
+      dispatchContinuation({ type: 'unplace-letter', slotIndex });
+    },
+    [dispatchContinuation, ownsRenderedInput, claimPress],
+  );
+
+  const handleBackspace = useCallback(
+    (event?: GestureResponderEvent) => {
+      if (!ownsRenderedInput() || !claimPress(event)) return;
+      const current = stateRef.current;
+      if (current.phase !== 'play' || current.paused || current.submitted) {
+        return;
+      }
+      liveAudioHaptics.haptic('light');
+      dispatchContinuation({ type: 'backspace-letter' });
+    },
+    [dispatchContinuation, ownsRenderedInput, claimPress],
+  );
+
+  const handleClear = useCallback(
+    (event?: GestureResponderEvent) => {
+      if (!ownsRenderedInput() || !claimPress(event)) return;
+      const current = stateRef.current;
+      if (current.phase !== 'play' || current.paused || current.submitted) {
+        return;
+      }
+      liveAudioHaptics.haptic('light');
+      dispatchContinuation({ type: 'clear-letters' });
     },
     [dispatchContinuation, ownsRenderedInput, claimPress],
   );
@@ -285,17 +325,13 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
     if (next === current) return;
     stateRef.current = next;
     dispatch(action);
-    if (current.currentRound !== null) {
-      const correct = current.selectedIndex === current.currentRound.correctIndex;
-      if (correct) {
-        liveAudioHaptics.playSfx('memory-tile-correct');
-        liveAudioHaptics.haptic('light');
-      } else {
-        liveAudioHaptics.playSfx('memory-tile-wrong');
-        liveAudioHaptics.haptic('warning');
-      }
+    if (next.roundOutcome === 'passed') {
+      liveAudioHaptics.playSfx('memory-tile-correct');
+      liveAudioHaptics.haptic('light');
+    } else if (next.roundOutcome === 'failed') {
+      liveAudioHaptics.playSfx('memory-tile-wrong');
+      liveAudioHaptics.haptic('warning');
     }
-
   }, [dispatch, ownsRenderedInput, claimPress]);
 
   const handleStart = useCallback(() => {
@@ -334,26 +370,6 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
     dispatchContinuation({ type: 'tutorial-close' });
   }, [tutorial, dispatchContinuation]);
 
-  // ---- Option visual state for the current round. Stable across re-renders:
-  // depends only on round-transition state (no per-tick timer drives this screen).
-  const optionVisualFor = useCallback(
-    (index: number): 'idle' | 'selected' | 'correct' | 'wrong' => {
-      if (state.phase === 'play') {
-        return index === state.selectedIndex ? 'selected' : 'idle';
-      }
-      if (state.phase === 'roundResult' && state.currentRound !== null) {
-        if (index === state.currentRound.correctIndex) {
-          return 'correct';
-        }
-        if (index === state.selectedIndex && state.roundOutcome === 'failed') {
-          return 'wrong';
-        }
-      }
-      return 'idle';
-    },
-    [state.phase, state.selectedIndex, state.roundOutcome, state.currentRound],
-  );
-
   const view: GameHostView =
     state.phase === 'intro' ? 'intro' : state.phase === 'results' ? 'results' : 'session';
 
@@ -388,35 +404,22 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
         <>
           {state.phase === 'play' && state.currentRound !== null ? (
             <>
-              <View style={styles.scoreRow}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Score
-                </ThemedText>
-                <AnimatedNumber
-                  value={state.stats.score}
-                  type="numeral"
-                  testID={testId(GAME_ID, 'score', 'live')}
-                />
-              </View>
               <ScrambledDisplay
                 scrambled={state.currentRound.scrambled}
                 category={state.currentRound.category}
               />
-              <View style={styles.optionsGrid}>
-                {state.currentRound.options.map((option, i) => (
-                  <OptionButton
-                    key={`${state.roundIndex}-${i}`}
-                    index={i}
-                    label={option}
-                    visual={optionVisualFor(i)}
-                    onPressOption={handleSelectOption}
-                  />
-                ))}
-              </View>
+              <LetterTiles
+                scrambled={state.currentRound.scrambled}
+                placedIndices={state.placedTileIndices}
+                onPlaceLetter={handlePlaceLetter}
+                onUnplaceLetter={handleUnplaceLetter}
+                onBackspace={handleBackspace}
+                onClear={handleClear}
+              />
               <GameButton
                 testID={testId(GAME_ID, 'submit')}
                 label="Submit"
-                disabled={state.selectedIndex < 0}
+                disabled={state.placedTileIndices.length < state.currentRound.scrambled.length}
                 onPress={handleSubmit}
               />
             </>
@@ -458,18 +461,16 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
                   {`"${state.currentRound.scrambled}" unscrambles to "${state.currentRound.answer}"`}
                 </ThemedText>
               </View>
-              <View style={styles.optionsGrid}>
-                {state.currentRound.options.map((option, i) => (
-                  <OptionButton
-                    key={`result-${state.roundIndex}-${i}`}
-                    index={i}
-                    label={option}
-                    visual={optionVisualFor(i)}
-                    disabled
-                    onPressOption={handleSelectOption}
-                  />
-                ))}
-              </View>
+              <LetterTiles
+                scrambled={state.currentRound.scrambled}
+                placedIndices={state.placedTileIndices}
+                disabled
+                outcome={state.roundOutcome}
+                onPlaceLetter={handlePlaceLetter}
+                onUnplaceLetter={handleUnplaceLetter}
+                onBackspace={handleBackspace}
+                onClear={handleClear}
+              />
               <GameButton
                 testID={testId(GAME_ID, 'next-round')}
                 label={isLastRound ? 'See results' : 'Next round'}
@@ -539,19 +540,6 @@ export default function WordScrambleScreen(props: WordScrambleScreenProps = {}) 
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  optionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    justifyContent: 'center',
-  },
-  // HUD-adjacent live score: caption + tabular numeral, never covering play.
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
   },
   // Inline verdict panel (PATTERNS-PLAY 7): compact, below the verdict
   // headline and above the options — the scrambled stem above stays mounted,

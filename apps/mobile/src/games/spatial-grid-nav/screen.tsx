@@ -42,7 +42,7 @@ import {
 import type { GameHostView } from "@/components/game-host";
 
 import { GameButton } from "./components/button";
-import { GridBoard, CommandList, OptionCell } from "./components/grid";
+import { GridBoard, CommandList, buildBoardAccessibilityLabel } from "./components/grid";
 import type { GridMarker } from "./components/grid";
 import { QaPanel } from "./components/qa-panel";
 import { Tutorial } from "./components/tutorial";
@@ -60,8 +60,8 @@ import {
   persistSpatialGridNavSession,
 } from "./session";
 import type { SessionPersistence } from "./session";
-import { GAME_ID, createInitialState } from "./types";
-import type { SpatialGridNavAction } from './types';
+import { GAME_ID, cellsEqual, createInitialState } from "./types";
+import type { Cell, SpatialGridNavAction } from './types';
 import { SCORING_VERSION } from "./versions";
 
 export interface SpatialGridNavScreenProps {
@@ -282,15 +282,21 @@ export default function SpatialGridNavScreen(
     goBack();
   }, [session, goBack]);
 
-  const handlePickCell = useCallback(
-    (index: number) => {
+  const handleTapCell = useCallback(
+    (cell: Cell) => {
       const current = stateRef.current;
-      if (current.phase !== "trialActive" || current.paused || session.status() !== 'active' || inputEpoch !== stateRef.current.inputEpoch || !Number.isInteger(index) || current.round === null || index < 0 || index >= current.round.options.length) {
+      if (
+        current.phase !== "trialActive" ||
+        current.paused ||
+        session.status() !== 'active' ||
+        inputEpoch !== stateRef.current.inputEpoch ||
+        current.round === null
+      ) {
         return;
       }
       const answerMs = Math.max(0, session.elapsedMs() - choiceStartedAtRef.current);
-      if (!dispatch({ type: "pick-cell", index, responseMs: answerMs })) return;
-      if (index === current.round?.correctIndex) {
+      if (!dispatch({ type: "tap-cell", cell, responseMs: answerMs })) return;
+      if (cellsEqual(cell, current.round.finalCell)) {
         liveAudioHaptics.playSfx("memory-tile-correct");
         liveAudioHaptics.haptic("light");
       } else {
@@ -368,14 +374,14 @@ export default function SpatialGridNavScreen(
         iconColor: theme.success,
       },
     ];
-    const sel = state.selectedOptionIndex;
-    if (
-      sel !== null &&
-      sel !== state.round.correctIndex &&
-      state.round.options[sel]
-    ) {
+    const picked =
+      state.selectedCell ??
+      (state.selectedOptionIndex !== null
+        ? state.round.options[state.selectedOptionIndex] ?? null
+        : null);
+    if (picked !== null && !cellsEqual(picked, state.round.finalCell)) {
       markers.push({
-        cell: state.round.options[sel],
+        cell: picked,
         color: theme.dangerSoft,
         border: theme.danger,
         icon: 'close',
@@ -444,50 +450,34 @@ export default function SpatialGridNavScreen(
            * resume. */}
           {!state.paused ? (
             <>
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                testID={testId(GAME_ID, "tap-prompt")}>
+                Tap the final cell on the grid
+              </ThemedText>
               <GridBoard
                 side={side}
                 start={state.round.start}
                 startDir={state.round.startDir}
+                obstacles={state.round.obstacles}
+                path={state.round.path}
+                revealPath={state.phase === "trialResult"}
                 markers={resultMarkers}
+                onPressCell={handleTapCell}
+                disabled={state.phase === "trialResult"}
                 testID={testId(GAME_ID, "grid")}
-                accessibilityLabel="Game board"
+                accessibilityLabel={buildBoardAccessibilityLabel(
+                  side,
+                  state.round.start,
+                  state.round.startDir,
+                  state.round.obstacles.length,
+                )}
               />
               <CommandList
                 commands={state.round.commands}
                 testID={testId(GAME_ID, "command-list")}
               />
-              {state.phase === "trialActive" ? (
-                <View style={styles.scoreRow}>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Score
-                  </ThemedText>
-                  <AnimatedNumber
-                    value={state.stats.score}
-                    type="numeral"
-                    testID={testId(GAME_ID, "score-live")}
-                  />
-                </View>
-              ) : null}
-              <View
-                style={styles.optionRow}
-                testID={testId(GAME_ID, "options-grid")}
-              >
-                {state.round.options.map((cell, i) => (
-                  <OptionCell
-                    key={i}
-                    index={i}
-                    side={side}
-                    cell={cell}
-                    selected={state.selectedOptionIndex === i}
-                    correct={
-                      state.phase === "trialResult" &&
-                      i === state.round!.correctIndex
-                    }
-                    disabled={state.phase === "trialResult"}
-                    onPress={() => handlePickCell(i)}
-                  />
-                ))}
-              </View>
             </>
           ) : null}
 
@@ -576,15 +566,5 @@ export default function SpatialGridNavScreen(
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  optionRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.two,
-  },
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
   },
 });
