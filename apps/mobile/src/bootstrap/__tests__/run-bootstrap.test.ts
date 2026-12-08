@@ -197,7 +197,7 @@ describe('runBootstrap retry/relaunch idempotency with real engines', () => {
     // First launch.
     const first = await runBootstrap(deps);
     expect(first.status).toBe('ready');
-    expect(getAllGameDefinitions()).toHaveLength(42);
+    expect(getAllGameDefinitions()).toHaveLength(35);
 
     const questsAfterFirst = await adapter.get<{ count: number }>(
       'SELECT COUNT(*) AS count FROM quests',
@@ -213,7 +213,7 @@ describe('runBootstrap retry/relaunch idempotency with real engines', () => {
     // Cold relaunch against the same durable store (retry uses the same path).
     const second = await runBootstrap(deps);
     expect(second.status).toBe('ready');
-    expect(getAllGameDefinitions()).toHaveLength(42);
+    expect(getAllGameDefinitions()).toHaveLength(35);
 
     const questsAfterSecond = await adapter.get<{ count: number }>(
       'SELECT COUNT(*) AS count FROM quests',

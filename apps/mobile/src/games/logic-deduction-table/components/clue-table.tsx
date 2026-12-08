@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { testId } from "@/sdk";
 import { ThemedText } from "@/components/themed-text";
+import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { Radii, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -187,6 +188,10 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   tab: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
     borderRadius: Radii.pill,
@@ -220,7 +225,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
-    minHeight: 40,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,

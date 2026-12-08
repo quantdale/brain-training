@@ -40,15 +40,12 @@ export const TOP_LEVEL_HREFS: readonly string[] = [
   '/games',
   '/progress',
   '/profile',
-  '/rewards',
-  '/data-management',
   '/results',
   '/(tabs)',
   '/(tabs)/index',
   '/(tabs)/games',
   '/(tabs)/progress',
   '/(tabs)/profile',
-  '/(tabs)/rewards',
 ];
 
 /**

@@ -1,19 +1,10 @@
 /**
- * Per-game analytics drill-down — `/progress-game?gameId=...`.
+ * Per-game analytics drill-down — `/progress-game?gameId=...` (Atelier Light & Dark).
  *
- * Builds its view from the canonical session rows for one game only (via
- * `buildGameInsight`). It surfaces personal records (including a "last 5"
- * recent-form average), trend series for whatever metrics that game actually
- * persisted (score / accuracy / reaction time / difficulty), and an extended
- * recent-vs-lifetime comparison. Trends omit any metric whose data is not
- * present — no metrics are invented. Reaction-time trends treat lower as
- * better when coloring movement; difficulty is shown neutrally. Neutral,
- * non-clinical language throughout.
- *
- * V2 (campaign 010) additions: a statistical trend summary (spread/consistency
- * and per-day slope of the normalized series), the personal-best history chain
- * for normalized results and raw score, a rolling-average view that smooths
- * single-session spikes, and a neutral difficulty-progression block.
+ * Surfaces personal records, available-metric trends, rolling average, personal
+ * best milestones, and window-scoped recent-vs-lifetime comparisons without
+ * statistical jargon (`±1σ`, `pp/day`, or `explainMetric` walls). Preserves
+ * retired-game attribution via `resolveGameMetadata`.
  */
 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -27,7 +18,6 @@ import {
   buildRollingAverageSeries,
   buildScoreBestHistory,
   compareRecentVsLifetime,
-  explainMetric,
   loadGameSessions,
   summarizePointTrend,
   trendImproved,
@@ -35,10 +25,21 @@ import {
   WINDOW_LABELS,
   WINDOW_ORDER,
 } from '@/analytics';
+import {
+  directionArrow,
+  formatDayLabel,
+  formatMs,
+  formatPercent,
+  formatSigned,
+  plural,
+  sparsePointLabels,
+} from '@/analytics/format';
+import { DomainArtwork } from '@/components/discovery/domain-artwork';
+import { MiniBarChart } from '@/components/progress-charts';
 import { ScreenShell } from '@/components/screen-shell';
 import { StateCard } from '@/components/shell';
+import { domainKeyFor } from '@/components/shell/domain';
 import { ThemedText } from '@/components/themed-text';
-import { MiniBarChart } from '@/components/progress-charts';
 import {
   BackLink,
   Badge,
@@ -52,14 +53,12 @@ import {
   useSafeBack,
 } from '@/components/ui';
 import { DomainColors, Radii, Spacing, type ThemeColor } from '@/constants/theme';
-import { domainKeyFor } from '@/components/shell/domain';
 import type { AppDatabase, GameSessionRecord } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 import { getGameDefinition, resolveGameMetadata } from '@/registry/registry';
 import { parseCanonicalGameId } from '@/routing/route-params';
-import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural, sparsePointLabels } from '@/analytics/format';
 
 const EMPTY: GameSessionRecord[] = [];
 
@@ -70,12 +69,9 @@ export default function ProgressGameScreen() {
   const theme = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stackedRecords = width < 360 || fontScale >= 1.5;
-  // 058: cold deep links land with an empty stack — fall back to /progress.
   const goBack = useSafeBack('/progress');
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const params = useLocalSearchParams<{ gameId?: string }>();
-  // App-owned input envelope (Campaign 053): a malformed or oversized gameId
-  // renders the empty analytics state instead of being queried.
   const gameId = parseCanonicalGameId(params.gameId) ?? '';
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -92,7 +88,6 @@ export default function ProgressGameScreen() {
     [refreshKey, gameId],
     EMPTY,
   );
-  // Recovery action for the error state: bumping the key reruns the load.
   const retry = useCallback(() => setRefreshKey((k) => k + 1), []);
   const [windowKey, setWindowKey] = useState<TimeWindowKey>('30d');
 
@@ -104,7 +99,6 @@ export default function ProgressGameScreen() {
     [data, rvlWindow, nowMs],
   );
 
-  // V2: statistical summary of the normalized series + smoothed rolling view.
   const normalizedSummary = useMemo(
     () => summarizePointTrend(insight?.series.normalized ?? []),
     [insight],
@@ -115,41 +109,28 @@ export default function ProgressGameScreen() {
     [insight],
   );
 
-  // V2: personal-best chains (normalized always; score only when persisted).
-  const bestHistory = useMemo(
-    () => buildNormalizedBestHistory(data, nowMs),
-    [data, nowMs],
-  );
-  const scoreBestHistory = useMemo(
-    () => buildScoreBestHistory(data, nowMs),
-    [data, nowMs],
-  );
-
-  // V2: neutral difficulty progression over whatever the game stored.
-  const difficultyProgression = useMemo(
-    () => buildDifficultyProgression(data),
-    [data],
-  );
+  const bestHistory = useMemo(() => buildNormalizedBestHistory(data, nowMs), [data, nowMs]);
+  const scoreBestHistory = useMemo(() => buildScoreBestHistory(data, nowMs), [data, nowMs]);
+  const difficultyProgression = useMemo(() => buildDifficultyProgression(data), [data]);
 
   const def = gameId ? resolveGameMetadata(gameId) : undefined;
   const successor =
     def?.retired && def.supersededByGameId
       ? getGameDefinition(def.supersededByGameId)
       : undefined;
-  const emptyAction =
-    !gameId
-      ? undefined
-      : def?.retired
-        ? successor
-          ? {
-              label: `View ${successor.name}`,
-              onPress: () => router.push(`/game-detail/${successor.id}`),
-            }
-          : undefined
-        : {
-            label: 'View game details',
-            onPress: () => router.push(`/game-detail/${gameId}`),
-          };
+  const emptyAction = !gameId
+    ? undefined
+    : def?.retired
+      ? successor
+        ? {
+            label: `View ${successor.name}`,
+            onPress: () => router.push(`/game-detail/${successor.id}`),
+          }
+        : undefined
+      : {
+          label: 'View game details',
+          onPress: () => router.push(`/game-detail/${gameId}`),
+        };
 
   if (!gameId || !insight) {
     return (
@@ -172,9 +153,13 @@ export default function ProgressGameScreen() {
             action={{ label: 'Try again', onPress: retry }}
           />
         ) : (
-          <StateCard variant="empty" title="No sessions yet"
+          <StateCard
+            variant="empty"
+            title="No sessions yet"
             message="Complete a session to start tracking this game's results."
-            testID="progress-game-empty" action={emptyAction} />
+            testID="progress-game-empty"
+            action={emptyAction}
+          />
         )}
       </ScreenShell>
     );
@@ -183,6 +168,7 @@ export default function ProgressGameScreen() {
   const { available } = insight;
   const identityKey = def ? domainKeyFor(def.primaryCategory) : null;
   const family = identityKey ? DomainColors[scheme][identityKey] : null;
+  const accentTextColor = family ? family.text : theme.accentText;
 
   return (
     <ScreenShell>
@@ -190,16 +176,25 @@ export default function ProgressGameScreen() {
 
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <View
-            style={[styles.domainDot, { backgroundColor: family ? family.base : theme.accent }]}
-          />
+          {identityKey ? (
+            <View
+              style={[
+                styles.emblemFrame,
+                { backgroundColor: family ? family.soft : theme.surfaceSunken },
+              ]}>
+              <DomainArtwork name={identityKey} size={28} />
+            </View>
+          ) : (
+            <View
+              style={[styles.domainDot, { backgroundColor: family ? family.base : theme.accent }]}
+            />
+          )}
           <ThemedText type="title" style={styles.titleText} testID="progress-game-title">
             {def?.name ?? gameId}
           </ThemedText>
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {plural(insight.count, 'session')} · last played {formatDayLabel(insight.lastCompletedAt)} · since{' '}
-          {formatDayLabel(insight.firstCompletedAt)}
+        <ThemedText type="bodySmall" themeColor="textSecondary">
+          {plural(insight.count, 'session')} · last played {formatDayLabel(insight.lastCompletedAt)}
         </ThemedText>
       </View>
 
@@ -213,107 +208,172 @@ export default function ProgressGameScreen() {
       ) : null}
 
       <View style={styles.scope}>
-      <ThemedText type="label" themeColor="textSecondary">Recent comparison window</ThemedText>
-      <SegmentedControl compact
-        testID="progress-game-window"
-        value={windowKey}
-        onChange={(next) => setWindowKey(next as TimeWindowKey)}
-        options={WINDOW_ORDER.map((k) => ({
-          value: k,
-          label: WINDOW_LABELS[k],
-          testID: `progress-game-window-${k}`,
-        }))}
-      />
-      <ThemedText type="caption" themeColor="textSecondary" testID="progress-game-window-scope">
-        Records and trend charts use all stored sessions. The selector scopes the recent-versus-lifetime comparison below{windowKey === 'all' ? '; All uses the last 90 days for its recent side' : ''}.
-      </ThemedText>
+        <SegmentedControl
+          compact
+          testID="progress-game-window"
+          value={windowKey}
+          onChange={(next) => setWindowKey(next as TimeWindowKey)}
+          options={WINDOW_ORDER.map((k) => ({
+            value: k,
+            label: WINDOW_LABELS[k],
+            testID: `progress-game-window-${k}`,
+          }))}
+        />
+        <ThemedText type="caption" themeColor="textSecondary" testID="progress-game-window-scope">
+          {windowKey === 'all'
+            ? 'Recent comparison uses the last 90 days vs all time.'
+            : `Recent comparison uses the last ${WINDOW_LABELS[windowKey]} vs all time.`}
+        </ThemedText>
       </View>
 
       <Entrance index={0}>
-      <Card style={styles.evidenceCard}
-        testID="progress-game-records"
-        variant="outlined" padding="md">
-        <View style={styles.cardHeader}>
-          <View style={styles.titleRow}>
-            <View
-              style={[styles.domainDot, { backgroundColor: family ? family.base : theme.accent }]}
-            />
-            <ThemedText type="eyebrow" style={family ? { color: family.softText } : undefined}>
+        <Card
+          style={styles.evidenceCard}
+          testID="progress-game-records"
+          variant="outlined"
+          padding="md">
+          <View style={styles.cardHeader}>
+            <ThemedText type="eyebrow" style={{ color: accentTextColor }}>
               {def?.primaryCategory ?? 'Game'}
             </ThemedText>
+            <Badge label={plural(insight.count, 'session')} tone="info" size="sm" />
           </View>
-          <Badge label={plural(insight.count, 'session')} tone="info" size="sm" />
-        </View>
-        <View style={styles.heroMetric}>
-          <ThemedText type="eyebrow" style={family ? { color: family.softText } : undefined}>
-            Best recorded performance
-          </ThemedText>
-          <ThemedText
-            type="numeralXl"
-            style={{ color: family ? family.softText : theme.accent }}>
-            {formatPercent(insight.bestNormalized)}
-          </ThemedText>
-        </View>
-        <View testID="progress-game-records-layout" style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
-          <Record
-            label="Best score"
-            value={available.score ? String(insight.bestScore) : '—'}
-            color={family ? family.softText : undefined}
-          />
-          <Record
-            label="Best accuracy"
-            value={available.accuracy ? formatPercent(insight.bestAccuracy ?? 0) : '—'}
-            color={family ? family.softText : undefined}
-          />
-          <Record
-            label="Fastest session"
-            value={insight.fastestMs === null ? '—' : formatMs(insight.fastestMs)}
-            color={family ? family.softText : undefined}
-          />
-          <Record
-            label="Best reaction"
-            value={available.reaction && insight.bestReactionMs !== null ? formatMs(insight.bestReactionMs) : '—'}
-            color={family ? family.softText : undefined}
-          />
-          <Record
-            label="Avg performance"
-            value={formatPercent(insight.avgNormalized)}
-            color={family ? family.softText : undefined}
-          />
-          {insight.recentFormNormalized !== null ? (
+          <View style={styles.heroMetric}>
+            <ThemedText type="eyebrow" themeColor="textSecondary">
+              Best performance
+            </ThemedText>
+            <ThemedText type="numeralXl" style={{ color: accentTextColor }}>
+              {formatPercent(insight.bestNormalized)}
+            </ThemedText>
+          </View>
+          <View
+            testID="progress-game-records-layout"
+            style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
             <Record
-              label={`Last ${insight.recentFormCount} avg`}
-              value={formatPercent(insight.recentFormNormalized)}
-              color={family ? family.softText : undefined}
+              label="Best score"
+              value={available.score ? String(insight.bestScore) : '—'}
+              color={accentTextColor}
             />
-          ) : null}
-        </View>
-      </Card>
+            <Record
+              label="Best accuracy"
+              value={available.accuracy ? formatPercent(insight.bestAccuracy ?? 0) : '—'}
+              color={accentTextColor}
+            />
+            <Record
+              label="Fastest session"
+              value={insight.fastestMs === null ? '—' : formatMs(insight.fastestMs)}
+              color={accentTextColor}
+            />
+            <Record
+              label="Best reaction"
+              value={
+                available.reaction && insight.bestReactionMs !== null
+                  ? formatMs(insight.bestReactionMs)
+                  : '—'
+              }
+              color={accentTextColor}
+            />
+            <Record
+              label="Avg performance"
+              value={formatPercent(insight.avgNormalized)}
+              color={accentTextColor}
+            />
+            {insight.recentFormNormalized !== null ? (
+              <Record
+                label={`Last ${insight.recentFormCount} avg`}
+                value={formatPercent(insight.recentFormNormalized)}
+                color={accentTextColor}
+              />
+            ) : null}
+          </View>
+        </Card>
       </Entrance>
 
-      <Card style={styles.evidenceCard} testID="progress-game-trend-summary">
-        <ThemedText type="headline">All-time trend summary</ThemedText>
-        <View style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
+      <Card style={styles.evidenceCard} testID="progress-game-rvl">
+        <ThemedText type="headline">Recent vs lifetime</ThemedText>
+        {windowKey === 'all' ? (
+          <ThemedText type="caption" themeColor="textSecondary">
+            All uses a 90-day recent comparison.
+          </ThemedText>
+        ) : null}
+        <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
           <Record
-            label="Sessions in series"
-            value={String(normalizedSummary.count)}
+            label={`Avg (${WINDOW_LABELS[rvlWindow]})`}
+            value={rvl.recentAvgNormalized === null ? '—' : formatPercent(rvl.recentAvgNormalized)}
           />
+          <Record label="Avg (all)" value={formatPercent(rvl.lifetimeAvgNormalized)} />
+          <Record
+            label="Change"
+            value={
+              rvl.deltaAvgNormalized === null
+                ? '—'
+                : `${formatSigned(Math.round((rvl.deltaAvgNormalized ?? 0) * 100))} pts`
+            }
+          />
+        </View>
+        {rvl.lifetimeAvgAccuracy !== null ? (
+          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
+            <Record
+              label={`Acc (${WINDOW_LABELS[rvlWindow]})`}
+              value={rvl.recentAvgAccuracy === null ? '—' : formatPercent(rvl.recentAvgAccuracy)}
+            />
+            <Record label="Acc (all)" value={formatPercent(rvl.lifetimeAvgAccuracy)} />
+            <Record
+              label="Change"
+              value={
+                rvl.deltaAvgAccuracy === null
+                  ? '—'
+                  : `${formatSigned(Math.round((rvl.deltaAvgAccuracy ?? 0) * 100))} pts`
+              }
+            />
+          </View>
+        ) : null}
+        {rvl.lifetimeAvgReactionMs !== null ? (
+          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
+            <Record
+              label={`React (${WINDOW_LABELS[rvlWindow]})`}
+              value={rvl.recentAvgReactionMs === null ? '—' : formatMs(rvl.recentAvgReactionMs)}
+            />
+            <Record label="React (all)" value={formatMs(rvl.lifetimeAvgReactionMs)} />
+            <Record
+              label="Change (lower is better)"
+              value={
+                rvl.deltaAvgReactionMs === null
+                  ? '—'
+                  : `${formatSigned(Math.round(rvl.deltaAvgReactionMs))}ms`
+              }
+            />
+          </View>
+        ) : null}
+        {rvl.lifetimeAvgDifficulty !== null ? (
+          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
+            <Record
+              label={`Difficulty (${WINDOW_LABELS[rvlWindow]})`}
+              value={rvl.recentAvgDifficulty === null ? '—' : formatPercent(rvl.recentAvgDifficulty)}
+            />
+            <Record label="Difficulty (all)" value={formatPercent(rvl.lifetimeAvgDifficulty)} />
+            <Record
+              label="Change"
+              value={
+                rvl.deltaAvgDifficulty === null
+                  ? '—'
+                  : `${formatSigned(Math.round((rvl.deltaAvgDifficulty ?? 0) * 100))}%`
+              }
+            />
+          </View>
+        ) : null}
+      </Card>
+
+      <Card style={styles.evidenceCard} testID="progress-game-trend-summary">
+        <ThemedText type="headline">All-time series</ThemedText>
+        <View style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
+          <Record label="Sessions" value={String(normalizedSummary.count)} />
           <Record
             label="Consistency"
             value={
-              normalizedSummary.consistency === null ? '—' : formatPercent(normalizedSummary.consistency)
-            }
-          />
-          <Record
-            label="Swing (±1σ)"
-            value={normalizedSummary.stdDev === null ? '—' : formatPercent(normalizedSummary.stdDev)}
-          />
-          <Record
-            label="Slope / day (all-time series)"
-            value={
-              normalizedSummary.slopePerDay === null
+              normalizedSummary.consistency === null
                 ? '—'
-                : `${formatSigned(Math.round(normalizedSummary.slopePerDay * 1000) / 10)} pp/day`
+                : formatPercent(normalizedSummary.consistency)
             }
           />
         </View>
@@ -325,131 +385,122 @@ export default function ProgressGameScreen() {
             {directionArrow(normalizedSummary.direction)}{' '}
             {normalizedSummary.delta === null
               ? ''
-              : `${formatSigned(Math.round(normalizedSummary.delta * 100))} percentage points first → last`}
+              : `${formatSigned(Math.round(normalizedSummary.delta * 100))} pts first → last`}
           </ThemedText>
         ) : (
           <ThemedText type="caption" themeColor="textSecondary">
-            Not enough movement to describe a direction yet.
+            More sessions needed to show a trend.
           </ThemedText>
         )}
-        <ThemedText type="caption" themeColor="textSecondary">
-          {explainMetric('trend-summary')}
-        </ThemedText>
       </Card>
 
       <SectionGrid>
-      {rollingSeries.length > 0 ? (
-        <Card style={styles.evidenceCard} testID="progress-game-rolling">
-          <View style={styles.cardHeader}>
-            <ThemedText type="subtitle">Rolling average</ThemedText>
-            <ThemedText type="smallBold">
-              {formatPercent(rollingSeries[rollingSeries.length - 1].value)}
-            </ThemedText>
-          </View>
-          <MiniBarChart
-            values={rollingSeries.map((p) => p.value)}
-            testID="progress-game-rolling-chart"
-            labels={sparsePointLabels(rollingSeries)}
-            emptyLabel="Not enough sessions yet"
-            summary={`Rolling last-${ROLLING_AVERAGE_SESSIONS}-session average across ${rollingSeries.length} points, latest ${formatPercent(rollingSeries[rollingSeries.length - 1].value)}.`}
-          />
-          <ThemedText type="caption" themeColor="textSecondary">
-            Mean of the last {ROLLING_AVERAGE_SESSIONS} sessions at each point.{' '}
-            {explainMetric('rolling-average')}
-          </ThemedText>
-        </Card>
-      ) : null}
+        {rollingSeries.length > 0 ? (
+          <Card style={styles.evidenceCard} testID="progress-game-rolling">
+            <View style={styles.cardHeader}>
+              <ThemedText type="headline">Rolling average</ThemedText>
+              <ThemedText type="label">
+                {formatPercent(rollingSeries[rollingSeries.length - 1].value)}
+              </ThemedText>
+            </View>
+            <MiniBarChart
+              values={rollingSeries.map((p) => p.value)}
+              testID="progress-game-rolling-chart"
+              labels={sparsePointLabels(rollingSeries)}
+              emptyLabel="Not enough sessions yet"
+              summary={`Rolling last-${ROLLING_AVERAGE_SESSIONS}-session average across ${rollingSeries.length} points, latest ${formatPercent(rollingSeries[rollingSeries.length - 1].value)}.`}
+            />
+          </Card>
+        ) : null}
 
-      {bestHistory.current !== null ? (
-        <Card style={styles.evidenceCard} testID="progress-game-pb">
-          <ThemedText type="subtitle">Best-result history</ThemedText>
-          <View style={styles.rows}>
-            {bestHistory.events.slice(-5).map((event) => (
-              <View
-                key={`${event.t}-${event.value}`}
-                style={styles.row}
-                testID={`progress-game-pb-${event.t}`}>
-                <ThemedText type="small">{formatDayLabel(event.t)}</ThemedText>
-                <ThemedText type="smallBold">{formatPercent(event.value)}</ThemedText>
-              </View>
-            ))}
-          </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Current best has stood{' '}
-            {bestHistory.standingDays === 0 ? 'less than a day' : `${bestHistory.standingDays ?? 0}d`} ·
-            raised {bestHistory.timesBeaten} time{bestHistory.timesBeaten === 1 ? '' : 's'}.{' '}
-            {explainMetric('personal-best-history')}
-          </ThemedText>
-        </Card>
-      ) : null}
+        {bestHistory.current !== null ? (
+          <Card style={styles.evidenceCard} testID="progress-game-pb">
+            <ThemedText type="headline">Best-result history</ThemedText>
+            <View style={styles.rows}>
+              {bestHistory.events.slice(-5).map((event) => (
+                <View
+                  key={`${event.t}-${event.value}`}
+                  style={styles.row}
+                  testID={`progress-game-pb-${event.t}`}>
+                  <ThemedText type="bodySmall">{formatDayLabel(event.t)}</ThemedText>
+                  <ThemedText type="label">{formatPercent(event.value)}</ThemedText>
+                </View>
+              ))}
+            </View>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Standing{' '}
+              {bestHistory.standingDays === 0 ? 'today' : `${bestHistory.standingDays ?? 0}d`} ·
+              raised {plural(bestHistory.timesBeaten, 'time')}
+            </ThemedText>
+          </Card>
+        ) : null}
       </SectionGrid>
 
       {scoreBestHistory !== null && scoreBestHistory.events.length >= 2 ? (
         <Card style={styles.evidenceCard} testID="progress-game-pb-score">
-          <ThemedText type="subtitle">Score-record history</ThemedText>
+          <ThemedText type="headline">Score-record history</ThemedText>
           <View style={styles.rows}>
             {scoreBestHistory.events.slice(-5).map((event) => (
               <View
                 key={`${event.t}-${event.value}`}
                 style={styles.row}
                 testID={`progress-game-pb-score-${event.t}`}>
-                <ThemedText type="small">{formatDayLabel(event.t)}</ThemedText>
-                <ThemedText type="smallBold">{Math.round(event.value)}</ThemedText>
+                <ThemedText type="bodySmall">{formatDayLabel(event.t)}</ThemedText>
+                <ThemedText type="label">{Math.round(event.value)}</ThemedText>
               </View>
             ))}
           </View>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {explainMetric('personal-best-history')}
-          </ThemedText>
         </Card>
       ) : null}
+
       <SectionGrid>
-      <TrendBlock
-        testID="progress-game-trend-normalized"
-        label="Performance (normalized)"
-        format={(value) => formatPercent(value)}
-        points={insight.series.normalized}
-      />
-      {available.score ? (
         <TrendBlock
-          testID="progress-game-trend-score"
-          label="Score"
-          points={insight.series.score}
-          format={(v) => String(Math.round(v))}
+          testID="progress-game-trend-normalized"
+          label="Performance"
+          format={(value) => formatPercent(value)}
+          points={insight.series.normalized}
         />
-      ) : null}
-      {available.accuracy ? (
-        <TrendBlock
-          testID="progress-game-trend-accuracy"
-          label="Accuracy"
-          points={insight.series.accuracy}
-          format={(v) => formatPercent(v)}
-          chartTone="success"
-        />
-      ) : null}
-      {available.reaction ? (
-        <TrendBlock
-          testID="progress-game-trend-reaction"
-          label="Reaction time (lower is better)"
-          points={insight.series.reaction}
-          format={(v) => formatMs(v)}
-          tone="lower-better"
-          chartTone="info"
-        />
-      ) : null}
-      {available.difficulty ? (
-        <TrendBlock
-          testID="progress-game-trend-difficulty"
-          label="Difficulty (challenge rating)"
-          points={insight.series.difficulty}
-          format={(v) => formatPercent(v)}
-          tone="neutral"
-        />
-      ) : null}
+        {available.score ? (
+          <TrendBlock
+            testID="progress-game-trend-score"
+            label="Score"
+            points={insight.series.score}
+            format={(v) => String(Math.round(v))}
+          />
+        ) : null}
+        {available.accuracy ? (
+          <TrendBlock
+            testID="progress-game-trend-accuracy"
+            label="Accuracy"
+            points={insight.series.accuracy}
+            format={(v) => formatPercent(v)}
+            chartTone="success"
+          />
+        ) : null}
+        {available.reaction ? (
+          <TrendBlock
+            testID="progress-game-trend-reaction"
+            label="Reaction time (lower is better)"
+            points={insight.series.reaction}
+            format={(v) => formatMs(v)}
+            tone="lower-better"
+            chartTone="info"
+          />
+        ) : null}
+        {available.difficulty ? (
+          <TrendBlock
+            testID="progress-game-trend-difficulty"
+            label="Difficulty (challenge rating)"
+            points={insight.series.difficulty}
+            format={(v) => formatPercent(v)}
+            tone="neutral"
+          />
+        ) : null}
       </SectionGrid>
+
       {difficultyProgression.available ? (
         <Card style={styles.evidenceCard} testID="progress-game-difficulty-progression">
-          <ThemedText type="subtitle">Difficulty progression</ThemedText>
+          <ThemedText type="headline">Difficulty progression</ThemedText>
           <View style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
             <Record
               label="First challenge"
@@ -464,7 +515,7 @@ export default function ProgressGameScreen() {
               value={formatPercent(difficultyProgression.peak ?? 0)}
             />
             <Record
-              label="At/above your median"
+              label="At/above median"
               value={
                 difficultyProgression.atOrAboveMedianShare === null
                   ? '—'
@@ -475,90 +526,14 @@ export default function ProgressGameScreen() {
           {difficultyProgression.delta !== null && difficultyProgression.delta !== 0 ? (
             <ThemedText type="caption" themeColor="textSecondary">
               {directionArrow(difficultyProgression.direction)}{' '}
-              {formatSigned(Math.round(difficultyProgression.delta * 100))}% first → latest.
+              {formatSigned(Math.round(difficultyProgression.delta * 100))}% first → latest
             </ThemedText>
           ) : null}
-          <ThemedText type="caption" themeColor="textSecondary">
-            {explainMetric('difficulty-progression')}
-          </ThemedText>
         </Card>
       ) : null}
 
-      <Card style={styles.evidenceCard} testID="progress-game-rvl">
-        <ThemedText type="subtitle">Recent vs lifetime</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Average normalized performance over the last {WINDOW_LABELS[rvlWindow]} versus all-time{windowKey === 'all' ? ' (All uses a 90-day recent comparison)' : ''}.
-        </ThemedText>
-        <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
-          <Record
-            label={`Avg (${WINDOW_LABELS[rvlWindow]})`}
-            value={rvl.recentAvgNormalized === null ? '—' : formatPercent(rvl.recentAvgNormalized)}
-          />
-          <Record label="Avg (all)" value={formatPercent(rvl.lifetimeAvgNormalized)} />
-          <Record
-            label="Change (percentage points)"
-            value={
-              rvl.deltaAvgNormalized === null
-                ? '—'
-                : formatSigned(Math.round((rvl.deltaAvgNormalized ?? 0) * 100)) + ' pp'
-            }
-          />
-        </View>
-        {rvl.lifetimeAvgAccuracy !== null ? (
-          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
-            <Record
-              label={`Acc (${WINDOW_LABELS[rvlWindow]})`}
-              value={rvl.recentAvgAccuracy === null ? '—' : formatPercent(rvl.recentAvgAccuracy)}
-            />
-            <Record label="Acc (all)" value={formatPercent(rvl.lifetimeAvgAccuracy)} />
-            <Record
-              label="Change (percentage points)"
-              value={
-                rvl.deltaAvgAccuracy === null
-                  ? '—'
-                  : formatSigned(Math.round((rvl.deltaAvgAccuracy ?? 0) * 100)) + ' pp'
-              }
-            />
-          </View>
-        ) : null}
-        {rvl.lifetimeAvgReactionMs !== null ? (
-          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
-            <Record
-              label={`React (${WINDOW_LABELS[rvlWindow]})`}
-              value={rvl.recentAvgReactionMs === null ? '—' : formatMs(rvl.recentAvgReactionMs)}
-            />
-            <Record label="React (all)" value={formatMs(rvl.lifetimeAvgReactionMs)} />
-            <Record
-              label="Δ react (− is better)"
-              value={
-                rvl.deltaAvgReactionMs === null
-                  ? '—'
-                  : formatSigned(Math.round(rvl.deltaAvgReactionMs)) + 'ms'
-              }
-            />
-          </View>
-        ) : null}
-        {rvl.lifetimeAvgDifficulty !== null ? (
-          <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
-            <Record
-              label={`Difficulty (${WINDOW_LABELS[rvlWindow]})`}
-              value={rvl.recentAvgDifficulty === null ? '—' : formatPercent(rvl.recentAvgDifficulty)}
-            />
-            <Record label="Difficulty (all)" value={formatPercent(rvl.lifetimeAvgDifficulty)} />
-            <Record
-              label="Δ difficulty"
-              value={
-                rvl.deltaAvgDifficulty === null
-                  ? '—'
-                  : formatSigned(Math.round((rvl.deltaAvgDifficulty ?? 0) * 100)) + '%'
-              }
-            />
-          </View>
-        ) : null}
-      </Card>
-
       <Card style={styles.evidenceCard} testID="progress-game-recent">
-        <ThemedText type="subtitle">Recent sessions</ThemedText>
+        <ThemedText type="headline">Recent sessions</ThemedText>
         <View style={styles.rows}>
           {data.slice(0, 10).map((session) => (
             <ListRow
@@ -577,13 +552,6 @@ export default function ProgressGameScreen() {
   );
 }
 
-/**
- * One metric trend card. `tone` controls how the first→last movement is
- * colored: `higher-better` (default) greens a rise, `lower-better` (e.g.
- * reaction time) greens a fall, and `neutral` (e.g. difficulty, which is
- * neither good nor bad) never colors the movement. `chartTone` is the metric
- * identity fill for the bars.
- */
 function TrendBlock({
   testID,
   label,
@@ -594,7 +562,6 @@ function TrendBlock({
 }: {
   testID: string;
   label: string;
-  /** Chronological series (oldest first) — values plus their timestamps. */
   points: readonly { t: number; value: number }[];
   format?: (v: number) => string;
   tone?: 'higher-better' | 'lower-better' | 'neutral';
@@ -609,10 +576,10 @@ function TrendBlock({
   return (
     <Card style={styles.evidenceCard} testID={testID}>
       <View style={styles.cardHeader}>
-        <ThemedText type="subtitle">{label}</ThemedText>
+        <ThemedText type="headline">{label}</ThemedText>
         {values.length > 0 ? (
           <ThemedText
-            type="smallBold"
+            type="label"
             themeColor={
               tone === 'neutral'
                 ? 'textSecondary'
@@ -640,7 +607,7 @@ function TrendBlock({
       />
       {points.length > 1 ? (
         <ThemedText type="caption" themeColor="textSecondary">
-          {formatDayLabel(points[0].t)} → {formatDayLabel(points[points.length - 1].t)} · oldest → newest.
+          {formatDayLabel(points[0].t)} → {formatDayLabel(points[points.length - 1].t)}
         </ThemedText>
       ) : null}
     </Card>
@@ -658,10 +625,7 @@ function Record({ label, value, color }: { label: string; value: string; color?:
         style={color ? { color } : undefined}>
         {value}
       </ThemedText>
-      <ThemedText
-        type="caption"
-        themeColor={color ? undefined : 'textSecondary'}
-        style={color ? { color } : undefined}>
+      <ThemedText type="caption" themeColor="textSecondary">
         {label}
       </ThemedText>
     </View>
@@ -672,6 +636,13 @@ const styles = StyleSheet.create({
   evidenceCard: { gap: Spacing.two },
   header: {
     gap: Spacing.one,
+  },
+  emblemFrame: {
+    width: 36,
+    height: 36,
+    borderRadius: Radii.small,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleText: { flexShrink: 1, minWidth: 0, maxWidth: '100%' },
   titleRow: {

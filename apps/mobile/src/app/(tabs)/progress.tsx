@@ -1,9 +1,17 @@
 /**
- * Progress presents the canonical current rating before selected-window
- * performance and activity evidence. Advanced balance/volume/engagement views
- * remain available behind an explicit disclosure, using the same pure analytics
- * and persisted snapshot. A normalized result is never labelled a rating delta.
- * Input-aware focus refresh and database failure recovery stay unchanged.
+ * Progress — Atelier Light & Dark overview (change 087, task 1.2).
+ *
+ * Hierarchy:
+ *   1. Overall Rating hero card (canonical lifetime composite + coverage ring).
+ *   2. Compact 7d / 30d / 90d / All segmented selector scoping activity,
+ *      period comparison, and domain movement directly below.
+ *   3. Calm 12-week emerald rounded-square activity heatmap.
+ *   4. Domain rows with flat-2D geometric emblems (`assets/artwork/*.png`)
+ *      and signed window deltas.
+ *   5. Period comparison, recent narrative, per-game records (via
+ *      `resolveGameMetadata` so retired games keep attribution), and recent
+ *      sessions, plus progressive disclosure for deeper balance/volume/mastery
+ *      insights.
  */
 
 import { router, useFocusEffect } from 'expo-router';
@@ -22,24 +30,22 @@ import {
   buildDomainBreadthPerformance,
   buildDomainInsights,
   buildNormalizedBestHistory,
+  buildProgressConsistency,
+  buildProgressMovement,
   buildRollingAverageSeries,
   buildSessionVolume,
   buildTrainingBalance,
   buildWeeklyBalance,
+  buildWorkoutAnalytics,
+  buildNextConsideration,
   balanceCoverage,
   balanceEffectiveDomains,
-  COOCCURRENCE_CAPTION,
   compareRecentVsLifetime,
   daysSinceLastSession,
   explainComposite,
-  explainMetric,
   filterByWindow,
-  loadProgressSnapshot,
-  buildWorkoutAnalytics,
-  buildNextConsideration,
-  buildProgressConsistency,
-  buildProgressMovement,
   formatDaysSince,
+  loadProgressSnapshot,
   type CalendarDay,
   type CompositeExplanation,
   type DomainInsight,
@@ -50,25 +56,33 @@ import {
   type ProgressSnapshot,
   type RecentVsLifetime,
   type TimeWindowKey,
+  WINDOW_DAYS,
   WINDOW_LABELS,
   WINDOW_ORDER,
-  WINDOW_DAYS,
 } from '@/analytics';
-import { ScreenShell } from '@/components/screen-shell';
-import { StateCard } from '@/components/shell';
-import { MasteryInsights } from '@/components/mastery/mastery-insights';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import {
-  CalendarHeatmap,
+  directionArrow,
+  formatDayLabel,
+  formatMs,
+  formatPercent,
+  formatSigned,
+  plural,
+} from '@/analytics/format';
+import { DomainArtwork } from '@/components/discovery/domain-artwork';
+import { MasteryInsights } from '@/components/mastery/mastery-insights';
+import {
   CompareBars,
-  HeatmapCell,
   MiniBarChart,
   StackedShareBar,
 } from '@/components/progress-charts';
+import { ScreenShell } from '@/components/screen-shell';
+import { StateCard } from '@/components/shell';
+import { domainKeyFor, domainSlug } from '@/components/shell/domain';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import {
-  Button,
   Badge,
+  Button,
   Card,
   Entrance,
   ProgressBar,
@@ -81,21 +95,18 @@ import {
   SkeletonText,
 } from '@/components/ui';
 import { DomainColors, Radii, Spacing } from '@/constants/theme';
-import { domainKeyFor, domainSlug } from '@/components/shell/domain';
-import type { AppDatabase, GameSessionRecord, WorkoutInstance } from '@/db';
+import { getDb, type AppDatabase, type GameSessionRecord, type WorkoutInstance } from '@/db';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDbData } from '@/hooks/use-db-data';
-import { getDb } from "@/db";
+import { useTheme } from '@/hooks/use-theme';
+import { localDateForTimestamp } from '@/platform/local-calendar';
 import {
   progressionInputFingerprint,
   readNewestProgressionInput,
-} from "@/progression/focus-sync";
-import { useTheme } from '@/hooks/use-theme';
-import { localDateForTimestamp } from '@/platform/local-calendar';
-import { GAME_CATEGORIES as DOMAINS } from '@/sdk';
-import { levelForXp, levelProgress, xpIntoLevel, xpForNextLevel } from '@/rating';
+} from '@/progression/focus-sync';
+import { levelForXp, levelProgress, xpForNextLevel, xpIntoLevel } from '@/rating';
 import { resolveGameMetadata } from '@/registry/registry';
-import { directionArrow, formatDayLabel, formatMs, formatPercent, formatSigned, plural } from '@/analytics/format';
+import { GAME_CATEGORIES as DOMAINS } from '@/sdk';
 import { localDateString } from '@/workout/today';
 
 /** Rolling-average width (sessions) for the overview refinement. */
@@ -107,8 +118,11 @@ const WORKOUT_RECENT_LIMIT = 30;
 /** How many weekly slices the balance-history strip shows. */
 const BALANCE_HISTORY_WEEKS = 4;
 
-/** Day cells in the first-viewport consistency rail (the most recent days). */
+/** Day cells in the consistency rail (the most recent days). */
 const CONSISTENCY_RAIL_DAYS = 14;
+
+/** Calendar span for the 12-week overview heatmap (days). */
+const OVERVIEW_CALENDAR_DAYS = 84;
 
 interface ProgressData extends ProgressSnapshot {
   /** Persisted workout instances for the lookback window (may be empty). */
@@ -128,24 +142,10 @@ const EMPTY_DATA: ProgressData = {
   workoutsCompletedLifetime: 0,
 };
 
-/** Calendar span for the overview heatmap (days). */
-const OVERVIEW_CALENDAR_DAYS = 84; // ~12 weeks
-
 /**
  * Pure focus-throttle decision (061, unit-tested; INPUT-AWARE from 072).
- *
- * The original predicate was a pure time window, and the comment defended it
- * with "sessions take minutes, so a bounce inside this window cannot hide real
- * data". That reasoning covers a session completed in the PAST — it does not
- * cover one completed *in this app, seconds ago*: a player finishes a workout
- * and returns to Progress inside the window, and the reload is skipped, so the
- * screen reports a pre-workout state with a fresh timestamp. The timestamp is
- * what makes it look current.
- *
- * So a changed input (the newest persisted session) always forces a reload,
- * exactly as the shared progression gate already does. `lastFingerprint` is
- * maintained by the screen, which is the only place that knows when a load
- * actually completed.
+ * A changed newest-session fingerprint always forces a reload so a session
+ * completed seconds ago is never hidden behind the time window.
  */
 const FOCUS_RELOAD_MIN_MS = 5000;
 
@@ -159,46 +159,42 @@ export function shouldScheduleFocusReload(
     return true;
   }
   const elapsed = nowMs - lastLoadMs;
-  return lastLoadMs === 0 || elapsed < 0 || elapsed > FOCUS_RELOAD_MIN_MS ||
-    localDateForTimestamp(lastLoadMs) !== localDateForTimestamp(nowMs);
+  return (
+    lastLoadMs === 0 ||
+    elapsed < 0 ||
+    elapsed > FOCUS_RELOAD_MIN_MS ||
+    localDateForTimestamp(lastLoadMs) !== localDateForTimestamp(nowMs)
+  );
 }
 
 async function load(db: AppDatabase): Promise<ProgressData> {
   const snapshot = await loadProgressSnapshot(db, Date.now());
-  // Read-only workout consumption through the existing repository API: one
-  // bounded newest-first read (`WorkoutRepository.listRecent`, campaign 010
-  // W22) replaces the former per-day getByDate walk, plus the O(1) completed
-  // counter. Optional chaining keeps analytics alive when the repository
-  // itself is unavailable (partial fakes, degraded db) — the workout card
-  // just hides.
   const workouts = (await db.workouts?.listRecent?.(WORKOUT_RECENT_LIMIT)) ?? [];
   const workoutsCompletedLifetime =
     (await db.workouts?.countCompleted?.(localDateString(new Date()))) ?? 0;
   return { ...snapshot, workouts, workoutsCompletedLifetime };
 }
 
+/** Emerald stepped intensity opacity for active heatmap squares. */
+function emeraldOpacity(intensity: number): number {
+  if (intensity <= 0) return 0;
+  if (intensity < 0.34) return 0.32;
+  if (intensity < 0.67) return 0.58;
+  if (intensity < 0.9) return 0.8;
+  return 1;
+}
+
 export default function ProgressScreen() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [nowMs, setNowMs] = useState(0);
-  // 061/072: throttle focus reloads — the snapshot materializes the whole
-  // history, so a bounce within 5s of a load needlessly re-materializes it.
-  // The throttle is INPUT-AWARE: a changed newest-session fingerprint always
-  // forces a reload, so a session completed in-app is never hidden behind the
-  // window (the pure-time version could, and did).
   const lastLoadRef = useRef(0);
-  // The fingerprint of the newest session the last COMPLETED load observed. The
-  // focus handler cannot read it synchronously (it needs the db), so the gate
-  // works from the fingerprint captured when a load settles.
   const lastFingerprintRef = useRef<string | null>(null);
+
   useFocusEffect(
     useCallback(() => {
       const now = Date.now();
       setNowMs(now);
       void (async () => {
-        // The gate must never be the thing that breaks the screen: an
-        // uninitialized db makes `getDb()` throw, and a focus handler that
-        // throws takes the whole route with it. On any failure we fall back to
-        // the pure time window, which is the pre-072 behavior and always safe.
         let fingerprint: string | null = null;
         try {
           const newest = await readNewestProgressionInput(getDb(), now);
@@ -206,7 +202,14 @@ export default function ProgressScreen() {
         } catch {
           fingerprint = null;
         }
-        if (shouldScheduleFocusReload(lastLoadRef.current, now, fingerprint ?? '', lastFingerprintRef.current)) {
+        if (
+          shouldScheduleFocusReload(
+            lastLoadRef.current,
+            now,
+            fingerprint ?? '',
+            lastFingerprintRef.current,
+          )
+        ) {
           lastLoadRef.current = now;
           setRefreshKey((k) => k + 1);
         }
@@ -218,12 +221,7 @@ export default function ProgressScreen() {
     label: 'progress',
     isEmpty: (value) => value.sessions.length === 0,
   });
-  // Record the fingerprint a COMPLETED load observed, so the next focus can
-  // tell "nothing changed" from "something changed while the window ran".
-  // The EMPTY case must encode exactly like the focus side
-  // (`progressionInputFingerprint(null) === ''`): synthesizing an
-  // `@0` placeholder here made an empty account compare `'' ≠ "@0"` on every
-  // focus, permanently defeating the throttle's "nothing changed" branch.
+
   useEffect(() => {
     if (!loaded || error) {
       return;
@@ -233,13 +231,13 @@ export default function ProgressScreen() {
       newest ? { id: newest.id, completedAt: newest.completedAt } : null,
     );
   }, [loaded, error, data]);
-  // Recovery action for the error state: bumping the key reruns the load, and
-  // the fingerprint check must not throttle the retry.
+
   const retry = useCallback(() => {
     lastLoadRef.current = 0;
     lastFingerprintRef.current = null;
     setRefreshKey((k) => k + 1);
   }, []);
+
   const [windowKey, setWindowKey] = useState<TimeWindowKey>('30d');
   const [showInsights, setShowInsights] = useState(false);
 
@@ -258,7 +256,10 @@ export default function ProgressScreen() {
     [data.ratings, nowMs],
   );
 
-  const calendarDays = windowKey === 'all' ? OVERVIEW_CALENDAR_DAYS : (WINDOW_DAYS[windowKey] ?? OVERVIEW_CALENDAR_DAYS);
+  const calendarDays =
+    windowKey === 'all'
+      ? OVERVIEW_CALENDAR_DAYS
+      : Math.min(WINDOW_DAYS[windowKey] ?? OVERVIEW_CALENDAR_DAYS, OVERVIEW_CALENDAR_DAYS);
   const calendar = useMemo(
     () => buildActivityCalendar(data.sessions, calendarDays, nowMs),
     [data.sessions, calendarDays, nowMs],
@@ -270,17 +271,14 @@ export default function ProgressScreen() {
     [data.sessions, rvlWindow, nowMs],
   );
 
-  // Training balance: each session counts toward its game's primary domain.
+  const resolveDomain = useCallback(
+    (gameId: string) => resolveGameMetadata(gameId)?.primaryCategory ?? null,
+    [],
+  );
+
   const trainingBalance = useMemo(
-    () =>
-      buildTrainingBalance(
-        data.sessions,
-        (gameId) => resolveGameMetadata(gameId)?.primaryCategory ?? null,
-        DOMAINS,
-        nowMs,
-        windowKey,
-      ),
-    [data.sessions, nowMs, windowKey],
+    () => buildTrainingBalance(data.sessions, resolveDomain, DOMAINS, nowMs, windowKey),
+    [data.sessions, resolveDomain, nowMs, windowKey],
   );
   const balanceSegments = useMemo(
     () =>
@@ -290,13 +288,11 @@ export default function ProgressScreen() {
     [trainingBalance],
   );
 
-  // Whole days since the most recent stored session (staleness indicator).
   const daysSinceLast = useMemo(
     () => daysSinceLastSession(data.sessions, nowMs),
     [data.sessions, nowMs],
   );
 
-  // V2: session volume in-window vs the preceding equal-length window.
   const volume = useMemo(
     () => buildSessionVolume(data.sessions, nowMs, windowKey),
     [data.sessions, nowMs, windowKey],
@@ -322,11 +318,6 @@ export default function ProgressScreen() {
     return rows;
   }, [volume, windowKey]);
 
-  // V2: cross-category comparison (ratings + in-window per-category activity).
-  const resolveDomain = useCallback(
-    (gameId: string) => resolveGameMetadata(gameId)?.primaryCategory ?? null,
-    [],
-  );
   const categoryComparison = useMemo(
     () =>
       buildCategoryComparison({
@@ -339,28 +330,22 @@ export default function ProgressScreen() {
     [domainInsights, data.sessions, resolveDomain, nowMs, windowKey],
   );
 
-  // V2: workout-completion analytics over the read-only instance walk.
   const workoutAnalytics = useMemo(
     () => buildWorkoutAnalytics(data.workouts, data.workoutsCompletedLifetime),
     [data.workouts, data.workoutsCompletedLifetime],
   );
   const hasWorkoutData = data.workouts.length > 0 || data.workoutsCompletedLifetime > 0;
 
-  // V2: domain-breadth co-occurrence view (presentation of co-occurrence only).
   const breadth = useMemo(
     () => buildDomainBreadthPerformance(data.sessions, resolveDomain),
     [data.sessions, resolveDomain],
   );
 
-  // V2: personal-best history on the shared normalized scale.
   const bestHistory = useMemo(
     () => buildNormalizedBestHistory(data.sessions, nowMs),
     [data.sessions, nowMs],
   );
 
-  // Sessions that set or extended the personal best (PB-chain events carry
-  // their source session id) — used to badge rows in the recent-sessions
-  // list so record moments stay visible in context.
   const pbSessionIds = useMemo(() => {
     const ids = new Set<string>();
     for (const event of bestHistory.events) {
@@ -371,7 +356,6 @@ export default function ProgressScreen() {
     return ids;
   }, [bestHistory]);
 
-  // V2: rolling-average refinement of the recent-vs-lifetime comparison.
   const normalizedPointsAsc = useMemo(
     () =>
       data.sessions
@@ -385,22 +369,16 @@ export default function ProgressScreen() {
     return series.length > 0 ? series[series.length - 1].value : null;
   }, [normalizedPointsAsc]);
 
-  // V2 balance enhancements: evenness + week-by-week share history.
   const effectiveDomains = useMemo(
     () => balanceEffectiveDomains(trainingBalance),
     [trainingBalance],
   );
-  const coverage = useMemo(
-    () => balanceCoverage(trainingBalance, DOMAINS),
-    [trainingBalance],
-  );
+  const coverage = useMemo(() => balanceCoverage(trainingBalance, DOMAINS), [trainingBalance]);
   const weeklyBalance = useMemo(
-    () =>
-      buildWeeklyBalance(data.sessions, resolveDomain, DOMAINS, nowMs, BALANCE_HISTORY_WEEKS),
+    () => buildWeeklyBalance(data.sessions, resolveDomain, DOMAINS, nowMs, BALANCE_HISTORY_WEEKS),
     [data.sessions, resolveDomain, nowMs],
   );
 
-  // Per-game recent-vs-lifetime direction for the "Per game" list.
   const perGameDelta = useMemo(() => {
     const byGame = new Map<string, GameSessionRecord[]>();
     for (const session of data.sessions) {
@@ -424,10 +402,6 @@ export default function ProgressScreen() {
   const level = levelForXp(data.totalXp);
   const isNewPlayer = data.sessions.length === 0;
 
-  // Campaign 033: answer the three overview questions from the same selected
-  // window before exposing the deeper analytics stack. These are pure
-  // summaries over existing rows; ratings, scoring, and persistence remain
-  // untouched.
   const consistency = useMemo(
     () => buildProgressConsistency(data.sessions, nowMs, windowKey),
     [data.sessions, nowMs, windowKey],
@@ -441,7 +415,6 @@ export default function ProgressScreen() {
     [domainInsights, trainingBalance],
   );
 
-  // Most/least trained domains for the equal-column insight pair (in-window shares).
   const trainedBalance = trainingBalance.perDomain.filter((entry) => entry.sessions > 0);
   const mostTrained = trainedBalance.length > 0 ? trainedBalance[0] : null;
   const leastTrained =
@@ -455,467 +428,497 @@ export default function ProgressScreen() {
   return (
     <ScreenShell>
       <View style={styles.header}>
-        <ThemedText type="title" testID="progress-title">Progress</ThemedText>
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          Your recorded performance and training activity.
+        <ThemedText type="title" testID="progress-title">
+          Progress
         </ThemedText>
       </View>
+
       {!loaded ? (
         <>
           <Skeleton height={120} testID="progress-loading" />
           <SkeletonText lines={2} testID="progress-loading-text" />
         </>
       ) : error ? (
-        <StateCard variant="error" title="Couldn't load your progress"
-          message="Your training history is unavailable right now." testID="progress-error"
-          action={{ label: 'Try again', onPress: retry }} />
+        <StateCard
+          variant="error"
+          title="Couldn't load your progress"
+          message="Your training history is unavailable right now."
+          testID="progress-error"
+          action={{ label: 'Try again', onPress: retry }}
+        />
       ) : (
         <>
           {isNewPlayer ? (
             <View testID="progress-welcome">
-              <StateCard variant="empty" title="Your progress starts with a game"
+              <StateCard
+                variant="empty"
+                title="Your progress starts with a game"
                 message="Complete a session to build your personal training record."
-                testID="progress-empty" action={{ label: 'Browse games', onPress: () => router.replace('/games') }} />
+                testID="progress-empty"
+                action={{ label: 'Browse games', onPress: () => router.replace('/games') }}
+              />
             </View>
           ) : null}
+
           <CompositeCard composite={composite} testID="progress-composite" empty={isNewPlayer} />
+
           <View style={styles.windowRow} testID="progress-window-selector-row">
-            <ThemedText type="label" themeColor="textSecondary">Activity & performance window</ThemedText>
-            <SegmentedControl testID="progress-window-selector" value={windowKey}
-              onChange={(next) => setWindowKey(next as TimeWindowKey)} compact
-              options={WINDOW_ORDER.map((k) => ({ value: k, label: WINDOW_LABELS[k], testID: `progress-window-${k}` }))} />
-            <ThemedText type="caption" themeColor="textSecondary">Current ratings are lifetime values; the window scopes activity and recent comparisons{windowKey === 'all' ? ' (recent uses the last 90 days)' : ''}.</ThemedText>
+            <SegmentedControl
+              testID="progress-window-selector"
+              value={windowKey}
+              onChange={(next) => setWindowKey(next as TimeWindowKey)}
+              compact
+              options={WINDOW_ORDER.map((k) => ({
+                value: k,
+                label: WINDOW_LABELS[k],
+                testID: `progress-window-${k}`,
+              }))}
+            />
           </View>
-      <Entrance index={isNewPlayer ? 2 : 3}>
-        <Report testID="progress-domains" title="Domain ratings">
-          <View style={styles.reportBody}>
-            {domainInsights.map((d, index) => (
-              <DomainRatingRow
-                key={d.domain}
-                insight={d}
-                divider={index < domainInsights.length - 1}
+
+          <Entrance index={1}>
+            <Card variant="outlined" padding="md" style={styles.sectionCard} testID="progress-activity">
+              <View style={styles.activityHeader}>
+                <ThemedText type="headline">
+                  {calendar.totalSessions > 0
+                    ? `${plural(calendar.totalSessions, 'session')} · ${WINDOW_LABELS[windowKey]}`
+                    : 'Activity'}
+                </ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {plural(calendar.activeDays, 'active day')}
+                </ThemedText>
+              </View>
+              <ActivityHeatmap
+                days={calendar.days}
+                maxCount={calendar.busiest?.count ?? 0}
+                testID="progress-activity-heatmap"
               />
-            ))}
-            <ThemedText type="caption" themeColor="textSecondary">
-              Each domain keeps its own colour everywhere. Ratings never decay — stale ratings
-              refresh when you train that domain again.
-            </ThemedText>
-          </View>
-        </Report>
-      </Entrance>
+              <ReportRow
+                label="Full activity calendar"
+                onPress={() => router.push('/progress-activity')}
+                testID="progress-activity-link"
+                accessibilityLabel="Open the full activity calendar"
+                accessibilityHint="Shows every training day in this view"
+                divider={false}
+              />
+            </Card>
+          </Entrance>
+
+          <Entrance index={2}>
+            <Report testID="progress-domains" title="Domains">
+              <View style={styles.reportBody}>
+                {domainInsights.map((d, index) => (
+                  <DomainRatingRow
+                    key={d.domain}
+                    insight={d}
+                    divider={index < domainInsights.length - 1}
+                  />
+                ))}
+              </View>
+            </Report>
+          </Entrance>
 
           {!isNewPlayer ? (
-            <ProgressNarrative movement={recordedMovement} nextConsideration={nextConsideration} windowLabel={WINDOW_LABELS[windowKey]} />
+            <RecentVsLifetimeCard
+              rvl={recentVsLifetime}
+              windowLabel={WINDOW_LABELS[rvlWindow]}
+              rollingLatest={rollingLatest}
+              testID="progress-recent"
+            />
           ) : null}
-          {!isNewPlayer ? <ConsistencyRail consistency={consistency} days={calendar.days} windowLabel={WINDOW_LABELS[windowKey]} /> : null}
-        <Entrance index={isNewPlayer ? 4 : 6}>
-        <Report testID="progress-activity" title="Activity">
-          <View style={styles.reportBody}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              {windowKey === 'all' ? 'Latest 84 days shown, one cell per day.' : 'One cell per day in the selected window.'}
-            </ThemedText>
-            <ActivityHeatmap
+
+          {!isNewPlayer ? (
+            <ProgressNarrative
+              movement={recordedMovement}
+              nextConsideration={nextConsideration}
+              windowLabel={WINDOW_LABELS[windowKey]}
+            />
+          ) : null}
+
+          {!isNewPlayer ? (
+            <ConsistencyRail
+              consistency={consistency}
               days={calendar.days}
-              maxCount={calendar.busiest?.count ?? 0}
-              testID="progress-activity-heatmap"
+              windowLabel={WINDOW_LABELS[windowKey]}
             />
-            <ThemedText type="caption" themeColor="textSecondary">
-              {plural(calendar.activeDays, 'active day')} · {plural(calendar.totalSessions, 'session')} in this
-              view
-            </ThemedText>
-            {/* The full calendar is a deliberate drill-down from the compact view. */}
-            <ReportRow
-              label="Full activity calendar"
-              onPress={() => router.push('/progress-activity')}
-              testID="progress-activity-link"
-              accessibilityLabel="Open the full activity calendar"
-              accessibilityHint="Shows every training day in this view"
-            />
-          </View>
-        </Report>
-      </Entrance>
+          ) : null}
 
-      <RecentVsLifetimeCard
-        rvl={recentVsLifetime}
-        windowLabel={WINDOW_LABELS[rvlWindow]}
-        rollingLatest={rollingLatest}
-        testID="progress-recent"
-      />
-      <Entrance index={isNewPlayer ? 8 : 10}>
-        <Report testID="progress-detail">
+          <Entrance index={3}>
+            <SectionGrid>
+              <Report testID="progress-game-stats" title="Per game">
+                <View style={styles.reportBody}>
+                  {data.aggregates.length > 0 ? (
+                    data.aggregates.map((a, index) => {
+                      const def = resolveGameMetadata(a.gameId);
+                      const delta = perGameDelta.get(a.gameId);
+                      return (
+                        <ReportRow
+                          key={a.gameId}
+                          label={def?.name ?? a.gameId}
+                          hint={`${a.count}× · best ${Math.round(a.bestNormalized * 100)}%`}
+                          icon={def ? <DomainEmblem domain={def.primaryCategory} size={24} /> : undefined}
+                          onPress={() =>
+                            router.push(`/progress-game?gameId=${encodeURIComponent(a.gameId)}`)
+                          }
+                          testID={`progress-game-${a.gameId}`}
+                          divider={index < data.aggregates.length - 1}
+                          trailing={
+                            delta !== undefined ? (
+                              <ThemedText
+                                type="caption"
+                                themeColor={
+                                  delta > 0
+                                    ? 'successText'
+                                    : delta < 0
+                                      ? 'dangerText'
+                                      : 'textSecondary'
+                                }
+                                testID={`progress-game-trend-${a.gameId}`}>
+                                {directionArrow(delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')}{' '}
+                                {WINDOW_LABELS[windowKey]}
+                              </ThemedText>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })
+                  ) : (
+                    <ThemedText type="bodySmall" themeColor="textSecondary">
+                      No games played yet.
+                    </ThemedText>
+                  )}
+                </View>
+              </Report>
 
-          <ReportRow
-            label="Training history"
-            hint="Per-domain trends, game records and recent sessions."
-            onPress={() => router.push('/progress-detail')}
-            testID="progress-detail-link"
-            accessibilityLabel="Open training history"
-          />
-        </Report>
-      </Entrance>
+              <Report testID="progress-recent-sessions" title="Recent sessions">
+                <View style={styles.reportBody}>
+                  {data.sessions.length > 0 ? (
+                    data.sessions.slice(0, 10).map((session, index) => {
+                      const isPb = pbSessionIds.has(session.id);
+                      return (
+                        <ReportRow
+                          key={session.id}
+                          label={`${resolveGameMetadata(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
+                          hint={isPb ? 'Personal best' : undefined}
+                          value={`${Math.round(session.normalizedResult * 100)}%`}
+                          onPress={() =>
+                            router.push(`/results?id=${encodeURIComponent(session.id)}`)
+                          }
+                          testID={`progress-session-${session.id}`}
+                          divider={index < Math.min(data.sessions.length, 10) - 1}
+                          trailing={
+                            isPb ? (
+                              <ThemedView
+                                type="accentSoft"
+                                style={styles.pbBadge}
+                                testID={`progress-session-pb-${session.id}`}>
+                                <ThemedText type="caption" themeColor="accentText">
+                                  PB
+                                </ThemedText>
+                              </ThemedView>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })
+                  ) : (
+                    <ThemedText type="bodySmall" themeColor="textSecondary">
+                      Your latest sessions will show up here.
+                    </ThemedText>
+                  )}
+                  <ReportRow
+                    label="Training history"
+                    onPress={() => router.push('/progress-detail')}
+                    testID="progress-detail-link"
+                    accessibilityLabel="Open training history"
+                    divider={false}
+                  />
+                </View>
+              </Report>
+            </SectionGrid>
+          </Entrance>
 
-      <Entrance index={isNewPlayer ? 9 : 11}>
-      <SectionGrid>
-      <Report testID="progress-game-stats" title="Per game">
-        <View style={styles.reportBody}>
-          {data.aggregates.length > 0 ? (
-            data.aggregates.map((a, index) => {
-              const def = resolveGameMetadata(a.gameId);
-              const delta = perGameDelta.get(a.gameId);
-              return (
-                <ReportRow
-                  key={a.gameId}
-                  label={def?.name ?? a.gameId}
-                  hint={`${a.count}× · best ${Math.round(a.bestNormalized * 100)}%`}
-                  icon={def ? <DomainDot domain={def.primaryCategory} /> : undefined}
-                  onPress={() => router.push(`/progress-game?gameId=${encodeURIComponent(a.gameId)}`)}
-                  testID={`progress-game-${a.gameId}`}
-                  divider={index < data.aggregates.length - 1}
-                  trailing={
-                    delta !== undefined ? (
-                      <ThemedText
-                        type="caption"
-                        themeColor={
-                          delta > 0 ? 'successText' : delta < 0 ? 'dangerText' : 'textSecondary'
-                        }
-                        testID={`progress-game-trend-${a.gameId}`}>
-                        {directionArrow(delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')}{' '}
-                        vs lifetime ({WINDOW_LABELS[windowKey]})
-                      </ThemedText>
-                    ) : undefined
-                  }
-                />
-              );
-            })
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              No games played yet.
-            </ThemedText>
-          )}
-        </View>
-      </Report>
-
-      <Report testID="progress-recent-sessions" title="Recent sessions">
-        <View style={styles.reportBody}>
-          {data.sessions.length > 0 ? (
-            data.sessions.slice(0, 10).map((session, index) => {
-              const isPb = pbSessionIds.has(session.id);
-              return (
-                <ReportRow
-                  key={session.id}
-                  label={`${resolveGameMetadata(session.gameId)?.name ?? session.gameId} · ${formatDayLabel(session.completedAt)}`}
-                  hint={isPb ? 'Personal best' : undefined}
-                  value={`${Math.round(session.normalizedResult * 100)}%`}
-                  onPress={() => router.push(`/results?id=${encodeURIComponent(session.id)}`)}
-                  testID={`progress-session-${session.id}`}
-                  divider={index < Math.min(data.sessions.length, 10) - 1}
-                  trailing={
-                    isPb ? (
-                      <ThemedView
-                        type="accentSoft"
-                        style={styles.pbBadge}
-                        testID={`progress-session-pb-${session.id}`}>
-                        <ThemedText type="caption" themeColor="accentText">
-                          PB
-                        </ThemedText>
-                      </ThemedView>
-                    ) : undefined
-                  }
-                />
-              );
-            })
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              Your latest sessions will show up here.
-            </ThemedText>
-          )}
-        </View>
-      </Report>
-      </SectionGrid>
-      </Entrance>
-
-          <Button testID="progress-insights-toggle" variant="secondary"
+          <Button
+            testID="progress-insights-toggle"
+            variant="secondary"
             label={showInsights ? 'Hide detailed insights' : 'More insights'}
-            accessibilityState={{ expanded: showInsights }} onPress={() => setShowInsights((shown) => !shown)} />
+            accessibilityState={{ expanded: showInsights }}
+            onPress={() => setShowInsights((shown) => !shown)}
+          />
+
           {showInsights ? (
             <View style={styles.stack} testID="progress-insights">
-      <Entrance index={isNewPlayer ? 3 : 4}>
-        <Report
-          testID="progress-summary"
-          title="Summary"
-          action={<Badge label={WINDOW_LABELS[windowKey]} tone="info" size="sm" />}>
-            <View style={styles.reportBody}>
-              <ReportRow label="Level" value={String(level)} />
-              <ReportRow label="XP" value={String(data.totalXp)} />
-              <ReportRow
-                label={`Sessions (${WINDOW_LABELS[windowKey]})`}
-                value={String(windowedSessions.length)}
-              />
-              <ReportRow label="Coins" value={String(data.balance)} divider={false} />
-              <ProgressBar
-              value={levelProgress(data.totalXp)}
-              tone="xp"
-              label={`Level ${level}`}
-              valueLabel={`${xpIntoLevel(data.totalXp)} / ${xpForNextLevel(data.totalXp)} XP to level ${level + 1}`}
-              testID="progress-level-bar"
-            />
-            {!isNewPlayer && daysSinceLast !== null ? (
-              <ThemedText type="caption" themeColor="textSecondary" testID="progress-last-session">
-                Last session:{' '}
-                {daysSinceLast === 0 ? 'today' : `${daysSinceLast}d ago`} ·{' '}
-                {explainMetric('recency').toLowerCase()}
-              </ThemedText>
-            ) : null}
-          </View>
-        </Report>
-      </Entrance>
-
-      {!isNewPlayer ? (
-        <Entrance index={5}>
-          <Report
-            testID="progress-balance"
-            title="Training balance"
-            action={
-              <Badge
-                label={`${trainingBalance.trainedDomains}/${DOMAINS.length} domains`}
-                tone="info"
-                size="sm"
-              />
-            }>
-            <View style={styles.reportBody}>
-              <StackedShareBar segments={balanceSegments} height={14} testID="progress-balance-bar" />
-              {mostTrained ? (
-                <BalancePair
-                  most={mostTrained}
-                  least={leastTrained}
-                  total={trainingBalance.mappedSessions}
-                />
-              ) : null}
-              <View style={styles.stack}>
-                {trainingBalance.perDomain
-                  .filter((entry) => entry.sessions > 0)
-                  .map((entry, index, rows) => (
+              <Entrance index={0}>
+                <Report
+                  testID="progress-summary"
+                  title="Summary"
+                  action={<Badge label={WINDOW_LABELS[windowKey]} tone="info" size="sm" />}>
+                  <View style={styles.reportBody}>
+                    <ReportRow label="Level" value={String(level)} />
+                    <ReportRow label="XP" value={String(data.totalXp)} />
                     <ReportRow
-                      key={entry.domain}
-                      label={entry.domain}
-                      icon={<DomainDot domain={entry.domain} />}
-                      value={`${entry.sessions}× · ${formatPercent(entry.share)}`}
-                      testID={`progress-balance-${domainSlug(entry.domain)}`}
-                      divider={index < rows.length - 1}
+                      label={`Sessions (${WINDOW_LABELS[windowKey]})`}
+                      value={String(windowedSessions.length)}
                     />
-                  ))}
-              </View>
-              {trainingBalance.untrainedDomains.length > 0 ? (
-                <ThemedText type="caption" themeColor="textSecondary" testID="progress-balance-untrained">
-                  Not trained in this window: {trainingBalance.untrainedDomains.join(', ')}.
-                </ThemedText>
-              ) : null}
-              {trainingBalance.unmappedSessions > 0 ? (
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {trainingBalance.unmappedSessions} session
-                  {trainingBalance.unmappedSessions === 1 ? '' : 's'} not counted (game or domain
-                  unknown).
-                </ThemedText>
-              ) : null}
-              {!isNewPlayer && trainingBalance.mappedSessions > 0 ? (
-                <View style={styles.stack} testID="progress-balance-diversity">
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Evenness: {effectiveDomains.toFixed(1)} effective domains of{' '}
-                    {DOMAINS.length} ({formatPercent(coverage)} coverage).{' '}
-                    {explainMetric('diversity')}
-                  </ThemedText>
-                  {weeklyBalance
-                    .filter((slice) => slice.sessions > 0)
-                    .map((slice) => (
-                      <View key={slice.endOffsetDays} style={styles.stack}>
-                        <ThemedText type="caption" themeColor="textSecondary">
-                          {slice.endOffsetDays === 0
-                            ? 'This week'
-                            : `Ended ${slice.endOffsetDays}d ago`}{' '}
-                          · {slice.sessions} session{slice.sessions === 1 ? '' : 's'}
+                    <ReportRow label="Coins" value={String(data.balance)} divider={false} />
+                    <ProgressBar
+                      value={levelProgress(data.totalXp)}
+                      tone="xp"
+                      label={`Level ${level}`}
+                      valueLabel={`${xpIntoLevel(data.totalXp)} / ${xpForNextLevel(data.totalXp)} XP to level ${level + 1}`}
+                      testID="progress-level-bar"
+                    />
+                    {!isNewPlayer && daysSinceLast !== null ? (
+                      <ThemedText
+                        type="caption"
+                        themeColor="textSecondary"
+                        testID="progress-last-session">
+                        Last session: {daysSinceLast === 0 ? 'today' : `${daysSinceLast}d ago`}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                </Report>
+              </Entrance>
+
+              {!isNewPlayer ? (
+                <Entrance index={1}>
+                  <Report
+                    testID="progress-balance"
+                    title="Training balance"
+                    action={
+                      <Badge
+                        label={`${trainingBalance.trainedDomains}/${DOMAINS.length} domains`}
+                        tone="info"
+                        size="sm"
+                      />
+                    }>
+                    <View style={styles.reportBody}>
+                      <StackedShareBar
+                        segments={balanceSegments}
+                        height={14}
+                        testID="progress-balance-bar"
+                      />
+                      {mostTrained ? (
+                        <BalancePair
+                          most={mostTrained}
+                          least={leastTrained}
+                          total={trainingBalance.mappedSessions}
+                        />
+                      ) : null}
+                      <View style={styles.stack}>
+                        {trainingBalance.perDomain
+                          .filter((entry) => entry.sessions > 0)
+                          .map((entry, index, rows) => (
+                            <ReportRow
+                              key={entry.domain}
+                              label={entry.domain}
+                              icon={<DomainEmblem domain={entry.domain} size={24} />}
+                              value={`${entry.sessions}× · ${formatPercent(entry.share)}`}
+                              testID={`progress-balance-${domainSlug(entry.domain)}`}
+                              divider={index < rows.length - 1}
+                            />
+                          ))}
+                      </View>
+                      {trainingBalance.untrainedDomains.length > 0 ? (
+                        <ThemedText
+                          type="caption"
+                          themeColor="textSecondary"
+                          testID="progress-balance-untrained">
+                          Not trained in this window: {trainingBalance.untrainedDomains.join(', ')}.
                         </ThemedText>
-                        <StackedShareBar
-                          height={6}
-                          testID={`progress-balance-week-${slice.endOffsetDays}`}
-                          segments={slice.perDomain
-                            .filter((entry) => entry.share > 0)
-                            .map((entry) => ({ key: entry.domain, fraction: entry.share }))}
+                      ) : null}
+                      {trainingBalance.unmappedSessions > 0 ? (
+                        <ThemedText type="caption" themeColor="textSecondary">
+                          {plural(trainingBalance.unmappedSessions, 'session')} uncategorized.
+                        </ThemedText>
+                      ) : null}
+                      {trainingBalance.mappedSessions > 0 ? (
+                        <View style={styles.stack} testID="progress-balance-diversity">
+                          <ThemedText type="caption" themeColor="textSecondary">
+                            {effectiveDomains.toFixed(1)} of {DOMAINS.length} domains balanced (
+                            {formatPercent(coverage)} coverage)
+                          </ThemedText>
+                          {weeklyBalance
+                            .filter((slice) => slice.sessions > 0)
+                            .map((slice) => (
+                              <View key={slice.endOffsetDays} style={styles.stack}>
+                                <ThemedText type="caption" themeColor="textSecondary">
+                                  {slice.endOffsetDays === 0
+                                    ? 'This week'
+                                    : `${slice.endOffsetDays}d ago`}{' '}
+                                  · {plural(slice.sessions, 'session')}
+                                </ThemedText>
+                                <StackedShareBar
+                                  height={6}
+                                  testID={`progress-balance-week-${slice.endOffsetDays}`}
+                                  segments={slice.perDomain
+                                    .filter((entry) => entry.share > 0)
+                                    .map((entry) => ({ key: entry.domain, fraction: entry.share }))}
+                                />
+                              </View>
+                            ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  </Report>
+                </Entrance>
+              ) : null}
+
+              {!isNewPlayer ? (
+                <Entrance index={2}>
+                  <SectionGrid>
+                    <Report testID="progress-volume" title="Session volume">
+                      <View style={styles.reportBody}>
+                        <CompareBars
+                          testID="progress-volume-compare"
+                          rows={volumeCompareRows}
+                          summary={`This window ${volume.windowSessions} sessions${volume.previousWindowSessions !== null ? `, previous window ${volume.previousWindowSessions}` : ''}`}
+                        />
+                        {volume.deltaSessions !== null && volume.deltaSessions !== 0 ? (
+                          <ThemedText
+                            type="caption"
+                            themeColor={volume.direction === 'up' ? 'successText' : 'dangerText'}
+                            testID="progress-volume-delta">
+                            {directionArrow(volume.direction)}{' '}
+                            {formatSigned(volume.deltaSessions)} sessions vs previous window
+                          </ThemedText>
+                        ) : null}
+                        <MiniBarChart
+                          values={volume.weeklyCounts}
+                          testID="progress-volume-weekly"
+                          emptyLabel="Select 7d, 30d, or 90d for weekly bars"
+                          labels={volume.weeklyCounts.map((_, i) =>
+                            i === volume.weeklyCounts.length - 1
+                              ? 'Now'
+                              : `-${volume.weeklyCounts.length - 1 - i}w`,
+                          )}
+                          summary={
+                            volume.weeklyCounts.length === 0
+                              ? 'Weekly buckets need a bounded window'
+                              : `Sessions per week, oldest first. Busiest week ${plural(Math.max(...volume.weeklyCounts), 'session')}.`
+                          }
+                        />
+                        <ThemedText type="caption" themeColor="textSecondary">
+                          {plural(volume.activeDays, 'active day')} ·{' '}
+                          {volume.perWeek === null ? '—' : volume.perWeek.toFixed(1)} sessions/week
+                        </ThemedText>
+                      </View>
+                    </Report>
+                  </SectionGrid>
+                </Entrance>
+              ) : null}
+
+              <Entrance index={3}>
+                <SectionGrid>
+                  {!isNewPlayer && bestHistory.current !== null ? (
+                    <Report testID="progress-personal-best" title="Personal best">
+                      <View style={styles.reportBody}>
+                        <ReportRow
+                          label="Best session"
+                          value={formatPercent(bestHistory.current.value)}
+                        />
+                        <ReportRow label="Set" value={formatDayLabel(bestHistory.current.t)} />
+                        <ReportRow
+                          label="Standing"
+                          value={
+                            bestHistory.standingDays === 0
+                              ? 'Today'
+                              : `${bestHistory.standingDays ?? 0}d`
+                          }
+                        />
+                        <ReportRow
+                          label="Times raised"
+                          value={String(bestHistory.timesBeaten)}
+                          divider={false}
                         />
                       </View>
-                    ))}
-                </View>
-              ) : null}
-              <ThemedText type="caption" themeColor="textSecondary">
-                {explainMetric('balance')}
-              </ThemedText>
-            </View>
-          </Report>
-        </Entrance>
-      ) : null}
+                    </Report>
+                  ) : null}
 
-      <Entrance index={isNewPlayer ? 5 : 7}>
-      <SectionGrid>
-      {!isNewPlayer ? (
-        <Report testID="progress-volume" title="Session volume">
-          <View style={styles.reportBody}>
-            <CompareBars
-              testID="progress-volume-compare"
-              rows={volumeCompareRows}
-              summary={`This window ${volume.windowSessions} sessions${volume.previousWindowSessions !== null ? `, previous window ${volume.previousWindowSessions}` : ''}`}
-            />
-            {volume.deltaSessions !== null && volume.deltaSessions !== 0 ? (
-              <ThemedText
-                type="caption"
-                themeColor={volume.direction === 'up' ? 'successText' : 'dangerText'}
-                testID="progress-volume-delta">
-                {directionArrow(volume.direction)} {formatSigned(volume.deltaSessions)} sessions
-                vs previous window
-              </ThemedText>
-            ) : null}
-            <MiniBarChart
-              values={volume.weeklyCounts}
-              testID="progress-volume-weekly"
-              emptyLabel="Weekly buckets need a bounded window"
-              labels={volume.weeklyCounts.map((_, i) =>
-                i === volume.weeklyCounts.length - 1 ? 'Now' : `-${volume.weeklyCounts.length - 1 - i}w`,
-              )}
-              summary={
-                volume.weeklyCounts.length === 0
-                  ? 'Weekly buckets need a bounded window'
-                  : `Sessions per week, oldest first. Busiest week ${plural(Math.max(...volume.weeklyCounts), 'session')}.`
-              }
-            />
-            <ThemedText type="caption" themeColor="textSecondary">
-              {volume.activeDays} active day{volume.activeDays === 1 ? '' : 's'} ·{' '}
-              {volume.perWeek === null ? '—' : volume.perWeek.toFixed(1)} sessions/week.{' '}
-              {explainMetric('volume')}
-            </ThemedText>
-          </View>
-        </Report>
-      ) : null}
+                  {hasWorkoutData ? (
+                    <Report testID="progress-workouts" title="Workout completion">
+                      <View style={styles.reportBody}>
+                        <ReportRow
+                          label={`Done (last ${WORKOUT_RECENT_LIMIT})`}
+                          value={`${workoutAnalytics.completedInstances}/${workoutAnalytics.loadedInstances}`}
+                        />
+                        <ReportRow
+                          label="Rate"
+                          value={
+                            workoutAnalytics.completionRate === null
+                              ? '—'
+                              : formatPercent(workoutAnalytics.completionRate)
+                          }
+                        />
+                        <ReportRow
+                          label="Current run"
+                          value={`${workoutAnalytics.currentCompletedRun}d`}
+                        />
+                        <ReportRow
+                          label="All-time"
+                          value={String(workoutAnalytics.lifetimeCompleted)}
+                          divider={false}
+                        />
+                        <ThemedText
+                          type="caption"
+                          themeColor="textSecondary"
+                          testID="progress-workouts-games">
+                          {workoutAnalytics.gamesCompleted} of {workoutAnalytics.gamesAssigned}{' '}
+                          workout games finished · longest run{' '}
+                          {workoutAnalytics.longestCompletedRun}d
+                        </ThemedText>
+                      </View>
+                    </Report>
+                  ) : null}
+                </SectionGrid>
+              </Entrance>
 
-      </SectionGrid>
-      </Entrance>
+              <Entrance index={4}>
+                <SectionGrid>
+                  {!isNewPlayer ? (
+                    <Report testID="progress-categories" title="Category comparison">
+                      <View style={styles.reportBody}>
+                        {categoryComparison.rows.map((row, index) => (
+                          <ReportRow
+                            key={row.domain}
+                            label={row.domain}
+                            icon={<DomainEmblem domain={row.domain} size={24} />}
+                            hint={`${row.sessions}× in ${WINDOW_LABELS[windowKey]}${row.avgNormalized !== null ? ` · avg ${formatPercent(row.avgNormalized)}` : ''}`}
+                            value={`${row.rating === null ? '—' : row.rating}${row.movement !== 0 ? ` ${directionArrow(row.direction)} ${formatSigned(row.movement)}` : ''}`}
+                            onPress={() =>
+                              router.push(`/progress-domain?domain=${encodeURIComponent(row.domain)}`)
+                            }
+                            testID={`progress-category-${domainSlug(row.domain)}`}
+                            divider={index < categoryComparison.rows.length - 1}
+                          />
+                        ))}
+                      </View>
+                    </Report>
+                  ) : null}
 
-      <Entrance index={isNewPlayer ? 6 : 8}>
-      <SectionGrid>
-      {!isNewPlayer && bestHistory.current !== null ? (
-        <Report testID="progress-personal-best" title="Personal best">
-          <View style={styles.reportBody}>
-            <ReportRow
-              label="Best session"
-              value={formatPercent(bestHistory.current.value)}
-            />
-            <ReportRow
-              label="Set"
-              value={formatDayLabel(bestHistory.current.t)}
-            />
-            <ReportRow
-              label="Standing"
-              value={
-                bestHistory.standingDays === 0
-                  ? 'Today'
-                  : `${bestHistory.standingDays ?? 0}d`
-              }
-            />
-            <ReportRow
-              label="Times raised"
-              value={String(bestHistory.timesBeaten)}
-              divider={false}
-            />
-            <ThemedText type="caption" themeColor="textSecondary">
-              {explainMetric('personal-best-history')}
-            </ThemedText>
-          </View>
-        </Report>
-      ) : null}
+                  {!isNewPlayer && breadth.groups.length > 0 ? (
+                    <Report testID="progress-cooccurrence" title="Daily breadth">
+                      <View style={styles.reportBody}>
+                        {breadth.groups.map((group, index) => (
+                          <ReportRow
+                            key={group.breadth}
+                            testID={`progress-cooccurrence-breadth-${group.breadth}`}
+                            label={`${group.breadth} domain${group.breadth === 1 ? '' : 's'} / day`}
+                            value={`${plural(group.days, 'day')} · ${
+                              group.avgNormalized === null
+                                ? '—'
+                                : formatPercent(group.avgNormalized)
+                            } avg`}
+                            divider={index < breadth.groups.length - 1}
+                          />
+                        ))}
+                      </View>
+                    </Report>
+                  ) : null}
+                </SectionGrid>
+              </Entrance>
 
-      {hasWorkoutData ? (
-        <Report testID="progress-workouts" title="Workout completion">
-          <View style={styles.reportBody}>
-            <ReportRow
-              label={`Done (last ${WORKOUT_RECENT_LIMIT})`}
-              value={`${workoutAnalytics.completedInstances}/${workoutAnalytics.loadedInstances}`}
-            />
-            <ReportRow
-              label="Rate"
-              value={
-                workoutAnalytics.completionRate === null
-                  ? '—'
-                  : formatPercent(workoutAnalytics.completionRate)
-              }
-            />
-            <ReportRow
-              label="Current run"
-              value={`${workoutAnalytics.currentCompletedRun}d`}
-            />
-            <ReportRow
-              label="All-time"
-              value={String(workoutAnalytics.lifetimeCompleted)}
-              divider={false}
-            />
-            <ThemedText type="caption" themeColor="textSecondary" testID="progress-workouts-games">
-              Games finished inside workouts: {workoutAnalytics.gamesCompleted} of{' '}
-              {workoutAnalytics.gamesAssigned} assigned · longest completed run{' '}
-              {workoutAnalytics.longestCompletedRun}d.
-            </ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary">
-              {explainMetric('workout-completion')}
-            </ThemedText>
-          </View>
-        </Report>
-      ) : null}
-      </SectionGrid>
-      </Entrance>
-
-      <Entrance index={isNewPlayer ? 7 : 9}>
-      <SectionGrid>
-      {!isNewPlayer ? (
-        <Report testID="progress-categories" title="Category comparison">
-          <View style={styles.reportBody}>
-            {categoryComparison.rows.map((row, index) => (
-              <ReportRow
-                key={row.domain}
-                label={row.domain}
-                icon={<DomainDot domain={row.domain} />}
-                hint={`${row.sessions}× this window${row.avgNormalized !== null ? ` · avg ${formatPercent(row.avgNormalized)}` : ''}`}
-                value={`${row.rating === null ? '—' : row.rating}${row.movement !== 0 ? ` ${directionArrow(row.direction)} ${formatSigned(row.movement)}` : ''}`}
-                onPress={() => router.push(`/progress-domain?domain=${encodeURIComponent(row.domain)}`)}
-                testID={`progress-category-${domainSlug(row.domain)}`}
-                divider={index < categoryComparison.rows.length - 1}
-              />
-            ))}
-            <ThemedText type="caption" themeColor="textSecondary">
-              {explainMetric('category-comparison')}
-            </ThemedText>
-          </View>
-        </Report>
-      ) : null}
-
-      {!isNewPlayer && breadth.groups.length > 0 ? (
-        <Report testID="progress-cooccurrence" title="Training breadth & results">
-          <View style={styles.reportBody}>
-            {breadth.groups.map((group, index) => (
-              <ReportRow
-                key={group.breadth}
-                testID={`progress-cooccurrence-breadth-${group.breadth}`}
-                label={`${group.breadth} domain${group.breadth === 1 ? '' : 's'} / day`}
-                value={`${group.days} day${group.days === 1 ? '' : 's'} · ${
-                  group.avgNormalized === null ? '—' : formatPercent(group.avgNormalized)
-                } avg`}
-                divider={index < breadth.groups.length - 1}
-              />
-            ))}
-            <ThemedText type="caption" themeColor="textSecondary">
-              {COOCCURRENCE_CAPTION}
-            </ThemedText>
-          </View>
-        </Report>
-      ) : null}
-      </SectionGrid>
-      </Entrance>
-
-      <MasteryInsights />
+              <MasteryInsights />
             </View>
           ) : null}
         </>
@@ -924,12 +927,106 @@ export default function ProgressScreen() {
   );
 }
 
-/**
- * First-viewport consistency rail: the most recent days of the selected
- * window as day cells, followed by the window's plain-language facts. The
- * cells are a rhythm strip (the window's exact numbers live in the sentence
- * and in the Activity report), so the rail never claims more than it shows.
- */
+/** Flat-2D geometric domain emblem backed by `assets/artwork/<domain>.png`. */
+function DomainEmblem({
+  domain,
+  size = 28,
+  testID,
+}: {
+  domain: string;
+  size?: number;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const key = domainKeyFor(domain);
+  const family = key ? DomainColors[scheme][key] : null;
+  if (!key) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Radii.small,
+          backgroundColor: theme.surfaceSunken,
+        }}
+      />
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.emblemFrame,
+        {
+          width: size + 6,
+          height: size + 6,
+          backgroundColor: family ? family.soft : theme.surfaceSunken,
+        },
+      ]}
+      testID={testID}>
+      <DomainArtwork name={key} size={size} />
+    </View>
+  );
+}
+
+/** Calm emerald rounded-square heatmap (up to 12 weeks × 7 days). */
+export function ActivityHeatmap({
+  days,
+  maxCount,
+  testID,
+}: {
+  days: readonly CalendarDay[];
+  maxCount: number;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const totalSessions = days.reduce((sum, day) => sum + day.count, 0);
+  const activeDays = days.filter((day) => day.count > 0).length;
+  const summary =
+    days.length === 0
+      ? 'No activity in this view'
+      : `${activeDays} of ${days.length} days active, ${plural(totalSessions, 'session')}`;
+
+  // Group chronologically into columns of 7 days (up to 12 weeks).
+  const columns: CalendarDay[][] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    columns.push(days.slice(i, i + 7));
+  }
+
+  return (
+    <View testID="progress-heatmap">
+      <View
+        testID={testID}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={summary}
+        style={styles.heatmapGrid}>
+        {columns.map((col, colIndex) => (
+          <View key={colIndex} style={styles.heatmapCol}>
+            {col.map((day) => {
+              const intensity = maxCount > 0 ? day.count / maxCount : 0;
+              return (
+                <View
+                  key={day.dateKey}
+                  style={[
+                    styles.heatmapSquare,
+                    intensity <= 0
+                      ? { backgroundColor: theme.surfaceSunken }
+                      : {
+                          backgroundColor: theme.success,
+                          opacity: emeraldOpacity(intensity),
+                        },
+                  ]}
+                />
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function ConsistencyRail({
   consistency,
   days,
@@ -939,6 +1036,7 @@ function ConsistencyRail({
   days: readonly CalendarDay[];
   windowLabel: string;
 }) {
+  const theme = useTheme();
   const railDays = days.slice(-CONSISTENCY_RAIL_DAYS);
   const maxCount = Math.max(1, ...railDays.map((day) => day.count));
   const railSessions = railDays.reduce((sum, day) => sum + day.count, 0);
@@ -946,60 +1044,80 @@ function ConsistencyRail({
   const railSummary = `${plural(railSessions, 'session')} across ${plural(railActive, 'active day')} in the last ${railDays.length} days`;
   return (
     <View testID="progress-consistency" style={styles.stack}>
-      <View style={styles.consistencyRail} accessible accessibilityRole="image" accessibilityLabel={railSummary}>
-        {railDays.map((day) => <HeatmapCell key={day.dateKey} intensity={day.count / maxCount} />)}
+      <View
+        style={styles.consistencyRail}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={railSummary}>
+        {railDays.map((day) => {
+          const intensity = day.count / maxCount;
+          return (
+            <View
+              key={day.dateKey}
+              style={[
+                styles.railCell,
+                intensity <= 0
+                  ? { backgroundColor: theme.surfaceSunken }
+                  : { backgroundColor: theme.success, opacity: emeraldOpacity(intensity) },
+              ]}
+            />
+          );
+        })}
       </View>
       <ThemedText type="caption" themeColor="textSecondary">
-        Last {railDays.length} days shown · {plural(consistency.sessions, 'session')} across {plural(consistency.activeDays, 'active day')} in {windowLabel}.
+        {plural(consistency.sessions, 'session')} · {plural(consistency.activeDays, 'active day')}{' '}
+        in {windowLabel}
       </ThemedText>
     </View>
   );
 }
 
-/**
- * Narrative pair under the ring: what the recent sessions say ("Your recent
- * training") and one evidence-backed domain to consider next ("Suggested
- * next"). Facts and disclosure rules are unchanged — only the framing order
- * and player-facing language (campaign 055 §2.9).
- */
 function ProgressNarrative({
   movement,
   nextConsideration,
+  windowLabel,
 }: {
   movement: ProgressMovement;
   nextConsideration: NextConsideration | null;
   windowLabel: string;
 }) {
-  const movementTone: 'success' | 'danger' | 'textSecondary' =
+  const movementTone: 'successText' | 'dangerText' | 'textSecondary' =
     movement.direction === 'up'
-      ? 'success'
+      ? 'successText'
       : movement.direction === 'down'
-        ? 'danger'
+        ? 'dangerText'
         : 'textSecondary';
 
   return (
     <View testID="progress-answers" style={styles.answers}>
-      <Report testID="progress-movement" title="Your recent training">
+      <Report testID="progress-movement" title="Recent trend">
         <View style={styles.reportBody}>
           <ThemedText type="headline" themeColor={movementTone}>
             {movementHeadline(movement)}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
             {movement.sampleSize === 0
-              ? 'Your recent form will appear after your next session.'
+              ? 'Complete a session to track recent form.'
               : movement.sampleSize === 1
-                ? "One session isn't enough to show a trend yet."
-                : `${plural(movement.sampleSize, 'session')} in this window. ${explainMetric('recorded-movement')}`}
+                ? 'One session recorded so far.'
+                : `${plural(movement.sampleSize, 'session')} in ${windowLabel}`}
           </ThemedText>
         </View>
       </Report>
 
       <Report testID="progress-focus" title="Suggested next">
         {nextConsideration ? (
-          <ReportRow testID="progress-focus-action" label={nextConsideration.domain}
-            icon={<DomainDot domain={nextConsideration.domain} />} hint={nextConsiderationCopy(nextConsideration)}
-            onPress={() => router.push(`/progress-domain?domain=${encodeURIComponent(nextConsideration.domain)}`)}
-            accessibilityHint="Open this domain's recorded history" />
+          <ReportRow
+            testID="progress-focus-action"
+            label={nextConsideration.domain}
+            icon={<DomainEmblem domain={nextConsideration.domain} size={24} />}
+            hint={nextConsiderationCopy(nextConsideration)}
+            onPress={() =>
+              router.push(`/progress-domain?domain=${encodeURIComponent(nextConsideration.domain)}`)
+            }
+            accessibilityHint="Open this domain's recorded history"
+            divider={false}
+          />
         ) : (
           <View style={styles.reportBody}>
             <ThemedText type="bodySmall" themeColor="textSecondary">
@@ -1022,77 +1140,48 @@ function movementHeadline(movement: ProgressMovement): string {
   const delta = Math.round((movement.delta ?? 0) * 100);
   if (movement.comparison === 'first-to-latest') {
     return delta === 0
-      ? 'Your first and latest sessions match'
-      : `${formatSigned(delta)} points since your first session`;
+      ? 'Holding steady since your first session'
+      : `${formatSigned(delta)} pts since your first session`;
   }
   return delta === 0
-    ? "This window's average matches your lifetime"
-    : `${formatSigned(delta)} points vs your lifetime average`;
+    ? 'Matching your lifetime average'
+    : `${formatSigned(delta)} pts vs lifetime average`;
 }
 
 function nextConsiderationCopy(next: NextConsideration): string {
   if (next.reason === 'not-trained') {
-    return 'Not trained in this window yet';
+    return 'Not trained in this window';
   }
   if (next.reason === 'not-recent') {
-    return `Not played recently · last trained ${formatDaysSince(next.daysSinceUpdate)}`;
+    return `Last trained ${formatDaysSince(next.daysSinceUpdate)}`;
   }
-  return `${plural(next.sessionsInWindow, 'session')} in this window · least practiced`;
+  return `${plural(next.sessionsInWindow, 'session')} · least practiced`;
 }
 
-/** Domain coverage supports the rating numeral without dominating the first viewport. */
-const HERO_RING_SIZE = 64;
+const HERO_RING_SIZE = 68;
 
-/** Identity dot for a domain — colour is never the only signal (text sits beside it). */
-function DomainDot({ domain, size = Spacing.three }: { domain: string; size?: number }) {
-  const theme = useTheme();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const key = domainKeyFor(domain);
-  const family = key ? DomainColors[scheme][key] : null;
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: Radii.pill,
-        backgroundColor: family ? family.base : theme.borderStrong,
-      }}
-    />
-  );
-}
-
-/**
- * One domain's rating as a report line: the identity dot carries the domain
- * hue, status and movement stay in text so colour is never the only signal.
- * Preserves the contracted `progress-domain-<slug>` and
- * `progress-domain-value-<slug>` testIDs and the drill-down route.
- */
 function DomainRatingRow({ insight, divider }: { insight: DomainInsight; divider: boolean }) {
-  const theme = useTheme();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const key = domainKeyFor(insight.domain);
-  const family = key ? DomainColors[scheme][key] : null;
   const unseen = insight.status === 'unseen';
   const slug = domainSlug(insight.domain);
   const statusLine = unseen
-    ? 'Untrained · starts at the initial rating'
+    ? 'Untrained'
     : insight.status === 'stale'
-      ? `Stale · last trained ${formatDaysSince(insight.daysSinceUpdate)}`
-      : `Fresh · trained ${formatDaysSince(insight.daysSinceUpdate)}`;
+      ? `Last trained ${formatDaysSince(insight.daysSinceUpdate)}`
+      : formatDaysSince(insight.daysSinceUpdate);
   const movement =
     insight.windowMovement !== 0
       ? `${directionArrow(insight.direction)} ${formatSigned(insight.windowMovement)}`
       : null;
-  const movementTone =
+  const movementTone: 'successText' | 'dangerText' | 'textSecondary' =
     insight.direction === 'up'
-      ? theme.successText
+      ? 'successText'
       : insight.direction === 'down'
-        ? theme.dangerText
-        : theme.textSecondary;
+        ? 'dangerText'
+        : 'textSecondary';
   return (
     <ReportRow
       testID={`progress-domain-${slug}`}
-      icon={<DomainDot domain={insight.domain} />}
+      icon={<DomainEmblem domain={insight.domain} size={26} testID={`progress-domain-emblem-${slug}`} />}
       label={insight.domain}
       hint={statusLine}
       divider={divider}
@@ -1105,11 +1194,11 @@ function DomainRatingRow({ insight, divider }: { insight: DomainInsight; divider
           <ThemedText
             type="numeral"
             testID={`progress-domain-value-${slug}`}
-            style={{ color: family ? family.softText : theme.textSecondary }}>
+            themeColor={unseen ? 'textMuted' : 'text'}>
             {insight.rating === null ? '—' : insight.rating}
           </ThemedText>
           {movement ? (
-            <ThemedText type="label" style={{ color: movementTone }}>
+            <ThemedText type="label" themeColor={movementTone}>
               {movement}
             </ThemedText>
           ) : null}
@@ -1119,7 +1208,6 @@ function DomainRatingRow({ insight, divider }: { insight: DomainInsight; divider
   );
 }
 
-/** Most/least-trained pair: two report rows from stored session shares. */
 function BalancePair({
   most,
   least,
@@ -1135,7 +1223,7 @@ function BalancePair({
         label="Most trained"
         value={most.domain}
         hint={`${plural(most.sessions, 'session')} · ${formatPercent(total > 0 ? most.share : 0)}`}
-        icon={<DomainDot domain={most.domain} />}
+        icon={<DomainEmblem domain={most.domain} size={24} />}
         divider={least !== null}
       />
       {least ? (
@@ -1143,14 +1231,15 @@ function BalancePair({
           label="Least practiced"
           value={least.domain}
           hint={`${plural(least.sessions, 'session')} · ${formatPercent(total > 0 ? least.share : 0)}`}
-          icon={<DomainDot domain={least.domain} />}
+          icon={<DomainEmblem domain={least.domain} size={24} />}
+          divider={false}
         />
       ) : null}
     </View>
   );
 }
 
-/** Current canonical rating and transparent domain coverage; no percentage score is invented. */
+/** Current canonical Overall Rating hero card. */
 export function CompositeCard({
   composite,
   trend,
@@ -1158,10 +1247,8 @@ export function CompositeCard({
   empty = false,
 }: {
   composite: CompositeExplanation;
-  /** Optional legacy presentation slot, explicitly labelled as session performance. */
-  trend?: { text: string; tone: 'success' | 'danger' | 'textSecondary' } | null;
+  trend?: { text: string; tone: 'successText' | 'dangerText' | 'textSecondary' } | null;
   testID?: string;
-  /** New players get an explanatory compact state, not a hero score. */
   empty?: boolean;
 }) {
   const trained = composite.domains.filter((d) => d.status !== 'unseen').length;
@@ -1170,43 +1257,42 @@ export function CompositeCard({
   return (
     <Card variant="outlined" testID="progress-composite-card" padding="md">
       <View testID={testID} style={styles.stack}>
-        <ThemedText type="label" themeColor="textSecondary">{empty ? 'Starting overall rating' : 'Overall rating'}</ThemedText>
         <View style={styles.compositeRow}>
           <View style={styles.compositeValue}>
-            <ThemedText type="numeralLg" testID={testID ? `${testID}-value` : undefined}
+            <ThemedText type="label" themeColor="textSecondary">
+              {empty ? 'Starting overall rating' : 'Overall Rating'}
+            </ThemedText>
+            <ThemedText
+              type="numeralXl"
+              testID={testID ? `${testID}-value` : undefined}
               accessibilityLabel={`${empty ? 'Starting overall' : 'Overall'} rating ${composite.composite}`}>
               {composite.composite}
             </ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary">{trained} of {total} domains trained</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {trained} of {total} domains trained
+              {composite.staleDomains > 0 ? ` · ${composite.staleDomains} stale` : ''}
+            </ThemedText>
           </View>
-          {!empty ? <ProgressRing value={trainedShare} size={HERO_RING_SIZE} tone="accent"
-            label={`${trained} of ${total} domains trained`} testID={testID ? `${testID}-ring` : undefined} /> : null}
+          {!empty ? (
+            <ProgressRing
+              value={trainedShare}
+              size={HERO_RING_SIZE}
+              tone="accent"
+              label={`${trained} of ${total} domains trained`}
+              testID={testID ? `${testID}-ring` : undefined}
+            />
+          ) : null}
         </View>
-        {trend ? <ThemedText type="caption" themeColor={trend.tone} testID={testID ? `${testID}-trend` : undefined}>
-          Recent session performance: {trend.text}
-        </ThemedText> : null}
-        <ThemedText type="caption" themeColor="textSecondary">
-          Weighted average of {total} domain ratings. Untrained domains start at {composite.initialRating}.
-          {composite.staleDomains > 0 ? ` ${composite.staleDomains} stale domain${composite.staleDomains === 1 ? '' : 's'} need fresh play; ratings do not decay.` : ''}
-        </ThemedText>
+        {trend ? (
+          <ThemedText
+            type="caption"
+            themeColor={trend.tone}
+            testID={testID ? `${testID}-trend` : undefined}>
+            Recent form: {trend.text}
+          </ThemedText>
+        ) : null}
       </View>
     </Card>
-  );
-}
-
-export function ActivityHeatmap({
-  days,
-  maxCount,
-  testID,
-}: {
-  days: readonly CalendarDay[];
-  maxCount: number;
-  testID?: string;
-}) {
-  return (
-    <View testID="progress-heatmap">
-      <CalendarHeatmap days={days} maxCount={maxCount} testID={testID} />
-    </View>
   );
 }
 
@@ -1218,40 +1304,43 @@ export function RecentVsLifetimeCard({
 }: {
   rvl: RecentVsLifetime;
   windowLabel: string;
-  /** Latest trailing rolling average across sessions (`null` when too few). */
   rollingLatest?: number | null;
   testID?: string;
 }) {
   const avg = rvl.recentAvgNormalized;
   const delta = rvl.deltaAvgNormalized;
   const hasRecent = rvl.recentCount > 0;
-  const deltaTone =
-    delta === null ? 'textSecondary' : delta > 0 ? 'success' : delta < 0 ? 'danger' : 'textSecondary';
-  const accuracyTone =
+  const deltaTone: 'successText' | 'dangerText' | 'textSecondary' =
+    delta === null
+      ? 'textSecondary'
+      : delta > 0
+        ? 'successText'
+        : delta < 0
+          ? 'dangerText'
+          : 'textSecondary';
+  const accuracyTone: 'successText' | 'dangerText' | 'textSecondary' =
     rvl.deltaAvgAccuracy === null
       ? 'textSecondary'
       : rvl.deltaAvgAccuracy > 0
-        ? 'success'
+        ? 'successText'
         : rvl.deltaAvgAccuracy < 0
-          ? 'danger'
+          ? 'dangerText'
           : 'textSecondary';
-  const reactionTone =
+  const reactionTone: 'successText' | 'dangerText' | 'textSecondary' =
     rvl.deltaAvgReactionMs === null
       ? 'textSecondary'
       : rvl.deltaAvgReactionMs < 0
-        ? 'success'
+        ? 'successText'
         : rvl.deltaAvgReactionMs > 0
-          ? 'danger'
+          ? 'dangerText'
           : 'textSecondary';
+
   return (
     <Report
       testID="progress-rvl-card"
       title="Recent vs lifetime"
       action={<Badge label={windowLabel} tone="info" size="sm" />}>
       <View testID={testID} style={styles.reportBody}>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Session performance in the last {windowLabel}, compared with all time. Percentage-point changes compare averages, not ratings.
-        </ThemedText>
         <ReportRow
           label="Average"
           hint={`${windowLabel} vs all time`}
@@ -1259,17 +1348,12 @@ export function RecentVsLifetimeCard({
           trailing={
             delta === null ? undefined : (
               <ThemedText type="label" themeColor={deltaTone}>
-                {`${formatSigned(Math.round((delta ?? 0) * 100))} pp`}
+                {`${formatSigned(Math.round((delta ?? 0) * 100))} pts`}
               </ThemedText>
             )
           }
+          divider={rvl.lifetimeAvgAccuracy !== null || rvl.lifetimeAvgReactionMs !== null}
         />
-        {rollingLatest !== null ? (
-          <ThemedText type="caption" themeColor="textSecondary" testID={`${testID}-rolling`}>
-            Rolling last-5-session average: {formatPercent(rollingLatest)}.{' '}
-            {explainMetric('rolling-average')}
-          </ThemedText>
-        ) : null}
         {rvl.lifetimeAvgAccuracy !== null ? (
           <ReportRow
             label="Accuracy"
@@ -1278,26 +1362,32 @@ export function RecentVsLifetimeCard({
             trailing={
               rvl.deltaAvgAccuracy === null ? undefined : (
                 <ThemedText type="label" themeColor={accuracyTone}>
-                  {`${formatSigned(Math.round((rvl.deltaAvgAccuracy ?? 0) * 100))} pp`}
+                  {`${formatSigned(Math.round((rvl.deltaAvgAccuracy ?? 0) * 100))} pts`}
                 </ThemedText>
               )
             }
+            divider={rvl.lifetimeAvgReactionMs !== null}
           />
         ) : null}
         {rvl.lifetimeAvgReactionMs !== null ? (
           <ReportRow
             label="Reaction"
-            hint={`${windowLabel} vs all time · lower is better`}
+            hint={`${windowLabel} vs all time`}
             value={`${rvl.recentAvgReactionMs === null ? '—' : formatMs(rvl.recentAvgReactionMs)} · ${formatMs(rvl.lifetimeAvgReactionMs)}`}
             trailing={
               rvl.deltaAvgReactionMs === null ? undefined : (
                 <ThemedText type="label" themeColor={reactionTone}>
-                  {`Δ ${formatSigned(Math.round(rvl.deltaAvgReactionMs))}ms`}
+                  {`${formatSigned(Math.round(rvl.deltaAvgReactionMs))}ms`}
                 </ThemedText>
               )
             }
             divider={false}
           />
+        ) : null}
+        {rollingLatest !== null ? (
+          <ThemedText type="caption" themeColor="textSecondary" testID={`${testID}-rolling`}>
+            5-session rolling average: {formatPercent(rollingLatest)}
+          </ThemedText>
         ) : null}
         {!hasRecent ? (
           <ThemedText type="caption" themeColor="textSecondary">
@@ -1313,9 +1403,50 @@ const styles = StyleSheet.create({
   header: {
     gap: Spacing.one,
   },
-  windowRow: { gap: Spacing.one },
-  compositeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  compositeValue: { flex: 1, minWidth: 140, gap: Spacing.half },
+  windowRow: {
+    gap: Spacing.one,
+  },
+  sectionCard: {
+    gap: Spacing.two,
+  },
+  activityHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  heatmapGrid: {
+    flexDirection: 'row',
+    gap: Spacing.half,
+    justifyContent: 'space-between',
+  },
+  heatmapCol: {
+    flex: 1,
+    gap: Spacing.half,
+    maxWidth: 22,
+  },
+  heatmapSquare: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: Radii.extraSmall,
+  },
+  compositeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    flexWrap: 'wrap',
+  },
+  compositeValue: {
+    flex: 1,
+    minWidth: 140,
+    gap: Spacing.half,
+  },
+  emblemFrame: {
+    borderRadius: Radii.small,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   reportBody: {
     gap: Spacing.two,
     paddingTop: Spacing.two,
@@ -1327,6 +1458,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.half,
+  },
+  railCell: {
+    width: 14,
+    height: 14,
+    borderRadius: Radii.extraSmall,
   },
   answers: {
     gap: Spacing.three,

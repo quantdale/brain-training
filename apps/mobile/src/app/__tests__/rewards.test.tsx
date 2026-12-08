@@ -16,6 +16,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
+  act,
   fireEvent,
   renderRouter,
   screen,
@@ -23,9 +24,11 @@ import {
 } from 'expo-router/testing-library';
 import { within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
+import { router, Stack } from 'expo-router';
 
 import RewardsScreen from '@/app/rewards';
 import { ToastHost, resetToastQueueForTests } from '@/components/ui';
+import { RewardCelebrationHost } from '@/rewards/celebration';
 import {
   ACHIEVEMENT_DEFINITIONS_V1,
   claimAchievementReward,
@@ -400,5 +403,94 @@ describe('Rewards readable collection and deliberate claims', () => {
       expect(screen.getByTestId(`reward-claim-${fragment(`achievement:${definition.id}`)}`)).toBeOnTheScreen();
     }
     expect(screen.getAllByTestId(/^reward-claim-/)).toHaveLength(4);
+  });
+});
+
+describe('Rewards navigation and single-announcement feedback (087)', () => {
+  it('returns to the actual caller route via useSafeBack when Back is pressed', async () => {
+    mockDbState.db = makeDb();
+    await renderRouter(
+      {
+        _layout: () => <Stack />,
+        index: () => <ReactNative.View testID="caller-home" />,
+        rewards: () => (
+          <>
+            <ToastHost />
+            <RewardCelebrationHost />
+            <RewardsScreen />
+          </>
+        ),
+      },
+      { initialUrl: '/' },
+    );
+    jest.useRealTimers();
+    await screen.findByTestId('caller-home', {}, { timeout: 10_000 });
+
+    await act(async () => {
+      router.push('/rewards');
+    });
+    await screen.findByTestId('rewards-title', {}, { timeout: 10_000 });
+
+    await fireEvent.press(screen.getByTestId('rewards-back'));
+    expect(await screen.findByTestId('caller-home', {}, { timeout: 10_000 })).toBeOnTheScreen();
+  });
+
+  it('emits only a celebration on claim (no simultaneous toast)', async () => {
+    mockDbState.unlockRows = [
+      { achievementId: ACH_FIRST.id, unlockedAt: 0, claimedAt: null },
+    ];
+    mockedClaimAchievement.mockResolvedValue({ status: 'claimed' });
+
+    mockDbState.db = makeDb();
+    await renderRouter(
+      {
+        rewards: () => (
+          <>
+            <ToastHost />
+            <RewardCelebrationHost />
+            <RewardsScreen />
+          </>
+        ),
+      },
+      { initialUrl: '/rewards' },
+    );
+    jest.useRealTimers();
+    await screen.findByTestId('rewards-title', {}, { timeout: 10_000 });
+
+    const claimTestId = `reward-claim-${fragment(`achievement:${ACH_FIRST.id}`)}`;
+    await fireEvent.press(await screen.findByTestId(claimTestId));
+    expect(
+      await screen.findByTestId('reward-celebration', {}, { timeout: 5000 }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('toast')).toBeNull();
+  });
+
+  it('emits only a toast on equip (no simultaneous celebration)', async () => {
+    mockDbState.settings = {
+      cosmetics: { owned: [PURCHASEABLE.id], equipped: {} },
+    };
+    mockedEquip.mockResolvedValue(true);
+
+    mockDbState.db = makeDb();
+    await renderRouter(
+      {
+        rewards: () => (
+          <>
+            <ToastHost />
+            <RewardCelebrationHost />
+            <RewardsScreen />
+          </>
+        ),
+      },
+      { initialUrl: '/rewards' },
+    );
+    jest.useRealTimers();
+    await screen.findByTestId('rewards-title', {}, { timeout: 10_000 });
+
+    const equipTestId = `cosmetic-equip-${PURCHASEABLE.id}`;
+    await fireEvent.press(await screen.findByTestId(equipTestId));
+    const toast = await screen.findByTestId('toast', {}, { timeout: 5000 });
+    expect(toast).toHaveTextContent(new RegExp(`Equipped ${PURCHASEABLE.name}`));
+    expect(screen.queryByTestId('reward-celebration')).toBeNull();
   });
 });

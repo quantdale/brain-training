@@ -24,7 +24,7 @@ import {
   undertrainingValue,
 } from '@/personalization/signals';
 import { scoreGames, type ScoredRecommendation } from '@/personalization/scoring';
-import { getAllGameDefinitions, type GameDefinition } from '@/registry/registry';
+import { getPlayableGames, type GameDefinition } from '@/registry/registry';
 
 /** Stored evidence a shelf ranking reads (structural subset of the db rows). */
 export interface ShelfEvidence {
@@ -148,7 +148,7 @@ function summarizeMastery(
 }
 
 async function loadDiscovery(db: AppDatabase): Promise<DiscoverySnapshot> {
-  const games = getAllGameDefinitions();
+  const games = getPlayableGames();
   const nowMs = Date.now();
   const [ratings, aggregates, recentSessions, favoriteIds, masteryInputs] =
     await Promise.all([
@@ -167,7 +167,7 @@ async function loadDiscovery(db: AppDatabase): Promise<DiscoverySnapshot> {
 
 /** Evidence-free snapshot: novelty still ranks the unplayed catalog. */
 function fallbackSnapshot(): DiscoverySnapshot {
-  const games = getAllGameDefinitions();
+  const games = getPlayableGames();
   return {
     ...computeShelves(games, { ratings: [], aggregates: [], recentSessions: [], nowMs: 0 }),
     favorites: new Set<string>(),

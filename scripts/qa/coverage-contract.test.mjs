@@ -390,7 +390,7 @@ test('N11: passive timeout completion is distinguishable from answer-driven comp
   // Timeout completion: two playing observations progress with NO gameplay
   // input; a wait event times out into results.
   const timeoutRun = runRecord({
-    gameId: 'memory-sequence-memory',
+    gameId: 'attention-sustained-vigilance',
     observations: [introObs(1), playingObs(2, { score: '0' }), playingObs(3, { score: '45' }), resultsObs(4, { score: '45' })],
     events: [event(1, { actionAcknowledged: true, transitionValid: true, observationBeforeSeq: 1, observationAfterSeq: 2 })],
   });
@@ -700,7 +700,7 @@ test('P2-B3/NF-080-005: exact finite scores and passive final-score completion a
   }
 
   const passiveLowerIsBetter = runRecord({
-    gameId: 'memory-sequence-memory',
+    gameId: 'attention-sustained-vigilance',
     scoreSemantics: 'lower-is-better',
     observations: [
       introObs(1),

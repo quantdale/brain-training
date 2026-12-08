@@ -122,12 +122,6 @@ export const GAME_IDENTITIES = {
     verb: 'Pair',
     interaction: "Learn each shape's partner, then recall the matching partner from a cue.",
   },
-  'memory-pattern-tap-back': {
-    family: 'memory-recall',
-    motif: 'recall',
-    verb: 'Replay',
-    interaction: 'Watch a tile sequence, then tap it back in the same order.',
-  },
   'memory-prospective-cue': {
     family: 'memory-recall',
     motif: 'recall',
@@ -140,19 +134,7 @@ export const GAME_IDENTITIES = {
     verb: 'Hold',
     interaction: 'Watch the stream, then recall only the last symbols in order.',
   },
-  'memory-sequence-memory': {
-    family: 'memory-recall',
-    motif: 'recall',
-    verb: 'Repeat',
-    interaction: 'Watch the pads light up, then repeat the pattern before time runs out.',
-  },
 
-  'speed-color-match': {
-    family: 'speed-reaction',
-    motif: 'reaction',
-    verb: 'Match',
-    interaction: 'Match the swatch color, ignoring the inked word, as quickly as you can.',
-  },
   'speed-order-sweep': {
     family: 'speed-reaction',
     motif: 'reaction',
@@ -227,12 +209,6 @@ export const GAME_IDENTITIES = {
     verb: 'Link',
     interaction: 'Link each word to the next by its starting letter.',
   },
-  'language-word-match': {
-    family: 'language-association-context',
-    motif: 'association',
-    verb: 'Match',
-    interaction: 'Match the prompt with the word that means the same.',
-  },
   'language-word-scramble': {
     family: 'language-association-context',
     motif: 'association',
@@ -283,18 +259,6 @@ export const GAME_IDENTITIES = {
     verb: 'Switch',
     interaction: 'Switch between ink and word rules while naming the ink color.',
   },
-  'flexibility-cue-shift': {
-    family: 'flexibility-rule-switching',
-    motif: 'switching',
-    verb: 'Shift',
-    interaction: 'Read the cue, then switch the matching rule between trials.',
-  },
-  'flexibility-rule-flip': {
-    family: 'flexibility-rule-switching',
-    motif: 'switching',
-    verb: 'Flip',
-    interaction: 'Flip your strategy when the active color, shape, or number rule changes.',
-  },
   'flexibility-task-switch': {
     family: 'flexibility-rule-switching',
     motif: 'switching',
@@ -325,12 +289,6 @@ export const GAME_IDENTITIES = {
     motif: 'transformation',
     verb: 'Rotate',
     interaction: 'Rotate the candidate mentally and decide whether it matches.',
-  },
-  'spatial-transform-match': {
-    family: 'spatial-transformation',
-    motif: 'transformation',
-    verb: 'Transform',
-    interaction: 'Transform the grid by rotation or reflection, then choose the match.',
   },
 } as const satisfies Readonly<Record<string, GameIdentity>>;
 

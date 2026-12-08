@@ -63,7 +63,7 @@ describe('per-game module catalog', () => {
   it('discovers all 42 game modules (guards against a vacuous scan)', () => {
     // A floor below 42 catches a broken GAMES_ROOT or an accidentally empty
     // walk, which would make every assertion below pass for the wrong reason.
-    expect(gameIds()).toHaveLength(42);
+    expect(gameIds()).toHaveLength(35);
   });
 });
 

@@ -2784,90 +2784,32 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
               ]
             }
           >
-            <View
+            <Text
+              maxFontSizeMultiplier={1.6}
               style={
-                {
-                  "gap": 2,
-                }
+                [
+                  {
+                    "color": "#111827",
+                  },
+                  {
+                    "fontFamily": "Manrope",
+                    "fontSize": 28,
+                    "fontWeight": "700",
+                    "letterSpacing": -0.5,
+                    "lineHeight": 36,
+                  },
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  undefined,
+                ]
               }
+              testID="games-title"
             >
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#1D4ED8",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 12,
-                      "fontWeight": "600",
-                      "letterSpacing": 0.6,
-                      "lineHeight": 16,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                Explore your skills
-              </Text>
-              <Text
-                maxFontSizeMultiplier={1.6}
-                style={
-                  [
-                    {
-                      "color": "#111827",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 28,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.5,
-                      "lineHeight": 36,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-                testID="games-title"
-              >
-                Games
-              </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#4B5563",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 14,
-                      "fontWeight": "400",
-                      "lineHeight": 21,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                0
-                 games across eight skills. Find your next challenge.
-              </Text>
-            </View>
+              Games
+            </Text>
             <View
               style={
                 {
@@ -4303,30 +4245,6 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                 testID="progress-title"
               >
                 Progress
-              </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "color": "#4B5563",
-                    },
-                    {
-                      "fontFamily": "Manrope",
-                      "fontSize": 14,
-                      "fontWeight": "400",
-                      "lineHeight": 21,
-                    },
-                    false,
-                    false,
-                    false,
-                    false,
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                Your recorded performance and training activity.
               </Text>
             </View>
             <View

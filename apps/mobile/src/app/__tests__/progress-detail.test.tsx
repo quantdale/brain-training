@@ -173,6 +173,11 @@ describe('progress detail screen', () => {
     expect(screen.queryByTestId('progress-detail-sessions-empty')).toBeNull();
     expect(screen.getByTestId('progress-detail-session-r1')).toHaveTextContent(/90%/);
 
+    // Consolidated Training History omits redundant trend chart cards.
+    expect(screen.queryByTestId('progress-detail-rolling')).toBeNull();
+    expect(screen.queryByTestId('progress-detail-accuracy')).toBeNull();
+    expect(screen.queryByTestId('progress-detail-reaction')).toBeNull();
+
     // Settle router effects before pressing: under a fully parallel jest
     // worker pool renderRouter's promise can resolve before all routes are
     // mounted, turning the first press into an unhandled NAVIGATE action.

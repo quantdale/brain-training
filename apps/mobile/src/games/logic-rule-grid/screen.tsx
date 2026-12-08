@@ -25,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
 import { GameButton, StatRow } from '@/components/game-ui';
 import { Countdown, useWindowDeadline } from '@/components/game-ui/countdown';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -643,7 +644,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.oneHalf,
     borderRadius: Radii.pill,
     borderWidth: 1,
-    minHeight: 36,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     justifyContent: 'center',
   },
   finalScore: {

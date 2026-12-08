@@ -165,6 +165,7 @@ export default function DataManagementScreen() {
         ? "Ready"
         : "Empty";
   const [showLocalDetails, setShowLocalDetails] = useState(false);
+  const [showAdvancedJson, setShowAdvancedJson] = useState(false);
   const [backupName, setBackupName] = useState("");
   const [exportText, setExportText] = useState<string | null>(null);
   const [lastExportName, setLastExportName] = useState<string | null>(null);
@@ -662,9 +663,6 @@ export default function DataManagementScreen() {
             <ThemedText type="title" testID="data-management-title">
               Backups & data
             </ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              Save a backup, restore your history, or manage data on this phone.
-            </ThemedText>
           </View>
 
         </View>
@@ -816,7 +814,7 @@ export default function DataManagementScreen() {
             ) : null}
           </View>
           {operationMessage('export')}
-          {exportText ? (
+          {exportText && showAdvancedJson ? (
             <View style={styles.exportBox} testID="data-export-output">
               <ScrollView
                 style={[styles.exportScroll, { borderColor: theme.border }]}
@@ -1052,28 +1050,6 @@ export default function DataManagementScreen() {
               tone="dangerSoft"
             />
           </Card>
-          <TextInput
-            testID="data-import-input"
-            placeholder="Paste backup JSON here"
-            placeholderTextColor={theme.textMuted}
-            multiline
-            autoCapitalize="none"
-            autoCorrect={false}
-            // 062: native-side cap matching the supported backup maximum —
-            // equal-to-cap pastes still preview (deserialize uses `>`).
-            maxLength={MAX_BACKUP_TEXT_LENGTH}
-            style={[
-              styles.textArea,
-              {
-                borderColor: theme.border,
-                color: theme.text,
-                fontSize: Typography.bodySmall.size,
-              },
-            ]}
-            value={importText}
-            onChangeText={updateImportText}
-            accessibilityLabel="Backup JSON input"
-          />
           <View style={styles.row}>
             <Button
               label="Load from file…"
@@ -1106,6 +1082,49 @@ export default function DataManagementScreen() {
               onPress={() => void onPreview("replace")}
             />
           </View>
+          {!showAdvancedJson && importText.trim().length > 0 ? (
+            <ThemedText
+              type="caption"
+              themeColor="textSecondary"
+              testID="data-import-loaded-indicator"
+            >
+              Backup loaded — ready to preview.
+            </ThemedText>
+          ) : null}
+          <Button
+            label={showAdvancedJson ? "Hide advanced: JSON text" : "Advanced: JSON text"}
+            variant="ghost"
+            size="sm"
+            fullWidth={false}
+            testID="data-advanced-json-toggle"
+            accessibilityLabel="Advanced: JSON text"
+            accessibilityState={{ expanded: showAdvancedJson }}
+            onPress={() => setShowAdvancedJson((shown) => !shown)}
+          />
+          {showAdvancedJson ? (
+            <TextInput
+              testID="data-import-input"
+              placeholder="Paste backup JSON here"
+              placeholderTextColor={theme.textMuted}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              // 062: native-side cap matching the supported backup maximum —
+              // equal-to-cap pastes still preview (deserialize uses `>`).
+              maxLength={MAX_BACKUP_TEXT_LENGTH}
+              style={[
+                styles.textArea,
+                {
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: Typography.bodySmall.size,
+                },
+              ]}
+              value={importText}
+              onChangeText={updateImportText}
+              accessibilityLabel="Backup JSON input"
+            />
+          ) : null}
           {preview ? (
             <Card
               variant="outlined"

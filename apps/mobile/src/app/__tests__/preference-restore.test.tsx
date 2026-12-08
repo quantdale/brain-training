@@ -75,6 +75,7 @@ describe('authoritative preference restoration', () => {
     await act(async () => { current.setSetting('sfx', true); current.setSetting('haptics', true); });
     await fireEvent.press(screen.getByTestId('profile-settings-theme-light'));
     await fireEvent.press(screen.getByTestId('switch-screen'));
+    await fireEvent.press(await screen.findByTestId('data-advanced-json-toggle'));
     await screen.findByTestId('data-import-input');
     await preview(text, mode);
     await apply(mode);
@@ -110,6 +111,7 @@ describe('authoritative preference restoration', () => {
       await fireEvent.press(screen.getByTestId('profile-settings-theme-light'));
       expect(started).toBe(true);
       await fireEvent.press(screen.getByTestId('switch-screen'));
+      await fireEvent.press(await screen.findByTestId('data-advanced-json-toggle'));
       await screen.findByTestId('data-import-input');
       await preview(text, 'replace');
       await apply('replace');

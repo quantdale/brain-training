@@ -15,6 +15,7 @@ import { testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { Radii, Spacing } from '@/constants/theme';
 import { GameButton } from './game-button';
 
@@ -173,8 +174,8 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.one,
   },
   skipButton: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     paddingHorizontal: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',

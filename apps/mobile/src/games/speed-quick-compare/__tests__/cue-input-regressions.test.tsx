@@ -301,28 +301,39 @@ describe('remaining cue input: real scheduled and rendered callers', () => {
   it('Word Chain does not replay the first rendered answer into an unseen next link', async () => {
     const fixture = fixtures[2];
     await mount(fixture);
-    expect(word.currentRound!.steps.map((step) => step.correctIndex)).toEqual([3, 1, 2]);
-    const first = mockPress.get('language-word-chain.option.3')!;
-    const unseenSecond = mockPress.get('language-word-chain.option.1')!;
+    const steps = word.currentRound!.steps;
+    expect(steps.length).toBeGreaterThanOrEqual(2);
+    const firstIdx = steps[0]!.correctIndex;
+    const secondIdx = steps[1]!.correctIndex;
+    const totalLinks = steps.length;
+    const first = mockPress.get(`language-word-chain.option.${firstIdx}`)!;
+    const unseenSecond = mockPress.get(`language-word-chain.option.${secondIdx}`)!;
     const audio = jest.spyOn(liveAudioHaptics, 'feedback');
     await act(async () => { first(); first(); unseenSecond(); });
     expect(hasResult(fixture)).toBe(false);
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('1 of 3 links filled');
+    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`1 of ${totalLinks} links filled`);
     expect(audio).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId('language-word-chain.option.1'));
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('2 of 3 links filled');
+    await fireEvent.press(screen.getByTestId(`language-word-chain.option.${secondIdx}`));
+    if (totalLinks === 2) {
+      expect(hasResult(fixture)).toBe(true);
+    } else {
+      expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`2 of ${totalLinks} links filled`);
+    }
   });
 
   it('Word Chain ignores a first-step callback replayed after the next step rendered', async () => {
     const fixture = fixtures[2];
     await mount(fixture);
-    const first = mockPress.get('language-word-chain.option.3')!;
-    await fireEvent.press(screen.getByTestId('language-word-chain.option.3'));
+    const steps = word.currentRound!.steps;
+    const firstIdx = steps[0]!.correctIndex;
+    const totalLinks = steps.length;
+    const first = mockPress.get(`language-word-chain.option.${firstIdx}`)!;
+    await fireEvent.press(screen.getByTestId(`language-word-chain.option.${firstIdx}`));
     const audio = jest.spyOn(liveAudioHaptics, 'feedback');
     await act(async () => first());
     expect(hasResult(fixture)).toBe(false);
     expect(audio).not.toHaveBeenCalled();
-    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe('1 of 3 links filled');
+    expect(screen.getByTestId('language-word-chain.progress').props.accessibilityLabel).toBe(`1 of ${totalLinks} links filled`);
   });
 
   it('Order Sweep accepts rapid distinct visible tokens and ignores a duplicate cleared token', async () => {

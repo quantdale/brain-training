@@ -1,11 +1,12 @@
 /**
- * Games library render contract (Campaign 024).
+ * Games library render contract (Atelier Games Library — change 087).
  *
- * Exercises `GamesScreen` as a bare route with `@/db` mocked to an empty
- * store: Suggested Next, Browse All, search/filter chips, tier-agnostic grid
- * testIDs, and both empty states. Card
- * accessibility (role + name including game and category) is asserted through
- * the label query, mirroring how a screen reader meets each card.
+ * Exercises `GamesScreen` as a bare route with `@/db` mocked:
+ * - Clean title + `Search N games` placeholder + zero helper-text clutter
+ * - Horizontal domain filter pills with color dots + Favorites
+ * - ONE Recommended card with direct Play CTA + detail tap
+ * - Flat-2D cover grid with mastery dots and full screen-reader labels
+ * - Search, category filter, favorites, error recovery, and empty states
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -89,41 +90,48 @@ describe('games library', () => {
     mockDbState.db = makeFakeDb();
   });
 
-  it('leads with Suggested Next and the full Browse All library', async () => {
+  it('renders Atelier Games Library with clean search, domain pills, ONE Recommended card, and cover grid', async () => {
     await renderLibrary();
 
-    expect(await screen.findByTestId('games-title')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-search')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-title')).toHaveTextContent('Games');
+    const search = screen.getByTestId('games-search');
+    expect(search).toBeOnTheScreen();
+    expect(search.props.placeholder).toBe(`Search ${GAMES.length} games`);
+
     expect(screen.getByTestId('games-filters')).toBeOnTheScreen();
     expect(screen.getByTestId('games-filter-all')).toBeOnTheScreen();
     expect(screen.getByTestId('games-filter-memory')).toBeOnTheScreen();
     expect(screen.getByTestId('games-filter-favorites')).toBeOnTheScreen();
+    // Zero helper-text clutter.
+    expect(screen.queryByTestId('games-filter-scroll-hint')).toBeNull();
+    expect(screen.queryByText(/Swipe to see/i)).toBeNull();
+    expect(screen.queryByText(/Explore your skills/i)).toBeNull();
 
-    // The recommendation precedes the full library; search and filters remain
-    // available for an intentional lookup. Each surface renders once.
     expect(screen.getByTestId('games-browse-all')).toBeOnTheScreen();
 
-    // Grid carries one card per game under the stable card testIDs.
+    // Grid carries one card per game with mastery dots under the stable card testIDs.
     const grid = screen.getByTestId('games-grid');
     expect(grid).toBeOnTheScreen();
     for (const game of GAMES) {
       expect(screen.getByTestId(`game-card-${game.id}`)).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(`game-card-${game.id}-mastery-dots`, { includeHiddenElements: true }),
+      ).toBeOnTheScreen();
     }
-    expect(screen.getByTestId('games-count')).toHaveTextContent('Showing 6 of 6 games');
 
+    // ONE Recommended card with direct Play CTA and no competing alternatives shelf.
     const suggested = screen.getAllByTestId('games-suggested-next');
     expect(suggested.length).toBe(1);
-    expect(within(suggested[0]).getByText('Suggested next')).toBeOnTheScreen();
+    expect(within(suggested[0]).getByText('Recommended')).toBeOnTheScreen();
     expect(within(suggested[0]).getByText('Memory Alpha')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-suggested-reason')).toBeOnTheScreen();
+    expect(within(suggested[0]).getByTestId('games-suggested-play')).toHaveTextContent('Play');
+    expect(screen.queryByTestId('games-suggested-alternatives')).toBeNull();
   });
 
-  it('exposes every card to assistive technology by name and category', async () => {
+  it('exposes every card to assistive technology by name, category, and mastery tier', async () => {
     await renderLibrary();
 
     await screen.findByTestId('games-grid');
-    // Unplayed catalog ⇒ tier badge reads "New"; favourite absent. The rail
-    // card shares the accessible name, so scope the query to the grid.
     const grid = screen.getByTestId('games-grid');
     expect(
       within(grid).getByLabelText('Memory Alpha, Memory game, New'),
@@ -133,7 +141,7 @@ describe('games library', () => {
     ).toBeOnTheScreen();
   });
 
-  it('filters by category chip and restores with All', async () => {
+  it('filters by category pill and restores with All', async () => {
     await renderLibrary();
 
     await screen.findByTestId('games-grid');
@@ -142,12 +150,12 @@ describe('games library', () => {
     expect(screen.getByTestId('game-card-memory-alpha')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-memory-beta')).toBeOnTheScreen();
     expect(screen.queryByTestId('game-card-speed-sprint')).toBeNull();
-    // Discovery rails never compete with an intentional lookup.
+    // Recommendation hides during an intentional filtered lookup.
     expect(screen.queryByTestId('games-featured')).toBeNull();
-    expect(screen.queryByTestId('games-discovery')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('games-filter-all'));
-    expect(await screen.findByText('Showing 6 of 6 games')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
+    expect(screen.getByTestId('game-card-speed-sprint')).toBeOnTheScreen();
   });
 
   it('searches by text with a clear recovery action', async () => {
@@ -161,18 +169,8 @@ describe('games library', () => {
     expect(screen.getByTestId('game-card-speed-sprint')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('games-search-clear'));
-    expect(await screen.findByText('Showing 6 of 6 games')).toBeOnTheScreen();
-  });
-
-  it('consolidates recommendation evidence without competing shelves', async () => {
-    await renderLibrary();
-
-    expect(await screen.findByTestId('games-suggested-next')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-suggested-primary')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-suggested-alternatives')).toBeOnTheScreen();
-    expect(screen.queryByTestId('games-discovery-recommended')).toBeNull();
-    expect(screen.queryByTestId('games-discovery-near-best')).toBeNull();
-    expect(screen.queryByTestId('games-discovery-rusty')).toBeNull();
+    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
+    expect(screen.getByTestId('game-card-memory-alpha')).toBeOnTheScreen();
   });
 
   it('shows populated and empty favorites as an intentional browse state', async () => {
@@ -195,11 +193,17 @@ describe('games library', () => {
 
   it('discloses a failed favorites read and retries without presenting empty data as fact', async () => {
     const broken = makeFakeDb();
-    broken.favorites.listFavoriteGameIds = async () => { throw new Error('favorite read unavailable'); };
+    broken.favorites.listFavoriteGameIds = async () => {
+      throw new Error('favorite read unavailable');
+    };
     mockDbState.db = broken;
-    await expectConsoleNoise(/\[useDbData\] game activity load failed/, async () => {
-      await renderLibrary();
-    }, { max: 2 });
+    await expectConsoleNoise(
+      /\[useDbData\] game activity load failed/,
+      async () => {
+        await renderLibrary();
+      },
+      { max: 2 },
+    );
     expect(screen.getByTestId('games-data-error')).toBeOnTheScreen();
     expect(screen.getByTestId('games-grid')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('games-filter-favorites'));
@@ -221,7 +225,7 @@ describe('games library', () => {
     expect(await screen.findByTestId('games-no-results')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('games-no-results-action'));
     expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
-    expect(await screen.findByText('Showing 6 of 6 games')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
   });
 
   it('renders the empty-catalog state when nothing is registered', async () => {
