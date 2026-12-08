@@ -2,8 +2,9 @@
 
 ## Current status — read this first
 
-**Active campaign:** `080-native-product-quality`. Live execution state is
-`.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
+> **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED (2026-12-08):** The owner has temporarily shelved active development on `quantdale/brain-training` to focus on other repositories (particularly StudyMaker). Do **not** auto-start a successor campaign, redesign, or speculative refactor. To resume, follow the short resumption procedure in `.agent/STATE.md`.
+
+**Active campaign:** `080-native-product-quality` (preserved as `ACTIVE` in `.agent/GOVERNANCE.json` only because `validate-repo-state.mjs` requires either `ACTIVE` or hardware-`VALIDATED`; active execution is frozen by owner directive). Live execution state is `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
 The owner directives below are historical records for closed campaigns. They
 do not close 080, and they do not authorize a successor. If this file
 disagrees with governance or the current campaign file, those win.

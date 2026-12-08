@@ -3,6 +3,12 @@
 **Campaign id:** `080-native-product-quality`
 **Status:** ACTIVE
 **Mode:** day
+**Owner Operational State:** **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED** *(2026-12-08: owner temporarily shelving repository to focus on StudyMaker; `Status: ACTIVE` is preserved solely to satisfy `validate-repo-state.mjs` schema without falsifying terminal `VALIDATED` status. Do not auto-activate successor campaigns.)*
+
+**2026-12-08 Final Closeout & Maintenance Freeze (`fix/087-qualification-remediation`, code SHA `91f1d5e3`):**
+- **Workout async race condition resolved (`91f1d5e3`):** Eliminated rapid `Skip next` → `Continue →`, duplicate `Skip next`, exit-during-skip, and rejected-skip races in `apps/mobile/src/app/workout/[key].tsx` and `leg-complete-beat.tsx` via synchronous `skippingRef`/`completingLegRef` mutexes, `mountedRef`/`opEpochRef` lifecycle invalidation, `pendingBeatRef`, and `busy` button disabling (`11/11` tests in `continuous-workout.test.tsx`).
+- **Fresh controlled Release x86_64 APK verified offline (`91f1d5e3`):** `apps/mobile/android/app/build/outputs/apk/release/app-release.apk` (`52,270,235` B, `SHA-256: da5ef27c5547e651793ef04a99a695b545a8da020af2f4a79c5c3044b46fc7d0`) passed 8-point offline smoke on GPU-enabled headless `change7api35` (`1471 ms` cold start, `1095 ms` cold restart, `159.1 MB` PSS, 0 fatals in `logcat`, all 8 checks confirmed).
+- **Explicitly deferred during maintenance freeze:** Physical Android (ARM64) and physical iOS hardware acceptance, TalkBack/VoiceOver audits, hardware 60/120 FPS verification, and external ARTEMIS LLM journeys (`openai` `401` in untouched `D:\Tools\artemis\.env`).
 
 **2026-12-08 Final Product Qualification & Bounded Remediation (`fix/087-qualification-remediation` over merged PR #3 `6b35abf2`):**
 - **PR #3 & test-count reconciliation (PASS):** Verified `origin/main` `6b35abf2` (PR #3 merged with 0 Codex findings and 4/4 post-merge CI workflows green). Reconciled `760 → 694` test suites: 80 deleted suites = 79 exclusively belonging to the 7 Gate-A-retired games + 1 dead `spark.test.tsx`; 14 new shared/regression suites added; all shared-SDK regression classes remain actively covered across the 35 active games.

@@ -1,3 +1,11 @@
+# Final Closeout & Maintenance Freeze Verification — 2026-12-08 (`91f1d5e3`+)
+
+- **Workout async race remediation (`91f1d5e3`):** `apps/mobile/src/app/__tests__/continuous-workout.test.tsx` **11/11 passed** (adding rapid `Skip next` → `Continue →`, duplicate `Skip next`, `Take a break` exit during pending skip, and `skipToLeg` rejection recovery); `workout-ui.test.tsx` **16/16 passed**; `tsc --noEmit` exit 0.
+- **Fresh standalone Release x86_64 APK bound to exact code SHA `91f1d5e35e6378a615be4eede643aa8480591581`:**
+  - Artifact: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk` (`52,270,235` bytes, `SHA-256: da5ef27c5547e651793ef04a99a695b545a8da020af2f4a79c5c3044b46fc7d0`), built via incremental `./gradlew.bat assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon` (`BUILD SUCCESSFUL` in `2m 49s`).
+  - Bounded 8-point offline smoke test on headless GPU-enabled `change7api35` (Wi-Fi/data disabled, zero host input): cold start `1471 ms`, cold restart `1095 ms`, `TOTAL PSS: 162,931 KB` (`159.1 MB`), `homeLight=true`, `gamesLight=true`, `progress12w=true` (`0 of 84 days active`), `workoutLaunchAndTutorial=true`, `workoutSafeExitModal=true`, `darkModeToggled=true`, `backupExportSucceeded=true`, `persistedAfterRestart={sfx:false, haptics:false, reduceAnimations:true}`, `fatalInLogcat=false`.
+- **Explicitly Deferred (Maintenance Freeze):** Physical Android/ARM64, physical iOS, local iOS Simulator, TalkBack/VoiceOver, hardware 60/120 FPS verification, and external ARTEMIS LLM journeys (`openai` `401` in untouched `D:\Tools\artemis\.env`).
+
 # Atelier Final Product Qualification & Bounded Remediation — 2026-12-08
 
 Validated on Windows/Node 24 on `fix/087-qualification-remediation` over merged PR #3 (`6b35abf2`):

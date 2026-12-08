@@ -1,7 +1,23 @@
 # Durable Visual & Audio Asset Manifest
 
-**Status:** PHASE A PLANNING MANIFEST (ZERO SHIPPED ASSETS MODIFIED)  
-**Date:** 2026-12-08 · **Baseline SHA:** `7ae92739ff26979e94c901d0d15d12aecb244006`
+**Status:** DELIVERED & FROZEN — LOCAL-ONLY MOCKUP & CONTACT-SHEET PRESERVATION MANIFEST  
+**Date:** 2026-12-08 · **Baseline SHA:** `7ae92739ff26979e94c901d0d15d12aecb244006` · **PR #3 Merged:** `6b35abf2` · **PR #4 Closeout:** `fix/087-qualification-remediation`
+
+### Closeout Delivery Summary (2026-12-08)
+- **Shipped assets updated & `--check` gated:** 9 flat-2D domain/hero emblems (`assets/artwork/`, -88.5% / -959.5 KB), 35 unified flat-2D game covers (`assets/game-covers/`, 410,371 B, 7 retired covers removed), and 7 warm rosewood marimba SFX (`assets/sfx/`, 121.3 KB).
+- **Local-only preservation inventory (untracked on workstation; intentionally NOT uploaded to public Git):**
+
+| Local Path | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/01-art-direction-contact-sheet.jpg` | 527,830 | `001c4d10d3f36689811ef7b2614a31bb84b855e34b405d90f7db8d57b0c62000` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/02-home-light-dark.jpg` | 595,420 | `7f7a1d4fe3a458c1a5a79c7702779ed033b41d0477cfc7eba5535160e992ff08` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/03-workout-continuous-flow.jpg` | 507,992 | `13e2c880c36501cb9c8d49d450018ad0c7325c2404d155435c7166e4d5f58082` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/04-games-library-light-dark.jpg` | 488,111 | `99cdea1602f9bb4c19f9101831e4a262b0ddb1be7b926ba1dfa2b81ecbd26b94` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/05-gameplay-domains-1-4.jpg` | 476,153 | `a5328a0de08f0992622ee872b499b8c57dc9de6e835b0ea3b43ae6604423478f` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/06-gameplay-domains-5-8.jpg` | 522,937 | `4e348df7286f793e3a01a8ef639e9c2838372bc8c8de90a682000fdf7bc1cf6d` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/07-tutorial-and-standalone-results.jpg` | 491,626 | `93f7ad55dd072aa34edd7d4e85b0cc10ea8ca8d0357a801eb18ab60426c92daa` |
+| `docs/redesign/2026-12-08-atelier-plan/mockups/08-progress-and-profile-light-dark.jpg` | 573,937 | `a5988d855eca70acecb16f7fc626fd7b42de3443066af0cae0adac3da937df0c` |
+| `qa-artifacts/087-qualification/contact-sheet-light-dark.png` | 621,120 | `004d10c0a9cc9a704b214e2df37b82f52a2bee12ff5e321ec075676d5afb79f8` |
 
 ---
 

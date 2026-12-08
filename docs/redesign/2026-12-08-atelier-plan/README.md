@@ -1,10 +1,11 @@
 # Brain Training — Atelier Product Redesign, Gameplay Refinement & Personal-Use Qualification Master Plan
 
-**Status:** PHASE A PLANNING COMPLETE — AWAITING GATE A OWNER APPROVAL (NO PRODUCT CODE MODIFIED)  
+**Status:** GATE A APPROVED · `081`–`087` DELIVERED (PR #3 MERGED `6b35abf2`; PR #4 CLOSEOUT `fix/087-qualification-remediation`) · **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED**  
 **Date:** 2026-12-08  
-**Baseline SHA:** `7ae92739ff26979e94c901d0d15d12aecb244006` (`Merge pull request #2 from quantdale/fix/save-new-backups`)  
-**Repository:** `quantdale/brain-training` · Remote `origin` (`https://github.com/quantdale/brain-training.git`) · Branch `main` (`CURRENT`)  
-**Active Governance Campaign (preserved untouched in Phase A):** `080-native-product-quality` (`ACTIVE`)
+**Baseline SHA (Phase A start):** `7ae92739ff26979e94c901d0d15d12aecb244006` (`Merge pull request #2 from quantdale/fix/save-new-backups`)  
+**Delivered Integration:** PR #3 merged at `6b35abf27ae14370d857bbfc1212c4f0a39b50b8` (4/4 post-merge CI green, 0 Codex findings); PR #4 (`fix/087-qualification-remediation`) adds seamless inter-game workout transitions + async skip/continue/exit race coordination, 12-week Progress heatmap layout fix, clean Profile sensory rows, fresh Release x86_64 smoke verification, and maintenance-freeze closeout.  
+**Repository:** `quantdale/brain-training` · Remote `origin` (`https://github.com/quantdale/brain-training.git`) · Branch `main`  
+**Active Governance Campaign (preserved valid per `validate-repo-state.mjs` schema; owner-frozen for maintenance):** `080-native-product-quality` (`ACTIVE` — owner temporarily shelving project to focus on StudyMaker; no automatic successor campaign authorized).
 
 ---
 

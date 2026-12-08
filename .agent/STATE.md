@@ -1,5 +1,18 @@
 # Durable Project State
 
+> **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED (2026-12-08)**
+> Owner temporarily shelving `quantdale/brain-training` to focus on other repositories (particularly StudyMaker). Governance keeps `activeCampaign: "080-native-product-quality"` (`ACTIVE`) solely because `scripts/validate-repo-state.mjs` only supports `ACTIVE` or terminal `VALIDATED` and physical-device qualification is explicitly deferred. Do **not** auto-start successor campaigns.
+
+## Final Closeout & Maintenance Freeze — 2026-12-08 (`fix/087-qualification-remediation`, PR #4)
+
+- **Workout async race resolved (`91f1d5e3`):** Coordinated `handleSkipLeg`, `handleContinueNextLeg`, `handleLegComplete`, and `handleDirectExit` in `apps/mobile/src/app/workout/[key].tsx` + `busy` disabling in `leg-complete-beat.tsx` with `mountedRef`, `opEpochRef`, `skippingRef`, `completingLegRef`, and `pendingBeatRef` (`11/11` tests in `continuous-workout.test.tsx`, covering rapid Skip→Continue, duplicate Skip, Exit-during-Skip, and rejection recovery).
+- **Fresh Release x86_64 APK bound to `91f1d5e3` (`PASS` on headless `change7api35`):** `apps/mobile/android/app/build/outputs/apk/release/app-release.apk` (`52,270,235` B, `SHA-256: da5ef27c5547e651793ef04a99a695b545a8da020af2f4a79c5c3044b46fc7d0`) passed the 8-point offline smoke test (`1471 ms` cold start, `1095 ms` cold restart, `159.1 MB` PSS, Home/Games/Progress 12w/Profile/Workout Leg 1 + tutorial + safe exit modal/Dark mode/JSON backup export/cold-restart persistence, 0 fatals).
+- **Preserved local-only visual artifacts (not committed to public Git):** 8 approved Atelier mockups (`docs/redesign/2026-12-08-atelier-plan/mockups/01..08*.jpg`) and composite Light/Dark contact sheet (`qa-artifacts/087-qualification/contact-sheet-light-dark.png`) inventoried with SHA-256 checksums in `docs/redesign/2026-12-08-atelier-plan/ASSET_MANIFEST.md`.
+- **Short Resumption Procedure (when returning to this repo):**
+  1. Start a fresh agent session and run `git status`, `git pull --ff-only`, and `node scripts/validate-repo-state.mjs`.
+  2. Check PR #4 status (`gh pr view 4`) if not yet merged, then install a controlled Release build on physical Android ARM64 (`./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`) and/or iOS (`npx expo run:ios --configuration Release --device`).
+  3. Complete the deferred physical-device checklist (full 4-leg Daily Workout on hardware, real haptics/marimba SFX, TalkBack/VoiceOver, 60/120 FPS smoothness, backup/restore with retired-game history) and optionally refresh external `D:\Tools\artemis\.env` before closing OpenSpec `087` and Campaign `080`.
+
 ## Atelier Final Product Qualification & Bounded Remediation — 2026-12-08 (`fix/087-qualification-remediation`)
 
 Post-merge qualification over PR #3 (`6b35abf2`, 4/4 CI workflows green, 0 Codex findings) reconciled the `760 → 694` test-suite delta (79 deleted suites from the 7 retired games + 1 dead `spark.test.tsx`; 14 new shared/regression suites added; shared-SDK coverage intact) and identified and fixed 3 concrete UX/visual defects:
