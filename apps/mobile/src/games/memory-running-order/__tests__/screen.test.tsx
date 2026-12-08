@@ -129,12 +129,15 @@ async function advanceTime(
   });
 }
 
-/** Play out a full reveal: one paced flash per symbol. */
+/** Play out a full reveal: 150ms ISI blank (after item 0) + full flash per symbol. */
 async function revealStream(
   clock: ReturnType<typeof createFakeClock>,
   symbols = STREAM_LEN,
 ) {
   for (let i = 0; i < symbols; i += 1) {
+    if (i > 0) {
+      await advanceTime(clock, 150);
+    }
     await advanceTime(clock, FLASH_MS);
   }
 }
@@ -414,11 +417,13 @@ describe("RunningOrderScreen", () => {
     expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
 
     // The remaining flashes are still required (STREAM_LEN - 1 ticks left after resume),
-    // one per advance: each tick is scheduled only after the previous settles.
+    // each with its 150ms ISI blank followed by its full FLASH_MS exposure.
     for (let remaining = STREAM_LEN - 1; remaining > 1; remaining -= 1) {
+      await advanceTime(clock, 150);
       await advanceTime(clock, FLASH_MS);
       expect(screen.queryByTestId(testId(GAME_ID, "input"))).toBeNull();
     }
+    await advanceTime(clock, 150);
     await advanceTime(clock, FLASH_MS);
     expect(screen.getByTestId(testId(GAME_ID, "input"))).toBeOnTheScreen();
   });

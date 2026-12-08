@@ -86,9 +86,12 @@ async function advanceTime(clock: FakeClock, ms: number) {
   });
 }
 
-/** Play the round-0 reveal out: one paced flash per stream symbol. */
+/** Play the round-0 reveal out: 150ms ISI blank (after item 0) + full flash per symbol. */
 async function revealStream(clock: FakeClock) {
   for (let i = 0; i < STREAM_LEN; i += 1) {
+    if (i > 0) {
+      await advanceTime(clock, 150);
+    }
     await advanceTime(clock, FLASH_MS);
   }
 }

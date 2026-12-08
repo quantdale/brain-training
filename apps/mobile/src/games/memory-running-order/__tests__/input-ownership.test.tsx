@@ -39,6 +39,9 @@ async function setup(autoStart = true) {
   };
   const advance = async (ms: number) => { await act(async () => { clock.advance(ms); }); };
   const input = async () => { for (let index = 0; index < NORMAL.streamLen; index += 1) {
+    if (index > 0) {
+      await advance(150); await act(async () => { jest.advanceTimersByTime(150); });
+    }
     await advance(NORMAL.flashMs); await act(async () => { jest.advanceTimersByTime(NORMAL.flashMs); });
   } };
   return { clock, timer, advance, input };
@@ -82,6 +85,10 @@ describe('Running Order actual reveal and known-input ownership', () => {
     const { timer, advance, clock } = await setup(); const queued = timer();
     await advance(NORMAL.flashMs);
     await act(async () => { queued(); clock.advance(5000); });
+    // Item 2 starts in its 150ms ISI blank before the full flash exposure begins.
+    const isi = timer(150); await act(async () => isi());
+    expect(revealPosition()).toBe(`Item 2 of ${NORMAL.streamLen}`);
+    await advance(150); await act(async () => isi());
     const current = timer(); await act(async () => current());
     expect(revealPosition()).toBe(`Item 2 of ${NORMAL.streamLen}`);
     await advance(NORMAL.flashMs); await act(async () => current());

@@ -108,6 +108,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
 
   const stateRef = useRef(state);
   const exposureRef = useRef<ExposureWindow | null>(null);
+  const isiWindowRef = useRef<ExposureWindow | null>(null);
   const deliveredPresses = useRef(new WeakSet<object>());
   // Claim accepted gameplay and lifecycle boundaries before React commits.
   // Stale events cannot act on a newly queued round or emit optimistic cues.
@@ -118,6 +119,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     if (next.paused || next.tutorialOpen || next.sessionId !== current.sessionId ||
         next.roundIndex !== current.roundIndex || next.phase !== current.phase || next.revealedIndex !== current.revealedIndex) {
       freezeExposure(exposureRef.current, clock.now());
+      freezeExposure(isiWindowRef.current, clock.now());
     }
     stateRef.current = next;
     reactDispatch(action);
@@ -168,20 +170,65 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     phase: state.phase, epoch: state.continuationEpoch }), [state.sessionId, state.roundIndex, state.phase, state.continuationEpoch]);
   const readStatus = session.status;
 
-  // A new symbol receives its complete display exposure from layout commit.
-  // Pause/tutorial boundaries preserve the exact remaining flash time.
+  const isiKey = `${state.sessionId ?? ''}:${state.roundIndex}:${state.revealedIndex}`;
+  const inIsi = state.phase === 'reveal' && state.revealedIndex > 0 && isiDoneKey !== isiKey;
+
+  // Pause-safe 150ms ISI blank gap between consecutive stream items so two
+  // identical symbols in a row are always perceptually distinct (AT-06).
+  // Tracked in its own window so the full `flashMs` symbol exposure starts
+  // only after the blank interval finishes.
   useLayoutEffect(() => {
-    if (state.phase !== 'reveal' || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
+    if (!inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
+    const previous = isiWindowRef.current;
+    const same = previous !== null && previous.sessionId === state.sessionId && previous.roundIndex === state.roundIndex && previous.index === state.revealedIndex;
+    const window: ExposureWindow = {
+      sessionId: state.sessionId,
+      roundIndex: state.roundIndex,
+      index: state.revealedIndex,
+      elapsedMs: same ? previous.elapsedMs : 0,
+      startedAtMs: clock.now(),
+    };
+    isiWindowRef.current = window;
+    return () => freezeExposure(window, clock.now());
+  }, [inIsi, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
+
+  useEffect(() => {
+    if (!inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') {
+      return;
+    }
+    const observed = isiWindowRef.current;
+    if (observed === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const finishIsi = () => {
+      if (cancelled || readStatus() !== 'active' || isiWindowRef.current !== observed) return;
+      const remainingIsi = REVEAL_ISI_MS - exposureMs(observed, clock.now());
+      if (remainingIsi > 0) {
+        timer = setTimeout(finishIsi, remainingIsi);
+      } else {
+        cancelled = true;
+        setIsiDoneKey(isiKey);
+      }
+    };
+    timer = setTimeout(finishIsi, Math.max(0, REVEAL_ISI_MS - exposureMs(observed, clock.now())));
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [inIsi, isiKey, state.paused, state.tutorialOpen, readStatus, clock]);
+
+  // A new symbol receives its complete display exposure from layout commit
+  // once its ISI blank interval has ended. Pause/tutorial boundaries preserve
+  // the exact remaining flash time.
+  useLayoutEffect(() => {
+    if (state.phase !== 'reveal' || inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
     const previous = exposureRef.current;
     const same = previous !== null && previous.sessionId === state.sessionId && previous.roundIndex === state.roundIndex && previous.index === state.revealedIndex;
     const window: ExposureWindow = { sessionId: state.sessionId, roundIndex: state.roundIndex, index: state.revealedIndex,
       elapsedMs: same ? previous.elapsedMs : 0, startedAtMs: clock.now() };
     exposureRef.current = window;
     return () => freezeExposure(window, clock.now());
-  }, [state.phase, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
+  }, [state.phase, inIsi, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, renderedCue, readStatus, clock]);
 
   useEffect(() => {
-    if (state.phase !== 'reveal' || state.paused || state.tutorialOpen) return;
+    if (state.phase !== 'reveal' || inIsi || state.paused || state.tutorialOpen) return;
     const observed = exposureRef.current;
     if (observed === null) return;
     const stamp = { ...renderedCue, revealedIndex: state.revealedIndex };
@@ -196,31 +243,7 @@ export default function RunningOrderScreen(props: RunningOrderScreenProps = {}) 
     };
     timer = setTimeout(expire, Math.max(0, flashMs - exposureMs(observed, clock.now())));
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [state.phase, state.paused, state.tutorialOpen, state.revealedIndex, renderedCue, readStatus, clock, flashMs, dispatch]);
-
-  const isiKey = `${state.sessionId ?? ''}:${state.roundIndex}:${state.revealedIndex}`;
-  const inIsi = state.phase === 'reveal' && state.revealedIndex > 0 && isiDoneKey !== isiKey;
-
-  // Pause-safe 150ms ISI blank gap between consecutive stream items so two
-  // identical symbols in a row are always perceptually distinct (AT-06).
-  useEffect(() => {
-    if (!inIsi || state.paused || state.tutorialOpen || readStatus() !== 'active') {
-      return;
-    }
-    const observed = exposureRef.current;
-    const elapsed =
-      observed !== null &&
-      observed.sessionId === state.sessionId &&
-      observed.roundIndex === state.roundIndex &&
-      observed.index === state.revealedIndex
-        ? exposureMs(observed, clock.now())
-        : 0;
-    const remainingIsi = Math.max(0, REVEAL_ISI_MS - elapsed);
-    const timer = setTimeout(() => {
-      setIsiDoneKey(isiKey);
-    }, remainingIsi);
-    return () => clearTimeout(timer);
-  }, [inIsi, isiKey, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.revealedIndex, readStatus, clock]);
+  }, [state.phase, inIsi, state.paused, state.tutorialOpen, state.revealedIndex, renderedCue, readStatus, clock, flashMs, dispatch]);
 
   // Crisp entrance transition whenever a stream symbol appears after the ISI gap.
   useEffect(() => {
