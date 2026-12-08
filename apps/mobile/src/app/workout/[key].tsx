@@ -435,10 +435,25 @@ export default function ContinuousWorkoutScreen() {
     });
   }, [instance]);
 
-  const totalSessionCoins = useMemo(
-    () => completedLegs.reduce((sum, leg) => sum + (leg.outcome.currency ?? 0), 0),
-    [completedLegs],
-  );
+  const totalSessionCoins = useMemo(() => {
+    const byLeg = new Map<number, number>();
+    for (const leg of completedLegs) {
+      if (leg.outcome.currency !== undefined) {
+        byLeg.set(leg.legIndex, leg.outcome.currency);
+      }
+    }
+    if (summary) {
+      return summary.outcomes.reduce((sum, entry) => {
+        if (!entry.played) return sum;
+        const inSession = byLeg.get(entry.position);
+        if (inSession !== undefined) return sum + inSession;
+        const persistedXp = entry.session?.xp ?? 0;
+        // Canonical per-session currency award formula (`Math.floor(xp / 5)`).
+        return sum + Math.floor(Math.max(0, persistedXp) / 5);
+      }, 0);
+    }
+    return completedLegs.reduce((sum, leg) => sum + (leg.outcome.currency ?? 0), 0);
+  }, [completedLegs, summary]);
 
   if (phase === 'loading') {
     return (
@@ -450,29 +465,6 @@ export default function ContinuousWorkoutScreen() {
           <ThemedText type="bodySmall" themeColor="textSecondary">
             Loading workout…
           </ThemedText>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (phase === 'not-found' || !instance) {
-    return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: theme.background }]}
-        testID="workout-runner-not-found">
-        <View style={styles.recoveryWrap}>
-          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
-            <ThemedText type="headline">Workout not found</ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              This workout could not be loaded. Return to Today to start or resume your workout.
-            </ThemedText>
-            <Button
-              testID="workout-recovery-home"
-              label="Back to Today"
-              size="lg"
-              onPress={handleDirectExit}
-            />
-          </Card>
         </View>
       </SafeAreaView>
     );
@@ -504,6 +496,29 @@ export default function ContinuousWorkoutScreen() {
               label="Back to Today"
               variant="secondary"
               size="md"
+              onPress={handleDirectExit}
+            />
+          </Card>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'not-found' || !instance) {
+    return (
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: theme.background }]}
+        testID="workout-runner-not-found">
+        <View style={styles.recoveryWrap}>
+          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
+            <ThemedText type="headline">Workout not found</ThemedText>
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              This workout could not be loaded. Return to Today to start or resume your workout.
+            </ThemedText>
+            <Button
+              testID="workout-recovery-home"
+              label="Back to Today"
+              size="lg"
               onPress={handleDirectExit}
             />
           </Card>
