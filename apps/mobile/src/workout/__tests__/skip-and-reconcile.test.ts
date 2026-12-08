@@ -43,30 +43,35 @@ async function makeDb(): Promise<AppDatabase> {
   return new AppDatabase(adapter, { now: () => T0 });
 }
 
-/** Persist the session whose STORED provenance owns `provenance` (073 §2). */
+/**
+ * Seed a legacy/lagged session row whose STORED provenance owns `provenance`
+ * WITHOUT advancing `workout_instances` (simulating restored/legacy rows for
+ * `reconcileWorkoutPositions` and `skipToLeg`, since `completeSession` now
+ * advances atomically in-tx as of 083 Task 1.1).
+ */
 async function persistOwnedSession(
   db: AppDatabase,
   provenance: WorkoutSessionProvenance,
   sessionId = `s-${provenance.legIndex}-${provenance.gameId}`,
   xp = 7,
 ): Promise<void> {
-  await db.sessions.completeSession({
-    session: {
-      id: sessionId,
-      gameId: provenance.gameId,
-      gameVersion: 1,
-      generatorVersion: 1,
-      scoringVersion: 1,
-      seed: 1,
-      difficulty: { level: 'normal' },
-      rawResult: { probe: true },
-      normalizedResult: 0.5,
-      xp,
-      startedAt: T0,
-      completedAt: T0 + 1,
-      durationMs: 1,
-      workoutProvenance: provenance,
-    },
+  await db.transaction(async (txn) => {
+    await txn.run(
+      `INSERT INTO game_sessions
+        (id, game_id, game_version, generator_version, scoring_version, seed,
+         difficulty_json, raw_result_json, normalized_result, xp, started_at,
+         completed_at, duration_ms)
+       VALUES (?, ?, 1, 1, 1, 1, ?, ?, 0.5, ?, ?, ?, 1)`,
+      [
+        sessionId,
+        provenance.gameId,
+        JSON.stringify({ level: 'normal' }),
+        JSON.stringify({ probe: true, workoutProvenance: provenance }),
+        xp,
+        T0,
+        T0 + 1,
+      ],
+    );
   });
 }
 

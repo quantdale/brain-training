@@ -66,6 +66,7 @@ export function describeLedgerReason(reason: string): { label: string; detail?: 
     case 'cosmetic':
       return { label: 'Cosmetic purchase' };
     case 'reroll':
+    case 'workout-reroll':
       return { label: 'Workout reroll' };
     default:
       return { label: 'Coin update', detail: reason || undefined };

@@ -15,7 +15,8 @@
  * visual-baselines.test.tsx.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { StyleSheet } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { StyleSheet, Text } from 'react-native';
 import {
   fireEvent,
   renderRouter,
@@ -117,6 +118,10 @@ function makeFakeDb(): AppDatabase {
 async function renderHome() {
   mockDbState.db = makeFakeDb();
   mockDbState.templateStartAttempts = 0;
+  function WorkoutRunnerStub() {
+    const { key } = useLocalSearchParams<{ key?: string }>();
+    return <Text testID="workout-runner-route">{String(key ?? '')}</Text>;
+  }
   await renderRouter(
     {
       index: () => (
@@ -125,6 +130,7 @@ async function renderHome() {
           <HomeScreen />
         </>
       ),
+      'workout/[key]': WorkoutRunnerStub,
     },
     { initialUrl: '/' },
   );
@@ -167,8 +173,32 @@ describe('home template-workout start failure path', () => {
     expect(StyleSheet.flatten(numeral.props.style).color).toBe(Colors.light.text);
   });
 
-  it('surfaces a failed start, stays on Home, and keeps the CTA retryable', async () => {
+  it('renders Atelier Today header, 5-day streak strip, hero CTA routing to /workout/[key], and no Quick Actions', async () => {
     await renderHome();
+
+    expect(screen.getByTestId('home-title')).toHaveTextContent('Today');
+    expect(screen.getByTestId('home-streak-strip')).toBeOnTheScreen();
+    expect(screen.queryByTestId('home-quick-actions')).toBeNull();
+    // Secondary Customize controls stay collapsed in the first viewport.
+    expect(screen.queryByTestId('home-customize-sheet')).toBeNull();
+
+    const cta = screen.getByTestId('home-workout-continue');
+    expect(cta).toHaveTextContent("Start Today's Workout");
+    await fireEvent.press(cta);
+    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent(
+      /^\d{4}-\d{2}-\d{2}$/,
+    );
+  });
+
+  it('surfaces a failed start inside Customize, stays on Home, and keeps the CTA retryable', async () => {
+    await renderHome();
+
+    const customizeToggle = await screen.findByTestId(
+      'home-customize-toggle',
+      {},
+      { timeout: 10_000 },
+    );
+    await fireEvent.press(customizeToggle);
 
     const start = await screen.findByTestId(
       'home-workout-template-start',

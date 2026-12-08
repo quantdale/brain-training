@@ -20,18 +20,18 @@ import {
   WorkoutWriteConflictError,
   type WorkoutInstance,
 } from "@/db";
-import { paidReroll } from "@/db/economy";
+import { InsufficientFundsError, paidReroll } from "@/db/economy";
 import { emitWorkoutChanged, onWorkoutChanged } from "./events";
 import {
   createWorkoutMetadata,
   dailySelectionSeed,
   WORKOUT_SELECTION_SEED_VERSION,
 } from "./metadata";
-import { personalizedWorkout, type DomainRating } from "@/workout/personalize";
+import type { DomainRating } from "@/workout/personalize";
 import {
   buildWorkoutV3Context,
-  explainSignalOrder,
   orderDailyBySignals,
+  selectWeightedDailyWorkout,
 } from "./v3";
 import { eligibleGameIds, eligibleGames } from "@/workout/reconcile";
 import {
@@ -47,8 +47,53 @@ import {
   rerollCost,
 } from "@/workout/reroll";
 
+/**
+ * Explicit workout load state union (PR-06).
+ * Distinguishes loading, loaded-present, authoritative loaded-absent (e.g.
+ * after Wipe/Replace), and failed reads, tagged with a monotonic generation
+ * so stale async reads can never overwrite newer state.
+ */
+export type WorkoutLoadState =
+  | { status: "loading"; instance: null; generation: number }
+  | { status: "present"; instance: WorkoutInstance; generation: number }
+  | { status: "absent"; instance: null; generation: number }
+  | { status: "error"; instance: null; generation: number };
+
+/** Durable receipt returned by `useWorkout().reroll()` (PR-07). */
+export interface RerollReceipt {
+  intentId: string | null;
+  chargedCoins: number;
+  instance: WorkoutInstance | null;
+}
+
+/**
+ * Thrown when a paid reroll committed its currency debit (proven by the
+ * durable ledger entry for `intentId`), so coins WERE spent, even though a
+ * follow-up read could not materialize the updated workout row (PR-07).
+ */
+export class RerollReconciliationError extends Error {
+  readonly intentId: string;
+  readonly chargedCoins: number;
+
+  constructor(intentId: string, chargedCoins: number, cause?: unknown) {
+    super(
+      `Your reroll was applied (${chargedCoins} coins spent), but the updated workout could not be read. Refresh to see your updated workout.`,
+    );
+    this.name = "RerollReconciliationError";
+    this.intentId = intentId;
+    this.chargedCoins = chargedCoins;
+    if (cause !== undefined) {
+      (this as { cause?: unknown }).cause = cause;
+    }
+  }
+}
+
 export interface UseWorkoutResult {
   instance: WorkoutInstance | null;
+  /** Explicit load state union with monotonic generation (PR-06). */
+  loadState: WorkoutLoadState;
+  /** Explicit load status (`'loading' | 'present' | 'absent' | 'error'`). */
+  loadStatus: WorkoutLoadState["status"];
   /** Game id at the current (resume) position, or null when not loaded. */
   currentGameId: string | null;
   progress: { current: number; total: number };
@@ -60,7 +105,7 @@ export interface UseWorkoutResult {
   canReroll: boolean;
   rerollExhausted: boolean;
   /** Apply a reroll (persisted + currency-debited when paid). */
-  reroll: () => Promise<void>;
+  reroll: () => Promise<RerollReceipt | null>;
   /**
    * Skip the current leg (free, persisted as `skipped`, no rewards). Refuses
    * when the allowance is exhausted or the last leg is current — see
@@ -71,9 +116,9 @@ export interface UseWorkoutResult {
    * Jump to a later leg (073 §4): records the unplayed prefix as `skipped`
    * and moves the resume position in one write, so the launch tuple handed to
    * the game is true against the durable row instead of claiming a leg the
-   * row does not own.
+   * row does not own. Returns the committed workout instance (PR-06).
    */
-  jumpToLeg: (targetIndex: number) => Promise<void>;
+  jumpToLeg: (targetIndex: number) => Promise<WorkoutInstance | null>;
   /** Skips still available in this workout (the final leg is never skippable). */
   skipsRemaining: number;
   /** True when `skipCurrentLeg` is currently allowed. */
@@ -90,11 +135,45 @@ export function useWorkout(args: {
   domainRatings: DomainRating[];
   recentGameIds: string[];
   balance: number;
+  /**
+   * When false, an already-persisted daily workout may still be loaded, but
+   * creating a brand-new unpersisted plan waits until domainRatings and
+   * recentGameIds have finished loading (PR-08). Defaults to true.
+   */
+  evidenceReady?: boolean;
 }): UseWorkoutResult {
-  const [instance, setInstance] = useState<WorkoutInstance | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadState, setLoadState] = useState<WorkoutLoadState>({
+    status: "loading",
+    instance: null,
+    generation: 0,
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const date = localDateString();
+  const evidenceReady = args.evidenceReady ?? true;
+
+  const generationRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const nextGeneration = useCallback((): number => {
+    generationRef.current += 1;
+    return generationRef.current;
+  }, []);
+
+  const commitIfCurrent = useCallback(
+    (generation: number, next: WorkoutLoadState) => {
+      if (!mountedRef.current || generation !== generationRef.current) {
+        return;
+      }
+      setLoadState(next);
+    },
+    [],
+  );
 
   // Latest args without retriggering the load effect on every render (the caller
   // may pass fresh array literals each render, which would otherwise loop).
@@ -105,6 +184,7 @@ export function useWorkout(args: {
 
   useEffect(() => {
     let cancelled = false;
+    const gen = nextGeneration();
     (async () => {
       const db = getDb();
       const { domainRatings, recentGameIds } = argsRef.current;
@@ -114,7 +194,25 @@ export function useWorkout(args: {
       // instead of crashing or launching a dead game (Queue A).
       const reconciled = await db.workouts.reconcile(date, eligibleGameIds());
       if (reconciled) {
-        if (!cancelled) setInstance(reconciled);
+        if (!cancelled) {
+          commitIfCurrent(gen, {
+            status: "present",
+            instance: reconciled,
+            generation: gen,
+          });
+        }
+        return;
+      }
+      // PR-08: Do not create an unpersisted daily workout plan from unloaded
+      // empty ratings/recency; wait until evidenceReady becomes true.
+      if (!evidenceReady) {
+        if (!cancelled) {
+          commitIfCurrent(gen, {
+            status: "loading",
+            instance: null,
+            generation: gen,
+          });
+        }
         return;
       }
       // Inject the wall clock ONCE at creation time and share it between the
@@ -124,9 +222,9 @@ export function useWorkout(args: {
       // clock itself; the value is captured here so the selection stays
       // stable for the rest of the day.
       const nowMs = Date.now();
-      // Workout V3 evidence (Campaign 014 W4): lifetime per-game aggregates
-      // plus a bounded page of recent normalized sessions feed the richer
-      // signal-ranked ordering. One aggregate pushdown + one indexed page.
+      // Workout V4 evidence (ADR-0009): lifetime per-game aggregates plus a
+      // bounded page of recent normalized sessions feed weighted domain
+      // membership selection and signal-ranked ordering.
       const [aggregates, recentSessions] = await Promise.all([
         db.sessions.getAggregates(nowMs),
         db.sessions.listSummaries({ limit: 20, toMs: nowMs }),
@@ -137,32 +235,22 @@ export function useWorkout(args: {
         recentSessions,
         nowMs,
       });
-      // Base member set stays the pinned deterministic V2 pick (chain
-      // avoidance + reroll seeding untouched); V3 reorders it by the weighted
-      // personalization signals.
-      const base = personalizedWorkout(
-        eligibleGames(),
+      // Workout Engine v4 (PR-08 / ADR-0009): select weighted daily members
+      // reflecting weak/undertrained/stale domains and rank by signals.
+      const weighted = selectWeightedDailyWorkout({
+        games: eligibleGames(),
         date,
-        domainRatings,
-        recentGameIds,
-        0,
-        [],
-        { nowMs },
-      );
-      const seed = orderDailyBySignals(base, v3Context);
-      // Explainability companion (constitution §14): record WHY each game was
-      // chosen at creation time, from the SAME context the ordering used, so
-      // the recorded reasons describe exactly this instance's ordered list;
-      // they ride inside metadata (dropped silently on legacy schemas) and
-      // are surfaced back through history summaries.
-      const reasons = explainSignalOrder(seed, v3Context);
+        context: v3Context,
+      });
+      const seed = weighted.games;
+      const reasons = weighted.reasons;
       const created = await db.workouts.getOrCreate(
         date,
         {
           gameIds: seed.map((g) => g.id),
-          seedVersion: WORKOUT_SELECTION_SEED_VERSION,
+          seedVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
         },
-        // V3 metadata (versioned; see metadata.ts). Persisted when the schema
+        // V3/V4 metadata (versioned; see metadata.ts). Persisted when the schema
         // carries the optional metadata_json column, dropped silently on
         // legacy schemas — the daily selection itself is unchanged.
         createWorkoutMetadata({
@@ -194,50 +282,82 @@ export function useWorkout(args: {
             ),
             nowMs,
           },
-          selectionVersion: WORKOUT_SELECTION_SEED_VERSION,
+          selectionVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
           reasons,
         }),
       );
-      if (!cancelled) setInstance(created);
+      if (!cancelled) {
+        commitIfCurrent(gen, {
+          status: "present",
+          instance: created,
+          generation: gen,
+        });
+      }
     })().catch((error) => {
       console.error("[workout] load failed", error);
       // Surface the failure to the owner (Home) instead of pretending the day
       // has no plan: with a real catalog installed, "no plan yet" is wrong.
-      if (!cancelled) setLoadFailed(true);
+      if (!cancelled) {
+        commitIfCurrent(gen, {
+          status: "error",
+          instance: null,
+          generation: gen,
+        });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [date, reloadKey]);
+  }, [date, reloadKey, evidenceReady, nextGeneration, commitIfCurrent]);
 
   /** Re-run the load-or-create pass after a failure (clears the error state). */
   const retry = useCallback(() => {
-    setLoadFailed(false);
+    const gen = nextGeneration();
+    setLoadState({ status: "loading", instance: null, generation: gen });
     setReloadKey((key) => key + 1);
-  }, []);
+  }, [nextGeneration]);
 
   // Re-read the instance on demand (e.g. when the owning screen regains focus)
   // so an advance made on another screen (the result screen) is reflected
-  // without a remount. The caller wires this to focus; kept router-free here so
-  // the hook stays usable outside navigation (006R hardening).
+  // without a remount. Authoritative `null` (e.g. after Wipe/Replace) ALWAYS
+  // clears retained workout state instead of keeping stale legs (PR-06).
   const refresh = useCallback(() => {
+    const gen = nextGeneration();
     let db: AppDatabase;
     try {
       db = getDb();
     } catch {
+      commitIfCurrent(gen, { status: "absent", instance: null, generation: gen });
       return;
     }
     db.workouts
       .getByDate(date)
       .then((inst) => {
         if (inst) {
-          setInstance(inst);
+          commitIfCurrent(gen, {
+            status: "present",
+            instance: inst,
+            generation: gen,
+          });
+        } else {
+          commitIfCurrent(gen, {
+            status: "absent",
+            instance: null,
+            generation: gen,
+          });
         }
       })
       .catch(() => {
-        /* db unavailable: keep the last known instance */
+        commitIfCurrent(gen, {
+          status: "error",
+          instance: null,
+          generation: gen,
+        });
       });
-  }, [date]);
+  }, [date, nextGeneration, commitIfCurrent]);
+
+  const instance = loadState.instance;
+  const loadFailed = loadState.status === "error";
 
   const rerollAttempt = instance?.rerollAttempt ?? 0;
   const rerollCostNow = rerollCost(rerollAttempt);
@@ -266,24 +386,35 @@ export function useWorkout(args: {
     }
     const targetIndex = current.currentIndex + 1;
     const updated = await db.workouts.skipToLeg(date, targetIndex);
-    if (updated) setInstance(updated);
+    const gen = nextGeneration();
+    if (updated) {
+      commitIfCurrent(gen, { status: "present", instance: updated, generation: gen });
+    } else {
+      commitIfCurrent(gen, { status: "absent", instance: null, generation: gen });
+    }
     emitWorkoutChanged();
-  }, [date]);
+  }, [date, nextGeneration, commitIfCurrent]);
 
   const jumpToLeg = useCallback(
-    async (targetIndex: number) => {
+    async (targetIndex: number): Promise<WorkoutInstance | null> => {
       const db = getDb();
       // The repository validates the target against the FRESH row (a jump may
       // never consume the final leg or move backwards) and records the skipped
       // prefix in the same conditional write as the position move.
       const updated = await db.workouts.skipToLeg(date, targetIndex);
-      if (updated) setInstance(updated);
+      const gen = nextGeneration();
+      if (updated) {
+        commitIfCurrent(gen, { status: "present", instance: updated, generation: gen });
+      } else {
+        commitIfCurrent(gen, { status: "absent", instance: null, generation: gen });
+      }
       emitWorkoutChanged();
+      return updated;
     },
-    [date],
+    [date, nextGeneration, commitIfCurrent],
   );
 
-  const reroll = useCallback(async () => {
+  const reroll = useCallback(async (): Promise<RerollReceipt | null> => {
     const db = getDb();
     const { domainRatings, recentGameIds } = argsRef.current;
     const current = await db.workouts.getByDate(date);
@@ -296,7 +427,7 @@ export function useWorkout(args: {
       current.status !== "active" ||
       current.rerollAttempt >= MAX_REROLLS_PER_DAY
     ) {
-      return;
+      return null;
     }
     const nextAttempt = current.rerollAttempt + 1;
     // Exclude the already-completed prefix so a reroll after partial
@@ -355,39 +486,95 @@ export function useWorkout(args: {
       gameIds: current.gameIds,
     };
 
-    // 059: a concurrent advance/reroll between our read and the write loses
-    // loudly (WorkoutWriteConflictError) instead of resurrecting played
-    // legs. Refresh so the screen shows the true row, then propagate — the
-    // existing error surfacing (paid-debit failures propagate identically).
+    // 059 / PR-07: a concurrent advance/reroll between our read and the write
+    // loses loudly (WorkoutWriteConflictError). For paid rerolls, return the
+    // committed durable receipt directly from the write and reconcile by
+    // `intentId` on uncertain errors so we never falsely claim "Your coins were
+    // not spent" after a committed debit.
+    const intentId = cost > 0 ? `workout-reroll:${date}:${nextAttempt}` : null;
     try {
       if (cost > 0) {
-        // Atomic: debit + workout transition in one transaction, deduplicated by
-        // a stable per-(date,attempt) operationId so a "committed-but-unconfirmed"
-        // retry at the same attempt cannot re-debit (F1, task 7.5). After a
-        // successful reroll nextAttempt advances, so a later attempt gets a
-        // different id — this is intentional; a post-advance lost-confirmation
-        // is a known small edge (advance already durable).
-        await paidReroll(db, {
+        const receipt = await paidReroll<WorkoutInstance>(db, {
           cost,
           reason: "workout-reroll",
-          operationId: `workout-reroll:${date}:${nextAttempt}`,
-          mutateWorkout: async (txn: SQLiteAdapter) => {
-            await new WorkoutRepository(txn).applyReroll(date, ids, nextAttempt, baseline);
-          },
+          operationId: intentId,
+          mutateWorkout: (txn: SQLiteAdapter) =>
+            new WorkoutRepository(txn).applyReroll(date, ids, nextAttempt, baseline),
         });
-      } else {
-        await db.workouts.applyReroll(date, ids, nextAttempt, baseline);
+        const committed =
+          receipt.instance ?? (await db.workouts.getByDate(date).catch(() => null));
+        const gen = nextGeneration();
+        if (committed) {
+          commitIfCurrent(gen, {
+            status: "present",
+            instance: committed,
+            generation: gen,
+          });
+        }
+        emitWorkoutChanged();
+        return {
+          intentId: receipt.intentId,
+          chargedCoins: receipt.chargedCoins,
+          instance: committed,
+        };
       }
+      const committed = await db.workouts.applyReroll(
+        date,
+        ids,
+        nextAttempt,
+        baseline,
+      );
+      const gen = nextGeneration();
+      commitIfCurrent(gen, {
+        status: "present",
+        instance: committed,
+        generation: gen,
+      });
+      emitWorkoutChanged();
+      return {
+        intentId: null,
+        chargedCoins: 0,
+        instance: committed,
+      };
     } catch (error) {
       if (error instanceof WorkoutWriteConflictError) {
         refresh();
+        throw error;
+      }
+      if (error instanceof InsufficientFundsError) {
+        throw error;
+      }
+      if (intentId) {
+        // PR-07: reconcile by intentId before surfacing an error. If the
+        // ledger already carries this operation, the debit committed and
+        // coins WERE spent.
+        const committedLedger = await db.ledger
+          .getByOperation(intentId)
+          .catch(() => null);
+        if (committedLedger) {
+          const chargedCoins = Math.abs(committedLedger.amount);
+          const fresh = await db.workouts.getByDate(date).catch(() => null);
+          const gen = nextGeneration();
+          if (fresh) {
+            commitIfCurrent(gen, {
+              status: "present",
+              instance: fresh,
+              generation: gen,
+            });
+            emitWorkoutChanged();
+            return {
+              intentId,
+              chargedCoins,
+              instance: fresh,
+            };
+          }
+          emitWorkoutChanged();
+          throw new RerollReconciliationError(intentId, chargedCoins, error);
+        }
       }
       throw error;
     }
-    const updated = await db.workouts.getByDate(date);
-    if (updated) setInstance(updated);
-    emitWorkoutChanged();
-  }, [date, refresh]);
+  }, [date, refresh, nextGeneration, commitIfCurrent]);
 
   // Re-read the instance when another screen changes it (e.g. the result screen
   // advances the workout after a completed session). Router-free + synchronous so
@@ -396,6 +583,8 @@ export function useWorkout(args: {
 
   return {
     instance,
+    loadState,
+    loadStatus: loadState.status,
     currentGameId: instance
       ? (instance.gameIds[instance.currentIndex] ?? null)
       : null,

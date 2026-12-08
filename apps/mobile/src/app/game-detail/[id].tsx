@@ -52,12 +52,14 @@ import {
   useSafeBackAffordance,
 } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
+import { DifficultySelector } from "@/components/game-ui";
 import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
+import type { DifficultyLevel } from "@/sdk";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -122,6 +124,7 @@ export default function GameDetailScreen() {
   );
   const [favoriteOverride, setFavoriteOverride] = useState<{ gameId: string; value: boolean } | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyLevel>("normal");
   const [favoriteIdentity, setFavoriteIdentity] = useState(routeGameId);
   if (favoriteIdentity !== routeGameId) {
     // Drop old identity state in this render, including A → B → A navigation
@@ -129,6 +132,7 @@ export default function GameDetailScreen() {
     setFavoriteIdentity(routeGameId);
     setFavoriteOverride(null);
     setToggleError(null);
+    setSelectedDifficulty("normal");
   }
   const favoriteGeneration = useRef(0);
   useLayoutEffect(() => () => {
@@ -298,12 +302,29 @@ export default function GameDetailScreen() {
             </ThemedText>
           ) : null}
 
-          {/* The screen's one red primary action (lock §5). */}
+          {/* Single-step standalone launch (change 083 task 1.5): difficulty
+              is chosen once here and forwarded via `?difficulty=&skipIntro=1`
+              so Play enters gameplay directly without a second intro wall. */}
+          <View style={styles.difficultyBlock} testID="game-detail-difficulty">
+            <ThemedText type="eyebrow" themeColor="textMuted">
+              DIFFICULTY
+            </ThemedText>
+            <DifficultySelector
+              gameId={game.id}
+              selected={selectedDifficulty}
+              onSelect={setSelectedDifficulty}
+            />
+          </View>
+
           <Button
             label={`Play ${game.name}`}
             size="lg"
             testID="game-detail-play"
-            onPress={() => router.push(`/game/${game.id}`)}
+            onPress={() =>
+              router.push(
+                `/game/${game.id}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
+              )
+            }
           />
         </View>
       </Card>
@@ -595,6 +616,10 @@ const styles = StyleSheet.create({
   stageBody: {
     padding: Spacing.three,
     gap: Spacing.two,
+  },
+  difficultyBlock: {
+    gap: Spacing.oneHalf,
+    paddingTop: Spacing.one,
   },
   identityRow: {
     flexDirection: "row",

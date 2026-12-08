@@ -59,7 +59,7 @@ describe('reroll after partial completion keeps every fresh game', () => {
       for (let i = 0; i < completionsBeforeReroll; i += 1) {
         await act(async () => {
           playCounter += 1;
-          await getDb().sessions.completeSession({
+          const completed = await getDb().sessions.completeSession({
             session: {
               id: `reroll-partial-${playCounter}-${playIds[i]!}`,
               gameId: playIds[i]!,
@@ -81,7 +81,8 @@ describe('reroll after partial completion keeps every fresh game', () => {
               },
             },
           });
-          const played = await advanceWorkoutForSession({
+          expect(completed.workoutAdvance?.advanced).toBe(true);
+          const replay = await advanceWorkoutForSession({
             gameId: playIds[i]!,
             workoutProvenance: {
               instanceKey: playKey,
@@ -89,7 +90,7 @@ describe('reroll after partial completion keeps every fresh game', () => {
               gameId: playIds[i]!,
             },
           });
-          expect(played.advanced).toBe(true);
+          expect(replay.advanced).toBe(false);
           result.current.refresh();
         });
       }

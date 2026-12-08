@@ -184,10 +184,10 @@ describe('app shell', () => {
     expect(result.getPathname()).toBe('/games');
   }, 30_000);
 
-  it('keeps a missing result deep link in a recoverable empty state', async () => {
+  it('keeps a missing result deep link in a recoverable invalid-id state', async () => {
     await renderShell('/results?id=missing-session');
 
-    expect(screen.getByTestId('results-empty')).toBeOnTheScreen();
-    expect(screen.getByTestId('results-empty-action')).toBeOnTheScreen();
+    expect(screen.getByTestId('results-invalid-id')).toBeOnTheScreen();
+    expect(screen.getByTestId('results-invalid-id-action')).toBeOnTheScreen();
   });
 });

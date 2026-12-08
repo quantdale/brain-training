@@ -1,42 +1,32 @@
 /**
- * Home — dashboard (Wave 1 shell + WP-2H + campaign 003 personalization).
+ * Home — Atelier Today dashboard (change 083, task 1.3).
  *
- * Static slots per PROJECT_CONSTITUTION §13, in first-viewport order:
- * Today's Workout CTA, streak/XP/level stats, recent games. The workout is a
- * deterministic daily 4-game selection personalized with weak-domain
- * balancing + recency avoidance (src/workout/personalize.ts); rerolls follow
- * §14 economics — first free, then escalating coin costs (ledger-debited).
- * Streak/XP/level read real persisted data when the db is available and
- * degrade to placeholders otherwise. Slot testIDs are the stable QA contract.
- *
- * W13 UX wave: focus-refresh so returning from a game updates every slot,
- * an explicit Continue-workout CTA at the resume position, a workout
- * completion bar, quick-action drills (games/progress/rewards), coin balance
- * surfacing, relative-day recency labels on recent sessions, and explicit
- * loading/error states. The first-run/empty-state render tree is kept stable
- * for the visual-baseline canary snapshots.
- *
- * W24 wave: Workout V2 surfacing — a secondary "More workouts" section that
- * starts focus/length-template workouts through `useWorkoutTemplates` (the
- * daily flow above stays primary), a post-workout completion summary card,
- * a compact workout-history feed over the engine's history API, and a
- * read-only claimable-rewards hint on the Rewards quick action (W12 inbox).
- * All W24 additions are gated behind loaded data so first-run trees stay
- * unchanged for the visual-baseline canaries.
- *
- * Campaign 012 (W07) wave: the More-workouts picker gains a selected-template
- * detail panel (explicit length line + durable "2 of 4 done" resume state /
- * completed state), a focus-workout explanation computed from the engine's
- * pure reason explainer (`@/workout/reasons`), progress-aware chips, richer
- * completion outcomes, and length-labelled history rows.
+ * First-viewport hierarchy:
+ *   1. Compact `Today` header with inline streak pill (`streakText`) and
+ *      warm amber-gold coin pill (`currencyText`).
+ *   2. Clean 5-day circular streak strip.
+ *   3. Commanding Today's Workout Hero Card: crisp flat-2D `workout-assembly`
+ *      emblem, 4-segment progress track, compact 4-game preview list with
+ *      domain dots, and high-contrast `ctaPrimary` pill button launching the
+ *      single-route continuous workout runner (`/workout/[key]`).
+ *   4. Progressively disclosed `Customize` section housing Focus templates,
+ *      workout lengths, Reroll, Skip, Spotlight, and Workout History so the
+ *      first viewport stays calm and uncluttered with zero redundant Quick
+ *      Actions or helper-text taglines.
  */
 
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 
-import { SectionHeader } from "@/components/shell";
+import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { DomainArtwork } from "@/components/discovery/domain-artwork";
+import { MilestoneStrip } from "@/components/mastery/mastery-card";
+import { ScreenShell } from "@/components/screen-shell";
+import { SectionHeader } from "@/components/shell";
+import { formatRelativeDay } from "@/components/shell/format";
+import { SpotlightCard } from "@/components/spotlight/spotlight-card";
+import { ThemedText } from "@/components/themed-text";
 import {
   AppIcon,
   Button,
@@ -44,14 +34,13 @@ import {
   EmptyState,
   Entrance,
   ListRow,
+  PRESS_SCALE,
   ProgressBar,
-  Report,
-  ReportRow,
-  SectionGrid,
   Skeleton,
   SkeletonText,
+  Tappable,
   showToast,
-} from '@/components/ui';
+} from "@/components/ui";
 import {
   WorkoutCompletionCard,
   WorkoutFocusExplanation,
@@ -60,17 +49,11 @@ import {
   WorkoutTemplateChips,
   WorkoutTemplateDetails,
 } from "@/components/workout";
-import { formatRelativeDay } from "@/components/shell/format";
-import { ScreenShell } from "@/components/screen-shell";
-import { ThemedText } from "@/components/themed-text";
-import { useTheme } from "@/hooks/use-theme";
-import { Radii, Spacing } from "@/constants/theme";
+import { Radii, Spacing, type DomainName } from "@/constants/theme";
 import type { AppDatabase, DomainRating } from "@/db";
-import type { GameDefinition } from "@/sdk";
-import { levelForXp, levelProgress, xpForLevel } from "@/rating";
 import { useDbData } from "@/hooks/use-db-data";
-import { getAllGameDefinitions, getGameDefinition } from "@/registry/registry";
-import { collectClaimableRewards } from "@/rewards/inbox";
+import { useTheme } from "@/hooks/use-theme";
+import { useMasterySummaries } from "@/mastery/use-mastery";
 import { refreshProgression } from "@/progression";
 import {
   progressionFocusSyncDue,
@@ -78,17 +61,25 @@ import {
   runProgressionSync,
   type ProgressionInput,
 } from "@/progression/focus-sync";
+import { levelForXp, levelProgress, xpForLevel } from "@/rating";
+import { getAllGameDefinitions, getGameDefinition } from "@/registry/registry";
+import { registry } from "@/registry/registry.generated";
+import { collectClaimableRewards } from "@/rewards/inbox";
+import type { GameDefinition } from "@/sdk";
 import {
   effectiveCurrent,
   milestoneProgress,
+  previousDate,
   readCoveredDates,
   reconstructStreak,
 } from "@/streaks";
 import { parseInstanceKey, type WorkoutLength } from "@/workout/metadata";
 import type { WorkoutSelectionReason } from "@/workout/personalize";
-import { canAffordReroll, MAX_REROLLS_PER_DAY } from "@/workout/reroll";
 import { explainTemplateWorkout } from "@/workout/reasons";
 import { eligibleGames } from "@/workout/reconcile";
+import { canAffordReroll, MAX_REROLLS_PER_DAY } from "@/workout/reroll";
+import { gameHref } from "@/workout/routing";
+import type { WorkoutCompletionSummary } from "@/workout/summary";
 import {
   applyTemplatePersonalization,
   DEFAULT_WORKOUT_LENGTH,
@@ -96,23 +87,48 @@ import {
   selectTemplateWorkout,
   workoutLengthSpec,
 } from "@/workout/templates";
-import type { WorkoutCompletionSummary } from "@/workout/summary";
 import { localDateString } from "@/workout/today";
 import { useWorkout } from "@/workout/use-workout";
 import { useWorkoutTemplates } from "@/workout/use-workout-templates";
-import { gameHref } from "@/workout/routing";
-import { MilestoneStrip } from "@/components/mastery/mastery-card";
-import { useMasterySummaries } from "@/mastery/use-mastery";
-import { registry } from "@/registry/registry.generated";
-import { SpotlightCard } from "@/components/spotlight/spotlight-card";
 
-// Certification-only source binding. The marker is injected by Metro through
-// Expo's EXPO_PUBLIC_* environment handling and is rendered only in dev
-// builds, so a certification run can prove the installed JS bundle came from
-// the clean checkout SHA without adding release UI or product state.
+// Certification-only source binding. Rendered only in dev builds so a
+// certification run can prove the installed JS bundle came from the clean SHA.
 const QA_BUILD_SHA = /^[0-9a-f]{40}$/.test(process.env.EXPO_PUBLIC_BUILD_SHA ?? "")
   ? process.env.EXPO_PUBLIC_BUILD_SHA
   : null;
+
+const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
+  Memory: "memory",
+  Attention: "attention",
+  Speed: "speed",
+  Math: "math",
+  Language: "language",
+  "Logic & Problem Solving": "logic",
+  Flexibility: "flexibility",
+  Spatial: "spatial",
+};
+
+const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"] as const;
+
+function weekdayInitial(localDate: string): string {
+  const parsed = new Date(`${localDate}T12:00:00Z`);
+  const day = parsed.getUTCDay();
+  return Number.isFinite(day) ? (WEEKDAY_INITIALS[day] ?? "") : "";
+}
+
+function lastFiveLocalDates(today: string): readonly string[] {
+  const dates: string[] = [today];
+  let cursor = today;
+  for (let i = 0; i < 4; i += 1) {
+    cursor = previousDate(cursor);
+    dates.unshift(cursor);
+  }
+  return dates;
+}
+
+function workoutRunnerHref(instanceKey: string): Href {
+  return `/workout/${encodeURIComponent(instanceKey)}` as Href;
+}
 
 interface HomeData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -125,7 +141,7 @@ interface HomeData {
   coveredDates: string[];
   balance: number;
   totalXp: number;
-  /** Task 9.6: Recent sessions with game details for display */
+  /** Recent sessions with game details for display. */
   recentSessions: readonly {
     id: string;
     gameId: string;
@@ -134,7 +150,7 @@ interface HomeData {
     xp: number;
     completedAt: number;
   }[];
-  /** W24: claimable engagement rewards (W12 inbox, read-only hint count). */
+  /** Claimable engagement rewards (read-only hint count). */
   claimableRewards: number;
 }
 
@@ -160,9 +176,6 @@ interface TemplateResumeEntry {
 
 async function loadHome(db: AppDatabase): Promise<HomeData> {
   const nowMs = Date.now();
-  // One focus-time progression sync per throttle window (finding 1): the
-  // newest persisted session is the fingerprint, so a completion always wins
-  // over the window. Home already reads the newest sessions below.
   const [
     domainRatings,
     recent,
@@ -171,22 +184,16 @@ async function loadHome(db: AppDatabase): Promise<HomeData> {
     awardsXp,
     activityDates,
     profile,
-  ] =
-    await Promise.all([
-      db.ratings.getRatings(),
-      db.sessions.listRecent(30, nowMs),
-      db.ledger.getBalance(),
-      db.sessions.getTotalXp(nowMs),
-      db.xpAwards.getTotalAwardedXp(nowMs),
-      // Task 9.3: Use distinct activity dates for streak calculation
-      db.sessions.getDistinctActivityDates(nowMs),
-      db.profile.get(),
-    ]);
+  ] = await Promise.all([
+    db.ratings.getRatings(),
+    db.sessions.listRecent(30, nowMs),
+    db.ledger.getBalance(),
+    db.sessions.getTotalXp(nowMs),
+    db.xpAwards.getTotalAwardedXp(nowMs),
+    db.sessions.getDistinctActivityDates(nowMs),
+    db.profile.get(),
+  ]);
 
-  // Task 9.6: Build recent sessions with game names. The registry is already
-  // statically imported above; the former dynamic import broke this loader in
-  // the Jest environment (untransformed `import()`), hiding the whole tail of
-  // the load from every Home test.
   const recentSessions = recent.slice(0, 5).map((session) => ({
     id: session.id,
     gameId: session.gameId,
@@ -209,16 +216,6 @@ async function loadHome(db: AppDatabase): Promise<HomeData> {
   };
 }
 
-/**
- * W24 (read-only consumption of W12's engagement exports): count currently
- * claimable rewards for the Rewards quick-action hint. Isolated try/catch so
- * an engagement-layer failure can never blank the core dashboard slots —
- * the hint simply stays at zero.
- *
- * Finding 1: the progression sync is throttled by the shared focus gate. The
- * fingerprint comes from the newest session Home already read; a completion
- * changes it and forces an immediate sync regardless of the window.
- */
 async function loadClaimableRewardCount(
   db: AppDatabase,
   newestSession: ProgressionInput | null,
@@ -226,15 +223,11 @@ async function loadClaimableRewardCount(
 ): Promise<number> {
   const fingerprint = progressionInputFingerprint(newestSession);
   if (progressionFocusSyncDue(nowMs, fingerprint)) {
-    // Sync quests/achievements first: a session completed in this process must
-    // be reflected in the hint without a Profile detour. Both steps are
-    // isolated so an engagement-layer failure can never blank the core
-    // dashboard slots.
     try {
       const now = new Date(nowMs);
       await runProgressionSync((syncNow) => refreshProgression(db, syncNow), now, fingerprint);
     } catch (error) {
-      console.error('[home] progression refresh failed', error);
+      console.error("[home] progression refresh failed", error);
     }
   }
   try {
@@ -249,8 +242,8 @@ export default function HomeScreen() {
   const today = localDateString();
   const { width, fontScale } = useWindowDimensions();
   const [refreshKey, setRefreshKey] = useState(0);
-  // Reload on every focus so slots reflect sessions completed elsewhere (the
-  // workout instance additionally self-refreshes via workout events).
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+
   useFocusEffect(
     useCallback(() => {
       setRefreshKey((key) => key + 1);
@@ -258,15 +251,9 @@ export default function HomeScreen() {
   );
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
   const { data, loaded, error } = useDbData(loadHome, [refreshKey], EMPTY_HOME);
-  // The fallback is an unread payload, not proof of a new/empty profile.
-  // In particular, cold launch must not briefly claim lost XP or history.
   const progressAvailable = loaded && error == null;
-  // Load-time clock (see HomeData.nowMs) for relative-day labels.
   const nowMs = data.nowMs;
 
-  // Durable workout context: loads/creates today's persisted instance and owns
-  // reroll (persisted attempt + transactional currency debit). The displayed
-  // selection reflects the persisted reroll attempt (006R tasks 6.2/6.5).
   const workoutFlow = useWorkout({
     domainRatings: data.domainRatings,
     recentGameIds: data.recentGameIds,
@@ -277,8 +264,6 @@ export default function HomeScreen() {
   const rerollAffordable = canAffordReroll(data.balance, rerollAttempt);
   const rerollExhausted = rerollAttempt >= MAX_REROLLS_PER_DAY;
 
-  // Campaign 014 (W6): closest mastery milestones for the return-user strip.
-  // Games still climbing (not new, not mastered) with a concrete next step.
   const { byGame: masteryByGame } = useMasterySummaries();
   const milestoneItems = useMemo(() => {
     const items: {
@@ -301,17 +286,9 @@ export default function HomeScreen() {
     return items;
   }, [masteryByGame]);
 
-  // Durable workout progress markers (006R hardening): reflect the persisted
-  // current index so completed/current positions are visually distinct. The
-  // instance refreshes on focus (see `useWorkout`), so leaving results after a
-  // game advances the workout and Home re-renders with the new index.
   const workoutIndex = workoutFlow.instance?.currentIndex ?? 0;
   const workoutStatus = workoutFlow.instance?.status ?? "active";
 
-  // ---------------------------------------------------------------------
-  // W24: Workout V2 surfacing (templates / completion / history).
-  // Secondary path — the daily flow above stays the primary CTA.
-  // ---------------------------------------------------------------------
   const {
     suggestions,
     templates: allTemplates,
@@ -323,23 +300,16 @@ export default function HomeScreen() {
     recentGameIds: data.recentGameIds,
   });
 
-  // Template history/chips/completion-card live in their own hook with
-  // db-event-driven reloads; also re-read on focus so returning from a game
-  // can never show a pre-advance snapshot (defense in depth for any mutation
-  // path that forgets to emit `workoutChanged`).
   useFocusEffect(
     useCallback(() => {
       refreshTemplates();
     }, [refreshTemplates]),
   );
 
-  // Picker state: null = follow today's rotation order (first suggestion) /
-  // the engine's default length, so the section is sensible before any tap.
   const [pickedTemplateId, setPickedTemplateId] = useState<string | null>(null);
   const [pickedLength, setPickedLength] = useState<WorkoutLength | null>(null);
   const [startInProgress, setStartInProgress] = useState(false);
 
-  /** Template ids already started today (active or completed). */
   const startedTemplateIds = useMemo(() => {
     const ids = new Set<string>();
     for (const summary of workoutHistory) {
@@ -354,10 +324,6 @@ export default function HomeScreen() {
     return ids;
   }, [workoutHistory, today]);
 
-  // Chip menu: today's rotation order first; started workouts leave the
-  // rotation menu, so re-append them (catalog order) to keep partially played
-  // templates resumable from Home — startTemplate resumes the SAME persisted
-  // instance instead of duplicating it.
   const templateChoices = useMemo(() => {
     const choices = suggestions.filter((t) => t.kind === "template");
     for (const template of allTemplates) {
@@ -380,10 +346,8 @@ export default function HomeScreen() {
   const effectiveLength = pickedLength ?? DEFAULT_WORKOUT_LENGTH;
   const selectedTemplate =
     templateChoices.find((t) => t.id === effectiveTemplateId) ?? null;
-  const resumeSelected = effectiveTemplateId != null && startedTemplateIds.has(effectiveTemplateId);
 
-  /** All of today's template instances grouped by template id. A template
-   * can legitimately own several instances in one day (one per length). */
+  /** Today's template instances grouped by template id. */
   const resumeEntriesByTemplateId = useMemo(() => {
     const map = new Map<string, TemplateResumeEntry[]>();
     for (const summary of workoutHistory) {
@@ -406,19 +370,14 @@ export default function HomeScreen() {
     return map;
   }, [workoutHistory, today]);
 
-  // Display entry per template id: prefer the instance at the currently
-  // selected length (that is the one Start would resume), else the most
-  // progressed one — so chips read "2 of 4 done" / "Completed" truthfully.
+  // PR-08: key template resume/complete status by exact `(templateId, effectiveLength)`
+  // tuple so completing a Short template never disables Standard or Extended.
   const resumeById = useMemo(() => {
     const out = new Map<string, TemplateResumeEntry>();
     for (const [templateId, entries] of resumeEntriesByTemplateId) {
       const matching = entries.find((entry) => entry.length === effectiveLength);
-      const mostProgressed = [...entries].sort(
-        (a, b) => b.completedGames - a.completedGames,
-      )[0];
-      const chosen = matching ?? mostProgressed;
-      if (chosen) {
-        out.set(templateId, chosen);
+      if (matching) {
+        out.set(templateId, matching);
       }
     }
     return out;
@@ -427,16 +386,13 @@ export default function HomeScreen() {
   const selectedResume = effectiveTemplateId
     ? (resumeById.get(effectiveTemplateId) ?? null)
     : null;
+  const resumeSelected = selectedResume !== null && selectedResume.status !== "completed";
   const selectedCompletedToday = selectedResume?.status === "completed";
 
   const lengthSpec = workoutLengthSpec(effectiveLength);
   const lengthLabel = lengthSpec.label;
   const dailyExpectedMinutes = estimatedWorkoutMinutes(DEFAULT_WORKOUT_LENGTH);
 
-  // Why-this-workout reasons: recompute the same deterministic selection the
-  // engine will persist on start (pure functions, no side effects), then run
-  // the shared personalization explainer over it. Null when the catalog is
-  // empty or the template is not startable — the panel degrades to static copy.
   const previewReasons = useMemo<readonly WorkoutSelectionReason[] | null>(() => {
     if (!selectedTemplate || selectedTemplate.kind !== "template") {
       return null;
@@ -475,8 +431,6 @@ export default function HomeScreen() {
       : `${resumeSelected ? "Resume" : "Start"} ${selectedTemplate.name} · ${lengthLabel}`
     : "Start workout";
 
-  // Latest completed TEMPLATE workout today → post-workout summary card.
-  // History is newest-first, so the first match is the most recent one.
   const latestCompletedTemplate: WorkoutCompletionSummary | null = useMemo(() => {
     for (const summary of workoutHistory) {
       if (summary.date !== today) {
@@ -497,27 +451,11 @@ export default function HomeScreen() {
     setStartInProgress(true);
     try {
       const instance = await startTemplate(effectiveTemplateId, effectiveLength);
-      // Jump straight into the first unplayed game. A fully completed resume
-      // target has nothing left to launch, so stay on Home (the completion
-      // card below picks it up).
-      const nextGameId =
-        instance?.status === "active"
-          ? (instance.gameIds[instance.currentIndex] ?? null)
-          : null;
-      if (instance && nextGameId) {
-        router.push(
-          gameHref(nextGameId, {
-            instanceKey: instance.date,
-            legIndex: instance.currentIndex,
-            gameId: nextGameId,
-          }),
-        );
+      if (instance && instance.status === "active") {
+        router.push(workoutRunnerHref(instance.date));
       }
     } catch (error) {
       console.error("[home] template workout start failed", error);
-      // Campaign 028: a failed start used to be console-only. The toast is the
-      // user-visible surface; the `finally` below keeps the CTA retryable and
-      // no instance was created, so nothing was changed.
       showToast({
         title: "Couldn't start the workout",
         detail: "Nothing was changed — try again.",
@@ -528,8 +466,6 @@ export default function HomeScreen() {
     }
   }, [effectiveTemplateId, effectiveLength, startInProgress, startTemplate]);
 
-  // Displayed selection reflects the persisted workout instance (so rerolls and
-  // resume state stay in sync with what is stored).
   const allGames = getAllGameDefinitions();
 
   const workout: GameDefinition[] = workoutFlow.instance
@@ -556,8 +492,12 @@ export default function HomeScreen() {
   const nextLevelXp = xpForLevel(level + 1);
   const xpToNext = Math.max(0, nextLevelXp - data.totalXp);
 
-  // Next streak milestone (best-run honors): the first catalog milestone the
-  // best streak has not reached yet, rendered as the strip's closing line.
+  const activeDateSet = useMemo(
+    () => new Set([...data.activityDates, ...data.coveredDates]),
+    [data.activityDates, data.coveredDates],
+  );
+  const streakDays = useMemo(() => lastFiveLocalDates(today), [today]);
+
   const nextStreakMilestone =
     milestoneProgress(streak).find((entry) => !entry.reached) ?? null;
   const streakMilestoneLine =
@@ -567,62 +507,41 @@ export default function HomeScreen() {
         ? `1 day to ${nextStreakMilestone.milestone.label}`
         : `${nextStreakMilestone.remaining} days to ${nextStreakMilestone.milestone.label}`;
 
-  // Hero CTA copy: resume language once the plan is underway, start language
-  // on a fresh plan. The sublabel carries the context line (next game +
-  // position), so the single primary button reads as a complete invitation.
   const isResuming = workoutStatus === "active" && workoutIndex > 0;
-  const heroCtaLabel = isResuming ? "Continue workout" : "Start workout";
+  const heroCtaLabel =
+    workoutStatus === "completed"
+      ? "View Summary"
+      : isResuming
+        ? "Continue Workout"
+        : "Start Today's Workout";
   const heroCtaAccessibilityLabel =
     workoutStatus === "completed"
-      ? "See today's progress"
+      ? "View Summary"
       : workout.length === 0
         ? heroCtaLabel
         : isResuming
-          ? `${heroCtaLabel} with ${currentGame?.name ?? "the next game"}`
-          : `${heroCtaLabel}, ${workout.length} games`;
-  // Same destination (with the same workout-leg provenance) the resume Link
-  // used before the hero rebuild — null until a current game is known.
-  // Before the workout is started there is no instance yet, so the CTA targets
-  // the first planned leg — the action must exist in the first viewport, not
-  // only once a session is already in flight.
+          ? `Continue Workout with ${currentGame?.name ?? "the next game"}`
+          : `Start Today's Workout, ${workout.length} games`;
+
   const heroGameId =
     workoutStatus === "active"
       ? (workoutFlow.currentGameId ?? workout[0]?.id ?? null)
       : null;
-  const heroHref = heroGameId
-    ? gameHref(
-        heroGameId,
-        workoutFlow.instance
-          ? {
-              instanceKey: workoutFlow.instance.date,
-              legIndex: workoutFlow.instance.currentIndex,
-              gameId: heroGameId,
-            }
-          : null,
-      )
-      : null;
+  const heroDestination: Href | null = workoutFlow.instance
+    ? workoutRunnerHref(workoutFlow.instance.date)
+    : workoutStatus === "completed"
+      ? ("/progress" as Href)
+      : heroGameId
+        ? gameHref(heroGameId, null)
+        : null;
+
   const heroPlanLine =
     workout.length > 0
-      ? `${workout.length} ${workout.length === 1 ? 'game' : 'games'}${dailyExpectedMinutes ? ` · about ${dailyExpectedMinutes} minutes` : ""}`
+      ? `${workout.length} ${workout.length === 1 ? "game" : "games"}${dailyExpectedMinutes ? ` · ~${dailyExpectedMinutes} min` : ""}`
       : null;
-  const heroCtaSublabel =
-    workoutStatus === "completed"
-      ? savedPlanLine
-      : workout.length === 0
-        ? undefined
-        : isResuming
-          ? `${currentGame?.name ?? "Next game"} · Game ${workoutIndex + 1} of ${workout.length}`
-          : `Starts with ${workout[0]?.name ?? "game one"} · ${workout.length} games`;
 
-  // Error surfacing: only when a real game catalog is installed. With an empty
-  // registry (fresh bootstrap / bare test harness) a db failure is expected
-  // and the static placeholders ARE the correct degraded state — surfacing an
-  // error there would flip the visual-baseline canaries.
   const hasCatalog = allGames.length > 0;
 
-  // Reroll is user-triggered and can reject (paid debit transaction, apply
-  // failure, unexpected db error). The wrapper keeps the CTA retryable and
-  // tells the player nothing was spent; the hook still throws for tests.
   const [rerollInProgress, setRerollInProgress] = useState(false);
   const onReroll = useCallback(async () => {
     if (rerollInProgress) {
@@ -643,9 +562,6 @@ export default function HomeScreen() {
     }
   }, [rerollInProgress, workoutFlow]);
 
-  // 073 §3 — skip is user-triggered and can reject (the repository re-checks
-  // the allowance against the FRESH row, so a stale render cannot skip the
-  // final leg). Failure is surfaced like the reroll's rather than swallowed.
   const [skipInProgress, setSkipInProgress] = useState(false);
   const onSkip = useCallback(async () => {
     if (skipInProgress) {
@@ -667,8 +583,6 @@ export default function HomeScreen() {
     }
   }, [skipInProgress, workoutFlow]);
 
-  // The allowance and the boundary reason are ON the control (task 3.4):
-  // nothing about skipping is discovered by tapping.
   const skipLabel = workoutFlow.canSkip
     ? "Skip this game (free)"
     : "Skip unavailable";
@@ -678,12 +592,6 @@ export default function HomeScreen() {
       ? "1 skip left in this plan — the last game must be played."
       : `${workoutFlow.skipsRemaining} skips left in this plan — the last game must be played.`);
 
-  // 073 §4 — a leg tap must never hand the game a false ownership tuple.
-  // Three honest launches: the current leg (tuple true by construction), a
-  // later leg (an EXPLICIT jump that records the skipped prefix first, so the
-  // tuple is then true against the durable row), and an already-settled leg
-  // (a practice replay with NO tuple — its session must not claim a leg the
-  // plan already settled).
   const [jumpInProgress, setJumpInProgress] = useState(false);
   const onJumpToLeg = useCallback(
     async (gameId: string, index: number) => {
@@ -697,13 +605,7 @@ export default function HomeScreen() {
         return;
       }
       if (index === workoutIndex) {
-        router.push(
-          gameHref(gameId, {
-            instanceKey: instance.date,
-            legIndex: index,
-            gameId,
-          }),
-        );
+        router.push(workoutRunnerHref(instance.date));
         return;
       }
       if (jumpInProgress) {
@@ -712,15 +614,7 @@ export default function HomeScreen() {
       setJumpInProgress(true);
       try {
         await workoutFlow.jumpToLeg(index);
-        // The tuple is built AFTER the jump lands, from the position the
-        // durable row now holds — never from the row index of a stale render.
-        router.push(
-          gameHref(gameId, {
-            instanceKey: instance.date,
-            legIndex: index,
-            gameId,
-          }),
-        );
+        router.push(workoutRunnerHref(instance.date));
       } catch (error) {
         console.error("[home] workout jump failed", error);
         showToast({
@@ -746,7 +640,6 @@ export default function HomeScreen() {
             ? `Reroll workout (${nextRerollCost} coins)`
             : `Need ${nextRerollCost} coins`;
 
-  // Explanatory hint so the reroll economy is legible (Queue D).
   const rerollHint =
     workoutStatus === "completed"
       ? "You've finished today's workout."
@@ -760,12 +653,57 @@ export default function HomeScreen() {
 
   return (
     <ScreenShell>
-<ThemedText type="eyebrow" themeColor="accentText" testID="home-brand">
-        BRAIN TRAINING
-      </ThemedText>
-      <ThemedText type="title" testID="home-title">
-        Home
-      </ThemedText>
+      {/* Compact Atelier Top Bar: Today + inline streak & coin pills */}
+      <View style={styles.topBar}>
+        <ThemedText type="title" testID="home-title">
+          Today
+        </ThemedText>
+        {progressAvailable ? (
+          <View style={styles.pillRow} testID="home-context">
+            <View
+              style={[styles.statPill, { backgroundColor: theme.streakSoft }]}
+              testID="home-streak-card"
+              accessible
+              accessibilityLabel={`${currentStreak} ${streakDayUnit} streak`}
+            >
+              <AppIcon name="streak" tone="streakText" size={16} />
+              <ThemedText type="label" themeColor="streakText" testID="home-stat-streak">
+                {currentStreak}
+              </ThemedText>
+              <ThemedText type="caption" themeColor="streakText">
+                {streakDayUnit}
+              </ThemedText>
+            </View>
+            {data.balance > 0 ? (
+              <View
+                style={[styles.statPill, { backgroundColor: theme.currencySoft }]}
+                testID="home-stat-coins"
+                accessible
+                accessibilityLabel={`${data.balance} coins`}
+              >
+                <AppIcon name="coins" tone="currencyText" size={16} />
+                <ThemedText type="label" themeColor="currencyText">
+                  {data.balance}
+                </ThemedText>
+              </View>
+            ) : null}
+            {data.claimableRewards > 0 ? (
+              <Tappable
+                onPress={() => router.push("/rewards")}
+                accessibilityLabel={`Rewards (${data.claimableRewards})`}
+                testID="home-quick-rewards"
+                style={[styles.statPill, { backgroundColor: theme.xpSoft }]}
+              >
+                <AppIcon name="sparkles" tone="xpSoftText" size={16} />
+                <ThemedText type="label" themeColor="xpSoftText">
+                  {`Rewards (${data.claimableRewards})`}
+                </ThemedText>
+              </Tappable>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
       {__DEV__ && QA_BUILD_SHA ? (
         <View
           collapsable={false}
@@ -773,6 +711,61 @@ export default function HomeScreen() {
           style={styles.qaBuildMarker}
           testID={`home-build-sha-${QA_BUILD_SHA}`}
         />
+      ) : null}
+
+      {/* Clean 5-day circular streak strip */}
+      {progressAvailable ? (
+        <View
+          style={styles.streakStrip}
+          testID="home-streak-strip"
+          accessibilityLabel={`Last 5 days streak history, ${currentStreak} ${streakDayUnit} active`}
+        >
+          {streakDays.map((day) => {
+            const isToday = day === today;
+            const isDone = activeDateSet.has(day);
+            return (
+              <View key={day} style={styles.streakDayCell}>
+                <View
+                  style={[
+                    styles.streakCircle,
+                    isDone
+                      ? { backgroundColor: theme.streak, borderColor: theme.streak }
+                      : isToday
+                        ? {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.borderStrong,
+                          }
+                        : {
+                            backgroundColor: theme.surfaceSunken,
+                            borderColor: theme.border,
+                          },
+                  ]}
+                >
+                  {isDone ? (
+                    <AppIcon name="check" size={14} color={theme.streakOn} />
+                  ) : null}
+                </View>
+                <ThemedText
+                  type="caption"
+                  themeColor={isToday ? "text" : "textMuted"}
+                >
+                  {weekdayInitial(day)}
+                </ThemedText>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {progressAvailable && streak.atRisk ? (
+        <View
+          style={[styles.atRisk, { backgroundColor: theme.warningSoft }]}
+          testID="home-streak-at-risk"
+        >
+          <ThemedText type="caption" themeColor="warningSoftText">
+            Play today to keep your streak alive.
+          </ThemedText>
+        </View>
       ) : null}
 
       {/* Loading state: skeleton blocks while the first db read settles. */}
@@ -798,34 +791,17 @@ export default function HomeScreen() {
               Your training data couldn&apos;t be read just now. Your progress
               stays safely on disk — try again.
             </ThemedText>
-            <Button variant="secondary" label="Retry" testID="home-data-retry" onPress={refresh} />
+            <Button
+              variant="secondary"
+              label="Retry"
+              testID="home-data-retry"
+              onPress={refresh}
+            />
           </View>
         </Card>
       ) : null}
 
-      {/* Only observed progress belongs in the habit rail. */}
-      {progressAvailable ? <View style={[styles.habitRail, { borderColor: theme.border }]} testID="home-context">
-        <View style={styles.habitMetric} testID="home-streak-card" accessible
-          accessibilityLabel={`${currentStreak} ${streakDayUnit} streak`}>
-          <AppIcon name="streak" tone="streak" size={18} />
-          <ThemedText type="label" testID="home-stat-streak">{currentStreak}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">{streakDayUnit}</ThemedText>
-        </View>
-        <View style={styles.habitMetric} testID="home-level-card">
-          <AppIcon name="layers" tone="xp" size={18} />
-          <ThemedText type="label" testID="home-stat-level">{`Level ${level}`}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary" testID="home-stat-xp">
-            {data.totalXp} XP
-          </ThemedText>
-        </View>
-        {data.balance > 0 ? (
-          <View style={styles.habitMetric} testID="home-stat-coins" accessibilityLabel={`${data.balance} coins`}>
-            <AppIcon name="coins" tone="currency" size={18} />
-            <ThemedText type="label">{data.balance}</ThemedText>
-          </View>
-        ) : null}
-      </View> : null}
-
+      {/* Commanding Today's Workout Hero Card */}
       <Entrance index={0}>
         <Card variant="outlined" padding="none" testID="home-workout-cta">
           <View style={styles.heroBody}>
@@ -833,156 +809,373 @@ export default function HomeScreen() {
               <View style={styles.workoutHeadingCopy}>
                 <ThemedText type="headline">Today&apos;s Workout</ThemedText>
                 {heroPlanLine ? (
-                  <ThemedText type="bodySmall" themeColor="textSecondary" testID="home-workout-plan">
+                  <ThemedText
+                    type="bodySmall"
+                    themeColor="textSecondary"
+                    testID="home-workout-plan"
+                  >
                     {heroPlanLine}
+                  </ThemedText>
+                ) : null}
+                {workout.length > 0 && workoutStatus !== "completed" ? (
+                  <ThemedText
+                    type="numeral"
+                    style={{ color: theme.text }}
+                    testID="home-workout-progress"
+                  >
+                    {`${workoutIndex}/${workout.length}`}
                   </ThemedText>
                 ) : null}
               </View>
               {fontScale < 1.5 && width >= 360 ? (
-                <DomainArtwork name="workout" size={112} testID="home-training-console-world" />
+                <DomainArtwork
+                  name="workout"
+                  size={88}
+                  testID="home-training-console-world"
+                />
               ) : null}
             </View>
+
             {workoutStatus === "completed" ? (
-              <View style={[styles.completePanel, { backgroundColor: theme.successSoft }]} testID="home-workout-complete-panel">
-                <View style={styles.habitMetric}>
+              <View
+                style={[styles.completePanel, { backgroundColor: theme.successSoft }]}
+                testID="home-workout-complete-panel"
+              >
+                <View style={styles.inlineRow}>
                   <AppIcon name="check" tone="successSoftText" size={18} />
-                  <ThemedText type="label" themeColor="successSoftText" testID="home-workout-complete">
+                  <ThemedText
+                    type="label"
+                    themeColor="successSoftText"
+                    testID="home-workout-complete"
+                  >
                     Workout complete
                   </ThemedText>
                 </View>
-                <ThemedText type="bodySmall" themeColor="successSoftText">{savedPlanLine}</ThemedText>
-              </View>
-            ) : workout.length > 0 ? (
-              <View style={styles.progressRow}>
-                <ThemedText type="numeral" testID="home-workout-progress">
-                  {`${workoutIndex}/${workout.length}`}
+                <ThemedText type="bodySmall" themeColor="successSoftText">
+                  {savedPlanLine}
                 </ThemedText>
-                <View style={styles.progressCopy}>
-                  <ThemedText type="label">
-                    {skippedCount > 0 ? `${playedCount} played · ${skippedCount} skipped` : `${workoutIndex} of ${workout.length} complete`}
-                  </ThemedText>
-                  {currentGame ? (
-                    <ThemedText type="caption" themeColor="textSecondary">{`Next: ${currentGame.name}`}</ThemedText>
-                  ) : null}
-                </View>
               </View>
             ) : null}
+
             {workout.length > 0 ? (
               <>
-                <ProgressBar
-                  value={workoutIndex / workout.length}
-                  tone="accent"
+                {/* 4-segment progress track */}
+                <View
+                  style={styles.segmentTrack}
                   testID="home-workout-progress-bar"
+                  accessible
                   accessibilityLabel={`${playedCount} of ${workout.length} games played${skippedCount > 0 ? `, ${skippedCount} skipped` : ""}`}
-                />
-                {workoutStatus === "completed" ? (
-                  <Button variant="primary" size="lg" label="See today's progress"
-                    sublabel={savedPlanLine} testID="home-workout-continue"
-                    accessibilityLabel="See today's progress"
-                    accessibilityHint="Review your completed workout"
-                    trailingIcon={<AppIcon name="next" tone="accentOn" size={20} />}
-                    onPress={() => router.replace("/progress")} />
-                ) : heroHref ? (
-                  <Button variant="primary" size="lg" label={heroCtaLabel} sublabel={heroCtaSublabel}
-                    testID="home-workout-continue" accessibilityLabel={heroCtaAccessibilityLabel}
-                    trailingIcon={<AppIcon name="next" tone="accentOn" size={20} />}
-                    onPress={() => router.push(heroHref)} />
+                >
+                  {workout.map((game, index) => {
+                    const isSkipped =
+                      workoutFlow.instance?.skippedIndices?.includes(index) ?? false;
+                    const isCompleted =
+                      !isSkipped && (workoutStatus === "completed" || index < workoutIndex);
+                    const isCurrent =
+                      workoutStatus === "active" && index === workoutIndex;
+                    const fillColor = isSkipped
+                      ? theme.warning
+                      : isCompleted
+                        ? theme.success
+                        : isCurrent
+                          ? theme.accent
+                          : theme.meterTrack;
+                    return (
+                      <View
+                        key={`${game.id}-seg-${index}`}
+                        style={[styles.segmentBar, { backgroundColor: fillColor }]}
+                      />
+                    );
+                  })}
+                </View>
+
+                {/* Compact 4-game preview list */}
+                <View style={styles.previewList} testID="home-workout-list">
+                  {workout.map((game, index) => {
+                    const isSkipped =
+                      workoutFlow.instance?.skippedIndices?.includes(index) ?? false;
+                    const isCompleted =
+                      !isSkipped && (workoutStatus === "completed" || index < workoutIndex);
+                    const isCurrent =
+                      workoutStatus === "active" && index === workoutIndex;
+                    const status = isSkipped
+                      ? "Skipped"
+                      : isCompleted
+                        ? "Done"
+                        : isCurrent
+                          ? "Now"
+                          : "Up next";
+                    const domainKey = DOMAIN_BY_CATEGORY[game.primaryCategory];
+                    const dotColor = domainKey ? theme[domainKey] : theme.accent;
+                    const statusColor = isSkipped
+                      ? "warningText"
+                      : isCompleted
+                        ? "successText"
+                        : isCurrent
+                          ? "accentText"
+                          : "textMuted";
+                    return (
+                      <Tappable
+                        key={`${game.id}-${index}`}
+                        testID={`home-workout-game-${game.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${game.name}, ${game.primaryCategory}, ${status.toLowerCase()}`}
+                        onPress={() => void onJumpToLeg(game.id, index)}
+                        style={[
+                          styles.previewRow,
+                          index < workout.length - 1 && {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: theme.border,
+                          },
+                        ]}
+                        pressedStyle={{ backgroundColor: theme.backgroundSelected }}
+                      >
+                        <View
+                          style={[styles.domainDot, { backgroundColor: dotColor }]}
+                          aria-hidden
+                        />
+                        <ThemedText
+                          type="body"
+                          style={styles.previewName}
+                          numberOfLines={1}
+                        >
+                          {game.name}
+                        </ThemedText>
+                        <ThemedText
+                          type="label"
+                          themeColor={statusColor}
+                          testID={`home-workout-game-status-${game.id}`}
+                        >
+                          {status}
+                        </ThemedText>
+                      </Tappable>
+                    );
+                  })}
+                </View>
+
+                {/* High-contrast ctaPrimary pill CTA */}
+                {heroDestination ? (
+                  <Tappable
+                    testID="home-workout-continue"
+                    accessibilityRole="button"
+                    accessibilityLabel={heroCtaAccessibilityLabel}
+                    pressedScale={PRESS_SCALE.cta}
+                    onPress={() => router.push(heroDestination)}
+                    style={[
+                      styles.heroCta,
+                      { backgroundColor: theme.ctaPrimary },
+                    ]}
+                    pressedStyle={{ opacity: 0.9 }}
+                  >
+                    <ThemedText type="bodyLarge" themeColor="ctaPrimaryOn">
+                      {heroCtaLabel}
+                    </ThemedText>
+                    <AppIcon name="next" tone="ctaPrimaryOn" size={20} />
+                  </Tappable>
                 ) : null}
               </>
             ) : hasCatalog && workoutFlow.loadFailed ? (
               <Card tone="dangerSoft" testID="home-workout-error">
                 <View style={styles.errorBody}>
-                  <ThemedText type="label" themeColor="dangerSoftText">Couldn&apos;t load today&apos;s workout</ThemedText>
-                  <ThemedText type="bodySmall" themeColor="dangerSoftText">Your plan is stored on this phone — try again to reload it.</ThemedText>
-                  <Button variant="secondary" label="Try again" testID="home-workout-retry" onPress={workoutFlow.retry} />
+                  <ThemedText type="label" themeColor="dangerSoftText">
+                    Couldn&apos;t load today&apos;s workout
+                  </ThemedText>
+                  <ThemedText type="bodySmall" themeColor="dangerSoftText">
+                    Your plan is stored on this phone — try again to reload it.
+                  </ThemedText>
+                  <Button
+                    variant="secondary"
+                    label="Try again"
+                    testID="home-workout-retry"
+                    onPress={workoutFlow.retry}
+                  />
                 </View>
               </Card>
             ) : hasCatalog && workoutFlow.status === "loading" ? (
               <Skeleton height={Spacing.six * 2} testID="home-workout-loading" />
             ) : (
-              <EmptyState testID="home-workout-empty" icon={<AppIcon name="games" size={32} tone="accentText" />}
-                title="No plan yet" message="Your daily 4-game training plan will appear here once games are registered." />
+              <EmptyState
+                testID="home-workout-empty"
+                icon={<AppIcon name="games" size={32} tone="accentText" />}
+                title="No plan yet"
+                message="Your daily 4-game training plan will appear here once games are registered."
+              />
             )}
-            <View style={styles.habitMetric}>
+
+            <View style={styles.inlineRow}>
               <AppIcon name="shield" size={14} tone="textMuted" />
-              <ThemedText type="caption" themeColor="textMuted" testID="home-local-trust">
+              <ThemedText
+                type="caption"
+                themeColor="textMuted"
+                testID="home-local-trust"
+              >
                 Ready to play offline.
               </ThemedText>
             </View>
           </View>
         </Card>
-
-        {/* The leg list is evidence of the plan, not part of the decision
-            surface — it leaves the artifact for a quiet Report below. */}
-        {workout.length > 0 ? (
-          <Report title="Today's plan" testID="home-workout-list" style={styles.planReport}>
-            {workout.map((game, index) => {
-              // 073 — a skipped leg is its OWN outcome: it must never render
-              // as "Done" (the player did not play it and it earned nothing).
-              const isSkipped =
-                workoutFlow.instance?.skippedIndices?.includes(index) ?? false;
-              const isCompleted =
-                !isSkipped && (workoutStatus === "completed" || index < workoutIndex);
-              const isCurrent =
-                workoutStatus === "active" && index === workoutIndex;
-              const status = isSkipped
-                ? "Skipped"
-                : isCompleted
-                  ? "Done"
-                  : isCurrent
-                    ? "Now"
-                    : "Up next";
-              return (
-                <ReportRow
-                  key={`${game.id}-${index}`}
-                  label={game.name}
-                  hint={game.primaryCategory}
-                  trailing={
-                    // Contract: automation reads each leg's status text from
-                    // this node (and excludes the prefix from leg counting).
-                    <ThemedText
-                      type="label"
-                      testID={`home-workout-game-status-${game.id}`}>
-                      {status}
-                    </ThemedText>
-                  }
-                  divider={index < workout.length - 1}
-                  testID={`home-workout-game-${game.id}`}
-                  accessibilityLabel={`${game.name}, ${game.primaryCategory}, ${
-                    isSkipped
-                      ? "skipped"
-                      : isCompleted
-                        ? "done"
-                        : isCurrent
-                          ? "up now"
-                          : "up next"
-                  }`}
-                  onPress={() => void onJumpToLeg(game.id, index)}
-                />
-              );
-            })}
-          </Report>
-        ) : null}
       </Entrance>
 
-      {progressAvailable && streak.atRisk ? (
-        <View style={[styles.atRisk, { backgroundColor: theme.warningSoft }]} testID="home-streak-at-risk">
-          <ThemedText type="caption" themeColor="warningSoftText">Play today to keep your streak alive.</ThemedText>
+      {/* Progressively disclosed Customize controls (Focus templates, lengths,
+          Reroll, Skip, Spotlight, Workout History) */}
+      {loaded && hasCatalog ? (
+        <View style={styles.customizeSection}>
+          <Tappable
+            testID="home-customize-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={customizeOpen ? "Hide workout customization" : "Customize workout"}
+            accessibilityState={{ expanded: customizeOpen }}
+            onPress={() => setCustomizeOpen((open) => !open)}
+            style={[
+              styles.customizeToggle,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+            pressedStyle={{ backgroundColor: theme.backgroundSelected }}
+          >
+            <View style={styles.inlineRow}>
+              <AppIcon name="layers" size={18} tone="textSecondary" />
+              <ThemedText type="label">Customize</ThemedText>
+            </View>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {customizeOpen ? "Hide" : "Focus · Reroll · Skip"}
+            </ThemedText>
+          </Tappable>
+
+          {customizeOpen ? (
+            <View style={styles.customizeBody} testID="home-customize-sheet">
+              <Card
+                variant="outlined"
+                padding="md"
+                style={styles.sectionCardGap}
+                testID="home-workout-templates"
+              >
+                {workout.length > 0 ? (
+                  <View testID="home-workout-options" style={styles.secondaryAction}>
+                    <ThemedText type="label">Today&apos;s mix</ThemedText>
+                    <Button
+                      variant="ghost"
+                      label={rerollLabel}
+                      testID="home-workout-reroll"
+                      accessibilityHint={rerollHint}
+                      disabled={
+                        !rerollAffordable ||
+                        rerollExhausted ||
+                        rerollInProgress ||
+                        workoutStatus === "completed"
+                      }
+                      onPress={onReroll}
+                    />
+                    <Button
+                      variant="ghost"
+                      label={skipLabel}
+                      testID="home-workout-skip"
+                      accessibilityHint={skipHint}
+                      disabled={!workoutFlow.canSkip || skipInProgress}
+                      onPress={onSkip}
+                    />
+                    {workoutStatus === "active" ? (
+                      <ThemedText
+                        type="caption"
+                        themeColor="textSecondary"
+                        testID="home-workout-skip-hint"
+                      >
+                        {skipHint}
+                      </ThemedText>
+                    ) : null}
+                    {workoutStatus === "active" ? (
+                      <ThemedText
+                        type="caption"
+                        themeColor="textSecondary"
+                        testID="home-reroll-hint"
+                      >
+                        {rerollHint}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {templateChoices.length > 0 ? (
+                  <>
+                    <ThemedText type="label">Focus workouts</ThemedText>
+                    <WorkoutTemplateChips
+                      templates={templateChoices}
+                      selectedId={effectiveTemplateId}
+                      startedIds={startedTemplateIds}
+                      resumeById={resumeById}
+                      onSelect={setPickedTemplateId}
+                      testIDPrefix="home-workout-template"
+                    />
+                    <WorkoutLengthChips
+                      selected={effectiveLength}
+                      onSelect={setPickedLength}
+                      testIDPrefix="home-workout-length"
+                    />
+                    {selectedTemplate ? (
+                      <>
+                        <WorkoutTemplateDetails
+                          template={selectedTemplate}
+                          lengthSpec={lengthSpec}
+                          resume={selectedResume}
+                          testID="home-workout-selected"
+                        />
+                        <WorkoutFocusExplanation
+                          template={selectedTemplate}
+                          reasons={previewReasons}
+                          testID="home-workout-focus"
+                        />
+                      </>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      label={startLabel}
+                      testID="home-workout-template-start"
+                      accessibilityLabel={startLabel}
+                      accessibilityHint={`Starts a ${lengthLabel.toLowerCase()} ${
+                        selectedTemplate?.name ?? "workout"
+                      } session.`}
+                      loading={startInProgress}
+                      disabled={
+                        !effectiveTemplateId || startInProgress || selectedCompletedToday
+                      }
+                      onPress={onStartTemplate}
+                    />
+                  </>
+                ) : (
+                  <ThemedText type="bodySmall" themeColor="textSecondary">
+                    All of today&apos;s suggested focus workouts are already on your plan.
+                  </ThemedText>
+                )}
+              </Card>
+
+              {error == null ? <SpotlightCard /> : null}
+              {error == null && milestoneItems.length > 0 ? (
+                <MilestoneStrip items={milestoneItems} testIDPrefix="home-milestone" />
+              ) : null}
+              {workoutHistory.length > 0 ? (
+                <Card
+                  padding="lg"
+                  style={styles.sectionCardGap}
+                  testID="home-workout-history"
+                >
+                  <SectionHeader title="Workout history" />
+                  <View style={styles.recentList}>
+                    {workoutHistory.slice(0, 4).map((summary) => (
+                      <WorkoutHistoryRow
+                        key={summary.key}
+                        summary={summary}
+                        nowMs={nowMs}
+                        testID={`home-workout-history-${sanitizeTestId(summary.key)}`}
+                      />
+                    ))}
+                  </View>
+                </Card>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
-      {progressAvailable ? <View style={styles.progressCopy} testID="home-streak-card-tracker">
-        <ProgressBar value={levelRatio} tone="xp" testID="home-level-progress"
-          accessibilityLabel={`Level ${level}, ${xpToNext} XP to Level ${level + 1}`} />
-        <ThemedText type="caption" themeColor="textSecondary">
-          {xpToNext > 0 ? `${xpToNext} XP to Level ${level + 1}` : "Max level"}
-        </ThemedText>
-        <ThemedText type="caption" themeColor="textMuted" testID="home-streak-card-next-milestone">
-          {streakMilestoneLine}
-        </ThemedText>
-      </View> : null}
 
-      {/* W24: post-workout feedback — the most recent TEMPLATE workout
-          finished today. Data-gated so first-run trees stay unchanged. */}
+      {/* Latest completed Focus template card */}
       {loaded && latestCompletedTemplate ? (
         <WorkoutCompletionCard
           summary={latestCompletedTemplate}
@@ -993,244 +1186,74 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {/* Workout configuration is deliberately one quiet secondary surface:
-          reroll and focus/length choices stay available without competing with
-          the Today CTA. */}
-      {loaded && hasCatalog ? (
-        <Card
-          variant="outlined"
-          padding="md"
-          style={styles.sectionCardGap}
-          testID="home-workout-templates"
-        >
-          <SectionHeader
-            title="Choose a workout"
-            caption="Change the mix or choose a focus."
-          />
-          <View testID="home-workout-options" style={styles.secondaryAction}>
-            {workout.length > 0 ? (
-              <>
-                <ThemedText type="label">Today&apos;s mix</ThemedText>
-                <Button
-                  variant="ghost"
-                  label={rerollLabel}
-                  testID="home-workout-reroll"
-                  accessibilityHint={rerollHint}
-                  disabled={
-                    !rerollAffordable ||
-                    rerollExhausted ||
-                    rerollInProgress ||
-                    workoutStatus === "completed"
-                  }
-                  onPress={onReroll}
-                />
-                {/* 073 §3 — the free exit the plan never had. Rerolls were the
-                    only way past an unwanted leg and they cost coins and cap
-                    per day; the allowance and its boundary reason live on the
-                    control so nothing about skipping is discovered by tapping. */}
-                <Button
-                  variant="ghost"
-                  label={skipLabel}
-                  testID="home-workout-skip"
-                  accessibilityHint={skipHint}
-                  disabled={!workoutFlow.canSkip || skipInProgress}
-                  onPress={onSkip}
-                />
-                {workoutStatus === "active" ? (
-                  <ThemedText
-                    type="caption"
-                    themeColor="textSecondary"
-                    testID="home-workout-skip-hint"
-                  >
-                    {skipHint}
-                  </ThemedText>
-                ) : null}
-                {workoutStatus === "active" ? (
-                  <ThemedText
-                    type="caption"
-                    themeColor="textSecondary"
-                    testID="home-reroll-hint"
-                  >
-                    {rerollHint}
-                  </ThemedText>
-                ) : null}
-              </>
-            ) : null}
-          </View>
-          {templateChoices.length > 0 ? (
-            <>
-              <ThemedText type="label">Focus workouts</ThemedText>
-              <WorkoutTemplateChips
-                templates={templateChoices}
-                selectedId={effectiveTemplateId}
-                startedIds={startedTemplateIds}
-                resumeById={resumeById}
-                onSelect={setPickedTemplateId}
-                testIDPrefix="home-workout-template"
-              />
-              <WorkoutLengthChips
-                selected={effectiveLength}
-                onSelect={setPickedLength}
-                testIDPrefix="home-workout-length"
-              />
-              {selectedTemplate ? (
-                <>
-                  {/* Selected-template detail: explicit length line + durable
-                      resume/completed state for today's instance. */}
-                  <WorkoutTemplateDetails
-                    template={selectedTemplate}
-                    lengthSpec={lengthSpec}
-                    resume={selectedResume}
-                    testID="home-workout-selected"
-                  />
-                  {/* Focus explanation: why this domain + how the
-                      personalization layer ordered the games. */}
-                  <WorkoutFocusExplanation
-                    template={selectedTemplate}
-                    reasons={previewReasons}
-                    testID="home-workout-focus"
-                  />
-                </>
-              ) : null}
-              <Button
-                variant="secondary"
-                label={startLabel}
-                testID="home-workout-template-start"
-                accessibilityLabel={startLabel}
-                accessibilityHint={`Starts a ${lengthLabel.toLowerCase()} ${
-                  selectedTemplate?.name ?? "workout"
-                } session.`}
-                loading={startInProgress}
-                disabled={
-                  !effectiveTemplateId || startInProgress || selectedCompletedToday
-                }
-                onPress={onStartTemplate}
-              />
-            </>
-          ) : (
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              All of today&apos;s suggested focus workouts are already on your
-              plan.
+      {/* Quiet below-the-fold level & XP status */}
+      {progressAvailable ? (
+        <View style={styles.levelBlock} testID="home-streak-card-tracker">
+          <View style={styles.levelHeader} testID="home-level-card">
+            <ThemedText type="label" testID="home-stat-level">
+              {`Level ${level}`}
             </ThemedText>
-          )}
-        </Card>
-      ) : null}
-
-      {/* Quick actions (constitution §13 order): drill-downs one tap away.
-          Secondary buttons in an adaptive grid — stacked on phones,
-          side-by-side on expanded widths. */}
-      {workout.length > 0 && (
-        <View>
-          <SectionHeader title="Quick actions" />
-          <View style={styles.quickActions} testID="home-quick-actions">
-            <SectionGrid>
-              <Button
-                variant="secondary"
-                label="Browse games"
-                testID="home-quick-games"
-                accessibilityLabel="Browse all games"
-                onPress={() => router.replace("/games")}
-              />
-              <Button
-                variant="secondary"
-                label="Progress"
-                testID="home-quick-progress"
-                accessibilityLabel="View your progress"
-                onPress={() => router.replace("/progress")}
-              />
-              <Button
-                variant="secondary"
-                label={
-                  data.claimableRewards > 0
-                    ? `Rewards (${data.claimableRewards})`
-                    : "Rewards"
-                }
-                testID="home-quick-rewards"
-                accessibilityLabel={
-                  data.claimableRewards > 0
-                    ? `Open rewards, ${data.claimableRewards} ready to claim`
-                    : "Open rewards"
-                }
-                onPress={() => router.replace("/rewards")}
-              />
-            </SectionGrid>
+            <ThemedText type="caption" themeColor="textSecondary" testID="home-stat-xp">
+              {data.totalXp} XP
+            </ThemedText>
           </View>
-        </View>
-      )}
-
-      {/* Campaign 014 (W6): daily Spotlight challenge + closest mastery
-          milestones — return-user hooks that stay out of the first
-          viewport's workout/stats priority. */}
-      {loaded && error == null ? <SpotlightCard /> : null}
-      {loaded && error == null && milestoneItems.length > 0 ? (
-        <MilestoneStrip items={milestoneItems} testIDPrefix="home-milestone" />
-      ) : null}
-
-      {/* Recent games slot — task 9.6: real recent session/game data */}
-      {progressAvailable ? <Card
-        padding="lg"
-        style={styles.sectionCardGap}
-        testID="home-recent-games"
-      >
-        <SectionHeader
-          title="Recent games"
-          actionLabel={data.recentSessions.length > 0 ? "See all" : undefined}
-          actionTestID="home-recent-all"
-          actionAccessibilityLabel="Open full results history"
-          onActionPress={
-            data.recentSessions.length > 0
-              ? () => router.replace("/results")
-              : undefined
-          }
-        />
-        {data.recentSessions.length > 0 ? (
-          <View style={styles.recentList}>
-            {data.recentSessions.map((session) => (
-              <ListRow
-                key={session.id}
-                title={session.gameName}
-                subtitle={`${formatRelativeDay(session.completedAt, nowMs)} · +${session.xp} XP`}
-                meta={`${Math.round(session.normalizedResult * 100)}%`}
-                testID={`home-recent-game-${session.id}`}
-                accessibilityLabel={`${session.gameName} result, ${formatRelativeDay(
-                  session.completedAt,
-                  nowMs,
-                )}, ${Math.round(session.normalizedResult * 100)} percent`}
-                accessibilityHint="Opens this session's result"
-                onPress={() => router.push(`/results?id=${session.id}`)}
-              />
-            ))}
-          </View>
-        ) : (
-          <ThemedText type="bodySmall" themeColor="textSecondary">
-            Your latest sessions will show up here after your first workout.
+          <ProgressBar
+            value={levelRatio}
+            tone="xp"
+            testID="home-level-progress"
+            accessibilityLabel={`Level ${level}, ${xpToNext} XP to Level ${level + 1}`}
+          />
+          <ThemedText
+            type="caption"
+            themeColor="textMuted"
+            testID="home-streak-card-next-milestone"
+          >
+            {streakMilestoneLine}
           </ThemedText>
-        )}
-      </Card> : null}
+        </View>
+      ) : null}
 
-      {/* W24: compact workout-history feed over the engine's history API
-          (daily + template workouts, newest first). Data-gated: hidden until
-          the first workout exists, keeping first-run trees stable. */}
-      {loaded && workoutHistory.length > 0 ? (
+      {/* Recent games */}
+      {progressAvailable ? (
         <Card
           padding="lg"
           style={styles.sectionCardGap}
-          testID="home-workout-history"
+          testID="home-recent-games"
         >
           <SectionHeader
-            title="Workout history"
-            caption="Your recent daily and focus workouts."
+            title="Recent games"
+            actionLabel={data.recentSessions.length > 0 ? "See all" : undefined}
+            actionTestID="home-recent-all"
+            actionAccessibilityLabel="Open full results history"
+            onActionPress={
+              data.recentSessions.length > 0
+                ? () => router.replace("/results")
+                : undefined
+            }
           />
-          <View style={styles.recentList}>
-            {workoutHistory.slice(0, 4).map((summary) => (
-              <WorkoutHistoryRow
-                key={summary.key}
-                summary={summary}
-                nowMs={nowMs}
-                testID={`home-workout-history-${sanitizeTestId(summary.key)}`}
-              />
-            ))}
-          </View>
+          {data.recentSessions.length > 0 ? (
+            <View style={styles.recentList}>
+              {data.recentSessions.map((session) => (
+                <ListRow
+                  key={session.id}
+                  title={session.gameName}
+                  subtitle={`${formatRelativeDay(session.completedAt, nowMs)} · +${session.xp} XP`}
+                  meta={`${Math.round(session.normalizedResult * 100)}%`}
+                  testID={`home-recent-game-${session.id}`}
+                  accessibilityLabel={`${session.gameName} result, ${formatRelativeDay(
+                    session.completedAt,
+                    nowMs,
+                  )}, ${Math.round(session.normalizedResult * 100)} percent`}
+                  accessibilityHint="Opens this session's result"
+                  onPress={() => router.push(`/results?id=${session.id}`)}
+                />
+              ))}
+            </View>
+          ) : (
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              Your latest sessions will show up here after your first workout.
+            </ThemedText>
+          )}
         </Card>
       ) : null}
     </ScreenShell>
@@ -1253,17 +1276,55 @@ const styles = StyleSheet.create({
     top: 0,
     width: 2,
     height: 2,
-    // Keep the development marker in the accessibility hierarchy without
-    // creating visible product chrome.
     opacity: 0.01,
   },
-  secondaryAction: {
-    gap: Spacing.one,
-  },
-  sectionCardGap: {
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.two,
   },
+  pillRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+  },
+  statPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.twoHalf,
+    paddingVertical: Spacing.oneHalf,
+    borderRadius: Radii.pill,
+  },
+  streakStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.one,
+  },
+  streakDayCell: {
+    alignItems: "center",
+    gap: Spacing.one,
+  },
+  streakCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  atRisk: {
+    alignSelf: "flex-start",
+    borderRadius: Radii.medium,
+    paddingVertical: Spacing.oneHalf,
+    paddingHorizontal: Spacing.twoHalf,
+  },
   loadingBlock: {
+    gap: Spacing.two,
+  },
+  errorBody: {
     gap: Spacing.two,
   },
   heroBody: {
@@ -1275,42 +1336,90 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.two,
   },
-  workoutHeadingCopy: { flex: 1, gap: Spacing.one, minWidth: 0 },
-  habitRail: {
-    flexDirection: "row", flexWrap: "wrap", alignItems: "center",
-    gap: Spacing.three, paddingBottom: Spacing.twoHalf, borderBottomWidth: 1,
+  workoutHeadingCopy: {
+    flex: 1,
+    gap: Spacing.one,
+    minWidth: 0,
   },
-  habitMetric: {
-    flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.oneHalf,
+  inlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.oneHalf,
   },
   completePanel: {
     borderRadius: Radii.medium,
     padding: Spacing.two,
     gap: Spacing.half,
   },
-  planReport: {
-    marginTop: Spacing.three,
+  segmentTrack: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.oneHalf,
   },
-  progressRow: {
+  segmentBar: {
+    flex: 1,
+    height: 6,
+    borderRadius: Radii.pill,
+  },
+  previewList: {
+    gap: 0,
+  },
+  previewRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.two,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: Spacing.one,
+    borderRadius: Radii.small,
   },
-  progressCopy: {
+  domainDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  previewName: {
     flex: 1,
-    gap: Spacing.half,
+    minWidth: 0,
   },
-  atRisk: {
-    alignSelf: "flex-start",
-    borderRadius: Radii.medium,
-    paddingVertical: Spacing.oneHalf,
-    paddingHorizontal: Spacing.twoHalf,
+  heroCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.two,
+    minHeight: 56,
+    borderRadius: Radii.pill,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
   },
-  errorBody: {
+  customizeSection: {
     gap: Spacing.two,
   },
-  quickActions: {
-    marginTop: Spacing.two,
+  customizeToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Radii.large,
+    borderWidth: 1,
+  },
+  customizeBody: {
+    gap: Spacing.three,
+  },
+  secondaryAction: {
+    gap: Spacing.one,
+  },
+  sectionCardGap: {
+    gap: Spacing.two,
+  },
+  levelBlock: {
+    gap: Spacing.oneHalf,
+  },
+  levelHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   recentList: {
     gap: Spacing.one,

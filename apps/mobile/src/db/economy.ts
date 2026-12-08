@@ -80,7 +80,7 @@ export interface PurchaseStreakItemInput {
 }
 
 /** Inputs for {@link paidReroll}. */
-export interface PaidRerollInput {
+export interface PaidRerollInput<TResult = void> {
   /** Positive currency cost (stored as `-cost`). */
   cost: number;
   /** Ledger reason; defaults to `'reroll'`. */
@@ -91,8 +91,23 @@ export interface PaidRerollInput {
    * Mutates the workout state inside the same transaction as the debit. Called
    * with the transaction connection so its writes commit atomically with the
    * currency spend. A throw here rolls back the whole operation (no debit).
+   * May return the committed workout snapshot so callers receive a durable
+   * receipt without needing a separate post-commit read (PR-07).
    */
-  mutateWorkout: (txn: SQLiteAdapter) => Promise<void>;
+  mutateWorkout: (txn: SQLiteAdapter) => Promise<TResult>;
+}
+
+/**
+ * Durable receipt returned by {@link paidReroll} (PR-07).
+ * Carries the ledger entry, stable `intentId`, `chargedCoins`, and the
+ * committed workout `instance` (when `mutateWorkout` returned one; undefined
+ * on idempotent replay where `mutateWorkout` was skipped).
+ */
+export interface PaidRerollReceipt<TResult = void> {
+  ledgerEntry: LedgerEntry;
+  intentId: string | null;
+  chargedCoins: number;
+  instance: TResult | undefined;
 }
 
 /**
@@ -168,17 +183,23 @@ export async function purchaseStreakItem(
  * transition and the debit commit or neither does. With a fresh `operationId` a
  * prior reroll is returned without re-invoking `mutateWorkout` or re-debiting.
  */
-export async function paidReroll(
+export async function paidReroll<TResult = void>(
   db: AppDatabase,
-  input: PaidRerollInput,
-): Promise<{ ledgerEntry: LedgerEntry }> {
+  input: PaidRerollInput<TResult>,
+): Promise<PaidRerollReceipt<TResult>> {
   const cost = requireCurrencyAmount(input.cost, 'cost');
   const reason = input.reason ?? 'reroll';
+  const intentId = input.operationId ?? null;
   return db.transaction(async (txn) => {
-    if (input.operationId) {
-      const existing = await db.ledger.getByOperation(input.operationId, txn);
+    if (intentId) {
+      const existing = await db.ledger.getByOperation(intentId, txn);
       if (existing) {
-        return { ledgerEntry: existing };
+        return {
+          ledgerEntry: existing,
+          intentId,
+          chargedCoins: Math.abs(existing.amount),
+          instance: undefined,
+        };
       }
     }
     // Balance check inside the transaction (mirrors spendCurrency): the caller's
@@ -188,11 +209,16 @@ export async function paidReroll(
     if (balance < cost) {
       throw new InsufficientFundsError(cost, balance);
     }
-    await input.mutateWorkout(txn);
+    const instance = await input.mutateWorkout(txn);
     const ledgerEntry = await db.ledger.append(
-      { amount: -cost, reason, operationId: input.operationId ?? null },
+      { amount: -cost, reason, operationId: intentId },
       txn,
     );
-    return { ledgerEntry };
+    return {
+      ledgerEntry,
+      intentId,
+      chargedCoins: cost,
+      instance,
+    };
   });
 }

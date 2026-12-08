@@ -7,6 +7,7 @@
  * §17 (XP/level/currency: "Currency uses an append-only transaction ledger").
  */
 import type { WorkoutSessionProvenance } from "@/workout/session-provenance";
+import type { WorkoutAdvanceResult } from "./workout";
 
 /** Values we ever bind into SQLite queries. Kept to the common dialect subset. */
 export type SQLiteValue = string | number | null;
@@ -135,6 +136,11 @@ export interface CompletionOutcome {
   deltas: readonly AppliedRatingDelta[];
   /** Currency balance after this completion. */
   balance: number;
+  /**
+   * Result of the atomic in-transaction workout leg advance when the session
+   * carried valid workout provenance. Omitted for standalone sessions.
+   */
+  workoutAdvance?: WorkoutAdvanceResult;
 }
 
 /**

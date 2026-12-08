@@ -20,26 +20,27 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ScreenShell } from "@/components/screen-shell";
 import { parseCanonicalSessionId } from "@/routing/route-params";
 import { StateCard } from "@/components/shell";
 import { formatRelativeDay, performanceBand } from "@/components/shell/format";
 import { formatDayLabel } from "@/analytics/format";
 import { ThemedText } from "@/components/themed-text";
-import { GameWorldArt } from "@/components/discovery/game-identity";
 import {
-  AnimatedNumber,
+  SessionResultSummary,
+  type SessionResultMetric,
+  type SessionResultRatingDelta,
+} from "@/components/game-host/session-result-summary";
+import {
   BackLink,
   AppIcon,
   Badge,
   Button,
   Card,
-  Confetti,
   Entrance,
   Report,
-  ReportRow,
   showToast,
   useSafeBack,
 } from '@/components/ui';
@@ -119,13 +120,20 @@ async function loadPersonalBest(
 function loadResults(
   db: AppDatabase,
   id: string | undefined,
+  explicitInvalidId: boolean,
 ): Promise<ResultsData> {
   return (async () => {
+    // PR-20: an explicit malformed `?id=` must never fall back to loading
+    // or advancing the latest session.
+    if (explicitInvalidId) {
+      return EMPTY;
+    }
     const throughMs = Date.now();
-    const session = id
-      ? await db.sessions.getById(id)
-      : ((await db.sessions.listRecent(1, throughMs))[0] ?? null);
-    const recent = await db.sessions.listRecent(20, throughMs);
+    const session =
+      id !== undefined
+        ? await db.sessions.getById(id)
+        : ((await db.sessions.listRecent(1, throughMs))[0] ?? null);
+    const recent = session ? await db.sessions.listRecent(20, throughMs) : [];
     // Task 9.4: Load exact rating history for selected session
     const ratingHistory = session
       ? await db.ratings.getHistoryForSession(session.id, throughMs)
@@ -154,14 +162,15 @@ const EMPTY: ResultsData = {
 const celebratedResults = new Set<string>();
 
 export default function ResultsScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  // App-owned input envelope (Campaign 053): a malformed or oversized session
-  // id is treated as absent, so the route renders the recoverable empty state
-  // instead of querying for it.
-  const sessionId = parseCanonicalSessionId(id) ?? undefined;
+  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  // PR-20: distinguish an explicitly provided `?id=` (which may be malformed
+  // or refer to a deleted/nonexistent session) from an omitted `?id=` (latest).
+  const rawId = Array.isArray(id) ? id[0] : id;
+  const hasExplicitId = rawId !== undefined;
+  const parsedSessionId = hasExplicitId ? parseCanonicalSessionId(rawId) : null;
+  const isMalformedId = hasExplicitId && parsedSessionId === null;
+  const sessionId = hasExplicitId ? (parsedSessionId ?? undefined) : undefined;
   const theme = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const showArtwork = width >= 360 && fontScale < 1.5;
   // Reload whenever the screen regains focus (a session may have just landed).
   const [refreshKey, setRefreshKey] = useState(0);
   // Captured once at mount: the relative-day label must not drift between
@@ -176,11 +185,12 @@ export default function ResultsScreen() {
   );
 
   const { data, loaded, error } = useDbData(
-    (db) => loadResults(db, sessionId),
-    [sessionId, refreshKey],
+    (db) => loadResults(db, sessionId, isMalformedId),
+    [sessionId, isMalformedId, refreshKey],
     EMPTY,
   );
-  const { session, recent, ratingHistory, isPersonalBest } = data;
+  const session = isMalformedId ? null : data.session;
+  const { recent, ratingHistory, isPersonalBest } = isMalformedId ? EMPTY : data;
 
   // Campaign 055 honesty gate: a first-ever session is technically a best, but
   // presenting "New personal best" (or the success beat) on a weak result
@@ -237,10 +247,6 @@ export default function ResultsScreen() {
       : undefined;
   // Task 9.4: ratingHistory is already filtered to the selected session
 
-  const scorePercent = session ? Math.round(session.normalizedResult * 100) : 0;
-  // Raw score/accuracy live in the game-owned raw result; every game builder
-  // persists them as top-level `score` / `accuracy` (0..1) numbers. Sessions
-  // whose game predates that convention read as "—" rather than a guess.
   const raw = session?.rawResult;
   const rawRecord =
     typeof raw === "object" && raw !== null && "score" in raw ? raw : null;
@@ -279,6 +285,49 @@ export default function ResultsScreen() {
   // nothing under reduced motion and is non-interactive (`pointerEvents="none"`).
   const celebrate = session !== null && (showPersonalBest || session.normalizedResult >= 1);
 
+  const summaryMetrics = useMemo<readonly SessionResultMetric[]>(() => {
+    if (!session) return [];
+    return [
+      {
+        label: "Score",
+        value: rawScore !== null ? String(Math.round(rawScore)) : "—",
+        testID: "results-metric-score",
+        valueTestID: "results-metric-score-value",
+      },
+      {
+        label: "Accuracy",
+        value: rawAccuracy !== null ? `${Math.round(rawAccuracy * 100)}%` : "—",
+        testID: "results-metric-accuracy",
+        valueTestID: "results-metric-accuracy-value",
+      },
+      {
+        label: "Time",
+        value: `${Math.round(session.durationMs / 1000)}s`,
+        testID: "results-metric-time",
+        valueTestID: "results-metric-time-value",
+      },
+      {
+        label: "Difficulty",
+        value: difficultyLevel,
+        testID: "results-metric-difficulty",
+        valueTestID: "results-metric-difficulty-value",
+      },
+    ];
+  }, [session, rawScore, rawAccuracy, difficultyLevel]);
+
+  const summaryRatingDeltas = useMemo<readonly SessionResultRatingDelta[]>(
+    () =>
+      ratingHistory.map((h) => ({
+        domain: h.domain,
+        delta: h.delta,
+        ratingAfter: h.ratingAfter,
+        testID: `results-rating-delta-${h.domain
+          .replace(/[^a-z]/gi, "")
+          .toLowerCase()}`,
+      })),
+    [ratingHistory],
+  );
+
   return (
     <ScreenShell>
       <BackLink testID="results-back" onPress={goBack} />
@@ -287,7 +336,19 @@ export default function ResultsScreen() {
         Results
       </ThemedText>
 
-      {!loaded ? (
+      {isMalformedId ? (
+        <StateCard
+          variant="empty"
+          title="Session not found"
+          message="This result link is invalid or the session is no longer on this device."
+          testID="results-invalid-id"
+          action={{
+            label: "Back to Home",
+            onPress: () => router.replace("/"),
+            accessibilityLabel: "Back to Home",
+          }}
+        />
+      ) : !loaded ? (
         <StateCard
           variant="loading"
           title="Loading…"
@@ -305,237 +366,177 @@ export default function ResultsScreen() {
       ) : session ? (
         <>
           <Entrance index={0}>
-            <Card variant="outlined" testID="results-summary" accessibilityLiveRegion="polite">
-              {celebrate ? <Confetti seed={`results-${session.id}`} count={isPersonalBest ? 22 : 16} height={180} /> : null}
-              <View style={styles.summaryRow}>
-                {game && showArtwork ? <View style={styles.summaryArt} pointerEvents="none"><GameWorldArt game={game} size="thumbnail" testID="results-world" /></View> : null}
-                <View style={styles.scoreMeta}>
-                  <ThemedText type="bodySmall" themeColor="textSecondary" testID="results-game">{gameMeta?.name ?? session.gameId}</ThemedText>
-                  <ThemedText type="resultHeadline" testID="results-band">{band.label}</ThemedText>
-                  {/* Retain the external metric anchor; a direct labeled
-                      value now replaces the old decorative score ring. */}
-                  <View testID="results-ring">
-                    <AnimatedNumber value={scorePercent} format={(n) => `${Math.round(n)}%`} type="numeral" testID="results-score" />
-                    <ThemedText type="caption" themeColor="textSecondary">Session performance</ThemedText>
-                  </View>
-                </View>
-              </View>
-              {showPersonalBest ? <Badge label="New personal best" tone="streak" icon={<AppIcon name="sparkles" size={14} color={theme.streakSoftText} />} testID="results-personal-best" /> : null}
-              {gameMeta?.retired ? (
-                <Badge
-                  label={successorGame ? `Retired · succeeded by ${successorGame.name}` : "Retired"}
-                  tone="info"
-                  size="sm"
-                  testID="results-retired-badge"
-                />
-              ) : null}
-              <ThemedText type="caption" themeColor="textSecondary" testID="results-timestamp">Played {formatRelativeDay(session.completedAt, mountedAt)}</ThemedText>
-            </Card>
-          </Entrance>
-
-          {/* The outcome is understood before the progression reward: the
-              reward is its own quiet outlined card, not a competing panel. */}
-          <Entrance index={1}>
-            <Card
-              variant="outlined"
-              testID="results-reward"
-              accessibilityLiveRegion="polite">
-              <ThemedText type="eyebrow" themeColor="textMuted">
-                REWARD
-              </ThemedText>
-              <View style={styles.rewardRow}>
-                <AppIcon name="sparkles" size={16} color={theme.xp} />
-                <AnimatedNumber
-                  value={session.xp}
-                  format={(n) => `+${Math.round(n)} XP`}
-                  type="numeral"
-                  themeColor="xpText"
-                  testID="results-xp"
-                />
-                <ThemedText type="caption" themeColor="textMuted">
-                  Saved on this device
-                </ThemedText>
-              </View>
-            </Card>
-          </Entrance>
-
-          {/* Workout progress (006R hardening): completion is explicit and the
-              next leg is a single, clear handoff. */}
-          {workoutCompleted ? (
-            <Card
-              variant="outlined"
-              tone="successSoft"
-              testID="results-workout-complete"
-              accessibilityLiveRegion="polite">
-              <View style={styles.completeRow}>
-                <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
-                <View style={styles.completeText}>
-                  <ThemedText type="label" themeColor="successSoftText">
-                    Workout complete
-                  </ThemedText>
-                  <ThemedText type="bodySmall" themeColor="successSoftText">
-                    {workoutInstance?.gameIds.length
-                      ? (workoutInstance.skippedIndices?.length ?? 0) > 0
-                        ? `${workoutInstance.gameIds.length - workoutInstance.skippedIndices.length} games played · ${workoutInstance.skippedIndices.length} skipped`
-                        : `${workoutInstance.gameIds.length}/${workoutInstance.gameIds.length} games complete`
-                      : "You finished today's workout. Nice work!"}
-                  </ThemedText>
-                  {workoutInstance?.gameIds.length ? (
-                    <ThemedText type="caption" themeColor="successSoftText">
-                      {(workoutInstance.skippedIndices?.length ?? 0) > 0
-                        ? 'Your played games and workout progress are saved.'
-                        : `You finished all ${workoutInstance.gameIds.length} games today. Nice work!`}
-                    </ThemedText>
-                  ) : null}
-                </View>
-              </View>
-            </Card>
-          ) : null}
-
-          {nextGameId && !workoutCompleted ? (
-            <Card variant="outlined" testID="results-next-context">
-              <ThemedText type="eyebrow" themeColor="textMuted">
-                UP NEXT
-              </ThemedText>
-              <ThemedText type="headline" testID="results-next-title">
-                {nextGame?.name ?? nextGameId}
-              </ThemedText>
-              <ThemedText type="bodySmall" themeColor="textSecondary">
-                {workoutInstance?.gameIds.length && nextProvenance
-                  ? `Game ${nextProvenance.legIndex + 1} of ${workoutInstance.gameIds.length} · progress saved`
-                  : "Your workout progress is saved."}
-              </ThemedText>
-            </Card>
-          ) : null}
-
-              {/* Persistence honesty: the only write this route can
-              observe failing is the durable workout advance (the session
-              itself is already saved when it appears here). Beside the danger
-              toast, the failure stays visible as an errorSoft band — error is
-              text + shape on `errorSoft`, never a red fill (lock §1). */}
-          {workoutAdvanceError ? (
-            <Card
-              variant="outlined"
-              tone="dangerSoft"
-              testID="results-persist-error"
-              accessibilityLiveRegion="polite">
-              <ThemedText type="label" themeColor="dangerSoftText">
-                {workoutAdvanceError}
-              </ThemedText>
-              <ThemedText type="caption" themeColor="dangerSoftText">
-                Your session is safe — reopen the workout to continue.
-              </ThemedText>
-            </Card>
-          ) : null}
-
-          {/* One primary CTA: continue the workout when a next leg exists,
-              finish the workout when complete, otherwise replay standalone. */}
-          <Entrance index={2}>
-            <View style={styles.ctaBlock}>
-              {!workoutCompleted && nextGameId ? (
-                <Button
-                  variant="primary"
-                  size="lg"
-                  label="Next game"
-                  sublabel={nextGame?.name ?? nextGameId}
-                  testID="results-next-game"
-                  accessibilityHint={`Continue the workout with ${nextGame?.name ?? nextGameId}`}
-                  onPress={() => router.push(gameHref(nextGameId, nextProvenance))}
-                />
-              ) : null}
-              {workoutCompleted ? (
-                <Button
-                  variant="primary"
-                  size="lg"
-                  label="Finish workout"
-                  sublabel="Back to Today"
-                  testID="results-finish-workout"
-                  accessibilityHint="Return to Today after finishing the workout"
-                  onPress={finishWorkout}
-                />
-              ) : null}
-              {!gameMeta?.retired ? (
-                <Button
-                  variant={!workoutCompleted && nextGameId ? "secondary" : workoutCompleted ? "secondary" : "primary"}
-                  label="Play again"
-                  sublabel={gameMeta?.name ?? session.gameId}
-                  testID="results-play-again"
-                  accessibilityHint={`Start a new session of ${gameMeta?.name ?? session.gameId}`}
-                  onPress={() => router.push(gameHref(session.gameId))}
-                />
-              ) : successorGame ? (
-                <Button
-                  variant={!workoutCompleted && nextGameId ? "secondary" : workoutCompleted ? "secondary" : "primary"}
-                  label={`Play ${successorGame.name}`}
-                  sublabel={`Succeeded ${gameMeta.name}`}
-                  testID="results-play-successor"
-                  accessibilityHint={`Start a new session of ${successorGame.name}`}
-                  onPress={() => router.push(gameHref(successorGame.id))}
-                />
-              ) : null}
-            </View>
-          </Entrance>
-
-          <Entrance index={3}>
-            <Report title="Session details">
-              <ReportRow
-                label="Score"
-                value={rawScore !== null ? String(Math.round(rawScore)) : "—"}
-                testID="results-metric-score"
-                valueTestID="results-metric-score-value"
-              />
-              <ReportRow
-                label="Accuracy"
-                value={
-                  rawAccuracy !== null
-                    ? `${Math.round(rawAccuracy * 100)}%`
-                    : "—"
-                }
-                testID="results-metric-accuracy"
-                valueTestID="results-metric-accuracy-value"
-              />
-              <ReportRow
-                label="Time"
-                value={`${Math.round(session.durationMs / 1000)}s`}
-                testID="results-metric-time"
-                valueTestID="results-metric-time-value"
-              />
-              <ReportRow
-                label="Difficulty"
-                value={difficultyLevel}
-                testID="results-metric-difficulty"
-                valueTestID="results-metric-difficulty-value"
-                divider={false}
-              />
-            </Report>
-          </Entrance>
-
-          <Entrance index={4}>
-            <Report title="Rating movement" testID="results-rating">
-              {ratingHistory.length > 0 ? (
-                ratingHistory.map((h, index) => (
-                  <ReportRow
-                    key={h.domain}
-                    label={h.domain}
-                    value={`${h.delta >= 0 ? "+" : ""}${h.delta} → ${h.ratingAfter}`}
-                    valueTone={h.delta > 0 ? "success" : h.delta < 0 ? "danger" : "textSecondary"}
-                    divider={index < ratingHistory.length - 1}
-                    testID={`results-rating-delta-${h.domain
-                      .replace(/[^a-z]/gi, "")
-                      .toLowerCase()}`}
+            <SessionResultSummary
+              game={game}
+              gameName={gameMeta?.name ?? session.gameId}
+              headline={band.label}
+              normalizedResult={session.normalizedResult}
+              isPersonalBest={showPersonalBest}
+              celebrate={celebrate}
+              confettiSeed={`results-${session.id}`}
+              confettiCount={isPersonalBest ? 22 : 16}
+              timestampLabel={`Played ${formatRelativeDay(session.completedAt, mountedAt)}`}
+              badges={
+                gameMeta?.retired ? (
+                  <Badge
+                    label={
+                      successorGame
+                        ? `Retired · succeeded by ${successorGame.name}`
+                        : "Retired"
+                    }
+                    tone="info"
+                    size="sm"
+                    testID="results-retired-badge"
                   />
-                ))
-              ) : (
-                <ReportRow
-                  label="No rating movement recorded for this session"
-                  hint="Ratings update as you play more sessions"
-                  divider={false}
-                />
-              )}
-            </Report>
+                ) : null
+              }
+              reward={{
+                xp: session.xp,
+                caption: "Saved on this device",
+              }}
+              between={
+                <>
+                  {/* Workout progress (006R hardening): completion is explicit and the
+                      next leg is a single, clear handoff. */}
+                  {workoutCompleted ? (
+                    <Card
+                      variant="outlined"
+                      tone="successSoft"
+                      testID="results-workout-complete"
+                      accessibilityLiveRegion="polite">
+                      <View style={styles.completeRow}>
+                        <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
+                        <View style={styles.completeText}>
+                          <ThemedText type="label" themeColor="successSoftText">
+                            Workout complete
+                          </ThemedText>
+                          <ThemedText type="bodySmall" themeColor="successSoftText">
+                            {workoutInstance?.gameIds.length
+                              ? (workoutInstance.skippedIndices?.length ?? 0) > 0
+                                ? `${workoutInstance.gameIds.length - workoutInstance.skippedIndices.length} games played · ${workoutInstance.skippedIndices.length} skipped`
+                                : `${workoutInstance.gameIds.length}/${workoutInstance.gameIds.length} games complete`
+                              : "You finished today's workout. Nice work!"}
+                          </ThemedText>
+                          {workoutInstance?.gameIds.length ? (
+                            <ThemedText type="caption" themeColor="successSoftText">
+                              {(workoutInstance.skippedIndices?.length ?? 0) > 0
+                                ? "Your played games and workout progress are saved."
+                                : `You finished all ${workoutInstance.gameIds.length} games today. Nice work!`}
+                            </ThemedText>
+                          ) : null}
+                        </View>
+                      </View>
+                    </Card>
+                  ) : null}
+
+                  {nextGameId && !workoutCompleted ? (
+                    <Card variant="outlined" testID="results-next-context">
+                      <ThemedText type="eyebrow" themeColor="textMuted">
+                        UP NEXT
+                      </ThemedText>
+                      <ThemedText type="headline" testID="results-next-title">
+                        {nextGame?.name ?? nextGameId}
+                      </ThemedText>
+                      <ThemedText type="bodySmall" themeColor="textSecondary">
+                        {workoutInstance?.gameIds.length && nextProvenance
+                          ? `Game ${nextProvenance.legIndex + 1} of ${workoutInstance.gameIds.length} · progress saved`
+                          : "Your workout progress is saved."}
+                      </ThemedText>
+                    </Card>
+                  ) : null}
+
+                  {workoutAdvanceError ? (
+                    <Card
+                      variant="outlined"
+                      tone="dangerSoft"
+                      testID="results-persist-error"
+                      accessibilityLiveRegion="polite">
+                      <ThemedText type="label" themeColor="dangerSoftText">
+                        {workoutAdvanceError}
+                      </ThemedText>
+                      <ThemedText type="caption" themeColor="dangerSoftText">
+                        Your session is safe — reopen the workout to continue.
+                      </ThemedText>
+                    </Card>
+                  ) : null}
+
+                  <View style={styles.ctaBlock}>
+                    {!workoutCompleted && nextGameId ? (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        label="Next game"
+                        sublabel={nextGame?.name ?? nextGameId}
+                        testID="results-next-game"
+                        accessibilityHint={`Continue the workout with ${nextGame?.name ?? nextGameId}`}
+                        onPress={() => router.push(gameHref(nextGameId, nextProvenance))}
+                      />
+                    ) : null}
+                    {workoutCompleted ? (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        label="Finish workout"
+                        sublabel="Back to Today"
+                        testID="results-finish-workout"
+                        accessibilityHint="Return to Today after finishing the workout"
+                        onPress={finishWorkout}
+                      />
+                    ) : null}
+                    {!gameMeta?.retired ? (
+                      <Button
+                        variant={
+                          !workoutCompleted && nextGameId
+                            ? "secondary"
+                            : workoutCompleted
+                              ? "secondary"
+                              : "primary"
+                        }
+                        label="Play again"
+                        sublabel={gameMeta?.name ?? session.gameId}
+                        testID="results-play-again"
+                        accessibilityHint={`Start a new session of ${gameMeta?.name ?? session.gameId}`}
+                        onPress={() => router.push(gameHref(session.gameId))}
+                      />
+                    ) : successorGame ? (
+                      <Button
+                        variant={
+                          !workoutCompleted && nextGameId
+                            ? "secondary"
+                            : workoutCompleted
+                              ? "secondary"
+                              : "primary"
+                        }
+                        label={`Play ${successorGame.name}`}
+                        sublabel={`Succeeded ${gameMeta.name}`}
+                        testID="results-play-successor"
+                        accessibilityHint={`Start a new session of ${successorGame.name}`}
+                        onPress={() => router.push(gameHref(successorGame.id))}
+                      />
+                    ) : null}
+                  </View>
+                </>
+              }
+              metrics={summaryMetrics}
+              ratingDeltas={summaryRatingDeltas}
+              showEmptyRatingNotice
+              testIDs={{
+                container: "results-summary",
+                world: "results-world",
+                gameName: "results-game",
+                headline: "results-band",
+                ring: "results-ring",
+                score: "results-score",
+                personalBest: "results-personal-best",
+                timestamp: "results-timestamp",
+                reward: "results-reward",
+                xp: "results-xp",
+                rating: "results-rating",
+              }}
+            />
           </Entrance>
 
-          <Entrance index={5}>
+          <Entrance index={1}>
             <Report title="Recent sessions" testID="results-recent-sessions">
               {recent.slice(0, 10).map((s, index) => {
                 const active = s.id === session.id;
@@ -578,6 +579,18 @@ export default function ResultsScreen() {
             </Report>
           </Entrance>
         </>
+      ) : hasExplicitId ? (
+        <StateCard
+          variant="empty"
+          title="Session not found"
+          message="This result link is invalid or the session is no longer on this device."
+          testID="results-invalid-id"
+          action={{
+            label: "Back to Home",
+            onPress: () => router.replace("/"),
+            accessibilityLabel: "Back to Home",
+          }}
+        />
       ) : (
         <StateCard
           variant="empty"
@@ -596,19 +609,6 @@ export default function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
-  summaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.three,
-  },
-  summaryArt: { width: 64, height: 64, overflow: "hidden", borderRadius: Radii.medium },
-  scoreMeta: { flex: 1, minWidth: 0, gap: Spacing.one },
-  rewardRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: Spacing.two,
-  },
   completeRow: {
     flexDirection: "row",
     alignItems: "center",

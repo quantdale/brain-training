@@ -162,58 +162,43 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         ]
                       }
                     >
-                      <Text
-                        maxFontSizeMultiplier={2}
+                      <View
                         style={
-                          [
-                            {
-                              "color": "#1D4ED8",
-                            },
-                            {
-                              "fontFamily": "Manrope",
-                              "fontSize": 12,
-                              "fontWeight": "600",
-                              "letterSpacing": 0.6,
-                              "lineHeight": 16,
-                            },
-                            false,
-                            false,
-                            false,
-                            false,
-                            false,
-                            undefined,
-                          ]
+                          {
+                            "alignItems": "center",
+                            "flexDirection": "row",
+                            "gap": 8,
+                            "justifyContent": "space-between",
+                          }
                         }
-                        testID="home-brand"
                       >
-                        BRAIN TRAINING
-                      </Text>
-                      <Text
-                        maxFontSizeMultiplier={1.6}
-                        style={
-                          [
-                            {
-                              "color": "#111827",
-                            },
-                            {
-                              "fontFamily": "Manrope",
-                              "fontSize": 28,
-                              "fontWeight": "700",
-                              "letterSpacing": -0.5,
-                              "lineHeight": 36,
-                            },
-                            false,
-                            false,
-                            false,
-                            false,
-                            false,
-                            undefined,
-                          ]
-                        }
-                        testID="home-title"
-                      >
-                        Home
-                      </Text>
+                        <Text
+                          maxFontSizeMultiplier={1.6}
+                          style={
+                            [
+                              {
+                                "color": "#111827",
+                              },
+                              {
+                                "fontFamily": "Manrope",
+                                "fontSize": 28,
+                                "fontWeight": "700",
+                                "letterSpacing": -0.5,
+                                "lineHeight": 36,
+                              },
+                              false,
+                              false,
+                              false,
+                              false,
+                              false,
+                              undefined,
+                            ]
+                          }
+                          testID="home-title"
+                        >
+                          Today
+                        </Text>
+                      </View>
                       <View
                         style={
                           [
@@ -725,7 +710,6 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                                 {
                                   "alignItems": "center",
                                   "flexDirection": "row",
-                                  "flexWrap": "wrap",
                                   "gap": 6,
                                 }
                               }
@@ -3226,58 +3210,43 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
               ]
             }
           >
-            <Text
-              maxFontSizeMultiplier={2}
+            <View
               style={
-                [
-                  {
-                    "color": "#1D4ED8",
-                  },
-                  {
-                    "fontFamily": "Manrope",
-                    "fontSize": 12,
-                    "fontWeight": "600",
-                    "letterSpacing": 0.6,
-                    "lineHeight": 16,
-                  },
-                  false,
-                  false,
-                  false,
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 8,
+                  "justifyContent": "space-between",
+                }
               }
-              testID="home-brand"
             >
-              BRAIN TRAINING
-            </Text>
-            <Text
-              maxFontSizeMultiplier={1.6}
-              style={
-                [
-                  {
-                    "color": "#111827",
-                  },
-                  {
-                    "fontFamily": "Manrope",
-                    "fontSize": 28,
-                    "fontWeight": "700",
-                    "letterSpacing": -0.5,
-                    "lineHeight": 36,
-                  },
-                  false,
-                  false,
-                  false,
-                  false,
-                  false,
-                  undefined,
-                ]
-              }
-              testID="home-title"
-            >
-              Home
-            </Text>
+              <Text
+                maxFontSizeMultiplier={1.6}
+                style={
+                  [
+                    {
+                      "color": "#111827",
+                    },
+                    {
+                      "fontFamily": "Manrope",
+                      "fontSize": 28,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.5,
+                      "lineHeight": 36,
+                    },
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+                testID="home-title"
+              >
+                Today
+              </Text>
+            </View>
             <View
               style={
                 [
@@ -3789,7 +3758,6 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                       {
                         "alignItems": "center",
                         "flexDirection": "row",
-                        "flexWrap": "wrap",
                         "gap": 6,
                       }
                     }

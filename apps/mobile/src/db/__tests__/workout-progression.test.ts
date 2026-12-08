@@ -33,7 +33,21 @@ describe('workout progression audit regressions', () => {
     for (const [i, key] of keys.entries()) {
       await workouts.getOrCreate(key, { gameIds: i === 0 ? ['a'] : ['a', 'b'] });
       await adapter.run('UPDATE workout_instances SET updated_at = ? WHERE date = ?', [T0 + i, key]);
-      await session(`s-${i}`, 'a', T0 + 1, key);
+      // Seed legacy/restored lagged session rows directly (completeSession now
+      // advances atomically in-tx, so boot reconciliation targets legacy rows).
+      await adapter.run(
+        `INSERT INTO game_sessions
+          (id, game_id, game_version, generator_version, scoring_version, seed,
+           difficulty_json, raw_result_json, normalized_result, xp, started_at,
+           completed_at, duration_ms)
+         VALUES (?, 'a', 1, 1, 1, 1, '{}', ?, 0.5, 7, ?, ?, 1)`,
+        [
+          `s-${i}`,
+          JSON.stringify({ workoutProvenance: { instanceKey: key, legIndex: 0, gameId: 'a' } }),
+          T0,
+          T0 + 1,
+        ],
+      );
     }
     expect(await reconcileWorkoutPositions(adapter, () => T0 + 100)).toBe(11);
     for (const key of keys) expect((await workouts.getByDate(key))?.currentIndex).toBe(1);

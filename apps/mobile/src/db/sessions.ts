@@ -3,6 +3,7 @@ import { DIFFICULTY_LEVELS } from "@/sdk/types/difficulty";
 import type { MasteryInput } from "@/mastery/engine";
 import { LOCAL_PROFILE_ID } from "./profile";
 import { RatingRepository } from "./rating";
+import { advanceForSessionInTx, type WorkoutAdvanceResult } from "./workout";
 import { CURRENCY_WRITE_WITHIN_SAFE_BOUNDS, XP_WRITE_WITHIN_SAFE_BOUNDS } from "./economy-write-bounds";
 import { localDateForTimestamp } from "@/platform/local-calendar";
 import {
@@ -306,6 +307,12 @@ export interface CompleteSessionResult {
    * no-op XP hooks.
    */
   completionOutcome: CompletionOutcome | null;
+  /**
+   * Result of the atomic in-transaction workout leg advance when the session
+   * carried valid workout provenance. Omitted for standalone sessions or
+   * idempotent duplicate replays.
+   */
+  workoutAdvance?: WorkoutAdvanceResult;
 }
 
 export class SessionRepository {
@@ -396,6 +403,7 @@ export class SessionRepository {
     )) {
       throw new Error("completeSession: workout provenance must match the session's actual game");
     }
+    const effectiveProvenance = launchProvenance ?? embeddedProvenance;
     // The existing game-specific persisters all pass through this one DB
     // boundary. Decorating here keeps the ownership tuple coupled to the
     // durable session even when a game module knows nothing about workouts.
@@ -555,6 +563,21 @@ export class SessionRepository {
       ]);
       await txn.run(PROFILE_TOUCH, [touchAt, LOCAL_PROFILE_ID]);
 
+      // Atomic single-transaction workout leg advance (083 Task 1.1): when the
+      // session carries valid workout provenance, advance the owned leg inside
+      // THIS transaction so session + ratings + currency + workout position
+      // commit or roll back together with zero kill-window lag.
+      let workoutAdvance: WorkoutAdvanceResult | undefined;
+      if (effectiveProvenance) {
+        workoutAdvance = await advanceForSessionInTx(txn, {
+          instanceKey: effectiveProvenance.instanceKey,
+          legIndex: effectiveProvenance.legIndex,
+          gameId: s.gameId,
+          sessionId: s.id,
+          nowMs: touchAt,
+        });
+      }
+
       const balanceRow = await txn.get<{ balance: number }>(SELECT_BALANCE);
       const balance = balanceRow?.balance ?? 0;
       const stored: GameSessionRecord = { ...s, xp: storedXp };
@@ -571,6 +594,7 @@ export class SessionRepository {
               currency: outcome.currency,
               deltas: appliedDeltas,
               balance,
+              ...(workoutAdvance ? { workoutAdvance } : {}),
             }
           : null;
 
@@ -583,6 +607,7 @@ export class SessionRepository {
             ? { xp: outcome.xp, currency: outcome.currency, deltas, balance }
             : null,
         completionOutcome,
+        ...(workoutAdvance ? { workoutAdvance } : {}),
       };
     });
     // A failed transaction intentionally leaves the launch map intact so the

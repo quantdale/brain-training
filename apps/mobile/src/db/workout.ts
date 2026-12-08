@@ -119,6 +119,101 @@ export interface WorkoutAdvanceResult {
   instance: WorkoutInstance | null;
 }
 
+/** Parameters for the caller-transaction atomic workout leg advance. */
+export interface AdvanceForSessionInTxParams {
+  instanceKey: string;
+  legIndex: number;
+  gameId: string;
+  sessionId: string;
+  nowMs: number;
+}
+
+/**
+ * Advance exactly one owned workout leg inside a caller-supplied SQLite
+ * transaction (083-home-and-continuous-workout-flow Task 1.1).
+ *
+ * Uses the exact same ownership predicate (`ownsCurrentLeg`), strict stored
+ * leg-list validation (`storedLegList`), and compare-and-swap writer
+ * (`applyWorkoutPositionCas`) as `WorkoutRepository.advanceForSession`, so
+ * `SessionRepository.completeSession` can commit the session row, ratings,
+ * currency ledger entry, and workout position advance in ONE atomic
+ * transaction.
+ */
+export async function advanceForSessionInTx(
+  txn: SQLiteAdapter,
+  params: AdvanceForSessionInTxParams,
+): Promise<WorkoutAdvanceResult> {
+  const provenance: WorkoutSessionProvenance = {
+    instanceKey: params.instanceKey,
+    legIndex: params.legIndex,
+    gameId: params.gameId,
+  };
+  if (!isWorkoutSessionProvenance(provenance)) {
+    return { advanced: false, instance: null };
+  }
+
+  const row = await txn.get<WorkoutRow>(
+    "SELECT * FROM workout_instances WHERE date = ?",
+    [provenance.instanceKey],
+  );
+  const current = row ? rowToInstance(row) : null;
+  if (!row || !current) {
+    return { advanced: false, instance: current };
+  }
+  if (!ownsCurrentLeg(current, provenance)) {
+    return { advanced: false, instance: current };
+  }
+  // 073 §1.3: refuse a write aimed at a row whose stored leg list is
+  // corrupt or over-bound. `rowToInstance` FILTERS corrupt entries so
+  // history stays readable — advancing off that filtered view would
+  // launder the corruption into a shorter rewritten list.
+  storedLegList(row);
+
+  const nextIndex = Math.min(
+    current.currentIndex + 1,
+    current.gameIds.length,
+  );
+  const status: WorkoutStatus =
+    nextIndex >= current.gameIds.length ? "completed" : "active";
+  const updatedAt = nextWorkoutUpdateTime(current, params.nowMs);
+  // 073 (D5): the SAME compare-and-set the reroll uses, so the two writers
+  // cannot drift again. The predicate and its binding order come from
+  // `workout-cas.ts`; only the SET clause and its values are this writer's.
+  const update = await applyWorkoutPositionCas(
+    (sql: string, casParams: SQLiteValue[]) => txn.run(sql, [...casParams]),
+    {
+      date: provenance.instanceKey,
+      status: current.status,
+      currentIndex: current.currentIndex,
+      updatedAt: current.updatedAt,
+      rerollAttempt: current.rerollAttempt,
+      seedVersion: current.seedVersion,
+      gameIdsJson: row.game_ids_json,
+    },
+    'advance',
+    [nextIndex, status, updatedAt],
+  );
+  if (!update) {
+    const latestRow = await txn.get<WorkoutRow>(
+      "SELECT * FROM workout_instances WHERE date = ?",
+      [provenance.instanceKey],
+    );
+    return {
+      advanced: false,
+      instance: latestRow ? rowToInstance(latestRow) : null,
+    };
+  }
+  return {
+    advanced: true,
+    instance: {
+      ...current,
+      currentIndex: nextIndex,
+      status,
+      updatedAt,
+    },
+  };
+}
+
 interface WorkoutRow {
   date: string;
   game_ids_json: string;
@@ -1032,68 +1127,15 @@ export class WorkoutRepository {
       return { advanced: false, instance: null };
     }
 
-    return this.adapter.transaction(async (txn) => {
-      const row = await txn.get<WorkoutRow>(
-        "SELECT * FROM workout_instances WHERE date = ?",
-        [provenance.instanceKey],
-      );
-      const current = row ? rowToInstance(row) : null;
-      if (!row || !current) {
-        return { advanced: false, instance: current };
-      }
-      if (!ownsCurrentLeg(current, provenance)) {
-        return { advanced: false, instance: current };
-      }
-      // 073 §1.3: refuse a write aimed at a row whose stored leg list is
-      // corrupt or over-bound. `rowToInstance` FILTERS corrupt entries so
-      // history stays readable — advancing off that filtered view would
-      // launder the corruption into a shorter rewritten list.
-      storedLegList(row);
-
-      const nextIndex = Math.min(
-        current.currentIndex + 1,
-        current.gameIds.length,
-      );
-      const status: WorkoutStatus =
-        nextIndex >= current.gameIds.length ? "completed" : "active";
-      const updatedAt = nextWorkoutUpdateTime(current, this.now());
-      // 073 (D5): the SAME compare-and-set the reroll uses, so the two writers
-      // cannot drift again. The predicate and its binding order come from
-      // `workout-cas.ts`; only the SET clause and its values are this writer's.
-      const update = await applyWorkoutPositionCas(
-        (sql: string, params: SQLiteValue[]) => txn.run(sql, [...params]),
-        {
-          date: provenance.instanceKey,
-          status: current.status,
-          currentIndex: current.currentIndex,
-          updatedAt: current.updatedAt,
-          rerollAttempt: current.rerollAttempt,
-          seedVersion: current.seedVersion,
-          gameIdsJson: row.game_ids_json,
-        },
-        'advance',
-        [nextIndex, status, updatedAt],
-      );
-      if (!update) {
-        const latestRow = await txn.get<WorkoutRow>(
-          "SELECT * FROM workout_instances WHERE date = ?",
-          [provenance.instanceKey],
-        );
-        return {
-          advanced: false,
-          instance: latestRow ? rowToInstance(latestRow) : null,
-        };
-      }
-      return {
-        advanced: true,
-        instance: {
-          ...current,
-          currentIndex: nextIndex,
-          status,
-          updatedAt,
-        },
-      };
-    });
+    return this.adapter.transaction((txn) =>
+      advanceForSessionInTx(txn, {
+        instanceKey: provenance.instanceKey,
+        legIndex: provenance.legIndex,
+        gameId: provenance.gameId,
+        sessionId: "",
+        nowMs: this.now(),
+      }),
+    );
   }
 
   /**

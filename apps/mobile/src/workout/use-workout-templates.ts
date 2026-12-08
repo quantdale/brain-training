@@ -58,6 +58,21 @@ export interface UseWorkoutTemplatesArgs {
   recentGameIds: string[];
 }
 
+/**
+ * Per-`(date, templateId, length)` status for today's template instances (PR-08).
+ * Keyed by exact tuple so completing a Short template never disables Standard
+ * or Extended variants.
+ */
+export interface TemplateVariantStatus {
+  key: string;
+  date: string;
+  templateId: string;
+  length: WorkoutLength;
+  status: WorkoutCompletionSummary["status"];
+  completedGames: number;
+  totalGames: number;
+}
+
 export interface UseWorkoutTemplatesResult {
   ready: boolean;
   /** Full template catalog (daily-mix first). */
@@ -66,6 +81,21 @@ export interface UseWorkoutTemplatesResult {
   suggestions: ReturnType<typeof rotationSuggestions>;
   /** Recent summaries across daily + template workouts, newest first. */
   history: WorkoutCompletionSummary[];
+  /**
+   * Today's template statuses keyed by exact `(date, templateId, length)`
+   * instance key (`<date>::<templateId>::<length>`). Never falls back across
+   * lengths (PR-08).
+   */
+  statusByTuple: ReadonlyMap<string, TemplateVariantStatus>;
+  /**
+   * Exact-tuple lookup for today's status of `(templateId, length)`. Returns
+   * null when that exact length variant has not been started today — even if
+   * another length of the same template is active or completed (PR-08).
+   */
+  getTemplateStatus: (
+    templateId: string,
+    length: WorkoutLength,
+  ) => TemplateVariantStatus | null;
   /**
    * Start (or resume) a template workout. Resolves to the persisted instance,
    * or null when the template id is unknown / the db is unavailable.
@@ -129,20 +159,47 @@ export function useWorkoutTemplates(
     [] as WorkoutCompletionSummary[],
   );
 
-  /** Template ids already started (active or completed) today. */
-  const startedToday = useMemo(() => {
-    const ids = new Set<string>();
+  /**
+   * Today's template statuses keyed by exact `(date, templateId, length)`
+   * tuple (`templateInstanceKey`). Never falls back across lengths (PR-08).
+   */
+  const statusByTuple = useMemo(() => {
+    const map = new Map<string, TemplateVariantStatus>();
     for (const summary of history) {
       if (summary.date !== date) {
         continue;
       }
       const parsed = parseInstanceKey(summary.key);
-      if (parsed.kind === "template" && parsed.templateId) {
-        ids.add(parsed.templateId);
+      if (parsed.kind === "template" && parsed.templateId && parsed.length) {
+        const tupleKey = templateInstanceKey(date, parsed.templateId, parsed.length);
+        map.set(tupleKey, {
+          key: summary.key,
+          date,
+          templateId: parsed.templateId,
+          length: parsed.length,
+          status: summary.status,
+          completedGames: summary.completedGames,
+          totalGames: summary.totalGames,
+        });
       }
     }
-    return ids;
+    return map;
   }, [history, date]);
+
+  const getTemplateStatus = useCallback(
+    (templateId: string, length: WorkoutLength): TemplateVariantStatus | null =>
+      statusByTuple.get(templateInstanceKey(date, templateId, length)) ?? null,
+    [statusByTuple, date],
+  );
+
+  /** Template ids already started (active or completed) today. */
+  const startedToday = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of statusByTuple.values()) {
+      ids.add(entry.templateId);
+    }
+    return ids;
+  }, [statusByTuple]);
 
   const suggestions = useMemo(
     () => rotationSuggestions(date, { skipTemplateIds: [...startedToday] }),
@@ -247,6 +304,8 @@ export function useWorkoutTemplates(
     templates: useMemo(() => allWorkoutTemplates(), []),
     suggestions,
     history,
+    statusByTuple,
+    getTemplateStatus,
     startTemplate,
     refresh,
   };

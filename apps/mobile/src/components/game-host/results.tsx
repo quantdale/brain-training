@@ -17,22 +17,24 @@
 import { router } from 'expo-router';
 import { finishWorkout } from '@/routing/finish-workout';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { liveAudioHaptics, testId } from '@/sdk';
 import { trackSessionPersist } from '@/sdk/perf';
 import type { PerfMeasure } from '@/sdk/perf';
 import { ThemedText } from '@/components/themed-text';
-import { GameWorldArt } from '@/components/discovery/game-identity';
-import { FeedbackCard } from '@/components/shell';
 import { performanceBand } from '@/components/shell/format';
-import { AnimatedNumber, AppIcon, Card, Confetti } from '@/components/ui';
+import { AppIcon, Card } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
 import { GameButton } from '@/components/game-ui';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
-import { Motion, Radii, Spacing } from '@/constants/theme';
+import { Motion, Spacing } from '@/constants/theme';
 import { getGameDefinition } from '@/registry/registry';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  SessionResultRewardCard,
+  SessionResultSummary,
+} from './session-result-summary';
 import {
   advanceWorkoutForSession,
   type WorkoutSessionAdvanceResult,
@@ -116,8 +118,6 @@ export function GameResults({
   children,
 }: GameResultsProps) {
   const theme = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const showArtwork = width >= 360 && fontScale < 1.5;
   const definition = getGameDefinition(gameId);
   // Dev-only perf seam (campaign 010, debt D4): bracket the session-completion
   // DB write as observed through the persistence lifecycle — from the first
@@ -196,12 +196,20 @@ export function GameResults({
     );
   }, [persistState, showReward, prefersReducedMotion, entrance, weakOutcome]);
 
-  const rewardDetail = [
-    rewardXp > 0 ? `+${rewardXp} XP` : null,
-    rewardCoins > 0 ? `+${rewardCoins} coin${rewardCoins === 1 ? '' : 's'}` : null,
-  ]
-    .filter(Boolean)
-    .join('  ·  ');
+  const rewardAnimatedStyle = useMemo(
+    () => ({
+      opacity: entrance,
+      transform: [
+        {
+          translateY: entrance.interpolate({
+            inputRange: [0, 1],
+            outputRange: [12, 0],
+          }),
+        },
+      ],
+    }),
+    [entrance],
+  );
 
   // ---- Workout continuation (frontier audit `in-game-workout-next-leg`).
   // A workout-launched session advances the SAME durable CAS `/results` uses,
@@ -313,35 +321,18 @@ export function GameResults({
 
   return (
     <View style={styles.section} testID={testId(gameId, 'results')}>
-      {/* The outcome stays compact so saved rewards and the next action do
-          not disappear below game-specific statistics. The illustration is
-          identity only; measured performance remains native, readable text. */}
-      <View
-        style={[styles.stageArtifact, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        testID={testId(gameId, 'result-artifact')}
-        accessibilityLiveRegion="polite">
-        {definition && showArtwork ? (
-          <View style={styles.resultArt} pointerEvents="none">
-            <GameWorldArt game={definition} size="thumbnail" testID={testId(gameId, 'result-world')} />
-          </View>
-        ) : null}
-        <View style={styles.resultBody}>
-          <ThemedText
-            type="resultHeadline"
-            testID={testId(gameId, 'result-headline')}>
-            {headline}
-          </ThemedText>
-          {band !== null && normalizedResult !== undefined ? (
-            <View>
-              <AnimatedNumber value={Math.round(normalizedResult * 100)}
-                format={(n) => `${Math.round(n)}%`} type="numeral"
-                testID={testId(gameId, 'result-performance')} />
-              <ThemedText type="caption" themeColor="textSecondary">Session performance</ThemedText>
-            </View>
-          ) : null}
-          {badge}
-        </View>
-      </View>
+      <SessionResultSummary
+        game={definition}
+        headline={headline}
+        normalizedResult={normalizedResult}
+        badges={badge}
+        testIDs={{
+          container: testId(gameId, 'result-artifact'),
+          world: testId(gameId, 'result-world'),
+          headline: testId(gameId, 'result-headline'),
+          score: testId(gameId, 'result-performance'),
+        }}
+      />
       {persistState === 'failed' ? (
         // Review fix: the save-failure notice precedes the facts so an XP
         // row can never read as persisted above its own failure message.
@@ -380,31 +371,19 @@ export function GameResults({
         </Card>
       ) : null}
       {showReward ? (
-        <Animated.View
-          style={{
-            opacity: entrance,
-            transform: [
-              {
-                translateY: entrance.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [12, 0],
-                }),
-              },
-            ],
-          }}>
-          {/* Campaign 026 celebration beat, campaign 055 honesty gate: a
-              bounded deterministic burst only after a strong outcome. Weak
-              and unknown outcomes get the same saved fact without fanfare. */}
-          {strongOutcome ? (
-            <Confetti count={14} seed={`reward-${gameId}`} height={180} />
-          ) : null}
-          <FeedbackCard
-            tone={strongOutcome ? 'success' : 'neutral'}
-            title={`Reward  ${rewardDetail}`}
-            detail="Progress saved"
-            testID={testId(gameId, 'reward')}
-          />
-        </Animated.View>
+        <SessionResultRewardCard
+          testID={testId(gameId, 'reward')}
+          reward={{
+            xp: rewardXp,
+            coins: rewardCoins,
+            caption: 'Progress saved',
+            tone: strongOutcome ? 'success' : 'neutral',
+            animatedStyle: rewardAnimatedStyle,
+            celebrate: strongOutcome,
+            confettiSeed: `reward-${gameId}`,
+            confettiCount: 14,
+          }}
+        />
       ) : null}
       {showNextGame ? (
         <Card variant="outlined" padding="sm" testID={testId(gameId, 'next-context')}>
@@ -488,26 +467,6 @@ export function GameResults({
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
-  },
-  stageArtifact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: Spacing.two,
-    borderRadius: Radii.large,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-  },
-  resultBody: {
-    flex: 1,
-    minWidth: 0,
-    padding: Spacing.one,
-    gap: Spacing.two,
-  },
-  resultArt: {
-    width: 64,
-    height: 72,
-    overflow: 'hidden',
-    marginRight: Spacing.two,
   },
   facts: {
     gap: Spacing.half,
