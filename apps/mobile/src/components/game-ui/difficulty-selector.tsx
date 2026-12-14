@@ -1,9 +1,8 @@
 /**
- * DifficultySelector — BRIO chunky tactile 3D pill selector for difficulty levels.
+ * DifficultySelector — Clean Elevate segmented control for difficulty levels.
  *
- * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` with physical 3D
- * keycap border/lip depth on the active pill and clean contrast in both
- * Daylight Studio and Midnight Arcade.
+ * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` in a 1px hairline
+ * track with a poised Slate-Cobalt active fill and zero chunky bottom lip.
  */
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -55,15 +54,12 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
               isSelected
                 ? {
                     backgroundColor: t.primary,
-                    borderColor: t.primary,
-                    borderBottomColor: t.primaryLip,
+                    borderColor: 'transparent',
                   }
                 : {
                     backgroundColor: pressed ? t.surface : 'transparent',
                     borderColor: pressed ? t.border : 'transparent',
-                    borderBottomColor: pressed ? t.cardLip : 'transparent',
                   },
-              pressed && isSelected ? { transform: [{ translateY: 1.5 }] } : null,
             ]}>
             <Text
               numberOfLines={1}
@@ -73,7 +69,7 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
                 styles.label,
                 {
                   color: isSelected ? t.primaryOn : t.inkSecondary,
-                  fontWeight: isSelected ? '800' : '700',
+                  fontWeight: isSelected ? '700' : '600',
                   fontFamily: BrioFonts.display,
                 },
               ]}>
@@ -90,23 +86,22 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 4,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    gap: 4,
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 3,
   },
   pill: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    minHeight: 40,
+    borderRadius: 9,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 5,
   },
   label: {
     fontSize: 12.5,
-    letterSpacing: -0.15,
+    letterSpacing: -0.1,
   },
 });

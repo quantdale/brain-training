@@ -1,12 +1,12 @@
 /**
- * ProblemDisplay — BRIO Brilliant × Elevate Mental Math Studio Card.
+ * ProblemDisplay — Clean Elevate Mental Math Studio Card.
  *
- * Big clean Daylight Studio white / Midnight Arcade card with a crisp electric
- * cobalt (`#3B82F6`) accent badge, bold giant tabular JetBrainsMono digits
- * (`44px`), and a tactile cobalt answer keywell that pops on every digit tap.
+ * Crisp white/charcoal 1px hairline card with a calm steel-cobalt (`#3562AD`)
+ * operator chip, bold tabular JetBrainsMono digits (`42px`), and a clean
+ * hairline answer slot that responds subtly on every digit tap.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
@@ -22,9 +22,9 @@ export interface ProblemDisplayProps {
   input: string;
 }
 
-const ELECTRIC_COBALT = '#3B82F6';
-const ELECTRIC_COBALT_DARK = '#60A5FA';
-const ELECTRIC_COBALT_LIP = '#1D5ED4';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const STEEL_COBALT = '#3562AD';
+const STEEL_COBALT_DARK = '#6D9AE0';
 
 export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
   const t = useBrioTheme();
@@ -37,12 +37,12 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
       popScale.setValue(1);
       return;
     }
-    popScale.setValue(hasInput ? 1.08 : 0.95);
+    popScale.setValue(hasInput ? 1.05 : 0.97);
     const anim = Animated.spring(popScale, {
       toValue: 1,
-      friction: 5.5,
-      tension: 270,
-      useNativeDriver: true,
+      friction: 6,
+      tension: 260,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     anim.start();
     return () => {
@@ -50,19 +50,13 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
     };
   }, [input, hasInput, reducedMotion, popScale]);
 
-  const cobalt = t.dark ? ELECTRIC_COBALT_DARK : ELECTRIC_COBALT;
-  const cobaltBadgeBg = ELECTRIC_COBALT;
+  const cobalt = t.dark ? STEEL_COBALT_DARK : STEEL_COBALT;
   const slotBg = hasInput
     ? t.dark
-      ? hexAlpha(ELECTRIC_COBALT, 0.22)
-      : '#EFF6FF'
+      ? hexAlpha(STEEL_COBALT_DARK, 0.16)
+      : t.domains.math.soft
     : t.surfaceAlt;
   const slotBorder = hasInput ? cobalt : t.border;
-  const slotLip = hasInput
-    ? t.dark
-      ? '#1E40AF'
-      : '#93C5FD'
-    : t.cardLip;
 
   return (
     <View
@@ -71,24 +65,22 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
         {
           backgroundColor: t.surface,
           borderColor: t.border,
-          borderBottomColor: t.cardLip,
         },
       ]}>
-      {/* Electric cobalt top studio accent badge */}
+      {/* Quiet steel-cobalt operator chip */}
       <View
-        pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={styles.badgeHeader}>
+        style={[styles.badgeHeader, { pointerEvents: 'none' }]}>
         <View
           style={[
             styles.cobaltBadge,
             {
-              backgroundColor: cobaltBadgeBg,
-              borderBottomColor: ELECTRIC_COBALT_LIP,
+              backgroundColor: t.domains.math.soft,
+              borderColor: t.domains.math.softBorder,
             },
           ]}>
-          <View style={styles.badgeDot} />
-          <Text style={styles.badgeGlyph}>
+          <View style={[styles.badgeDot, { backgroundColor: cobalt }]} />
+          <Text style={[styles.badgeGlyph, { color: t.domains.math.softText }]}>
             {problem.secondOperator !== undefined
               ? `${problem.operator} ${problem.secondOperator}`
               : problem.operator}
@@ -132,7 +124,6 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
             {
               backgroundColor: slotBg,
               borderColor: slotBorder,
-              borderBottomColor: slotLip,
               transform: [{ scale: popScale }],
             },
           ]}>
@@ -155,12 +146,11 @@ const styles = StyleSheet.create({
   stage: {
     position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
+    borderRadius: 18,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingTop: 14,
-    paddingBottom: 24,
+    paddingBottom: 22,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
@@ -173,24 +163,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: 99,
-    borderBottomWidth: 2.5,
+    borderWidth: 1,
   },
   badgeDot: {
     width: 6,
     height: 6,
     borderRadius: 99,
-    backgroundColor: '#BFDBFE',
   },
   badgeGlyph: {
     fontFamily: BrioFonts.mono,
-    fontSize: 13,
+    fontSize: 12.5,
     lineHeight: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   row: {
     flexDirection: 'row',
@@ -201,40 +189,39 @@ const styles = StyleSheet.create({
   },
   operand: {
     fontFamily: BrioFonts.mono,
-    fontSize: 44,
-    lineHeight: 52,
+    fontSize: 42,
+    lineHeight: 50,
     fontWeight: '800',
-    letterSpacing: -1.4,
+    letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
   },
   operator: {
     fontFamily: BrioFonts.mono,
-    fontSize: 34,
-    lineHeight: 42,
-    fontWeight: '800',
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: '700',
   },
   equals: {
     fontFamily: BrioFonts.mono,
-    fontSize: 34,
-    lineHeight: 42,
-    fontWeight: '700',
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: '600',
   },
   answerSlot: {
-    minWidth: 88,
-    paddingHorizontal: 16,
+    minWidth: 84,
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   answerText: {
     fontFamily: BrioFonts.mono,
-    fontSize: 42,
-    lineHeight: 48,
+    fontSize: 40,
+    lineHeight: 46,
     fontWeight: '800',
-    letterSpacing: -0.8,
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
 });

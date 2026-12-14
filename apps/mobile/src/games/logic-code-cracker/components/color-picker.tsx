@@ -1,13 +1,13 @@
 /**
- * ColorPicker — BRIO 3D Tabletop Code-Breaker Marble Tray for Code Cracker.
+ * ColorPicker — Refined Tabletop Ceramic Marble Tray for Code Cracker.
  *
- * Each swatch is a glossy spherical/beveled color marble with a top specular
- * shine dot, physical 3D keycap bottom lip, crisp high-contrast geometric
- * `PegSymbol`, and spring depression on tap inside a tactile 3D tray
- * (`borderBottomWidth: 4`). Memoized so unchanged swatches skip re-renders.
+ * Each swatch is a matte ceramic marble in muted high-contrast editorial
+ * pigment with crisp CVD-safe geometric `PegSymbol` and subtle spring press
+ * inside a clean 1px hairline board tray (zero chunky 4px toy lips).
+ * Memoized so unchanged swatches skip re-renders.
  */
 import { memo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
@@ -17,30 +17,32 @@ import { testId } from '@/sdk';
 import { GAME_ID } from '../types';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 
-/** Color palette — 8 distinct glossy tabletop marble colors for the game.
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+/** Color palette — 8 distinct refined tabletop ceramic marble pigments.
  * Stimulus hues are the mechanic itself (Mastermind-style color identity), so
  * they stay literal here by design — verdict language never re-hues them. */
 export const COLOR_PALETTE = [
-  '#E74C3C', // Red
-  '#3498DB', // Blue
-  '#2ECC71', // Green
-  '#F39C12', // Yellow
-  '#9B59B6', // Purple
-  '#E67E22', // Orange
-  '#1ABC9C', // Teal
-  '#E91E63', // Pink
+  '#C4454D', // Red (ceramic crimson)
+  '#3568B5', // Blue (slate cobalt)
+  '#2E8260', // Green (sage jade)
+  '#C9972C', // Yellow (warm ochre)
+  '#765DA8', // Purple (muted plum)
+  '#C46D32', // Orange (terracotta)
+  '#2B7E8C', // Teal (deep ceramic teal)
+  '#B8507A', // Pink (dusty rose)
 ] as const;
 
-/** Shaded 3D physical bottom lips paired 1-to-1 with `COLOR_PALETTE`. */
+/** Subtle shaded ceramic bottom edges paired 1-to-1 with `COLOR_PALETTE`. */
 export const COLOR_LIP_PALETTE = [
-  '#B62F22', // Red lip
-  '#1D6FA5', // Blue lip
-  '#1D9B52', // Green lip
-  '#BF7408', // Yellow lip
-  '#71398A', // Purple lip
-  '#B35C11', // Orange lip
-  '#11876F', // Teal lip
-  '#B01148', // Pink lip
+  '#9A323A', // Red edge
+  '#254E8C', // Blue edge
+  '#206147', // Green edge
+  '#9E741E', // Yellow edge
+  '#5A4585', // Purple edge
+  '#9A5122', // Orange edge
+  '#1E5E69', // Teal edge
+  '#913B5E', // Pink edge
 ] as const;
 
 /** Human-readable names for each color (used in accessibility labels). */
@@ -57,7 +59,7 @@ export interface ColorPickerProps {
   disabled?: boolean;
 }
 
-/** One tappable glossy 3D marble. Memoized so only it re-renders when its props change. */
+/** One tappable matte ceramic marble. Memoized so only it re-renders when its props change. */
 const ColorSwatch = memo(function ColorSwatch({
   index,
   disabled,
@@ -80,20 +82,15 @@ const ColorSwatch = memo(function ColorSwatch({
     }
     Animated.spring(pressAnim, {
       toValue,
-      stiffness: toValue > 0 ? 480 : 340,
-      damping: toValue > 0 ? 24 : 18,
-      useNativeDriver: true,
+      stiffness: toValue > 0 ? 440 : 340,
+      damping: toValue > 0 ? 24 : 20,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   };
 
   const scale = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.92],
-  });
-
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2.5],
+    outputRange: [1, 0.94],
   });
 
   return (
@@ -113,19 +110,16 @@ const ColorSwatch = memo(function ColorSwatch({
             styles.marble,
             {
               backgroundColor: COLOR_PALETTE[index],
+              borderColor: COLOR_LIP_PALETTE[index],
               borderBottomColor: COLOR_LIP_PALETTE[index],
-              transform: [{ translateY }, { scale }],
+              transform: [{ scale }],
             },
           ]}>
-          {/* Soft upper dome gloss sheen */}
-          <View style={styles.domeSheen} pointerEvents="none" />
-          {/* Crisp top-left specular shine dot */}
-          <View style={styles.specularDot} pointerEvents="none" />
-          {/* Subtle lower spherical rim shade */}
-          <View style={styles.lowerShade} pointerEvents="none" />
+          {/* Subtle satin ceramic sheen dot */}
+          <View style={[styles.specularDot, { pointerEvents: 'none' }]} />
           <PegSymbol
             colorIndex={index}
-            size={21}
+            size={20}
             testID={testId(GAME_ID, 'color-symbol', String(index))}
           />
         </Animated.View>
@@ -151,19 +145,9 @@ export const ColorPicker = memo(function ColorPicker({
         {
           backgroundColor: t.surface,
           borderColor: t.border,
-          borderBottomColor: t.cardLip,
         },
       ]}
       testID={testId(GAME_ID, 'color-picker')}>
-      {/* Crisp tabletop inner top highlight */}
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.trayTopSheen,
-          { backgroundColor: t.dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.9)' },
-        ]}
-      />
       <View style={styles.grid}>
         {Array.from({ length: colorCount }, (_, i) => (
           <ColorSwatch
@@ -183,20 +167,11 @@ const styles = StyleSheet.create({
   tray: {
     position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 18,
+    borderWidth: 1,
     paddingVertical: 14,
     paddingHorizontal: Spacing.two,
     overflow: 'hidden',
-  },
-  trayTopSheen: {
-    position: 'absolute',
-    top: 1,
-    left: 20,
-    right: 20,
-    height: 2,
-    borderRadius: 99,
   },
   grid: {
     flexDirection: 'row',
@@ -217,42 +192,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   marble: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.42)',
-    borderBottomWidth: 4,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderBottomWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  domeSheen: {
-    position: 'absolute',
-    top: 2,
-    left: 7,
-    right: 7,
-    height: 15,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   specularDot: {
     position: 'absolute',
     top: 6,
     left: 10,
-    width: 8,
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.86)',
-    transform: [{ rotate: '-22deg' }],
-  },
-  lowerShade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
+    width: 6,
+    height: 4,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
+    transform: [{ rotate: '-20deg' }],
   },
   disabled: {
     opacity: 0.44,
@@ -261,7 +218,7 @@ const styles = StyleSheet.create({
     fontFamily: BrioFonts.sans,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.1,
     textAlign: 'center',
   },

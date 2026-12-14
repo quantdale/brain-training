@@ -1,21 +1,13 @@
 /**
  * BRIO — Stats & Mind Map Screen.
  *
- * Peak's iconic 8-axis octagonal Mind Map, Elevate's crisp skill spotlight,
- * and Drops' colorful weekly bar strip + 12-week streak heatmap — all backed
- * by the canonical local SQLite journal.
+ * Calm, mature, neutral-first analytics combining Elevate Performance metrics,
+ * Peak's 8-axis octagonal Mind Map, and Apple Health weekly & 12-week consistency
+ * — backed by the canonical local SQLite journal.
  */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import {
-  ArrowUpRight,
-  Award,
-  Compass,
-  Flame,
-  Play,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react-native';
+import { ArrowUpRight } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   Image,
@@ -26,6 +18,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 
 import {
@@ -48,7 +41,6 @@ import {
   AnimatedScore,
   BrioPressable,
   BrioScreen,
-  PipCompanion,
   ShinyProgressBar,
   TactileButton,
   TactileCard,
@@ -62,13 +54,13 @@ import {
   useBrioTheme,
 } from '../theme';
 
-const RADAR_SIZE = 304;
+const RADAR_SIZE = 292;
 const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_MAX_R = 96;
-const RADAR_LABEL_R = 123;
+const RADAR_MAX_R = 92;
+const RADAR_LABEL_R = 118;
 const RADAR_RINGS = [0.25, 0.5, 0.75, 1] as const;
 const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
-const BAR_TRACK_HEIGHT = 72;
+const BAR_TRACK_HEIGHT = 68;
 
 interface HeatmapCell {
   readonly key: string;
@@ -146,6 +138,7 @@ function formatRelativeDate(timestamp: number, nowMs: number): string {
 
 export default function BrioStatsScreen() {
   const t = useBrioTheme();
+  const insets = useSafeAreaInsets();
   const hapticsEnabled = useBrioHapticsEnabled();
   const { data: d } = useBrioJournal();
 
@@ -179,28 +172,21 @@ export default function BrioStatsScreen() {
     return map;
   }, [d.ratings]);
 
-  const { brioIndex, ratedCount, maxRatedScore, minRatedScore } = useMemo(() => {
+  const { brioIndex, ratedCount } = useMemo(() => {
     let sum = 0;
     let count = 0;
-    let highest = -Infinity;
-    let lowest = Infinity;
 
     for (const world of BRIO_WORLDS) {
       const entry = ratingByCategory.get(world.category);
       if (entry && entry.sessions > 0) {
-        const rounded = Math.round(entry.rating);
         sum += entry.rating;
         count += 1;
-        if (rounded > highest) highest = rounded;
-        if (rounded < lowest) lowest = rounded;
       }
     }
 
     return {
       brioIndex: count > 0 ? Math.round(sum / count) : null,
       ratedCount: count,
-      maxRatedScore: count > 0 ? highest : null,
-      minRatedScore: count > 0 ? lowest : null,
     };
   }, [ratingByCategory]);
 
@@ -241,27 +227,6 @@ export default function BrioStatsScreen() {
     [radarVertices, selectedDomainKey],
   );
 
-  const selectedSwatch = t.domains[selectedVertex.world.key];
-
-  const spotlightBadge = useMemo(() => {
-    if (selectedVertex.rating === null || brioIndex === null) return null;
-    if (ratedCount === 1) {
-      return selectedVertex.rating >= 1000
-        ? { label: 'Top Strength', kind: 'strength' as const }
-        : { label: 'Room to Grow', kind: 'grow' as const };
-    }
-    if (maxRatedScore !== null && selectedVertex.rating >= maxRatedScore) {
-      return { label: 'Top Strength', kind: 'strength' as const };
-    }
-    if (
-      (minRatedScore !== null && selectedVertex.rating <= minRatedScore) ||
-      selectedVertex.rating < brioIndex
-    ) {
-      return { label: 'Room to Grow', kind: 'grow' as const };
-    }
-    return null;
-  }, [brioIndex, maxRatedScore, minRatedScore, ratedCount, selectedVertex.rating]);
-
   const playableByCategory = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const game of getPlayableGames()) {
@@ -286,7 +251,6 @@ export default function BrioStatsScreen() {
       countsByDate.set(key, (countsByDate.get(key) ?? 0) + 1);
     }
 
-    // Last 7 days rolling bar strip ending on today
     const bars: WeekDayBar[] = [];
     let totalThisWeek = 0;
     const weekCursor = new Date(nowMs);
@@ -307,7 +271,6 @@ export default function BrioStatsScreen() {
     }
     const maxCount = Math.max(1, ...bars.map((b) => b.count));
 
-    // 12-week (84-day) vibrant heatmap matrix
     const cells: HeatmapCell[] = [];
     const mapCursor = new Date(nowMs);
     mapCursor.setHours(12, 0, 0, 0);
@@ -372,7 +335,7 @@ export default function BrioStatsScreen() {
     setSelectedCellKey(cellKey);
   };
 
-  const handleTrainSelectedDomain = () => {
+  const handlePracticeSelectedDomain = () => {
     const games = playableByCategory.get(selectedVertex.world.category);
     if (games && games.length > 0) {
       const lastPlayed = d.recentGameIds[0];
@@ -389,9 +352,9 @@ export default function BrioStatsScreen() {
         ? `${activeCell.sessions} sessions`
         : 'Practiced'
       : activeCell.covered
-        ? 'Streak shielded'
+        ? 'Streak protected'
         : activeCell.isToday
-          ? 'Ready to train'
+          ? 'Not yet trained'
           : 'Rest day'
     : '';
 
@@ -409,9 +372,12 @@ export default function BrioStatsScreen() {
     <BrioScreen>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 96, 112) },
+        ]}>
         <View style={styles.column}>
-          {/* 1. Clean Header */}
+          {/* 1. Clean Editorial Header */}
           <View style={styles.headerRow}>
             <Text
               style={[
@@ -428,28 +394,27 @@ export default function BrioStatsScreen() {
                 accessibilityLabel="Open detailed training stats"
                 testID="brio-stats-details-pill"
                 style={[
-                  styles.detailsPill,
+                  styles.detailsOutlineBtn,
                   {
                     backgroundColor: t.surface,
                     borderColor: t.border,
-                    borderBottomColor: t.cardLip,
                   },
                 ]}>
                 <Text
                   style={[
-                    styles.detailsPillText,
-                    { color: t.ink, fontFamily: BrioFonts.display },
+                    styles.detailsOutlineText,
+                    { color: t.ink, fontFamily: BrioFonts.sans },
                   ]}>
                   Details
                 </Text>
-                <ArrowUpRight size={14} color={t.primary} strokeWidth={2.5} />
+                <ArrowUpRight size={14} color={t.inkSecondary} strokeWidth={2} />
               </BrioPressable>
               <ThemeSwitchPill />
             </View>
           </View>
 
-          {/* 2. Hero Brio Index & Level Card */}
-          <TactileCard padding={18} radius={24} testID="brio-hero-index-card">
+          {/* 2. Overall Score Card (Elevate Performance DNA) */}
+          <TactileCard padding={18} radius={16} testID="brio-hero-index-card">
             <View style={styles.heroTopRow}>
               <View style={styles.heroScoreCol}>
                 <Text
@@ -478,79 +443,77 @@ export default function BrioStatsScreen() {
                 {brioIndex === null ? (
                   <Text
                     style={[
-                      styles.calibratePrompt,
-                      { color: t.primary, fontFamily: BrioFonts.sans },
+                      styles.baselineNote,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                     ]}>
-                    Play to calibrate
+                    Complete a session to establish your baseline
                   </Text>
                 ) : null}
               </View>
 
               <View
                 style={[
-                  styles.rankBadge,
+                  styles.levelBadge,
                   {
-                    backgroundColor: t.primarySoft,
-                    borderColor: hexAlpha(t.primary, t.dark ? 0.45 : 0.22),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}
                 testID="brio-level-badge">
-                <Award size={14} color={t.primary} strokeWidth={2.4} />
                 <Text
                   numberOfLines={1}
                   style={[
-                    styles.rankBadgeText,
-                    { color: t.primarySoftText, fontFamily: BrioFonts.display },
+                    styles.levelBadgeText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Lv {level} · {rank}
+                  Level {level} · {rank}
                 </Text>
               </View>
             </View>
 
-            {/* XP Progress Bar */}
+            {/* Thin XP Progress Strip */}
             <View style={styles.xpBlock}>
               <View style={styles.xpLabelRow}>
                 <Text
                   style={[
                     styles.xpLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
                   ]}>
-                  Next level
+                  Level progress
                 </Text>
                 <Text
                   style={[
                     styles.xpNumbers,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
                   ]}>
                   {xpCurrent.toLocaleString()} / {xpNeeded.toLocaleString()} XP
                 </Text>
               </View>
-              <ShinyProgressBar progress={progress} color={t.primary} height={11} />
+              <ShinyProgressBar progress={progress} color={t.primary} height={6} />
             </View>
 
-            {/* 3 Crisp Inline Stat Tiles */}
-            <View style={styles.statTileRow}>
+            {/* 3 Clean Neutral Metric Cells */}
+            <View style={styles.metricRow}>
               <View
                 style={[
-                  styles.statTile,
+                  styles.metricCell,
                   {
-                    backgroundColor: t.amberSoft,
-                    borderColor: hexAlpha(t.amber, t.dark ? 0.35 : 0.24),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}
                 testID="brio-stat-streak">
-                <Flame size={16} color={t.amber} strokeWidth={2.4} />
                 <Text
                   style={[
-                    styles.statTileValue,
-                    { color: t.amberText, fontFamily: BrioFonts.mono },
+                    styles.metricValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   {currentStreak}d
                 </Text>
                 <Text
                   style={[
-                    styles.statTileLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    styles.metricLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
                   ]}>
                   Streak
                 </Text>
@@ -558,25 +521,24 @@ export default function BrioStatsScreen() {
 
               <View
                 style={[
-                  styles.statTile,
+                  styles.metricCell,
                   {
-                    backgroundColor: t.mintSoft,
-                    borderColor: hexAlpha(t.mint, t.dark ? 0.35 : 0.24),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}
                 testID="brio-stat-sessions">
-                <Sparkles size={16} color={t.mint} strokeWidth={2.4} />
                 <Text
                   style={[
-                    styles.statTileValue,
-                    { color: t.mintText, fontFamily: BrioFonts.mono },
+                    styles.metricValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   {d.totalSessions}
                 </Text>
                 <Text
                   style={[
-                    styles.statTileLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    styles.metricLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
                   ]}>
                   Sessions
                 </Text>
@@ -584,34 +546,33 @@ export default function BrioStatsScreen() {
 
               <View
                 style={[
-                  styles.statTile,
+                  styles.metricCell,
                   {
-                    backgroundColor: t.primarySoft,
-                    borderColor: hexAlpha(t.primary, t.dark ? 0.38 : 0.22),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}
                 testID="brio-stat-worlds">
-                <Compass size={16} color={t.primary} strokeWidth={2.4} />
                 <Text
                   style={[
-                    styles.statTileValue,
-                    { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                    styles.metricValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   {ratedCount}/8
                 </Text>
                 <Text
                   style={[
-                    styles.statTileLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    styles.metricLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
                   ]}>
-                  Worlds
+                  Domains
                 </Text>
               </View>
             </View>
           </TactileCard>
 
-          {/* 3. Interactive 8-Axis "Mind Map" Radar Card */}
-          <TactileCard padding={18} radius={24} testID="brio-mind-map-card">
+          {/* 3. Interactive 8-Axis Mind Map Card (Peak Brain Map DNA) */}
+          <TactileCard padding={18} radius={16} testID="brio-mind-map-card">
             <View style={styles.cardHeaderRow}>
               <Text
                 style={[
@@ -620,47 +581,40 @@ export default function BrioStatsScreen() {
                 ]}>
                 Mind Map
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.softPill,
-                  { backgroundColor: t.surfaceAlt },
+                  styles.cardMeta,
+                  { color: t.inkMuted, fontFamily: BrioFonts.mono },
                 ]}>
-                <Text
-                  style={[
-                    styles.softPillText,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {ratedCount}/8 rated
-                </Text>
-              </View>
+                {ratedCount}/8 rated
+              </Text>
             </View>
 
-            {/* 304×304 Octagonal SVG Radar */}
+            {/* 292×292 Octagonal SVG Radar */}
             <View style={styles.radarHost} testID="brio-mind-map-radar">
               <View style={styles.radarStage}>
                 <Svg
                   width={RADAR_SIZE}
                   height={RADAR_SIZE}
                   viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}>
-                  {/* 4 Concentric Octagonal Guide Rings */}
+                  {/* Quiet Neutral Concentric Octagon Guide Webs */}
                   {ringPolygons.map(({ ring, points }) => (
                     <Polygon
                       key={`ring-${ring}`}
                       points={points}
-                      fill={
+                      fill="none"
+                      stroke={
                         ring === 1
-                          ? hexAlpha(t.primary, t.dark ? 0.06 : 0.03)
-                          : 'none'
+                          ? t.border
+                          : hexAlpha(t.inkMuted, t.dark ? 0.22 : 0.18)
                       }
-                      stroke={ring === 1 ? t.border : hexAlpha(t.inkMuted, t.dark ? 0.26 : 0.22)}
-                      strokeWidth={ring === 1 ? 1.5 : 1}
+                      strokeWidth={1}
                     />
                   ))}
 
                   {/* 8 Axis Spokes */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
-                    const swatch = t.domains[v.world.key];
                     return (
                       <Line
                         key={`spoke-${v.world.key}`}
@@ -670,40 +624,33 @@ export default function BrioStatsScreen() {
                         y2={v.outer.y}
                         stroke={
                           isSelected
-                            ? hexAlpha(swatch.accent, 0.85)
-                            : hexAlpha(t.inkMuted, t.dark ? 0.25 : 0.22)
+                            ? hexAlpha(t.primary, 0.55)
+                            : hexAlpha(t.inkMuted, t.dark ? 0.2 : 0.16)
                         }
-                        strokeWidth={isSelected ? 1.8 : 1}
+                        strokeWidth={isSelected ? 1.5 : 1}
                       />
                     );
                   })}
 
-                  {/* Filled Mind Map Polygon */}
+                  {/* Calm Slate-Cobalt Mind Map Polygon */}
                   <Polygon
                     points={polygonPoints}
-                    fill={hexAlpha(t.primary, 0.22)}
+                    fill={hexAlpha(t.primary, 0.14)}
                     stroke={t.primary}
-                    strokeWidth={2.8}
+                    strokeWidth={2}
                     strokeLinejoin="round"
                   />
 
-                  {/* Glowing Domain-Colored Vertex Halos */}
-                  {radarVertices.map((v) => {
-                    const isSelected = v.world.key === selectedVertex.world.key;
-                    const swatch = t.domains[v.world.key];
-                    return (
-                      <Circle
-                        key={`glow-${v.world.key}`}
-                        cx={v.point.x}
-                        cy={v.point.y}
-                        r={isSelected ? 12 : 8}
-                        fill={swatch.accent}
-                        opacity={isSelected ? 0.34 : 0.2}
-                      />
-                    );
-                  })}
+                  {/* Subtle Selection Ring on Active Vertex */}
+                  <Circle
+                    cx={selectedVertex.point.x}
+                    cy={selectedVertex.point.y}
+                    r={9}
+                    fill={t.domains[selectedVertex.world.key].accent}
+                    opacity={0.18}
+                  />
 
-                  {/* Domain-Colored Vertex Dots */}
+                  {/* Muted Editorial Vertex Dots */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
                     const swatch = t.domains[v.world.key];
@@ -712,10 +659,10 @@ export default function BrioStatsScreen() {
                         key={`dot-${v.world.key}`}
                         cx={v.point.x}
                         cy={v.point.y}
-                        r={isSelected ? 6 : 4.5}
+                        r={isSelected ? 5 : 3.8}
                         fill={swatch.accent}
                         stroke={t.surface}
-                        strokeWidth={isSelected ? 2.5 : 1.8}
+                        strokeWidth={isSelected ? 2 : 1.5}
                       />
                     );
                   })}
@@ -724,14 +671,13 @@ export default function BrioStatsScreen() {
                 {/* Perimeter Domain Labels */}
                 {radarVertices.map((v) => {
                   const isSelected = v.world.key === selectedVertex.world.key;
-                  const swatch = t.domains[v.world.key];
                   return (
                     <View
                       key={`lbl-${v.world.key}`}
-                      pointerEvents="none"
                       style={[
                         styles.radarLabelBox,
                         {
+                          pointerEvents: 'none',
                           left: v.labelPos.x - 28,
                           top: v.labelPos.y - 9,
                         },
@@ -741,8 +687,8 @@ export default function BrioStatsScreen() {
                         style={[
                           styles.radarLabelText,
                           {
-                            color: isSelected ? swatch.softText : t.inkMuted,
-                            fontWeight: isSelected ? '800' : '600',
+                            color: isSelected ? t.ink : t.inkMuted,
+                            fontWeight: isSelected ? '700' : '500',
                             fontFamily: BrioFonts.sans,
                           },
                         ]}>
@@ -782,7 +728,7 @@ export default function BrioStatsScreen() {
               </View>
             </View>
 
-            {/* Interactive 8-World Domain Chips */}
+            {/* Clean Domain Selector Chips */}
             <View style={styles.domainChipGrid} testID="brio-domain-chips">
               {BRIO_WORLDS.map((world) => {
                 const active = world.key === selectedVertex.world.key;
@@ -797,8 +743,8 @@ export default function BrioStatsScreen() {
                     style={[
                       styles.domainChip,
                       {
-                        backgroundColor: active ? swatch.soft : t.surfaceAlt,
-                        borderColor: active ? swatch.accent : 'transparent',
+                        backgroundColor: active ? t.primarySoft : t.surfaceAlt,
+                        borderColor: active ? t.primary : t.border,
                       },
                     ]}>
                     <View
@@ -812,8 +758,8 @@ export default function BrioStatsScreen() {
                       style={[
                         styles.domainChipText,
                         {
-                          color: active ? swatch.softText : t.inkSecondary,
-                          fontWeight: active ? '800' : '600',
+                          color: active ? t.primarySoftText : t.inkSecondary,
+                          fontWeight: active ? '700' : '500',
                           fontFamily: BrioFonts.sans,
                         },
                       ]}>
@@ -824,13 +770,13 @@ export default function BrioStatsScreen() {
               })}
             </View>
 
-            {/* Selected Domain Spotlight */}
+            {/* Calm Selected Domain Spotlight Strip */}
             <View
               style={[
-                styles.spotlightBox,
+                styles.spotlightStrip,
                 {
-                  backgroundColor: selectedSwatch.soft,
-                  borderColor: selectedSwatch.softBorder,
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}
               testID="brio-domain-spotlight">
@@ -838,10 +784,8 @@ export default function BrioStatsScreen() {
                 style={[
                   styles.spotlightArtWrap,
                   {
-                    backgroundColor: t.dark
-                      ? selectedVertex.world.darkBg
-                      : selectedVertex.world.pastelBg,
-                    borderColor: selectedSwatch.softBorder,
+                    backgroundColor: t.surface,
+                    borderColor: t.border,
                   },
                 ]}>
                 <Image
@@ -853,58 +797,20 @@ export default function BrioStatsScreen() {
               </View>
 
               <View style={styles.spotlightInfo}>
-                <View style={styles.spotlightTitleRow}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.spotlightName,
-                      { color: t.ink, fontFamily: BrioFonts.display },
-                    ]}>
-                    {selectedVertex.world.name}
-                  </Text>
-                  {spotlightBadge ? (
-                    <View
-                      style={[
-                        styles.spotlightBadge,
-                        {
-                          backgroundColor:
-                            spotlightBadge.kind === 'strength'
-                              ? t.mintSoft
-                              : t.amberSoft,
-                        },
-                      ]}>
-                      <TrendingUp
-                        size={11}
-                        color={
-                          spotlightBadge.kind === 'strength'
-                            ? t.mintText
-                            : t.amberText
-                        }
-                        strokeWidth={2.5}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.spotlightBadgeText,
-                          {
-                            color:
-                              spotlightBadge.kind === 'strength'
-                                ? t.mintText
-                                : t.amberText,
-                            fontFamily: BrioFonts.sans,
-                          },
-                        ]}>
-                        {spotlightBadge.label}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.spotlightName,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  {selectedVertex.world.name}
+                </Text>
 
                 <View style={styles.spotlightMetaRow}>
                   <Text
                     style={[
                       styles.spotlightRating,
-                      { color: selectedSwatch.softText, fontFamily: BrioFonts.mono },
+                      { color: t.ink, fontFamily: BrioFonts.mono },
                     ]}
                     testID="brio-spotlight-rating">
                     {selectedVertex.rating !== null
@@ -923,30 +829,19 @@ export default function BrioStatsScreen() {
               </View>
 
               <TactileButton
-                label="Train"
+                label="Practice"
                 compact
-                tone="custom"
-                fillColor={selectedSwatch.accent}
-                lipColor={selectedSwatch.lip}
-                inkColor={selectedSwatch.onAccent}
-                style={styles.spotlightTrainBtn}
-                leftIcon={
-                  <Play
-                    size={13}
-                    color={selectedSwatch.onAccent}
-                    fill={selectedSwatch.onAccent}
-                    strokeWidth={2.2}
-                  />
-                }
-                onPress={handleTrainSelectedDomain}
+                tone="primary"
+                style={styles.spotlightPracticeBtn}
+                onPress={handlePracticeSelectedDomain}
                 testID={`brio-train-domain-${selectedVertex.world.key}`}
-                accessibilityLabel={`Train ${selectedVertex.world.name}`}
+                accessibilityLabel={`Practice ${selectedVertex.world.name}`}
               />
             </View>
           </TactileCard>
 
-          {/* 4. Weekly Activity Bar Chart + 12-Week Vibrant Heatmap Card */}
-          <TactileCard padding={18} radius={24} testID="brio-activity-card">
+          {/* 4. Weekly Activity & 12-Week Consistency Card (Apple Health DNA) */}
+          <TactileCard padding={18} radius={16} testID="brio-activity-card">
             <View style={styles.cardHeaderRow}>
               <Text
                 style={[
@@ -955,33 +850,22 @@ export default function BrioStatsScreen() {
                 ]}>
                 Activity
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.softPill,
-                  { backgroundColor: t.mintSoft },
+                  styles.cardMeta,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.mono },
                 ]}>
-                <Text
-                  style={[
-                    styles.softPillText,
-                    { color: t.mintText, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {weekTotal} {weekTotal === 1 ? 'session' : 'sessions'} · 7d
-                </Text>
-              </View>
+                {weekTotal} {weekTotal === 1 ? 'session' : 'sessions'} · 7d
+              </Text>
             </View>
 
-            {/* Last 7 Days Bar Strip */}
+            {/* Clean 7-Day Vertical Bar Strip */}
             <View style={styles.weekBarStrip} testID="brio-week-bars">
               {weekBars.map((day) => {
                 const fillHeight =
                   day.count > 0
-                    ? Math.max(16, Math.round((day.count / weekMax) * BAR_TRACK_HEIGHT))
+                    ? Math.max(10, Math.round((day.count / weekMax) * BAR_TRACK_HEIGHT))
                     : 0;
-                const barColor = day.isToday
-                  ? day.count > 0
-                    ? t.amber
-                    : t.primary
-                  : t.primary;
 
                 return (
                   <View key={day.key} style={styles.weekBarCol}>
@@ -989,12 +873,7 @@ export default function BrioStatsScreen() {
                       style={[
                         styles.weekBarCount,
                         {
-                          color:
-                            day.count > 0
-                              ? day.isToday
-                                ? t.amberText
-                                : t.inkSecondary
-                              : 'transparent',
+                          color: day.count > 0 ? t.inkSecondary : 'transparent',
                           fontFamily: BrioFonts.mono,
                         },
                       ]}>
@@ -1005,17 +884,9 @@ export default function BrioStatsScreen() {
                       style={[
                         styles.weekBarTrack,
                         {
-                          backgroundColor: day.isToday
-                            ? day.count > 0
-                              ? t.amberSoft
-                              : t.primarySoft
-                            : t.track,
-                          borderColor: day.isToday
-                            ? day.count > 0
-                              ? t.amber
-                              : t.primary
-                            : 'transparent',
-                          borderWidth: day.isToday ? 1.5 : 0,
+                          backgroundColor: t.track,
+                          borderColor: day.isToday ? hexAlpha(t.primary, 0.45) : 'transparent',
+                          borderWidth: day.isToday ? 1 : 0,
                         },
                       ]}>
                       {fillHeight > 0 ? (
@@ -1024,39 +895,24 @@ export default function BrioStatsScreen() {
                             styles.weekBarFill,
                             {
                               height: fillHeight,
-                              backgroundColor: barColor,
+                              backgroundColor: t.primary,
                             },
-                          ]}>
-                          <View style={styles.weekBarShine} />
-                        </View>
+                          ]}
+                        />
                       ) : null}
                     </View>
 
-                    <View
+                    <Text
                       style={[
-                        styles.weekDayPill,
-                        day.isToday
-                          ? {
-                              backgroundColor: day.count > 0 ? t.amberSoft : t.primarySoft,
-                            }
-                          : null,
+                        styles.weekDayLetter,
+                        {
+                          color: day.isToday ? t.primary : t.inkMuted,
+                          fontWeight: day.isToday ? '700' : '500',
+                          fontFamily: BrioFonts.sans,
+                        },
                       ]}>
-                      <Text
-                        style={[
-                          styles.weekDayLetter,
-                          {
-                            color: day.isToday
-                              ? day.count > 0
-                                ? t.amberText
-                                : t.primarySoftText
-                              : t.inkMuted,
-                            fontWeight: day.isToday ? '800' : '700',
-                            fontFamily: BrioFonts.sans,
-                          },
-                        ]}>
-                        {day.letter}
-                      </Text>
-                    </View>
+                      {day.letter}
+                    </Text>
                   </View>
                 );
               })}
@@ -1064,7 +920,7 @@ export default function BrioStatsScreen() {
 
             <View style={[styles.cardDivider, { backgroundColor: t.border }]} />
 
-            {/* 12-Week Activity Grid Header + 1-Line Selected Day Pill */}
+            {/* 12-Week Consistency Header + Active Day Readout */}
             <View style={styles.heatmapHeaderRow}>
               <Text
                 style={[
@@ -1102,7 +958,7 @@ export default function BrioStatsScreen() {
               ) : null}
             </View>
 
-            {/* 12 Columns × 7 Rows Vibrant Heatmap */}
+            {/* Compact 12×7 Rounded Activity Grid */}
             <View style={styles.heatmapMatrix} testID="brio-heatmap-grid">
               {heatmapWeeks.map((week, weekIdx) => (
                 <View key={`wk-${weekIdx}`} style={styles.heatmapColumn}>
@@ -1113,9 +969,7 @@ export default function BrioStatsScreen() {
                       ? t.mint
                       : cell.covered
                         ? t.sky
-                        : isTodayPending
-                          ? t.primarySoft
-                          : t.track;
+                        : t.track;
 
                     return (
                       <Pressable
@@ -1127,7 +981,7 @@ export default function BrioStatsScreen() {
                           cell.practiced
                             ? 'practiced'
                             : cell.covered
-                              ? 'streak shielded'
+                              ? 'streak protected'
                               : isTodayPending
                                 ? 'today pending'
                                 : 'rest day'
@@ -1143,7 +997,7 @@ export default function BrioStatsScreen() {
                               : isTodayPending
                                 ? t.primary
                                 : 'transparent',
-                            borderWidth: isSelected ? 2 : isTodayPending ? 1.5 : 0,
+                            borderWidth: isSelected ? 1.5 : isTodayPending ? 1 : 0,
                           },
                         ]}
                       />
@@ -1154,7 +1008,7 @@ export default function BrioStatsScreen() {
             </View>
           </TactileCard>
 
-          {/* 5. Recent Sessions Feed */}
+          {/* 5. Recent Sessions */}
           <View style={styles.feedHeaderRow}>
             <Text
               style={[
@@ -1171,7 +1025,7 @@ export default function BrioStatsScreen() {
                 <Text
                   style={[
                     styles.seeAllText,
-                    { color: t.primary, fontFamily: BrioFonts.display },
+                    { color: t.primary, fontFamily: BrioFonts.sans },
                   ]}>
                   See all
                 </Text>
@@ -1180,118 +1034,118 @@ export default function BrioStatsScreen() {
           </View>
 
           {recentSessions.length === 0 ? (
-            <TactileCard padding={18} radius={24} testID="brio-stats-empty">
+            <TactileCard padding={20} radius={16} testID="brio-stats-empty">
               <View style={styles.emptyWrap}>
-                <PipCompanion
-                  mood="happy"
-                  size={62}
-                  message="Complete a game and your Mind Map lights up right here!"
-                />
+                <Text
+                  style={[
+                    styles.emptyTitle,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  No sessions recorded yet
+                </Text>
+                <Text
+                  style={[
+                    styles.emptyCopy,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Complete an exercise to populate your Mind Map and history.
+                </Text>
                 <TactileButton
                   label="Start Training"
                   tone="primary"
+                  compact
                   onPress={() => router.push('/games')}
                   testID="brio-stats-empty-cta"
                 />
               </View>
             </TactileCard>
           ) : (
-            <View style={styles.sessionList} testID="brio-recent-sessions">
-              {recentSessions.map((item) => {
+            <TactileCard
+              padding={0}
+              radius={16}
+              style={styles.sessionListCard}
+              testID="brio-recent-sessions">
+              {recentSessions.map((item, idx) => {
                 const meta = resolveGameMetadata(item.gameId);
                 const world = getBrioWorldByCategory(meta?.primaryCategory);
-                const swatch = t.domains[world.key];
                 const rawNorm = Number.isFinite(item.normalizedResult)
                   ? item.normalizedResult
                   : 0;
                 const scorePct = Math.max(0, Math.min(100, Math.round(rawNorm * 100)));
-
-                const scoreColors =
-                  scorePct >= 80
-                    ? { bg: t.mintSoft, ink: t.mintText }
-                    : scorePct >= 55
-                      ? { bg: t.primarySoft, ink: t.primarySoftText }
-                      : { bg: t.amberSoft, ink: t.amberText };
+                const isLast = idx === recentSessions.length - 1;
 
                 return (
-                  <TactileCard
+                  <Pressable
                     key={item.id}
-                    padding={13}
-                    radius={18}
                     onPress={() => router.push(`/game-detail/${encodeURIComponent(item.gameId)}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${meta?.name ?? item.gameId}, ${scorePct} percent`}
                     testID={`brio-session-row-${item.id}`}
-                    accessibilityLabel={`${meta?.name ?? item.gameId}, ${scorePct} percent`}>
-                    <View style={styles.sessionRow}>
-                      <View
-                        style={[
-                          styles.sessionArtWrap,
-                          {
-                            backgroundColor: t.dark ? world.darkBg : world.pastelBg,
-                            borderColor: swatch.softBorder,
-                          },
-                        ]}>
-                        <Image
-                          source={world.art}
-                          style={styles.sessionArt}
-                          resizeMode="cover"
-                          accessibilityIgnoresInvertColors
-                        />
-                      </View>
-
-                      <View style={styles.sessionInfo}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.sessionTitle,
-                            { color: t.ink, fontFamily: BrioFonts.display },
-                          ]}>
-                          {meta?.name ?? item.gameId}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.sessionDate,
-                            { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                          ]}>
-                          {world.shortName} · {formatRelativeDate(item.completedAt, nowMs)}
-                        </Text>
-                      </View>
-
-                      <View style={styles.sessionPills}>
-                        <View
-                          style={[
-                            styles.scorePill,
-                            { backgroundColor: scoreColors.bg },
-                          ]}>
-                          <Text
-                            style={[
-                              styles.scorePillText,
-                              { color: scoreColors.ink, fontFamily: BrioFonts.mono },
-                            ]}>
-                            {scorePct}%
-                          </Text>
-                        </View>
-                        {typeof item.xp === 'number' && item.xp > 0 ? (
-                          <View
-                            style={[
-                              styles.xpPill,
-                              { backgroundColor: t.violetSoft },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.xpPillText,
-                                { color: t.violetText, fontFamily: BrioFonts.mono },
-                              ]}>
-                              +{item.xp} XP
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
+                    style={({ pressed }) => [
+                      styles.sessionRow,
+                      !isLast && {
+                        borderBottomWidth: 1,
+                        borderBottomColor: t.border,
+                      },
+                      pressed && { backgroundColor: t.surfaceAlt },
+                    ]}>
+                    <View
+                      style={[
+                        styles.sessionArtWrap,
+                        {
+                          backgroundColor: t.surfaceAlt,
+                          borderColor: t.border,
+                        },
+                      ]}>
+                      <Image
+                        source={world.art}
+                        style={styles.sessionArt}
+                        resizeMode="cover"
+                        accessibilityIgnoresInvertColors
+                      />
                     </View>
-                  </TactileCard>
+
+                    <View style={styles.sessionInfo}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.sessionTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {meta?.name ?? item.gameId}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.sessionDate,
+                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                        ]}>
+                        {world.shortName} · {formatRelativeDate(item.completedAt, nowMs)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.sessionScoreCol}>
+                      <Text
+                        style={[
+                          styles.sessionScorePct,
+                          { color: t.ink, fontFamily: BrioFonts.mono },
+                        ]}>
+                        {scorePct}%
+                      </Text>
+                      {typeof item.xp === 'number' && item.xp > 0 ? (
+                        <Text
+                          style={[
+                            styles.sessionXp,
+                            { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                          ]}>
+                          +{item.xp} XP
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
                 );
               })}
-            </View>
+            </TactileCard>
           )}
         </View>
       </ScrollView>
@@ -1303,7 +1157,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingBottom: 36,
   },
   column: {
     width: '100%',
@@ -1321,32 +1174,30 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.7,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  detailsPill: {
-    height: 38,
-    paddingHorizontal: 13,
-    borderRadius: 19,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+  detailsOutlineBtn: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
-  detailsPillText: {
+  detailsOutlineText: {
     fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: -0.1,
+    fontWeight: '600',
   },
 
-  /* Hero Brio Index & Level Card */
+  /* Overall Score Card */
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1359,42 +1210,40 @@ const styles = StyleSheet.create({
   },
   heroEyebrow: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 1.1,
   },
   heroScoreLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-  },
-  heroScoreNum: {
-    fontSize: 44,
-    lineHeight: 48,
-    fontWeight: '900',
-    letterSpacing: -1.4,
-    fontVariant: ['tabular-nums'],
-  },
-  calibratePrompt: {
-    fontSize: 13,
-    fontWeight: '700',
     marginTop: 2,
   },
-  rankBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    maxWidth: '58%',
-  },
-  rankBadgeText: {
-    fontSize: 12,
+  heroScoreNum: {
+    fontSize: 40,
+    lineHeight: 44,
     fontWeight: '800',
-    letterSpacing: -0.1,
+    letterSpacing: -1.2,
+    fontVariant: ['tabular-nums'],
+  },
+  baselineNote: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  levelBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: '55%',
+  },
+  levelBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   xpBlock: {
-    marginTop: 14,
+    marginTop: 16,
     gap: 7,
   },
   xpLabelRow: {
@@ -1404,37 +1253,36 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   xpNumbers: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  statTileRow: {
+  metricRow: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 16,
   },
-  statTile: {
+  metricCell: {
     flex: 1,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    borderRadius: 12,
+    borderWidth: 1,
     paddingVertical: 11,
     paddingHorizontal: 8,
     alignItems: 'center',
     gap: 3,
   },
-  statTileValue: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.4,
-    fontVariant: ['tabular-nums'],
-    marginTop: 1,
-  },
-  statTileLabel: {
-    fontSize: 11,
+  metricValue: {
+    fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  metricLabel: {
+    fontSize: 11.5,
+    fontWeight: '500',
   },
 
   /* Shared Card Header */
@@ -1445,18 +1293,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.35,
-  },
-  softPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  softPillText: {
-    fontSize: 11.5,
+    fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.25,
+  },
+  cardMeta: {
+    fontSize: 12,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 
@@ -1464,7 +1307,7 @@ const styles = StyleSheet.create({
   radarHost: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
+    marginTop: 4,
   },
   radarStage: {
     width: RADAR_SIZE,
@@ -1492,7 +1335,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
     marginTop: 6,
   },
   domainChip: {
@@ -1500,35 +1343,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   domainChipDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   domainChipText: {
     fontSize: 12,
     letterSpacing: -0.1,
   },
 
-  /* Domain Spotlight */
-  spotlightBox: {
+  /* Calm Domain Spotlight Strip */
+  spotlightStrip: {
     marginTop: 14,
-    borderRadius: 18,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    borderWidth: 1,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   spotlightArtWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   spotlightArt: {
@@ -1538,30 +1381,12 @@ const styles = StyleSheet.create({
   spotlightInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
-  },
-  spotlightTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 3,
   },
   spotlightName: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  spotlightBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  spotlightBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   spotlightMetaRow: {
     flexDirection: 'row',
@@ -1569,19 +1394,19 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   spotlightRating: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   spotlightSessions: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  spotlightTrainBtn: {
+  spotlightPracticeBtn: {
     flexShrink: 0,
   },
 
-  /* Weekly Bar Strip + 12-Week Heatmap */
+  /* Weekly Bar Strip + 12-Week Consistency Grid */
   weekBarStrip: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -1596,104 +1421,88 @@ const styles = StyleSheet.create({
   },
   weekBarCount: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   weekBarTrack: {
-    width: '100%',
-    maxWidth: 32,
+    width: 24,
     height: BAR_TRACK_HEIGHT,
-    borderRadius: 10,
-    justifyContent: 'flex-end',
+    borderRadius: 8,
     overflow: 'hidden',
+    justifyContent: 'flex-end',
   },
   weekBarFill: {
     width: '100%',
-    borderRadius: 9,
-    overflow: 'hidden',
-  },
-  weekBarShine: {
-    position: 'absolute',
-    top: 3,
-    left: 4,
-    right: 4,
-    height: 3,
-    borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  weekDayPill: {
-    minWidth: 24,
-    height: 22,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
+    borderRadius: 7,
   },
   weekDayLetter: {
     fontSize: 11.5,
   },
   cardDivider: {
-    height: 1.5,
+    height: 1,
+    width: '100%',
     marginVertical: 16,
-    borderRadius: 99,
   },
   heatmapHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   heatmapLabel: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
+    flexShrink: 0,
   },
   cellStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
-    maxWidth: '100%',
+    flexShrink: 1,
   },
   cellStatusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   cellStatusText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   heatmapMatrix: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: 4,
   },
   heatmapColumn: {
     flex: 1,
     gap: 4,
+    alignItems: 'center',
   },
   heatmapCell: {
     width: '100%',
     aspectRatio: 1,
-    borderRadius: 5,
+    maxWidth: 20,
+    borderRadius: 4,
   },
 
-  /* Recent Sessions Feed */
+  /* Recent Sessions */
   feedHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 4,
     paddingHorizontal: 2,
+    marginTop: 2,
   },
   sectionTitle: {
-    fontSize: 19,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
   seeAllBtn: {
     paddingVertical: 4,
@@ -1701,25 +1510,43 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   emptyWrap: {
-    gap: 16,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
   },
-  sessionList: {
-    gap: 10,
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  emptyCopy: {
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 19,
+    maxWidth: 280,
+    marginBottom: 6,
+  },
+  sessionListCard: {
+    overflow: 'hidden',
   },
   sessionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   sessionArtWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
     overflow: 'hidden',
+    flexShrink: 0,
   },
   sessionArt: {
     width: '100%',
@@ -1731,37 +1558,28 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sessionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontSize: 14.5,
+    fontWeight: '600',
+    letterSpacing: -0.15,
   },
   sessionDate: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  sessionPills: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  sessionScoreCol: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 1,
+    flexShrink: 0,
   },
-  scorePill: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  scorePillText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+  sessionScorePct: {
+    fontSize: 14.5,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  xpPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  xpPillText: {
+  sessionXp: {
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
 });

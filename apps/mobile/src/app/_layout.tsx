@@ -122,9 +122,12 @@ function logBootstrapDiagnostic(diagnostic: BootstrapDiagnostic): void {
 export default function RootLayout() {
   useFonts({
     Manrope: require("../../assets/fonts/Manrope-Regular.ttf"),
+    "Manrope-SemiBold": require("../../assets/fonts/Manrope-SemiBold.ttf"),
+    "Manrope-Bold": require("../../assets/fonts/Manrope-Bold.ttf"),
     InstrumentSerif: require("../../assets/fonts/InstrumentSerif-Regular.ttf"),
     InstrumentSerifItalic: require("../../assets/fonts/InstrumentSerif-Italic.ttf"),
     JetBrainsMono: require("../../assets/fonts/JetBrainsMono-Medium.ttf"),
+    "JetBrainsMono-Bold": require("../../assets/fonts/JetBrainsMono-Bold.ttf"),
   });
   const [shellState, setShellState] = useState<ShellState>({ kind: "loading" });
   const [initialThemeId, setInitialThemeId] = useState<string | undefined>(

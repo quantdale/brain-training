@@ -1,12 +1,12 @@
 /**
- * FlipCueBanner — BRIO Color Clash Tactile Rule-Shift Banner for Color Stroop.
+ * FlipCueBanner — Clean Rule-Shift Banner for Color Stroop.
  *
- * Crisp Daylight Studio / Midnight Arcade 3D tactile card with vivid violet
- * (`#8B5CF6`) for INK rules and warm sunburst amber (`#FF9500`) for WORD rules,
- * making mid-session rule inversions joyful and unmistakable at a glance.
+ * Crisp 1px hairline card with muted violet (`t.violet`) for INK rules and
+ * muted amber (`t.amber`) for WORD rules, making mid-session rule inversions
+ * unmistakable without neon glow or chunky lips.
  */
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -19,10 +19,7 @@ interface FlipCueBannerProps {
   testID?: string;
 }
 
-const VIOLET_ACCENT_LIGHT = '#8B5CF6';
-const VIOLET_LIP_LIGHT = '#6836D6';
-const VIOLET_ACCENT_DARK = '#A78BFA';
-const VIOLET_LIP_DARK = '#5B21B6';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
   const t = useBrioTheme();
@@ -34,27 +31,22 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.88);
+    scale.setValue(0.94);
     const pop = Animated.spring(scale, {
       toValue: 1,
-      friction: 5.5,
+      friction: 6.5,
       tension: 250,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     pop.start();
     return () => pop.stop();
   }, [newRule, reducedMotion, scale]);
 
   const isInk = newRule === 'ink';
-  const violetAccent = t.dark ? VIOLET_ACCENT_DARK : VIOLET_ACCENT_LIGHT;
-  const violetLip = t.dark ? VIOLET_LIP_DARK : VIOLET_LIP_LIGHT;
-
-  const accent = isInk ? violetAccent : t.amber;
-  const lip = isInk ? violetLip : t.amberLip;
-  const flipBadgeBg = isInk ? t.amberSoft : t.violetSoft;
-  const flipBadgeBorder = isInk ? hexAlpha(t.amber, 0.45) : hexAlpha(violetAccent, 0.45);
-  const flipBadgeInk = isInk ? t.amberText : t.violetText;
-  const flipDotColor = isInk ? t.amber : violetAccent;
+  const accent = isInk ? t.violet : t.amber;
+  const flipBadgeBg = isInk ? t.violetSoft : t.amberSoft;
+  const flipBadgeBorder = hexAlpha(accent, t.dark ? 0.4 : 0.28);
+  const flipBadgeInk = isInk ? t.violetText : t.amberText;
 
   const ruleLabel = isInk ? 'INK COLOR' : 'WORD';
   const description = isInk
@@ -67,21 +59,18 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
         styles.banner,
         {
           backgroundColor: t.surface,
-          borderColor: hexAlpha(accent, t.dark ? 0.58 : 0.42),
-          borderBottomColor: lip,
+          borderColor: hexAlpha(accent, t.dark ? 0.46 : 0.34),
           transform: [{ scale }],
         },
       ]}
       testID={testID}
       accessibilityLabel={`Rule changed. Now answer the ${ruleLabel}.`}>
-      {/* Crisp glossy top arcade accent bar */}
+      {/* Quiet top rule accent line */}
       <View
-        pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[styles.topBar, { backgroundColor: accent }]}
+        style={[styles.topBar, { pointerEvents: 'none', backgroundColor: accent }]}
       />
 
-      {/* Vivid violet / amber flip badge */}
       <View
         style={[
           styles.rulePill,
@@ -90,7 +79,7 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
             borderColor: flipBadgeBorder,
           },
         ]}>
-        <View style={[styles.dot, { backgroundColor: flipDotColor }]} />
+        <View style={[styles.dot, { backgroundColor: accent }]} />
         <Text style={[styles.pillText, { color: flipBadgeInk }]}>RULE FLIP</Text>
       </View>
 
@@ -110,66 +99,65 @@ const styles = StyleSheet.create({
   banner: {
     position: 'relative',
     alignSelf: 'stretch',
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 20,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     marginVertical: Spacing.two,
-    gap: 10,
+    gap: 8,
     overflow: 'hidden',
   },
   topBar: {
     position: 'absolute',
     top: 0,
-    left: 28,
-    right: 28,
-    height: 4,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
+    left: 24,
+    right: 24,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
   },
   rulePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 13,
-    paddingVertical: 5,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   pillText: {
     fontFamily: BrioFonts.mono,
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 11,
-    letterSpacing: 1.8,
+    letterSpacing: 1.4,
   },
   ruleHeadline: {
     fontFamily: BrioFonts.display,
     fontWeight: '800',
-    fontSize: 27,
-    lineHeight: 33,
-    letterSpacing: -0.4,
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: -0.35,
     textAlign: 'center',
   },
   ruleAccent: {
     fontFamily: BrioFonts.display,
-    fontWeight: '900',
-    fontSize: 27,
-    lineHeight: 33,
-    letterSpacing: 0.2,
+    fontWeight: '800',
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: 0.1,
   },
   description: {
     fontFamily: BrioFonts.sans,
     fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });

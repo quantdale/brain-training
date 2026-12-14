@@ -1,25 +1,17 @@
 /**
- * BRIO — Games Arcade Screen.
+ * BRIO — Games Catalog Screen.
  *
- * Consumer-crafted arcade catalog showcasing all 8 Cognitive Worlds and all
- * playable games with tactile keycap controls, 3D domain dioramas, curated
- * Quick-Play collections, live SQLite ratings & 5-dot mastery strips, and
- * 1-tap Brio Blitz entry. Supports Daylight Studio (Light) & Midnight Arcade (Dark).
+ * Calm, structured NYT Games × Elevate editorial catalog showcasing all 8
+ * cognitive domains, curated collections, and all 35 playable exercises with
+ * split non-nested row actions, subtle 5-dot mastery indicators, and full
+ * Light / Dark theme parity.
  */
 import { router, type Href } from 'expo-router';
-import {
-  ArrowRight,
-  Clock,
-  Play,
-  Search,
-  Shuffle,
-  Sparkles,
-  X,
-  Zap,
-} from 'lucide-react-native';
+import { ChevronRight, Search, Shuffle, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,8 +36,6 @@ import {
 import {
   BrioPressable,
   BrioScreen,
-  FloatingBob,
-  PipCompanion,
   TactileButton,
   TactileCard,
   ThemeSwitchPill,
@@ -54,12 +44,11 @@ import { useBrioJournal } from '../data';
 import {
   BrioFonts,
   domainKeyForCategory,
-  hexAlpha,
   useBrioTheme,
 } from '../theme';
 
-const WORLD_CARD_WIDTH = 146;
-const WORLD_CARD_GAP = 12;
+const WORLD_CARD_WIDTH = 112;
+const WORLD_CARD_GAP = 10;
 const WORLD_SNAP_INTERVAL = WORLD_CARD_WIDTH + WORLD_CARD_GAP;
 const MASTERY_DOT_COUNT = 5;
 
@@ -139,11 +128,7 @@ export default function BrioGamesScreen() {
     router.push(`/game-detail/${gameId}` as Href);
   }, []);
 
-  const openBlitz = useCallback(() => {
-    router.push('/(tabs)/flow' as Href);
-  }, []);
-
-  const handleSurpriseMe = useCallback(() => {
+  const handleRandomInDomain = useCallback(() => {
     const pool = selectedWorld
       ? allGames.filter((g) => g.primaryCategory === selectedWorld.category)
       : allGames;
@@ -201,25 +186,25 @@ export default function BrioGamesScreen() {
             </Text>
             <View
               style={[
-                styles.countPill,
+                styles.countBadge,
                 {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.38 : 0.2),
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
               <Text
                 style={[
-                  styles.countPillText,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                  styles.countBadgeText,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.mono },
                 ]}>
-                {allGames.length} games
+                {allGames.length}
               </Text>
             </View>
           </View>
           <ThemeSwitchPill />
         </View>
 
-        {/* 2. Tactile Search Bar */}
+        {/* 2. Clean Hairline Search Input */}
         <View style={styles.searchSection}>
           <View
             style={[
@@ -227,13 +212,12 @@ export default function BrioGamesScreen() {
               {
                 backgroundColor: t.surface,
                 borderColor: searchFocused ? t.primary : t.border,
-                borderBottomColor: searchFocused ? t.primaryLip : t.cardLip,
               },
             ]}>
             <Search
-              size={18}
+              size={17}
               color={searchFocused ? t.primary : t.inkMuted}
-              strokeWidth={2.4}
+              strokeWidth={2}
             />
             <TextInput
               ref={searchInputRef}
@@ -242,61 +226,64 @@ export default function BrioGamesScreen() {
               onChangeText={setQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Search games or skills…"
+              placeholder="Search exercises or skills…"
               placeholderTextColor={t.inkMuted}
               returnKeyType="search"
               autoCorrect={false}
               autoCapitalize="none"
               clearButtonMode="never"
-              accessibilityLabel="Search games or skills"
+              accessibilityLabel="Search exercises or skills"
               style={[
                 styles.searchInput,
                 { color: t.ink, fontFamily: BrioFonts.sans },
               ]}
             />
             {hasQuery ? (
-              <BrioPressable
+              <Pressable
                 testID="games-search-clear"
+                accessibilityRole="button"
                 accessibilityLabel="Clear search"
+                hitSlop={8}
                 onPress={() => setQuery('')}
-                style={[
+                style={({ pressed }) => [
                   styles.clearSearchBtn,
                   { backgroundColor: t.surfaceAlt },
+                  pressed && styles.pressedFade,
                 ]}>
-                <X size={14} color={t.inkSecondary} strokeWidth={2.6} />
-              </BrioPressable>
+                <X size={13} color={t.inkSecondary} strokeWidth={2.2} />
+              </Pressable>
             ) : null}
           </View>
         </View>
 
-        {/* 3. 8 Illustrated 3D Domain World Cards */}
+        {/* 3. Calm 8-Domain Horizontal Filter Cards */}
         <View style={styles.sectionHeaderRow}>
           <Text
             style={[
               styles.sectionLabel,
               { color: t.inkMuted, fontFamily: BrioFonts.display },
             ]}>
-            WORLDS
+            DOMAINS
           </Text>
           {selectedWorld ? (
             <BrioPressable
               testID="games-world-reset-all"
-              accessibilityLabel="Show all worlds"
+              accessibilityLabel="All domains"
               onPress={() => setSelectedCategory(null)}
               style={[
-                styles.allResetPill,
+                styles.allResetChip,
                 {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.48 : 0.28),
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
-              <X size={12} color={t.primarySoftText} strokeWidth={2.8} />
+              <X size={12} color={t.inkSecondary} strokeWidth={2.2} />
               <Text
                 style={[
                   styles.allResetText,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.display },
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                 ]}>
-                All
+                All domains
               </Text>
             </BrioPressable>
           ) : null}
@@ -314,24 +301,16 @@ export default function BrioGamesScreen() {
             const isSelected = selectedCategory === world.category;
             const gameCount = countByCategory.get(world.category) ?? 0;
             const rating = ratingByCategory.get(world.category);
-            const cardBg = t.dark ? world.darkBg : world.pastelBg;
 
             return (
               <TactileCard
                 key={world.key}
                 testID={`world-card-${world.key}`}
-                accessibilityLabel={`${world.name}, ${gameCount} games${rating !== undefined ? `, rating ${rating}` : ''}`}
-                padding={12}
-                radius={22}
-                backgroundColor={cardBg}
-                borderColor={isSelected ? swatch.accent : swatch.softBorder}
-                lipColor={
-                  isSelected
-                    ? swatch.lip
-                    : t.dark
-                      ? hexAlpha(swatch.accent, 0.34)
-                      : swatch.softBorder
-                }
+                accessibilityLabel={`${world.name}, ${gameCount} ${gameCount === 1 ? 'game' : 'games'}${rating !== undefined ? `, rating ${rating.toLocaleString()}` : ''}`}
+                padding={10}
+                radius={14}
+                backgroundColor={t.surface}
+                borderColor={isSelected ? swatch.accent : t.border}
                 onPress={() =>
                   setSelectedCategory((prev) =>
                     prev === world.category ? null : world.category,
@@ -345,17 +324,13 @@ export default function BrioGamesScreen() {
                   style={[
                     styles.worldArtFrame,
                     {
-                      borderColor: isSelected
-                        ? swatch.accent
-                        : hexAlpha(swatch.accent, t.dark ? 0.4 : 0.24),
-                      backgroundColor: t.dark
-                        ? hexAlpha(swatch.accent, 0.14)
-                        : '#FFFFFF',
+                      backgroundColor: swatch.soft,
+                      borderColor: isSelected ? swatch.softBorder : t.border,
                     },
                   ]}>
                   <Image
                     source={world.art}
-                    style={styles.worldArtImg}
+                    style={styles.coverImg}
                     resizeMode="cover"
                   />
                 </View>
@@ -369,85 +344,53 @@ export default function BrioGamesScreen() {
                   {world.shortName}
                 </Text>
 
-                <View style={styles.worldMetaRow}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.worldCountText,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                    ]}>
-                    {gameCount} {gameCount === 1 ? 'game' : 'games'}
-                  </Text>
-                  {rating !== undefined ? (
-                    <View
-                      style={[
-                        styles.worldRatingBadge,
-                        {
-                          backgroundColor: isSelected
-                            ? swatch.accent
-                            : t.dark
-                              ? hexAlpha(swatch.accent, 0.22)
-                              : '#FFFFFF',
-                          borderColor: isSelected
-                            ? swatch.accent
-                            : swatch.softBorder,
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.worldMetaText,
+                    rating !== undefined
+                      ? {
+                          color: isSelected ? swatch.softText : t.inkSecondary,
+                          fontFamily: BrioFonts.mono,
+                        }
+                      : {
+                          color: t.inkMuted,
+                          fontFamily: BrioFonts.sans,
                         },
-                      ]}>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.worldRatingText,
-                          {
-                            color: isSelected
-                              ? swatch.onAccent
-                              : swatch.softText,
-                            fontFamily: BrioFonts.mono,
-                          },
-                        ]}>
-                        {rating}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
+                  ]}>
+                  {rating !== undefined
+                    ? rating.toLocaleString()
+                    : `${gameCount} ${gameCount === 1 ? 'game' : 'games'}`}
+                </Text>
               </TactileCard>
             );
           })}
         </ScrollView>
 
-        {/* 4. World Spotlight Banner (selected) OR Quick-Play Collections (unfiltered) */}
+        {/* 4. World Spotlight (filtered) OR Curated Collections (unfiltered & no search) */}
         {selectedWorld && selectedSwatch ? (
           <View style={styles.spotlightSection}>
             <TactileCard
               testID={`world-spotlight-${selectedWorld.key}`}
-              padding={16}
-              radius={24}
-              backgroundColor={
-                t.dark ? selectedWorld.darkBg : selectedWorld.pastelBg
-              }
-              borderColor={selectedSwatch.accent}
-              lipColor={selectedSwatch.lip}>
+              padding={14}
+              radius={16}
+              backgroundColor={t.surface}
+              borderColor={t.border}>
               <View style={styles.spotlightRow}>
-                <FloatingBob amplitude={2.5} duration={2900}>
-                  <View
-                    style={[
-                      styles.spotlightArtFrame,
-                      {
-                        borderColor: hexAlpha(
-                          selectedSwatch.accent,
-                          t.dark ? 0.55 : 0.35,
-                        ),
-                        backgroundColor: t.dark
-                          ? hexAlpha(selectedSwatch.accent, 0.16)
-                          : '#FFFFFF',
-                      },
-                    ]}>
-                    <Image
-                      source={selectedWorld.art}
-                      style={styles.spotlightArtImg}
-                      resizeMode="cover"
-                    />
-                  </View>
-                </FloatingBob>
+                <View
+                  style={[
+                    styles.spotlightArtFrame,
+                    {
+                      backgroundColor: selectedSwatch.soft,
+                      borderColor: selectedSwatch.softBorder,
+                    },
+                  ]}>
+                  <Image
+                    source={selectedWorld.art}
+                    style={styles.coverImg}
+                    resizeMode="cover"
+                  />
+                </View>
 
                 <View style={styles.spotlightBody}>
                   <View style={styles.spotlightTitleRow}>
@@ -462,19 +405,12 @@ export default function BrioGamesScreen() {
                     {selectedRating !== undefined ? (
                       <View
                         style={[
-                          styles.spotlightRatingPill,
+                          styles.spotlightRatingBadge,
                           {
-                            backgroundColor: t.dark
-                              ? hexAlpha(selectedSwatch.accent, 0.22)
-                              : '#FFFFFF',
+                            backgroundColor: selectedSwatch.soft,
                             borderColor: selectedSwatch.softBorder,
                           },
                         ]}>
-                        <Sparkles
-                          size={11}
-                          color={selectedSwatch.softText}
-                          strokeWidth={2.4}
-                        />
                         <Text
                           style={[
                             styles.spotlightRatingText,
@@ -483,7 +419,7 @@ export default function BrioGamesScreen() {
                               fontFamily: BrioFonts.mono,
                             },
                           ]}>
-                          {selectedRating}
+                          {selectedRating.toLocaleString()}
                         </Text>
                       </View>
                     ) : null}
@@ -498,25 +434,28 @@ export default function BrioGamesScreen() {
                     {selectedWorld.tagline}
                   </Text>
 
-                  <View style={styles.spotlightActionWrap}>
-                    <TactileButton
-                      testID="games-surprise-me-btn"
-                      label="Surprise Me"
-                      compact
-                      tone="custom"
-                      fillColor={selectedSwatch.accent}
-                      lipColor={selectedSwatch.lip}
-                      inkColor={selectedSwatch.onAccent}
-                      leftIcon={
-                        <Shuffle
-                          size={14}
-                          color={selectedSwatch.onAccent}
-                          strokeWidth={2.5}
-                        />
-                      }
-                      onPress={handleSurpriseMe}
-                    />
-                  </View>
+                  <Pressable
+                    testID="games-surprise-me-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Play random ${selectedWorld.name} exercise`}
+                    onPress={handleRandomInDomain}
+                    style={({ pressed }) => [
+                      styles.randomBtn,
+                      {
+                        backgroundColor: t.surfaceAlt,
+                        borderColor: t.border,
+                      },
+                      pressed && styles.pressedFade,
+                    ]}>
+                    <Shuffle size={13} color={t.inkSecondary} strokeWidth={2} />
+                    <Text
+                      style={[
+                        styles.randomBtnText,
+                        { color: t.ink, fontFamily: BrioFonts.display },
+                      ]}>
+                      Random
+                    </Text>
+                  </Pressable>
                 </View>
               </View>
             </TactileCard>
@@ -529,7 +468,7 @@ export default function BrioGamesScreen() {
                   styles.sectionLabel,
                   { color: t.inkMuted, fontFamily: BrioFonts.display },
                 ]}>
-                QUICK-PLAY COLLECTIONS
+                COLLECTIONS
               </Text>
             </View>
 
@@ -537,109 +476,63 @@ export default function BrioGamesScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.collectionsScroll}>
-              {BRIO_COLLECTIONS.map((collection) => {
-                const bg = t.dark ? collection.darkBg : collection.pastelBg;
-                const border = hexAlpha(
-                  collection.accent,
-                  t.dark ? 0.45 : 0.28,
-                );
-                const lip = t.dark
-                  ? hexAlpha(collection.lip, 0.72)
-                  : hexAlpha(collection.accent, 0.34);
-
-                return (
-                  <TactileCard
-                    key={collection.id}
-                    testID={`collection-card-${collection.id}`}
-                    accessibilityLabel={`Play ${collection.title}, ${collection.duration}`}
-                    padding={13}
-                    radius={20}
-                    backgroundColor={bg}
-                    borderColor={border}
-                    lipColor={lip}
-                    onPress={() => handleLaunchCollection(collection)}
-                    style={styles.collectionCard}>
-                    <View style={styles.collectionRow}>
-                      <View
-                        style={[
-                          styles.collectionArtFrame,
-                          {
-                            borderColor: hexAlpha(collection.accent, 0.38),
-                            backgroundColor: t.dark
-                              ? hexAlpha(collection.accent, 0.14)
-                              : '#FFFFFF',
-                          },
-                        ]}>
-                        <Image
-                          source={collection.art}
-                          style={styles.collectionArtImg}
-                          resizeMode="cover"
-                        />
-                      </View>
-
-                      <View style={styles.collectionInfo}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.collectionTitle,
-                            { color: t.ink, fontFamily: BrioFonts.display },
-                          ]}>
-                          {collection.title}
-                        </Text>
-                        <View
-                          style={[
-                            styles.collectionDurationPill,
-                            {
-                              backgroundColor: t.dark
-                                ? hexAlpha(collection.accent, 0.2)
-                                : '#FFFFFF',
-                              borderColor: hexAlpha(collection.accent, 0.32),
-                            },
-                          ]}>
-                          <Clock
-                            size={11}
-                            color={
-                              t.dark ? '#F5F7FF' : collection.lip
-                            }
-                            strokeWidth={2.5}
-                          />
-                          <Text
-                            style={[
-                              styles.collectionDurationText,
-                              {
-                                color: t.dark ? '#F5F7FF' : collection.lip,
-                                fontFamily: BrioFonts.mono,
-                              },
-                            ]}>
-                            {collection.duration}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View
-                        style={[
-                          styles.collectionPlayCircle,
-                          {
-                            backgroundColor: collection.accent,
-                            borderBottomColor: collection.lip,
-                          },
-                        ]}>
-                        <Play
-                          size={13}
-                          color="#FFFFFF"
-                          fill="#FFFFFF"
-                          strokeWidth={2}
-                        />
-                      </View>
+              {BRIO_COLLECTIONS.map((collection) => (
+                <TactileCard
+                  key={collection.id}
+                  testID={`collection-card-${collection.id}`}
+                  accessibilityLabel={`Play ${collection.title}, ${collection.duration}`}
+                  padding={11}
+                  radius={14}
+                  backgroundColor={t.surface}
+                  borderColor={t.border}
+                  onPress={() => handleLaunchCollection(collection)}
+                  style={styles.collectionCard}>
+                  <View style={styles.collectionRow}>
+                    <View
+                      style={[
+                        styles.collectionArtFrame,
+                        {
+                          backgroundColor: t.surfaceAlt,
+                          borderColor: t.border,
+                        },
+                      ]}>
+                      <Image
+                        source={collection.art}
+                        style={styles.coverImg}
+                        resizeMode="cover"
+                      />
                     </View>
-                  </TactileCard>
-                );
-              })}
+
+                    <View style={styles.collectionInfo}>
+                      <Text
+                        style={[
+                          styles.collectionTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {collection.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.collectionDuration,
+                          { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                        ]}>
+                        {collection.duration}
+                      </Text>
+                    </View>
+
+                    <ChevronRight
+                      size={15}
+                      color={t.inkMuted}
+                      strokeWidth={2}
+                    />
+                  </View>
+                </TactileCard>
+              ))}
             </ScrollView>
           </View>
         ) : null}
 
-        {/* 5. All 35 Playable Games — Tactile Arcade List */}
+        {/* 5. Playable Exercises — Split Non-Nested Editorial Rows */}
         <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
           <Text
             style={[
@@ -647,15 +540,15 @@ export default function BrioGamesScreen() {
               { color: t.inkMuted, fontFamily: BrioFonts.display },
             ]}>
             {selectedWorld
-              ? `${selectedWorld.name.toUpperCase()} GAMES`
+              ? `${selectedWorld.name.toUpperCase()} EXERCISES`
               : hasQuery
-                ? 'MATCHES'
-                : 'ALL GAMES'}
+                ? 'MATCHING EXERCISES'
+                : 'ALL EXERCISES'}
           </Text>
           <Text
             style={[
               styles.listCountLabel,
-              { color: t.inkSecondary, fontFamily: BrioFonts.mono },
+              { color: t.inkMuted, fontFamily: BrioFonts.mono },
             ]}>
             {filteredGames.length}
           </Text>
@@ -663,25 +556,39 @@ export default function BrioGamesScreen() {
 
         <View style={styles.gamesList}>
           {filteredGames.length === 0 ? (
+            /* 6. Clean Empty State */
             <TactileCard
               testID="games-empty-state"
-              padding={24}
-              radius={24}
+              padding={28}
+              radius={16}
               style={styles.emptyCard}>
-              <PipCompanion mood="focus" size={76} />
+              <View
+                style={[
+                  styles.emptyArtFrame,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Image
+                  source={BRIO_ART.pipFocus}
+                  style={styles.coverImg}
+                  resizeMode="cover"
+                />
+              </View>
               <Text
                 style={[
                   styles.emptyTitle,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                No games match that
+                No matching exercises
               </Text>
               <View style={styles.emptyBtnWrap}>
                 <TactileButton
                   testID="games-clear-filters-btn"
                   label="Clear filters"
                   compact
-                  tone="primary"
+                  tone="surface"
                   onPress={clearFilters}
                 />
               </View>
@@ -696,32 +603,43 @@ export default function BrioGamesScreen() {
               const filledDots = Math.min(MASTERY_DOT_COUNT, playedSessions);
 
               return (
-                <TactileCard
+                <View
                   key={game.id}
                   testID={`game-card-${game.id}`}
-                  accessibilityLabel={`${game.name}, ${world.shortName} ${identity.verb}`}
-                  padding={14}
-                  radius={20}
-                  onPress={() => openGameDetail(game.id)}>
-                  <View style={styles.gameRow}>
+                  style={[
+                    styles.gameCard,
+                    {
+                      backgroundColor: t.surface,
+                      borderColor: t.border,
+                      boxShadow: t.dark
+                        ? 'none'
+                        : '0 1px 4px rgba(15, 23, 42, 0.04)',
+                    },
+                  ]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${game.name}, ${world.name} · ${identity.verb}`}
+                    onPress={() => openGameDetail(game.id)}
+                    style={({ pressed }) => [
+                      styles.gameDetailPressable,
+                      pressed && styles.pressedFade,
+                    ]}>
                     <View
                       style={[
                         styles.gameArtFrame,
                         {
-                          backgroundColor: t.dark
-                            ? world.darkBg
-                            : world.pastelBg,
+                          backgroundColor: swatch.soft,
                           borderColor: swatch.softBorder,
                         },
                       ]}>
                       <Image
                         source={world.art}
-                        style={styles.gameArtImg}
+                        style={styles.coverImg}
                         resizeMode="cover"
                       />
                     </View>
 
-                    <View style={styles.gameCenter}>
+                    <View style={styles.gameTextCol}>
                       <Text
                         numberOfLines={1}
                         style={[
@@ -730,135 +648,62 @@ export default function BrioGamesScreen() {
                         ]}>
                         {game.name}
                       </Text>
-
-                      <View
+                      <Text
+                        numberOfLines={1}
                         style={[
-                          styles.domainVerbPill,
+                          styles.gameSubtitle,
                           {
-                            backgroundColor: swatch.soft,
-                            borderColor: swatch.softBorder,
+                            color: t.inkSecondary,
+                            fontFamily: BrioFonts.sans,
                           },
                         ]}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.domainVerbText,
-                            {
-                              color: swatch.softText,
-                              fontFamily: BrioFonts.sans,
-                            },
-                          ]}>
-                          {world.shortName} · {identity.verb}
-                        </Text>
-                      </View>
-
-                      <View
-                        accessible
-                        accessibilityLabel={`${filledDots} of ${MASTERY_DOT_COUNT} mastery`}
-                        style={styles.masteryRow}>
-                        {Array.from({ length: MASTERY_DOT_COUNT }, (_, idx) => {
-                          const active = idx < filledDots;
-                          return (
+                        {world.name} · {identity.verb}
+                      </Text>
+                      <View style={styles.masteryRow}>
+                        {Array.from(
+                          { length: MASTERY_DOT_COUNT },
+                          (_, idx) => (
                             <View
                               key={idx}
                               style={[
                                 styles.masteryDot,
                                 {
-                                  backgroundColor: active
-                                    ? swatch.accent
-                                    : t.dark
-                                      ? hexAlpha(swatch.accent, 0.2)
-                                      : t.track,
+                                  backgroundColor:
+                                    idx < filledDots ? swatch.accent : t.track,
                                 },
                               ]}
                             />
-                          );
-                        })}
+                          ),
+                        )}
                       </View>
                     </View>
+                  </Pressable>
 
-                    <TactileButton
-                      testID={`game-play-${game.id}`}
-                      label="Play"
-                      compact
-                      tone="custom"
-                      fillColor={swatch.accent}
-                      lipColor={swatch.lip}
-                      inkColor={swatch.onAccent}
-                      accessibilityLabel={`Play ${game.name}`}
-                      onPress={() => launchGame(game.id)}
-                      style={styles.gamePlayBtn}
-                    />
-                  </View>
-                </TactileCard>
+                  <Pressable
+                    testID={`game-play-${game.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Play ${game.name}`}
+                    onPress={() => launchGame(game.id)}
+                    style={({ pressed }) => [
+                      styles.gamePlayBtn,
+                      { backgroundColor: t.primarySoft },
+                      pressed && styles.pressedFade,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.gamePlayBtnText,
+                        {
+                          color: t.primarySoftText,
+                          fontFamily: BrioFonts.display,
+                        },
+                      ]}>
+                      Play
+                    </Text>
+                  </Pressable>
+                </View>
               );
             })
           )}
-        </View>
-
-        {/* 6. Bottom Blitz Banner */}
-        <View style={styles.blitzSection}>
-          <TactileCard
-            testID="games-blitz-banner"
-            accessibilityLabel="Try 60s Brio Blitz"
-            padding={14}
-            radius={22}
-            backgroundColor="#191D3A"
-            borderColor="#36407A"
-            lipColor="#0B0E22"
-            onPress={openBlitz}>
-            <View style={styles.blitzRow}>
-              <View style={styles.blitzArtFrame}>
-                <Image
-                  source={BRIO_ART.heroBlitzArena}
-                  style={styles.blitzArtImg}
-                  resizeMode="cover"
-                />
-              </View>
-
-              <View style={styles.blitzCopy}>
-                <View style={styles.blitzEyebrowRow}>
-                  <Zap
-                    size={12}
-                    color="#FFB020"
-                    fill="#FFB020"
-                    strokeWidth={2}
-                  />
-                  <Text
-                    style={[
-                      styles.blitzEyebrow,
-                      { fontFamily: BrioFonts.display },
-                    ]}>
-                    BRIO BLITZ
-                  </Text>
-                  {journal.data.blitzBest > 0 ? (
-                    <View style={styles.blitzBestPill}>
-                      <Text
-                        style={[
-                          styles.blitzBestText,
-                          { fontFamily: BrioFonts.mono },
-                        ]}>
-                        Best {journal.data.blitzBest.toLocaleString()}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.blitzTitle,
-                    { fontFamily: BrioFonts.display },
-                  ]}>
-                  Try 60s Brio Blitz
-                </Text>
-              </View>
-
-              <View style={styles.blitzArrowPill}>
-                <ArrowRight size={17} color="#1A1204" strokeWidth={2.8} />
-              </View>
-            </View>
-          </TactileCard>
         </View>
       </ScrollView>
     </BrioScreen>
@@ -868,6 +713,13 @@ export default function BrioGamesScreen() {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 36,
+  },
+  coverImg: {
+    width: '100%',
+    height: '100%',
+  },
+  pressedFade: {
+    opacity: 0.72,
   },
   header: {
     flexDirection: 'row',
@@ -883,19 +735,19 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.7,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
-  countPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  countBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
-  countPillText: {
+  countBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   searchSection: {
@@ -906,22 +758,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 50,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    minHeight: 44,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    paddingVertical: 10,
+    fontSize: 14.5,
+    fontWeight: '500',
+    paddingVertical: 9,
   },
   clearSearchBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -933,22 +784,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.9,
   },
-  allResetPill: {
+  allResetChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   allResetText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   worldsCarousel: {
     paddingHorizontal: 20,
@@ -960,46 +811,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   worldCardSelected: {
-    borderWidth: 2.5,
+    borderWidth: 1.5,
   },
   worldArtFrame: {
-    width: 76,
-    height: 76,
-    borderRadius: 18,
-    borderWidth: 1.5,
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    borderWidth: 1,
     overflow: 'hidden',
-    marginBottom: 10,
-  },
-  worldArtImg: {
-    width: '100%',
-    height: '100%',
+    marginBottom: 8,
   },
   worldTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: -0.25,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.15,
     textAlign: 'center',
   },
-  worldMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    marginTop: 4,
-  },
-  worldCountText: {
+  worldMetaText: {
     fontSize: 11.5,
-    fontWeight: '700',
-  },
-  worldRatingBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  worldRatingText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: '600',
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
   spotlightSection: {
@@ -1012,15 +843,11 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   spotlightArtFrame: {
-    width: 84,
-    height: 84,
-    borderRadius: 20,
-    borderWidth: 2,
+    width: 68,
+    height: 68,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: 'hidden',
-  },
-  spotlightArtImg: {
-    width: '100%',
-    height: '100%',
   },
   spotlightBody: {
     flex: 1,
@@ -1032,41 +859,50 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   spotlightTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     flexShrink: 1,
   },
-  spotlightRatingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  spotlightRatingBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
     borderRadius: 999,
     borderWidth: 1,
   },
   spotlightRatingText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   spotlightTagline: {
-    fontSize: 13.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     lineHeight: 18,
-    marginTop: 3,
+    marginTop: 2,
   },
-  spotlightActionWrap: {
+  randomBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    marginTop: 12,
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 11,
+    minHeight: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  randomBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   collectionsSection: {
-    marginTop: 16,
+    marginTop: 18,
   },
   collectionsScroll: {
     paddingHorizontal: 20,
-    gap: 12,
+    gap: 10,
     paddingBottom: 4,
   },
   collectionCard: {
@@ -1075,192 +911,117 @@ const styles = StyleSheet.create({
   collectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 10,
   },
   collectionArtFrame: {
-    width: 56,
-    height: 56,
-    borderRadius: 15,
-    borderWidth: 1.5,
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    borderWidth: 1,
     overflow: 'hidden',
-  },
-  collectionArtImg: {
-    width: '100%',
-    height: '100%',
   },
   collectionInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 6,
+    gap: 2,
   },
   collectionTitle: {
-    fontSize: 14.5,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
-  collectionDurationPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  collectionDurationText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  collectionPlayCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderBottomWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+  collectionDuration: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   gamesListHeader: {
-    marginTop: 20,
+    marginTop: 22,
   },
   listCountLabel: {
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   gamesList: {
     paddingHorizontal: 20,
     gap: 10,
   },
-  gameRow: {
+  gameCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    gap: 12,
+  },
+  gameDetailPressable: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   gameArtFrame: {
-    width: 54,
-    height: 54,
-    borderRadius: 15,
-    borderWidth: 1.5,
+    width: 50,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  gameArtImg: {
-    width: '100%',
-    height: '100%',
-  },
-  gameCenter: {
+  gameTextCol: {
     flex: 1,
     minWidth: 0,
-    gap: 5,
+    gap: 2,
   },
   gameName: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    letterSpacing: -0.25,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  domainVerbPill: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  domainVerbText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.1,
+  gameSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   masteryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 1,
+    marginTop: 4,
   },
   masteryDot: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: 999,
   },
   gamePlayBtn: {
-    minWidth: 74,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gamePlayBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   emptyCard: {
     alignItems: 'center',
   },
+  emptyArtFrame: {
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.3,
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.25,
     marginTop: 14,
   },
   emptyBtnWrap: {
     marginTop: 16,
-  },
-  blitzSection: {
-    paddingHorizontal: 20,
-    marginTop: 22,
-  },
-  blitzRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-  },
-  blitzArtFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 176, 32, 0.45)',
-    overflow: 'hidden',
-    backgroundColor: '#252B57',
-  },
-  blitzArtImg: {
-    width: '100%',
-    height: '100%',
-  },
-  blitzCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  blitzEyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  blitzEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 1,
-    color: '#FFB020',
-  },
-  blitzBestPill: {
-    marginLeft: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 176, 32, 0.18)',
-  },
-  blitzBestText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#FDE68A',
-    fontVariant: ['tabular-nums'],
-  },
-  blitzTitle: {
-    fontSize: 16.5,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-    color: '#F8FAFF',
-    marginTop: 3,
-  },
-  blitzArrowPill: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
-    backgroundColor: '#FFB020',
-    borderBottomWidth: 3,
-    borderBottomColor: '#C47700',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

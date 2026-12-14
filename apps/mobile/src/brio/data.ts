@@ -2,7 +2,8 @@
  * BRIO — Unified Local SQLite Journal Reader.
  *
  * Preserves 100% compatibility with the canonical offline SQLite database
- * (ratings, sessions, currency ledger, XP awards, streaks, and settings).
+ * (ratings, sessions, currency ledger, XP awards, streaks, claimable rewards,
+ * streak protection inventory, and settings).
  */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -15,7 +16,9 @@ import {
   progressionInputFingerprint,
   runProgressionSync,
 } from '@/progression/focus-sync';
-import { readCoveredDates } from '@/streaks';
+import { collectClaimableRewards } from '@/rewards/inbox';
+import { readCoveredDates, type StreakInventory } from '@/streaks';
+import { readInventory } from '@/streaks/inventory';
 
 export interface BrioJournalData {
   readonly ratings: DomainRating[];
@@ -34,6 +37,8 @@ export interface BrioJournalData {
   readonly totalSessions: number;
   readonly blitzBest: number;
   readonly blitzBestStreak: number;
+  readonly claimableCount: number;
+  readonly streakInventory: StreakInventory;
 }
 
 const EMPTY_JOURNAL: BrioJournalData = {
@@ -47,6 +52,8 @@ const EMPTY_JOURNAL: BrioJournalData = {
   totalSessions: 0,
   blitzBest: 0,
   blitzBestStreak: 0,
+  claimableCount: 0,
+  streakInventory: { freeze: 0, shield: 0, recovery: 0 },
 };
 
 function readNumberSetting(settings: Record<string, unknown> | undefined, key: string): number {
@@ -56,7 +63,8 @@ function readNumberSetting(settings: Record<string, unknown> | undefined, key: s
 
 async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
   const now = Date.now();
-  const [ratings, recent, balance, xp, awards, dates, profile] = await Promise.all([
+  const nowDate = new Date(now);
+  const [ratings, recent, balance, xp, awards, dates, profile, inbox] = await Promise.all([
     db.ratings.getRatings(),
     db.sessions.listRecent(60, now),
     db.ledger.getBalance(),
@@ -64,11 +72,12 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     db.xpAwards.getTotalAwardedXp(now),
     db.sessions.getDistinctActivityDates(now),
     db.profile.get(),
+    collectClaimableRewards(db, nowDate).catch(() => []),
   ]);
 
   const fingerprint = progressionInputFingerprint(recent[0] ?? null);
   if (progressionFocusSyncDue(now, fingerprint)) {
-    void runProgressionSync((d) => refreshProgression(db, d), new Date(now), fingerprint).catch(() => {});
+    void runProgressionSync((d) => refreshProgression(db, d), nowDate, fingerprint).catch(() => {});
   }
 
   const profileSettings = (profile?.settings ?? {}) as Record<string, unknown>;
@@ -94,6 +103,8 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     totalSessions: Math.max(recent.length, totalFromRatings),
     blitzBest,
     blitzBestStreak,
+    claimableCount: inbox.length,
+    streakInventory: readInventory(profileSettings),
   };
 }
 

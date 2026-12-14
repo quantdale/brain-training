@@ -72,16 +72,14 @@ export function Card({
           : theme.surface,
     borderRadius:
       shape === 'poster'
-        ? 18
+        ? 14
         : shape === 'soft' || variant === 'hero' || variant === 'stage'
-          ? 22
-          : 18,
+          ? 16
+          : 14,
     padding: PADDING[padding],
     ...Elevation[ELEVATION_BY_VARIANT[variant]],
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: theme.border,
-    borderBottomWidth: variant === 'stage' || variant === 'hero' || variant === 'raised' ? 4 : 3,
-    borderBottomColor: theme.borderStrong,
   };
 
   if (onPress) {

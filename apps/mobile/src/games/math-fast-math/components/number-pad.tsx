@@ -1,11 +1,9 @@
 /**
- * NumberPad — BRIO Physical 3D Mechanical Calculator Keycaps for Fast Math.
+ * NumberPad — Clean Elevate Tactile Keypad for Fast Math.
  *
- * A 3×4 tactile mechanical keypad (digits 1–9, backspace/0/submit) where every
- * keycap carries a physical 4px bottom bevel (`borderBottomWidth: 4`) that
- * depresses cleanly into its switch housing on tap, paired with crisp
- * JetBrainsMono digits, a warm coral backspace keycap, and an electric cobalt
- * (`#3B82F6`) submit keycap.
+ * A 3×4 tactile keypad (digits 1–9, backspace/0/submit) with crisp 1px borders
+ * and subtle 2px max bottom edge, JetBrainsMono digits, muted crimson backspace
+ * key, and calm steel-cobalt (`#3562AD`) submit key.
  *
  * Preserves semantic testIDs (`math-fast-math.digit.<d>`,
  * `math-fast-math.backspace`, `math-fast-math.submit`), memoization, and the
@@ -36,12 +34,11 @@ const ROWS: readonly (readonly (number | 'backspace' | 'submit')[])[] = [
   ['backspace', 0, 'submit'],
 ];
 
-const ELECTRIC_COBALT = '#3B82F6';
-const ELECTRIC_COBALT_LIP = '#1D5ED4';
-const ELECTRIC_COBALT_DARK_LIP = '#1E40AF';
+const STEEL_COBALT = '#3562AD';
+const STEEL_COBALT_EDGE = '#274C8C';
 
-const KEYCAP_LIP_DEPTH = 4;
-const KEYCAP_PRESSED_LIP = 1;
+const KEY_EDGE_DEPTH = 2;
+const KEY_PRESSED_EDGE = 1;
 
 export const NumberPad = memo(function NumberPad({
   onDigit,
@@ -56,8 +53,8 @@ export const NumberPad = memo(function NumberPad({
       style={[
         styles.padTray,
         {
-          backgroundColor: t.dark ? '#141A2E' : '#EAEFF9',
-          borderColor: t.dark ? '#283359' : '#D9E1F2',
+          backgroundColor: t.surfaceAlt,
+          borderColor: t.border,
         },
       ]}
       testID={testId(GAME_ID, 'number-pad')}
@@ -170,50 +167,28 @@ export const Key = memo(function Key({
   };
 
   const faceBg = accent
-    ? ELECTRIC_COBALT
+    ? STEEL_COBALT
     : isBackspace
       ? t.coralSoft
-      : t.dark
-        ? '#212A48'
-        : '#FFFFFF';
+      : t.surface;
 
   const borderColor = accent
-    ? t.dark
-      ? '#60A5FA'
-      : '#2563EB'
+    ? STEEL_COBALT_EDGE
     : isBackspace
-      ? hexAlpha(t.coral, t.dark ? 0.5 : 0.36)
-      : t.dark
-        ? '#34416E'
-        : '#D8E0F0';
+      ? hexAlpha(t.coral, t.dark ? 0.4 : 0.28)
+      : t.border;
 
-  const lipColor = accent
-    ? t.dark
-      ? ELECTRIC_COBALT_DARK_LIP
-      : ELECTRIC_COBALT_LIP
+  const edgeColor = accent
+    ? STEEL_COBALT_EDGE
     : isBackspace
-      ? t.dark
-        ? '#6B1830'
-        : '#F4A9BC'
-      : t.dark
-        ? '#0D1224'
-        : '#C3CEE6';
+      ? hexAlpha(t.coral, t.dark ? 0.5 : 0.34)
+      : t.cardLip;
 
   const glyphColor = accent
     ? '#FFFFFF'
     : isBackspace
-      ? t.coral
+      ? t.coralText
       : t.ink;
-
-  const glossColor = accent
-    ? 'rgba(255, 255, 255, 0.34)'
-    : isBackspace
-      ? t.dark
-        ? 'rgba(255, 255, 255, 0.10)'
-        : 'rgba(255, 255, 255, 0.72)'
-      : t.dark
-        ? 'rgba(255, 255, 255, 0.12)'
-        : 'rgba(255, 255, 255, 0.95)';
 
   return (
     <Pressable
@@ -231,20 +206,15 @@ export const Key = memo(function Key({
           {
             backgroundColor: faceBg,
             borderColor,
-            borderBottomColor: lipColor,
-            borderBottomWidth: isPressed ? KEYCAP_PRESSED_LIP : KEYCAP_LIP_DEPTH,
-            marginTop: isPressed ? KEYCAP_LIP_DEPTH - KEYCAP_PRESSED_LIP : 0,
+            borderBottomColor: edgeColor,
+            borderBottomWidth: isPressed ? KEY_PRESSED_EDGE : KEY_EDGE_DEPTH,
+            marginTop: isPressed ? KEY_EDGE_DEPTH - KEY_PRESSED_EDGE : 0,
           },
         ]}>
-        {/* Tactile top specular keycap rim */}
-        <View
-          style={[styles.specular, { backgroundColor: glossColor }]}
-          pointerEvents="none"
-        />
         {icon ? (
           <AppIcon
             name={icon}
-            size={24}
+            size={22}
             color={glyphColor}
             testID={`control-icon-${icon}`}
           />
@@ -260,42 +230,34 @@ export const Key = memo(function Key({
 
 const styles = StyleSheet.create({
   padTray: {
-    gap: 9,
+    gap: 8,
     alignSelf: 'stretch',
-    padding: 10,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    padding: 8,
+    borderRadius: 18,
+    borderWidth: 1,
   },
   row: {
     flexDirection: 'row',
-    gap: 9,
+    gap: 8,
   },
   keyWrap: {
     flex: 1,
-    height: 60,
-    minHeight: MIN_TOUCH_TARGET + 12,
+    height: 58,
+    minHeight: MIN_TOUCH_TARGET + 10,
   },
   keyFace: {
     flex: 1,
-    borderRadius: 17,
-    borderWidth: 1.5,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  specular: {
-    position: 'absolute',
-    top: 3,
-    left: 14,
-    right: 14,
-    height: 2.5,
-    borderRadius: 99,
-  },
   digitLabel: {
     fontFamily: BrioFonts.mono,
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: '800',
+    fontSize: 25,
+    lineHeight: 29,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 });

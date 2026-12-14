@@ -1,12 +1,12 @@
 /**
- * Game detail — `/game-detail/[id]` (BRIO Consumer Hero Page).
+ * Game detail — `/game-detail/[id]` (BRIO Calm Editorial Hero Page).
  *
- * Pastel / jewel framed 3D Domain World artwork (`world.art`), floating back &
- * favorite tactile controls, bold Manrope game title & domain badge, 3-tile
- * Personal Best / Sessions / Accuracy bento strip, chunky tactile
- * `<DifficultySelector>`, and full-width 3D `<TactileButton label="Play Now" />`
+ * Serene hairline-framed Domain World artwork (`world.art`), clean floating
+ * back & favorite controls, crisp Manrope game title & domain badge, calm
+ * neutral 3-tile Personal Best / Sessions / Accuracy bento strip, hairline
+ * `<DifficultySelector>`, and poised Slate-Cobalt `<TactileButton label="Play Now" />`
  * (single-step launch with `skipIntro=1`). Below the fold: Mastery, Detailed
- * Trends, and Recent Sessions inside crisp tactile cards.
+ * Trends, and Recent Sessions inside crisp hairline cards.
  *
  * Preserves all DB queries, favorite reconciliation, hooks above the
  * unknown-game early return, accessibility contracts, and `game-detail-*`
@@ -38,7 +38,6 @@ import { FloatingBob, TactileButton, TactileCard } from "@/brio/components";
 import {
   BrioFonts,
   domainKeyForCategory,
-  hexAlpha,
   useBrioTheme,
 } from "@/brio/theme";
 import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
@@ -269,15 +268,14 @@ export default function GameDetailScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.column}>
-          {/* BRIO Pastel / Jewel Framed 3D Domain World Hero */}
+          {/* Calm Editorial Domain World Hero */}
           <View
             testID="game-detail-mastery"
             style={[
               styles.heroFrame,
               {
                 backgroundColor: t.dark ? world.darkBg : world.pastelBg,
-                borderColor: domainSwatch.softBorder,
-                borderBottomColor: hexAlpha(domainSwatch.lip, t.dark ? 0.55 : 0.34),
+                borderColor: t.border,
               },
             ]}>
             <View style={styles.heroTopBar}>
@@ -291,11 +289,9 @@ export default function GameDetailScreen() {
                   {
                     backgroundColor: pressed ? t.surfaceAlt : t.surface,
                     borderColor: t.border,
-                    borderBottomColor: t.cardLip,
                   },
-                  pressed ? { transform: [{ translateY: 1.5 }] } : null,
                 ]}>
-                <ArrowLeft size={19} color={t.ink} strokeWidth={2.4} />
+                <ArrowLeft size={18} color={t.ink} strokeWidth={2.2} />
               </Pressable>
 
               <Pressable
@@ -316,32 +312,29 @@ export default function GameDetailScreen() {
                         ? t.surfaceAlt
                         : t.surface,
                     borderColor: currentFavorite ? t.coral : t.border,
-                    borderBottomColor: currentFavorite ? t.coralLip : t.cardLip,
                     opacity:
                       !loaded || favoriteOverride?.gameId === routeGameId
                         ? 0.45
                         : 1,
                   },
-                  pressed ? { transform: [{ translateY: 1.5 }] } : null,
                 ]}>
                 <Heart
-                  size={18}
+                  size={17}
                   color={currentFavorite ? "#FFFFFF" : t.inkSecondary}
                   fill={currentFavorite ? "#FFFFFF" : "transparent"}
-                  strokeWidth={2.3}
+                  strokeWidth={2.1}
                 />
               </Pressable>
             </View>
 
             <View style={styles.worldArtStage}>
-              <FloatingBob amplitude={5} duration={3000}>
+              <FloatingBob amplitude={2.5} duration={3600}>
                 <View
                   style={[
                     styles.worldArtTile,
                     {
                       backgroundColor: t.surface,
-                      borderColor: domainSwatch.softBorder,
-                      borderBottomColor: domainSwatch.lip,
+                      borderColor: t.border,
                     },
                   ]}>
                   <Image
@@ -433,15 +426,15 @@ export default function GameDetailScreen() {
               testID={showPlayedRecords ? "game-detail-records" : undefined}>
               <TactileCard
                 padding={13}
-                radius={18}
+                radius={14}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-best" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.amberSoft },
+                    { backgroundColor: t.surfaceAlt },
                   ]}>
-                  <Trophy size={15} color={t.amber} strokeWidth={2.4} />
+                  <Trophy size={15} color={t.inkSecondary} strokeWidth={2.1} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -463,15 +456,15 @@ export default function GameDetailScreen() {
 
               <TactileCard
                 padding={13}
-                radius={18}
+                radius={14}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-sessions" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.primarySoft },
+                    { backgroundColor: t.surfaceAlt },
                   ]}>
-                  <Flame size={15} color={t.primary} strokeWidth={2.4} />
+                  <Flame size={15} color={t.inkSecondary} strokeWidth={2.1} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -493,15 +486,15 @@ export default function GameDetailScreen() {
 
               <TactileCard
                 padding={13}
-                radius={18}
+                radius={14}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-average" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.mintSoft },
+                    { backgroundColor: t.surfaceAlt },
                   ]}>
-                  <Target size={15} color={t.mint} strokeWidth={2.4} />
+                  <Target size={15} color={t.inkSecondary} strokeWidth={2.1} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -858,9 +851,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   heroFrame: {
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingTop: 14,
     paddingHorizontal: 14,
     paddingBottom: 22,
@@ -877,25 +869,23 @@ const styles = StyleSheet.create({
   floatingOrb: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   worldArtStage: {
-    width: 196,
-    height: 196,
+    width: 176,
+    height: 176,
     alignItems: "center",
     justifyContent: "center",
     marginTop: -4,
   },
   worldArtTile: {
-    width: 176,
-    height: 176,
-    borderRadius: 38,
-    borderWidth: 2.5,
-    borderBottomWidth: 6,
+    width: 156,
+    height: 156,
+    borderRadius: 28,
+    borderWidth: 1,
     overflow: "hidden",
   },
   worldArtImage: {
@@ -917,9 +907,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderRadius: 999,
-    borderWidth: 1.5,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
   },
   domainDot: {
     width: 7,

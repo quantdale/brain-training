@@ -1,16 +1,15 @@
 /**
- * VerdictCue — BRIO Hyper Reflex Millisecond Readout & Joyful Verdict Badge.
+ * VerdictCue — Calm Elevate Millisecond Readout & Verdict Badge.
  *
- * Presents the reducer's authoritative `roundOutcome` in a 3D tactile arcade
+ * Presents the reducer's authoritative `roundOutcome` in a clean 1px hairline
  * capsule with circular vector status badge (`AppIcon`), accessible verbal
- * label, joyful arcade verdict badge (`LIGHTNING!`, `SHARP!`, `TOO SOON!`),
- * and bold tabular `JetBrainsMono` millisecond readout (`214 ms`).
+ * label, verdict pill, and crisp tabular `JetBrainsMono` millisecond readout.
  *
  * Non-interactive and fixed-height when empty (`outcome === null`) so showing
  * or clearing the cue never shifts layout or steals taps. Respects reduced motion.
  */
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
@@ -28,6 +27,8 @@ export interface VerdictCueProps {
   /** Optional measured reaction time (ms) for telemetry readout & speed band. */
   readonly reactionTimeMs?: number | null;
 }
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 type VerdictFamily = 'success' | 'danger' | 'warning';
 type BadgeTone = 'mint' | 'sky' | 'amber' | 'coral';
@@ -109,12 +110,12 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.88);
+    scale.setValue(0.95);
     const pop = Animated.spring(scale, {
       toValue: 1,
-      friction: 5.5,
+      friction: 6.5,
       tension: 260,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     pop.start();
     return () => {
@@ -127,11 +128,9 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
       <View
         style={[
           styles.capsule,
-          styles.capsuleEmpty,
           {
             backgroundColor: t.surfaceAlt,
             borderColor: t.border,
-            borderBottomColor: t.cardLip,
           },
         ]}
         importantForAccessibility="no-hide-descendants"
@@ -144,20 +143,17 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
     copy.family === 'success'
       ? {
           accent: t.mint,
-          lip: t.mintLip,
           soft: t.mintSoft,
           text: t.mintText,
         }
       : copy.family === 'warning'
         ? {
             accent: t.amber,
-            lip: t.amberLip,
             soft: t.amberSoft,
             text: t.amberText,
           }
         : {
             accent: t.coral,
-            lip: t.coralLip,
             soft: t.coralSoft,
             text: t.coralText,
           };
@@ -172,12 +168,12 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
 
   const badgeColors =
     badge.tone === 'sky'
-      ? { bg: t.skySoft, border: hexAlpha(t.sky, 0.5), text: t.skyText }
+      ? { bg: t.skySoft, border: hexAlpha(t.sky, 0.36), text: t.skyText }
       : badge.tone === 'mint'
-        ? { bg: t.mintSoft, border: hexAlpha(t.mint, 0.5), text: t.mintText }
+        ? { bg: t.mintSoft, border: hexAlpha(t.mint, 0.36), text: t.mintText }
         : badge.tone === 'amber'
-          ? { bg: t.amberSoft, border: hexAlpha(t.amber, 0.5), text: t.amberText }
-          : { bg: t.coralSoft, border: hexAlpha(t.coral, 0.5), text: t.coralText };
+          ? { bg: t.amberSoft, border: hexAlpha(t.amber, 0.36), text: t.amberText }
+          : { bg: t.coralSoft, border: hexAlpha(t.coral, 0.36), text: t.coralText };
 
   return (
     <Animated.View
@@ -186,19 +182,17 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
         styles.capsule,
         {
           backgroundColor: t.surface,
-          borderColor: hexAlpha(palette.accent, t.dark ? 0.58 : 0.44),
-          borderBottomColor: t.dark ? palette.lip : hexAlpha(palette.lip, 0.58),
+          borderColor: hexAlpha(palette.accent, t.dark ? 0.44 : 0.3),
           transform: [{ scale }],
         },
       ]}
       accessible
       accessibilityLabel={copy.accessibilityLabel}
       accessibilityLiveRegion="polite">
-      {/* Crisp top arcade accent bar */}
+      {/* Quiet top accent line */}
       <View
-        pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[styles.topBar, { backgroundColor: palette.accent }]}
+        style={[styles.topBar, { pointerEvents: 'none', backgroundColor: palette.accent }]}
       />
 
       {/* Verdict header row */}
@@ -206,15 +200,12 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
         <View
           style={[
             styles.iconBadge,
-            {
-              backgroundColor: palette.accent,
-              borderBottomColor: palette.lip,
-            },
+            { backgroundColor: palette.accent },
           ]}
           importantForAccessibility="no-hide-descendants">
           <AppIcon
             name={copy.icon}
-            size={18}
+            size={16}
             color="#FFFFFF"
             testID={`status-icon-${copy.icon}`}
           />
@@ -234,14 +225,14 @@ export function VerdictCue({ outcome, reactionTimeMs }: VerdictCueProps) {
         </View>
       </View>
 
-      {/* Bold tabular JetBrainsMono millisecond readout */}
+      {/* Tabular JetBrainsMono millisecond readout */}
       {roundedMs !== null ? (
         <View
           style={[
             styles.readoutRow,
             {
               backgroundColor: palette.soft,
-              borderColor: hexAlpha(palette.accent, t.dark ? 0.34 : 0.24),
+              borderColor: hexAlpha(palette.accent, t.dark ? 0.3 : 0.2),
             },
           ]}>
           <Text style={[styles.msValue, { color: t.ink }]}>{roundedMs}</Text>
@@ -258,81 +249,76 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     minHeight: MIN_TOUCH_TARGET + 16,
     paddingHorizontal: Spacing.three,
-    paddingTop: 16,
+    paddingTop: 14,
     paddingBottom: 14,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
-    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 10,
     overflow: 'hidden',
-  },
-  capsuleEmpty: {
-    borderBottomWidth: 3,
   },
   topBar: {
     position: 'absolute',
     top: 0,
-    left: 28,
-    right: 28,
-    height: 4,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
+    left: 24,
+    right: 24,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   iconBadge: {
-    width: 34,
-    height: 34,
+    width: 30,
+    height: 30,
     borderRadius: Radii.pill,
-    borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
     flex: 1,
     fontFamily: BrioFonts.display,
-    fontWeight: '800',
-    fontSize: 18,
-    lineHeight: 22,
-    letterSpacing: -0.2,
+    fontWeight: '700',
+    fontSize: 17,
+    lineHeight: 21,
+    letterSpacing: -0.15,
   },
   bandPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   bandText: {
     fontFamily: BrioFonts.mono,
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 11,
-    letterSpacing: 1.3,
+    letterSpacing: 1.1,
   },
   readoutRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 16,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
   },
   msValue: {
     fontFamily: BrioFonts.mono,
-    fontSize: 48,
-    lineHeight: 54,
+    fontSize: 44,
+    lineHeight: 50,
     fontWeight: '800',
-    letterSpacing: -1.5,
+    letterSpacing: -1.3,
     fontVariant: ['tabular-nums'],
   },
   msUnit: {
     fontFamily: BrioFonts.mono,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
 });

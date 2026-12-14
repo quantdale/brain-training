@@ -1,11 +1,11 @@
 /**
- * FeedbackPegs — BRIO Crisp Emerald (exact) & Amber (misplaced) Feedback Pips
+ * FeedbackPegs — Crisp Sage (exact) & Ochre (misplaced) Feedback Pips
  * for Code Cracker tabletop deduction rows.
  *
- * Dual-coded via glossy solid emerald marble pegs (with specular dot + lip)
- * vs crisp amber hollow rings AND explicit numeric caption
- * (`N exact · M color only`) so zero-match rows and color-vision-deficient
- * players get unmistakable feedback in both Daylight and Midnight modes.
+ * Dual-coded via solid sage ceramic dots vs crisp amber hollow rings AND
+ * explicit numeric caption (`N exact · M color only`) so zero-match rows and
+ * color-vision-deficient players get unmistakable feedback in both Light and
+ * Dark modes.
  */
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -50,19 +50,16 @@ export function FeedbackPegs({ feedback, testID }: FeedbackPegsProps) {
                   isExact
                     ? {
                         backgroundColor: t.mint,
-                        borderColor: 'rgba(255, 255, 255, 0.45)',
+                        borderColor: t.mintLip,
                         borderWidth: 1,
-                        borderBottomWidth: 2,
-                        borderBottomColor: t.mintLip,
                       }
                     : {
                         backgroundColor: t.amberSoft,
                         borderColor: t.amber,
-                        borderWidth: 2.4,
+                        borderWidth: 2,
                       },
-                ]}>
-                {isExact ? <View style={styles.pipSpecular} pointerEvents="none" /> : null}
-              </View>
+                ]}
+              />
             );
           })}
         </View>
@@ -80,10 +77,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radii.pill,
-    borderWidth: 1.25,
+    borderWidth: 1,
   },
   row: {
     flexDirection: 'row',
@@ -91,25 +88,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pip: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  pipSpecular: {
-    width: 4.5,
-    height: 3.5,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
-    transform: [{ translateX: -1.5 }, { translateY: -2 }],
   },
   caption: {
     fontFamily: BrioFonts.mono,
     fontSize: 11,
     lineHeight: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 });

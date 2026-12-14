@@ -44,6 +44,8 @@ import Volume2 from 'lucide-react-native/icons/volume-2';
 import VolumeX from 'lucide-react-native/icons/volume-x';
 import X from 'lucide-react-native/icons/x';
 
+import { Platform } from 'react-native';
+
 import { useTheme } from '@/hooks/use-theme';
 import type { ThemeColor } from '@/theme/tokens';
 
@@ -73,6 +75,18 @@ export interface AppIconProps extends Omit<LucideProps, 'color' | 'size'> {
 export function AppIcon({ name, size = 20, color, tone = 'textSecondary', ...rest }: AppIconProps) {
   const theme = useTheme();
   const Icon = ICONS[name];
+  if (Platform.OS === 'web') {
+    return (
+      <Icon
+        {...rest}
+        size={size}
+        color={color ?? theme[tone]}
+        strokeWidth={2}
+        aria-hidden
+        style={[{ pointerEvents: 'none' }, rest.style]}
+      />
+    );
+  }
   return (
     <Icon
       {...rest}

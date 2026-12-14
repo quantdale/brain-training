@@ -1,28 +1,28 @@
 /**
- * BlockShape — BRIO Monument-Valley × Brilliant 3D Tactile Spatial Block Card.
+ * BlockShape — Clean Architectural Stone & Slate Polyomino Card for Mental Rotation.
  *
- * Renders each polyomino on a crisp Daylight Studio / Midnight Arcade tactile
- * card (`borderBottomWidth: 4`) with a whisper-subtle geometric dot grid.
- * Each block is sculpted as a beveled 3D-shaded royal-indigo / coral / emerald /
- * amber tile with crisp top highlight, extruded 3D base pedestal, bottom facet
- * shade, and a high-contrast CVD-safe white geometric motif so blocks pop off
- * the card cleanly in both Light and Dark themes.
+ * Renders each polyomino on a crisp 1px hairline card with a subtle drafting
+ * dot grid. Each block is rendered as a matte architectural stone/slate tile
+ * with restrained edge shading and a high-contrast CVD-safe white geometric
+ * motif.
  *
  * On verdict reveal (`animateSpinBack`), the candidate smoothly spins back to
  * align with the target using React Native's `Animated` API, respecting
- * `usePrefersReducedMotion()`.
+ * `usePrefersReducedMotion()` and `useNativeDriver: Platform.OS !== 'web'`.
  */
 import { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import Svg, { Circle, G, Line, Polygon, Rect } from 'react-native-svg';
 
-import { hexAlpha, useBrioTheme } from '@/brio/theme';
+import { useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
 import { ThemeColor } from '@/constants/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
 import type { Block } from '../types';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 /** Palette slots for block colors; length must equal `BLOCK_COLOR_COUNT`. */
 export const BLOCK_PALETTE: readonly ThemeColor[] = ['accent', 'success', 'warning', 'danger'];
@@ -32,24 +32,24 @@ export const BLOCK_MOTIF_LABELS: readonly string[] = ['dot', 'diamond', 'bars', 
 
 interface SculptedBlockSwatch {
   readonly face: string;
-  readonly baseLip: string;
+  readonly edge: string;
   readonly rim: string;
 }
 
-/** Monument-Valley × Brilliant 3D block palette (Daylight Studio). */
+/** Architectural stone & slate block palette (Light). */
 const LIGHT_BLOCK_SWATCHES: readonly SculptedBlockSwatch[] = [
-  { face: '#4F46E5', baseLip: '#312E81', rim: 'rgba(255, 255, 255, 0.42)' }, // Royal Indigo
-  { face: '#FF4D6D', baseLip: '#BE123C', rim: 'rgba(255, 255, 255, 0.42)' }, // Vibrant Coral
-  { face: '#10B981', baseLip: '#047857', rim: 'rgba(255, 255, 255, 0.42)' }, // Mint Jade
-  { face: '#F59E0B', baseLip: '#B45309', rim: 'rgba(255, 255, 255, 0.48)' }, // Sunburst Amber
+  { face: '#4B5C9E', edge: '#38467A', rim: 'rgba(255, 255, 255, 0.28)' }, // Architectural Slate Indigo
+  { face: '#B85A68', edge: '#91424F', rim: 'rgba(255, 255, 255, 0.28)' }, // Dusty Terracotta Rose
+  { face: '#2E7D63', edge: '#205C48', rim: 'rgba(255, 255, 255, 0.28)' }, // Mineral Sage
+  { face: '#B57435', edge: '#8C5623', rim: 'rgba(255, 255, 255, 0.32)' }, // Warm Sandstone Ochre
 ];
 
-/** Monument-Valley × Brilliant 3D block palette (Midnight Arcade). */
+/** Architectural stone & slate block palette (Dark). */
 const DARK_BLOCK_SWATCHES: readonly SculptedBlockSwatch[] = [
-  { face: '#6366F1', baseLip: '#3730A3', rim: 'rgba(255, 255, 255, 0.46)' }, // Electric Indigo
-  { face: '#FF5C7C', baseLip: '#B81D40', rim: 'rgba(255, 255, 255, 0.46)' }, // Radiant Coral
-  { face: '#2DD4A0', baseLip: '#058C60', rim: 'rgba(255, 255, 255, 0.46)' }, // Luminous Mint
-  { face: '#FFB020', baseLip: '#B46900', rim: 'rgba(255, 255, 255, 0.50)' }, // Golden Amber
+  { face: '#6A7EC4', edge: '#475794', rim: 'rgba(255, 255, 255, 0.26)' }, // Muted Slate Blue
+  { face: '#C9707D', edge: '#994D59', rim: 'rgba(255, 255, 255, 0.26)' }, // Warm Clay Rose
+  { face: '#4E9E83', edge: '#34735D', rim: 'rgba(255, 255, 255, 0.26)' }, // Muted Celadon Sage
+  { face: '#C98F55', edge: '#996838', rim: 'rgba(255, 255, 255, 0.28)' }, // Muted Ochre Stone
 ];
 
 /** Default canvas size in px (shapes scale to fit). */
@@ -172,7 +172,7 @@ export const BlockShape = memo(function BlockShape({
       toValue: spinBackDegrees,
       duration: SPIN_BACK_MS,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     anim.start();
     return () => {
@@ -196,9 +196,8 @@ export const BlockShape = memo(function BlockShape({
   const tile = Math.max(12, cell - CELL_GAP);
   const offsetX = (size - spanX * cell) / 2 + CELL_GAP / 2;
   const offsetY = (size - spanY * cell) / 2 + CELL_GAP / 2 - 1;
-  const rx = Math.min(8, Math.round(tile * 0.2));
-  const bevel = Math.max(3, Math.round(tile * 0.14));
-  const extrudeY = Math.max(2.5, Math.round(tile * 0.08));
+  const rx = Math.min(7, Math.round(tile * 0.18));
+  const extrudeY = 1.5;
 
   // Coordinates follow this rendered orientation. Color groups + motifs preserve
   // the matching task without relying on hue alone or revealing the answer.
@@ -229,37 +228,14 @@ export const BlockShape = memo(function BlockShape({
           height: size,
           backgroundColor: t.surface,
           borderColor: kind === 'target' ? spatial.softBorder : t.border,
-          borderBottomColor:
-            kind === 'target'
-              ? t.dark
-                ? '#111530'
-                : hexAlpha(spatial.accent, 0.36)
-              : t.cardLip,
         },
       ]}
       testID={testId(GAME_ID, kind, 'shape')}
       accessible
       accessibilityRole="image"
       accessibilityLabel={description}>
-      {/* Crisp top studio card sheen */}
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.topSheen,
-          {
-            backgroundColor:
-              kind === 'target'
-                ? hexAlpha(spatial.accent, t.dark ? 0.45 : 0.35)
-                : t.dark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(255, 255, 255, 0.9)',
-          },
-        ]}
-      />
-
-      {/* Crisp Monument-Valley architectural drafting dot grid + origin pip */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Subtle architectural drafting dot grid + origin pip */}
+      <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           {Array.from({ length: dotGridCount }, (_, row) =>
             Array.from({ length: dotGridCount }, (_, col) => (
@@ -267,23 +243,23 @@ export const BlockShape = memo(function BlockShape({
                 key={`dot-${row}-${col}`}
                 cx={Math.round((col + 1) * dotStep)}
                 cy={Math.round((row + 1) * dotStep)}
-                r={1.15}
+                r={1}
                 fill={spatial.accent}
-                fillOpacity={t.dark ? 0.24 : 0.18}
+                fillOpacity={t.dark ? 0.2 : 0.15}
               />
             )),
           )}
           <Circle
             cx={half}
             cy={half}
-            r={2.2}
+            r={2}
             fill={spatial.accent}
-            fillOpacity={t.dark ? 0.45 : 0.32}
+            fillOpacity={t.dark ? 0.36 : 0.26}
           />
         </Svg>
       </View>
 
-      {/* Beveled 3D-shaded sculpted geometric polyomino layer */}
+      {/* Clean architectural stone/slate polyomino layer */}
       <Animated.View
         style={[
           styles.svgWrap,
@@ -296,29 +272,19 @@ export const BlockShape = memo(function BlockShape({
             const swatch = swatches[block.colorIndex % swatches.length];
             const cx = x + tile / 2;
             const cy = y + tile / 2;
-            const innerInset = bevel;
 
             return (
               <G key={index} testID={testId(GAME_ID, kind, 'block', String(index))}>
-                {/* Soft grounded drop shadow */}
-                <Rect
-                  x={x + 1}
-                  y={y + extrudeY + 2}
-                  width={tile}
-                  height={tile}
-                  rx={rx}
-                  fill={t.dark ? 'rgba(5, 8, 22, 0.56)' : 'rgba(28, 36, 72, 0.16)'}
-                />
-                {/* Physical 3D extruded bottom base pedestal */}
+                {/* Subtle architectural bottom edge */}
                 <Rect
                   x={x}
                   y={y + extrudeY}
                   width={tile}
                   height={tile}
                   rx={rx}
-                  fill={swatch.baseLip}
+                  fill={swatch.edge}
                 />
-                {/* Crisp sculpted block top face */}
+                {/* Crisp matte stone tile face */}
                 <Rect
                   x={x}
                   y={y}
@@ -327,33 +293,6 @@ export const BlockShape = memo(function BlockShape({
                   rx={rx}
                   fill={swatch.face}
                   stroke={swatch.rim}
-                  strokeWidth={1}
-                />
-                {/* Crisp top highlight bevel facet */}
-                <Polygon
-                  points={`${x + rx * 0.5},${y + 0.6} ${x + tile - rx * 0.5},${y + 0.6} ${x + tile - innerInset},${y + innerInset} ${x + innerInset},${y + innerInset}`}
-                  fill="rgba(255, 255, 255, 0.38)"
-                />
-                {/* Left light-catching bevel facet */}
-                <Polygon
-                  points={`${x + 0.6},${y + rx * 0.5} ${x + innerInset},${y + innerInset} ${x + innerInset},${y + tile - innerInset} ${x + 0.6},${y + tile - rx * 0.5}`}
-                  fill="rgba(255, 255, 255, 0.18)"
-                />
-                {/* Bottom shaded facet */}
-                <Polygon
-                  points={`${x + innerInset},${y + tile - innerInset} ${x + tile - innerInset},${y + tile - innerInset} ${x + tile - rx * 0.5},${y + tile - 0.6} ${x + rx * 0.5},${y + tile - 0.6}`}
-                  fill="rgba(0, 0, 0, 0.24)"
-                />
-                {/* Right shaded facet */}
-                <Polygon
-                  points={`${x + tile - innerInset},${y + innerInset} ${x + tile - 0.6},${y + rx * 0.5} ${x + tile - 0.6},${y + tile - rx * 0.5} ${x + tile - innerInset},${y + tile - innerInset}`}
-                  fill="rgba(0, 0, 0, 0.14)"
-                />
-                {/* Inner top-left specular crease */}
-                <Path
-                  d={`M ${x + innerInset} ${y + tile - innerInset} V ${y + innerInset} H ${x + tile - innerInset}`}
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.58)"
                   strokeWidth={1}
                 />
                 {/* CVD-safe crisp white geometric motif */}
@@ -370,19 +309,9 @@ export const BlockShape = memo(function BlockShape({
 const styles = StyleSheet.create({
   canvas: {
     position: 'relative',
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
-    borderRadius: 24,
+    borderWidth: 1,
+    borderRadius: 16,
     overflow: 'hidden',
-  },
-  topSheen: {
-    position: 'absolute',
-    top: 1,
-    left: 22,
-    right: 22,
-    height: 2,
-    borderRadius: 99,
-    zIndex: 2,
   },
   svgWrap: {
     flex: 1,

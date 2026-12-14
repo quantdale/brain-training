@@ -1,12 +1,12 @@
 /**
- * LegCompleteBeat — BRIO Joyful Between-Game Celebration Card for workout legs
- * 1..N-1.
+ * LegCompleteBeat — Calm Elevate Between-Game Beat Card for workout legs 1..N-1.
  *
- * Floating bespoke 3D Pip celebration artwork with radial ConfettiBurst, bold
- * Manrope "Nice work!" headline, tabular score % / +XP / +Gems reward pills,
- * tactile Next Game preview card with its 3D world sculpture, chunky 3D
- * TactileButton "Continue" CTA, and quiet "Skip next" / "Take a break" actions.
- * Preserves all exported props, busy disabling, accessibility labels, and testIDs.
+ * Serene ceramic `BRIO_ART.heroVictoryChest` emblem (1px hairline border),
+ * subtle `<ConfettiBurst />`, crisp Manrope "Nice work!" headline, quiet
+ * tabular score % / +XP / +Gems pills, hairline Next Game preview card, poised
+ * `<TactileButton>` "Continue" CTA, and quiet "Skip next" / "Take a break"
+ * actions. Preserves all exported props, busy disabling, accessibility labels,
+ * and testIDs.
  */
 import { ArrowRight, Check, Gem, Sparkles, Target } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import {
   Animated,
   Easing,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -26,7 +27,7 @@ import {
   FloatingBob,
   TactileButton,
 } from '@/brio/components';
-import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { BrioFonts, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { launchAnimation } from '@/components/ui/motion';
@@ -100,7 +101,7 @@ export function LegCompleteBeat({
         toValue: 1,
         duration: Motion.entrance,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     );
   }, [entrance, prefersReducedMotion]);
@@ -142,25 +143,23 @@ export function LegCompleteBeat({
           {
             backgroundColor: t.surface,
             borderColor: t.border,
-            borderBottomColor: t.cardLip,
           },
         ]}>
-        {/* Joyful Celebration Hero */}
+        {/* Serene Milestone Hero */}
         <View style={styles.heroBlock}>
           <View style={styles.artStage}>
-            <ConfettiBurst trigger={burstTick} count={18} radius={96} />
-            <FloatingBob amplitude={5} duration={2600}>
+            <ConfettiBurst trigger={burstTick} count={10} radius={72} />
+            <FloatingBob amplitude={2.5} duration={3600}>
               <View
                 style={[
                   styles.artFrame,
                   {
-                    backgroundColor: t.dark ? '#2B2014' : '#FFF7E6',
-                    borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.35),
-                    borderBottomColor: t.dark ? t.amberLip : hexAlpha(t.amber, 0.45),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
                 <Image
-                  source={BRIO_ART.pipCelebrate}
+                  source={BRIO_ART.heroVictoryChest}
                   style={styles.artImage}
                   resizeMode="cover"
                   accessibilityIgnoresInvertColors
@@ -177,7 +176,7 @@ export function LegCompleteBeat({
                   borderColor: t.surface,
                 },
               ]}>
-              <Check size={16} color="#FFFFFF" strokeWidth={3.2} />
+              <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
             </View>
           </View>
 
@@ -199,23 +198,23 @@ export function LegCompleteBeat({
             {completedGameName}
           </Text>
 
-          {/* Reward Pills */}
+          {/* Quiet Reward Pills */}
           <View style={styles.rewardRow}>
             {statSummary.length > 0 ? (
               <View
                 style={[
                   styles.rewardPill,
                   {
-                    backgroundColor: t.primarySoft,
-                    borderColor: hexAlpha(t.primary, t.dark ? 0.38 : 0.22),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
-                <Target size={13} color={t.primary} strokeWidth={2.5} />
+                <Target size={13} color={t.primary} strokeWidth={2.2} />
                 <Text
                   testID="workout-beat-score"
                   style={[
                     styles.rewardPillText,
-                    { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   {statSummary}
                 </Text>
@@ -227,15 +226,15 @@ export function LegCompleteBeat({
               style={[
                 styles.rewardPill,
                 {
-                  backgroundColor: t.mintSoft,
-                  borderColor: hexAlpha(t.mint, t.dark ? 0.4 : 0.26),
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
-              <Sparkles size={13} color={t.mint} strokeWidth={2.5} />
+              <Sparkles size={13} color={t.mint} strokeWidth={2.2} />
               <Text
                 style={[
                   styles.rewardPillText,
-                  { color: t.mintText, fontFamily: BrioFonts.mono },
+                  { color: t.ink, fontFamily: BrioFonts.mono },
                 ]}>
                 +{xp} XP
               </Text>
@@ -247,15 +246,15 @@ export function LegCompleteBeat({
                 style={[
                   styles.rewardPill,
                   {
-                    backgroundColor: t.amberSoft,
-                    borderColor: hexAlpha(t.amber, t.dark ? 0.42 : 0.28),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
-                <Gem size={13} color={t.amber} strokeWidth={2.4} />
+                <Gem size={13} color={t.amber} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.rewardPillText,
-                    { color: t.amberText, fontFamily: BrioFonts.mono },
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   +{currency} Gems
                 </Text>
@@ -270,11 +269,8 @@ export function LegCompleteBeat({
           style={[
             styles.nextCard,
             {
-              backgroundColor: t.dark ? t.surfaceAlt : nextSwatch.soft,
-              borderColor: nextSwatch.softBorder,
-              borderBottomColor: t.dark
-                ? hexAlpha(nextSwatch.accent, 0.36)
-                : nextSwatch.softBorder,
+              backgroundColor: t.surfaceAlt,
+              borderColor: t.border,
             },
           ]}>
           <View
@@ -282,7 +278,7 @@ export function LegCompleteBeat({
               styles.nextWorldFrame,
               {
                 backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
-                borderColor: nextSwatch.softBorder,
+                borderColor: t.border,
               },
             ]}>
             <Image
@@ -406,13 +402,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   card: {
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 22,
-    paddingTop: 28,
+    paddingTop: 26,
     paddingBottom: 20,
-    gap: 22,
+    gap: 20,
     overflow: 'hidden',
   },
   heroBlock: {
@@ -421,19 +416,18 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   artStage: {
-    width: 124,
-    height: 120,
+    width: 98,
+    height: 98,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
     position: 'relative',
   },
   artFrame: {
-    width: 108,
-    height: 108,
-    borderRadius: 30,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   artImage: {
@@ -442,26 +436,26 @@ const styles = StyleSheet.create({
   },
   checkSeal: {
     position: 'absolute',
-    right: 4,
+    right: 2,
     bottom: 2,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 3,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headline: {
-    fontSize: 30,
-    lineHeight: 35,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: '800',
-    letterSpacing: -0.7,
+    letterSpacing: -0.6,
     textAlign: 'center',
   },
   completedName: {
     fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '600',
+    letterSpacing: -0.15,
     textAlign: 'center',
   },
   rewardRow: {
@@ -477,12 +471,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   rewardPillText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -491,16 +485,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderRadius: 16,
+    borderWidth: 1,
     width: '100%',
   },
   nextWorldFrame: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   nextWorldArt: {

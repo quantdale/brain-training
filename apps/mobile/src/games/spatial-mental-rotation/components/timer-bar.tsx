@@ -1,9 +1,9 @@
 /**
- * TimerBar — BRIO Glossy Candy-Highlight Countdown Timer Bar for Mental Rotation.
+ * TimerBar — Clean Elevate Countdown Progress Bar for Mental Rotation.
  *
- * Pure view over `(remainingMs, budgetMs)` rendered with BRIO's glossy
- * `<ShinyProgressBar>` craft, shifting cleanly from royal indigo -> warm amber
- * -> vibrant coral in the final seconds, paired with a crisp tabular countdown
+ * Pure view over `(remainingMs, budgetMs)` rendered with a clean 6px
+ * `<ShinyProgressBar>`, shifting calmly from slate-cobalt -> muted ochre
+ * -> muted crimson in the final seconds, paired with a crisp tabular countdown
  * pill badge.
  */
 import { StyleSheet, Text, View } from 'react-native';
@@ -26,13 +26,13 @@ export function TimerBar({ remainingMs, budgetMs, testID }: TimerBarProps) {
   const isWarning = !isUrgent && fraction <= 0.5;
 
   const color = isUrgent ? t.coral : isWarning ? t.amber : t.primary;
-  const pillBg = isUrgent ? t.coralSoft : isWarning ? t.amberSoft : t.primarySoft;
+  const pillBg = isUrgent ? t.coralSoft : isWarning ? t.amberSoft : t.surfaceAlt;
   const pillBorder = isUrgent
-    ? hexAlpha(t.coral, 0.45)
+    ? hexAlpha(t.coral, 0.36)
     : isWarning
-      ? hexAlpha(t.amber, 0.45)
-      : t.domains.spatial.softBorder;
-  const pillText = isUrgent ? t.coralText : isWarning ? t.amberText : t.primarySoftText;
+      ? hexAlpha(t.amber, 0.36)
+      : t.border;
+  const pillText = isUrgent ? t.coralText : isWarning ? t.amberText : t.ink;
 
   const secondsLabel =
     clampedMs < 5000 && clampedMs > 0
@@ -44,19 +44,12 @@ export function TimerBar({ remainingMs, budgetMs, testID }: TimerBarProps) {
       style={styles.row}
       testID={testID}
       accessibilityLabel={`${Math.round(clampedMs / 1000)} seconds left`}>
-      <View
-        style={[
-          styles.trackFrame,
-          {
-            backgroundColor: t.track,
-            borderColor: t.border,
-          },
-        ]}>
+      <View style={styles.trackFrame}>
         <ShinyProgressBar
           progress={fraction}
           color={color}
-          height={12}
-          trackColor="transparent"
+          height={6}
+          trackColor={t.track}
         />
       </View>
 
@@ -88,17 +81,14 @@ const styles = StyleSheet.create({
   },
   trackFrame: {
     flex: 1,
-    borderRadius: 99,
-    borderWidth: 1,
-    overflow: 'hidden',
   },
   readoutPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    minWidth: 58,
-    paddingHorizontal: 10,
+    minWidth: 56,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
@@ -112,7 +102,7 @@ const styles = StyleSheet.create({
     fontFamily: BrioFonts.mono,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 });

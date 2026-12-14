@@ -1,14 +1,12 @@
 /**
- * BRIO — Joyful Precision Design System (60% Playful, 40% Professional).
+ * BRIO — Calm Editorial Design System (Elevate × NYT Games × Apple Editorial DNA).
  *
- * Two consumer-crafted worlds:
- *  - Daylight Studio (Light, DEFAULT): luminous porcelain-mist canvas (#F6F7FB),
- *    crisp white tactile keycap cards with physical bottom lips (#D5DCEA),
- *    vibrant electric indigo primary (#4F46E5), warm sunburst streak amber,
- *    and 8 pastel-framed 3D domain worlds.
- *  - Midnight Arcade (Dark): velvety twilight-indigo (#0F1221) — never dead
- *    void black — elevated slate-indigo cards (#181E34), crisp specular rims,
- *    and glowing jewel accents.
+ * Principles:
+ *  - 90% serene neutral canvas & crisp hairline-bordered cards, never garish or neon.
+ *  - One poised brand accent (Slate Cobalt #2B5CE6 light / #5C8AF0 dark).
+ *  - Muted, museum-grade editorial domain pigments (~40% lower saturation) paired
+ *    with matte ceramic & architectural stone artwork.
+ *  - Refined dark mode in deep neutral charcoal-slate (#101217 / #181B22).
  */
 import { useColorScheme } from 'react-native';
 
@@ -27,31 +25,31 @@ export interface DomainSwatch {
 
 export interface BrioTheme {
   readonly dark: boolean;
-  /** App background canvas. */
+  /** Serene page background canvas. */
   readonly canvas: string;
   /** Primary card surface. */
   readonly surface: string;
-  /** Subtle tinted raised surface / chips / wells. */
+  /** Quiet secondary/sunken surface for chips & inputs. */
   readonly surfaceAlt: string;
-  /** Sunken track / progress rail background. */
+  /** Progress track background. */
   readonly track: string;
-  /** Crisp card border. */
+  /** Hairline border (1px). */
   readonly border: string;
-  /** Physical 3D tactile card bottom lip. */
+  /** Subtle secondary border (retained as `cardLip` for compatibility; flat/subtle, never chunky). */
   readonly cardLip: string;
-  /** Primary bold ink. */
+  /** Primary ink. */
   readonly ink: string;
   /** Secondary body ink. */
   readonly inkSecondary: string;
-  /** Quiet metadata ink. */
+  /** Tertiary metadata ink. */
   readonly inkMuted: string;
-  /** Brand primary (Electric Indigo). */
+  /** Brand primary (Poised Elevate Slate-Cobalt). */
   readonly primary: string;
   readonly primaryLip: string;
   readonly primarySoft: string;
   readonly primarySoftText: string;
   readonly primaryOn: string;
-  /** Semantic accents + 3D tactile bottom lips. */
+  /** Restrained functional semantics. */
   readonly mint: string;
   readonly mintLip: string;
   readonly mintSoft: string;
@@ -78,229 +76,229 @@ export interface BrioTheme {
   readonly navActiveBg: string;
   readonly navActiveInk: string;
   readonly navIdleInk: string;
-  /** Domain palettes. */
+  /** 8 muted editorial domain palettes. */
   readonly domains: Record<DomainName, DomainSwatch>;
 }
 
 const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
   memory: {
-    accent: '#FF4D6D',
-    lip: '#D42A4C',
-    soft: '#FFF0F3',
-    softBorder: '#FFD0DA',
-    softText: '#B81D3E',
+    accent: '#B85A68',
+    lip: '#9A4754',
+    soft: '#F9F1F2',
+    softBorder: '#EAD8DB',
+    softText: '#8C3F4B',
     onAccent: '#FFFFFF',
   },
   attention: {
-    accent: '#FF8A00',
-    lip: '#D16C00',
-    soft: '#FFF4E5',
-    softBorder: '#FFDAB0',
-    softText: '#A85200',
+    accent: '#B57435',
+    lip: '#945D27',
+    soft: '#FAF4EC',
+    softBorder: '#EBDDD0',
+    softText: '#8A5420',
     onAccent: '#FFFFFF',
   },
   speed: {
-    accent: '#EAB308',
-    lip: '#B88600',
-    soft: '#FEFCE8',
-    softBorder: '#FDE68A',
-    softText: '#854D0E',
-    onAccent: '#1E1A06',
+    accent: '#9A8032',
+    lip: '#7D6725',
+    soft: '#F9F6EC',
+    softBorder: '#E8E1CC',
+    softText: '#756020',
+    onAccent: '#FFFFFF',
   },
   math: {
-    accent: '#3B82F6',
-    lip: '#1D5ED4',
-    soft: '#EFF6FF',
-    softBorder: '#BFDBFE',
-    softText: '#1D4ED8',
+    accent: '#3562AD',
+    lip: '#274C8C',
+    soft: '#EFF3FA',
+    softBorder: '#D8E2F2',
+    softText: '#264B8A',
     onAccent: '#FFFFFF',
   },
   language: {
-    accent: '#10B981',
-    lip: '#058C60',
-    soft: '#ECFDF5',
-    softBorder: '#A7F3D0',
-    softText: '#047857',
+    accent: '#2E7D63',
+    lip: '#22634D',
+    soft: '#EEF6F3',
+    softBorder: '#D4E7DF',
+    softText: '#21614C',
     onAccent: '#FFFFFF',
   },
   logic: {
-    accent: '#06B6D4',
-    lip: '#0288A1',
-    soft: '#ECFEFF',
-    softBorder: '#A5F3FC',
-    softText: '#0E7490',
+    accent: '#2A7585',
+    lip: '#1F5C69',
+    soft: '#EEF5F7',
+    softBorder: '#D3E4E8',
+    softText: '#1F5A66',
     onAccent: '#FFFFFF',
   },
   flexibility: {
-    accent: '#8B5CF6',
-    lip: '#6836D6',
-    soft: '#F5F3FF',
-    softBorder: '#DDD6FE',
-    softText: '#6D28D9',
+    accent: '#6A5A9E',
+    lip: '#534580',
+    soft: '#F4F2F9',
+    softBorder: '#E0DBF0',
+    softText: '#51437D',
     onAccent: '#FFFFFF',
   },
   spatial: {
-    accent: '#6366F1',
-    lip: '#4345C9',
-    soft: '#EEF2FF',
-    softBorder: '#C7D2FE',
-    softText: '#4338CA',
+    accent: '#4B5C9E',
+    lip: '#3A4880',
+    soft: '#F0F2F9',
+    softBorder: '#D9DDF0',
+    softText: '#39477D',
     onAccent: '#FFFFFF',
   },
 };
 
 const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
   memory: {
-    accent: '#FF5C7C',
-    lip: '#B82342',
-    soft: '#2B1726',
-    softBorder: '#59253F',
-    softText: '#FF9EB2',
-    onAccent: '#FFFFFF',
+    accent: '#D47F8C',
+    lip: '#A85A66',
+    soft: '#261C1F',
+    softBorder: '#3F2D32',
+    softText: '#E6AAB3',
+    onAccent: '#181214',
   },
   attention: {
-    accent: '#FF9F1C',
-    lip: '#B86600',
-    soft: '#2C2014',
-    softBorder: '#5C3F19',
-    softText: '#FFC875',
-    onAccent: '#1D1204',
+    accent: '#D49A62',
+    lip: '#A87544',
+    soft: '#26201A',
+    softBorder: '#3F342A',
+    softText: '#E6BE95',
+    onAccent: '#181410',
   },
   speed: {
-    accent: '#FACC15',
-    lip: '#A88200',
-    soft: '#292514',
-    softBorder: '#574B1A',
-    softText: '#FDE68A',
-    onAccent: '#1A1604',
+    accent: '#C9B165',
+    lip: '#9E8845',
+    soft: '#242219',
+    softBorder: '#3D3928',
+    softText: '#E0CF94',
+    onAccent: '#17150F',
   },
   math: {
-    accent: '#60A5FA',
-    lip: '#2563EB',
-    soft: '#14223B',
-    softBorder: '#264375',
-    softText: '#93C5FD',
-    onAccent: '#09162E',
+    accent: '#6D9AE0',
+    lip: '#4B75B8',
+    soft: '#1A2230',
+    softBorder: '#2C3A52',
+    softText: '#A4C1EE',
+    onAccent: '#0E1420',
   },
   language: {
-    accent: '#34D399',
-    lip: '#059669',
-    soft: '#122926',
-    softBorder: '#1E5448',
-    softText: '#6EE7B7',
-    onAccent: '#052118',
+    accent: '#5FB095',
+    lip: '#3F876F',
+    soft: '#182622',
+    softBorder: '#29423B',
+    softText: '#97D1BD',
+    onAccent: '#0E1916',
   },
   logic: {
-    accent: '#22D3EE',
-    lip: '#0891B2',
-    soft: '#112733',
-    softBorder: '#1C4E63',
-    softText: '#67E8F9',
-    onAccent: '#041C24',
+    accent: '#5FA8B8',
+    lip: '#3F808F',
+    soft: '#182428',
+    softBorder: '#293E45',
+    softText: '#96CBD6',
+    onAccent: '#0E171A',
   },
   flexibility: {
-    accent: '#A78BFA',
-    lip: '#6D28D9',
-    soft: '#221A3B',
-    softBorder: '#433075',
-    softText: '#C4B5FD',
-    onAccent: '#14092B',
+    accent: '#9A8AD0',
+    lip: '#7464AB',
+    soft: '#201D2C',
+    softBorder: '#37324C',
+    softText: '#BFB3E6',
+    onAccent: '#13101C',
   },
   spatial: {
-    accent: '#818CF8',
-    lip: '#4F46E5',
-    soft: '#1A1F3E',
-    softBorder: '#333C7A',
-    softText: '#A5B4FC',
-    onAccent: '#0B0E2E',
+    accent: '#7E8FD1',
+    lip: '#5B6CAD',
+    soft: '#1C1F2E',
+    softBorder: '#303652',
+    softText: '#B0BBE8',
+    onAccent: '#10121E',
   },
 };
 
 export const BRIO_LIGHT: BrioTheme = {
   dark: false,
-  canvas: '#F6F7FB',
+  canvas: '#F5F6F8',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF1F8',
-  track: '#E4E8F2',
-  border: '#E2E7F2',
-  cardLip: '#D2D9E8',
-  ink: '#151828',
-  inkSecondary: '#58617B',
-  inkMuted: '#8B94AD',
-  primary: '#4F46E5',
-  primaryLip: '#3730A3',
-  primarySoft: '#EEF2FF',
-  primarySoftText: '#3730A3',
+  surfaceAlt: '#EEF0F4',
+  track: '#E5E7EC',
+  border: '#E4E7EC',
+  cardLip: '#D8DCE4',
+  ink: '#14171F',
+  inkSecondary: '#5A6270',
+  inkMuted: '#8B93A1',
+  primary: '#2B5CE6',
+  primaryLip: '#2048B8',
+  primarySoft: '#EEF2FC',
+  primarySoftText: '#1E42A3',
   primaryOn: '#FFFFFF',
-  mint: '#10B981',
-  mintLip: '#047857',
-  mintSoft: '#E6F9F2',
-  mintText: '#047857',
-  amber: '#FF9500',
-  amberLip: '#CC7000',
-  amberSoft: '#FFF3DF',
-  amberText: '#B45309',
-  coral: '#FF4D6D',
-  coralLip: '#C9184A',
-  coralSoft: '#FFEBF0',
-  coralText: '#BE123C',
-  violet: '#7C3AED',
-  violetLip: '#5B21B6',
-  violetSoft: '#F3EEFF',
-  violetText: '#6D28D9',
-  sky: '#0EA5E9',
-  skyLip: '#0369A1',
-  skySoft: '#E8F7FF',
-  skyText: '#0369A1',
-  navBg: 'rgba(255, 255, 255, 0.96)',
-  navBorder: '#E2E7F2',
-  navActiveBg: '#EEF2FF',
-  navActiveInk: '#4F46E5',
-  navIdleInk: '#7E87A1',
+  mint: '#2E7D5B',
+  mintLip: '#216145',
+  mintSoft: '#ECF6F1',
+  mintText: '#205E43',
+  amber: '#B8732F',
+  amberLip: '#945920',
+  amberSoft: '#FBF4EC',
+  amberText: '#8C531C',
+  coral: '#C43E4B',
+  coralLip: '#9E2E39',
+  coralSoft: '#FCEFF1',
+  coralText: '#9A2B36',
+  violet: '#6A5A9E',
+  violetLip: '#534580',
+  violetSoft: '#F4F2F9',
+  violetText: '#51437D',
+  sky: '#2A7585',
+  skyLip: '#1F5C69',
+  skySoft: '#EEF5F7',
+  skyText: '#1F5A66',
+  navBg: 'rgba(255, 255, 255, 0.97)',
+  navBorder: '#E4E7EC',
+  navActiveBg: '#EEF2FC',
+  navActiveInk: '#2B5CE6',
+  navIdleInk: '#788090',
   domains: LIGHT_DOMAINS,
 };
 
 export const BRIO_DARK: BrioTheme = {
   dark: true,
-  canvas: '#0F1221',
-  surface: '#181E34',
-  surfaceAlt: '#212946',
-  track: '#273052',
-  border: '#2B355B',
-  cardLip: '#090C18',
-  ink: '#F5F7FF',
-  inkSecondary: '#A4AECB',
-  inkMuted: '#6D7799',
-  primary: '#6366F1',
-  primaryLip: '#4338CA',
-  primarySoft: '#222652',
-  primarySoftText: '#C7D2FE',
+  canvas: '#101217',
+  surface: '#181B22',
+  surfaceAlt: '#21252F',
+  track: '#272C37',
+  border: '#272C37',
+  cardLip: '#1D212B',
+  ink: '#F1F3F7',
+  inkSecondary: '#9AA2B2',
+  inkMuted: '#6B7384',
+  primary: '#5C8AF0',
+  primaryLip: '#426CCB',
+  primarySoft: '#1B253D',
+  primarySoftText: '#A5C0FA',
   primaryOn: '#FFFFFF',
-  mint: '#2DD4A0',
-  mintLip: '#058C60',
-  mintSoft: '#122E2A',
-  mintText: '#6EE7B7',
-  amber: '#FFB020',
-  amberLip: '#C47700',
-  amberSoft: '#2E2212',
-  amberText: '#FCD34D',
-  coral: '#FF5C7C',
-  coralLip: '#BD1E43',
-  coralSoft: '#301625',
-  coralText: '#FDA4AF',
-  violet: '#A78BFA',
-  violetLip: '#6D28D9',
-  violetSoft: '#241B42',
-  violetText: '#DDD6FE',
-  sky: '#38BDF8',
-  skyLip: '#0284C7',
-  skySoft: '#11283D',
-  skyText: '#7DD3FC',
-  navBg: 'rgba(21, 26, 46, 0.96)',
-  navBorder: '#2B355B',
-  navActiveBg: 'rgba(99, 102, 241, 0.22)',
-  navActiveInk: '#A5B4FC',
-  navIdleInk: '#7C86A8',
+  mint: '#52A882',
+  mintLip: '#3B8464',
+  mintSoft: '#172821',
+  mintText: '#8ED0B2',
+  amber: '#D49A62',
+  amberLip: '#A87544',
+  amberSoft: '#292118',
+  amberText: '#E6BE95',
+  coral: '#D96A75',
+  coralLip: '#AD4C56',
+  coralSoft: '#2C1B1E',
+  coralText: '#F0A3AB',
+  violet: '#9A8AD0',
+  violetLip: '#7464AB',
+  violetSoft: '#211E2D',
+  violetText: '#BFB3E6',
+  sky: '#5FA8B8',
+  skyLip: '#3F808F',
+  skySoft: '#182428',
+  skyText: '#96CBD6',
+  navBg: 'rgba(20, 23, 30, 0.97)',
+  navBorder: '#272C37',
+  navActiveBg: 'rgba(92, 138, 240, 0.16)',
+  navActiveInk: '#8BB0F7',
+  navIdleInk: '#767E90',
   domains: DARK_DOMAINS,
 };
 

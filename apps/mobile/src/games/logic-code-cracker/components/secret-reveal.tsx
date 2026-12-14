@@ -1,12 +1,12 @@
 /**
- * SecretReveal — BRIO Celebratory 3D Code Reveal Bar for Code Cracker.
+ * SecretReveal — Calm Ceramic Code Reveal Bar for Code Cracker.
  *
- * Shown during the roundResult phase to present the secret code as glossy
- * spherical 3D marbles (specular shine dot + physical bottom lip + `PegSymbol`)
- * nestled inside a warm sunlit/amber-accented celebratory tabletop tray.
+ * Shown during the roundResult phase to present the secret code as matte
+ * ceramic marbles (`PegSymbol`) nestled inside a crisp 1px hairline tabletop
+ * tray.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
@@ -17,6 +17,8 @@ import { COLOR_LIP_PALETTE, COLOR_NAMES, COLOR_PALETTE } from './color-picker';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 import { useCodePegSize } from './use-code-peg-size';
 import { GAME_ID } from '../types';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface SecretRevealProps {
   /** The secret code to reveal. */
@@ -38,8 +40,8 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
     const anim = Animated.spring(revealAnim, {
       toValue: 1,
       stiffness: 260,
-      damping: 17,
-      useNativeDriver: true,
+      damping: 20,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     anim.start();
     return () => {
@@ -49,12 +51,12 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
 
   const scale = revealAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.92, 1],
+    outputRange: [0.96, 1],
   });
 
   const radius = Math.round(pegSize / 2);
-  const specW = Math.max(6, Math.round(pegSize * 0.18));
-  const specH = Math.max(4, Math.round(pegSize * 0.13));
+  const specW = Math.max(5, Math.round(pegSize * 0.14));
+  const specH = Math.max(3, Math.round(pegSize * 0.09));
 
   return (
     <Animated.View
@@ -62,43 +64,34 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
         styles.banner,
         {
           backgroundColor: t.surface,
-          borderColor: hexAlpha(t.amber, t.dark ? 0.65 : 0.72),
-          borderBottomColor: t.amberLip,
+          borderColor: hexAlpha(t.amber, t.dark ? 0.44 : 0.36),
           opacity: revealAnim,
           transform: [{ scale }],
         },
       ]}
       testID={testId(GAME_ID, 'secret-reveal')}>
-      {/* Celebratory jewel accent strip along the top edge */}
+      {/* Quiet amber top hairline accent */}
       <View
-        style={[styles.topBand, { backgroundColor: t.amber }]}
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants">
-        <View style={styles.topBandGloss} />
-      </View>
+        style={[styles.topBand, { pointerEvents: 'none', backgroundColor: t.amber }]}
+        importantForAccessibility="no-hide-descendants"
+      />
 
-      {/* Joyful pill badge header */}
+      {/* Quiet pill badge header */}
       <View
         style={[
           styles.headerBadge,
           {
             backgroundColor: t.amberSoft,
-            borderColor: hexAlpha(t.amber, 0.4),
+            borderColor: hexAlpha(t.amber, 0.32),
           },
         ]}>
         <View
-          style={[styles.sparkleDot, { backgroundColor: t.amber }]}
-          pointerEvents="none"
+          style={[styles.sparkleDot, { pointerEvents: 'none', backgroundColor: t.amber }]}
           importantForAccessibility="no-hide-descendants"
         />
         <Text style={[styles.subtitle, { color: t.amberText }]}>
           The code was
         </Text>
-        <View
-          style={[styles.sparkleDot, { backgroundColor: t.mint }]}
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-        />
       </View>
 
       {/* Recessed marble showcase cradle */}
@@ -108,7 +101,6 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
           {
             backgroundColor: t.surfaceAlt,
             borderColor: t.border,
-            borderTopColor: t.cardLip,
           },
         ]}>
         <View style={styles.pegs} onLayout={onLayout} testID={testId(GAME_ID, 'secret-pegs')}>
@@ -124,32 +116,22 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
                   height: pegSize,
                   borderRadius: radius,
                   backgroundColor: COLOR_PALETTE[colorIndex],
+                  borderColor: COLOR_LIP_PALETTE[colorIndex],
                   borderBottomColor: COLOR_LIP_PALETTE[colorIndex],
                 },
               ]}>
               <View
                 style={[
-                  styles.domeSheen,
-                  {
-                    height: Math.max(8, Math.round(pegSize * 0.3)),
-                    borderRadius: radius,
-                  },
-                ]}
-                pointerEvents="none"
-              />
-              <View
-                style={[
                   styles.specularDot,
                   {
+                    pointerEvents: 'none',
                     width: specW,
                     height: specH,
                     borderRadius: specH / 2,
                   },
                 ]}
-                pointerEvents="none"
               />
-              <View style={styles.lowerShade} pointerEvents="none" />
-              <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.5)} />
+              <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.48)} />
             </View>
           ))}
         </View>
@@ -163,35 +145,29 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     width: '100%',
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 18,
+    borderWidth: 1,
     overflow: 'hidden',
-    paddingTop: 18,
-    paddingBottom: 16,
+    paddingTop: 16,
+    paddingBottom: 14,
     paddingHorizontal: Spacing.three,
     gap: 12,
   },
   topBand: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
-    height: 6,
-    justifyContent: 'center',
-  },
-  topBandGloss: {
-    height: 2,
-    marginHorizontal: 18,
-    borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.36)',
+    left: 24,
+    right: 24,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
   },
   headerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 13,
-    paddingVertical: 5,
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 99,
     borderWidth: 1,
   },
@@ -202,16 +178,15 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: BrioFonts.display,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 0.15,
   },
   showcase: {
     width: '100%',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderTopWidth: 2.5,
+    borderRadius: 14,
+    borderWidth: 1,
     paddingVertical: 14,
     paddingHorizontal: Spacing.two,
   },
@@ -223,33 +198,17 @@ const styles = StyleSheet.create({
   },
   peg: {
     flexShrink: 0,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.44)',
-    borderBottomWidth: 4,
+    borderWidth: 1,
+    borderBottomWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  domeSheen: {
-    position: 'absolute',
-    top: 2,
-    left: 5,
-    right: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.24)',
   },
   specularDot: {
     position: 'absolute',
     top: 5,
     left: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
     transform: [{ rotate: '-20deg' }],
-  },
-  lowerShade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
   },
 });

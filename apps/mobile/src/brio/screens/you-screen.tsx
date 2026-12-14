@@ -1,9 +1,8 @@
 /**
- * BRIO — You Screen (Living Companion Profile, 3D Collectible Trophy Case & Studio Settings).
+ * BRIO — Profile Screen (Composed Identity, Ceramic Milestones & Studio Settings).
  *
- * Inspired by Duolingo's charming profile, Apple Fitness's collectible 3D awards,
- * and crisp consumer iOS settings — crafted for both Daylight Studio (Light) and
- * Midnight Arcade (Dark) with full SQLite preference persistence.
+ * Calm, mature, neutral-first editorial profile inspired by Elevate Performance
+ * and Apple Health, with full SQLite preference persistence.
  */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -11,13 +10,8 @@ import {
   Check,
   ChevronRight,
   Database,
-  Flame,
-  Gem,
   Info,
-  Lock,
   SlidersHorizontal,
-  Sparkles,
-  Trophy,
   Vibrate,
   Volume2,
   X,
@@ -60,25 +54,25 @@ import {
 import {
   BrioPressable,
   BrioScreen,
-  ConfettiBurst,
-  FloatingBob,
   ShinyProgressBar,
   TactileButton,
   TactileCard,
   ThemeSwitchPill,
 } from '../components';
 import { useBrioJournal } from '../data';
-import { BrioFonts, hexAlpha, useBrioTheme } from '../theme';
+import { BrioFonts, useBrioTheme } from '../theme';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 type AppearanceOptionId = 'light' | 'dark' | 'system';
 
 const APPEARANCE_SEGMENTS: readonly { id: AppearanceOptionId; label: string }[] = [
-  { id: 'light', label: 'Daylight' },
-  { id: 'dark', label: 'Midnight' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
   { id: 'system', label: 'System' },
 ];
 
-interface EvaluatedTrophy {
+interface EvaluatedMilestone {
   readonly trophy: BrioTrophy;
   readonly unlocked: boolean;
   readonly progress: number;
@@ -86,7 +80,7 @@ interface EvaluatedTrophy {
 }
 
 /**
- * Crisp spring-animated consumer toggle switch.
+ * Calm spring-animated toggle switch (zero web-console warnings).
  */
 function BrioToggle({
   value,
@@ -113,13 +107,13 @@ function BrioToggle({
       toValue: value ? 1 : 0,
       stiffness: 420,
       damping: 26,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [knob, reduced, value]);
 
   const translateX = knob.interpolate({
     inputRange: [0, 1],
-    outputRange: [3, 25],
+    outputRange: [2, 22],
   });
 
   return (
@@ -133,8 +127,8 @@ function BrioToggle({
       style={[
         styles.toggleTrack,
         {
-          backgroundColor: value ? t.mint : t.track,
-          borderColor: value ? t.mintLip : t.border,
+          backgroundColor: value ? t.primary : t.track,
+          borderColor: value ? t.primary : t.border,
         },
       ]}>
       <Animated.View
@@ -159,8 +153,7 @@ export default function BrioYouScreen() {
   const themeId = settingsCtx?.themeId ?? DEFAULT_THEME_ID;
   const reduceMotionEnabled = Boolean(settingsCtx?.reduceAnimationsOverride);
 
-  const [inspectedTrophyId, setInspectedTrophyId] = useState<string | null>(null);
-  const [confettiTrigger, setConfettiTrigger] = useState(0);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
 
   const todayKey = useMemo(() => localDateString(new Date()), []);
   const level = levelForXp(d.xp);
@@ -178,7 +171,7 @@ export default function BrioYouScreen() {
     return new Set(d.ratings.filter((r) => r.sessions > 0).map((r) => r.domain)).size;
   }, [d.ratings]);
 
-  const evaluatedTrophies = useMemo<readonly EvaluatedTrophy[]>(() => {
+  const evaluatedMilestones = useMemo<readonly EvaluatedMilestone[]>(() => {
     const stats: BrioTrophyProgress = {
       totalSessions: d.totalSessions,
       streak: currentStreak,
@@ -198,41 +191,47 @@ export default function BrioYouScreen() {
   }, [currentStreak, d.blitzBest, d.totalSessions, domainsRated, level]);
 
   const unlockedCount = useMemo(
-    () => evaluatedTrophies.filter((item) => item.unlocked).length,
-    [evaluatedTrophies],
+    () => evaluatedMilestones.filter((item) => item.unlocked).length,
+    [evaluatedMilestones],
   );
 
   const inspected = useMemo(
     () =>
-      inspectedTrophyId
-        ? evaluatedTrophies.find((item) => item.trophy.id === inspectedTrophyId) ?? null
+      inspectedId
+        ? evaluatedMilestones.find((item) => item.trophy.id === inspectedId) ?? null
         : null,
-    [evaluatedTrophies, inspectedTrophyId],
+    [evaluatedMilestones, inspectedId],
   );
 
   const activeThemeChoice: AppearanceOptionId =
     themeId === 'light' || themeId === 'dark' || themeId === 'system' ? themeId : 'light';
 
-  const openTrophy = (entry: EvaluatedTrophy) => {
-    setInspectedTrophyId(entry.trophy.id);
-    if (entry.unlocked) {
-      setConfettiTrigger((n) => n + 1);
-      if (settings.haptics && Platform.OS !== 'web') {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      }
+  const inv = d.streakInventory;
+  const protectionCount = inv.freeze + inv.shield + inv.recovery;
+  const rewardsSubtitle = useMemo(() => {
+    if (d.claimableCount > 0 && protectionCount > 0) {
+      return `${d.claimableCount} ready to claim · ${protectionCount} protection ${
+        protectionCount === 1 ? 'item' : 'items'
+      }`;
     }
-  };
+    if (d.claimableCount > 0) {
+      return `${d.claimableCount} ready to claim`;
+    }
+    if (protectionCount > 0) {
+      return `${protectionCount} protection ${protectionCount === 1 ? 'item' : 'items'}`;
+    }
+    return `${d.balance.toLocaleString()} coins`;
+  }, [d.balance, d.claimableCount, protectionCount]);
 
-  const closeTrophy = () => {
-    setInspectedTrophyId(null);
-  };
-
-  const celebrateInspectedTrophy = () => {
-    if (!inspected?.unlocked) return;
-    setConfettiTrigger((n) => n + 1);
+  const openMilestone = (entry: EvaluatedMilestone) => {
+    setInspectedId(entry.trophy.id);
     if (settings.haptics && Platform.OS !== 'web') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      void Haptics.selectionAsync().catch(() => {});
     }
+  };
+
+  const closeMilestone = () => {
+    setInspectedId(null);
   };
 
   const selectAppearance = (next: AppearanceOptionId) => {
@@ -279,18 +278,6 @@ export default function BrioYouScreen() {
     router.push(route);
   };
 
-  const pipSource = level >= 5 ? BRIO_ART.pipCelebrate : BRIO_ART.pipHappy;
-  const pipHaloBg = level >= 5
-    ? t.dark
-      ? hexAlpha(t.amber, 0.16)
-      : '#FFF6E3'
-    : t.dark
-      ? hexAlpha(t.primary, 0.18)
-      : '#EEF2FF';
-  const pipRingBorder = level >= 5
-    ? hexAlpha(t.amber, t.dark ? 0.55 : 0.45)
-    : hexAlpha(t.primary, t.dark ? 0.55 : 0.34);
-
   return (
     <BrioScreen>
       <ScrollView
@@ -299,733 +286,610 @@ export default function BrioYouScreen() {
           styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom + 96, 112) },
         ]}>
-        {/* 1. Clean Header */}
-        <View style={styles.headerRow}>
-          <Text
-            style={[
-              styles.headerTitle,
-              { color: t.ink, fontFamily: BrioFonts.display },
-            ]}>
-            You
-          </Text>
-          <ThemeSwitchPill />
-        </View>
+        <View style={styles.column}>
+          {/* 1. Clean Editorial Header */}
+          <View style={styles.headerRow}>
+            <Text
+              style={[
+                styles.headerTitle,
+                { color: t.ink, fontFamily: BrioFonts.display },
+              ]}>
+              Profile
+            </Text>
+            <ThemeSwitchPill />
+          </View>
 
-        {/* 2. Living Companion Identity Hero Card */}
-        <TactileCard
-          padding={20}
-          radius={26}
-          testID="brio-you-hero"
-          style={styles.heroCard}>
-          <View style={styles.heroCenter}>
-            <FloatingBob amplitude={4} duration={2600}>
+          {/* 2. Composed Identity Card */}
+          <TactileCard
+            padding={20}
+            radius={16}
+            testID="brio-you-hero"
+            style={styles.heroCard}>
+            <View style={styles.heroCenter}>
               <View
                 style={[
-                  styles.pipFrameOuter,
+                  styles.emblemFrame,
                   {
-                    backgroundColor: pipHaloBg,
-                    borderColor: pipRingBorder,
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
                 <Image
-                  source={pipSource}
-                  style={styles.pipPortrait}
+                  source={BRIO_ART.heroVictoryChest}
+                  style={styles.emblemImage}
                   resizeMode="cover"
                   accessibilityIgnoresInvertColors
                 />
               </View>
-            </FloatingBob>
 
-            <Text
-              style={[
-                styles.rankTitle,
-                { color: t.ink, fontFamily: BrioFonts.display },
-              ]}>
-              {rank}
-            </Text>
-
-            <View
-              style={[
-                styles.levelPill,
-                {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.46 : 0.24),
-                },
-              ]}>
-              <Sparkles size={13} color={t.primary} strokeWidth={2.4} />
               <Text
                 style={[
-                  styles.levelPillText,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.display },
-                ]}>
-                Level {level}
-              </Text>
-            </View>
-
-            <View style={styles.xpMeterBlock}>
-              <ShinyProgressBar progress={progress} color={t.primary} height={12} />
-              <Text
-                style={[
-                  styles.xpLabel,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.mono },
-                ]}>
-                {xpInto.toLocaleString()} / {xpNeeded.toLocaleString()} XP
-              </Text>
-            </View>
-          </View>
-
-          {/* 3 Crisp Horizontal Stat Boxes */}
-          <View style={styles.statsRow} testID="brio-you-stats">
-            <View
-              style={[
-                styles.statBox,
-                {
-                  backgroundColor: t.amberSoft,
-                  borderColor: hexAlpha(t.amber, t.dark ? 0.36 : 0.25),
-                },
-              ]}>
-              <Flame size={18} color={t.amber} strokeWidth={2.4} />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statValue,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {currentStreak} days
-              </Text>
-              <Text
-                style={[
-                  styles.statLabel,
-                  { color: t.amberText, fontFamily: BrioFonts.sans },
-                ]}>
-                Streak
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statBox,
-                {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.4 : 0.24),
-                },
-              ]}>
-              <Gem
-                size={18}
-                color={t.dark ? t.amber : t.primary}
-                strokeWidth={2.3}
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statValue,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {d.balance.toLocaleString()}
-              </Text>
-              <Text
-                style={[
-                  styles.statLabel,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.sans },
-                ]}>
-                Gems
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statBox,
-                {
-                  backgroundColor: t.mintSoft,
-                  borderColor: hexAlpha(t.mint, t.dark ? 0.36 : 0.25),
-                },
-              ]}>
-              <Trophy size={18} color={t.mint} strokeWidth={2.3} />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statValue,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {unlockedCount}/{BRIO_TROPHIES.length}
-              </Text>
-              <Text
-                style={[
-                  styles.statLabel,
-                  { color: t.mintText, fontFamily: BrioFonts.sans },
-                ]}>
-                Trophies
-              </Text>
-            </View>
-          </View>
-        </TactileCard>
-
-        {/* 3. 3D Collectible Trophy Case */}
-        <View style={styles.sectionHeaderRow}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { color: t.ink, fontFamily: BrioFonts.display },
-            ]}>
-            Trophy Case
-          </Text>
-          <View
-            style={[
-              styles.countPill,
-              {
-                backgroundColor: unlockedCount > 0 ? t.mintSoft : t.surfaceAlt,
-                borderColor: unlockedCount > 0
-                  ? hexAlpha(t.mint, t.dark ? 0.42 : 0.28)
-                  : t.border,
-              },
-            ]}
-            testID="brio-trophies-unlocked-pill">
-            <Text
-              style={[
-                styles.countPillText,
-                {
-                  color: unlockedCount > 0 ? t.mintText : t.inkSecondary,
-                  fontFamily: BrioFonts.sans,
-                },
-              ]}>
-              {unlockedCount} unlocked
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.trophyGrid} testID="brio-trophy-grid">
-          {evaluatedTrophies.map((entry) => {
-            const { trophy, unlocked } = entry;
-            const artHaloBg = unlocked
-              ? t.dark
-                ? hexAlpha(trophy.accent, 0.22)
-                : trophy.pastelBg
-              : t.surfaceAlt;
-            const artBorderColor = unlocked
-              ? hexAlpha(trophy.accent, t.dark ? 0.56 : 0.36)
-              : t.border;
-
-            return (
-              <View key={trophy.id} style={styles.trophyCell}>
-                <TactileCard
-                  onPress={() => openTrophy(entry)}
-                  padding={14}
-                  radius={22}
-                  borderColor={
-                    unlocked
-                      ? hexAlpha(trophy.accent, t.dark ? 0.48 : 0.32)
-                      : t.border
-                  }
-                  lipColor={
-                    unlocked
-                      ? hexAlpha(trophy.accent, t.dark ? 0.34 : 0.26)
-                      : t.cardLip
-                  }
-                  testID={`brio-trophy-${trophy.id}`}
-                  accessibilityLabel={`${trophy.title}, ${unlocked ? 'Unlocked' : entry.status}`}
-                  style={styles.trophyCard}>
-                  {/* Top-right unlocked checkmark */}
-                  {unlocked ? (
-                    <View
-                      style={[
-                        styles.trophyCheckBadge,
-                        {
-                          backgroundColor: t.mint,
-                          borderColor: t.surface,
-                        },
-                      ]}>
-                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                    </View>
-                  ) : null}
-
-                  {/* 72x72 3D Trophy Artwork Stage */}
-                  <View
-                    style={[
-                      styles.trophyArtHalo,
-                      {
-                        backgroundColor: artHaloBg,
-                        borderColor: artBorderColor,
-                      },
-                    ]}>
-                    <Image
-                      source={trophy.art}
-                      style={[
-                        styles.trophyArtImg,
-                        { opacity: unlocked ? 1 : 0.55 },
-                      ]}
-                      resizeMode="cover"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </View>
-
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.trophyTitle,
-                      {
-                        color: unlocked ? t.ink : t.inkSecondary,
-                        fontFamily: BrioFonts.display,
-                      },
-                    ]}>
-                    {trophy.title}
-                  </Text>
-
-                  {unlocked ? (
-                    <View style={styles.trophyUnlockedRow}>
-                      <Sparkles size={11} color={t.mint} strokeWidth={2.5} />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.trophyUnlockedLabel,
-                          { color: t.mintText, fontFamily: BrioFonts.sans },
-                        ]}>
-                        Unlocked
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.trophyProgressWrap}>
-                      <ShinyProgressBar
-                        progress={entry.progress}
-                        color={trophy.accent}
-                        height={6}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.trophyProgressText,
-                          { color: t.inkMuted, fontFamily: BrioFonts.mono },
-                        ]}>
-                        {entry.status}
-                      </Text>
-                    </View>
-                  )}
-                </TactileCard>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* 4. Rewards & Quests Banner */}
-        <TactileCard
-          onPress={() => navigateTo('/rewards')}
-          padding={16}
-          radius={24}
-          backgroundColor={t.dark ? '#211B3B' : '#FFF7E8'}
-          borderColor={t.dark ? '#4B3E85' : '#FCD9A0'}
-          lipColor={t.dark ? '#130F26' : '#E8B668'}
-          testID="brio-rewards-banner"
-          accessibilityLabel={`Rewards and Streak Shields, ${d.balance} Gems`}
-          style={styles.rewardsBanner}>
-          <View style={styles.rewardsRow}>
-            <View
-              style={[
-                styles.chestFrame,
-                {
-                  borderColor: t.dark
-                    ? hexAlpha(t.amber, 0.45)
-                    : hexAlpha(t.amber, 0.35),
-                },
-              ]}>
-              <Image
-                source={BRIO_ART.heroVictoryChest}
-                style={styles.chestImg}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
-
-            <View style={styles.rewardsCopy}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.rewardsTitle,
+                  styles.rankTitle,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                Rewards & Streak Shields
+                {rank}
               </Text>
+
               <View
                 style={[
-                  styles.gemsPill,
+                  styles.levelPill,
                   {
-                    backgroundColor: t.dark
-                      ? hexAlpha(t.amber, 0.18)
-                      : '#FFFFFF',
-                    borderColor: hexAlpha(t.amber, t.dark ? 0.42 : 0.34),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
-                <Gem size={13} color={t.amber} strokeWidth={2.4} />
                 <Text
                   style={[
-                    styles.gemsPillText,
-                    { color: t.amberText, fontFamily: BrioFonts.mono },
+                    styles.levelPillText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  {d.balance.toLocaleString()} Gems
+                  Level {level}
+                </Text>
+              </View>
+
+              <View style={styles.xpMeterBlock}>
+                <ShinyProgressBar progress={progress} color={t.primary} height={6} />
+                <Text
+                  style={[
+                    styles.xpLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {xpInto.toLocaleString()} / {xpNeeded.toLocaleString()} XP
                 </Text>
               </View>
             </View>
 
-            <View
-              style={[
-                styles.bannerChevronCircle,
-                {
-                  backgroundColor: t.dark
-                    ? 'rgba(255, 255, 255, 0.1)'
-                    : 'rgba(255, 149, 0, 0.14)',
-                },
-              ]}>
-              <ChevronRight size={18} color={t.amber} strokeWidth={2.6} />
+            {/* 3 Clean Neutral Stat Cells */}
+            <View style={styles.statsRow} testID="brio-you-stats">
+              <View
+                style={[
+                  styles.statCell,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {currentStreak}d
+                </Text>
+                <Text
+                  style={[
+                    styles.statLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Streak
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.statCell,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {d.balance.toLocaleString()}
+                </Text>
+                <Text
+                  style={[
+                    styles.statLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Coins
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.statCell,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {unlockedCount}/{BRIO_TROPHIES.length}
+                </Text>
+                <Text
+                  style={[
+                    styles.statLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Milestones
+                </Text>
+              </View>
             </View>
-          </View>
-        </TactileCard>
+          </TactileCard>
 
-        {/* 5. Clean Consumer Studio Settings */}
-        <View style={styles.sectionHeaderRow}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { color: t.ink, fontFamily: BrioFonts.display },
-            ]}>
-            Settings
-          </Text>
-        </View>
-
-        <TactileCard
-          padding={0}
-          radius={24}
-          testID="brio-studio-settings"
-          style={styles.settingsCard}>
-          {/* Appearance 3-way tactile segmented selector */}
-          <View
-            style={[
-              styles.settingsBlock,
-              { borderBottomColor: t.border },
-            ]}>
+          {/* 3. Milestones Grid */}
+          <View style={styles.sectionHeaderRow}>
             <Text
               style={[
-                styles.settingsRowTitle,
+                styles.sectionTitle,
                 { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Appearance
+              Milestones
             </Text>
-
-            <View
+            <Text
               style={[
-                styles.segmentTrack,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
+                styles.sectionCount,
+                { color: t.inkMuted, fontFamily: BrioFonts.mono },
               ]}
-              testID="brio-appearance-picker">
-              {APPEARANCE_SEGMENTS.map((seg) => {
-                const active = activeThemeChoice === seg.id;
-                return (
-                  <Pressable
-                    key={seg.id}
-                    onPress={() => selectAppearance(seg.id)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`${seg.label} appearance`}
-                    testID={`brio-appearance-${seg.id}`}
-                    style={[
-                      styles.segmentPill,
-                      active && {
-                        backgroundColor: t.primary,
-                        borderBottomWidth: 2,
-                        borderBottomColor: t.primaryLip,
-                      },
-                    ]}>
+              testID="brio-trophies-unlocked-pill">
+              {unlockedCount} / {BRIO_TROPHIES.length}
+            </Text>
+          </View>
+
+          <View style={styles.milestoneGrid} testID="brio-trophy-grid">
+            {evaluatedMilestones.map((entry) => {
+              const { trophy, unlocked } = entry;
+
+              return (
+                <View key={trophy.id} style={styles.milestoneCell}>
+                  <TactileCard
+                    onPress={() => openMilestone(entry)}
+                    padding={14}
+                    radius={16}
+                    testID={`brio-trophy-${trophy.id}`}
+                    accessibilityLabel={`${trophy.title}, ${unlocked ? 'Unlocked' : entry.status}`}
+                    style={styles.milestoneCard}>
+                    {unlocked ? (
+                      <View
+                        style={[
+                          styles.milestoneCheckBadge,
+                          {
+                            backgroundColor: t.mintSoft,
+                            borderColor: t.border,
+                          },
+                        ]}>
+                        <Check size={12} color={t.mint} strokeWidth={2.6} />
+                      </View>
+                    ) : null}
+
+                    <View
+                      style={[
+                        styles.milestoneArtFrame,
+                        {
+                          backgroundColor: t.surfaceAlt,
+                          borderColor: t.border,
+                        },
+                      ]}>
+                      <Image
+                        source={trophy.art}
+                        style={[
+                          styles.milestoneArtImg,
+                          { opacity: unlocked ? 1 : 0.48 },
+                        ]}
+                        resizeMode="cover"
+                        accessibilityIgnoresInvertColors
+                      />
+                    </View>
+
                     <Text
                       numberOfLines={1}
                       style={[
-                        styles.segmentLabel,
+                        styles.milestoneTitle,
                         {
-                          color: active ? t.primaryOn : t.inkSecondary,
+                          color: unlocked ? t.ink : t.inkSecondary,
                           fontFamily: BrioFonts.display,
-                          fontWeight: active ? '800' : '600',
                         },
                       ]}>
-                      {seg.label}
+                      {trophy.title}
                     </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+
+                    <View style={styles.milestoneProgressWrap}>
+                      <ShinyProgressBar
+                        progress={entry.progress}
+                        color={unlocked ? t.mint : t.primary}
+                        height={4}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.milestoneStatus,
+                          {
+                            color: unlocked ? t.mintText : t.inkMuted,
+                            fontFamily: BrioFonts.mono,
+                          },
+                        ]}>
+                        {unlocked ? 'Completed' : entry.status}
+                      </Text>
+                    </View>
+                  </TactileCard>
+                </View>
+              );
+            })}
           </View>
 
-          {/* Sound Effects */}
-          <View
-            style={[
-              styles.settingsRow,
-              { borderBottomColor: t.border },
-            ]}>
-            <View
-              style={[
-                styles.settingsIconBadge,
-                { backgroundColor: t.primarySoft },
-              ]}>
-              <Volume2 size={17} color={t.primary} strokeWidth={2.3} />
+          {/* 4. Rewards & Streak Protection Row */}
+          <TactileCard
+            onPress={() => navigateTo('/rewards')}
+            padding={14}
+            radius={16}
+            testID="brio-rewards-banner"
+            accessibilityLabel={`Rewards and Streak Protection, ${rewardsSubtitle}`}>
+            <View style={styles.rewardsRow}>
+              <View
+                style={[
+                  styles.rewardsThumbWrap,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Image
+                  source={BRIO_ART.heroVictoryChest}
+                  style={styles.rewardsThumb}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+
+              <View style={styles.rewardsCopy}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.rewardsTitle,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  Rewards & Streak Protection
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.rewardsSubtitle,
+                    {
+                      color: d.claimableCount > 0 ? t.primary : t.inkSecondary,
+                      fontFamily: BrioFonts.sans,
+                    },
+                  ]}>
+                  {rewardsSubtitle}
+                </Text>
+              </View>
+
+              <ChevronRight size={18} color={t.inkMuted} strokeWidth={2} />
             </View>
+          </TactileCard>
+
+          {/* 5. Clean Studio Settings */}
+          <View style={styles.sectionHeaderRow}>
             <Text
               style={[
-                styles.settingsRowTitle,
-                styles.flex1,
-                { color: t.ink, fontFamily: BrioFonts.sans },
+                styles.sectionTitle,
+                { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Sound Effects
+              Settings
             </Text>
-            <BrioToggle
-              value={settings.sfx}
-              onToggle={toggleSound}
-              accessibilityLabel="Sound Effects"
-              testID="settings-sfx"
-            />
           </View>
 
-          {/* Haptic Feedback */}
-          <View
-            style={[
-              styles.settingsRow,
-              { borderBottomColor: t.border },
-            ]}>
+          <TactileCard
+            padding={0}
+            radius={16}
+            testID="brio-studio-settings"
+            style={styles.settingsCard}>
+            {/* Appearance 3-way clean hairline segmented control */}
             <View
               style={[
-                styles.settingsIconBadge,
-                { backgroundColor: t.violetSoft },
+                styles.settingsBlock,
+                { borderBottomColor: t.border },
               ]}>
-              <Vibrate size={17} color={t.violet} strokeWidth={2.3} />
-            </View>
-            <Text
-              style={[
-                styles.settingsRowTitle,
-                styles.flex1,
-                { color: t.ink, fontFamily: BrioFonts.sans },
-              ]}>
-              Haptic Feedback
-            </Text>
-            <BrioToggle
-              value={settings.haptics}
-              onToggle={toggleHaptics}
-              accessibilityLabel="Haptic Feedback"
-              testID="settings-haptics"
-            />
-          </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                Appearance
+              </Text>
 
-          {/* Reduce Motion */}
-          <View
-            style={[
-              styles.settingsRow,
-              { borderBottomColor: t.border },
-            ]}>
-            <View
-              style={[
-                styles.settingsIconBadge,
-                { backgroundColor: t.skySoft },
-              ]}>
-              <SlidersHorizontal size={17} color={t.sky} strokeWidth={2.3} />
+              <View
+                style={[
+                  styles.segmentTrack,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
+                ]}
+                testID="brio-appearance-picker">
+                {APPEARANCE_SEGMENTS.map((seg) => {
+                  const active = activeThemeChoice === seg.id;
+                  return (
+                    <Pressable
+                      key={seg.id}
+                      onPress={() => selectAppearance(seg.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`${seg.label} appearance`}
+                      testID={`brio-appearance-${seg.id}`}
+                      style={[
+                        styles.segmentPill,
+                        active && {
+                          backgroundColor: t.surface,
+                          borderColor: t.border,
+                          borderWidth: 1,
+                        },
+                      ]}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.segmentLabel,
+                          {
+                            color: active ? t.ink : t.inkSecondary,
+                            fontFamily: BrioFonts.sans,
+                            fontWeight: active ? '700' : '500',
+                          },
+                        ]}>
+                        {seg.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-            <Text
-              style={[
-                styles.settingsRowTitle,
-                styles.flex1,
-                { color: t.ink, fontFamily: BrioFonts.sans },
-              ]}>
-              Reduce Motion
-            </Text>
-            <BrioToggle
-              value={reduceMotionEnabled}
-              onToggle={toggleReduceMotion}
-              accessibilityLabel="Reduce Motion"
-              testID="settings-reduceAnimations"
-            />
-          </View>
 
-          {/* Backups & Data */}
-          <Pressable
-            onPress={() => navigateTo('/data-management')}
-            accessibilityRole="button"
-            accessibilityLabel="Backups and Data"
-            testID="profile-data-management"
-            style={({ pressed }) => [
-              styles.settingsRow,
-              {
-                borderBottomColor: t.border,
-                backgroundColor: pressed ? t.surfaceAlt : 'transparent',
-              },
-            ]}>
+            {/* Sound Effects */}
             <View
               style={[
-                styles.settingsIconBadge,
-                { backgroundColor: t.mintSoft },
+                styles.settingsRow,
+                { borderBottomColor: t.border },
               ]}>
-              <Database size={17} color={t.mint} strokeWidth={2.3} />
+              <View
+                style={[
+                  styles.settingsIconBadge,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <Volume2 size={16} color={t.inkSecondary} strokeWidth={2} />
+              </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  styles.flex1,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                Sound Effects
+              </Text>
+              <BrioToggle
+                value={settings.sfx}
+                onToggle={toggleSound}
+                accessibilityLabel="Sound Effects"
+                testID="settings-sfx"
+              />
             </View>
-            <Text
-              style={[
-                styles.settingsRowTitle,
-                styles.flex1,
-                { color: t.ink, fontFamily: BrioFonts.sans },
-              ]}>
-              Backups & Data
-            </Text>
-            <ChevronRight size={18} color={t.inkMuted} strokeWidth={2.2} />
-          </Pressable>
 
-          {/* About Brio */}
-          <Pressable
-            onPress={() => navigateTo('/about')}
-            accessibilityRole="button"
-            accessibilityLabel="About Brio"
-            testID="profile-about"
-            style={({ pressed }) => [
-              styles.settingsRow,
-              styles.settingsRowLast,
-              {
-                backgroundColor: pressed ? t.surfaceAlt : 'transparent',
-              },
-            ]}>
+            {/* Haptic Feedback */}
             <View
               style={[
-                styles.settingsIconBadge,
-                { backgroundColor: t.amberSoft },
+                styles.settingsRow,
+                { borderBottomColor: t.border },
               ]}>
-              <Info size={17} color={t.amber} strokeWidth={2.3} />
+              <View
+                style={[
+                  styles.settingsIconBadge,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <Vibrate size={16} color={t.inkSecondary} strokeWidth={2} />
+              </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  styles.flex1,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                Haptic Feedback
+              </Text>
+              <BrioToggle
+                value={settings.haptics}
+                onToggle={toggleHaptics}
+                accessibilityLabel="Haptic Feedback"
+                testID="settings-haptics"
+              />
             </View>
-            <Text
+
+            {/* Reduce Motion */}
+            <View
               style={[
-                styles.settingsRowTitle,
-                styles.flex1,
-                { color: t.ink, fontFamily: BrioFonts.sans },
+                styles.settingsRow,
+                { borderBottomColor: t.border },
               ]}>
-              About Brio
-            </Text>
-            <ChevronRight size={18} color={t.inkMuted} strokeWidth={2.2} />
-          </Pressable>
-        </TactileCard>
+              <View
+                style={[
+                  styles.settingsIconBadge,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <SlidersHorizontal size={16} color={t.inkSecondary} strokeWidth={2} />
+              </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  styles.flex1,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                Reduce Motion
+              </Text>
+              <BrioToggle
+                value={reduceMotionEnabled}
+                onToggle={toggleReduceMotion}
+                accessibilityLabel="Reduce Motion"
+                testID="settings-reduceAnimations"
+              />
+            </View>
+
+            {/* Backups & Data */}
+            <Pressable
+              onPress={() => navigateTo('/data-management')}
+              accessibilityRole="button"
+              accessibilityLabel="Backups and Data"
+              testID="profile-data-management"
+              style={({ pressed }) => [
+                styles.settingsRow,
+                {
+                  borderBottomColor: t.border,
+                  backgroundColor: pressed ? t.surfaceAlt : 'transparent',
+                },
+              ]}>
+              <View
+                style={[
+                  styles.settingsIconBadge,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <Database size={16} color={t.inkSecondary} strokeWidth={2} />
+              </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  styles.flex1,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                Backups & Data
+              </Text>
+              <ChevronRight size={17} color={t.inkMuted} strokeWidth={2} />
+            </Pressable>
+
+            {/* About */}
+            <Pressable
+              onPress={() => navigateTo('/about')}
+              accessibilityRole="button"
+              accessibilityLabel="About"
+              testID="profile-about"
+              style={({ pressed }) => [
+                styles.settingsRow,
+                styles.settingsRowLast,
+                {
+                  backgroundColor: pressed ? t.surfaceAlt : 'transparent',
+                },
+              ]}>
+              <View
+                style={[
+                  styles.settingsIconBadge,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <Info size={16} color={t.inkSecondary} strokeWidth={2} />
+              </View>
+              <Text
+                style={[
+                  styles.settingsRowTitle,
+                  styles.flex1,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}>
+                About
+              </Text>
+              <ChevronRight size={17} color={t.inkMuted} strokeWidth={2} />
+            </Pressable>
+          </TactileCard>
+        </View>
       </ScrollView>
 
-      {/* Full-Screen Trophy Inspection Modal */}
+      {/* Calm Full-Screen Milestone Inspection Modal */}
       <Modal
         visible={inspected !== null}
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={closeTrophy}>
+        onRequestClose={closeMilestone}>
         <View
-          style={[
-            styles.modalRoot,
-            { backgroundColor: t.canvas },
-          ]}
+          style={[styles.modalRoot, { backgroundColor: t.canvas }]}
           testID="brio-trophy-modal">
           {inspected ? (
-            <>
-              {/* Top-Right Close Pill */}
+            <View style={styles.modalColumn}>
+              {/* Top-Right Close Button */}
               <View
                 style={[
                   styles.modalTopBar,
                   { paddingTop: Math.max(insets.top + 12, 24) },
                 ]}>
                 <BrioPressable
-                  onPress={closeTrophy}
+                  onPress={closeMilestone}
                   haptic="selection"
-                  accessibilityLabel="Close trophy details"
+                  accessibilityLabel="Close milestone details"
                   testID="brio-trophy-modal-x"
                   style={[
                     styles.modalCloseBtn,
                     {
                       backgroundColor: t.surface,
                       borderColor: t.border,
-                      borderBottomColor: t.cardLip,
                     },
                   ]}>
-                  <X size={20} color={t.ink} strokeWidth={2.4} />
+                  <X size={18} color={t.inkSecondary} strokeWidth={2.2} />
                 </BrioPressable>
               </View>
 
-              {/* Centered 3D Trophy Showcase */}
+              {/* Centered Ceramic Emblem Showcase */}
               <View style={styles.modalStage}>
-                <View style={styles.modalArtHost}>
-                  {/* Ambient radial accent glow */}
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.modalGlowHalo,
-                      {
-                        backgroundColor: hexAlpha(
-                          inspected.trophy.accent,
-                          inspected.unlocked
-                            ? t.dark
-                              ? 0.24
-                              : 0.16
-                            : t.dark
-                              ? 0.08
-                              : 0.06,
-                        ),
-                      },
-                    ]}
-                  />
-
-                  {inspected.unlocked ? (
-                    <ConfettiBurst trigger={confettiTrigger} count={22} radius={122} />
-                  ) : null}
-
-                  <BrioPressable
-                    onPress={celebrateInspectedTrophy}
-                    disabled={!inspected.unlocked}
-                    haptic="none"
-                    accessibilityLabel={inspected.trophy.title}>
-                    <FloatingBob amplitude={6} duration={2600}>
-                      <View
-                        style={[
-                          styles.modalTrophyFrame,
-                          {
-                            backgroundColor: t.dark
-                              ? hexAlpha(inspected.trophy.accent, 0.2)
-                              : inspected.trophy.pastelBg,
-                            borderColor: inspected.unlocked
-                              ? hexAlpha(inspected.trophy.accent, t.dark ? 0.65 : 0.45)
-                              : t.border,
-                          },
-                        ]}>
-                        <Image
-                          source={inspected.trophy.art}
-                          style={[
-                            styles.modalTrophyImg,
-                            { opacity: inspected.unlocked ? 1 : 0.55 },
-                          ]}
-                          resizeMode="cover"
-                          accessibilityIgnoresInvertColors
-                        />
-                      </View>
-                    </FloatingBob>
-                  </BrioPressable>
-                </View>
-
-                {/* Status Badge */}
                 <View
                   style={[
-                    styles.modalStatusBadge,
+                    styles.modalEmblemFrame,
+                    {
+                      backgroundColor: t.surface,
+                      borderColor: t.border,
+                    },
+                  ]}>
+                  <Image
+                    source={inspected.trophy.art}
+                    style={[
+                      styles.modalEmblemImg,
+                      { opacity: inspected.unlocked ? 1 : 0.48 },
+                    ]}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.modalStatusPill,
                     {
                       backgroundColor: inspected.unlocked ? t.mintSoft : t.surfaceAlt,
-                      borderColor: inspected.unlocked
-                        ? hexAlpha(t.mint, t.dark ? 0.48 : 0.34)
-                        : t.border,
+                      borderColor: t.border,
                     },
                   ]}>
                   {inspected.unlocked ? (
-                    <Sparkles size={14} color={t.mint} strokeWidth={2.5} />
-                  ) : (
-                    <Lock size={13} color={t.inkSecondary} strokeWidth={2.3} />
-                  )}
+                    <Check size={13} color={t.mint} strokeWidth={2.6} />
+                  ) : null}
                   <Text
                     style={[
                       styles.modalStatusText,
                       {
                         color: inspected.unlocked ? t.mintText : t.inkSecondary,
-                        fontFamily: BrioFonts.display,
+                        fontFamily: BrioFonts.sans,
                       },
                     ]}>
-                    {inspected.unlocked ? 'Unlocked!' : 'In Progress'}
+                    {inspected.unlocked ? 'Completed' : 'In Progress'}
                   </Text>
                 </View>
 
@@ -1045,10 +909,9 @@ export default function BrioYouScreen() {
                   {inspected.trophy.criterion}
                 </Text>
 
-                {/* Glossy Progress Card */}
                 <TactileCard
                   padding={16}
-                  radius={20}
+                  radius={16}
                   style={styles.modalProgressCard}>
                   <View style={styles.modalProgressHeader}>
                     <Text
@@ -1071,13 +934,13 @@ export default function BrioYouScreen() {
                   </View>
                   <ShinyProgressBar
                     progress={inspected.progress}
-                    color={inspected.unlocked ? t.mint : inspected.trophy.accent}
-                    height={14}
+                    color={inspected.unlocked ? t.mint : t.primary}
+                    height={6}
                   />
                 </TactileCard>
               </View>
 
-              {/* Bottom Chunky Tactile Close Button */}
+              {/* Footer Close Action */}
               <View
                 style={[
                   styles.modalFooter,
@@ -1085,12 +948,12 @@ export default function BrioYouScreen() {
                 ]}>
                 <TactileButton
                   label="Close"
-                  tone={inspected.unlocked ? 'mint' : 'primary'}
-                  onPress={closeTrophy}
+                  tone="primary"
+                  onPress={closeMilestone}
                   testID="brio-trophy-modal-close"
                 />
               </View>
-            </>
+            </View>
           ) : null}
         </View>
       </Modal>
@@ -1102,60 +965,62 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 10,
-    gap: 18,
   },
+  column: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    gap: 16,
+  },
+
+  /* Header */
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    paddingVertical: 2,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.6,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
+
+  /* Composed Identity Card */
   heroCard: {
     gap: 18,
   },
   heroCenter: {
     alignItems: 'center',
   },
-  pipFrameOuter: {
-    width: 108,
-    height: 108,
-    borderRadius: 34,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 4,
+  emblemFrame: {
+    width: 80,
+    height: 80,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  pipPortrait: {
-    width: 96,
-    height: 96,
-    borderRadius: 28,
+  emblemImage: {
+    width: '100%',
+    height: '100%',
   },
   rankTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.35,
     marginTop: 12,
     textAlign: 'center',
   },
   levelPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
-    marginTop: 8,
+    borderWidth: 1,
+    marginTop: 6,
   },
   levelPillText: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.1,
+    fontSize: 12,
+    fontWeight: '600',
   },
   xpMeterBlock: {
     width: '100%',
@@ -1164,7 +1029,7 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
@@ -1172,258 +1037,227 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  statBox: {
+  statCell: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    gap: 4,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 3,
   },
   statValue: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   statLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    fontSize: 11.5,
+    fontWeight: '500',
   },
+
+  /* Section Header */
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 2,
     marginTop: 4,
-    marginBottom: -6,
+    marginBottom: -4,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
-  countPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1.5,
-  },
-  countPillText: {
-    fontSize: 12,
-    fontWeight: '800',
+  sectionCount: {
+    fontSize: 12.5,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  trophyGrid: {
+
+  /* Milestones 2-Column Grid */
+  milestoneGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -6,
+    marginHorizontal: -5,
   },
-  trophyCell: {
+  milestoneCell: {
     width: '50%',
-    padding: 6,
+    padding: 5,
   },
-  trophyCard: {
+  milestoneCard: {
     alignItems: 'center',
     position: 'relative',
-    minHeight: 162,
+    minHeight: 150,
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
-  trophyCheckBadge: {
+  milestoneCheckBadge: {
     position: 'absolute',
     top: 10,
     right: 10,
     width: 22,
     height: 22,
     borderRadius: 11,
-    borderWidth: 2,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  trophyArtHalo: {
-    width: 82,
-    height: 82,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+  milestoneArtFrame: {
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  trophyArtImg: {
-    width: 72,
-    height: 72,
-    borderRadius: 18,
-  },
-  trophyTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    textAlign: 'center',
-    letterSpacing: -0.2,
-  },
-  trophyUnlockedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 24,
-  },
-  trophyUnlockedLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  trophyProgressWrap: {
+  milestoneArtImg: {
     width: '100%',
-    gap: 4,
-    minHeight: 24,
-    justifyContent: 'center',
+    height: '100%',
   },
-  trophyProgressText: {
-    fontSize: 11,
+  milestoneTitle: {
+    fontSize: 13.5,
     fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: -0.15,
+  },
+  milestoneProgressWrap: {
+    width: '100%',
+    gap: 5,
+  },
+  milestoneStatus: {
+    fontSize: 11,
+    fontWeight: '600',
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  rewardsBanner: {
-    marginTop: 2,
-  },
+
+  /* Rewards & Streak Protection Row */
   rewardsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
-  chestFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+  rewardsThumbWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
     overflow: 'hidden',
+    flexShrink: 0,
   },
-  chestImg: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
+  rewardsThumb: {
+    width: '100%',
+    height: '100%',
   },
   rewardsCopy: {
     flex: 1,
-    gap: 6,
-    alignItems: 'flex-start',
+    minWidth: 0,
+    gap: 2,
   },
   rewardsTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.2,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.15,
   },
-  gemsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1.5,
+  rewardsSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '500',
   },
-  gemsPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  bannerChevronCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
+  /* Clean Studio Settings */
   settingsCard: {
     overflow: 'hidden',
   },
   settingsBlock: {
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    gap: 12,
+    gap: 10,
   },
   segmentTrack: {
     flexDirection: 'row',
-    padding: 4,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    gap: 4,
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 3,
   },
   segmentPill: {
     flex: 1,
-    minHeight: 38,
-    borderRadius: 11,
+    minHeight: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
   segmentLabel: {
     fontSize: 13,
-    letterSpacing: 0.1,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderBottomWidth: 1,
-    minHeight: 58,
+    minHeight: 54,
   },
   settingsRowLast: {
     borderBottomWidth: 0,
   },
   settingsIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   settingsRowTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   flex1: {
     flex: 1,
   },
   toggleTrack: {
-    width: 52,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1.5,
+    width: 46,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
     justifyContent: 'center',
   },
   toggleThumb: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOpacity: 0.16,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.18)',
   },
+
+  /* Full-Screen Milestone Inspection Modal */
   modalRoot: {
     flex: 1,
     paddingHorizontal: 24,
+  },
+  modalColumn: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
   },
   modalTopBar: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
   },
   modalCloseBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1432,60 +1266,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalArtHost: {
-    width: 240,
-    height: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+  modalEmblemFrame: {
+    width: 136,
+    height: 136,
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  modalGlowHalo: {
-    position: 'absolute',
-    width: 232,
-    height: 232,
-    borderRadius: 116,
+  modalEmblemImg: {
+    width: '100%',
+    height: '100%',
   },
-  modalTrophyFrame: {
-    width: 176,
-    height: 176,
-    borderRadius: 42,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalTrophyImg: {
-    width: 160,
-    height: 160,
-    borderRadius: 34,
-  },
-  modalStatusBadge: {
+  modalStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
-    marginTop: 12,
+    borderWidth: 1,
+    marginTop: 18,
   },
   modalStatusText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   modalTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
     textAlign: 'center',
-    marginTop: 14,
+    marginTop: 12,
   },
   modalCriterion: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '500',
-    lineHeight: 22,
+    lineHeight: 21,
     textAlign: 'center',
-    marginTop: 8,
-    maxWidth: 300,
+    marginTop: 6,
+    maxWidth: 290,
   },
   modalProgressCard: {
     width: '100%',
@@ -1500,11 +1319,11 @@ const styles = StyleSheet.create({
   },
   modalProgressCaption: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   modalProgressValue: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   modalFooter: {

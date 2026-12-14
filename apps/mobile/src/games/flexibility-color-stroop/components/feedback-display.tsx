@@ -1,13 +1,13 @@
 /**
- * FeedbackDisplay — BRIO Snappy Emerald / Amber / Coral Verdict Banner for Color Stroop.
+ * FeedbackDisplay — Calm Sage / Amber / Crimson Verdict Banner for Color Stroop.
  *
- * Tactile 3D feedback pill with celebratory emerald on correct answers, warm
- * sunburst amber on timeout, and vivid coral on wrong answers — paired with a
- * circular vector badge (`AppIcon size={20}`), clear verbal headline, and a
- * tabular JetBrainsMono response-time chip. Respects `usePrefersReducedMotion()`.
+ * Clean 1px hairline banner with muted sage on correct answers, muted amber on
+ * timeout, and muted crimson on wrong answers — paired with a crisp circular
+ * vector badge (`AppIcon size={18}`), clear verbal headline, and a tabular
+ * JetBrainsMono response-time chip. Respects `usePrefersReducedMotion()`.
  */
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -22,6 +22,8 @@ interface FeedbackDisplayProps {
   timedOut?: boolean;
   testID?: string;
 }
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export function FeedbackDisplay({
   correct,
@@ -39,12 +41,12 @@ export function FeedbackDisplay({
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.88);
+    scale.setValue(0.95);
     const pop = Animated.spring(scale, {
       toValue: 1,
-      friction: 5.5,
+      friction: 6.5,
       tension: 260,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     pop.start();
     return () => pop.stop();
@@ -57,7 +59,6 @@ export function FeedbackDisplay({
           icon: 'check' as const,
           soft: t.mintSoft,
           edge: t.mint,
-          lip: t.mintLip,
           badge: t.mint,
           glyphColor: '#FFFFFF',
           titleColor: t.mintText,
@@ -68,7 +69,6 @@ export function FeedbackDisplay({
             icon: 'time' as const,
             soft: t.amberSoft,
             edge: t.amber,
-            lip: t.amberLip,
             badge: t.amber,
             glyphColor: '#FFFFFF',
             titleColor: t.amberText,
@@ -78,7 +78,6 @@ export function FeedbackDisplay({
             icon: 'close' as const,
             soft: t.coralSoft,
             edge: t.coral,
-            lip: t.coralLip,
             badge: t.coral,
             glyphColor: '#FFFFFF',
             titleColor: t.coralText,
@@ -90,8 +89,7 @@ export function FeedbackDisplay({
         styles.pill,
         {
           backgroundColor: verdict.soft,
-          borderColor: hexAlpha(verdict.edge, t.dark ? 0.56 : 0.42),
-          borderBottomColor: t.dark ? verdict.lip : hexAlpha(verdict.lip, 0.55),
+          borderColor: hexAlpha(verdict.edge, t.dark ? 0.42 : 0.28),
           transform: [{ scale }],
         },
       ]}
@@ -99,13 +97,10 @@ export function FeedbackDisplay({
       <View
         style={[
           styles.badge,
-          {
-            backgroundColor: verdict.badge,
-            borderBottomColor: verdict.lip,
-          },
+          { backgroundColor: verdict.badge },
         ]}
         importantForAccessibility="no-hide-descendants">
-        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={20} />
+        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={18} />
       </View>
 
       <View style={styles.copy}>
@@ -124,7 +119,7 @@ export function FeedbackDisplay({
           styles.msChip,
           {
             backgroundColor: t.surface,
-            borderColor: hexAlpha(verdict.edge, t.dark ? 0.4 : 0.28),
+            borderColor: t.border,
           },
         ]}>
         <Text style={[styles.msText, { color: t.ink }]}>
@@ -141,18 +136,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
     marginVertical: Spacing.two,
   },
   badge: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: Radii.pill,
-    borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -162,28 +155,28 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: BrioFonts.display,
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontSize: 17,
+    lineHeight: 21,
+    fontWeight: '700',
+    letterSpacing: -0.15,
   },
   correction: {
     fontFamily: BrioFonts.sans,
     fontSize: 13,
     lineHeight: 17,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   msChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: Radii.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   msText: {
     fontFamily: BrioFonts.mono,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
   },
 });

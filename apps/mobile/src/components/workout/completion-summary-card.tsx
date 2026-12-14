@@ -1,11 +1,11 @@
 /**
- * WorkoutCompletionCard — BRIO Daily Workout Complete Treasure Chest Reveal.
+ * WorkoutCompletionCard — Calm Elevate Daily Workout Complete Summary Card.
  *
- * Floating bespoke `BRIO_ART.heroVictoryChest` (132×132 rounded hero) with
- * celebratory `<ConfettiBurst count={22} radius={110} />`, bold "Workout
- * Complete!" Manrope headline, crisp 3-tile summary strip (Games Played /
- * Total XP / Average Score), per-leg tactile breakdown rows with 3D domain
- * mini-icons & scores, and a chunky 3D emerald `<TactileButton label="Back to Today" tone="mint" />`.
+ * Serene ceramic `BRIO_ART.heroVictoryChest` emblem (1px hairline border) with
+ * subtle `<ConfettiBurst />`, crisp "Workout Complete!" Manrope headline,
+ * neutral 1px 3-tile summary strip (Games Played / Total XP / Avg Score),
+ * per-leg breakdown rows with domain mini-icons & scores, and a poised
+ * `<TactileButton label="Back to Today" tone="mint" />`.
  * Preserves all exported props, celebration-once guard, accessibility labels, and testIDs.
  */
 import {
@@ -22,6 +22,7 @@ import {
   Animated,
   Easing,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -167,8 +168,8 @@ export function WorkoutCompletionCard({
       Animated.timing(entrance, {
         toValue: 1,
         duration: Motion.entrance,
-        easing: Easing.out(Easing.back(1.3)),
-        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
       }),
     );
   }, [summary.key, summary.totalXp, prefersReducedMotion, entrance]);
@@ -194,7 +195,6 @@ export function WorkoutCompletionCard({
           {
             backgroundColor: t.surface,
             borderColor: t.border,
-            borderBottomColor: t.cardLip,
           },
         ]}>
         {isUnified ? (
@@ -202,7 +202,7 @@ export function WorkoutCompletionCard({
             style={[
               styles.unifiedHero,
               {
-                backgroundColor: t.dark ? '#1C2240' : '#F3F5FF',
+                backgroundColor: t.surfaceAlt,
                 borderBottomColor: t.border,
               },
             ]}>
@@ -210,30 +210,29 @@ export function WorkoutCompletionCard({
               style={[
                 styles.workoutTag,
                 {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.36 : 0.2),
+                  backgroundColor: t.surface,
+                  borderColor: t.border,
                 },
               ]}>
               <Text
                 numberOfLines={1}
                 style={[
                   styles.workoutTagText,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.sans },
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                 ]}>
                 {workoutName}
               </Text>
             </View>
 
             <View style={styles.chestStage}>
-              <ConfettiBurst trigger={burstTick} count={22} radius={110} />
-              <FloatingBob amplitude={6} duration={3000}>
+              <ConfettiBurst trigger={burstTick} count={10} radius={76} />
+              <FloatingBob amplitude={2.5} duration={3600}>
                 <View
                   style={[
                     styles.chestFrame,
                     {
-                      backgroundColor: t.dark ? '#2B2012' : '#FFF6E0',
-                      borderColor: hexAlpha(t.amber, t.dark ? 0.5 : 0.42),
-                      borderBottomColor: t.amberLip,
+                      backgroundColor: t.surface,
+                      borderColor: t.border,
                     },
                   ]}>
                   <Image
@@ -324,9 +323,8 @@ export function WorkoutCompletionCard({
               style={[
                 styles.compactChestFrame,
                 {
-                  backgroundColor: t.dark ? '#2B2012' : '#FFF6E0',
-                  borderColor: hexAlpha(t.amber, t.dark ? 0.48 : 0.38),
-                  borderBottomColor: t.amberLip,
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
               <Image
@@ -380,7 +378,7 @@ export function WorkoutCompletionCard({
             <ShinyProgressBar
               progress={summary.completionRatio}
               color={t.mint}
-              height={10}
+              height={6}
             />
           </View>
 
@@ -392,7 +390,6 @@ export function WorkoutCompletionCard({
                 {
                   backgroundColor: t.surfaceAlt,
                   borderColor: t.border,
-                  borderBottomColor: t.cardLip,
                 },
               ]}>
               <Text
@@ -416,9 +413,8 @@ export function WorkoutCompletionCard({
               style={[
                 styles.statTile,
                 {
-                  backgroundColor: t.mintSoft,
-                  borderColor: hexAlpha(t.mint, t.dark ? 0.4 : 0.26),
-                  borderBottomColor: hexAlpha(t.mint, t.dark ? 0.55 : 0.42),
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
               <Text
@@ -432,7 +428,7 @@ export function WorkoutCompletionCard({
                 numberOfLines={1}
                 style={[
                   styles.statLabel,
-                  { color: t.mintText, fontFamily: BrioFonts.sans },
+                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
                 ]}>
                 Total XP
               </Text>
@@ -442,15 +438,14 @@ export function WorkoutCompletionCard({
               style={[
                 styles.statTile,
                 {
-                  backgroundColor: t.primarySoft,
-                  borderColor: hexAlpha(t.primary, t.dark ? 0.4 : 0.25),
-                  borderBottomColor: hexAlpha(t.primary, t.dark ? 0.55 : 0.4),
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
               <Text
                 style={[
                   styles.statNumeral,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                  { color: t.ink, fontFamily: BrioFonts.mono },
                 ]}>
                 {avgPercent}
               </Text>
@@ -458,7 +453,7 @@ export function WorkoutCompletionCard({
                 numberOfLines={1}
                 style={[
                   styles.statLabel,
-                  { color: t.primarySoftText, fontFamily: BrioFonts.sans },
+                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
                 ]}>
                 Avg Score
               </Text>
@@ -479,7 +474,6 @@ export function WorkoutCompletionCard({
                   {
                     backgroundColor: pressed ? t.track : t.surfaceAlt,
                     borderColor: t.border,
-                    borderBottomColor: t.cardLip,
                   },
                 ]}>
                 <View style={styles.breakdownToggleLeft}>
@@ -540,7 +534,6 @@ export function WorkoutCompletionCard({
                           {
                             backgroundColor: t.surfaceAlt,
                             borderColor: t.border,
-                            borderBottomColor: t.cardLip,
                           },
                         ]}>
                         <View style={styles.outcomeIconWrap}>
@@ -665,7 +658,6 @@ export function WorkoutCompletionCard({
                       {
                         backgroundColor: t.surfaceAlt,
                         borderColor: t.border,
-                        borderBottomColor: t.cardLip,
                       },
                     ]}>
                     <View
@@ -736,45 +728,43 @@ export function WorkoutCompletionCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   unifiedHero: {
     alignItems: 'center',
     paddingHorizontal: 22,
-    paddingTop: 26,
-    paddingBottom: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
     gap: 10,
     borderBottomWidth: 1,
   },
   workoutTag: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
   },
   workoutTagText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   chestStage: {
-    width: 156,
-    height: 150,
+    width: 102,
+    height: 102,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 4,
     position: 'relative',
   },
   chestFrame: {
-    width: 132,
-    height: 132,
-    borderRadius: 32,
-    borderWidth: 2,
-    borderBottomWidth: 5,
+    width: 88,
+    height: 88,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   chestImage: {
@@ -782,10 +772,10 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   unifiedHeadline: {
-    fontSize: 30,
-    lineHeight: 35,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: '800',
-    letterSpacing: -0.7,
+    letterSpacing: -0.6,
     textAlign: 'center',
   },
   heroBadgesRow: {
@@ -800,14 +790,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   heroBadgeText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   heroBadgeMono: {
     fontSize: 12,
@@ -823,11 +813,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   compactChestFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    width: 54,
+    height: 54,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   compactChestImage: {
@@ -840,7 +829,7 @@ const styles = StyleSheet.create({
   },
   compactEyebrow: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
@@ -864,23 +853,22 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 13,
+    paddingVertical: 12,
     paddingHorizontal: 8,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderRadius: 14,
+    borderWidth: 1,
     gap: 4,
   },
   statNumeral: {
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 19,
+    lineHeight: 23,
     fontWeight: '800',
-    letterSpacing: -0.4,
+    letterSpacing: -0.35,
     fontVariant: ['tabular-nums'],
   },
   statLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.1,
   },
   breakdownSection: {
@@ -892,9 +880,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   breakdownToggleLeft: {
     flexDirection: 'row',
@@ -909,13 +896,13 @@ const styles = StyleSheet.create({
   miniPreviewIcon: {
     width: 24,
     height: 24,
-    borderRadius: 8,
-    borderWidth: 1.5,
+    borderRadius: 7,
+    borderWidth: 1,
     marginRight: -6,
   },
   breakdownLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -0.1,
     marginLeft: 8,
   },
@@ -928,18 +915,17 @@ const styles = StyleSheet.create({
     gap: 11,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   outcomeIconWrap: {
     position: 'relative',
   },
   domainMiniFrame: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    borderWidth: 1.5,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   domainMiniArt: {

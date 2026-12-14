@@ -1,5 +1,5 @@
 /**
- * Theme registry seam — BRIO Daylight Studio (Light, default) & Midnight Arcade (Dark).
+ * Theme registry seam — Calm Light (default) & Charcoal Dark.
  */
 export interface ThemeOption {
   id: string;
@@ -9,8 +9,8 @@ export interface ThemeOption {
 
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   { id: 'system', label: 'System', mode: 'system' },
-  { id: 'light', label: 'Daylight', mode: 'light' },
-  { id: 'dark', label: 'Midnight', mode: 'dark' },
+  { id: 'light', label: 'Light', mode: 'light' },
+  { id: 'dark', label: 'Dark', mode: 'dark' },
 ] as const satisfies readonly ThemeOption[];
 
 export const DEFAULT_THEME_ID = 'light';

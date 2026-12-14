@@ -1,13 +1,12 @@
 /**
- * BRIO — Consumer Bottom Navigation Bar (Native).
+ * BRIO — Clean Elevate-Style Bottom Navigation Bar (Native).
  *
- * Crisp, joyful, grounded tab bar (Brilliant × Elevate × Duolingo) with a soft
- * active pill highlight, tactile spring feedback, and five unmistakable destinations:
- *   Today · Blitz · Games · Stats · You
+ * Calm neutral surface, hairline top border, single poised Slate-Cobalt active accent.
+ * Five clear destinations: Today · Sprint · Games · Stats · Profile
  */
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { BarChart3, Gamepad2, Home, User, Zap } from 'lucide-react-native';
+import { BarChart3, Gamepad2, Home, Timer, User } from 'lucide-react-native';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,10 +15,10 @@ import { useSettings } from '@/components/settings/settings-provider';
 
 const DESTINATIONS = [
   { name: 'index', label: 'Today', id: 'tab-home', Icon: Home },
-  { name: 'flow', label: 'Blitz', id: 'tab-flow', Icon: Zap },
+  { name: 'flow', label: 'Sprint', id: 'tab-flow', Icon: Timer },
   { name: 'games', label: 'Games', id: 'tab-games', Icon: Gamepad2 },
   { name: 'progress', label: 'Stats', id: 'tab-progress', Icon: BarChart3 },
-  { name: 'profile', label: 'You', id: 'tab-profile', Icon: User },
+  { name: 'profile', label: 'Profile', id: 'tab-profile', Icon: User },
 ] as const;
 
 export function nativeTabLabelFontSize(fontScale: number): number {
@@ -62,10 +61,6 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
           const focused = state.index === index;
           const { options } = descriptors[route.key];
           const Icon = dest.Icon;
-          const isBlitz = dest.name === 'flow';
-
-          const activeColor = isBlitz ? t.amber : t.navActiveInk;
-          const activeBg = isBlitz ? t.amberSoft : t.navActiveBg;
 
           const onPress = () => {
             const event = navigation.emit({
@@ -96,12 +91,12 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
               <View
                 style={[
                   styles.iconPill,
-                  focused ? { backgroundColor: activeBg } : null,
+                  focused ? { backgroundColor: t.navActiveBg } : null,
                 ]}>
                 <Icon
-                  size={21}
-                  strokeWidth={focused ? 2.5 : 2}
-                  color={focused ? activeColor : t.navIdleInk}
+                  size={20}
+                  strokeWidth={focused ? 2.2 : 1.8}
+                  color={focused ? t.navActiveInk : t.navIdleInk}
                 />
               </View>
               <Text
@@ -110,8 +105,8 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
                 style={[
                   styles.tabLabel,
                   {
-                    color: focused ? activeColor : t.navIdleInk,
-                    fontWeight: focused ? '800' : '600',
+                    color: focused ? t.navActiveInk : t.navIdleInk,
+                    fontWeight: focused ? '700' : '500',
                     fontFamily: BrioFonts.sans,
                   },
                 ]}>
@@ -151,8 +146,8 @@ export default function AppTabs() {
 
 const styles = StyleSheet.create({
   barOuter: {
-    borderTopWidth: 1.5,
-    paddingTop: 8,
+    borderTopWidth: 1,
+    paddingTop: 7,
     paddingHorizontal: 8,
   },
   barInner: {
@@ -168,12 +163,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    minHeight: 48,
+    minHeight: 46,
   },
   iconPill: {
-    width: 48,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 30,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

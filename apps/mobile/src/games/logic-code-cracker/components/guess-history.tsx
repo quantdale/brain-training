@@ -1,9 +1,8 @@
 /**
- * GuessHistory — BRIO 3D Tabletop Code-Breaker History Board.
+ * GuessHistory — Refined Tabletop Code-Breaker History Board.
  *
- * Displays previous guesses as glossy 3D beveled marbles (specular shine dot +
- * bottom lip + `PegSymbol`) paired with crisp emerald/amber feedback pips
- * inside a tactile tabletop card (`borderBottomWidth: 4`).
+ * Displays previous guesses as matte ceramic marbles (`PegSymbol`) paired with
+ * crisp sage/amber feedback pips inside a clean 1px hairline tabletop card.
  */
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -53,7 +52,6 @@ export function GuessHistory({ guesses, guessesUsed, guessBudget }: GuessHistory
             {
               backgroundColor: t.surface,
               borderColor: t.border,
-              borderBottomColor: t.cardLip,
             },
           ]}>
           {guesses.map((entry, index) => (
@@ -98,14 +96,13 @@ export function GuessHistory({ guesses, guessesUsed, guessBudget }: GuessHistory
                         styles.guessOrb,
                         {
                           backgroundColor: COLOR_PALETTE[colorIndex],
+                          borderColor: COLOR_LIP_PALETTE[colorIndex],
                           borderBottomColor: COLOR_LIP_PALETTE[colorIndex],
                         },
                       ]}>
-                      <View style={styles.orbSheen} pointerEvents="none" />
-                      <View style={styles.orbSpecular} pointerEvents="none" />
                       <PegSymbol
                         colorIndex={colorIndex}
-                        size={15}
+                        size={14}
                         testID={testId(GAME_ID, 'history-symbol', `${index}-${pegIndex}`)}
                       />
                     </View>
@@ -145,20 +142,19 @@ const styles = StyleSheet.create({
   budgetLabel: {
     fontFamily: BrioFonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   board: {
     width: '100%',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 16,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   row: {
     alignItems: 'flex-start',
     gap: 9,
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 14,
   },
   topLine: {
@@ -169,7 +165,7 @@ const styles = StyleSheet.create({
   indexBadge: {
     minWidth: 26,
     height: 22,
-    borderRadius: 8,
+    borderRadius: 7,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -178,7 +174,7 @@ const styles = StyleSheet.create({
   indexText: {
     fontFamily: BrioFonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   guessPegs: {
@@ -187,33 +183,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   guessOrb: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1.25,
-    borderColor: 'rgba(255, 255, 255, 0.42)',
-    borderBottomWidth: 2.5,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderBottomWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  orbSheen: {
-    position: 'absolute',
-    top: 1.5,
-    left: 4,
-    right: 4,
-    height: 9,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-  },
-  orbSpecular: {
-    position: 'absolute',
-    top: 3.5,
-    left: 5.5,
-    width: 5.5,
-    height: 4,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.86)',
-    transform: [{ rotate: '-20deg' }],
   },
 });

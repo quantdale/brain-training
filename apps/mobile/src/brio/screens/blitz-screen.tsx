@@ -1,37 +1,31 @@
 /**
- * BRIO BLITZ — Signature 60-Second Rapid-Fire Cognitive Arcade.
+ * BRIO SPRINT — Calm, Precision 5-Exercise Cognitive Sprint (Elevate × Peak DNA).
  *
- * Three crisp, joyful phases (60% playful, 40% refined):
- *  1. Lobby   — Panoramic Blitz Arena hero, Pip focus companion, 3-way tactile
- *               mode switcher (60s Blitz · Endless · Zen Flow), PB strip,
- *               5 mini-game preview pills, and chunky 3D Start Blitz CTA.
- *  2. Playing — Distraction-free 60-FPS arcade stage cycling fluidly across
- *               Tile Flash, Color Clash, Hyper Tap, Snap Math, and Odd Shape
- *               with Fever x4 combo escalation, floating score popups, radial
- *               confetti milestones, horizontal error shake, and crisp haptics.
- *  3. Summary — Celebratory Pip reveal, rolling AnimatedScore odometer, 3-tile
- *               stats, XP + Gems reward pill, and safe offline SQLite sync.
+ * Three focused phases:
+ *  1. Lobby   — Editorial header, dark-slate panoramic hero, hairline 3-way mode
+ *               selector (60s Sprint · Endless · Untimed), neutral best stats,
+ *               muted 5-discipline tag list, and Slate-Cobalt primary CTA.
+ *  2. Playing — Full-screen Modal stage (100% hides bottom tab bar on native & web)
+ *               cycling across Pattern Grid, Ink Match, Reaction, Mental Math, and
+ *               Visual Oddity with crisp 1px–1.5px bordered surfaces and calm feedback.
+ *  3. Summary — Serene ceramic milestone emblem, rolling score, neutral 3-tile stats,
+ *               atomic SQLite reward persistence, and honest saving/saved/retry UI.
  */
 import * as Haptics from 'expo-haptics';
 import {
   Check,
-  Flame,
-  Gem,
   Heart,
   Play,
   RotateCcw,
-  Sparkles,
   Timer,
-  Trophy,
-  Wind,
   X,
-  Zap,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -46,6 +40,7 @@ import { enqueuePreferenceWrite } from '@/components/settings/profile-preference
 import { useOptionalSettings } from '@/components/settings/settings-provider';
 import { getDb } from '@/db';
 import { liveAudioHaptics } from '@/sdk';
+import type { DomainName } from '@/theme/tokens';
 
 import { BRIO_ART } from '../artwork';
 import {
@@ -53,8 +48,6 @@ import {
   BrioPressable,
   BrioScreen,
   ConfettiBurst,
-  FloatingBob,
-  PipCompanion,
   ShinyProgressBar,
   TactileButton,
   TactileCard,
@@ -66,15 +59,20 @@ import {
   hexAlpha,
   useBrioHapticsEnabled,
   useBrioTheme,
+  type BrioTheme,
 } from '../theme';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
 // ---------------------------------------------------------------------------
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 type BlitzPhase = 'lobby' | 'playing' | 'summary';
 type BlitzMode = 'sprint' | 'endless' | 'zen';
 type ChannelId = 'tile-flash' | 'color-clash' | 'hyper-tap' | 'snap-math' | 'odd-shape';
+type PersistStatus = 'idle' | 'saving' | 'saved' | 'failed';
+type StroopColorId = 'red' | 'blue' | 'green' | 'gold';
 
 interface ModeMeta {
   readonly id: BlitzMode;
@@ -83,89 +81,98 @@ interface ModeMeta {
 }
 
 const MODES: readonly ModeMeta[] = [
-  { id: 'sprint', label: '60s Blitz', summary: '60s score rush — race the clock for Fever x4' },
-  { id: 'endless', label: 'Endless', summary: '3 hearts survival — keep your streak alive' },
-  { id: 'zen', label: 'Zen Flow', summary: 'Untimed chill — smooth focus with zero pressure' },
+  {
+    id: 'sprint',
+    label: '60s Sprint',
+    summary: '60 seconds across 5 exercises with up to 4× streak multiplier.',
+  },
+  {
+    id: 'endless',
+    label: 'Endless',
+    summary: 'Three lives. Continue as long as you stay accurate.',
+  },
+  {
+    id: 'zen',
+    label: 'Untimed',
+    summary: 'No timer or lives. Practice smoothly at your own pace.',
+  },
 ] as const;
 
 interface ChannelMeta {
   readonly id: ChannelId;
-  readonly bannerTitle: string;
-  readonly pillName: string;
+  readonly domain: DomainName;
+  readonly label: string;
   readonly cue: string;
-  readonly accent: string;
-  readonly lip: string;
   readonly solvesPerCycle: number;
 }
 
 const CHANNELS: readonly ChannelMeta[] = [
   {
     id: 'tile-flash',
-    bannerTitle: 'TILE FLASH',
-    pillName: 'Tile Flash',
-    cue: 'Tap the tiles',
-    accent: '#FF4D6D',
-    lip: '#C9184A',
+    domain: 'memory',
+    label: 'Pattern Grid',
+    cue: 'Recall lit tiles',
     solvesPerCycle: 2,
   },
   {
     id: 'color-clash',
-    bannerTitle: 'COLOR CLASH',
-    pillName: 'Color Clash',
-    cue: 'Match the INK',
-    accent: '#8B5CF6',
-    lip: '#6D28D9',
+    domain: 'flexibility',
+    label: 'Ink Match',
+    cue: 'Match ink color',
     solvesPerCycle: 3,
   },
   {
     id: 'hyper-tap',
-    bannerTitle: 'HYPER TAP',
-    pillName: 'Hyper Tap',
-    cue: 'Tap on GREEN',
-    accent: '#FF9500',
-    lip: '#CC7000',
+    domain: 'speed',
+    label: 'Reaction',
+    cue: 'Tap on green',
     solvesPerCycle: 2,
   },
   {
     id: 'snap-math',
-    bannerTitle: 'SNAP MATH',
-    pillName: 'Snap Math',
-    cue: 'Solve fast',
-    accent: '#3B82F6',
-    lip: '#1D5ED4',
+    domain: 'math',
+    label: 'Mental Math',
+    cue: 'Solve the equation',
     solvesPerCycle: 3,
   },
   {
     id: 'odd-shape',
-    bannerTitle: 'ODD SHAPE',
-    pillName: 'Odd Shape',
-    cue: 'Find the odd one',
-    accent: '#06B6D4',
-    lip: '#0288A1',
+    domain: 'attention',
+    label: 'Visual Oddity',
+    cue: 'Spot odd figure',
     solvesPerCycle: 2,
   },
 ] as const;
 
 const SPRINT_DURATION_MS = 60_000;
-const ENDLESS_MAX_HEARTS = 3;
+const ENDLESS_MAX_LIVES = 3;
 const TILE_FLASH_PREVIEW_MS = 950;
 
-// Color Clash vocabulary (distinct, high-contrast primaries)
-interface StroopColor {
-  readonly id: 'red' | 'blue' | 'green' | 'gold';
+interface StroopColorSpec {
+  readonly id: StroopColorId;
   readonly label: string;
-  readonly hex: string;
-  readonly lip: string;
 }
 
-const STROOP_COLORS: readonly StroopColor[] = [
-  { id: 'red', label: 'RED', hex: '#EF4444', lip: '#B91C1C' },
-  { id: 'blue', label: 'BLUE', hex: '#3B82F6', lip: '#1D4ED8' },
-  { id: 'green', label: 'GREEN', hex: '#10B981', lip: '#047857' },
-  { id: 'gold', label: 'GOLD', hex: '#F59E0B', lip: '#B45309' },
+const STROOP_SPECS: readonly StroopColorSpec[] = [
+  { id: 'red', label: 'RED' },
+  { id: 'blue', label: 'BLUE' },
+  { id: 'green', label: 'GREEN' },
+  { id: 'gold', label: 'GOLD' },
 ] as const;
 
-// Odd Shape vocabulary
+function stroopHexForTheme(id: StroopColorId, t: BrioTheme): string {
+  switch (id) {
+    case 'red':
+      return t.coral;
+    case 'blue':
+      return t.primary;
+    case 'green':
+      return t.mint;
+    case 'gold':
+      return t.amber;
+  }
+}
+
 type ShapeKind = 'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'star';
 
 const SHAPE_KINDS: readonly ShapeKind[] = [
@@ -177,13 +184,13 @@ const SHAPE_KINDS: readonly ShapeKind[] = [
   'star',
 ] as const;
 
-const SHAPE_COLORS: readonly string[] = [
-  '#06B6D4',
-  '#4F46E5',
-  '#FF4D6D',
-  '#FF9500',
-  '#8B5CF6',
-  '#10B981',
+const SHAPE_DOMAINS: readonly DomainName[] = [
+  'memory',
+  'attention',
+  'speed',
+  'math',
+  'language',
+  'flexibility',
 ] as const;
 
 interface TileFlashPuzzle {
@@ -195,9 +202,9 @@ interface TileFlashPuzzle {
 interface ColorClashPuzzle {
   readonly kind: 'color-clash';
   readonly id: number;
-  readonly word: StroopColor;
-  readonly ink: StroopColor;
-  readonly options: readonly StroopColor[];
+  readonly word: StroopColorSpec;
+  readonly ink: StroopColorSpec;
+  readonly options: readonly StroopColorSpec[];
 }
 
 interface HyperTapPuzzle {
@@ -217,7 +224,7 @@ interface SnapMathPuzzle {
 
 interface OddShapeTileSpec {
   readonly shape: ShapeKind;
-  readonly color: string;
+  readonly domain: DomainName;
   readonly hollow: boolean;
   readonly innerDot: boolean;
   readonly rotation: number;
@@ -248,6 +255,8 @@ interface RunSummary {
   readonly xpEarned: number;
   readonly coinsEarned: number;
   readonly isNewBest: boolean;
+  readonly prevBestScore: number;
+  readonly prevBestStreak: number;
 }
 
 interface ScorePopup {
@@ -264,13 +273,13 @@ interface LiveRunStats {
   bestStreak: number;
   solved: number;
   attempts: number;
-  hearts: number;
+  lives: number;
   channelIndex: number;
   channelSolves: number;
 }
 
 // ---------------------------------------------------------------------------
-// Deterministic-Friendly Random Helpers & Puzzle Generators
+// Puzzle Generators
 // ---------------------------------------------------------------------------
 
 function randInt(min: number, max: number): number {
@@ -312,15 +321,15 @@ function generateTileFlashPuzzle(streak: number): TileFlashPuzzle {
 }
 
 function generateColorClashPuzzle(): ColorClashPuzzle {
-  const word = pickOne(STROOP_COLORS);
-  const differentInks = STROOP_COLORS.filter((c) => c.id !== word.id);
+  const word = pickOne(STROOP_SPECS);
+  const differentInks = STROOP_SPECS.filter((c) => c.id !== word.id);
   const ink = pickOne(differentInks);
   return {
     kind: 'color-clash',
     id: nextPuzzleCounter++,
     word,
     ink,
-    options: shuffleArray(STROOP_COLORS),
+    options: shuffleArray(STROOP_SPECS),
   };
 }
 
@@ -341,7 +350,6 @@ function generateSnapMathPuzzle(streak: number): SnapMathPuzzle {
   let basePoints = 110;
 
   if (opRoll < 0.38) {
-    // Addition
     const hi = streak >= 6 ? 48 : streak >= 3 ? 34 : 22;
     a = randInt(7, hi);
     b = randInt(5, Math.min(29, hi));
@@ -349,7 +357,6 @@ function generateSnapMathPuzzle(streak: number): SnapMathPuzzle {
     expression = `${a} + ${b}`;
     basePoints = streak >= 6 ? 125 : 110;
   } else if (opRoll < 0.72) {
-    // Subtraction (always positive)
     const hi = streak >= 6 ? 78 : streak >= 3 ? 52 : 34;
     a = randInt(16, hi);
     b = randInt(5, a - 4);
@@ -357,7 +364,6 @@ function generateSnapMathPuzzle(streak: number): SnapMathPuzzle {
     expression = `${a} − ${b}`;
     basePoints = streak >= 6 ? 125 : 110;
   } else {
-    // Multiplication
     const maxFactor = streak >= 6 ? 12 : streak >= 3 ? 9 : 7;
     a = randInt(3, maxFactor);
     b = randInt(3, Math.min(9, maxFactor));
@@ -366,7 +372,6 @@ function generateSnapMathPuzzle(streak: number): SnapMathPuzzle {
     basePoints = 130;
   }
 
-  // Generate 3 plausible, unique, positive integer distractors
   const deltas = shuffleArray([-10, -4, -3, -2, -1, 1, 2, 3, 4, 10]);
   const distractors = new Set<number>();
   for (const d of deltas) {
@@ -398,42 +403,38 @@ function generateSnapMathPuzzle(streak: number): SnapMathPuzzle {
 
 function generateOddShapePuzzle(): OddShapePuzzle {
   const baseShape = pickOne(SHAPE_KINDS);
-  const baseColor = pickOne(SHAPE_COLORS);
+  const baseDomain = pickOne(SHAPE_DOMAINS);
   const baseInnerDot = Math.random() < 0.5;
   const oddIndex = randInt(0, 8);
 
   const baseSpec: OddShapeTileSpec = {
     shape: baseShape,
-    color: baseColor,
+    domain: baseDomain,
     hollow: false,
     innerDot: baseInnerDot,
     rotation: 0,
   };
 
-  // Pick a clear, unmistakable anomaly mode
   const anomalyRoll = Math.random();
   let oddSpec: OddShapeTileSpec;
 
   if (anomalyRoll < 0.55) {
-    // Mode A: unmistakably different shape (same color + inner dot)
     const otherShapes = SHAPE_KINDS.filter((s) => s !== baseShape);
     oddSpec = {
       ...baseSpec,
       shape: pickOne(otherShapes),
     };
   } else if (anomalyRoll < 0.8) {
-    // Mode B: hollow outline vs solid fill + opposite inner dot
     oddSpec = {
       ...baseSpec,
       hollow: true,
       innerDot: !baseInnerDot,
     };
   } else {
-    // Mode C: unmistakable color shift (or inverted triangle + color contrast)
-    const otherColors = SHAPE_COLORS.filter((c) => c !== baseColor);
+    const otherDomains = SHAPE_DOMAINS.filter((d) => d !== baseDomain);
     oddSpec = {
       ...baseSpec,
-      color: pickOne(otherColors),
+      domain: pickOne(otherDomains),
       rotation: baseShape === 'triangle' ? 180 : baseShape === 'square' ? 45 : 0,
     };
   }
@@ -466,13 +467,23 @@ function generatePuzzleForChannel(channel: ChannelId, streak: number): ActivePuz
 }
 
 // ---------------------------------------------------------------------------
-// Geometric SVG Icon Renderer (Odd Shape)
+// Geometric SVG Renderer (Visual Oddity)
 // ---------------------------------------------------------------------------
 
-function ShapeGlyph({ spec, size = 42 }: { spec: OddShapeTileSpec; size?: number }) {
-  const fill = spec.hollow ? 'none' : spec.color;
-  const stroke = spec.color;
-  const strokeWidth = spec.hollow ? 4.2 : 1.5;
+function ShapeGlyph({
+  spec,
+  color,
+  dotColor,
+  size = 40,
+}: {
+  spec: OddShapeTileSpec;
+  color: string;
+  dotColor: string;
+  size?: number;
+}) {
+  const fill = spec.hollow ? 'none' : color;
+  const stroke = color;
+  const strokeWidth = spec.hollow ? 3.8 : 1.4;
 
   return (
     <View style={{ transform: [{ rotate: `${spec.rotation}deg` }] }}>
@@ -532,8 +543,8 @@ function ShapeGlyph({ spec, size = 42 }: { spec: OddShapeTileSpec; size?: number
           <Circle
             cx={24}
             cy={spec.shape === 'triangle' ? 28 : 24}
-            r={4.2}
-            fill={spec.hollow ? spec.color : '#FFFFFF'}
+            r={4}
+            fill={spec.hollow ? color : dotColor}
           />
         ) : null}
       </Svg>
@@ -570,28 +581,28 @@ export default function BrioBlitzScreen() {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);
-  const [hearts, setHearts] = useState(ENDLESS_MAX_HEARTS);
+  const [lives, setLives] = useState(ENDLESS_MAX_LIVES);
   const [remainingMs, setRemainingMs] = useState(SPRINT_DURATION_MS);
   const [channelIndex, setChannelIndex] = useState(0);
   const [channelSolves, setChannelSolves] = useState(0);
 
-  // Active mini-game state
+  // Active exercise state
   const [puzzle, setPuzzle] = useState<ActivePuzzle>(() => generateTileFlashPuzzle(0));
   const [tilePhase, setTilePhase] = useState<'watch' | 'input'>('watch');
   const [tilePicked, setTilePicked] = useState<number[]>([]);
   const [tileWrongIdx, setTileWrongIdx] = useState<number | null>(null);
-  const [stroopFlash, setStroopFlash] = useState<{ id: string; ok: boolean } | null>(null);
+  const [stroopFlash, setStroopFlash] = useState<{ id: StroopColorId; ok: boolean } | null>(null);
   const [mathFlash, setMathFlash] = useState<{ value: number; ok: boolean } | null>(null);
   const [oddFlash, setOddFlash] = useState<{ idx: number; ok: boolean } | null>(null);
   const [reflexStage, setReflexStage] = useState<'arming' | 'go' | 'false-start' | 'hit'>('arming');
   const [reflexMs, setReflexMs] = useState<number | null>(null);
 
-  // Juice state (popups, confetti, summary)
+  // Summary & honest persistence state
   const [scorePopup, setScorePopup] = useState<ScorePopup | null>(null);
-  const [playBurst, setPlayBurst] = useState(0);
   const [summaryBurst, setSummaryBurst] = useState(0);
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [summaryScoreDisplay, setSummaryScoreDisplay] = useState(0);
+  const [persistStatus, setPersistStatus] = useState<PersistStatus>('idle');
 
   // Authoritative mutable refs (avoid stale closures in timers & rapid taps)
   const mountedRef = useRef(true);
@@ -600,7 +611,9 @@ export default function BrioBlitzScreen() {
   const inputLockedRef = useRef(false);
   const reflexGoAtRef = useRef<number | null>(null);
   const sprintEndAtRef = useRef<number>(0);
+  const activeRunIdRef = useRef<string>('');
   const persistedRunIdRef = useRef<string | null>(null);
+  const persistInFlightRef = useRef<string | null>(null);
   const popupIdRef = useRef(1);
 
   const statsRef = useRef<LiveRunStats>({
@@ -611,16 +624,16 @@ export default function BrioBlitzScreen() {
     bestStreak: 0,
     solved: 0,
     attempts: 0,
-    hearts: ENDLESS_MAX_HEARTS,
+    lives: ENDLESS_MAX_LIVES,
     channelIndex: 0,
     channelSolves: 0,
   });
 
-  // Tracked timers
+  // Tracked timers (cleaned up on exit, finish, and unmount)
   const timeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Native-driver animations
+  // Restrained motion animations
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const popupAnim = useRef(new Animated.Value(0)).current;
   const stageAnim = useRef(new Animated.Value(1)).current;
@@ -669,7 +682,7 @@ export default function BrioBlitzScreen() {
     };
   }, [clearAllTimers]);
 
-  // Continuous pulsing ring animation for Hyper Tap
+  // Subtle pulsing outer ring for Reaction target
   useEffect(() => {
     if (phase !== 'playing' || puzzle.kind !== 'hyper-tap' || reducedMotion) {
       pulseAnim.setValue(0);
@@ -679,9 +692,9 @@ export default function BrioBlitzScreen() {
     const loop = Animated.loop(
       Animated.timing(pulseAnim, {
         toValue: 1,
-        duration: reflexStage === 'go' ? 700 : 1400,
+        duration: reflexStage === 'go' ? 800 : 1600,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
     );
     loop.start();
@@ -689,7 +702,7 @@ export default function BrioBlitzScreen() {
   }, [phase, pulseAnim, puzzle.kind, reducedMotion, reflexStage]);
 
   // -------------------------------------------------------------------------
-  // Sensory Feedback & Micro-Animations
+  // Sensory Feedback & Restrained Micro-Animations
   // -------------------------------------------------------------------------
 
   const triggerHaptic = useCallback(
@@ -716,11 +729,10 @@ export default function BrioBlitzScreen() {
     if (reducedMotion) return;
     shakeAnim.setValue(0);
     Animated.sequence([
-      Animated.timing(shakeAnim, { toValue: -11, duration: 48, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 11, duration: 48, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: -7, duration: 42, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 7, duration: 42, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 0, duration: 38, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -7, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: 7, duration: 45, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: -4, duration: 40, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 40, useNativeDriver: USE_NATIVE_DRIVER }),
     ]).start();
   }, [reducedMotion, shakeAnim]);
 
@@ -729,23 +741,23 @@ export default function BrioBlitzScreen() {
       stageAnim.setValue(1);
       return;
     }
-    stageAnim.setValue(0.94);
+    stageAnim.setValue(0.97);
     Animated.spring(stageAnim, {
       toValue: 1,
       stiffness: 420,
-      damping: 24,
-      useNativeDriver: true,
+      damping: 26,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [reducedMotion, stageAnim]);
 
   const triggerComboPop = useCallback(() => {
     if (reducedMotion) return;
-    comboScaleAnim.setValue(1.24);
+    comboScaleAnim.setValue(1.12);
     Animated.spring(comboScaleAnim, {
       toValue: 1,
-      stiffness: 460,
-      damping: 18,
-      useNativeDriver: true,
+      stiffness: 420,
+      damping: 22,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [comboScaleAnim, reducedMotion]);
 
@@ -756,9 +768,9 @@ export default function BrioBlitzScreen() {
       popupAnim.setValue(0);
       Animated.timing(popupAnim, {
         toValue: 1,
-        duration: 680,
+        duration: 620,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }).start(({ finished }) => {
         if (finished && mountedRef.current) {
           setScorePopup((cur) => (cur?.id === id ? null : cur));
@@ -769,51 +781,99 @@ export default function BrioBlitzScreen() {
   );
 
   // -------------------------------------------------------------------------
-  // Safe Offline SQLite Persistence (Once Per Finished Run)
+  // Atomic, Honest Offline SQLite Persistence (Idempotent Per runId)
   // -------------------------------------------------------------------------
 
   const persistRunRewards = useCallback(
-    async (
-      runSummary: RunSummary,
-      prevBest: number,
-      prevBestStreak: number,
-    ) => {
-      if (runSummary.totalSolved <= 0) return;
-      if (persistedRunIdRef.current === runSummary.runId) return;
-      persistedRunIdRef.current = runSummary.runId;
+    async (runSummary: RunSummary) => {
+      const { runId, prevBestScore, prevBestStreak } = runSummary;
+      if (runSummary.totalSolved <= 0) {
+        if (mountedRef.current && activeRunIdRef.current === runId) {
+          setPersistStatus('idle');
+        }
+        return;
+      }
+      if (persistedRunIdRef.current === runId) {
+        if (mountedRef.current && activeRunIdRef.current === runId) {
+          setPersistStatus('saved');
+        }
+        return;
+      }
+      if (persistInFlightRef.current === runId) {
+        return;
+      }
+
+      persistInFlightRef.current = runId;
+      if (mountedRef.current && activeRunIdRef.current === runId) {
+        setPersistStatus('saving');
+      }
 
       try {
         const db = getDb();
-        if (runSummary.xpEarned > 0) {
-          await db.xpAwards.award(
-            runSummary.xpEarned,
-            'brio_blitz_run',
-            `brio-blitz:${runSummary.mode}:${runSummary.runId}`,
-          );
-        }
-        if (runSummary.coinsEarned > 0) {
-          await db.ledger.append({
-            amount: runSummary.coinsEarned,
-            reason: 'brio_blitz_run',
-            operationId: `brio-blitz:${runSummary.runId}`,
-          });
-        }
-        if (runSummary.finalScore > prevBest || runSummary.bestStreak > prevBestStreak) {
+        const operationId = `brio-blitz:${runId}`;
+        const xpSource = `brio-blitz:${runSummary.mode}:${runId}`;
+
+        // Persist XP award and coin ledger entry atomically in a single transaction.
+        // Checking operationId inside the transaction makes retries strictly idempotent.
+        await db.transaction(async (txn) => {
+          const existing = await db.ledger.getByOperation(operationId, txn);
+          if (existing) {
+            return;
+          }
+          if (runSummary.xpEarned > 0) {
+            await db.xpAwards.award(
+              runSummary.xpEarned,
+              'brio_blitz_run',
+              xpSource,
+              txn,
+            );
+          }
+          if (runSummary.coinsEarned > 0) {
+            await db.ledger.append(
+              {
+                amount: runSummary.coinsEarned,
+                reason: 'brio_blitz_run',
+                operationId,
+              },
+              txn,
+            );
+          }
+        });
+
+        if (runSummary.finalScore > prevBestScore || runSummary.bestStreak > prevBestStreak) {
           await enqueuePreferenceWrite(() =>
             db.profile.update({
               settings: {
-                brioBlitzBestScore: Math.max(runSummary.finalScore, prevBest),
+                brioBlitzBestScore: Math.max(runSummary.finalScore, prevBestScore),
                 brioBlitzBestStreak: Math.max(runSummary.bestStreak, prevBestStreak),
               },
             }),
           );
         }
+
+        persistedRunIdRef.current = runId;
+        if (mountedRef.current && activeRunIdRef.current === runId) {
+          if (runSummary.finalScore > prevBestScore) setLocalBestScore(runSummary.finalScore);
+          if (runSummary.bestStreak > prevBestStreak) setLocalBestStreak(runSummary.bestStreak);
+          setPersistStatus('saved');
+        }
       } catch {
-        // Offline/uninitialized DB fallback: keep gameplay completely smooth.
+        if (mountedRef.current && activeRunIdRef.current === runId) {
+          setPersistStatus('failed');
+        }
+      } finally {
+        if (persistInFlightRef.current === runId) {
+          persistInFlightRef.current = null;
+        }
       }
     },
     [],
   );
+
+  const handleRetrySave = useCallback(() => {
+    if (!summary) return;
+    void persistRunRewards(summary);
+  }, [persistRunRewards, summary]);
 
   // -------------------------------------------------------------------------
   // Run Lifecycle (Mount Puzzle / Finish Run / Start / Exit)
@@ -873,9 +933,9 @@ export default function BrioBlitzScreen() {
         ? Math.max(5, Math.min(120, Math.round(st.score / 60) + st.bestStreak * 2))
         : 0;
 
-    const prevBest = bestScoreRef.current;
+    const prevBestScore = bestScoreRef.current;
     const prevBestStreak = bestStreakRef.current;
-    const isNewBest = st.score > 0 && st.score > prevBest;
+    const isNewBest = st.score > 0 && st.score > prevBestScore;
 
     const nextSummary: RunSummary = {
       runId: st.runId,
@@ -888,15 +948,18 @@ export default function BrioBlitzScreen() {
       xpEarned,
       coinsEarned,
       isNewBest,
+      prevBestScore,
+      prevBestStreak,
     };
-
-    if (st.score > prevBest) setLocalBestScore(st.score);
-    if (st.bestStreak > prevBestStreak) setLocalBestStreak(st.bestStreak);
 
     setSummary(nextSummary);
     setSummaryScoreDisplay(0);
+    setPersistStatus(nextSummary.totalSolved > 0 ? 'saving' : 'idle');
     setPhase('summary');
-    setSummaryBurst((c) => c + 1);
+    if (isNewBest) {
+      setSummaryBurst((c) => c + 1);
+    }
+
     scheduleTimeout(() => {
       setSummaryScoreDisplay(nextSummary.finalScore);
     }, 60);
@@ -906,7 +969,7 @@ export default function BrioBlitzScreen() {
       triggerHaptic('milestone');
     }
 
-    void persistRunRewards(nextSummary, prevBest, prevBestStreak);
+    void persistRunRewards(nextSummary);
   }, [clearAllTimers, persistRunRewards, scheduleTimeout, triggerHaptic]);
 
   const advanceNextPuzzle = useCallback(
@@ -933,7 +996,7 @@ export default function BrioBlitzScreen() {
   );
 
   const handleCorrect = useCallback(
-    (basePoints: number, customLabel?: string, delayMs = 240) => {
+    (basePoints: number, customLabel?: string, delayMs = 230) => {
       inputLockedRef.current = true;
       const st = statsRef.current;
       const nextStreak = st.streak + 1;
@@ -951,12 +1014,10 @@ export default function BrioBlitzScreen() {
       setSolvedCount(st.solved);
       triggerComboPop();
 
-      const channelAccent = CHANNELS[st.channelIndex].accent;
-      const popupText = customLabel ? `${customLabel} +${earned}!` : `+${earned}!`;
-      showFloatingPopup(popupText, mult >= 4 ? t.amber : channelAccent);
+      const popupText = customLabel ? `${customLabel} · +${earned}` : `+${earned}`;
+      showFloatingPopup(popupText, mult >= 4 ? t.primary : t.mintText);
 
       if (nextStreak > 0 && nextStreak % 5 === 0) {
-        setPlayBurst((c) => c + 1);
         liveAudioHaptics.feedback('success');
         triggerHaptic('milestone');
       } else {
@@ -972,7 +1033,8 @@ export default function BrioBlitzScreen() {
       advanceNextPuzzle,
       scheduleTimeout,
       showFloatingPopup,
-      t.amber,
+      t.mintText,
+      t.primary,
       triggerComboPop,
       triggerHaptic,
     ],
@@ -991,10 +1053,10 @@ export default function BrioBlitzScreen() {
       triggerShake();
 
       if (st.mode === 'endless') {
-        const nextHearts = Math.max(0, st.hearts - 1);
-        st.hearts = nextHearts;
-        setHearts(nextHearts);
-        if (nextHearts <= 0) {
+        const nextLives = Math.max(0, st.lives - 1);
+        st.lives = nextLives;
+        setLives(nextLives);
+        if (nextLives <= 0) {
           scheduleTimeout(() => {
             finishRun();
           }, 320);
@@ -1016,6 +1078,7 @@ export default function BrioBlitzScreen() {
       clearAllTimers();
 
       const runId = `${Date.now()}-${Math.floor(Math.random() * 100_000)}`;
+      activeRunIdRef.current = runId;
       statsRef.current = {
         runId,
         mode: selectedMode,
@@ -1024,7 +1087,7 @@ export default function BrioBlitzScreen() {
         bestStreak: 0,
         solved: 0,
         attempts: 0,
-        hearts: ENDLESS_MAX_HEARTS,
+        lives: ENDLESS_MAX_LIVES,
         channelIndex: 0,
         channelSolves: 0,
       };
@@ -1032,12 +1095,13 @@ export default function BrioBlitzScreen() {
       setScore(0);
       setStreak(0);
       setSolvedCount(0);
-      setHearts(ENDLESS_MAX_HEARTS);
+      setLives(ENDLESS_MAX_LIVES);
       setRemainingMs(SPRINT_DURATION_MS);
       setChannelIndex(0);
       setChannelSolves(0);
       setScorePopup(null);
       setSummary(null);
+      setPersistStatus('idle');
       setPhase('playing');
 
       liveAudioHaptics.feedback('tap');
@@ -1064,7 +1128,7 @@ export default function BrioBlitzScreen() {
     [clearAllTimers, clearSprintInterval, finishRun, mountPuzzle, triggerHaptic],
   );
 
-  const exitToLobby = useCallback(() => {
+  const handleExitToLobby = useCallback(() => {
     runGenRef.current += 1;
     puzzleGenRef.current += 1;
     clearAllTimers();
@@ -1075,7 +1139,7 @@ export default function BrioBlitzScreen() {
   }, [clearAllTimers]);
 
   // -------------------------------------------------------------------------
-  // Mini-Game Input Handlers
+  // Exercise Input Handlers
   // -------------------------------------------------------------------------
 
   const handleTileTap = useCallback(
@@ -1104,7 +1168,7 @@ export default function BrioBlitzScreen() {
   );
 
   const handleStroopTap = useCallback(
-    (colorId: StroopColor['id']) => {
+    (colorId: StroopColorId) => {
       if (inputLockedRef.current || puzzle.kind !== 'color-clash') return;
       const ok = colorId === puzzle.ink.id;
       setStroopFlash({ id: colorId, ok });
@@ -1126,14 +1190,13 @@ export default function BrioBlitzScreen() {
       setReflexMs(rt);
       setReflexStage('hit');
       if (rt < 300) {
-        handleCorrect(180, 'LIGHTNING!', 300);
+        handleCorrect(180, 'Sharp', 300);
       } else if (rt < 450) {
-        handleCorrect(140, 'FAST!', 280);
+        handleCorrect(140, 'Quick', 280);
       } else {
         handleCorrect(100, undefined, 260);
       }
     } else if (reflexStage === 'arming') {
-      // False start: cancel pending arming timer, flash coral "Too soon!", and re-arm!
       clearPuzzleTimeouts();
       const capturedPuzzleGen = puzzleGenRef.current;
       setReflexStage('false-start');
@@ -1202,8 +1265,8 @@ export default function BrioBlitzScreen() {
     [mode],
   );
   const currentChannel = CHANNELS[channelIndex] ?? CHANNELS[0];
+  const currentSwatch = t.domains[currentChannel.domain];
   const comboMult = multiplierForStreak(streak);
-  const isFever = comboMult >= 4;
 
   const progressRatio = useMemo(() => {
     if (mode === 'sprint') {
@@ -1216,13 +1279,259 @@ export default function BrioBlitzScreen() {
   const timerLabel = `${(remainingMs / 1000).toFixed(1)}s`;
   const isUrgent = mode === 'sprint' && remainingMs <= 10_000;
 
+  const popupTranslateY = popupAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, -28],
+  });
+  const popupOpacity = popupAnim.interpolate({
+    inputRange: [0, 0.2, 0.78, 1],
+    outputRange: [0, 1, 1, 0],
+  });
+
+  const pulseScale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.24],
+  });
+  const pulseOpacity = pulseAnim.interpolate({
+    inputRange: [0, 0.3, 1],
+    outputRange: [0.32, 0.16, 0],
+  });
+
   // -------------------------------------------------------------------------
-  // PHASE 1: LOBBY
+  // Render
   // -------------------------------------------------------------------------
 
-  if (phase === 'lobby') {
-    return (
-      <BrioScreen>
+  return (
+    <BrioScreen>
+      {phase === 'summary' && summary ? (
+        // -------------------------------------------------------------------
+        // PHASE 3: SUMMARY
+        // -------------------------------------------------------------------
+        <View testID="brio-blitz-summary" style={styles.summaryHost}>
+          <ConfettiBurst trigger={summaryBurst} count={10} radius={64} />
+          <ScrollView
+            contentContainerStyle={[
+              styles.summaryContent,
+              { paddingBottom: Math.max(28, insets.bottom + 96) },
+            ]}
+            showsVerticalScrollIndicator={false}>
+            {/* Milestone Emblem */}
+            <View style={styles.summaryHeroWrap}>
+              {summary.isNewBest ? (
+                <View
+                  style={[
+                    styles.newBestPill,
+                    {
+                      backgroundColor: t.primarySoft,
+                      borderColor: hexAlpha(t.primary, 0.25),
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.newBestText,
+                      { color: t.primarySoftText, fontFamily: BrioFonts.display },
+                    ]}>
+                    NEW PERSONAL BEST
+                  </Text>
+                </View>
+              ) : null}
+
+              <View
+                style={[
+                  styles.milestoneFrame,
+                  {
+                    borderColor: t.border,
+                    backgroundColor: t.surfaceAlt,
+                  },
+                ]}>
+                <Image
+                  source={BRIO_ART.heroVictoryChest}
+                  style={styles.milestoneImg}
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+
+            {/* Rolling Score */}
+            <View style={styles.summaryScoreBlock}>
+              <AnimatedScore
+                value={summaryScoreDisplay}
+                duration={640}
+                style={[styles.summaryBigScore, { color: t.ink }]}
+              />
+              <Text
+                style={[
+                  styles.summaryPointsLabel,
+                  { color: t.inkMuted, fontFamily: BrioFonts.display },
+                ]}>
+                POINTS
+              </Text>
+            </View>
+
+            {/* 3 Neutral Stat Tiles */}
+            <View style={styles.summaryStatsRow}>
+              <TactileCard padding={14} radius={14} style={styles.summaryStatTile}>
+                <Text
+                  style={[
+                    styles.summaryStatNum,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {summary.totalSolved}
+                </Text>
+                <Text
+                  style={[
+                    styles.summaryStatCap,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Solved
+                </Text>
+              </TactileCard>
+
+              <TactileCard padding={14} radius={14} style={styles.summaryStatTile}>
+                <Text
+                  style={[
+                    styles.summaryStatNum,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {summary.bestStreak}
+                </Text>
+                <Text
+                  style={[
+                    styles.summaryStatCap,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Best Streak
+                </Text>
+              </TactileCard>
+
+              <TactileCard padding={14} radius={14} style={styles.summaryStatTile}>
+                <Text
+                  style={[
+                    styles.summaryStatNum,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {summary.accuracy}%
+                </Text>
+                <Text
+                  style={[
+                    styles.summaryStatCap,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Accuracy
+                </Text>
+              </TactileCard>
+            </View>
+
+            {/* Honest Reward Persistence Row */}
+            {summary.totalSolved > 0 ? (
+              <View
+                testID="brio-blitz-persist-status"
+                style={[
+                  styles.rewardStatusCard,
+                  persistStatus === 'saved'
+                    ? {
+                        backgroundColor: t.mintSoft,
+                        borderColor: hexAlpha(t.mint, 0.3),
+                      }
+                    : persistStatus === 'failed'
+                      ? {
+                          backgroundColor: t.coralSoft,
+                          borderColor: hexAlpha(t.coral, 0.35),
+                        }
+                      : {
+                          backgroundColor: t.surface,
+                          borderColor: t.border,
+                        },
+                ]}>
+                {persistStatus === 'saved' ? (
+                  <View style={styles.rewardStatusRow}>
+                    <Check size={15} color={t.mintText} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.rewardStatusText,
+                        { color: t.mintText, fontFamily: BrioFonts.sans },
+                      ]}>
+                      Saved · +{summary.xpEarned} XP · +{summary.coinsEarned} coins
+                    </Text>
+                  </View>
+                ) : persistStatus === 'failed' ? (
+                  <View style={styles.rewardFailedWrap}>
+                    <Text
+                      style={[
+                        styles.rewardStatusText,
+                        { color: t.coralText, fontFamily: BrioFonts.sans },
+                      ]}>
+                      Could not save rewards
+                    </Text>
+                    <BrioPressable
+                      testID="brio-blitz-retry-save"
+                      accessibilityLabel="Retry save"
+                      onPress={handleRetrySave}
+                      style={[
+                        styles.retryBtn,
+                        {
+                          backgroundColor: t.surface,
+                          borderColor: hexAlpha(t.coral, 0.45),
+                        },
+                      ]}>
+                      <RotateCcw size={13} color={t.coralText} strokeWidth={2.2} />
+                      <Text
+                        style={[
+                          styles.retryBtnText,
+                          { color: t.coralText, fontFamily: BrioFonts.display },
+                        ]}>
+                        Retry save
+                      </Text>
+                    </BrioPressable>
+                  </View>
+                ) : (
+                  <Text
+                    style={[
+                      styles.rewardStatusText,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    ]}>
+                    Saving rewards...
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.rewardStatusCard,
+                  { backgroundColor: t.surface, borderColor: t.border },
+                ]}>
+                <Text
+                  style={[
+                    styles.rewardStatusText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  No exercises completed this run
+                </Text>
+              </View>
+            )}
+
+            {/* Actions */}
+            <View style={styles.summaryActions}>
+              <TactileButton
+                testID="brio-blitz-play-again"
+                label="Play Again"
+                tone="primary"
+                leftIcon={<RotateCcw size={16} color="#FFFFFF" strokeWidth={2.3} />}
+                onPress={() => startRun(summary.mode)}
+              />
+              <TactileButton
+                testID="brio-blitz-back-lobby"
+                label="Done"
+                tone="surface"
+                onPress={handleExitToLobby}
+              />
+            </View>
+          </ScrollView>
+        </View>
+      ) : (
+        // -------------------------------------------------------------------
+        // PHASE 1: CALM, FOCUSED LOBBY
+        // -------------------------------------------------------------------
         <ScrollView
           testID="brio-blitz-lobby"
           contentContainerStyle={[
@@ -1230,69 +1539,60 @@ export default function BrioBlitzScreen() {
             { paddingBottom: Math.max(28, insets.bottom + 88) },
           ]}
           showsVerticalScrollIndicator={false}>
-          {/* Top Bar */}
+          {/* Clean Header */}
           <View style={styles.topBar}>
-            <View style={styles.titleRow}>
-              <Text style={[styles.heading, { color: t.ink, fontFamily: BrioFonts.display }]}>
-                Blitz
-              </Text>
-              <View
+            <View>
+              <Text
                 style={[
-                  styles.arcadeBadge,
-                  {
-                    backgroundColor: t.amberSoft,
-                    borderColor: hexAlpha(t.amber, 0.35),
-                  },
+                  styles.heading,
+                  { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                <Zap size={12} color={t.amberText} fill={t.amberText} />
-                <Text
-                  style={[
-                    styles.arcadeBadgeText,
-                    { color: t.amberText, fontFamily: BrioFonts.display },
-                  ]}>
-                  5-in-1 Arcade
-                </Text>
-              </View>
+                Sprint
+              </Text>
+              <Text
+                style={[
+                  styles.subCaption,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                5-exercise mix
+              </Text>
             </View>
             <ThemeSwitchPill />
           </View>
 
-          {/* Panoramic Hero Card */}
+          {/* Refined Panoramic Hero Card */}
           <TactileCard
             padding={0}
-            radius={24}
+            radius={18}
             style={styles.heroCard}
-            borderColor={hexAlpha(t.amber, t.dark ? 0.38 : 0.28)}>
+            borderColor={t.border}>
             <View style={styles.heroImageWrap}>
               <Image
                 source={BRIO_ART.heroBlitzArena}
                 style={styles.heroImage}
                 resizeMode="cover"
               />
-              <View style={styles.heroOverlayRow}>
-                <View style={styles.heroGlassPill}>
-                  <Flame size={12} color="#FCD34D" fill="#FCD34D" />
-                  <Text style={[styles.heroPillText, { fontFamily: BrioFonts.display }]}>
-                    ARCADE GAUNTLET
-                  </Text>
-                </View>
-                <View style={styles.heroPbPill}>
-                  <Trophy size={12} color="#FCD34D" />
-                  <Text style={[styles.heroPbText, { fontFamily: BrioFonts.mono }]}>
-                    PB · {bestScore.toLocaleString()}
-                  </Text>
-                </View>
+              <View style={[styles.heroScrim, { pointerEvents: 'none' }]} />
+              <View style={styles.heroTextCol}>
+                <Text
+                  style={[
+                    styles.heroEyebrow,
+                    { fontFamily: BrioFonts.display },
+                  ]}>
+                  TIMED SPRINT
+                </Text>
+                <Text
+                  style={[
+                    styles.heroBestLine,
+                    { fontFamily: BrioFonts.display },
+                  ]}>
+                  Personal best: {bestScore.toLocaleString()}
+                </Text>
               </View>
             </View>
           </TactileCard>
 
-          {/* Pip Focus Companion */}
-          <PipCompanion
-            mood="focus"
-            message="5 rapid mini-games. Build a streak to trigger Fever x4!"
-          />
-
-          {/* 3-Way Tactile Mode Switcher */}
+          {/* Hairline 3-Way Segmented Mode Selector */}
           <View style={styles.modeSection}>
             <View
               style={[
@@ -1315,16 +1615,16 @@ export default function BrioBlitzScreen() {
                         active
                           ? {
                               backgroundColor: t.surface,
-                              borderColor: hexAlpha(t.amber, 0.5),
-                              borderBottomColor: t.amber,
-                              borderWidth: 1.5,
-                              borderBottomWidth: 3,
+                              borderColor: t.border,
+                              borderWidth: 1,
+                              boxShadow: t.dark
+                                ? 'none'
+                                : '0 1px 2px rgba(15, 23, 42, 0.06)',
                             }
                           : {
                               backgroundColor: 'transparent',
                               borderColor: 'transparent',
-                              borderWidth: 1.5,
-                              borderBottomWidth: 3,
+                              borderWidth: 1,
                             },
                       ]}>
                       <Text
@@ -1333,7 +1633,8 @@ export default function BrioBlitzScreen() {
                           styles.modePillText,
                           {
                             color: active ? t.ink : t.inkSecondary,
-                            fontFamily: BrioFonts.display,
+                            fontWeight: active ? '700' : '500',
+                            fontFamily: BrioFonts.sans,
                           },
                         ]}>
                         {m.label}
@@ -1353,36 +1654,30 @@ export default function BrioBlitzScreen() {
             </Text>
           </View>
 
-          {/* 2-Column Stats Strip */}
+          {/* 2-Column Neutral Stats Strip */}
           <View style={styles.statsRow}>
-            <TactileCard padding={14} radius={20} style={styles.statCard}>
-              <View style={styles.statHeader}>
-                <Trophy size={14} color={t.amber} />
-                <Text
-                  style={[
-                    styles.statLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                  ]}>
-                  BEST SCORE
-                </Text>
-              </View>
+            <TactileCard padding={16} radius={16} style={styles.statCard}>
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                Best Score
+              </Text>
               <AnimatedScore
                 value={bestScore}
                 style={[styles.statValue, { color: t.ink }]}
               />
             </TactileCard>
 
-            <TactileCard padding={14} radius={20} style={styles.statCard}>
-              <View style={styles.statHeader}>
-                <Flame size={14} color={t.coral} />
-                <Text
-                  style={[
-                    styles.statLabel,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                  ]}>
-                  BEST STREAK
-                </Text>
-              </View>
+            <TactileCard padding={16} radius={16} style={styles.statCard}>
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                Best Streak
+              </Text>
               <AnimatedScore
                 value={bestStreak}
                 style={[styles.statValue, { color: t.ink }]}
@@ -1390,792 +1685,601 @@ export default function BrioBlitzScreen() {
             </TactileCard>
           </View>
 
-          {/* 5 Mini-Game Preview Pills */}
+          {/* Understated 5-Discipline Tag List */}
           <View style={styles.previewWrap}>
             {CHANNELS.map((ch) => (
               <View
                 key={ch.id}
                 style={[
-                  styles.previewPill,
+                  styles.previewTag,
                   {
                     backgroundColor: t.surface,
                     borderColor: t.border,
-                    borderBottomColor: t.cardLip,
                   },
                 ]}>
-                <View style={[styles.previewDot, { backgroundColor: ch.accent }]} />
+                <View
+                  style={[
+                    styles.previewDot,
+                    { backgroundColor: t.domains[ch.domain].accent },
+                  ]}
+                />
                 <Text
                   style={[
                     styles.previewLabel,
-                    { color: t.ink, fontFamily: BrioFonts.display },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  {ch.pillName}
+                  {ch.label}
                 </Text>
               </View>
             ))}
           </View>
 
-          {/* Primary Launch CTA */}
+          {/* Elevate Slate-Cobalt Primary Launch CTA */}
           <TactileButton
             testID="brio-blitz-start"
-            label="Start Blitz"
-            tone="amber"
-            leftIcon={<Play size={18} color="#FFFFFF" fill="#FFFFFF" />}
+            label="Start Sprint"
+            tone="primary"
+            leftIcon={<Play size={16} color="#FFFFFF" fill="#FFFFFF" />}
             onPress={() => startRun(mode)}
           />
         </ScrollView>
-      </BrioScreen>
-    );
-  }
+      )}
 
-  // -------------------------------------------------------------------------
-  // PHASE 3: VICTORY REVEAL SUMMARY
-  // -------------------------------------------------------------------------
-
-  if (phase === 'summary' && summary) {
-    return (
-      <BrioScreen>
-        <View testID="brio-blitz-summary" style={styles.summaryHost}>
-          <ConfettiBurst trigger={summaryBurst} count={22} radius={110} />
-          <ScrollView
-            contentContainerStyle={[
-              styles.summaryContent,
-              { paddingBottom: Math.max(28, insets.bottom + 36) },
-            ]}
-            showsVerticalScrollIndicator={false}>
-            {/* Floating Pip Celebrate Hero + New Best Badge */}
-            <View style={styles.summaryHeroWrap}>
-              {summary.isNewBest ? (
-                <View
+      {/* ------------------------------------------------------------------- */}
+      {/* PHASE 2: FULL-SCREEN DISTRACTION-FREE LIVE STAGE MODAL              */}
+      {/* ------------------------------------------------------------------- */}
+      <Modal
+        visible={phase === 'playing'}
+        animationType="fade"
+        presentationStyle="fullScreen"
+        onRequestClose={handleExitToLobby}>
+        {phase === 'playing' ? (
+          <View
+            testID="brio-blitz-stage"
+            style={[
+              styles.playRoot,
+              {
+                backgroundColor: t.canvas,
+                paddingTop: Math.max(14, insets.top + 8),
+                paddingBottom: Math.max(20, insets.bottom + 12),
+              },
+            ]}>
+            {/* Clean Top Bar */}
+            <View style={styles.hudContainer}>
+              <View style={styles.hudTopRow}>
+                <BrioPressable
+                  testID="brio-blitz-exit"
+                  accessibilityLabel="Exit Sprint"
+                  onPress={handleExitToLobby}
                   style={[
-                    styles.newBestBadge,
+                    styles.exitCircle,
                     {
-                      backgroundColor: t.amber,
-                      borderColor: t.amberLip,
+                      backgroundColor: t.surface,
+                      borderColor: t.border,
                     },
                   ]}>
-                  <Sparkles size={13} color="#FFFFFF" />
-                  <Text style={[styles.newBestText, { fontFamily: BrioFonts.display }]}>
-                    New Best!
+                  <X size={16} color={t.inkSecondary} strokeWidth={2.2} />
+                </BrioPressable>
+
+                <View style={styles.hudBarSlot}>
+                  <ShinyProgressBar
+                    progress={progressRatio}
+                    height={6}
+                    color={isUrgent ? t.coral : currentSwatch.accent}
+                  />
+                </View>
+
+                {mode === 'sprint' ? (
+                  <View
+                    style={[
+                      styles.modeReadoutChip,
+                      {
+                        backgroundColor: isUrgent ? t.coralSoft : t.surface,
+                        borderColor: isUrgent ? hexAlpha(t.coral, 0.45) : t.border,
+                      },
+                    ]}>
+                    <Timer
+                      size={13}
+                      color={isUrgent ? t.coralText : t.inkSecondary}
+                      strokeWidth={2}
+                    />
+                    <Text
+                      style={[
+                        styles.timerText,
+                        {
+                          color: isUrgent ? t.coralText : t.ink,
+                          fontFamily: BrioFonts.mono,
+                        },
+                      ]}>
+                      {timerLabel}
+                    </Text>
+                  </View>
+                ) : mode === 'endless' ? (
+                  <View
+                    style={[
+                      styles.modeReadoutChip,
+                      {
+                        backgroundColor: t.surface,
+                        borderColor: t.border,
+                      },
+                    ]}>
+                    {[0, 1, 2].map((i) => {
+                      const alive = i < lives;
+                      return (
+                        <Heart
+                          key={i}
+                          size={13}
+                          color={alive ? t.coral : t.inkMuted}
+                          fill={alive ? t.coral : 'transparent'}
+                          strokeWidth={2}
+                        />
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.modeReadoutChip,
+                      {
+                        backgroundColor: t.surface,
+                        borderColor: t.border,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.untimedText,
+                        { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                      ]}>
+                      Untimed
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Tabular Score & Subtle Multiplier Pill */}
+              <View style={styles.hudScoreRow}>
+                <View style={styles.liveScoreWrap}>
+                  <Text
+                    style={[
+                      styles.liveScoreValue,
+                      { color: t.ink, fontFamily: BrioFonts.mono },
+                    ]}>
+                    {score.toLocaleString()}
                   </Text>
+                  <Text
+                    style={[
+                      styles.liveScoreUnit,
+                      { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    ]}>
+                    pts
+                  </Text>
+                </View>
+
+                <Animated.View
+                  style={[
+                    styles.comboPill,
+                    {
+                      backgroundColor:
+                        comboMult >= 4
+                          ? t.primarySoft
+                          : comboMult >= 2
+                            ? t.surfaceAlt
+                            : t.surface,
+                      borderColor:
+                        comboMult >= 4 ? hexAlpha(t.primary, 0.35) : t.border,
+                      transform: [{ scale: comboScaleAnim }],
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.comboText,
+                      {
+                        color:
+                          comboMult >= 4
+                            ? t.primarySoftText
+                            : comboMult >= 2
+                              ? t.ink
+                              : t.inkSecondary,
+                        fontFamily: BrioFonts.mono,
+                      },
+                    ]}>
+                    {comboMult}×
+                  </Text>
+                </Animated.View>
+              </View>
+            </View>
+
+            {/* Clean Channel Header */}
+            <View style={styles.channelHeader}>
+              <View
+                style={[
+                  styles.channelTag,
+                  {
+                    backgroundColor: currentSwatch.soft,
+                    borderColor: currentSwatch.softBorder,
+                  },
+                ]}>
+                <View
+                  style={[
+                    styles.channelDot,
+                    { backgroundColor: currentSwatch.accent },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.channelLabel,
+                    { color: currentSwatch.softText, fontFamily: BrioFonts.display },
+                  ]}>
+                  {currentChannel.label}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.channelCue,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}>
+                {currentChannel.cue}
+              </Text>
+            </View>
+
+            {/* Quiet Floating Delta Feedback */}
+            {scorePopup ? (
+              <Animated.View
+                style={[
+                  styles.popupLayer,
+                  {
+                    pointerEvents: 'none',
+                    opacity: popupOpacity,
+                    transform: [{ translateY: popupTranslateY }],
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.popupText,
+                    { color: scorePopup.accent, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {scorePopup.text}
+                </Text>
+              </Animated.View>
+            ) : null}
+
+            {/* Main Exercise Stage */}
+            <Animated.View
+              style={[
+                styles.stageArena,
+                {
+                  transform: [{ translateX: shakeAnim }, { scale: stageAnim }],
+                },
+              ]}>
+              {/* 1. Pattern Grid (Memory) */}
+              {puzzle.kind === 'tile-flash' ? (
+                <View style={styles.puzzleColumn}>
+                  <Text
+                    style={[
+                      styles.phaseCaption,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    ]}>
+                    {tilePhase === 'watch'
+                      ? 'Observe pattern'
+                      : `Select tiles · ${tilePicked.length}/${puzzle.targets.length}`}
+                  </Text>
+
+                  <View style={styles.grid3x3}>
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => {
+                      const isTarget = puzzle.targets.includes(idx);
+                      const isLit = tilePhase === 'watch' && isTarget;
+                      const isPicked = tilePicked.includes(idx);
+                      const isWrong = tileWrongIdx === idx;
+
+                      let bg = t.surface;
+                      let border = t.border;
+                      if (isLit) {
+                        bg = t.domains.memory.accent;
+                        border = t.domains.memory.accent;
+                      } else if (isPicked) {
+                        bg = t.mint;
+                        border = t.mint;
+                      } else if (isWrong) {
+                        bg = t.coral;
+                        border = t.coral;
+                      }
+
+                      return (
+                        <Pressable
+                          key={idx}
+                          testID={`brio-blitz-tile-${idx}`}
+                          disabled={tilePhase === 'watch'}
+                          onPress={() => handleTileTap(idx)}
+                          style={({ pressed }) => [
+                            styles.gridTile,
+                            {
+                              backgroundColor: bg,
+                              borderColor: border,
+                              opacity: pressed && tilePhase === 'input' ? 0.82 : 1,
+                            },
+                          ]}>
+                          {isPicked ? (
+                            <Check size={24} color="#FFFFFF" strokeWidth={2.6} />
+                          ) : isWrong ? (
+                            <X size={24} color="#FFFFFF" strokeWidth={2.6} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               ) : null}
 
-              <FloatingBob amplitude={5} duration={2400}>
-                <View
-                  style={[
-                    styles.pipCelebrateFrame,
-                    {
-                      borderColor: summary.isNewBest ? t.amber : t.border,
-                      backgroundColor: t.amberSoft,
-                    },
-                  ]}>
-                  <Image
-                    source={BRIO_ART.pipCelebrate}
-                    style={styles.pipCelebrateImg}
-                    resizeMode="cover"
-                  />
+              {/* 2. Ink Match (Flexibility / Stroop) */}
+              {puzzle.kind === 'color-clash' ? (
+                <View style={styles.puzzleColumn}>
+                  <TactileCard padding={28} radius={18} style={styles.promptCard}>
+                    <Text
+                      style={[
+                        styles.stroopWord,
+                        {
+                          color: stroopHexForTheme(puzzle.ink.id, t),
+                          fontFamily: BrioFonts.display,
+                        },
+                      ]}>
+                      {puzzle.word.label}
+                    </Text>
+                  </TactileCard>
+
+                  <View style={styles.grid2x2}>
+                    {puzzle.options.map((opt) => {
+                      const flashed = stroopFlash?.id === opt.id;
+                      const bg = flashed
+                        ? stroopFlash.ok
+                          ? t.mintSoft
+                          : t.coralSoft
+                        : t.surface;
+                      const border = flashed
+                        ? stroopFlash.ok
+                          ? t.mint
+                          : t.coral
+                        : t.border;
+                      const optHex = stroopHexForTheme(opt.id, t);
+
+                      return (
+                        <Pressable
+                          key={opt.id}
+                          testID={`brio-blitz-color-${opt.id}`}
+                          onPress={() => handleStroopTap(opt.id)}
+                          style={({ pressed }) => [
+                            styles.optionTile,
+                            {
+                              backgroundColor: bg,
+                              borderColor: border,
+                              opacity: pressed ? 0.82 : 1,
+                            },
+                          ]}>
+                          <View
+                            style={[
+                              styles.stroopSwatch,
+                              { backgroundColor: optHex },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.stroopBtnLabel,
+                              { color: t.ink, fontFamily: BrioFonts.display },
+                            ]}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              </FloatingBob>
-            </View>
+              ) : null}
 
-            {/* Huge Rolling Score */}
-            <View style={styles.summaryScoreBlock}>
-              <AnimatedScore
-                value={summaryScoreDisplay}
-                duration={720}
-                style={[styles.summaryBigScore, { color: t.ink }]}
-              />
-              <Text
-                style={[
-                  styles.summaryPointsLabel,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                ]}>
-                POINTS
-              </Text>
-            </View>
+              {/* 3. Reaction (Speed) */}
+              {puzzle.kind === 'hyper-tap' ? (
+                <View style={styles.reflexStageWrap}>
+                  <Animated.View
+                    style={[
+                      styles.reflexPulseRing,
+                      {
+                        pointerEvents: 'none',
+                        borderColor:
+                          reflexStage === 'go'
+                            ? t.mint
+                            : reflexStage === 'false-start'
+                              ? t.coral
+                              : t.domains.speed.accent,
+                        opacity: pulseOpacity,
+                        transform: [{ scale: pulseScale }],
+                      },
+                    ]}
+                  />
 
-            {/* 3-Column Tactile Stat Tiles */}
-            <View style={styles.summaryStatsRow}>
-              <TactileCard padding={14} radius={18} style={styles.summaryStatTile}>
-                <Text style={[styles.summaryStatNum, { color: t.ink, fontFamily: BrioFonts.mono }]}>
-                  {summary.totalSolved}
-                </Text>
-                <Text
-                  style={[
-                    styles.summaryStatCap,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                  ]}>
-                  Solved
-                </Text>
-              </TactileCard>
+                  <Pressable
+                    testID="brio-blitz-reflex-btn"
+                    onPressIn={handleReflexTap}
+                    style={({ pressed }) => [
+                      styles.reflexButton,
+                      {
+                        backgroundColor:
+                          reflexStage === 'go'
+                            ? t.mint
+                            : reflexStage === 'hit'
+                              ? t.mintSoft
+                              : reflexStage === 'false-start'
+                                ? t.coralSoft
+                                : t.surface,
+                        borderColor:
+                          reflexStage === 'go' || reflexStage === 'hit'
+                            ? t.mint
+                            : reflexStage === 'false-start'
+                              ? t.coral
+                              : t.domains.speed.accent,
+                        opacity: pressed ? 0.88 : 1,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.reflexMainText,
+                        {
+                          color:
+                            reflexStage === 'go'
+                              ? '#FFFFFF'
+                              : reflexStage === 'hit'
+                                ? t.mintText
+                                : reflexStage === 'false-start'
+                                  ? t.coralText
+                                  : t.inkSecondary,
+                          fontFamily:
+                            reflexStage === 'hit'
+                              ? BrioFonts.mono
+                              : BrioFonts.display,
+                        },
+                      ]}>
+                      {reflexStage === 'go'
+                        ? 'Tap now'
+                        : reflexStage === 'false-start'
+                          ? 'Too early'
+                          : reflexStage === 'hit'
+                            ? reflexMs !== null
+                              ? `${reflexMs} ms`
+                              : 'Done'
+                            : 'Wait...'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
 
-              <TactileCard padding={14} radius={18} style={styles.summaryStatTile}>
-                <Text
-                  style={[
-                    styles.summaryStatNum,
-                    { color: t.coral, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {summary.bestStreak}
-                </Text>
-                <Text
-                  style={[
-                    styles.summaryStatCap,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                  ]}>
-                  Best Streak
-                </Text>
-              </TactileCard>
+              {/* 4. Mental Math (Math) */}
+              {puzzle.kind === 'snap-math' ? (
+                <View style={styles.puzzleColumn}>
+                  <TactileCard padding={28} radius={18} style={styles.promptCard}>
+                    <Text
+                      style={[
+                        styles.mathExpression,
+                        { color: t.ink, fontFamily: BrioFonts.mono },
+                      ]}>
+                      {puzzle.expression}
+                    </Text>
+                  </TactileCard>
 
-              <TactileCard padding={14} radius={18} style={styles.summaryStatTile}>
-                <Text
-                  style={[
-                    styles.summaryStatNum,
-                    { color: t.mint, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {summary.accuracy}%
-                </Text>
-                <Text
-                  style={[
-                    styles.summaryStatCap,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
-                  ]}>
-                  Accuracy
-                </Text>
-              </TactileCard>
-            </View>
+                  <View style={styles.grid2x2}>
+                    {puzzle.options.map((val) => {
+                      const flashed = mathFlash?.value === val;
+                      const bg = flashed
+                        ? mathFlash.ok
+                          ? t.mintSoft
+                          : t.coralSoft
+                        : t.surface;
+                      const border = flashed
+                        ? mathFlash.ok
+                          ? t.mint
+                          : t.coral
+                        : t.border;
+                      const textColor = flashed
+                        ? mathFlash.ok
+                          ? t.mintText
+                          : t.coralText
+                        : t.ink;
 
-            {/* Reward Pill */}
-            <View
-              style={[
-                styles.rewardPill,
-                {
-                  backgroundColor: t.surface,
-                  borderColor: hexAlpha(t.primary, 0.28),
-                  borderBottomColor: t.cardLip,
-                },
-              ]}>
-              <View style={styles.rewardSegment}>
-                <Zap size={16} color={t.primary} fill={t.primary} />
-                <Text
-                  style={[
-                    styles.rewardText,
-                    { color: t.primary, fontFamily: BrioFonts.display },
-                  ]}>
-                  +{summary.xpEarned} XP
-                </Text>
-              </View>
-              <View style={[styles.rewardDivider, { backgroundColor: t.border }]} />
-              <View style={styles.rewardSegment}>
-                <Gem size={16} color={t.amber} />
-                <Text
-                  style={[
-                    styles.rewardText,
-                    { color: t.amberText, fontFamily: BrioFonts.display },
-                  ]}>
-                  +{summary.coinsEarned} Gems
-                </Text>
-              </View>
-            </View>
+                      return (
+                        <Pressable
+                          key={val}
+                          testID={`brio-blitz-math-${val}`}
+                          onPress={() => handleMathTap(val)}
+                          style={({ pressed }) => [
+                            styles.optionTile,
+                            {
+                              backgroundColor: bg,
+                              borderColor: border,
+                              opacity: pressed ? 0.82 : 1,
+                            },
+                          ]}>
+                          <Text
+                            style={[
+                              styles.mathOptionText,
+                              { color: textColor, fontFamily: BrioFonts.mono },
+                            ]}>
+                            {val}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
 
-            {/* Actions */}
-            <View style={styles.summaryActions}>
-              <TactileButton
-                testID="brio-blitz-play-again"
-                label="Play Again"
-                tone="primary"
-                leftIcon={<RotateCcw size={18} color="#FFFFFF" strokeWidth={2.5} />}
-                onPress={() => startRun(summary.mode)}
-              />
-              <TactileButton
-                testID="brio-blitz-back-lobby"
-                label="Back to Lobby"
-                tone="surface"
-                onPress={exitToLobby}
-              />
-            </View>
-          </ScrollView>
-        </View>
-      </BrioScreen>
-    );
-  }
+              {/* 5. Visual Oddity (Attention) */}
+              {puzzle.kind === 'odd-shape' ? (
+                <View style={styles.puzzleColumn}>
+                  <View style={styles.grid3x3}>
+                    {puzzle.tiles.map((spec, idx) => {
+                      const flashed = oddFlash?.idx === idx;
+                      const bg = flashed
+                        ? oddFlash.ok
+                          ? t.mintSoft
+                          : t.coralSoft
+                        : t.surface;
+                      const border = flashed
+                        ? oddFlash.ok
+                          ? t.mint
+                          : t.coral
+                        : t.border;
+                      const swatch = t.domains[spec.domain];
 
-  // -------------------------------------------------------------------------
-  // PHASE 2: LIVE PLAY STAGE
-  // -------------------------------------------------------------------------
-
-  const popupTranslateY = popupAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [8, -42],
-  });
-  const popupOpacity = popupAnim.interpolate({
-    inputRange: [0, 0.18, 0.78, 1],
-    outputRange: [0, 1, 1, 0],
-  });
-  const popupScale = popupAnim.interpolate({
-    inputRange: [0, 0.25, 1],
-    outputRange: [0.72, 1.12, 0.96],
-  });
-
-  const pulseScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.38],
-  });
-  const pulseOpacity = pulseAnim.interpolate({
-    inputRange: [0, 0.3, 1],
-    outputRange: [0.46, 0.26, 0],
-  });
-
-  const comboLabel = isFever ? '🔥 x4 FEVER!' : `x${comboMult}`;
-
-  return (
-    <BrioScreen>
-      <View
-        testID="brio-blitz-stage"
-        style={[styles.playRoot, { paddingBottom: Math.max(18, insets.bottom + 12) }]}>
-        {/* Confetti burst for every 5-streak milestone */}
-        <ConfettiBurst trigger={playBurst} count={18} radius={96} />
-
-        {/* TOP HUD */}
-        <View style={styles.hudContainer}>
-          <View style={styles.hudTopRow}>
-            {/* Circular X Exit Button */}
-            <BrioPressable
-              testID="brio-blitz-exit"
-              accessibilityLabel="Exit Blitz"
-              onPress={exitToLobby}
-              style={[
-                styles.exitCircle,
-                {
-                  backgroundColor: t.surface,
-                  borderColor: t.border,
-                  borderBottomColor: t.cardLip,
-                },
-              ]}>
-              <X size={18} color={t.ink} strokeWidth={2.6} />
-            </BrioPressable>
-
-            {/* Thick ShinyProgressBar */}
-            <View style={styles.hudBarSlot}>
-              <ShinyProgressBar
-                progress={progressRatio}
-                height={14}
-                color={isUrgent ? t.coral : isFever ? t.amber : currentChannel.accent}
-              />
-            </View>
-
-            {/* Mode Right Indicator: Timer / 3 Hearts / ZEN Pill */}
-            {mode === 'sprint' ? (
-              <View
-                style={[
-                  styles.timerChip,
-                  {
-                    backgroundColor: isUrgent ? t.coralSoft : t.surface,
-                    borderColor: isUrgent ? t.coral : t.border,
-                    borderBottomColor: isUrgent ? t.coralLip : t.cardLip,
-                  },
-                ]}>
-                <Timer size={13} color={isUrgent ? t.coral : t.inkSecondary} strokeWidth={2.5} />
-                <Text
-                  style={[
-                    styles.timerText,
-                    {
-                      color: isUrgent ? t.coral : t.ink,
-                      fontFamily: BrioFonts.mono,
-                    },
-                  ]}>
-                  {timerLabel}
-                </Text>
-              </View>
-            ) : mode === 'endless' ? (
-              <View
-                style={[
-                  styles.heartsChip,
-                  {
-                    backgroundColor: t.surface,
-                    borderColor: t.border,
-                    borderBottomColor: t.cardLip,
-                  },
-                ]}>
-                {[0, 1, 2].map((i) => {
-                  const alive = i < hearts;
-                  return (
-                    <Heart
-                      key={i}
-                      size={15}
-                      color={alive ? t.coral : t.inkMuted}
-                      fill={alive ? t.coral : 'transparent'}
-                      strokeWidth={2.3}
-                    />
-                  );
-                })}
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.zenChip,
-                  {
-                    backgroundColor: t.mintSoft,
-                    borderColor: hexAlpha(t.mint, 0.4),
-                  },
-                ]}>
-                <Wind size={13} color={t.mintText} strokeWidth={2.5} />
-                <Text
-                  style={[
-                    styles.zenChipText,
-                    { color: t.mintText, fontFamily: BrioFonts.display },
-                  ]}>
-                  ZEN
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Score + Animated Combo Pill Row */}
-          <View style={styles.hudScoreRow}>
-            <View style={styles.liveScoreWrap}>
-              <Text
-                style={[
-                  styles.liveScoreValue,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {score.toLocaleString()}
-              </Text>
-              <Text
-                style={[
-                  styles.liveScoreUnit,
-                  { color: t.inkMuted, fontFamily: BrioFonts.display },
-                ]}>
-                PTS
-              </Text>
-            </View>
-
-            <Animated.View
-              style={[
-                styles.comboPill,
-                {
-                  backgroundColor: isFever
-                    ? t.amber
-                    : comboMult >= 2
-                      ? t.primarySoft
-                      : t.surfaceAlt,
-                  borderColor: isFever
-                    ? t.amberLip
-                    : comboMult >= 2
-                      ? hexAlpha(t.primary, 0.35)
-                      : t.border,
-                  transform: [{ scale: comboScaleAnim }],
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.comboText,
-                  {
-                    color: isFever
-                      ? '#FFFFFF'
-                      : comboMult >= 2
-                        ? t.primarySoftText
-                        : t.inkSecondary,
-                    fontFamily: BrioFonts.display,
-                  },
-                ]}>
-                {comboLabel}
-              </Text>
+                      return (
+                        <Pressable
+                          key={idx}
+                          testID={`brio-blitz-shape-${idx}`}
+                          onPress={() => handleOddShapeTap(idx)}
+                          style={({ pressed }) => [
+                            styles.gridTile,
+                            {
+                              backgroundColor: bg,
+                              borderColor: border,
+                              opacity: pressed ? 0.82 : 1,
+                            },
+                          ]}>
+                          <ShapeGlyph
+                            spec={spec}
+                            color={swatch.accent}
+                            dotColor={t.surface}
+                            size={40}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
             </Animated.View>
-          </View>
-        </View>
 
-        {/* CHANNEL BANNER */}
-        <View style={styles.bannerWrap}>
-          <View
-            style={[
-              styles.channelPill,
-              {
-                backgroundColor: currentChannel.accent,
-                borderBottomColor: currentChannel.lip,
-              },
-            ]}>
-            <Text style={[styles.channelPillTitle, { fontFamily: BrioFonts.display }]}>
-              {currentChannel.bannerTitle}
-            </Text>
-          </View>
-          <Text
-            style={[
-              styles.channelCue,
-              { color: t.inkSecondary, fontFamily: BrioFonts.display },
-            ]}>
-            {currentChannel.cue}
-          </Text>
-        </View>
-
-        {/* FLOATING SCORE POPUP */}
-        {scorePopup ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.popupLayer,
-              {
-                opacity: popupOpacity,
-                transform: [{ translateY: popupTranslateY }, { scale: popupScale }],
-              },
-            ]}>
-            <Text
-              style={[
-                styles.popupText,
-                {
-                  color: scorePopup.accent,
-                  fontFamily: BrioFonts.display,
-                },
-              ]}>
-              {scorePopup.text}
-            </Text>
-          </Animated.View>
-        ) : null}
-
-        {/* MAIN INTERACTIVE PLAY STAGE */}
-        <Animated.View
-          style={[
-            styles.stageArena,
-            {
-              transform: [{ translateX: shakeAnim }, { scale: stageAnim }],
-            },
-          ]}>
-          {/* 1. TILE FLASH (Memory) */}
-          {puzzle.kind === 'tile-flash' ? (
-            <View style={styles.puzzleColumn}>
-              <View
-                style={[
-                  styles.phaseTag,
-                  {
-                    backgroundColor:
-                      tilePhase === 'watch' ? t.coralSoft : t.mintSoft,
-                    borderColor:
-                      tilePhase === 'watch'
-                        ? hexAlpha(t.coral, 0.35)
-                        : hexAlpha(t.mint, 0.35),
-                  },
-                ]}>
-                <Text
+            {/* Untimed Mode Finish Action */}
+            {mode === 'zen' && solvedCount > 0 ? (
+              <View style={styles.zenFinishWrap}>
+                <BrioPressable
+                  testID="brio-blitz-zen-finish"
+                  onPress={finishRun}
                   style={[
-                    styles.phaseTagText,
+                    styles.zenFinishPill,
                     {
-                      color: tilePhase === 'watch' ? t.coralText : t.mintText,
-                      fontFamily: BrioFonts.display,
+                      backgroundColor: t.surface,
+                      borderColor: t.border,
                     },
                   ]}>
-                  {tilePhase === 'watch'
-                    ? 'Watch...'
-                    : `Your turn! (${tilePicked.length}/${puzzle.targets.length})`}
-                </Text>
+                  <Check size={14} color={t.mint} strokeWidth={2.4} />
+                  <Text
+                    style={[
+                      styles.zenFinishText,
+                      { color: t.ink, fontFamily: BrioFonts.display },
+                    ]}>
+                    Finish session
+                  </Text>
+                </BrioPressable>
               </View>
-
-              <View style={styles.grid3x3}>
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => {
-                  const isTarget = puzzle.targets.includes(idx);
-                  const isLit = tilePhase === 'watch' && isTarget;
-                  const isPicked = tilePicked.includes(idx);
-                  const isWrong = tileWrongIdx === idx;
-
-                  let bg = t.surface;
-                  let border = t.border;
-                  let lip = t.cardLip;
-
-                  if (isLit) {
-                    bg = '#FF4D6D';
-                    border = '#FF4D6D';
-                    lip = '#C9184A';
-                  } else if (isPicked) {
-                    bg = t.mint;
-                    border = t.mint;
-                    lip = t.mintLip;
-                  } else if (isWrong) {
-                    bg = t.coral;
-                    border = t.coral;
-                    lip = t.coralLip;
-                  }
-
-                  return (
-                    <Pressable
-                      key={idx}
-                      testID={`brio-blitz-tile-${idx}`}
-                      disabled={tilePhase === 'watch'}
-                      onPress={() => handleTileTap(idx)}
-                      style={({ pressed }) => [
-                        styles.gridTile,
-                        {
-                          backgroundColor: bg,
-                          borderColor: border,
-                          borderBottomColor: lip,
-                          transform: [
-                            { translateY: pressed && tilePhase === 'input' ? 3 : 0 },
-                          ],
-                        },
-                      ]}>
-                      {isPicked ? (
-                        <Check size={28} color="#FFFFFF" strokeWidth={3.2} />
-                      ) : isWrong ? (
-                        <X size={28} color="#FFFFFF" strokeWidth={3.2} />
-                      ) : isLit ? (
-                        <View style={styles.litTileGloss} />
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
-
-          {/* 2. COLOR CLASH (Flexibility / Stroop) */}
-          {puzzle.kind === 'color-clash' ? (
-            <View style={styles.puzzleColumn}>
-              <TactileCard
-                padding={26}
-                radius={24}
-                style={styles.stroopCard}
-                borderColor={hexAlpha(puzzle.ink.hex, 0.3)}>
-                <Text
-                  style={[
-                    styles.stroopWord,
-                    {
-                      color: puzzle.ink.hex,
-                      fontFamily: BrioFonts.display,
-                    },
-                  ]}>
-                  {puzzle.word.label}
-                </Text>
-              </TactileCard>
-
-              <View style={styles.grid2x2}>
-                {puzzle.options.map((opt) => {
-                  const isFlashed = stroopFlash?.id === opt.id;
-                  const flashBorder = isFlashed
-                    ? stroopFlash.ok
-                      ? '#FFFFFF'
-                      : '#151828'
-                    : 'transparent';
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      testID={`brio-blitz-color-${opt.id}`}
-                      onPress={() => handleStroopTap(opt.id)}
-                      style={({ pressed }) => [
-                        styles.stroopButton,
-                        {
-                          backgroundColor: opt.hex,
-                          borderColor: flashBorder,
-                          borderBottomColor: opt.lip,
-                          transform: [{ translateY: pressed ? 3 : 0 }],
-                        },
-                      ]}>
-                      <View pointerEvents="none" style={styles.keycapGloss} />
-                      <Text
-                        style={[
-                          styles.stroopBtnLabel,
-                          { fontFamily: BrioFonts.display },
-                        ]}>
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
-
-          {/* 3. HYPER TAP (Speed / Reflex) */}
-          {puzzle.kind === 'hyper-tap' ? (
-            <View style={styles.reflexStageWrap}>
-              {/* Animated Pulsing Ring */}
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.reflexPulseRing,
-                  {
-                    borderColor:
-                      reflexStage === 'go'
-                        ? t.mint
-                        : reflexStage === 'false-start'
-                          ? t.coral
-                          : t.amber,
-                    opacity: pulseOpacity,
-                    transform: [{ scale: pulseScale }],
-                  },
-                ]}
-              />
-
-              <Pressable
-                testID="brio-blitz-reflex-btn"
-                onPressIn={handleReflexTap}
-                style={({ pressed }) => [
-                  styles.reflexButton,
-                  {
-                    backgroundColor:
-                      reflexStage === 'go' || reflexStage === 'hit'
-                        ? '#10B981'
-                        : reflexStage === 'false-start'
-                          ? t.coral
-                          : t.amber,
-                    borderBottomColor:
-                      reflexStage === 'go' || reflexStage === 'hit'
-                        ? '#047857'
-                        : reflexStage === 'false-start'
-                          ? t.coralLip
-                          : t.amberLip,
-                    transform: [{ translateY: pressed ? 5 : 0 }],
-                  },
-                ]}>
-                <View pointerEvents="none" style={styles.reflexGloss} />
-                <Text style={[styles.reflexMainText, { fontFamily: BrioFonts.display }]}>
-                  {reflexStage === 'go'
-                    ? 'TAP NOW!'
-                    : reflexStage === 'false-start'
-                      ? 'Too soon!'
-                      : reflexStage === 'hit'
-                        ? reflexMs !== null
-                          ? `${reflexMs}ms`
-                          : 'NICE!'
-                        : 'WAIT...'}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          {/* 4. SNAP MATH (Math) */}
-          {puzzle.kind === 'snap-math' ? (
-            <View style={styles.puzzleColumn}>
-              <TactileCard
-                padding={26}
-                radius={24}
-                style={styles.mathCard}
-                borderColor={hexAlpha('#3B82F6', 0.3)}>
-                <Text
-                  style={[
-                    styles.mathExpression,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {puzzle.expression}
-                </Text>
-              </TactileCard>
-
-              <View style={styles.grid2x2}>
-                {puzzle.options.map((val) => {
-                  const flashed = mathFlash?.value === val;
-                  const bg = flashed
-                    ? mathFlash.ok
-                      ? t.mint
-                      : t.coral
-                    : t.surface;
-                  const border = flashed
-                    ? mathFlash.ok
-                      ? t.mint
-                      : t.coral
-                    : t.border;
-                  const lip = flashed
-                    ? mathFlash.ok
-                      ? t.mintLip
-                      : t.coralLip
-                    : t.cardLip;
-                  const textColor = flashed ? '#FFFFFF' : t.ink;
-
-                  return (
-                    <Pressable
-                      key={val}
-                      testID={`brio-blitz-math-${val}`}
-                      onPress={() => handleMathTap(val)}
-                      style={({ pressed }) => [
-                        styles.mathOptionBtn,
-                        {
-                          backgroundColor: bg,
-                          borderColor: border,
-                          borderBottomColor: lip,
-                          transform: [{ translateY: pressed ? 3 : 0 }],
-                        },
-                      ]}>
-                      <Text
-                        style={[
-                          styles.mathOptionText,
-                          { color: textColor, fontFamily: BrioFonts.mono },
-                        ]}>
-                        {val}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
-
-          {/* 5. ODD SHAPE (Attention) */}
-          {puzzle.kind === 'odd-shape' ? (
-            <View style={styles.puzzleColumn}>
-              <View style={styles.grid3x3}>
-                {puzzle.tiles.map((spec, idx) => {
-                  const flashed = oddFlash?.idx === idx;
-                  const bg = flashed
-                    ? oddFlash.ok
-                      ? t.mintSoft
-                      : t.coralSoft
-                    : t.surface;
-                  const border = flashed
-                    ? oddFlash.ok
-                      ? t.mint
-                      : t.coral
-                    : t.border;
-                  const lip = flashed
-                    ? oddFlash.ok
-                      ? t.mintLip
-                      : t.coralLip
-                    : t.cardLip;
-
-                  return (
-                    <Pressable
-                      key={idx}
-                      testID={`brio-blitz-shape-${idx}`}
-                      onPress={() => handleOddShapeTap(idx)}
-                      style={({ pressed }) => [
-                        styles.gridTile,
-                        {
-                          backgroundColor: bg,
-                          borderColor: border,
-                          borderBottomColor: lip,
-                          transform: [{ translateY: pressed ? 3 : 0 }],
-                        },
-                      ]}>
-                      <ShapeGlyph spec={spec} size={42} />
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
-        </Animated.View>
-
-        {/* Zen Mode Optional Finish Pill (only in untimed Zen once >= 1 solved) */}
-        {mode === 'zen' && solvedCount > 0 ? (
-          <View style={styles.zenFinishWrap}>
-            <BrioPressable
-              testID="brio-blitz-zen-finish"
-              onPress={finishRun}
-              style={[
-                styles.zenFinishPill,
-                {
-                  backgroundColor: t.surface,
-                  borderColor: t.border,
-                  borderBottomColor: t.cardLip,
-                },
-              ]}>
-              <Check size={14} color={t.mint} strokeWidth={2.8} />
-              <Text
-                style={[
-                  styles.zenFinishText,
-                  { color: t.ink, fontFamily: BrioFonts.display },
-                ]}>
-                Finish & Claim Rewards
-              </Text>
-            </BrioPressable>
+            ) : null}
           </View>
         ) : null}
-      </View>
+      </Modal>
     </BrioScreen>
   );
 }
@@ -2188,37 +2292,23 @@ const styles = StyleSheet.create({
   // Lobby
   lobbyContent: {
     paddingHorizontal: 18,
-    paddingTop: 10,
-    gap: 14,
+    paddingTop: 12,
+    gap: 16,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
   heading: {
-    fontSize: 30,
-    fontWeight: '900',
-    letterSpacing: -0.8,
-  },
-  arcadeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 99,
-    borderWidth: 1,
-  },
-  arcadeBadgeText: {
-    fontSize: 11,
+    fontSize: 26,
     fontWeight: '800',
-    letterSpacing: 0.2,
+    letterSpacing: -0.5,
+  },
+  subCaption: {
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 2,
   },
   heroCard: {
     overflow: 'hidden',
@@ -2226,65 +2316,48 @@ const styles = StyleSheet.create({
   heroImageWrap: {
     position: 'relative',
     width: '100%',
-    height: 176,
+    height: 156,
     overflow: 'hidden',
   },
   heroImage: {
     width: '100%',
-    height: 176,
+    height: 156,
   },
-  heroOverlayRow: {
+  heroScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(16, 18, 23, 0.36)',
+  },
+  heroTextCol: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    top: 0,
+    bottom: 0,
+    left: 20,
+    maxWidth: '64%',
+    justifyContent: 'center',
+    gap: 6,
   },
-  heroGlassPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: 'rgba(15, 18, 33, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+  heroEyebrow: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
   },
-  heroPillText: {
+  heroBestLine: {
     color: '#FFFFFF',
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 0.9,
-  },
-  heroPbPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 99,
-    backgroundColor: 'rgba(15, 18, 33, 0.82)',
-    borderWidth: 1,
-    borderColor: 'rgba(252, 211, 77, 0.45)',
-  },
-  heroPbText: {
-    color: '#FCD34D',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   modeSection: {
-    gap: 7,
+    gap: 8,
   },
   modeTrack: {
     flexDirection: 'row',
-    padding: 4,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    gap: 5,
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 3,
   },
   modeSlot: {
     flex: 1,
@@ -2293,19 +2366,18 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 6,
-    borderRadius: 14,
+    borderRadius: 9,
   },
   modePillText: {
     fontSize: 13,
-    fontWeight: '800',
     letterSpacing: -0.1,
   },
   modeSummary: {
     fontSize: 12.5,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontWeight: '500',
+    paddingHorizontal: 2,
   },
   statsRow: {
     flexDirection: 'row',
@@ -2313,21 +2385,15 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    gap: 5,
-  },
-  statHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   statLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   statValue: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
   previewWrap: {
@@ -2335,92 +2401,68 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  previewPill: {
+  previewTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 99,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   previewDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 99,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   previewLabel: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 
-  // Live Play Stage
+  // Live Play Stage (Modal)
   playRoot: {
     flex: 1,
     paddingHorizontal: 18,
-    paddingTop: 8,
   },
   hudContainer: {
-    gap: 10,
+    gap: 12,
   },
   hudTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   exitCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   hudBarSlot: {
     flex: 1,
   },
-  timerChip: {
+  modeReadoutChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    minWidth: 74,
     justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    minWidth: 72,
   },
   timerText: {
-    fontSize: 13.5,
-    fontWeight: '900',
+    fontSize: 13,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  heartsChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-  },
-  zenChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  zenChipText: {
+  untimedText: {
     fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontWeight: '600',
   },
   hudScoreRow: {
     flexDirection: 'row',
@@ -2434,65 +2476,68 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   liveScoreValue: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.8,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
   liveScoreUnit: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '500',
   },
   comboPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 99,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   comboText: {
     fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
-  bannerWrap: {
+  channelHeader: {
     alignItems: 'center',
-    gap: 6,
-    marginTop: 14,
+    gap: 8,
+    marginTop: 18,
     marginBottom: 8,
   },
-  channelPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
+  channelTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 99,
-    borderBottomWidth: 3,
+    borderWidth: 1,
   },
-  channelPillTitle: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '900',
-    letterSpacing: 1.1,
+  channelDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  channelLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   channelCue: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   popupLayer: {
     position: 'absolute',
-    top: 150,
+    top: 148,
     left: 0,
     right: 0,
     alignItems: 'center',
     zIndex: 30,
   },
   popupText: {
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-    textShadowColor: 'rgba(0, 0, 0, 0.14)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   stageArena: {
     flex: 1,
@@ -2501,22 +2546,16 @@ const styles = StyleSheet.create({
   },
   puzzleColumn: {
     width: '100%',
-    maxWidth: 340,
+    maxWidth: 332,
     alignItems: 'center',
-    gap: 18,
+    gap: 16,
   },
-  phaseTag: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 99,
-    borderWidth: 1.5,
-  },
-  phaseTagText: {
+  phaseCaption: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '500',
   },
 
-  // 3x3 Grid (Tile Flash & Odd Shape)
+  // 3x3 Grid (Pattern Grid & Visual Oddity)
   grid3x3: {
     width: 294,
     flexDirection: 'row',
@@ -2527,34 +2566,23 @@ const styles = StyleSheet.create({
   gridTile: {
     width: 90,
     height: 90,
-    borderRadius: 20,
+    borderRadius: 14,
     borderWidth: 1.5,
-    borderBottomWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  litTileGloss: {
-    position: 'absolute',
-    top: 6,
-    left: 14,
-    right: 14,
-    height: 5,
-    borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.34)',
   },
 
-  // 2x2 Grid (Color Clash & Snap Math)
-  stroopCard: {
+  // Prompt + 2x2 Grid (Ink Match & Mental Math)
+  promptCard: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 120,
+    minHeight: 116,
   },
   stroopWord: {
-    fontSize: 48,
-    fontWeight: '900',
-    letterSpacing: 2,
+    fontSize: 40,
+    fontWeight: '800',
+    letterSpacing: 1.5,
   },
   grid2x2: {
     width: '100%',
@@ -2563,97 +2591,68 @@ const styles = StyleSheet.create({
     gap: 12,
     justifyContent: 'space-between',
   },
-  stroopButton: {
+  optionTile: {
     width: '48%',
-    height: 76,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 5,
+    height: 68,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    gap: 10,
   },
-  keycapGloss: {
-    position: 'absolute',
-    top: 4,
-    left: 16,
-    right: 16,
-    height: 3,
-    borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+  stroopSwatch: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   stroopBtnLabel: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  mathCard: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 124,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   mathExpression: {
-    fontSize: 42,
-    fontWeight: '900',
+    fontSize: 38,
+    fontWeight: '700',
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
-  mathOptionBtn: {
-    width: '48%',
-    height: 78,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   mathOptionText: {
-    fontSize: 28,
-    fontWeight: '900',
+    fontSize: 24,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 
-  // Hyper Tap (Reflex)
+  // Reaction Target
   reflexStageWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 240,
-    height: 240,
+    width: 224,
+    height: 224,
   },
   reflexPulseRing: {
     position: 'absolute',
-    width: 188,
-    height: 188,
-    borderRadius: 94,
-    borderWidth: 4,
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    borderWidth: 1.5,
   },
   reflexButton: {
-    width: 188,
-    height: 188,
-    borderRadius: 94,
-    borderBottomWidth: 8,
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  reflexGloss: {
-    position: 'absolute',
-    top: 14,
-    width: 84,
-    height: 10,
-    borderRadius: 99,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
   },
   reflexMainText: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
   },
 
-  // Zen Finish Pill
+  // Untimed Finish Pill
   zenFinishWrap: {
     alignItems: 'center',
     paddingTop: 8,
@@ -2664,68 +2663,63 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 99,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   zenFinishText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 
-  // Summary Reveal
+  // Summary
   summaryHost: {
     flex: 1,
   },
   summaryContent: {
     paddingHorizontal: 20,
-    paddingTop: 22,
+    paddingTop: 28,
     alignItems: 'center',
     gap: 18,
   },
   summaryHeroWrap: {
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
-  newBestBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+  newBestPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 99,
-    borderBottomWidth: 3,
+    borderWidth: 1,
   },
   newBestText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '900',
-    letterSpacing: 0.4,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.9,
   },
-  pipCelebrateFrame: {
-    width: 116,
-    height: 116,
-    borderRadius: 32,
-    borderWidth: 3,
+  milestoneFrame: {
+    width: 88,
+    height: 88,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  pipCelebrateImg: {
+  milestoneImg: {
     width: '100%',
     height: '100%',
   },
   summaryScoreBlock: {
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   summaryBigScore: {
-    fontSize: 54,
-    fontWeight: '900',
-    letterSpacing: -1.5,
+    fontSize: 48,
+    fontWeight: '800',
+    letterSpacing: -1.4,
   },
   summaryPointsLabel: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    letterSpacing: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.6,
   },
   summaryStatsRow: {
     width: '100%',
@@ -2735,44 +2729,58 @@ const styles = StyleSheet.create({
   summaryStatTile: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   summaryStatNum: {
-    fontSize: 22,
-    fontWeight: '900',
+    fontSize: 20,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   summaryStatCap: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '500',
   },
-  rewardPill: {
+  rewardStatusCard: {
+    width: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rewardStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 99,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
-    gap: 14,
+    gap: 7,
   },
-  rewardSegment: {
+  rewardStatusText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  rewardFailedWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: 10,
+  },
+  retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
+    borderWidth: 1,
   },
-  rewardText: {
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  rewardDivider: {
-    width: 1.5,
-    height: 18,
-    borderRadius: 99,
+  retryBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   summaryActions: {
     width: '100%',
-    gap: 12,
+    gap: 10,
     marginTop: 4,
   },
 });

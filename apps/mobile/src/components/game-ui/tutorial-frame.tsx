@@ -1,9 +1,9 @@
 /**
- * TutorialFrame — BRIO welcoming Brilliant-style interactive tutorial stage.
+ * TutorialFrame — Calm Elevate-style interactive tutorial stage.
  *
- * Tactile 3D-edged card with a bright header bar, chunky Skip pill, clean
- * interactive stage, and a crisp emerald / coral instant feedback banner with
- * physical 3D `<TactileButton>` actions. Preserves all props and testIDs.
+ * Clean 1px hairline card (`t.surface`, `t.border`) with a restrained neutral
+ * header bar, crisp Skip pill, focused interactive stage, and a calm sage /
+ * crimson inline feedback banner. Preserves all props and testIDs.
  */
 import { AlertCircle, ArrowRight, Check, Sparkles } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
@@ -74,14 +74,13 @@ export function TutorialFrame({
         {
           backgroundColor: t.surface,
           borderColor: t.border,
-          borderBottomColor: t.cardLip,
         },
       ]}>
       <View
         style={[
           styles.headerBar,
           {
-            backgroundColor: t.dark ? t.surfaceAlt : t.primarySoft,
+            backgroundColor: t.surfaceAlt,
             borderBottomColor: t.border,
           },
         ]}>
@@ -92,11 +91,10 @@ export function TutorialFrame({
             style={[
               styles.headerIconChip,
               {
-                backgroundColor: t.primary,
-                borderBottomColor: t.primaryLip,
+                backgroundColor: t.primarySoft,
               },
             ]}>
-            <Sparkles size={15} color={t.primaryOn} strokeWidth={2.4} />
+            <Sparkles size={14} color={t.primary} strokeWidth={2.2} />
           </View>
           <Text
             style={[
@@ -116,11 +114,9 @@ export function TutorialFrame({
             style={({ pressed }) => [
               styles.skipButton,
               {
-                backgroundColor: pressed ? t.surfaceAlt : t.surface,
+                backgroundColor: pressed ? t.track : t.surface,
                 borderColor: t.border,
-                borderBottomColor: t.cardLip,
               },
-              pressed ? { transform: [{ translateY: 1 }] } : null,
             ]}>
             <Text
               style={[
@@ -165,13 +161,12 @@ export function TutorialFrame({
                 styles.feedbackBadge,
                 {
                   backgroundColor: feedbackAccent,
-                  borderBottomColor: isCorrect ? t.mintLip : t.coralLip,
                 },
               ]}>
               {isCorrect ? (
-                <Check size={15} color="#FFFFFF" strokeWidth={3} />
+                <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
               ) : (
-                <AlertCircle size={15} color="#FFFFFF" strokeWidth={2.6} />
+                <AlertCircle size={14} color="#FFFFFF" strokeWidth={2.4} />
               )}
             </View>
             <Text
@@ -208,9 +203,8 @@ export function TutorialFrame({
 
 const styles = StyleSheet.create({
   sheet: {
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 18,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   headerBar: {
@@ -218,9 +212,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1.5,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
   headerLeading: {
     flexDirection: 'row',
@@ -229,17 +223,16 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   headerIconChip: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderBottomWidth: 2.5,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   skipButton: {
     minHeight: MIN_TOUCH_TARGET - 8,
@@ -248,41 +241,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderBottomWidth: 2.5,
+    borderWidth: 1,
   },
   skipLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -0.1,
   },
   body: {
-    padding: 22,
+    padding: 20,
     gap: Spacing.three,
   },
   feedbackDrawer: {
-    borderTopWidth: 1.5,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 16,
+    borderTopWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 14,
   },
   feedbackHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   feedbackBadge: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
     borderRadius: 999,
-    borderBottomWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   feedbackMessage: {
     flex: 1,
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '700',
+    fontSize: 14.5,
+    lineHeight: 21,
+    fontWeight: '600',
   },
 });

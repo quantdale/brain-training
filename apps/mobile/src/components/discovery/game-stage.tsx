@@ -1,9 +1,9 @@
 /**
- * `GameStage` — BRIO shared game-world intro hero.
+ * `GameStage` — Calm Elevate shared game-world intro hero.
  *
- * Showcases each game's bespoke 3D Domain World artwork on a bright pastel
- * (Daylight) or jewel-tinted (Midnight) tactile stage banner, paired with
- * crisp Manrope typography, domain pill, and action slot.
+ * Showcases each game's ceramic Domain World artwork inside a calm 1px hairline
+ * frame on a muted domain backdrop, paired with crisp Manrope typography,
+ * domain pill, and action slot.
  */
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -62,17 +62,17 @@ export function GameStage({
           {
             height: bannerHeight,
             backgroundColor: t.dark ? world.darkBg : world.pastelBg,
-            borderBottomColor: swatch.softBorder,
+            borderBottomColor: t.border,
           },
         ]}>
-        <FloatingBob amplitude={4} duration={2900}>
+        <FloatingBob amplitude={2.5} duration={3600}>
           <View
             style={[
               styles.artFrame,
               {
-                width: size === 'stage' ? 124 : 108,
-                height: size === 'stage' ? 124 : 108,
-                borderColor: swatch.softBorder,
+                width: size === 'stage' ? 116 : 100,
+                height: size === 'stage' ? 116 : 100,
+                borderColor: t.border,
               },
             ]}>
             <Image source={world.art} style={styles.artImg} resizeMode="cover" />
@@ -138,12 +138,12 @@ const styles = StyleSheet.create({
   artBanner: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1,
   },
   artFrame: {
-    borderRadius: 28,
+    borderRadius: 22,
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   artImg: {
     width: '100%',
@@ -171,18 +171,18 @@ const styles = StyleSheet.create({
   },
   kickerText: {
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    letterSpacing: 0.15,
   },
   metadata: {
     flexShrink: 1,
     maxWidth: '100%',
   },
   title: {
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-    lineHeight: 30,
+    fontSize: 23,
+    fontWeight: '800',
+    letterSpacing: -0.45,
+    lineHeight: 29,
   },
   interaction: {
     fontSize: 15,

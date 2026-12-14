@@ -1,12 +1,12 @@
 /**
- * CurrentGuess — BRIO 3D Tabletop Active Guess Row for Code Cracker.
+ * CurrentGuess — Refined Tabletop Active Guess Row for Code Cracker.
  *
- * Clean recessed circular peg wells on a tactile keycap tray (`borderBottomWidth: 4`)
- * with an inviting active-slot highlight, spring-popped glossy 3D color marbles
- * (specular shine dot + beveled bottom lip + `PegSymbol`), and a clean clear action.
+ * Clean circular peg wells on a crisp 1px hairline board tray with an inviting
+ * active-slot indicator, matte ceramic marbles (`PegSymbol`), and a clean
+ * clear action.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
@@ -18,6 +18,8 @@ import { GameButton } from './button';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 import { useCodePegSize } from './use-code-peg-size';
 import { GAME_ID } from '../types';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface CurrentGuessProps {
   /** The colors currently selected (0-based indices). */
@@ -50,12 +52,12 @@ function CipherSlot({
       popAnim.setValue(1);
       return;
     }
-    popAnim.setValue(0.74);
+    popAnim.setValue(0.84);
     const anim = Animated.spring(popAnim, {
       toValue: 1,
       stiffness: 340,
-      damping: 16,
-      useNativeDriver: true,
+      damping: 20,
+      useNativeDriver: USE_NATIVE_DRIVER,
     });
     anim.start();
     return () => {
@@ -65,8 +67,8 @@ function CipherSlot({
 
   const logicAccent = t.domains.logic;
   const radius = Math.round(pegSize / 2);
-  const specW = Math.max(6, Math.round(pegSize * 0.18));
-  const specH = Math.max(4, Math.round(pegSize * 0.13));
+  const specW = Math.max(5, Math.round(pegSize * 0.14));
+  const specH = Math.max(3, Math.round(pegSize * 0.09));
 
   const isFilled = colorIndex !== null;
 
@@ -86,9 +88,9 @@ function CipherSlot({
               height: pegSize,
               borderRadius: radius,
               backgroundColor: COLOR_PALETTE[colorIndex],
-              borderWidth: 1.5,
-              borderColor: 'rgba(255, 255, 255, 0.42)',
-              borderBottomWidth: 3.5,
+              borderWidth: 1,
+              borderColor: COLOR_LIP_PALETTE[colorIndex],
+              borderBottomWidth: 2,
               borderBottomColor: COLOR_LIP_PALETTE[colorIndex],
               transform: [{ scale: popAnim }],
             }
@@ -97,10 +99,8 @@ function CipherSlot({
               height: pegSize,
               borderRadius: radius,
               backgroundColor: isActiveNext ? logicAccent.soft : t.surfaceAlt,
-              borderWidth: isActiveNext ? 2 : 1.5,
-              borderTopWidth: isActiveNext ? 2 : 3,
+              borderWidth: isActiveNext ? 1.5 : 1,
               borderColor: isActiveNext ? logicAccent.accent : t.border,
-              borderTopColor: isActiveNext ? logicAccent.accent : t.cardLip,
               transform: [{ scale: popAnim }],
             },
       ]}>
@@ -108,36 +108,27 @@ function CipherSlot({
         <>
           <View
             style={[
-              styles.domeSheen,
-              {
-                height: Math.max(8, Math.round(pegSize * 0.3)),
-                borderRadius: radius,
-              },
-            ]}
-            pointerEvents="none"
-          />
-          <View
-            style={[
               styles.specularDot,
               {
+                pointerEvents: 'none',
                 width: specW,
                 height: specH,
                 borderRadius: specH / 2,
               },
             ]}
-            pointerEvents="none"
           />
-          <View style={styles.lowerShade} pointerEvents="none" />
-          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.5)} />
+          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.48)} />
         </>
       ) : (
         <View
           style={[
             styles.emptyDot,
-            { backgroundColor: isActiveNext ? logicAccent.accent : t.inkMuted },
+            {
+              pointerEvents: 'none',
+              backgroundColor: isActiveNext ? logicAccent.accent : t.inkMuted,
+            },
             !isActiveNext && styles.emptyDotQuiet,
           ]}
-          pointerEvents="none"
         />
       )}
     </Animated.View>
@@ -162,33 +153,16 @@ export function CurrentGuess({
           styles.deductionTray,
           {
             backgroundColor: t.surface,
-            borderColor: isFull ? hexAlpha(t.mint, 0.72) : t.border,
-            borderBottomColor: isFull ? t.mintLip : t.cardLip,
+            borderColor: isFull ? hexAlpha(t.mint, 0.52) : t.border,
           },
         ]}>
-        {/* Crisp top inner edge highlight */}
-        <View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          style={[
-            styles.topHighlight,
-            {
-              backgroundColor: isFull
-                ? hexAlpha(t.mint, 0.55)
-                : t.dark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(255, 255, 255, 0.9)',
-            },
-          ]}
-        />
-
         <View style={styles.stripMeta} importantForAccessibility="no-hide-descendants">
           <View
             style={[
               styles.countPill,
               {
                 backgroundColor: isFull ? t.mintSoft : logicAccent.soft,
-                borderColor: isFull ? hexAlpha(t.mint, 0.4) : logicAccent.softBorder,
+                borderColor: isFull ? hexAlpha(t.mint, 0.34) : logicAccent.softBorder,
               },
             ]}>
             <View
@@ -245,22 +219,13 @@ const styles = StyleSheet.create({
   deductionTray: {
     position: 'relative',
     width: '100%',
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderRadius: 18,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingTop: 12,
     paddingBottom: 16,
     gap: 12,
     overflow: 'hidden',
-  },
-  topHighlight: {
-    position: 'absolute',
-    top: 1,
-    left: 24,
-    right: 24,
-    height: 2,
-    borderRadius: 99,
   },
   stripMeta: {
     flexDirection: 'row',
@@ -284,7 +249,7 @@ const styles = StyleSheet.create({
   stripCount: {
     fontFamily: BrioFonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   pegs: {
@@ -299,32 +264,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  domeSheen: {
-    position: 'absolute',
-    top: 2,
-    left: 5,
-    right: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-  },
   specularDot: {
     position: 'absolute',
     top: 5,
     left: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
     transform: [{ rotate: '-20deg' }],
   },
-  lowerShade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-  },
   emptyDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   emptyDotQuiet: {
     opacity: 0.34,

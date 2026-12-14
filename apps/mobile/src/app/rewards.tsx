@@ -1,6 +1,6 @@
 /** Rewards separates earned claims, owned cosmetics, streak protection, and
  * locked collection goals while retaining transactional handlers. */
-import { Coins, Crown } from "lucide-react-native";
+import { Coins } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from "react-native";
 
@@ -13,9 +13,7 @@ import { CollectibleTile, type CollectibleState } from "@/components/rewards/col
 import { Radii, Spacing, type ThemeColor } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { BRIO_ART } from "@/brio/artwork";
-import { FloatingBob } from "@/brio/components";
 import { BrioFonts, useBrioTheme } from "@/brio/theme";
-import { Fonts } from "@/theme/tokens";
 import {
   AppIcon,
   BackLink,
@@ -68,12 +66,20 @@ import {
 } from "@/rewards/history";
 import { celebrateReward } from "@/rewards/celebration";
 import {
+  applyOwnedStreakItem,
+  canApplyFreeze,
+  canApplyRecovery,
+  canApplyShield,
   canPurchase,
+  daysBetween,
+  effectiveCurrent,
   ITEM_COSTS,
+  RECOVERY_MAX_STREAK_RESTORE_DAYS,
   reconstructStreak,
   readCoveredDates,
   type StreakInventory,
   type StreakItemKind,
+  type StreakState,
 } from "@/streaks";
 import { readInventory } from "@/streaks/inventory";
 import { QUEST_DEFINITIONS_V1 } from "@/quests";
@@ -116,6 +122,7 @@ const SLOT_LABELS: Record<CosmeticSlot, string> = {
 interface RewardsData {
   balance: number;
   inventory: StreakInventory;
+  streakState: StreakState;
   profileSettings: Record<string, unknown>;
   cosmeticProgression: CosmeticProgression;
   equippedIds: Partial<Record<CosmeticSlot, string>>;
@@ -126,6 +133,13 @@ interface RewardsData {
 const EMPTY_REWARDS: RewardsData = {
   balance: 0,
   inventory: { freeze: 0, shield: 0, recovery: 0 },
+  streakState: {
+    current: 0,
+    longest: 0,
+    lastActiveDate: null,
+    atRisk: false,
+    frozenDays: 0,
+  },
   profileSettings: {},
   cosmeticProgression: {
     claimedAchievements: new Set(),
@@ -193,11 +207,12 @@ async function loadRewards(
   }
 
   const today = localDateString(now);
-  const longestStreak = reconstructStreak(
+  const streakState = reconstructStreak(
     activityDates,
     today,
     readCoveredDates(profileSettings),
-  ).longest;
+  );
+  const longestStreak = streakState.longest;
 
   const cosmeticProgression: CosmeticProgression = {
     claimedAchievements,
@@ -221,6 +236,7 @@ async function loadRewards(
   return {
     balance,
     inventory: readInventory(profileSettings),
+    streakState,
     profileSettings,
     cosmeticProgression,
     equippedIds,
@@ -282,6 +298,51 @@ export default function RewardsScreen() {
   const busyRef = useRef(false);
   const streakBuyInFlightRef = useRef<Set<StreakItemKind>>(new Set());
   const streakBuyIntentRef = useRef<Map<StreakItemKind, string>>(new Map());
+  const streakApplyInFlightRef = useRef<Set<StreakItemKind>>(new Set());
+
+  const onApplyStreakItem = async (kind: StreakItemKind) => {
+    if (streakApplyInFlightRef.current.has(kind)) {
+      return;
+    }
+    streakApplyInFlightRef.current.add(kind);
+    try {
+      const result = await applyOwnedStreakItem(
+        getDb(),
+        kind,
+        data.streakState,
+        new Date(),
+      );
+      if (result === "applied") {
+        refresh();
+        const title =
+          kind === "recovery" ? "Streak recovered" : "Streak protected";
+        showToast({ title, tone: "success" });
+        celebrateReward({
+          title,
+          emoji: kind === "recovery" ? "🔄" : "🛡️",
+        });
+      } else if (result === "not-allowed") {
+        showToast({
+          title:
+            kind === "recovery"
+              ? "Recovery applies only after a missed streak"
+              : "Your streak is already covered or active today",
+          tone: "warning",
+        });
+      } else {
+        showToast({ title: "Buy one first", tone: "warning" });
+      }
+    } catch (error) {
+      console.error("[rewards] streak item apply failed", error);
+      showToast({
+        title: "Couldn't apply protection",
+        detail: "Your inventory is unchanged — try again.",
+        tone: "danger",
+      });
+    } finally {
+      streakApplyInFlightRef.current.delete(kind);
+    }
+  };
 
   const onBuyStreakItem = async (kind: StreakItemKind) => {
     if (streakBuyInFlightRef.current.has(kind)) {
@@ -525,56 +586,72 @@ export default function RewardsScreen() {
 
   const shownInbox = showAllClaims ? data.inbox : data.inbox.slice(0, 1);
 
+  const now = new Date();
+  const today = localDateString(now);
+  const currentStreak = effectiveCurrent(data.streakState, today);
+  const streakStatus = (() => {
+    const { lastActiveDate, atRisk } = data.streakState;
+    if (lastActiveDate === today) {
+      return {
+        label: "Active today",
+        dotColor: b.mint,
+        textColor: b.mintText,
+      };
+    }
+    if (atRisk) {
+      return {
+        label: "At risk — freeze or shield available",
+        dotColor: b.amber,
+        textColor: b.amberText,
+      };
+    }
+    if (lastActiveDate !== null) {
+      const missedDays = daysBetween(today, lastActiveDate) - 1;
+      if (missedDays >= 1 && missedDays <= RECOVERY_MAX_STREAK_RESTORE_DAYS) {
+        return {
+          label: "Missed — recovery available",
+          dotColor: b.coral,
+          textColor: b.coralText,
+        };
+      }
+    }
+    return {
+      label: "No active streak",
+      dotColor: b.inkMuted,
+      textColor: b.inkSecondary,
+    };
+  })();
+
   return (
     <ScreenShell>
       <BackLink testID="rewards-back" onPress={goBack} />
 
-      {/* BRIO Rewards & Streak Shop Hero */}
+      {/* BRIO Calm Editorial Rewards Hero */}
       <Entrance index={0}>
         <View
           style={[
             styles.vaultBanner,
             {
-              backgroundColor: b.dark ? '#261F14' : '#FFF8E7',
-              borderColor: b.dark ? '#54411E' : '#FDE68A',
-              borderBottomWidth: 4,
-              borderBottomColor: b.dark ? '#090C18' : '#F5D06B',
+              backgroundColor: b.surface,
+              borderColor: b.border,
             },
           ]}>
-          <View style={styles.vaultTopRow}>
-            <View style={styles.vaultPlate}>
-              <Text
-                style={{
-                  color: b.amberText,
-                  fontFamily: BrioFonts.sans,
-                  fontSize: 11,
-                  fontWeight: '800',
-                  letterSpacing: 0.8,
-                }}>
-                BRIO REWARDS & SHOP
-              </Text>
-            </View>
-            <Crown size={18} color={b.amber} strokeWidth={2.4} />
-          </View>
-
           <View style={styles.vaultMainRow}>
-            <FloatingBob amplitude={3} duration={2800}>
-              <View
-                style={[
-                  styles.crownMedallion,
-                  {
-                    borderColor: b.amber,
-                    backgroundColor: '#FFF8E7',
-                  },
-                ]}>
-                <Image
-                  source={BRIO_ART.heroVictoryChest}
-                  style={styles.crownImage}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-            </FloatingBob>
+            <View
+              style={[
+                styles.heroEmblem,
+                {
+                  borderColor: b.border,
+                  backgroundColor: b.surfaceAlt,
+                },
+              ]}>
+              <Image
+                source={BRIO_ART.heroVictoryChest}
+                style={styles.heroEmblemImage}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
 
             <View style={styles.vaultTitleCol}>
               <Text
@@ -582,9 +659,9 @@ export default function RewardsScreen() {
                 style={{
                   color: b.ink,
                   fontFamily: BrioFonts.display,
-                  fontSize: 30,
-                  fontWeight: '900',
-                  letterSpacing: -0.7,
+                  fontSize: 28,
+                  fontWeight: "800",
+                  letterSpacing: -0.6,
                 }}>
                 Rewards
               </Text>
@@ -593,7 +670,7 @@ export default function RewardsScreen() {
                   styles.vaultSubtitle,
                   { color: b.inkSecondary, fontFamily: BrioFonts.sans },
                 ]}>
-                Claim quests, streak shields & collectibles
+                Claims, streak protection & collectibles
               </Text>
             </View>
           </View>
@@ -615,8 +692,6 @@ export default function RewardsScreen() {
               {
                 backgroundColor: b.surface,
                 borderColor: b.border,
-                borderBottomWidth: 4,
-                borderBottomColor: b.cardLip,
               },
             ]}>
             <View style={[styles.summaryRow, rowCollection && styles.stack]}>
@@ -624,18 +699,18 @@ export default function RewardsScreen() {
                 style={[
                   styles.treasuryBadge,
                   {
-                    backgroundColor: b.amberSoft,
-                    borderColor: b.amber,
+                    backgroundColor: b.surfaceAlt,
+                    borderColor: b.border,
                   },
                 ]}>
-                <Coins size={18} color={b.amber} strokeWidth={2.4} />
+                <Coins size={18} color={b.inkSecondary} strokeWidth={2} />
                 <View style={styles.flexText}>
                   <Text
                     style={{
-                      color: b.amberText,
+                      color: b.inkMuted,
                       fontFamily: BrioFonts.sans,
                       fontSize: 10,
-                      fontWeight: '800',
+                      fontWeight: "700",
                       letterSpacing: 0.7,
                     }}>
                     BALANCE
@@ -708,15 +783,59 @@ export default function RewardsScreen() {
           </Section>
 
           <Section title="Streak protection" testID="rewards-streak-protection">
+            <View
+              testID="rewards-streak-status"
+              style={[
+                styles.streakStatusBanner,
+                {
+                  backgroundColor: b.surface,
+                  borderColor: b.border,
+                },
+              ]}>
+              <View
+                style={[
+                  styles.streakStatusDot,
+                  { backgroundColor: streakStatus.dotColor },
+                ]}
+              />
+              <View style={styles.flexText}>
+                <Text
+                  testID="rewards-streak-count"
+                  style={[
+                    styles.streakCountText,
+                    { color: b.ink, fontFamily: BrioFonts.sans },
+                  ]}>
+                  {`${currentStreak} day streak`}
+                </Text>
+                <Text
+                  testID="rewards-streak-state"
+                  style={[
+                    styles.streakStateText,
+                    { color: streakStatus.textColor, fontFamily: BrioFonts.sans },
+                  ]}>
+                  {streakStatus.label}
+                </Text>
+              </View>
+            </View>
             <Card variant="outlined" padding="md" style={styles.protectionCard}>
               {STREAK_ITEMS.map((item, index) => {
                 const itemTone = STREAK_ITEM_TONES[item.kind];
+                const ownedCount = data.inventory[item.kind];
+                const canApply =
+                  item.kind === "freeze"
+                    ? canApplyFreeze(data.streakState, data.profileSettings, now)
+                    : item.kind === "shield"
+                      ? canApplyShield(data.streakState, data.profileSettings, now)
+                      : canApplyRecovery(data.streakState, data.profileSettings, now);
+                const applyHint =
+                  item.kind === "recovery"
+                    ? "Available after a missed streak"
+                    : "Available when your streak is at risk";
                 return (
                   <View
                     key={item.kind}
                     style={[
-                      styles.itemRow,
-                      rowCollection && styles.stack,
+                      styles.streakItemBlock,
                       index < STREAK_ITEMS.length - 1
                         ? { borderBottomWidth: HAIRLINE, borderBottomColor: theme.border }
                         : null,
@@ -727,20 +846,41 @@ export default function RewardsScreen() {
                         <AppIcon name={item.kind === "recovery" ? "retry" : "shield"} size={18} tone={itemTone.ink} />
                       </View>
                       <View style={styles.flexText}>
-                        <ThemedText type="bodyLarge">{item.label + " × " + data.inventory[item.kind]}</ThemedText>
+                        <ThemedText type="bodyLarge">{item.label + " × " + ownedCount}</ThemedText>
                         <ThemedText type="caption" themeColor="textSecondary">{item.caption}</ThemedText>
                       </View>
                     </View>
-                    <Button
-                      label={ITEM_COSTS[item.kind] + " coins"}
-                      size="sm"
-                      variant="secondary"
-                      fullWidth={rowCollection}
-                      testID={"rewards-streak-buy-" + item.kind}
-                      accessibilityLabel={"Buy " + item.label + " for " + ITEM_COSTS[item.kind] + " coins"}
-                      disabled={!canPurchase(data.balance, item.kind, data.profileSettings, new Date())}
-                      onPress={() => { void onBuyStreakItem(item.kind); }}
-                    />
+                    <View style={[styles.streakActionRow, rowCollection && styles.stack]}>
+                      <Button
+                        label="Apply"
+                        size="sm"
+                        variant={canApply ? "primary" : "secondary"}
+                        fullWidth={rowCollection}
+                        style={!rowCollection ? styles.streakActionBtn : undefined}
+                        testID={`streak-apply-${item.kind}`}
+                        accessibilityLabel={`Apply ${item.label}`}
+                        accessibilityHint={
+                          canApply
+                            ? `Uses one owned ${item.label.toLowerCase()} to protect your streak.`
+                            : ownedCount > 0
+                              ? applyHint
+                              : `Buy a ${item.label.toLowerCase()} first. ${applyHint}.`
+                        }
+                        disabled={!canApply}
+                        onPress={() => { void onApplyStreakItem(item.kind); }}
+                      />
+                      <Button
+                        label={ITEM_COSTS[item.kind] + " coins"}
+                        size="sm"
+                        variant="secondary"
+                        fullWidth={rowCollection}
+                        style={!rowCollection ? styles.streakActionBtn : undefined}
+                        testID={"rewards-streak-buy-" + item.kind}
+                        accessibilityLabel={"Buy " + item.label + " for " + ITEM_COSTS[item.kind] + " coins"}
+                        disabled={!canPurchase(data.balance, item.kind, data.profileSettings, now)}
+                        onPress={() => { void onBuyStreakItem(item.kind); }}
+                      />
+                    </View>
                   </View>
                 );
               })}
@@ -905,36 +1045,23 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 18,
-    gap: 14,
     overflow: "hidden",
-  },
-  vaultTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  vaultPlate: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
   },
   vaultMainRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
   },
-  crownMedallion: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    borderWidth: 2,
-    padding: 3,
+  heroEmblem: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    borderWidth: 1,
     overflow: "hidden",
   },
-  crownImage: {
+  heroEmblemImage: {
     width: "100%",
     height: "100%",
-    borderRadius: 999,
   },
   vaultTitleCol: {
     flex: 1,
@@ -965,6 +1092,42 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
+  },
+  streakStatusBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  streakStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  streakCountText: {
+    fontSize: 15,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  streakStateText: {
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 18,
+  },
+  streakItemBlock: {
+    gap: Spacing.oneHalf,
+    paddingVertical: Spacing.two,
+  },
+  streakActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.oneHalf,
+  },
+  streakActionBtn: {
+    flex: 1,
   },
   flexText: { flex: 1, minWidth: 0, gap: Spacing.half },
   summary: { gap: Spacing.two },

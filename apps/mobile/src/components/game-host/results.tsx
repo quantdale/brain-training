@@ -1,11 +1,11 @@
 /**
- * `<GameResults>` — BRIO Joyful Victory Ceremony for GameHost games.
+ * `<GameResults>` — Calm Elevate Victory / Results Card for GameHost games.
  *
- * Features floating `BRIO_ART.pipCelebrate` (on strong outcomes >= 0.72) or
- * bespoke 3D domain world artwork (`getBrioWorldByCategory(...).art`), radial
- * `<ConfettiBurst />`, bold Manrope outcome headline, big tabular JetBrainsMono
- * `%` score, XP/Gems reward pills, crisp tactile stat card wrapping
- * `{children}`, and chunky 3D `<TactileButton>` CTAs.
+ * Features serene ceramic `BRIO_ART.heroVictoryChest` (on strong outcomes
+ * >= 0.72) or domain `world.art` (84×84 rounded, 1px hairline border), subtle
+ * `<ConfettiBurst />`, crisp Manrope outcome headline, bold tabular
+ * JetBrainsMono `%` score, quiet muted XP/coins pills, neutral 1px stat card
+ * wrapping `{children}`, and poised `<TactileButton>` CTAs.
  *
  * Preserves ALL workout-advance CAS logic, persistence error handling,
  * SessionResultRewardCard display, perf instrumentation, and testIDs.
@@ -13,7 +13,7 @@
 import { router } from 'expo-router';
 import { ArrowRight, Gem, Sparkles, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BRIO_ART, getBrioWorldByCategory } from '@/brio/artwork';
 import {
@@ -182,8 +182,8 @@ export function GameResults({
       Animated.timing(entrance, {
         toValue: 1,
         duration: Motion.entrance,
-        easing: Easing.out(Easing.back(1.4)),
-        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
       }),
     );
   }, [persistState, showReward, prefersReducedMotion, entrance, weakOutcome]);
@@ -278,20 +278,7 @@ export function GameResults({
   const nextGameName = nextGameId ? (nextGameDef?.name ?? nextGameId) : null;
   const nextWorld = nextGameDef ? getBrioWorldByCategory(nextGameDef.primaryCategory) : null;
   const scorePercent = hasScore ? Math.round(normalizedResult * 100) : 0;
-  const heroArt = isCelebrate ? BRIO_ART.pipCelebrate : world.art;
-  const heroBg = isCelebrate
-    ? t.dark
-      ? '#241D14'
-      : '#FFF8EB'
-    : t.dark
-      ? world.darkBg
-      : world.pastelBg;
-  const heroBorder = isCelebrate
-    ? hexAlpha(t.amber, t.dark ? 0.44 : 0.36)
-    : domainSwatch.softBorder;
-  const heroLip = isCelebrate
-    ? hexAlpha(t.amberLip, t.dark ? 0.58 : 0.34)
-    : hexAlpha(domainSwatch.lip, t.dark ? 0.52 : 0.32);
+  const heroArt = isCelebrate ? BRIO_ART.heroVictoryChest : world.art;
 
   const nextPosition = nextProvenance ? nextProvenance.legIndex + 1 : null;
   const workoutTotalGames =
@@ -322,29 +309,28 @@ export function GameResults({
 
   return (
     <View style={styles.section} testID={testId(gameId, 'results')}>
-      {/* BRIO Joyful Victory Ceremony Card */}
+      {/* Calm Elevate Victory / Results Card */}
       <View
         testID={testId(gameId, 'result-artifact')}
         accessibilityLiveRegion="polite"
         style={[
           styles.ceremonyCard,
           {
-            backgroundColor: heroBg,
-            borderColor: heroBorder,
-            borderBottomColor: heroLip,
+            backgroundColor: t.surface,
+            borderColor: t.border,
           },
         ]}>
         <ConfettiBurst
           trigger={isCelebrate ? 1 : 0}
-          count={18}
-          radius={122}
+          count={10}
+          radius={76}
         />
 
         <View
           style={[
             styles.gameTagPill,
             {
-              backgroundColor: t.surface,
+              backgroundColor: domainSwatch.soft,
               borderColor: domainSwatch.softBorder,
             },
           ]}>
@@ -360,18 +346,13 @@ export function GameResults({
         </View>
 
         <View style={styles.artStage}>
-          <FloatingBob amplitude={5} duration={2800}>
+          <FloatingBob amplitude={2.5} duration={3600}>
             <View
               style={[
                 styles.artFrame,
                 {
-                  backgroundColor: t.surface,
-                  borderColor: isCelebrate
-                    ? hexAlpha(t.amber, 0.5)
-                    : domainSwatch.softBorder,
-                  borderBottomColor: isCelebrate
-                    ? t.amberLip
-                    : domainSwatch.lip,
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
                 },
               ]}>
               <Image
@@ -413,15 +394,15 @@ export function GameResults({
                 style={[
                   styles.rewardPill,
                   {
-                    backgroundColor: t.amberSoft,
-                    borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.35),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
-                <Zap size={14} color={t.amber} fill={t.amber} strokeWidth={2.2} />
+                <Zap size={13} color={t.amber} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.rewardPillText,
-                    { color: t.amberText, fontFamily: BrioFonts.mono },
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   +{Math.round(rewardXp)} XP
                 </Text>
@@ -432,15 +413,15 @@ export function GameResults({
                 style={[
                   styles.rewardPill,
                   {
-                    backgroundColor: t.skySoft,
-                    borderColor: hexAlpha(t.sky, t.dark ? 0.45 : 0.35),
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
                   },
                 ]}>
-                <Gem size={14} color={t.sky} strokeWidth={2.4} />
+                <Gem size={13} color={t.sky} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.rewardPillText,
-                    { color: t.skyText, fontFamily: BrioFonts.mono },
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   +{Math.round(rewardCoins)}
                 </Text>
@@ -483,8 +464,7 @@ export function GameResults({
             styles.workoutCompleteCard,
             {
               backgroundColor: t.mintSoft,
-              borderColor: hexAlpha(t.mint, t.dark ? 0.45 : 0.35),
-              borderBottomColor: hexAlpha(t.mintLip, t.dark ? 0.55 : 0.32),
+              borderColor: hexAlpha(t.mint, t.dark ? 0.36 : 0.24),
             },
           ]}>
           <View style={styles.completionHeader}>
@@ -668,9 +648,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ceremonyCard: {
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 22,
     paddingTop: 22,
     paddingBottom: 24,
@@ -681,35 +660,34 @@ const styles = StyleSheet.create({
   gameTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   gameTagDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 999,
   },
   gameTagText: {
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    letterSpacing: 0.15,
   },
   artStage: {
-    width: 160,
-    height: 160,
+    width: 96,
+    height: 96,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 4,
   },
   artFrame: {
-    width: 144,
-    height: 144,
-    borderRadius: 34,
-    borderWidth: 2.5,
-    borderBottomWidth: 5,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   artImage: {
@@ -717,10 +695,10 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   headline: {
-    fontSize: 30,
-    lineHeight: 35,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: '800',
-    letterSpacing: -0.7,
+    letterSpacing: -0.6,
     textAlign: 'center',
   },
   scoreBlock: {
@@ -738,14 +716,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   rewardPillText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   badgeSlot: {
@@ -753,10 +731,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   workoutCompleteCard: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
-    padding: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
     gap: 6,
   },
   completionHeader: {
@@ -785,10 +762,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   upNextThumb: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 54,
+    height: 54,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   upNextArt: {

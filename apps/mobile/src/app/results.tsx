@@ -1,11 +1,12 @@
 /**
- * Results — `/results` (BRIO Joyful Victory Ceremony).
+ * Results — `/results` (Calm Elevate Victory / Results Screen).
  *
- * Floating `BRIO_ART.pipCelebrate` (on personal-best or strong outcomes >= 0.72)
- * or bespoke 3D domain world artwork (`getBrioWorldByCategory(...).art`), radial
- * `<ConfettiBurst />`, bold Manrope outcome headline, big tabular JetBrainsMono
- * `%` score, XP reward pill, tactile stat cards for Session details, Rating
- * movement, and Recent sessions, and chunky 3D `<TactileButton>` CTAs.
+ * Serene ceramic `BRIO_ART.heroVictoryChest` (on personal-best or strong
+ * outcomes >= 0.72) or domain `world.art` (84×84 rounded, 1px hairline
+ * border), subtle `<ConfettiBurst />`, crisp Manrope outcome headline, bold
+ * tabular JetBrainsMono `%` score, quiet muted XP pill, clean neutral stat
+ * cards for Session details, Rating movement, and Recent sessions, and poised
+ * `<TactileButton>` CTAs.
  *
  * Preserves ALL DB queries, personal-best COUNT pushdown, workout-advance CAS
  * hook, once-per-session celebration guard, retired-game handling, accessibility
@@ -254,20 +255,7 @@ export default function ResultsScreen() {
       band.label === "Strong run");
   const isCelebrate =
     session !== null && (showPersonalBest || session.normalizedResult >= 0.72);
-  const heroArt = isCelebrate ? BRIO_ART.pipCelebrate : world.art;
-  const heroBg = isCelebrate
-    ? t.dark
-      ? "#241D14"
-      : "#FFF8EB"
-    : t.dark
-      ? world.darkBg
-      : world.pastelBg;
-  const heroBorder = isCelebrate
-    ? hexAlpha(t.amber, t.dark ? 0.44 : 0.36)
-    : domainSwatch.softBorder;
-  const heroLip = isCelebrate
-    ? hexAlpha(t.amberLip, t.dark ? 0.58 : 0.34)
-    : hexAlpha(domainSwatch.lip, t.dark ? 0.52 : 0.32);
+  const heroArt = isCelebrate ? BRIO_ART.heroVictoryChest : world.art;
 
   const summaryMetrics = useMemo<readonly SessionResultMetric[]>(() => {
     if (!session) return [];
@@ -330,11 +318,9 @@ export default function ResultsScreen() {
                 {
                   backgroundColor: pressed ? t.surfaceAlt : t.surface,
                   borderColor: t.border,
-                  borderBottomColor: t.cardLip,
                 },
-                pressed ? { transform: [{ translateY: 1.5 }] } : null,
               ]}>
-              <ArrowLeft size={19} color={t.ink} strokeWidth={2.4} />
+              <ArrowLeft size={18} color={t.ink} strokeWidth={2.2} />
             </Pressable>
             <Text
               testID="results-title"
@@ -378,22 +364,21 @@ export default function ResultsScreen() {
             <>
               <Entrance index={0}>
                 <View style={styles.summaryRoot}>
-                  {/* BRIO Joyful Victory Ceremony Card */}
+                  {/* Calm Elevate Victory / Results Card */}
                   <View
                     testID="results-summary"
                     accessibilityLiveRegion="polite"
                     style={[
                       styles.ceremonyCard,
                       {
-                        backgroundColor: heroBg,
-                        borderColor: heroBorder,
-                        borderBottomColor: heroLip,
+                        backgroundColor: t.surface,
+                        borderColor: t.border,
                       },
                     ]}>
                     <ConfettiBurst
                       trigger={isCelebrate ? 1 : 0}
-                      count={18}
-                      radius={122}
+                      count={10}
+                      radius={76}
                     />
 
                     <View style={styles.metaHeader}>
@@ -401,7 +386,7 @@ export default function ResultsScreen() {
                         style={[
                           styles.gameTagPill,
                           {
-                            backgroundColor: t.surface,
+                            backgroundColor: domainSwatch.soft,
                             borderColor: domainSwatch.softBorder,
                           },
                         ]}>
@@ -432,18 +417,13 @@ export default function ResultsScreen() {
                     </View>
 
                     <View style={styles.artStage}>
-                      <FloatingBob amplitude={5} duration={2800}>
+                      <FloatingBob amplitude={2.5} duration={3600}>
                         <View
                           style={[
                             styles.artFrame,
                             {
-                              backgroundColor: t.surface,
-                              borderColor: isCelebrate
-                                ? hexAlpha(t.amber, 0.5)
-                                : domainSwatch.softBorder,
-                              borderBottomColor: isCelebrate
-                                ? t.amberLip
-                                : domainSwatch.lip,
+                              backgroundColor: t.surfaceAlt,
+                              borderColor: t.border,
                             },
                           ]}>
                           <Image
@@ -464,10 +444,10 @@ export default function ResultsScreen() {
                           styles.pbPill,
                           {
                             backgroundColor: t.amberSoft,
-                            borderColor: hexAlpha(t.amber, t.dark ? 0.5 : 0.42),
+                            borderColor: hexAlpha(t.amber, t.dark ? 0.36 : 0.26),
                           },
                         ]}>
-                        <Sparkles size={14} color={t.amber} strokeWidth={2.4} />
+                        <Sparkles size={13} color={t.amber} strokeWidth={2.2} />
                         <Text
                           style={[
                             styles.pbPillText,
@@ -502,15 +482,15 @@ export default function ResultsScreen() {
                         style={[
                           styles.rewardPill,
                           {
-                            backgroundColor: t.amberSoft,
-                            borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.35),
+                            backgroundColor: t.surfaceAlt,
+                            borderColor: t.border,
                           },
                         ]}>
-                        <Zap size={14} color={t.amber} fill={t.amber} strokeWidth={2.2} />
+                        <Zap size={13} color={t.amber} strokeWidth={2.2} />
                         <Text
                           style={[
                             styles.rewardPillText,
-                            { color: t.amberText, fontFamily: BrioFonts.mono },
+                            { color: t.ink, fontFamily: BrioFonts.mono },
                           ]}>
                           +{Math.round(session.xp)} XP
                         </Text>
@@ -549,8 +529,7 @@ export default function ResultsScreen() {
                         styles.workoutCompleteCard,
                         {
                           backgroundColor: t.mintSoft,
-                          borderColor: hexAlpha(t.mint, t.dark ? 0.45 : 0.35),
-                          borderBottomColor: hexAlpha(t.mintLip, t.dark ? 0.55 : 0.32),
+                          borderColor: hexAlpha(t.mint, t.dark ? 0.36 : 0.24),
                         },
                       ]}>
                       <View style={styles.completeRow}>
@@ -941,15 +920,14 @@ const styles = StyleSheet.create({
   backBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   screenTitle: {
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: -0.2,
   },
   navSpacer: {
@@ -959,9 +937,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ceremonyCard: {
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderBottomWidth: 5,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 22,
     paddingTop: 22,
     paddingBottom: 24,
@@ -976,39 +953,38 @@ const styles = StyleSheet.create({
   gameTagPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   gameTagDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 999,
   },
   gameNameLabel: {
-    fontSize: 12.5,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "700",
     letterSpacing: 0.15,
   },
   timestampText: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   artStage: {
-    width: 164,
-    height: 164,
+    width: 96,
+    height: 96,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 4,
   },
   artFrame: {
-    width: 148,
-    height: 148,
-    borderRadius: 34,
-    borderWidth: 2.5,
-    borderBottomWidth: 5,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: "hidden",
   },
   artImage: {
@@ -1019,22 +995,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
     marginBottom: 2,
   },
   pbPillText: {
-    fontSize: 12.5,
-    fontWeight: "800",
-    letterSpacing: 0.2,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.15,
   },
   headline: {
-    fontSize: 30,
-    lineHeight: 35,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: "800",
-    letterSpacing: -0.7,
+    letterSpacing: -0.6,
     textAlign: "center",
   },
   scoreBlock: {
@@ -1045,22 +1021,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: 1,
     marginTop: 4,
   },
   rewardPillText: {
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 12.5,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   workoutCompleteCard: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
-    padding: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
   },
   completeRow: {
     flexDirection: "row",
@@ -1091,10 +1066,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   upNextThumb: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 54,
+    height: 54,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: "hidden",
   },
   upNextArt: {

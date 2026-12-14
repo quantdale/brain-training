@@ -1,16 +1,16 @@
 /**
- * SessionHeader — BRIO floating Duolingo × Brilliant game HUD strip.
+ * SessionHeader — Clean Elevate-style game HUD strip.
  *
- * Crisp Manrope round counter (or custom leading node), glossy 10px
- * `<ShinyProgressBar>` in electric indigo, bold tabular JetBrainsMono score
- * pill, and a pinned trailing pause control that never wraps away from its
- * edge. Preserves all props, layout invariants, and testIDs.
+ * Crisp Manrope round counter (or custom leading node), clean 6px
+ * `<ShinyProgressBar>`, calm tabular JetBrainsMono score readout, and a
+ * pinned trailing pause control that never wraps away from its edge.
+ * Preserves all props, layout invariants, and testIDs.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ShinyProgressBar } from '@/brio/components';
-import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { BrioFonts, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/theme/tokens';
 
 /** Round progress shown as a glossy progress bar in the HUD centre. */
@@ -57,23 +57,23 @@ export function SessionHeader({
   const isDarkStage = onStage || t.dark;
 
   const stripBg = onStage
-    ? 'rgba(24, 30, 52, 0.72)'
+    ? 'rgba(24, 27, 34, 0.84)'
     : 'transparent';
   const stripBorder = onStage
-    ? 'rgba(255, 255, 255, 0.12)'
+    ? 'rgba(255, 255, 255, 0.10)'
     : 'transparent';
-  const roundInk = isDarkStage ? 'rgba(245, 247, 255, 0.82)' : t.inkSecondary;
+  const roundInk = isDarkStage ? 'rgba(241, 243, 247, 0.84)' : t.inkSecondary;
   const trackBg = onStage
-    ? 'rgba(255, 255, 255, 0.18)'
+    ? 'rgba(255, 255, 255, 0.14)'
     : t.track;
-  const barColor = isDarkStage ? '#818CF8' : t.primary;
+  const barColor = onStage ? '#5C8AF0' : t.primary;
   const scorePillBg = onStage
-    ? 'rgba(99, 102, 241, 0.24)'
-    : t.primarySoft;
+    ? 'rgba(255, 255, 255, 0.08)'
+    : t.surfaceAlt;
   const scorePillBorder = onStage
-    ? 'rgba(129, 140, 248, 0.42)'
-    : hexAlpha(t.primary, t.dark ? 0.42 : 0.2);
-  const scoreInk = isDarkStage ? '#EEF2FF' : t.primarySoftText;
+    ? 'rgba(255, 255, 255, 0.14)'
+    : t.border;
+  const scoreInk = isDarkStage ? '#F1F3F7' : t.ink;
 
   return (
     <View
@@ -112,7 +112,7 @@ export function SessionHeader({
             }}>
             <ShinyProgressBar
               progress={Math.min(progress.value / progress.total, 1)}
-              height={10}
+              height={6}
               color={barColor}
               trackColor={trackBg}
             />
@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.twoHalf,
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 18,
+    paddingVertical: 7,
+    borderRadius: 14,
   },
   info: {
     flex: 1,
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   },
   roundText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
@@ -185,16 +185,16 @@ const styles = StyleSheet.create({
   },
   scorePill: {
     borderRadius: 999,
-    borderWidth: 1.5,
-    paddingHorizontal: 11,
+    borderWidth: 1,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scoreText: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   },
 });

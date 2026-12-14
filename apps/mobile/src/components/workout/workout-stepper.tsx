@@ -1,12 +1,12 @@
 /**
- * WorkoutStepper — BRIO tactile top progress header for the Continuous Workout
+ * WorkoutStepper — Calm Elevate top progress header for the Continuous Workout
  * Runner.
  *
- * Crisp Duolingo × Brilliant chrome: tactile circular Pause/Exit keycap button,
- * segmented glossy rounded progress bars for legs 1..N (completed = emerald
- * `t.mint`, active = electric indigo `t.primary` with inner gloss, skipped =
- * muted coral, upcoming = `t.track`), and a clean tabular `1 / 4` pill.
- * Purely presentational; preserves all props, accessibility labels, and testIDs.
+ * Crisp 1px hairline exit button, thin clean segmented progress bars for legs
+ * 1..N (completed = muted sage `t.mint`, active = slate-cobalt `t.primary`,
+ * skipped = muted crimson, upcoming = `t.track`, zero candy gloss), and a
+ * clean tabular `1 / 4` pill. Purely presentational; preserves all props,
+ * accessibility labels, and testIDs.
  */
 import { X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -73,13 +73,10 @@ export function WorkoutStepper({
           {
             backgroundColor: pressed ? t.surfaceAlt : t.surface,
             borderColor: t.border,
-            borderBottomColor: t.cardLip,
-            borderBottomWidth: pressed ? 1.5 : 3,
             opacity: exitDisabled ? 0.45 : 1,
-            transform: [{ translateY: pressed ? 1.5 : 0 }],
           },
         ]}>
-        <X size={18} color={t.ink} strokeWidth={2.5} />
+        <X size={17} color={t.ink} strokeWidth={2.2} />
       </Pressable>
 
       <View style={styles.trackWrap} accessible={false}>
@@ -106,29 +103,11 @@ export function WorkoutStepper({
                 {
                   backgroundColor: segmentBg,
                   borderColor: isSkipped
-                    ? hexAlpha(t.coral, t.dark ? 0.48 : 0.34)
+                    ? hexAlpha(t.coral, t.dark ? 0.44 : 0.32)
                     : 'transparent',
                   borderWidth: isSkipped ? 1 : 0,
-                  shadowColor: isCurrent ? t.primary : 'transparent',
-                  shadowOpacity: isCurrent ? (t.dark ? 0.5 : 0.24) : 0,
-                  shadowRadius: isCurrent ? 5 : 0,
-                  shadowOffset: { width: 0, height: 1 },
                 },
               ]}>
-              {isCompleted || isCurrent ? (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.segmentGloss,
-                    {
-                      backgroundColor: isCurrent
-                        ? 'rgba(255, 255, 255, 0.42)'
-                        : 'rgba(255, 255, 255, 0.34)',
-                    },
-                  ]}
-                />
-              ) : null}
-
               {isSkipped ? (
                 <View
                   testID={`${testID}-segment-${index}-skipped`}
@@ -149,7 +128,6 @@ export function WorkoutStepper({
           {
             backgroundColor: t.surface,
             borderColor: t.border,
-            borderBottomColor: t.cardLip,
           },
         ]}>
         <Text
@@ -181,8 +159,8 @@ const styles = StyleSheet.create({
   exitButton: {
     width: MIN_TOUCH_TARGET - 4,
     height: MIN_TOUCH_TARGET - 4,
-    borderRadius: 999,
-    borderWidth: 1.5,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -190,28 +168,20 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   segment: {
     flex: 1,
-    height: 11,
+    height: 6,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
-  segmentGloss: {
-    position: 'absolute',
-    top: 2,
-    left: 4,
-    right: 4,
-    height: 3,
-    borderRadius: 999,
-  },
   skippedDash: {
     width: '44%',
-    height: 2.5,
+    height: 2,
     borderRadius: 999,
     opacity: 0.78,
   },
@@ -219,9 +189,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderBottomWidth: 2.5,
-    minWidth: 50,
+    borderWidth: 1,
+    minWidth: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

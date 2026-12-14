@@ -1,10 +1,9 @@
 /**
- * Board — BRIO 3D Physical Memory Pad Board for Memory Grid Recall.
+ * Board — Calm Matte Memory Pad Board for Memory Grid Recall.
  *
- * Crisp rounded tactile tray in Daylight Studio (luminous pastel-slate well)
- * and Midnight Arcade (velvety twilight-indigo deck) with a sturdy 3D bottom
- * bevel and berry-coral Memory domain accent notch. The grid is always square
- * (`gridSize` cells, side = sqrt(gridSize)).
+ * Crisp 1px hairline-bordered neutral tray with a subtle dusty-rose Memory
+ * accent bar and recessed tile well. The grid is always square (`gridSize`
+ * cells, side = sqrt(gridSize)).
  */
 import { memo } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
@@ -23,7 +22,7 @@ export interface BoardProps {
   onPressCell: (index: number, event?: GestureResponderEvent) => void;
 }
 
-const BERRY_CORAL = "#FF4D6D";
+const DUSTY_ROSE = "#B85A68";
 
 export const Board = memo(function Board({
   gridSize,
@@ -35,56 +34,46 @@ export const Board = memo(function Board({
   const t = useBrioTheme();
   const side = Math.round(Math.sqrt(gridSize));
 
-  const trayBg = t.dark ? "#161C33" : "#EAEFF9";
-  const trayBorder = t.dark ? "#2E3A64" : "#D5DFF2";
-  const trayLip = t.dark ? "#0A0E1E" : "#C1CEE6";
-  const innerWellBg = t.dark ? "#11162A" : "#E1E8F6";
-  const innerWellBorder = t.dark ? "rgba(165, 180, 252, 0.12)" : "rgba(255, 255, 255, 0.85)";
-  const accentColor = t.dark ? t.domains.memory.accent : BERRY_CORAL;
+  const accentColor = t.dark ? t.domains.memory.accent : DUSTY_ROSE;
 
   return (
     <View
       style={[
         styles.boardFrame,
         {
-          backgroundColor: trayBg,
-          borderColor: trayBorder,
-          borderBottomColor: trayLip,
+          backgroundColor: t.surface,
+          borderColor: t.border,
         },
       ]}
       testID={testID}
       accessibilityLabel="Grid Recall board"
     >
-      {/* Tactile Berry-Coral Memory Pad Accent Notch */}
+      {/* Subtle Dusty-Rose Memory Pad Accent */}
       <View
-        pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={styles.accentRow}
+        style={[styles.accentRow, { pointerEvents: "none" }]}
       >
         <View
           style={[
             styles.accentPill,
-            {
-              backgroundColor: accentColor,
-              shadowColor: accentColor,
-            },
+            { backgroundColor: accentColor },
           ]}
         />
         <View
           style={[
             styles.accentDot,
-            { backgroundColor: hexAlpha(accentColor, t.dark ? 0.55 : 0.45) },
+            { backgroundColor: hexAlpha(accentColor, t.dark ? 0.5 : 0.4) },
           ]}
         />
       </View>
 
-      {/* Recessed matte pad well holding the 3D keycap tiles */}
+      {/* Recessed matte pad well holding the crisp tiles */}
       <View
         style={[
           styles.padWell,
           {
-            backgroundColor: innerWellBg,
-            borderColor: innerWellBorder,
+            backgroundColor: t.surfaceAlt,
+            borderColor: t.border,
           },
         ]}
       >
@@ -111,12 +100,11 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 332,
     alignSelf: "center",
-    borderRadius: 28,
-    borderWidth: 2,
-    borderBottomWidth: 6,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 10,
     paddingTop: 10,
-    paddingBottom: 12,
+    paddingBottom: 10,
     gap: 8,
   },
   accentRow: {
@@ -126,22 +114,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   accentPill: {
-    width: 34,
-    height: 5,
+    width: 28,
+    height: 4,
     borderRadius: 99,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-    elevation: 2,
   },
   accentDot: {
-    width: 5,
-    height: 5,
+    width: 4,
+    height: 4,
     borderRadius: 99,
   },
   padWell: {
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    borderWidth: 1,
     padding: 6,
   },
   grid: {

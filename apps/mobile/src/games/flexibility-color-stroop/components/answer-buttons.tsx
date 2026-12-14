@@ -1,13 +1,12 @@
 /**
- * AnswerButtons — BRIO 3D Physical Arcade Keycaps (2×2 grid) for Color Stroop.
+ * AnswerButtons — Clean Tactile Answer Grid (2×2) for Color Stroop.
  *
- * Chunky tactile arcade keycaps with a real 5px physical bottom lip
- * (`borderBottomWidth: 5`) that physically depresses on press (`borderBottomWidth: 1`
- * + downward travel with zero outer layout shift), paired with a glossy candy
- * top shine line, chromatic gem pip, and snappy spring settle.
+ * Crisp matte answer keys (`borderBottomWidth: 2` max, zero candy sheen) in
+ * unmistakable, poised editorial Stroop pigments with subtle spring press
+ * feedback and `useNativeDriver: Platform.OS !== 'web'`.
  */
 import { memo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -24,87 +23,80 @@ interface AnswerButtonsProps {
 
 interface KeycapPalette {
   readonly fill: string;
-  readonly lip: string;
+  readonly edge: string;
   readonly border: string;
   readonly ink: string;
   readonly pip: string;
-  readonly sheen: string;
 }
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const KEYCAP_PALETTE_LIGHT: Readonly<Record<StroopColor, KeycapPalette>> = {
   red: {
-    fill: '#FF4D6D',
-    lip: '#C9184A',
-    border: '#F43F5E',
+    fill: '#C43E4B',
+    edge: '#9E2E39',
+    border: '#B03440',
     ink: '#FFFFFF',
-    pip: '#FFE4EA',
-    sheen: 'rgba(255, 255, 255, 0.34)',
+    pip: '#FADCE0',
   },
   blue: {
-    fill: '#3B82F6',
-    lip: '#1D4ED8',
-    border: '#2563EB',
+    fill: '#2B5CE6',
+    edge: '#2048B8',
+    border: '#2550CC',
     ink: '#FFFFFF',
-    pip: '#DBEAFE',
-    sheen: 'rgba(255, 255, 255, 0.34)',
+    pip: '#DBE6FC',
   },
   green: {
-    fill: '#10B981',
-    lip: '#047857',
-    border: '#059669',
+    fill: '#2E7D5B',
+    edge: '#216145',
+    border: '#276D4F',
     ink: '#FFFFFF',
-    pip: '#D1FAE5',
-    sheen: 'rgba(255, 255, 255, 0.34)',
+    pip: '#D4ECE1',
   },
   yellow: {
-    fill: '#FACC15',
-    lip: '#CA8A04',
-    border: '#EAB308',
-    ink: '#291D00',
-    pip: '#FEF9C3',
-    sheen: 'rgba(255, 255, 255, 0.5)',
+    fill: '#D4A12A',
+    edge: '#A87D1B',
+    border: '#BA8B20',
+    ink: '#1F1703',
+    pip: '#FAF0D0',
   },
 };
 
 const KEYCAP_PALETTE_DARK: Readonly<Record<StroopColor, KeycapPalette>> = {
   red: {
-    fill: '#FF5C7C',
-    lip: '#B81D42',
-    border: '#FF859D',
+    fill: '#C94F5B',
+    edge: '#96353F',
+    border: '#D96A75',
     ink: '#FFFFFF',
-    pip: '#FFE4EA',
-    sheen: 'rgba(255, 255, 255, 0.3)',
+    pip: '#FADCE0',
   },
   blue: {
-    fill: '#3B82F6',
-    lip: '#1E40AF',
-    border: '#60A5FA',
+    fill: '#4674DA',
+    edge: '#3055AA',
+    border: '#5C8AF0',
     ink: '#FFFFFF',
-    pip: '#DBEAFE',
-    sheen: 'rgba(255, 255, 255, 0.3)',
+    pip: '#DBE6FC',
   },
   green: {
-    fill: '#10B981',
-    lip: '#065F46',
-    border: '#34D399',
+    fill: '#398A67',
+    edge: '#26664B',
+    border: '#52A882',
     ink: '#FFFFFF',
-    pip: '#D1FAE5',
-    sheen: 'rgba(255, 255, 255, 0.3)',
+    pip: '#D4ECE1',
   },
   yellow: {
-    fill: '#FACC15',
-    lip: '#A16207',
-    border: '#FDE047',
-    ink: '#1E1600',
-    pip: '#FEF9C3',
-    sheen: 'rgba(255, 255, 255, 0.48)',
+    fill: '#D9AD3E',
+    edge: '#A37E22',
+    border: '#E5BF5E',
+    ink: '#1A1403',
+    pip: '#FAF0D0',
   },
 };
 
-const KEYCAP_HEIGHT = 76;
-const LIP_IDLE = 5;
-const LIP_PRESSED = 1;
-const PRESS_TRAVEL = LIP_IDLE - LIP_PRESSED;
+const KEYCAP_HEIGHT = 68;
+const EDGE_IDLE = 2;
+const EDGE_PRESSED = 1;
+const PRESS_TRAVEL = EDGE_IDLE - EDGE_PRESSED;
 
 interface SwatchKeyProps {
   color: StroopColor;
@@ -128,9 +120,9 @@ const SwatchKey = memo(function SwatchKey({
   const handlePressIn = () => {
     if (reducedMotion || disabled) return;
     Animated.timing(scale, {
-      toValue: 0.975,
+      toValue: 0.98,
       duration: 55,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   };
 
@@ -142,8 +134,8 @@ const SwatchKey = memo(function SwatchKey({
     Animated.spring(scale, {
       toValue: 1,
       stiffness: 420,
-      damping: 20,
-      useNativeDriver: true,
+      damping: 22,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   };
 
@@ -169,8 +161,8 @@ const SwatchKey = memo(function SwatchKey({
             {
               backgroundColor: palette.fill,
               borderColor: palette.border,
-              borderBottomColor: palette.lip,
-              borderBottomWidth: depressed ? LIP_PRESSED : LIP_IDLE,
+              borderBottomColor: palette.edge,
+              borderBottomWidth: depressed ? EDGE_PRESSED : EDGE_IDLE,
               marginTop: depressed ? PRESS_TRAVEL : 0,
               height: depressed ? KEYCAP_HEIGHT - PRESS_TRAVEL : KEYCAP_HEIGHT,
             },
@@ -179,23 +171,15 @@ const SwatchKey = memo(function SwatchKey({
         accessibilityLabel={`Answer ${color}`}
         accessibilityRole="button"
         accessibilityState={{ disabled }}>
-        {/* Glossy arcade keycap top shine */}
-        <View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.sheen, { backgroundColor: palette.sheen }]}
-        />
-
         <View style={styles.keyBody}>
-          {/* Tactile jewel pip with specular dot */}
           <View
-            pointerEvents="none"
             importantForAccessibility="no-hide-descendants"
             style={[
               styles.swatchPip,
               {
-                backgroundColor: hexAlpha(palette.ink, color === 'yellow' ? 0.16 : 0.24),
-                borderColor: hexAlpha(palette.pip, 0.8),
+                pointerEvents: 'none',
+                backgroundColor: hexAlpha(palette.ink, color === 'yellow' ? 0.14 : 0.2),
+                borderColor: hexAlpha(palette.pip, 0.72),
               },
             ]}>
             <View style={[styles.pipCore, { backgroundColor: palette.pip }]} />
@@ -248,12 +232,12 @@ export const AnswerButtons = memo(function AnswerButtons({
 const styles = StyleSheet.create({
   grid: {
     alignSelf: 'stretch',
-    gap: 12,
+    gap: 10,
     paddingVertical: Spacing.two,
   },
   row: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   keyWrap: {
     flex: 1,
@@ -262,46 +246,38 @@ const styles = StyleSheet.create({
   },
   key: {
     position: 'relative',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderBottomWidth: LIP_IDLE,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderBottomWidth: EDGE_IDLE,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
     overflow: 'hidden',
   },
-  sheen: {
-    position: 'absolute',
-    top: 4,
-    left: 16,
-    right: 16,
-    height: 3,
-    borderRadius: 99,
-  },
   keyBody: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
+    gap: 8,
   },
   swatchPip: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pipCore: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   label: {
     fontFamily: BrioFonts.display,
-    fontWeight: '900',
-    fontSize: 17,
-    letterSpacing: 1.5,
+    fontWeight: '800',
+    fontSize: 16,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
 });
