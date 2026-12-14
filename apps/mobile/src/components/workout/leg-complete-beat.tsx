@@ -1,9 +1,10 @@
 /**
- * LegCompleteBeat — Calm Elevate Between-Game Beat Card for workout legs 1..N-1.
+ * LegCompleteBeat — Joyful frosted stage-clear card for workout legs 1..N-1.
  *
- * Serene ceramic `BRIO_ART.heroVictoryChest` emblem (1px hairline border),
- * subtle `<ConfettiBurst />`, crisp Manrope "Nice work!" headline, quiet
- * tabular score % / +XP / +coins pills, hairline Next Game preview card, poised
+ * Sculpted frosted `<TactileCard>` resting over the living game world,
+ * gleaming `BRIO_ART.heroVictoryChest` relic emblem with `<FloatingBob>` and
+ * `<ConfettiBurst />`, crisp "Nice work!" headline, jewel-tinted score / +XP /
+ * +coins pills, painted Next Realm preview portal, physical 3D realm-tinted
  * `<TactileButton>` "Continue" CTA, and quiet "Skip next" / "Take a break"
  * actions. Preserves all exported props, busy disabling, accessibility labels,
  * and testIDs.
@@ -26,8 +27,9 @@ import {
   ConfettiBurst,
   FloatingBob,
   TactileButton,
+  TactileCard,
 } from '@/brio/components';
-import { BrioFonts, useBrioTheme } from '@/brio/theme';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { launchAnimation } from '@/components/ui/motion';
@@ -80,7 +82,7 @@ export function LegCompleteBeat({
   testID = 'workout-leg-complete-beat',
 }: LegCompleteBeatProps) {
   const t = useBrioTheme();
-  const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
+  const mintOn = t.mintOn;
   const prefersReducedMotion = usePrefersReducedMotion();
   const [burstTick, setBurstTick] = useState(0);
   const entrance = useMemo(
@@ -137,261 +139,298 @@ export function LegCompleteBeat({
           ],
         },
       ]}>
-      <View
-        accessibilityLiveRegion="polite"
-        style={[
-          styles.card,
-          {
-            backgroundColor: t.surface,
-            borderColor: t.border,
-          },
-        ]}>
-        {/* Serene Milestone Hero */}
-        <View style={styles.heroBlock}>
-          <View style={styles.artStage}>
-            <ConfettiBurst trigger={burstTick} count={10} radius={72} />
-            <FloatingBob amplitude={2.5} duration={3600}>
-              <View
-                style={[
-                  styles.artFrame,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Image
-                  source={BRIO_ART.heroVictoryChest}
-                  style={styles.artImage}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-            </FloatingBob>
-
+      <TactileCard
+        padding={22}
+        radius={26}
+        backgroundColor={t.cardGlassStrong}
+        style={styles.card}>
+        <View accessibilityLiveRegion="polite" style={styles.cardInner}>
+          {/* Joyful Stage-Clear Hero */}
+          <View style={styles.heroBlock}>
             <View
-              testID={`${testID}-check`}
               style={[
-                styles.checkSeal,
+                styles.stageClearPill,
                 {
-                  backgroundColor: t.mint,
-                  borderColor: t.surface,
+                  backgroundColor: t.mintSoft,
+                  borderColor: hexAlpha(t.mint, t.dark ? 0.42 : 0.28),
                 },
               ]}>
-              <Check size={14} color={mintOn} strokeWidth={2.8} />
-            </View>
-          </View>
-
-          <Text
-            style={[
-              styles.headline,
-              { color: t.ink, fontFamily: BrioFonts.display },
-            ]}>
-            Nice work!
-          </Text>
-
-          <Text
-            testID="workout-beat-game-name"
-            numberOfLines={1}
-            style={[
-              styles.completedName,
-              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-            ]}>
-            {completedGameName}
-          </Text>
-
-          {/* Quiet Reward Pills */}
-          <View style={styles.rewardRow}>
-            {statSummary.length > 0 ? (
-              <View
-                style={[
-                  styles.rewardPill,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Target size={13} color={t.primary} strokeWidth={2.2} />
-                <Text
-                  testID="workout-beat-score"
-                  style={[
-                    styles.rewardPillText,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {statSummary}
-                </Text>
-              </View>
-            ) : null}
-
-            <View
-              testID="workout-beat-xp"
-              style={[
-                styles.rewardPill,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Sparkles size={13} color={t.mint} strokeWidth={2.2} />
+              <Sparkles size={12} color={t.mintText} strokeWidth={2.4} />
               <Text
                 style={[
-                  styles.rewardPillText,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
+                  styles.stageClearText,
+                  { color: t.mintText, fontFamily: BrioFonts.display },
                 ]}>
-                +{xp} XP
+                STAGE CLEAR
               </Text>
             </View>
 
-            {currency > 0 ? (
+            <View style={styles.artStage}>
               <View
-                testID="workout-beat-coins"
                 style={[
-                  styles.rewardPill,
+                  styles.artGlow,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: hexAlpha(t.amber, t.dark ? 0.22 : 0.16),
                   },
-                ]}>
-                <Coins size={13} color={t.amber} strokeWidth={2.2} />
-                <Text
-                  style={[
-                    styles.rewardPillText,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  +{currency} coins
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-
-        {/* Next Game Preview Card */}
-        <View
-          testID="workout-beat-up-next"
-          style={[
-            styles.nextCard,
-            {
-              backgroundColor: t.surfaceAlt,
-              borderColor: t.border,
-            },
-          ]}>
-          <View
-            style={[
-              styles.nextWorldFrame,
-              {
-                backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
-                borderColor: t.border,
-              },
-            ]}>
-            <Image
-              source={nextWorld.art}
-              style={styles.nextWorldArt}
-              resizeMode="cover"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
-
-          <View style={styles.nextInfo}>
-            <View style={styles.nextMetaRow}>
-              <Text
-                style={[
-                  styles.upNextLabel,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                UP NEXT
-              </Text>
-              {nextDomainLabel ? (
+                ]}
+              />
+              <ConfettiBurst trigger={burstTick} count={16} radius={86} />
+              <FloatingBob amplitude={3} duration={3400}>
                 <View
-                  testID="workout-beat-next-domain"
                   style={[
-                    styles.domainPill,
+                    styles.artFrame,
                     {
-                      backgroundColor: t.dark ? nextSwatch.soft : t.surface,
-                      borderColor: nextSwatch.softBorder,
+                      backgroundColor: t.surfaceAlt,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.44),
                     },
                   ]}>
+                  <Image
+                    source={BRIO_ART.heroVictoryChest}
+                    style={styles.artImage}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+              </FloatingBob>
+
+              <View
+                testID={`${testID}-check`}
+                style={[
+                  styles.checkSeal,
+                  {
+                    backgroundColor: t.mint,
+                    borderColor: t.surface,
+                  },
+                ]}>
+                <Check size={14} color={mintOn} strokeWidth={3} />
+              </View>
+            </View>
+
+            <Text
+              style={[
+                styles.headline,
+                { color: t.ink, fontFamily: BrioFonts.display },
+              ]}>
+              Nice work!
+            </Text>
+
+            <Text
+              testID="workout-beat-game-name"
+              numberOfLines={1}
+              style={[
+                styles.completedName,
+                { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+              ]}>
+              {completedGameName}
+            </Text>
+
+            {/* Jewel-Tinted Reward Pills */}
+            <View style={styles.rewardRow}>
+              {statSummary.length > 0 ? (
+                <View
+                  style={[
+                    styles.rewardPill,
+                    {
+                      backgroundColor: t.primarySoft,
+                      borderColor: hexAlpha(t.primary, t.dark ? 0.36 : 0.24),
+                    },
+                  ]}>
+                  <Target size={13} color={t.primarySoftText} strokeWidth={2.3} />
+                  <Text
+                    testID="workout-beat-score"
+                    style={[
+                      styles.rewardPillText,
+                      { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                    ]}>
+                    {statSummary}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View
+                testID="workout-beat-xp"
+                style={[
+                  styles.rewardPill,
+                  {
+                    backgroundColor: t.mintSoft,
+                    borderColor: hexAlpha(t.mint, t.dark ? 0.38 : 0.26),
+                  },
+                ]}>
+                <Sparkles size={13} color={t.mintText} strokeWidth={2.3} />
+                <Text
+                  style={[
+                    styles.rewardPillText,
+                    { color: t.mintText, fontFamily: BrioFonts.mono },
+                  ]}>
+                  +{xp} XP
+                </Text>
+              </View>
+
+              {currency > 0 ? (
+                <View
+                  testID="workout-beat-coins"
+                  style={[
+                    styles.rewardPill,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.42 : 0.28),
+                    },
+                  ]}>
+                  <Coins size={13} color={t.amberText} strokeWidth={2.3} />
                   <Text
                     style={[
-                      styles.domainPillText,
-                      { color: nextSwatch.softText, fontFamily: BrioFonts.sans },
+                      styles.rewardPillText,
+                      { color: t.amberText, fontFamily: BrioFonts.mono },
                     ]}>
-                    {nextDomainLabel}
+                    +{currency} coins
                   </Text>
                 </View>
               ) : null}
             </View>
-
-            <Text
-              numberOfLines={2}
-              style={[
-                styles.nextGameName,
-                { color: t.ink, fontFamily: BrioFonts.display },
-              ]}>
-              {nextGameName}
-            </Text>
           </View>
-        </View>
 
-        {/* Actions */}
-        <View style={styles.actions}>
-          <TactileButton
-            testID="workout-continue-next-leg"
-            label="Continue"
-            tone="primary"
-            disabled={busy}
-            rightIcon={
-              <ArrowRight size={19} color={t.primaryOn} strokeWidth={2.6} />
-            }
-            onPress={onContinue}
-          />
+          {/* Painted Next Realm Preview Card */}
+          <View
+            testID="workout-beat-up-next"
+            style={[
+              styles.nextCard,
+              {
+                backgroundColor: t.surfaceAlt,
+                borderColor: nextSwatch.softBorder,
+                borderBottomColor: t.cardLip,
+              },
+            ]}>
+            <View
+              style={[
+                styles.nextWorldFrame,
+                {
+                  backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
+                  borderColor: hexAlpha(nextWorld.accent, 0.45),
+                },
+              ]}>
+              <Image
+                source={nextWorld.art}
+                style={styles.nextWorldArt}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
 
-          <View style={styles.secondaryActions}>
-            {canSkipNext && onSkipNext ? (
+            <View style={styles.nextInfo}>
+              <View style={styles.nextMetaRow}>
+                <Text
+                  style={[
+                    styles.upNextLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.display },
+                  ]}>
+                  UP NEXT
+                </Text>
+                {nextDomainLabel ? (
+                  <View
+                    testID="workout-beat-next-domain"
+                    style={[
+                      styles.domainPill,
+                      {
+                        backgroundColor: nextSwatch.soft,
+                        borderColor: nextSwatch.softBorder,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.domainPillText,
+                        { color: nextSwatch.softText, fontFamily: BrioFonts.display },
+                      ]}>
+                      {nextDomainLabel}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.nextGameName,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}>
+                {nextGameName}
+              </Text>
+
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.nextRealmTitle,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                {nextWorld.realmTitle}
+              </Text>
+            </View>
+          </View>
+
+          {/* Actions */}
+          <View style={styles.actions}>
+            <TactileButton
+              testID="workout-continue-next-leg"
+              label="Continue"
+              tone={nextDomainTone ? 'custom' : 'primary'}
+              fillColor={nextDomainTone ? nextWorld.accent : undefined}
+              lipColor={nextDomainTone ? nextWorld.lip : undefined}
+              inkColor="#FFFFFF"
+              disabled={busy}
+              rightIcon={
+                <ArrowRight size={19} color="#FFFFFF" strokeWidth={2.6} />
+              }
+              onPress={onContinue}
+            />
+
+            <View style={styles.secondaryActions}>
+              {canSkipNext && onSkipNext ? (
+                <Pressable
+                  testID="workout-beat-skip-next"
+                  disabled={busy}
+                  onPress={onSkipNext}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: busy }}
+                  accessibilityHint={`Skip ${nextGameName} and move to the following leg`}
+                  style={({ pressed }) => [
+                    styles.subtleButton,
+                    {
+                      backgroundColor: pressed ? t.surfaceAlt : 'transparent',
+                      opacity: busy ? 0.45 : 1,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.subtleButtonText,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    ]}>
+                    Skip next
+                  </Text>
+                </Pressable>
+              ) : null}
+
               <Pressable
-                testID="workout-beat-skip-next"
-                disabled={busy}
-                onPress={onSkipNext}
+                testID="workout-beat-exit"
+                onPress={onExit}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: busy }}
-                accessibilityHint={`Skip ${nextGameName} and move to the following leg`}
+                accessibilityHint="Exit workout and return to Today"
                 style={({ pressed }) => [
                   styles.subtleButton,
                   {
                     backgroundColor: pressed ? t.surfaceAlt : 'transparent',
-                    opacity: busy ? 0.45 : 1,
                   },
                 ]}>
                 <Text
                   style={[
                     styles.subtleButtonText,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
                   ]}>
-                  Skip next
+                  Take a break
                 </Text>
               </Pressable>
-            ) : null}
-
-            <Pressable
-              testID="workout-beat-exit"
-              onPress={onExit}
-              accessibilityRole="button"
-              accessibilityHint="Exit workout and return to Today"
-              style={({ pressed }) => [
-                styles.subtleButton,
-                {
-                  backgroundColor: pressed ? t.surfaceAlt : 'transparent',
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.subtleButtonText,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                Take a break
-              </Text>
-            </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </TactileCard>
     </Animated.View>
   );
 }
@@ -403,32 +442,49 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 22,
-    paddingTop: 26,
-    paddingBottom: 20,
-    gap: 20,
     overflow: 'hidden',
+  },
+  cardInner: {
+    gap: 20,
   },
   heroBlock: {
     alignItems: 'center',
     gap: 8,
     width: '100%',
   },
+  stageClearPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  stageClearText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
   artStage: {
-    width: 98,
-    height: 98,
+    width: 104,
+    height: 104,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginVertical: 2,
     position: 'relative',
   },
+  artGlow: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+  },
   artFrame: {
-    width: 84,
-    height: 84,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 86,
+    height: 86,
+    borderRadius: 22,
+    borderWidth: 2,
     overflow: 'hidden',
   },
   artImage: {
@@ -437,8 +493,8 @@ const styles = StyleSheet.create({
   },
   checkSeal: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
+    right: 4,
+    bottom: 4,
     width: 28,
     height: 28,
     borderRadius: 14,
@@ -465,7 +521,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 6,
+    marginTop: 4,
   },
   rewardPill: {
     flexDirection: 'row',
@@ -478,7 +534,7 @@ const styles = StyleSheet.create({
   },
   rewardPillText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   nextCard: {
@@ -486,15 +542,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     width: '100%',
   },
   nextWorldFrame: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    borderWidth: 1.5,
     overflow: 'hidden',
   },
   nextWorldArt: {
@@ -503,7 +560,7 @@ const styles = StyleSheet.create({
   },
   nextInfo: {
     flex: 1,
-    gap: 5,
+    gap: 3,
   },
   nextMetaRow: {
     flexDirection: 'row',
@@ -512,9 +569,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   upNextLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
   domainPill: {
@@ -533,6 +590,10 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     fontWeight: '800',
     letterSpacing: -0.35,
+  },
+  nextRealmTitle: {
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   actions: {
     width: '100%',

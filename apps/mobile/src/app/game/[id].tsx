@@ -29,8 +29,11 @@ import {
   useState,
   type ComponentType,
 } from "react";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
+import { getBrioWorldByCategory } from "@/brio/artwork";
+import { BrioScreen } from "@/brio/components";
+import { useBrioTheme } from "@/brio/theme";
 import {
   GameLaunchParamsProvider,
   useGameLaunchParams,
@@ -38,7 +41,6 @@ import {
 } from "@/components/game-host/launch-params";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GameNotReady } from "@/components/game-not-ready";
-import { ScreenShell } from "@/components/screen-shell";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Radii, Spacing } from "@/constants/theme";
@@ -167,19 +169,35 @@ export default function GameScreen() {
     GameScreenComponent === undefined ? undefined : game?.id,
   );
 
+  const bt = useBrioTheme();
+  const world = getBrioWorldByCategory(game?.primaryCategory);
+
   if (!game) {
     return (
-      <ScreenShell>
-        <ThemedText type="title" testID="game-title">
-          Game
-        </ThemedText>
-        <GameNotReady variant="not-found" />
-      </ScreenShell>
+      <BrioScreen scene="observatory">
+        <ScrollView
+          contentContainerStyle={styles.gameScroll}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.gameColumn}>
+            <ThemedText type="title" testID="game-title">
+              Game
+            </ThemedText>
+            <GameNotReady variant="not-found" />
+          </View>
+        </ScrollView>
+      </BrioScreen>
     );
   }
 
   return (
-    <ScreenShell>
+    <BrioScreen
+      scene="realm"
+      realmArt={world.art}
+      veilOpacity={bt.dark ? 0.50 : 0.36}>
+      <ScrollView
+        contentContainerStyle={styles.gameScroll}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.gameColumn}>
       {/* Title, category and description live in the game's intro hero
           (GameHost), which carries the `game-title` / `game-category` /
           `game-description` contract — rendering them here too duplicated the
@@ -246,11 +264,25 @@ export default function GameScreen() {
       ) : (
         <GameNotReady variant="not-implemented" />
       )}
-    </ScreenShell>
+        </View>
+      </ScrollView>
+    </BrioScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  gameScroll: {
+    flexGrow: 1,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.twoHalf,
+    paddingBottom: Spacing.five,
+    alignItems: "center",
+  },
+  gameColumn: {
+    width: "100%",
+    maxWidth: 560,
+    flex: 1,
+  },
   categoryPill: {
     alignSelf: "flex-start",
     borderRadius: Radii.pill,

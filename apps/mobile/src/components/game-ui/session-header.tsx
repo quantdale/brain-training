@@ -1,8 +1,9 @@
 /**
- * SessionHeader — Clean Elevate-style game HUD strip.
+ * SessionHeader — Floating sculpted game HUD strip.
  *
- * Crisp Manrope round counter (or custom leading node), clean 6px
- * `<ShinyProgressBar>`, calm tabular JetBrainsMono score readout, and a
+ * Translucent frosted HUD pill floating over each game's painted realm biome:
+ * crisp Manrope round counter (or custom leading node), luminous 8px
+ * `<ShinyProgressBar>`, jewel-styled tabular JetBrainsMono score pill, and a
  * pinned trailing pause control that never wraps away from its edge.
  * Preserves all props, layout invariants, and testIDs.
  */
@@ -10,10 +11,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ShinyProgressBar } from '@/brio/components';
-import { BrioFonts, useBrioTheme } from '@/brio/theme';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/theme/tokens';
 
-/** Round progress shown as a glossy progress bar in the HUD centre. */
+/** Round progress shown as a luminous progress bar in the HUD centre. */
 export interface SessionProgress {
   /** Completed units (rounds answered). */
   value: number;
@@ -22,8 +23,10 @@ export interface SessionProgress {
 }
 
 export interface SessionHeaderProps {
-  /** Render the strip in stage (dark arena) presentation. */
+  /** Render the strip in stage presentation. */
   onStage?: boolean;
+  /** Optional realm accent colour for the luminous progress meter. */
+  accentColor?: string;
   /** Custom leading content (round chip, exit control). Wins over `round`. */
   children?: React.ReactNode;
   /** Plain round label, e.g. `Round 3 of 12`. */
@@ -42,10 +45,11 @@ export interface SessionHeaderProps {
 }
 
 /**
- * Floating game HUD strip with glossy progress bar and tactile score pill.
+ * Floating translucent game HUD strip with luminous progress bar and jewel score pill.
  */
 export function SessionHeader({
   onStage = false,
+  accentColor,
   children,
   round,
   progress,
@@ -54,30 +58,12 @@ export function SessionHeader({
   trailing,
 }: SessionHeaderProps) {
   const t = useBrioTheme();
-  const isDarkStage = onStage && t.dark;
 
-  const stripBg = onStage
-    ? isDarkStage
-      ? 'rgba(24, 27, 34, 0.84)'
-      : t.surface
-    : 'transparent';
-  const stripBorder = onStage
-    ? isDarkStage
-      ? 'rgba(255, 255, 255, 0.10)'
-      : t.border
-    : 'transparent';
-  const roundInk = isDarkStage ? 'rgba(241, 243, 247, 0.84)' : t.inkSecondary;
-  const trackBg = isDarkStage
-    ? 'rgba(255, 255, 255, 0.14)'
-    : t.track;
-  const barColor = isDarkStage ? '#5C8AF0' : t.primary;
-  const scorePillBg = isDarkStage
-    ? 'rgba(255, 255, 255, 0.08)'
-    : t.surfaceAlt;
-  const scorePillBorder = isDarkStage
-    ? 'rgba(255, 255, 255, 0.14)'
-    : t.border;
-  const scoreInk = isDarkStage ? '#F1F3F7' : t.ink;
+  const stripBg = onStage ? t.cardGlassStrong : t.cardGlass;
+  const barColor = accentColor ?? t.primary;
+  const scorePillBg = t.amberSoft;
+  const scorePillBorder = hexAlpha(t.amber, t.dark ? 0.44 : 0.36);
+  const scorePillLip = hexAlpha(t.amberLip, t.dark ? 0.56 : 0.38);
 
   return (
     <View
@@ -85,8 +71,11 @@ export function SessionHeader({
         styles.strip,
         {
           backgroundColor: stripBg,
-          borderColor: stripBorder,
-          borderWidth: onStage ? 1 : 0,
+          borderColor: t.border,
+          borderBottomColor: t.cardLip,
+          boxShadow: t.dark
+            ? '0 8px 22px rgba(4, 7, 22, 0.38)'
+            : '0 6px 18px rgba(56, 40, 24, 0.08)',
         },
       ]}>
       <View style={styles.info}>
@@ -97,7 +86,7 @@ export function SessionHeader({
             numberOfLines={1}
             style={[
               styles.roundText,
-              { color: roundInk, fontFamily: BrioFonts.display },
+              { color: t.ink, fontFamily: BrioFonts.display },
             ]}>
             {round}
           </Text>
@@ -116,9 +105,9 @@ export function SessionHeader({
             }}>
             <ShinyProgressBar
               progress={Math.min(progress.value / progress.total, 1)}
-              height={6}
+              height={8}
               color={barColor}
-              trackColor={trackBg}
+              trackColor={t.track}
             />
           </View>
         ) : null}
@@ -130,6 +119,7 @@ export function SessionHeader({
               {
                 backgroundColor: scorePillBg,
                 borderColor: scorePillBorder,
+                borderBottomColor: scorePillLip,
               },
             ]}>
             <Text
@@ -137,7 +127,7 @@ export function SessionHeader({
               testID={scoreTestID}
               style={[
                 styles.scoreText,
-                { color: scoreInk, fontFamily: BrioFonts.mono },
+                { color: t.amberText, fontFamily: BrioFonts.monoBold },
               ]}>
               {score}
             </Text>
@@ -160,9 +150,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.twoHalf,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderBottomWidth: 2,
   },
   info: {
     flex: 1,
@@ -176,28 +168,29 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   roundText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
     letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
   progress: {
     flex: 1,
-    minWidth: 64,
+    minWidth: 68,
     justifyContent: 'center',
   },
   scorePill: {
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scoreText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   },

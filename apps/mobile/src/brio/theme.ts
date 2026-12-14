@@ -1,12 +1,15 @@
 /**
- * BRIO — Calm Editorial Design System (Elevate × NYT Games × Apple Editorial DNA).
+ * Brain Training — The Mind Atlas Design System
+ * (Monument Valley × Two Dots × Alto's Odyssey Craft)
  *
  * Principles:
- *  - 90% serene neutral canvas & crisp hairline-bordered cards, never garish or neon.
- *  - One poised brand accent (Slate Cobalt #2B5CE6 light / #3B6BE8 dark).
- *  - Muted, museum-grade editorial domain pigments (~40% lower saturation) paired
- *    with matte ceramic & architectural stone artwork.
- *  - Refined dark mode in deep neutral charcoal-slate (#101217 / #181B22).
+ *  - Living painted environments behind every screen and game stage.
+ *  - Daylight Atlas (Light): sunlit gouache ivory, warm terracotta coral CTA,
+ *    sculpted tactile cards with real physical depth over a painted archipelago.
+ *  - Starlight Observatory (Dark): deep luminous midnight-indigo sky, warm
+ *    lantern coral & aurora teal accents, frosted obsidian-indigo glass cards
+ *    with delicate starlight rim borders so the painted twilight shines through.
+ *  - Zero corporate SaaS gray; zero cheap neon slop; crisp WCAG AA legibility.
  */
 import { Platform, useColorScheme } from 'react-native';
 
@@ -25,31 +28,37 @@ export interface DomainSwatch {
 
 export interface BrioTheme {
   readonly dark: boolean;
-  /** Serene page background canvas. */
+  /** Base sky/canvas fallback beneath the painted backdrop. */
   readonly canvas: string;
-  /** Primary card surface. */
+  /** Solid card surface (used for modals & opaque stages). */
   readonly surface: string;
-  /** Quiet secondary/sunken surface for chips & inputs. */
+  /** Translucent frosted card letting the painted world breathe through. */
+  readonly cardGlass: string;
+  /** Slightly denser glass for active hero controls & overlays. */
+  readonly cardGlassStrong: string;
+  /** Quiet secondary/sunken surface for pills & chips. */
   readonly surfaceAlt: string;
   /** Progress track background. */
   readonly track: string;
-  /** Hairline border (1px). */
+  /** Crisp luminous border. */
   readonly border: string;
-  /** Subtle secondary border (retained as `cardLip` for compatibility; flat/subtle, never chunky). */
+  /** Physical 3D bottom lip under sculpted cards. */
   readonly cardLip: string;
+  /** Subtle top specular rim highlight. */
+  readonly rimHighlight: string;
   /** Primary ink. */
   readonly ink: string;
   /** Secondary body ink. */
   readonly inkSecondary: string;
   /** Tertiary metadata ink. */
   readonly inkMuted: string;
-  /** Brand primary (Poised Elevate Slate-Cobalt). */
+  /** Hero game primary (Warm Sunset Coral-Terracotta — never corporate blue). */
   readonly primary: string;
   readonly primaryLip: string;
   readonly primarySoft: string;
   readonly primarySoftText: string;
   readonly primaryOn: string;
-  /** Restrained functional semantics. */
+  /** Vibrant jewel-gouache semantics. */
   readonly mint: string;
   readonly mintLip: string;
   readonly mintSoft: string;
@@ -73,247 +82,260 @@ export interface BrioTheme {
   readonly skyLip: string;
   readonly skySoft: string;
   readonly skyText: string;
-  /** Bottom navigation bar styling. */
+  /** Floating game dock styling. */
   readonly navBg: string;
   readonly navBorder: string;
   readonly navActiveBg: string;
   readonly navActiveInk: string;
   readonly navIdleInk: string;
-  /** 8 muted editorial domain palettes. */
+  /** 8 jewel-gouache realm palettes. */
   readonly domains: Record<DomainName, DomainSwatch>;
 }
 
 const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
   memory: {
-    accent: '#B85A68',
-    lip: '#9A4754',
-    soft: '#F9F1F2',
-    softBorder: '#EAD8DB',
-    softText: '#8C3F4B',
+    accent: '#D94B6A',
+    lip: '#A62D49',
+    soft: 'rgba(253, 236, 241, 0.92)',
+    softBorder: '#F3C7D2',
+    softText: '#9E2944',
     onAccent: '#FFFFFF',
   },
   attention: {
-    accent: '#B57435',
-    lip: '#945D27',
-    soft: '#FAF4EC',
-    softBorder: '#EBDDD0',
-    softText: '#8A5420',
+    accent: '#DC772A',
+    lip: '#A65214',
+    soft: 'rgba(254, 242, 228, 0.92)',
+    softBorder: '#F4D4B4',
+    softText: '#994A10',
     onAccent: '#FFFFFF',
   },
   speed: {
-    accent: '#9A8032',
-    lip: '#7D6725',
-    soft: '#F9F6EC',
-    softBorder: '#E8E1CC',
-    softText: '#756020',
+    accent: '#0E97A8',
+    lip: '#086C78',
+    soft: 'rgba(229, 248, 250, 0.92)',
+    softBorder: '#B7E5EC',
+    softText: '#086673',
     onAccent: '#FFFFFF',
   },
   math: {
-    accent: '#3562AD',
-    lip: '#274C8C',
-    soft: '#EFF3FA',
-    softBorder: '#D8E2F2',
-    softText: '#264B8A',
+    accent: '#345ED4',
+    lip: '#2142A1',
+    soft: 'rgba(235, 242, 254, 0.92)',
+    softBorder: '#C5D6F8',
+    softText: '#1F3F99',
     onAccent: '#FFFFFF',
   },
   language: {
-    accent: '#2E7D63',
-    lip: '#22634D',
-    soft: '#EEF6F3',
-    softBorder: '#D4E7DF',
-    softText: '#21614C',
+    accent: '#1B926A',
+    lip: '#11694B',
+    soft: 'rgba(231, 248, 241, 0.92)',
+    softBorder: '#BCE4D3',
+    softText: '#106649',
     onAccent: '#FFFFFF',
   },
   logic: {
-    accent: '#2A7585',
-    lip: '#1F5C69',
-    soft: '#EEF5F7',
-    softBorder: '#D3E4E8',
-    softText: '#1F5A66',
+    accent: '#1C7B8A',
+    lip: '#115863',
+    soft: 'rgba(231, 245, 248, 0.92)',
+    softBorder: '#BCE0E6',
+    softText: '#105560',
     onAccent: '#FFFFFF',
   },
   flexibility: {
-    accent: '#6A5A9E',
-    lip: '#534580',
-    soft: '#F4F2F9',
-    softBorder: '#E0DBF0',
-    softText: '#51437D',
+    accent: '#784FD4',
+    lip: '#5432A3',
+    soft: 'rgba(241, 236, 254, 0.92)',
+    softBorder: '#D5C6FA',
+    softText: '#4F2E9C',
     onAccent: '#FFFFFF',
   },
   spatial: {
-    accent: '#4B5C9E',
-    lip: '#3A4880',
-    soft: '#F0F2F9',
-    softBorder: '#D9DDF0',
-    softText: '#39477D',
+    accent: '#4A5ACF',
+    lip: '#313E9E',
+    soft: 'rgba(237, 240, 254, 0.92)',
+    softBorder: '#C7CEF8',
+    softText: '#2F3B99',
     onAccent: '#FFFFFF',
   },
 };
 
 const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
   memory: {
-    accent: '#D47F8C',
-    lip: '#A85A66',
-    soft: '#261C1F',
-    softBorder: '#3F2D32',
-    softText: '#E6AAB3',
-    onAccent: '#181214',
+    accent: '#E05A78',
+    lip: '#A8334E',
+    soft: 'rgba(66, 26, 48, 0.78)',
+    softBorder: 'rgba(245, 130, 158, 0.32)',
+    softText: '#FFA8BC',
+    onAccent: '#FFFFFF',
   },
   attention: {
-    accent: '#D49A62',
-    lip: '#A87544',
-    soft: '#26201A',
-    softBorder: '#3F342A',
-    softText: '#E6BE95',
-    onAccent: '#181410',
+    accent: '#DF7F32',
+    lip: '#A35415',
+    soft: 'rgba(66, 39, 20, 0.78)',
+    softBorder: 'rgba(255, 179, 92, 0.32)',
+    softText: '#FFCA8A',
+    onAccent: '#FFFFFF',
   },
   speed: {
-    accent: '#C9B165',
-    lip: '#9E8845',
-    soft: '#242219',
-    softBorder: '#3D3928',
-    softText: '#E0CF94',
-    onAccent: '#17150F',
+    accent: '#12A0B2',
+    lip: '#096F7D',
+    soft: 'rgba(14, 52, 66, 0.80)',
+    softBorder: 'rgba(79, 224, 238, 0.32)',
+    softText: '#84EEF7',
+    onAccent: '#FFFFFF',
   },
   math: {
-    accent: '#6D9AE0',
-    lip: '#4B75B8',
-    soft: '#1A2230',
-    softBorder: '#2C3A52',
-    softText: '#A4C1EE',
-    onAccent: '#0E1420',
+    accent: '#4571E6',
+    lip: '#294DB3',
+    soft: 'rgba(24, 42, 88, 0.80)',
+    softBorder: 'rgba(130, 172, 255, 0.32)',
+    softText: '#ADC9FF',
+    onAccent: '#FFFFFF',
   },
   language: {
-    accent: '#5FB095',
-    lip: '#3F876F',
-    soft: '#182622',
-    softBorder: '#29423B',
-    softText: '#97D1BD',
-    onAccent: '#0E1916',
+    accent: '#1F9E74',
+    lip: '#127051',
+    soft: 'rgba(16, 56, 48, 0.80)',
+    softBorder: 'rgba(84, 227, 174, 0.30)',
+    softText: '#8EF0CB',
+    onAccent: '#FFFFFF',
   },
   logic: {
-    accent: '#5FA8B8',
-    lip: '#3F808F',
-    soft: '#182428',
-    softBorder: '#293E45',
-    softText: '#96CBD6',
-    onAccent: '#0E171A',
+    accent: '#238B9C',
+    lip: '#14606E',
+    soft: 'rgba(16, 48, 62, 0.80)',
+    softBorder: 'rgba(92, 212, 228, 0.30)',
+    softText: '#8CE2EE',
+    onAccent: '#FFFFFF',
   },
   flexibility: {
-    accent: '#9A8AD0',
-    lip: '#7464AB',
-    soft: '#201D2C',
-    softBorder: '#37324C',
-    softText: '#BFB3E6',
-    onAccent: '#13101C',
+    accent: '#865CE6',
+    lip: '#5C38B0',
+    soft: 'rgba(46, 30, 86, 0.80)',
+    softBorder: 'rgba(182, 148, 255, 0.32)',
+    softText: '#CDB8FF',
+    onAccent: '#FFFFFF',
   },
   spatial: {
-    accent: '#7E8FD1',
-    lip: '#5B6CAD',
-    soft: '#1C1F2E',
-    softBorder: '#303652',
-    softText: '#B0BBE8',
-    onAccent: '#10121E',
+    accent: '#596AE0',
+    lip: '#3A48AB',
+    soft: 'rgba(30, 38, 86, 0.80)',
+    softBorder: 'rgba(148, 162, 255, 0.32)',
+    softText: '#B8C2FF',
+    onAccent: '#FFFFFF',
   },
 };
 
 export const BRIO_LIGHT: BrioTheme = {
   dark: false,
-  canvas: '#F5F6F8',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EEF0F4',
-  track: '#E5E7EC',
-  border: '#E4E7EC',
-  cardLip: '#D8DCE4',
-  ink: '#14171F',
-  inkSecondary: '#5A6270',
-  inkMuted: '#8B93A1',
-  primary: '#2B5CE6',
-  primaryLip: '#2048B8',
-  primarySoft: '#EEF2FC',
-  primarySoftText: '#1E42A3',
+  canvas: '#FDF4E7',
+  surface: '#FFFDF9',
+  cardGlass: 'rgba(255, 252, 245, 0.88)',
+  cardGlassStrong: 'rgba(255, 252, 246, 0.95)',
+  surfaceAlt: 'rgba(244, 234, 219, 0.86)',
+  track: 'rgba(218, 200, 178, 0.56)',
+  border: 'rgba(214, 192, 168, 0.72)',
+  cardLip: '#D9C3AA',
+  rimHighlight: 'rgba(255, 255, 255, 0.75)',
+  ink: '#1F1B2E',
+  inkSecondary: '#57506B',
+  inkMuted: '#7F7794',
+  // Warm Sunset Terracotta-Coral hero CTA
+  primary: '#DE543E',
+  primaryLip: '#AC3624',
+  primarySoft: 'rgba(254, 236, 232, 0.94)',
+  primarySoftText: '#A83220',
   primaryOn: '#FFFFFF',
-  mint: '#2E7D5B',
-  mintLip: '#216145',
-  mintSoft: '#ECF6F1',
-  mintText: '#205E43',
+  // Jewel-Gouache Semantics
+  mint: '#19946E',
+  mintLip: '#106B4F',
+  mintSoft: 'rgba(230, 248, 240, 0.94)',
+  mintText: '#0F694D',
   mintOn: '#FFFFFF',
-  amber: '#B8732F',
-  amberLip: '#945920',
-  amberSoft: '#FBF4EC',
-  amberText: '#8C531C',
+  amber: '#D47E1E',
+  amberLip: '#A15B0F',
+  amberSoft: 'rgba(254, 243, 224, 0.94)',
+  amberText: '#94520B',
   amberOn: '#FFFFFF',
-  coral: '#C43E4B',
-  coralLip: '#9E2E39',
-  coralSoft: '#FCEFF1',
-  coralText: '#9A2B36',
+  coral: '#D64257',
+  coralLip: '#A3293B',
+  coralSoft: 'rgba(254, 235, 239, 0.94)',
+  coralText: '#9E2436',
   coralOn: '#FFFFFF',
-  violet: '#6A5A9E',
-  violetLip: '#534580',
-  violetSoft: '#F4F2F9',
-  violetText: '#51437D',
-  sky: '#2A7585',
-  skyLip: '#1F5C69',
-  skySoft: '#EEF5F7',
-  skyText: '#1F5A66',
-  navBg: 'rgba(255, 255, 255, 0.97)',
-  navBorder: '#E4E7EC',
-  navActiveBg: '#EEF2FC',
-  navActiveInk: '#2B5CE6',
-  navIdleInk: '#788090',
+  violet: '#784FD4',
+  violetLip: '#5432A3',
+  violetSoft: 'rgba(241, 236, 254, 0.94)',
+  violetText: '#4F2E9C',
+  sky: '#0E97A8',
+  skyLip: '#086C78',
+  skySoft: 'rgba(229, 248, 250, 0.94)',
+  skyText: '#086673',
+  // Floating Frosted Parchment Dock
+  navBg: 'rgba(255, 250, 241, 0.93)',
+  navBorder: 'rgba(214, 192, 168, 0.78)',
+  navActiveBg: 'rgba(222, 84, 62, 0.14)',
+  navActiveInk: '#C43E29',
+  navIdleInk: '#6B6380',
   domains: LIGHT_DOMAINS,
 };
 
 export const BRIO_DARK: BrioTheme = {
   dark: true,
-  canvas: '#101217',
-  surface: '#181B22',
-  surfaceAlt: '#21252F',
-  track: '#272C37',
-  border: '#272C37',
-  cardLip: '#1D212B',
-  ink: '#F1F3F7',
-  inkSecondary: '#9AA2B2',
-  inkMuted: '#6B7384',
-  primary: '#3B6BE8',
-  primaryLip: '#2B52BA',
-  primarySoft: '#1B253D',
-  primarySoftText: '#A5C0FA',
+  canvas: '#0A1026',
+  surface: '#141D3D',
+  cardGlass: 'rgba(16, 24, 54, 0.78)',
+  cardGlassStrong: 'rgba(18, 27, 60, 0.91)',
+  surfaceAlt: 'rgba(28, 40, 82, 0.78)',
+  track: 'rgba(130, 162, 235, 0.22)',
+  border: 'rgba(168, 200, 255, 0.20)',
+  cardLip: 'rgba(6, 10, 26, 0.90)',
+  rimHighlight: 'rgba(205, 226, 255, 0.22)',
+  ink: '#F6F8FF',
+  inkSecondary: '#B5C2E3',
+  inkMuted: '#8393BA',
+  // Warm Glowing Lantern Coral CTA — shines like temple lanterns against midnight indigo
+  primary: '#E65E47',
+  primaryLip: '#AD3A27',
+  primarySoft: 'rgba(84, 34, 38, 0.80)',
+  primarySoftText: '#FFB0A1',
   primaryOn: '#FFFFFF',
-  mint: '#2B7A58',
-  mintLip: '#1F5E43',
-  mintSoft: '#172821',
-  mintText: '#8ED0B2',
+  // Bioluminescent Starlight Semantics
+  mint: '#1C9B74',
+  mintLip: '#106E51',
+  mintSoft: 'rgba(16, 58, 50, 0.80)',
+  mintText: '#7CF2CA',
   mintOn: '#FFFFFF',
-  amber: '#A36222',
-  amberLip: '#824C18',
-  amberSoft: '#292118',
-  amberText: '#E6BE95',
+  amber: '#CF8121',
+  amberLip: '#995A0E',
+  amberSoft: 'rgba(68, 46, 18, 0.80)',
+  amberText: '#FFD682',
   amberOn: '#FFFFFF',
-  coral: '#BA3A48',
-  coralLip: '#942B37',
-  coralSoft: '#2C1B1E',
-  coralText: '#F0A3AB',
+  coral: '#D6485D',
+  coralLip: '#9E2B3D',
+  coralSoft: 'rgba(74, 24, 38, 0.80)',
+  coralText: '#FFA6B4',
   coralOn: '#FFFFFF',
-  violet: '#9A8AD0',
-  violetLip: '#7464AB',
-  violetSoft: '#211E2D',
-  violetText: '#BFB3E6',
-  sky: '#5FA8B8',
-  skyLip: '#3F808F',
-  skySoft: '#182428',
-  skyText: '#96CBD6',
-  navBg: 'rgba(20, 23, 30, 0.97)',
-  navBorder: '#272C37',
-  navActiveBg: 'rgba(92, 138, 240, 0.16)',
-  navActiveInk: '#8BB0F7',
-  navIdleInk: '#767E90',
+  violet: '#865CE6',
+  violetLip: '#5C38B0',
+  violetSoft: 'rgba(46, 30, 86, 0.80)',
+  violetText: '#CDB8FF',
+  sky: '#149EB0',
+  skyLip: '#0B6F7D',
+  skySoft: 'rgba(14, 54, 68, 0.80)',
+  skyText: '#84EEF7',
+  // Floating Midnight Glass Dock
+  navBg: 'rgba(12, 19, 44, 0.88)',
+  navBorder: 'rgba(168, 200, 255, 0.22)',
+  navActiveBg: 'rgba(230, 94, 71, 0.22)',
+  navActiveInk: '#FFB0A1',
+  navIdleInk: '#8C9CC4',
   domains: DARK_DOMAINS,
 };
 
 export const BrioFonts = {
   display: Platform.OS === 'web' ? 'Manrope-Bold' : (Fonts?.sans ?? 'Manrope'),
   semibold: Platform.OS === 'web' ? 'Manrope-SemiBold' : (Fonts?.sans ?? 'Manrope'),
+  serif: Platform.OS === 'web' ? 'InstrumentSerif' : (Fonts?.serif ?? 'InstrumentSerif'),
   sans: Fonts?.sans ?? 'Manrope',
   mono: Fonts?.mono ?? 'JetBrainsMono',
   monoBold: Platform.OS === 'web' ? 'JetBrainsMono-Bold' : (Fonts?.mono ?? 'JetBrainsMono'),

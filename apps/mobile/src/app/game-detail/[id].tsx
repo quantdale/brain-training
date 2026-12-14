@@ -1,12 +1,13 @@
 /**
- * Game detail — `/game-detail/[id]` (BRIO Calm Editorial Hero Page).
+ * Game detail — `/game-detail/[id]` (Living Painted Realm Chapter Page).
  *
- * Serene hairline-framed Domain World artwork (`world.art`), clean floating
- * back & favorite controls, crisp Manrope game title & domain badge, calm
- * neutral 3-tile Personal Best / Sessions / Accuracy bento strip, hairline
- * `<DifficultySelector>`, and poised Slate-Cobalt `<TactileButton label="Play Now" />`
- * (single-step launch with `skipIntro=1`). Below the fold: Mastery, Detailed
- * Trends, and Recent Sessions inside crisp hairline cards.
+ * Wrapped in `<BrioScreen scene="realm" realmArt={world.art}>` so the game's
+ * painted Monument Valley biome fills the atmosphere, topped by a full-bleed
+ * realm chapter banner (`world.art`), sculpted realm title badge
+ * (`world.realmTitle`), gleaming mastery stars, frosted `<TactileCard>` panels
+ * for Personal Best / Sessions / Accuracy / Mastery / History, and a bold
+ * physical 3D `<TactileButton label="Play Game" />` tinted in `world.accent` /
+ * `world.lip` (single-step launch with `skipIntro=1`).
  *
  * Preserves all DB queries, favorite reconciliation, hooks above the
  * unknown-game early return, accessibility contracts, and `game-detail-*`
@@ -19,6 +20,7 @@ import {
   Flame,
   Heart,
   Play,
+  Star,
   Target,
   TrendingUp,
   Trophy,
@@ -31,13 +33,13 @@ import {
 } from "expo-router";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getBrioWorldByCategory } from "@/brio/artwork";
-import { FloatingBob, TactileButton, TactileCard } from "@/brio/components";
+import { BrioScreen, TactileButton, TactileCard } from "@/brio/components";
 import {
   BrioFonts,
   domainKeyForCategory,
+  hexAlpha,
   useBrioTheme,
 } from "@/brio/theme";
 import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
@@ -47,7 +49,6 @@ import {
   getGameIdentity,
 } from "@/components/discovery/game-identity";
 import { DifficultySelector } from "@/components/game-ui";
-import { ScreenShell } from "@/components/screen-shell";
 import { StateCard } from "@/components/shell";
 import { formatRelativeDay } from "@/components/shell/format";
 import { ThemedText } from "@/components/themed-text";
@@ -55,7 +56,6 @@ import {
   AppIcon,
   BackLink,
   Button,
-  Card,
   EmptyState,
   HAIRLINE,
   ProgressRing,
@@ -198,37 +198,43 @@ export default function GameDetailScreen() {
 
   if (!game) {
     return (
-      <ScreenShell>
-        <ThemedText type="title" testID="game-detail-title">
-          Game
-        </ThemedText>
-        <Card variant="outlined" testID="game-detail-unknown">
-          <EmptyState
-            icon={<AppIcon name="sparkles" size={36} color={theme.textMuted} />}
-            title="Unknown game"
-            message="This game is not in your library. It may have been renamed or removed — browse the library to find something to play."
-          />
-          <View style={styles.unknownAction}>
-            <Link href="/games" asChild>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Browse the game library"
-                testID="game-detail-unknown-browse"
-              >
-                <ThemedText type="label" themeColor="accentText" style={MinTouchTarget}>
-                  Browse games ›
-                </ThemedText>
-              </Pressable>
-            </Link>
+      <BrioScreen scene="observatory">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}>
+          <View style={[styles.column, styles.unknownColumn]}>
+            <ThemedText type="title" testID="game-detail-title">
+              Game
+            </ThemedText>
+            <TactileCard padding={18} radius={22} testID="game-detail-unknown">
+              <EmptyState
+                icon={<AppIcon name="sparkles" size={36} color={theme.textMuted} />}
+                title="Unknown game"
+                message="This game is not in your library. It may have been renamed or removed — browse the library to find something to play."
+              />
+              <View style={styles.unknownAction}>
+                <Link href="/games" asChild>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse the game library"
+                    testID="game-detail-unknown-browse"
+                  >
+                    <ThemedText type="label" themeColor="accentText" style={MinTouchTarget}>
+                      Browse games ›
+                    </ThemedText>
+                  </Pressable>
+                </Link>
+              </View>
+            </TactileCard>
+            <BackLink
+              testID="game-detail-back"
+              onPress={backAffordance.onPress}
+              label={backAffordance.label}
+              accessibilityLabel={backAffordance.accessibilityLabel}
+            />
           </View>
-        </Card>
-        <BackLink
-          testID="game-detail-back"
-          onPress={backAffordance.onPress}
-          label={backAffordance.label}
-          accessibilityLabel={backAffordance.accessibilityLabel}
-        />
-      </ScreenShell>
+        </ScrollView>
+      </BrioScreen>
     );
   }
 
@@ -246,6 +252,7 @@ export default function GameDetailScreen() {
   );
   const tierName = masteryTierLabel(summary.tier);
   const tierMax = MASTERY_TIERS.length - 1;
+  const starSlots = Math.max(1, tierMax);
   const identity = getGameIdentity(game);
   const world = getBrioWorldByCategory(game.primaryCategory);
   const domainSwatch = t.domains[domainKeyForCategory(game.primaryCategory)];
@@ -262,22 +269,37 @@ export default function GameDetailScreen() {
     : "—";
 
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: t.canvas }}>
+    <BrioScreen
+      scene="realm"
+      realmArt={world.art}
+      veilOpacity={t.dark ? 0.56 : 0.40}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.column}>
-          {/* Calm Editorial Domain World Hero */}
+          {/* Full-Bleed Painted Realm Chapter Banner */}
           <View
             testID="game-detail-mastery"
             style={[
-              styles.heroFrame,
+              styles.chapterBanner,
               {
                 backgroundColor: t.dark ? world.darkBg : world.pastelBg,
-                borderColor: t.border,
+                borderColor: hexAlpha(world.accent, t.dark ? 0.45 : 0.34),
+                borderBottomColor: world.lip,
               },
             ]}>
+            <Image
+              source={world.art}
+              style={styles.chapterArt}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+              testID="game-detail-world"
+            />
+            {/* Soft dark bottom veil for crisp white realm title & star readability */}
+            <View style={styles.chapterTopScrim} />
+            <View style={styles.chapterBottomScrim} />
+
             <View style={styles.heroTopBar}>
               <Pressable
                 testID="game-detail-back"
@@ -287,11 +309,13 @@ export default function GameDetailScreen() {
                 style={({ pressed }) => [
                   styles.floatingOrb,
                   {
-                    backgroundColor: pressed ? t.surfaceAlt : t.surface,
-                    borderColor: t.border,
+                    backgroundColor: pressed
+                      ? "rgba(18, 24, 48, 0.86)"
+                      : "rgba(16, 22, 46, 0.68)",
+                    borderColor: "rgba(255, 255, 255, 0.24)",
                   },
                 ]}>
-                <ArrowLeft size={18} color={t.ink} strokeWidth={2.2} />
+                <ArrowLeft size={18} color="#FFFFFF" strokeWidth={2.4} />
               </Pressable>
 
               <Pressable
@@ -309,9 +333,11 @@ export default function GameDetailScreen() {
                     backgroundColor: currentFavorite
                       ? t.coral
                       : pressed
-                        ? t.surfaceAlt
-                        : t.surface,
-                    borderColor: currentFavorite ? t.coral : t.border,
+                        ? "rgba(18, 24, 48, 0.86)"
+                        : "rgba(16, 22, 46, 0.68)",
+                    borderColor: currentFavorite
+                      ? "rgba(255, 255, 255, 0.36)"
+                      : "rgba(255, 255, 255, 0.24)",
                     opacity:
                       !loaded || favoriteOverride?.gameId === routeGameId
                         ? 0.45
@@ -320,37 +346,69 @@ export default function GameDetailScreen() {
                 ]}>
                 <Heart
                   size={17}
-                  color={currentFavorite ? "#FFFFFF" : t.inkSecondary}
+                  color="#FFFFFF"
                   fill={currentFavorite ? "#FFFFFF" : "transparent"}
-                  strokeWidth={2.1}
+                  strokeWidth={2.2}
                 />
               </Pressable>
             </View>
 
-            <View style={styles.worldArtStage}>
-              <FloatingBob amplitude={2.5} duration={3600}>
+            <View style={styles.chapterFooter}>
+              <View
+                style={[
+                  styles.realmChapterPill,
+                  {
+                    backgroundColor: "rgba(12, 18, 40, 0.72)",
+                    borderColor: hexAlpha(world.glowHex, 0.55),
+                  },
+                ]}>
                 <View
                   style={[
-                    styles.worldArtTile,
-                    {
-                      backgroundColor: t.surface,
-                      borderColor: t.border,
-                    },
+                    styles.realmGlowDot,
+                    { backgroundColor: world.glowHex },
+                  ]}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.realmChapterText,
+                    { fontFamily: BrioFonts.display },
                   ]}>
-                  <Image
-                    source={world.art}
-                    style={styles.worldArtImage}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                    testID="game-detail-world"
-                  />
-                </View>
-              </FloatingBob>
+                  {world.realmTitle}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.starsPill,
+                  {
+                    backgroundColor: "rgba(12, 18, 40, 0.72)",
+                    borderColor: "rgba(255, 214, 130, 0.38)",
+                  },
+                ]}
+                accessibilityLabel={`Mastery ${summary.rank} of ${starSlots} stars`}>
+                {Array.from({ length: starSlots }, (_, i) => {
+                  const earned = i < summary.rank;
+                  return (
+                    <Star
+                      key={i}
+                      size={13}
+                      color={earned ? "#FFD166" : "rgba(255, 255, 255, 0.35)"}
+                      fill={earned ? "#FFD166" : "transparent"}
+                      strokeWidth={2.2}
+                    />
+                  );
+                })}
+              </View>
             </View>
           </View>
 
-          {/* Bold Manrope Game Title, Domain Badge, 3-Tile Bento, Difficulty & Play CTA */}
-          <View style={styles.heroBody}>
+          {/* Frosted Identity, Bento Stats, Difficulty & Realm-Tinted 3D Play CTA */}
+          <TactileCard
+            padding={20}
+            radius={24}
+            backgroundColor={t.cardGlassStrong}
+            style={styles.heroCard}>
             <View style={styles.identityRow} testID="game-detail-identity">
               {game.primaryCategory !== game.name ? (
                 <View
@@ -425,16 +483,17 @@ export default function GameDetailScreen() {
               style={styles.bentoStrip}
               testID={showPlayedRecords ? "game-detail-records" : undefined}>
               <TactileCard
-                padding={13}
-                radius={14}
+                padding={12}
+                radius={16}
+                backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-best" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.surfaceAlt },
+                    { backgroundColor: t.amberSoft },
                   ]}>
-                  <Trophy size={15} color={t.inkSecondary} strokeWidth={2.1} />
+                  <Trophy size={15} color={t.amberText} strokeWidth={2.2} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -455,16 +514,17 @@ export default function GameDetailScreen() {
               </TactileCard>
 
               <TactileCard
-                padding={13}
-                radius={14}
+                padding={12}
+                radius={16}
+                backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-sessions" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.surfaceAlt },
+                    { backgroundColor: domainSwatch.soft },
                   ]}>
-                  <Flame size={15} color={t.inkSecondary} strokeWidth={2.1} />
+                  <Flame size={15} color={domainSwatch.softText} strokeWidth={2.2} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -485,16 +545,17 @@ export default function GameDetailScreen() {
               </TactileCard>
 
               <TactileCard
-                padding={13}
-                radius={14}
+                padding={12}
+                radius={16}
+                backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-average" : undefined}>
                 <View
                   style={[
                     styles.bentoIconWrap,
-                    { backgroundColor: t.surfaceAlt },
+                    { backgroundColor: t.mintSoft },
                   ]}>
-                  <Target size={15} color={t.inkSecondary} strokeWidth={2.1} />
+                  <Target size={15} color={t.mintText} strokeWidth={2.2} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -533,13 +594,16 @@ export default function GameDetailScreen() {
             </View>
 
             <TactileButton
-              label="Play Now"
-              tone="primary"
+              label="Play Game"
+              tone="custom"
+              fillColor={world.accent}
+              lipColor={world.lip}
+              inkColor="#FFFFFF"
               leftIcon={
                 <Play
                   size={18}
-                  color={t.primaryOn}
-                  fill={t.primaryOn}
+                  color="#FFFFFF"
+                  fill="#FFFFFF"
                   strokeWidth={2.2}
                 />
               }
@@ -551,7 +615,7 @@ export default function GameDetailScreen() {
               }
               style={styles.playButton}
             />
-          </View>
+          </TactileCard>
 
           {toggleError === routeGameId ? (
             <ThemedText
@@ -616,13 +680,29 @@ export default function GameDetailScreen() {
                       </Text>
                     </ProgressRing>
                     <View style={styles.masteryTexts}>
-                      <Text
-                        style={[
-                          styles.masteryTitle,
-                          { color: t.ink, fontFamily: BrioFonts.display },
-                        ]}>
-                        {tierName}
-                      </Text>
+                      <View style={styles.masteryTitleRow}>
+                        <Text
+                          style={[
+                            styles.masteryTitle,
+                            { color: t.ink, fontFamily: BrioFonts.display },
+                          ]}>
+                          {tierName}
+                        </Text>
+                        <View style={styles.masteryInlineStars}>
+                          {Array.from({ length: starSlots }, (_, i) => {
+                            const earned = i < summary.rank;
+                            return (
+                              <Star
+                                key={i}
+                                size={13}
+                                color={earned ? t.amber : t.track}
+                                fill={earned ? t.amber : "transparent"}
+                                strokeWidth={2.1}
+                              />
+                            );
+                          })}
+                        </View>
+                      </View>
                       <Text
                         style={[
                           styles.masteryHint,
@@ -645,9 +725,9 @@ export default function GameDetailScreen() {
                     <View
                       style={[
                         styles.trendsIconWrap,
-                        { backgroundColor: t.primarySoft },
+                        { backgroundColor: domainSwatch.soft },
                       ]}>
-                      <TrendingUp size={18} color={t.primary} strokeWidth={2.4} />
+                      <TrendingUp size={18} color={domainSwatch.softText} strokeWidth={2.4} />
                     </View>
                     <View style={styles.trendsCopy}>
                       <Text
@@ -712,21 +792,31 @@ export default function GameDetailScreen() {
               onPress={() => setShowInformation((value) => !value)}
             />
             {showInformation ? (
-              <ThemedText
-                type="caption"
-                themeColor="textSecondary"
-                testID="game-detail-versions"
-              >
-                game v{game.gameVersion} · sdk {game.sdkVersion}
-                {game.generatorVersion
-                  ? ` · generator v${game.generatorVersion}`
-                  : " · curated content"}
-              </ThemedText>
+              <View
+                style={[
+                  styles.versionsPill,
+                  {
+                    backgroundColor: t.cardGlass,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Text
+                  testID="game-detail-versions"
+                  style={[
+                    styles.versionsText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
+                  ]}>
+                  game v{game.gameVersion} · sdk {game.sdkVersion}
+                  {game.generatorVersion
+                    ? ` · generator v${game.generatorVersion}`
+                    : " · curated content"}
+                </Text>
+              </View>
             ) : null}
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </BrioScreen>
   );
 }
 
@@ -849,15 +939,41 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 640,
     alignSelf: "center",
+    gap: 16,
   },
-  heroFrame: {
-    borderRadius: 20,
+  unknownColumn: {
+    gap: 16,
+  },
+  chapterBanner: {
+    height: 232,
+    borderRadius: 26,
     borderWidth: 1,
-    paddingTop: 14,
-    paddingHorizontal: 14,
-    paddingBottom: 22,
-    alignItems: "center",
+    borderBottomWidth: 3,
+    padding: 14,
+    justifyContent: "space-between",
     overflow: "hidden",
+    position: "relative",
+  },
+  chapterArt: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  chapterTopScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 74,
+    backgroundColor: "rgba(10, 14, 34, 0.24)",
+  },
+  chapterBottomScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 82,
+    backgroundColor: "rgba(10, 14, 34, 0.42)",
   },
   heroTopBar: {
     width: "100%",
@@ -869,31 +985,49 @@ const styles = StyleSheet.create({
   floatingOrb: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 12,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  worldArtStage: {
-    width: 176,
-    height: 176,
+  chapterFooter: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: -4,
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+    zIndex: 4,
   },
-  worldArtTile: {
-    width: 156,
-    height: 156,
-    borderRadius: 28,
+  realmChapterPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
     borderWidth: 1,
-    overflow: "hidden",
   },
-  worldArtImage: {
-    width: "100%",
-    height: "100%",
+  realmGlowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  heroBody: {
-    paddingTop: 20,
+  realmChapterText: {
+    color: "#FFFFFF",
+    fontSize: 12.5,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  starsPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  heroCard: {
     gap: 14,
   },
   identityRow: {
@@ -933,8 +1067,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   gameTitle: {
-    fontSize: 32,
-    lineHeight: 37,
+    fontSize: 31,
+    lineHeight: 36,
     fontWeight: "800",
     letterSpacing: -0.8,
   },
@@ -985,7 +1119,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   belowFoldWrap: {
-    marginTop: 22,
+    marginTop: 2,
   },
   belowFold: {
     gap: 16,
@@ -1059,10 +1193,21 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     gap: 4,
   },
+  masteryTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   masteryTitle: {
     fontSize: 17,
     fontWeight: "800",
     letterSpacing: -0.2,
+  },
+  masteryInlineStars: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
   masteryHint: {
     fontSize: 13,
@@ -1074,9 +1219,19 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   infoFooter: {
-    marginTop: 24,
+    marginTop: 4,
     alignItems: "flex-start",
     gap: 8,
+  },
+  versionsPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  versionsText: {
+    fontSize: 11.5,
+    fontWeight: "500",
   },
   unknownAction: {
     alignItems: "center",

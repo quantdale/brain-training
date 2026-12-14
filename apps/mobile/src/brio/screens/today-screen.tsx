@@ -1,12 +1,14 @@
 /**
- * BRIO — Calm Editorial Home Screen ("Today").
+ * Brain Training — Living World Quest Map Home Screen ("Today").
  *
- * Elevate × NYT Games × Apple Editorial restraint:
- *  - Calm header: app mark + Brio wordmark + time-of-day greeting, neutral hairline pills
- *  - Quiet 7-day cadence strip in warm ochre, soft slate-teal, and slate-cobalt
- *  - Panoramic sunlit hero workout card (zero scrim) with 4 hairline-separated rows
- *  - Honest rewards banner rendered only when SQLite reports claimable rewards
- *  - Quick Practice 2-column pair (60s Timed Sprint + Daily Pick) & quiet Recent row
+ * Monument Valley × Two Dots × Duolingo craft:
+ *  - Full-bleed living painted archipelago (Daylight & Starlight Aurora)
+ *  - Floating glass HUD header: Brain Training emblem + greeting + Streak/Coins/Theme pills
+ *  - Translucent 7-day cadence orb strip with glowing amber flame checks,
+ *    turquoise shields, and a pulsing coral-gold beacon on today
+ *  - Winding S-curve 3D stepping-stone Daily Quest map with floating circular
+ *    Realm Biome island medallions connected by a glowing SVG path
+ *  - Illustrated Quick Portals row (60s Blitz Arena + Realm Spotlight) & Recent strip
  */
 import * as Haptics from 'expo-haptics';
 import { router, type Href } from 'expo-router';
@@ -14,14 +16,18 @@ import {
   Check,
   ChevronRight,
   Coins,
+  Compass,
   Flame,
   Gift,
   Play,
   Shield,
-  Shuffle,
+  Sparkles,
+  Zap,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Platform,
   Pressable,
@@ -29,12 +35,15 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { BRIO_ART, getBrioWorldByCategory } from '@/brio/artwork';
 import {
   BrioPressable,
   BrioScreen,
+  FloatingBob,
   ShinyProgressBar,
   TactileButton,
   TactileCard,
@@ -47,12 +56,20 @@ import {
   useBrioHapticsEnabled,
   useBrioTheme,
 } from '@/brio/theme';
+import { useOptionalSettings } from '@/components/settings/settings-provider';
 import { showToast } from '@/components/ui/toast';
 import { getAllGameDefinitions, getPlayableGames } from '@/registry/registry';
 import type { GameDefinition } from '@/sdk';
 import { effectiveCurrent, reconstructStreak } from '@/streaks';
 import { localDateString } from '@/workout/today';
 import { useWorkout } from '@/workout/use-workout';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+const NODE_SIZE = 74;
+const ROW_HEIGHT = 118;
+const TRAIL_TOP_PAD = 18;
+const TRAIL_BOTTOM_PAD = 14;
 
 interface StreakDayCell {
   readonly key: string;
@@ -101,6 +118,60 @@ function hashDateString(dateStr: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+/**
+ * Gentle pulsing coral-gold halo ring for today's cadence orb.
+ * Automatically honors the reduced-motion accessibility setting.
+ */
+function TodayPulseRing({ color, size }: { color: string; size: number }) {
+  const ctx = useOptionalSettings();
+  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reduced) {
+      pulse.setValue(0.35);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1450,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1450,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduced]);
+
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.24] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0.14] });
+
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: 2,
+        borderColor: color,
+        opacity,
+        transform: [{ scale }],
+        pointerEvents: 'none',
+      }}
+    />
+  );
 }
 
 export default function BrioTodayScreen() {
@@ -218,17 +289,22 @@ export default function BrioTodayScreen() {
       j.refresh?.();
     } catch {
       j.refresh?.();
-      showToast({ title: "Couldn't shuffle workout", tone: 'danger' });
+      showToast({ title: "Couldn't shuffle daily quest", tone: 'danger' });
     } finally {
       setRerolling(false);
     }
   }, [clearRerollArmTimer, hapticsEnabled, isCompleted, j, rerollArmed, rerolling, w]);
 
+  const activeStageNumber = Math.min(currentIndex + 1, totalStops);
+  const activeStop = !isCompleted ? stops[currentIndex] : undefined;
   const ctaLabel = isCompleted
-    ? 'Review Workout'
+    ? 'Play Again'
     : currentIndex > 0
-      ? `Continue · ${Math.min(currentIndex + 1, totalStops)} of ${totalStops}`
-      : "Start Today's Workout";
+      ? `Play Stage ${activeStageNumber}`
+      : 'Begin Daily Quest';
+  const ctaSublabel = isCompleted
+    ? 'Review your cleared stages'
+    : activeStop?.name;
 
   // Deterministic Daily Pick from playable catalog keyed by `today`
   const spotlightGame = useMemo<GameDefinition | null>(() => {
@@ -256,435 +332,844 @@ export default function BrioTodayScreen() {
     return out;
   }, [j.data.recentGameIds, playableById]);
 
+  // Measured width of the winding Quest Trail canvas so SVG Bezier curves hit exact node centers
+  const [mapWidth, setMapWidth] = useState(348);
+  const handleMapLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = Math.round(e.nativeEvent.layout.width);
+    if (next > 0) {
+      setMapWidth((prev) => (Math.abs(next - prev) > 1 ? next : prev));
+    }
+  }, []);
+
+  const sidePad = Math.max(12, Math.min(48, Math.round(mapWidth * 0.075)));
+  const cxLeft = sidePad + NODE_SIZE / 2;
+  const cxRight = Math.max(cxLeft + 44, mapWidth - sidePad - NODE_SIZE / 2);
+  const trailHeight =
+    TRAIL_TOP_PAD + stops.length * ROW_HEIGHT + TRAIL_BOTTOM_PAD;
+
+  const nodePoints = useMemo(
+    () =>
+      stops.map((_, idx) => ({
+        x: idx % 2 === 0 ? cxLeft : cxRight,
+        y: TRAIL_TOP_PAD + idx * ROW_HEIGHT + ROW_HEIGHT / 2,
+      })),
+    [cxLeft, cxRight, stops],
+  );
+
+  const isPaidRerollArmed = rerollArmed && w.rerollCostNow > 0;
+
   return (
-    <BrioScreen>
+    <BrioScreen scene="world">
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
-        {/* ── 1. Calm Header ─────────────────────────────────────────────── */}
-        <View style={styles.topBar}>
-          <View style={styles.brandCol}>
-            <View style={styles.brandRow}>
-              <Image
-                source={BRIO_ART.appIcon}
-                style={[styles.appIcon, { borderColor: t.border }]}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-              <Text
-                style={[
-                  styles.wordmark,
-                  { color: t.ink, fontFamily: BrioFonts.display },
-                ]}>
-                Brio
-              </Text>
-            </View>
-            <Text
-              style={[
-                styles.greetingText,
-                { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-              ]}>
-              {greeting}
-            </Text>
-          </View>
-
-          <View style={styles.statusPills}>
-            <BrioPressable
-              testID="home-streak-card"
-              haptic="selection"
-              onPress={() => router.push('/(tabs)/progress' as Href)}
-              accessibilityLabel={`${currentStreak} day streak`}
-              style={[
-                styles.statPill,
-                {
-                  backgroundColor: t.surface,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Flame
-                size={15}
-                color={currentStreak > 0 ? t.amber : t.inkMuted}
-                strokeWidth={2.1}
-              />
-              <Text
-                style={[
-                  styles.statPillNum,
-                  {
-                    color: currentStreak > 0 ? t.ink : t.inkSecondary,
-                    fontFamily: BrioFonts.mono,
-                  },
-                ]}>
-                {currentStreak}
-              </Text>
-            </BrioPressable>
-
-            <BrioPressable
-              testID="home-stat-coins"
-              haptic="selection"
-              onPress={() => router.push('/rewards' as Href)}
-              accessibilityLabel={`${j.data.balance} coins`}
-              style={[
-                styles.statPill,
-                {
-                  backgroundColor: t.surface,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Coins size={15} color={t.amber} strokeWidth={2.1} />
-              <Text
-                style={[
-                  styles.statPillNum,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {j.data.balance.toLocaleString()}
-              </Text>
-            </BrioPressable>
-
-            <ThemeSwitchPill />
-          </View>
-        </View>
-
-        {/* ── 2. Quiet 7-Day Cadence Strip ───────────────────────────────── */}
-        <TactileCard
-          testID="brio-streak-strip"
-          padding={14}
-          radius={16}
-          onPress={() => router.push('/(tabs)/progress' as Href)}
-          accessibilityLabel="Open streak progress">
-          <View style={styles.streakRow}>
-            {weekDays.map((day) => {
-              const isPendingToday =
-                day.isToday && !day.practiced && !day.covered;
-
-              return (
-                <View key={day.key} style={styles.streakDayCol}>
-                  <View
-                    style={[
-                      styles.streakOrb,
-                      day.practiced
-                        ? {
-                            backgroundColor: t.amberSoft,
-                            borderColor: hexAlpha(
-                              t.amber,
-                              t.dark ? 0.45 : 0.35,
-                            ),
-                            borderWidth: 1,
-                          }
-                        : day.covered
-                          ? {
-                              backgroundColor: t.skySoft,
-                              borderColor: hexAlpha(
-                                t.sky,
-                                t.dark ? 0.45 : 0.35,
-                              ),
-                              borderWidth: 1,
-                            }
-                          : isPendingToday
-                            ? {
-                                backgroundColor: t.surface,
-                                borderColor: t.primary,
-                                borderWidth: 1.5,
-                              }
-                            : {
-                                backgroundColor: t.surfaceAlt,
-                                borderColor: t.border,
-                                borderWidth: 1,
-                              },
-                    ]}>
-                    {day.practiced ? (
-                      <Check size={14} color={t.amber} strokeWidth={2.6} />
-                    ) : day.covered ? (
-                      <Shield size={13} color={t.sky} strokeWidth={2.2} />
-                    ) : isPendingToday ? (
-                      <View
-                        style={[
-                          styles.todayPendingDot,
-                          { backgroundColor: t.primary },
-                        ]}
-                      />
-                    ) : null}
-                  </View>
+        contentContainerStyle={styles.scrollOuter}>
+        <View style={styles.scrollInner}>
+          {/* ── 1. Living World Floating Glass HUD Header ──────────────────── */}
+          <View style={styles.topBar}>
+            <View style={styles.brandCol}>
+              <View style={styles.brandRow}>
+                <View
+                  style={[
+                    styles.appIconFrame,
+                    {
+                      borderColor: t.border,
+                      borderBottomColor: t.cardLip,
+                      backgroundColor: t.cardGlassStrong,
+                    },
+                  ]}>
+                  <Image
+                    source={BRIO_ART.appIcon}
+                    style={styles.artCover}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+                <View style={styles.brandTextCol}>
                   <Text
+                    numberOfLines={1}
                     style={[
-                      styles.streakLetter,
-                      {
-                        color: day.isToday
-                          ? t.primarySoftText
-                          : day.practiced
-                            ? t.inkSecondary
-                            : day.covered
-                              ? t.skyText
-                              : t.inkMuted,
-                        fontWeight: day.isToday
-                          ? '700'
-                          : day.practiced || day.covered
-                            ? '600'
-                            : '500',
-                        fontFamily: BrioFonts.sans,
-                      },
+                      styles.wordmark,
+                      { color: t.ink, fontFamily: BrioFonts.display },
                     ]}>
-                    {day.letter}
+                    Brain Training
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.greetingText,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    ]}>
+                    {greeting}
                   </Text>
                 </View>
-              );
-            })}
-          </View>
-        </TactileCard>
-
-        {/* ── 3. Today's Workout Card (Elevate Editorial Hero) ───────────── */}
-        <TactileCard
-          testID="brio-daily-workout-card"
-          padding={0}
-          radius={18}
-          style={styles.workoutCard}>
-          {/* Sunlit alabaster panoramic banner — zero dark scrim */}
-          <View style={styles.bannerWrap}>
-            <Image
-              source={BRIO_ART.heroDailyQuest}
-              style={styles.bannerImage}
-              resizeMode="cover"
-              accessibilityIgnoresInvertColors
-            />
-
-            <View style={styles.bannerLeftCol}>
-              <View style={styles.bannerCopyBlock}>
-                <Text
-                  style={[
-                    styles.bannerEyebrow,
-                    { fontFamily: BrioFonts.mono },
-                  ]}>
-                  TODAY&apos;S WORKOUT
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.bannerHeadline,
-                    { fontFamily: BrioFonts.display },
-                  ]}>
-                  {`${completedCount} of ${stops.length > 0 ? stops.length : 4} complete`}
-                </Text>
               </View>
+            </View>
 
-              {w.canReroll && !isCompleted ? (
-                <Pressable
-                  testID="home-reroll-button"
-                  disabled={rerolling}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  onPress={handleReroll}
-                  accessibilityLabel={
-                    rerollArmed && w.rerollCostNow > 0
-                      ? `Tap to spend ${w.rerollCostNow} coins and shuffle workout`
-                      : "Shuffle today's workout"
-                  }
-                  style={({ pressed }) => [
-                    styles.rerollPill,
-                    rerollArmed && w.rerollCostNow > 0 && styles.rerollPillArmed,
-                    pressed && styles.pressedFade,
+            <View style={styles.statusPills}>
+              <BrioPressable
+                testID="home-streak-card"
+                haptic="selection"
+                onPress={() => router.push('/(tabs)/progress' as Href)}
+                accessibilityLabel={`${currentStreak} day streak`}
+                style={[
+                  styles.hudPill,
+                  {
+                    backgroundColor: t.cardGlassStrong,
+                    borderColor: currentStreak > 0
+                      ? hexAlpha(t.amber, t.dark ? 0.45 : 0.35)
+                      : t.border,
+                    borderBottomColor: t.cardLip,
+                  },
+                ]}>
+                <Flame
+                  size={15}
+                  color={currentStreak > 0 ? t.amber : t.inkMuted}
+                  fill={currentStreak > 0 ? hexAlpha(t.amber, 0.28) : 'none'}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.hudPillNum,
+                    {
+                      color: currentStreak > 0 ? t.ink : t.inkSecondary,
+                      fontFamily: BrioFonts.mono,
+                    },
                   ]}>
-                  <Shuffle
-                    size={12}
-                    color={rerollArmed && w.rerollCostNow > 0 ? '#8C531C' : '#14171F'}
-                    strokeWidth={2.2}
-                  />
-                  <Text
-                    style={[
-                      styles.rerollText,
-                      rerollArmed && w.rerollCostNow > 0 && styles.rerollTextArmed,
-                      { fontFamily: BrioFonts.sans },
-                    ]}>
-                    {w.rerollCostNow === 0
-                      ? 'Shuffle'
-                      : rerollArmed
-                        ? `Tap to spend ${w.rerollCostNow}`
-                        : `Shuffle · ${w.rerollCostNow}`}
-                  </Text>
-                </Pressable>
-              ) : null}
+                  {currentStreak}
+                </Text>
+              </BrioPressable>
+
+              <BrioPressable
+                testID="home-stat-coins"
+                haptic="selection"
+                onPress={() => router.push('/rewards' as Href)}
+                accessibilityLabel={`${j.data.balance} coins`}
+                style={[
+                  styles.hudPill,
+                  {
+                    backgroundColor: t.cardGlassStrong,
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.38 : 0.28),
+                    borderBottomColor: t.cardLip,
+                  },
+                ]}>
+                <Coins size={15} color={t.amber} strokeWidth={2.2} />
+                <Text
+                  style={[
+                    styles.hudPillNum,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {j.data.balance.toLocaleString()}
+                </Text>
+              </BrioPressable>
+
+              <ThemeSwitchPill />
             </View>
           </View>
 
-          <View style={styles.workoutBody}>
-            <ShinyProgressBar
-              progress={workoutProgress}
-              color={isCompleted ? t.mint : t.primary}
-              height={6}
-            />
+          {/* ── 2. Translucent 7-Day Cadence Orb Strip ─────────────────────── */}
+          <TactileCard
+            testID="brio-streak-strip"
+            padding={13}
+            radius={20}
+            backgroundColor={t.cardGlass}
+            borderColor={t.border}
+            onPress={() => router.push('/(tabs)/progress' as Href)}
+            accessibilityLabel="Open 7-day cadence and streak progress">
+            <View style={styles.streakRow}>
+              {weekDays.map((day) => {
+                const isPendingToday =
+                  day.isToday && !day.practiced && !day.covered;
 
-            {w.loadFailed ? (
-              <View style={styles.loadFallback}>
-                <TactileButton
-                  compact
-                  tone="surface"
-                  label="Retry Workout"
-                  onPress={w.retry}
-                />
-              </View>
-            ) : stops.length === 0 ? (
-              <View style={styles.skeletonList}>
-                {[0, 1, 2, 3].map((slot) => (
-                  <View
-                    key={slot}
-                    style={[
-                      styles.skeletonRow,
-                      { backgroundColor: t.surfaceAlt },
-                    ]}
-                  />
-                ))}
-              </View>
-            ) : (
-              <View style={styles.workoutList}>
-                {stops.map((stop, idx) => {
-                  const world = getBrioWorldByCategory(stop.primaryCategory);
-                  const done =
-                    (isCompleted || idx < currentIndex) && !skippedSet.has(idx);
-                  const skipped =
-                    (isCompleted || idx < currentIndex) && skippedSet.has(idx);
-                  const isCurrent = !isCompleted && idx === currentIndex;
-
-                  return (
-                    <View
-                      key={`${stop.id}-${idx}`}
-                      style={
-                        idx > 0
-                          ? [styles.rowDivider, { borderTopColor: t.border }]
-                          : undefined
-                      }>
-                      <BrioPressable
-                        testID={`brio-workout-stop-${idx}`}
-                        haptic="light"
-                        disabled={!inst}
-                        onPress={handleLaunchWorkout}
-                        accessibilityLabel={`${stop.name}, ${world.name}`}
-                        style={styles.workoutRow}>
-                        {/* Subtle numbered step dot or muted sage check */}
-                        <View
-                          style={[
-                            styles.stepDot,
-                            done
+                return (
+                  <View key={day.key} style={styles.streakDayCol}>
+                    <View style={styles.streakOrbHost}>
+                      {day.isToday ? (
+                        <TodayPulseRing
+                          color={day.practiced ? t.amber : t.primary}
+                          size={36}
+                        />
+                      ) : null}
+                      <View
+                        style={[
+                          styles.streakOrb,
+                          day.practiced
+                            ? {
+                                backgroundColor: t.amber,
+                                borderColor: hexAlpha('#FFE39F', t.dark ? 0.55 : 0.72),
+                                borderWidth: 1.5,
+                                borderBottomWidth: 2.5,
+                                borderBottomColor: t.amberLip,
+                                boxShadow: t.dark
+                                  ? '0 0 14px rgba(255, 196, 86, 0.45)'
+                                  : '0 3px 10px rgba(212, 126, 30, 0.32)',
+                              }
+                            : day.covered
                               ? {
-                                  backgroundColor: t.mintSoft,
+                                  backgroundColor: t.skySoft,
                                   borderColor: hexAlpha(
-                                    t.mint,
-                                    t.dark ? 0.4 : 0.3,
+                                    t.sky,
+                                    t.dark ? 0.65 : 0.55,
                                   ),
-                                  borderWidth: 1,
+                                  borderWidth: 1.5,
+                                  borderBottomWidth: 2,
+                                  borderBottomColor: t.skyLip,
+                                  boxShadow: t.dark
+                                    ? '0 0 12px rgba(20, 158, 176, 0.36)'
+                                    : '0 2px 8px rgba(14, 151, 168, 0.22)',
                                 }
-                              : isCurrent
-                                ? { backgroundColor: t.primary }
+                              : isPendingToday
+                                ? {
+                                    backgroundColor: t.primarySoft,
+                                    borderColor: t.primary,
+                                    borderWidth: 2,
+                                    boxShadow: t.dark
+                                      ? '0 0 14px rgba(230, 94, 71, 0.44)'
+                                      : '0 2px 10px rgba(222, 84, 62, 0.25)',
+                                  }
                                 : {
                                     backgroundColor: t.surfaceAlt,
                                     borderColor: t.border,
                                     borderWidth: 1,
                                   },
+                        ]}>
+                        {day.practiced ? (
+                          <Check size={15} color="#FFFFFF" strokeWidth={2.9} />
+                        ) : day.covered ? (
+                          <Shield size={14} color={t.sky} strokeWidth={2.3} />
+                        ) : isPendingToday ? (
+                          <View
+                            style={[
+                              styles.todayPendingDot,
+                              { backgroundColor: t.primary },
+                            ]}
+                          />
+                        ) : null}
+                      </View>
+                    </View>
+                    <Text
+                      style={[
+                        styles.streakLetter,
+                        {
+                          color: day.isToday
+                            ? t.primarySoftText
+                            : day.practiced
+                              ? t.amberText
+                              : day.covered
+                                ? t.skyText
+                                : t.inkMuted,
+                          fontWeight: day.isToday
+                            ? '800'
+                            : day.practiced || day.covered
+                              ? '700'
+                              : '500',
+                          fontFamily: BrioFonts.sans,
+                        },
+                      ]}>
+                      {day.letter}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </TactileCard>
+
+          {/* ── 3. THE WINDING 3D STEPPING-STONE DAILY QUEST MAP ───────────── */}
+          <View testID="brio-daily-workout-card" style={styles.questSection}>
+            {/* Translucent Quest Header Banner */}
+            <TactileCard
+              padding={15}
+              radius={22}
+              backgroundColor={t.cardGlassStrong}
+              borderColor={t.border}>
+              <View style={styles.questHeaderTop}>
+                <View
+                  style={[
+                    styles.relicMedallion,
+                    {
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.55 : 0.45),
+                      borderBottomColor: t.amberLip,
+                      backgroundColor: t.amberSoft,
+                    },
+                  ]}>
+                  <Image
+                    source={BRIO_ART.heroVictoryChest}
+                    style={styles.artCover}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+
+                <View style={styles.questHeaderMeta}>
+                  <Text
+                    style={[
+                      styles.questEyebrow,
+                      { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                    ]}>
+                    DAILY QUEST
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.questHeadline,
+                      { color: t.ink, fontFamily: BrioFonts.display },
+                    ]}>
+                    {`${completedCount} of ${stops.length > 0 ? stops.length : 4} complete`}
+                  </Text>
+                </View>
+
+                {w.canReroll && !isCompleted ? (
+                  <Pressable
+                    testID="home-reroll-button"
+                    disabled={rerolling}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    onPress={handleReroll}
+                    accessibilityLabel={
+                      isPaidRerollArmed
+                        ? `Tap to spend ${w.rerollCostNow} coins and shuffle daily quest`
+                        : "Shuffle today's daily quest"
+                    }
+                    style={({ pressed }) => [
+                      styles.shufflePill,
+                      {
+                        backgroundColor: isPaidRerollArmed
+                          ? t.amberSoft
+                          : t.surfaceAlt,
+                        borderColor: isPaidRerollArmed ? t.amber : t.border,
+                        borderBottomColor: isPaidRerollArmed
+                          ? t.amberLip
+                          : t.cardLip,
+                      },
+                      pressed && styles.pressedFade,
+                    ]}>
+                    <Compass
+                      size={13}
+                      color={isPaidRerollArmed ? t.amberText : t.ink}
+                      strokeWidth={2.2}
+                    />
+                    <Text
+                      style={[
+                        styles.shuffleText,
+                        {
+                          color: isPaidRerollArmed ? t.amberText : t.ink,
+                          fontFamily: BrioFonts.sans,
+                        },
+                      ]}>
+                      {w.rerollCostNow === 0
+                        ? 'Shuffle'
+                        : isPaidRerollArmed
+                          ? `Tap to spend ${w.rerollCostNow}`
+                          : `Shuffle · ${w.rerollCostNow}`}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <View style={styles.questProgressWrap}>
+                <ShinyProgressBar
+                  progress={workoutProgress}
+                  color={isCompleted ? t.mint : t.primary}
+                  height={8}
+                />
+              </View>
+            </TactileCard>
+
+            {/* Winding S-Curve Biome Island Trail */}
+            {w.loadFailed ? (
+              <TactileCard padding={18} radius={20} style={styles.loadFallback}>
+                <TactileButton
+                  compact
+                  tone="surface"
+                  label="Retry Daily Quest"
+                  onPress={w.retry}
+                />
+              </TactileCard>
+            ) : stops.length === 0 ? (
+              <View style={styles.skeletonTrail}>
+                {[0, 1, 2, 3].map((slot) => (
+                  <View
+                    key={slot}
+                    style={[
+                      styles.skeletonStopRow,
+                      {
+                        flexDirection: slot % 2 === 0 ? 'row' : 'row-reverse',
+                      },
+                    ]}>
+                    <View
+                      style={[
+                        styles.skeletonOrb,
+                        {
+                          backgroundColor: t.cardGlass,
+                          borderColor: t.border,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.skeletonCard,
+                        {
+                          backgroundColor: t.cardGlass,
+                          borderColor: t.border,
+                        },
+                      ]}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View
+                onLayout={handleMapLayout}
+                style={[styles.trailCanvas, { height: trailHeight }]}>
+                {/* Winding SVG Curved Dotted/Glowing Trail connecting exact island centers */}
+                <View
+                  style={[
+                    StyleSheet.absoluteFillObject,
+                    { pointerEvents: 'none' },
+                  ]}>
+                  <Svg
+                    width={mapWidth}
+                    height={trailHeight}
+                    viewBox={`0 0 ${mapWidth} ${trailHeight}`}>
+                    {nodePoints.slice(0, -1).map((p1, idx) => {
+                      const p2 = nodePoints[idx + 1];
+                      if (!p2) return null;
+                      const dy = p2.y - p1.y;
+                      const c1x = p1.x;
+                      const c1y = p1.y + dy * 0.56;
+                      const c2x = p2.x;
+                      const c2y = p2.y - dy * 0.56;
+                      const d = `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+                      const segCleared = isCompleted || idx < currentIndex;
+                      const segActive = !isCompleted && idx === currentIndex;
+
+                      const glowStroke = segCleared
+                        ? hexAlpha(t.mint, t.dark ? 0.32 : 0.24)
+                        : segActive
+                          ? hexAlpha(t.primary, t.dark ? 0.34 : 0.24)
+                          : t.dark
+                            ? 'rgba(148, 186, 255, 0.14)'
+                            : 'rgba(255, 250, 240, 0.62)';
+
+                      return (
+                        <Path
+                          key={`glow-${idx}`}
+                          d={d}
+                          fill="none"
+                          stroke={glowStroke}
+                          strokeWidth={13}
+                          strokeLinecap="round"
+                        />
+                      );
+                    })}
+                    {nodePoints.slice(0, -1).map((p1, idx) => {
+                      const p2 = nodePoints[idx + 1];
+                      if (!p2) return null;
+                      const dy = p2.y - p1.y;
+                      const c1x = p1.x;
+                      const c1y = p1.y + dy * 0.56;
+                      const c2x = p2.x;
+                      const c2y = p2.y - dy * 0.56;
+                      const d = `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+                      const segCleared = isCompleted || idx < currentIndex;
+                      const segActive = !isCompleted && idx === currentIndex;
+                      const dotStroke = segCleared
+                        ? t.mint
+                        : segActive
+                          ? t.primary
+                          : t.dark
+                            ? 'rgba(196, 218, 255, 0.54)'
+                            : 'rgba(154, 124, 98, 0.72)';
+
+                      return (
+                        <Path
+                          key={`trail-${idx}`}
+                          d={d}
+                          fill="none"
+                          stroke={dotStroke}
+                          strokeWidth={4}
+                          strokeDasharray="6 9"
+                          strokeLinecap="round"
+                        />
+                      );
+                    })}
+                    {nodePoints.slice(0, -1).map((p1, idx) => {
+                      const p2 = nodePoints[idx + 1];
+                      if (!p2) return null;
+                      const mx = (p1.x + p2.x) / 2;
+                      const my = (p1.y + p2.y) / 2;
+                      const segCleared = isCompleted || idx < currentIndex;
+                      const segActive = !isCompleted && idx === currentIndex;
+                      const pearlFill = segCleared
+                        ? t.mint
+                        : segActive
+                          ? t.primary
+                          : t.dark
+                            ? 'rgba(218, 232, 255, 0.68)'
+                            : '#FFFDF9';
+                      const pearlStroke = segCleared
+                        ? '#FFFFFF'
+                        : segActive
+                          ? '#FFE4D8'
+                          : t.dark
+                            ? 'rgba(120, 152, 224, 0.5)'
+                            : 'rgba(154, 124, 98, 0.65)';
+
+                      return (
+                        <Circle
+                          key={`pearl-${idx}`}
+                          cx={mx}
+                          cy={my}
+                          r={4.2}
+                          fill={pearlFill}
+                          stroke={pearlStroke}
+                          strokeWidth={1.8}
+                        />
+                      );
+                    })}
+                  </Svg>
+                </View>
+
+                {/* Sculpted Floating Biome Island Nodes */}
+                <View style={styles.trailRows}>
+                  {stops.map((stop, idx) => {
+                    const world = getBrioWorldByCategory(stop.primaryCategory);
+                    const swatch = t.domains[world.key];
+                    const done =
+                      (isCompleted || idx < currentIndex) && !skippedSet.has(idx);
+                    const skipped =
+                      (isCompleted || idx < currentIndex) && skippedSet.has(idx);
+                    const isCurrent = !isCompleted && idx === currentIndex;
+                    const isLeft = idx % 2 === 0;
+
+                    const ringColor = isCurrent
+                      ? t.primary
+                      : done
+                        ? t.mint
+                        : skipped
+                          ? t.border
+                          : hexAlpha(world.accent, t.dark ? 0.85 : 0.78);
+
+                    const pedestalColor = isCurrent
+                      ? t.primaryLip
+                      : done
+                        ? t.mintLip
+                        : skipped
+                          ? t.cardLip
+                          : world.lip;
+
+                    const medallion = (
+                      <View style={styles.medallionColumn}>
+                        {isCurrent ? (
+                          <View
+                            style={[
+                              styles.activeHaloRing,
+                              {
+                                borderColor: hexAlpha(
+                                  t.primary,
+                                  t.dark ? 0.62 : 0.48,
+                                ),
+                                backgroundColor: hexAlpha(
+                                  t.primary,
+                                  t.dark ? 0.18 : 0.12,
+                                ),
+                                pointerEvents: 'none',
+                              },
+                            ]}
+                          />
+                        ) : null}
+
+                        {/* 3D Sculpted Bottom Shadow Pedestal */}
+                        <View
+                          style={[
+                            styles.nodePedestal,
+                            {
+                              backgroundColor: pedestalColor,
+                              boxShadow: isCurrent
+                                ? t.dark
+                                  ? '0 10px 26px rgba(230, 94, 71, 0.45)'
+                                  : '0 8px 20px rgba(222, 84, 62, 0.34)'
+                                : done
+                                  ? t.dark
+                                    ? '0 8px 20px rgba(28, 155, 116, 0.35)'
+                                    : '0 6px 16px rgba(25, 148, 110, 0.24)'
+                                  : t.dark
+                                    ? '0 8px 20px rgba(4, 8, 26, 0.55)'
+                                    : '0 6px 16px rgba(56, 40, 24, 0.18)',
+                              pointerEvents: 'none',
+                            },
+                          ]}
+                        />
+
+                        {/* 74×74 Circular Painted Realm Biome Artwork Disc */}
+                        <View
+                          style={[
+                            styles.nodeDisc,
+                            {
+                              borderColor: ringColor,
+                              backgroundColor: t.surfaceAlt,
+                            },
                           ]}>
-                          {done ? (
-                            <Check size={12} color={t.mint} strokeWidth={2.6} />
-                          ) : (
+                          <Image
+                            source={world.art}
+                            style={[
+                              styles.artCover,
+                              skipped ? styles.skippedArtFade : null,
+                            ]}
+                            resizeMode="cover"
+                            accessibilityIgnoresInvertColors
+                          />
+                          {/* Soft top glass rim sheen */}
+                          <View
+                            style={[
+                              styles.nodeInnerSheen,
+                              { pointerEvents: 'none' },
+                            ]}
+                          />
+                        </View>
+
+                        {/* Crisp Floating PLAY NEXT Badge on Active Node */}
+                        {isCurrent ? (
+                          <View
+                            style={[
+                              styles.playNextBadge,
+                              {
+                                backgroundColor: t.primary,
+                                borderColor: t.surface,
+                              },
+                            ]}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.playNextText,
+                                {
+                                  color: t.primaryOn,
+                                  fontFamily: BrioFonts.mono,
+                                },
+                              ]}>
+                              NEXT
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {/* Gleaming Emerald Check Seal / Muted Skip / Stage Numeral */}
+                        {done ? (
+                          <View
+                            style={[
+                              styles.nodeCornerSeal,
+                              {
+                                backgroundColor: t.mint,
+                                borderColor: t.surface,
+                              },
+                            ]}>
+                            <Check size={13} color="#FFFFFF" strokeWidth={3} />
+                          </View>
+                        ) : skipped ? (
+                          <View
+                            style={[
+                              styles.nodeCornerSeal,
+                              {
+                                backgroundColor: t.surfaceAlt,
+                                borderColor: t.border,
+                              },
+                            ]}>
                             <Text
                               style={[
-                                styles.stepDotNum,
+                                styles.nodeSealSkip,
+                                { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                              ]}>
+                              –
+                            </Text>
+                          </View>
+                        ) : (
+                          <View
+                            style={[
+                              styles.nodeCornerSeal,
+                              {
+                                backgroundColor: isCurrent
+                                  ? t.primary
+                                  : t.cardGlassStrong,
+                                borderColor: isCurrent
+                                  ? t.surface
+                                  : ringColor,
+                              },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.nodeSealNum,
                                 {
-                                  color: isCurrent ? t.primaryOn : t.inkMuted,
+                                  color: isCurrent ? t.primaryOn : t.ink,
                                   fontFamily: BrioFonts.mono,
                                 },
                               ]}>
                               {idx + 1}
                             </Text>
-                          )}
-                        </View>
+                          </View>
+                        )}
+                      </View>
+                    );
 
-                        {/* 44×44 matte ceramic domain icon */}
+                    return (
+                      <BrioPressable
+                        key={`${stop.id}-${idx}`}
+                        testID={`brio-workout-stop-${idx}`}
+                        haptic="light"
+                        disabled={!inst}
+                        onPress={handleLaunchWorkout}
+                        accessibilityLabel={`Stage ${idx + 1}: ${stop.name}, ${world.realmTitle}, ${world.name}${done ? ', completed' : skipped ? ', skipped' : isCurrent ? ', play next' : ''}`}
+                        style={[
+                          styles.trailRow,
+                          {
+                            flexDirection: isLeft ? 'row' : 'row-reverse',
+                            paddingLeft: isLeft ? sidePad : 4,
+                            paddingRight: isLeft ? 4 : sidePad,
+                          },
+                        ]}>
+                        {isCurrent ? (
+                          <FloatingBob amplitude={3.5} duration={2600}>
+                            {medallion}
+                          </FloatingBob>
+                        ) : (
+                          medallion
+                        )}
+
+                        {/* Tactile Sculpted Label Card beside the Island Medallion */}
                         <View
                           style={[
-                            styles.worldArtFrame,
+                            styles.nodeLabelCard,
                             {
-                              backgroundColor: t.surfaceAlt,
-                              borderColor: t.border,
+                              backgroundColor: isCurrent
+                                ? t.cardGlassStrong
+                                : t.cardGlass,
+                              borderColor: isCurrent
+                                ? hexAlpha(t.primary, t.dark ? 0.58 : 0.45)
+                                : done
+                                  ? hexAlpha(t.mint, t.dark ? 0.42 : 0.34)
+                                  : t.border,
+                              borderBottomColor: isCurrent
+                                ? t.primaryLip
+                                : done
+                                  ? t.mintLip
+                                  : t.cardLip,
+                              boxShadow: isCurrent
+                                ? t.dark
+                                  ? '0 10px 26px rgba(6, 10, 30, 0.48)'
+                                  : '0 8px 22px rgba(222, 84, 62, 0.14)'
+                                : t.dark
+                                  ? '0 8px 22px rgba(4, 7, 22, 0.34)'
+                                  : '0 6px 16px rgba(56, 40, 24, 0.08)',
                             },
                           ]}>
-                          <Image
-                            source={world.art}
-                            style={styles.artCover}
-                            resizeMode="cover"
-                            accessibilityIgnoresInvertColors
-                          />
-                        </View>
+                          <View style={styles.nodeCardTopRow}>
+                            <View
+                              style={[
+                                styles.domainChip,
+                                {
+                                  backgroundColor: swatch.soft,
+                                  borderColor: swatch.softBorder,
+                                },
+                              ]}>
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.domainChipText,
+                                  {
+                                    color: swatch.softText,
+                                    fontFamily: BrioFonts.mono,
+                                  },
+                                ]}>
+                                {world.shortName.toUpperCase()}
+                              </Text>
+                            </View>
 
-                        {/* Crisp game title + quiet domain label */}
-                        <View style={styles.stepMeta}>
+                            {done ? (
+                              <Text
+                                style={[
+                                  styles.nodeStatusTag,
+                                  {
+                                    color: t.mintText,
+                                    fontFamily: BrioFonts.sans,
+                                  },
+                                ]}>
+                                Cleared
+                              </Text>
+                            ) : skipped ? (
+                              <Text
+                                style={[
+                                  styles.nodeStatusTag,
+                                  {
+                                    color: t.inkMuted,
+                                    fontFamily: BrioFonts.sans,
+                                  },
+                                ]}>
+                                Skipped
+                              </Text>
+                            ) : isCurrent ? (
+                              <View
+                                style={[
+                                  styles.currentPlayDot,
+                                  { backgroundColor: t.primarySoft },
+                                ]}>
+                                <Play
+                                  size={10}
+                                  color={t.primary}
+                                  fill={t.primary}
+                                  strokeWidth={2}
+                                />
+                              </View>
+                            ) : (
+                              <ChevronRight
+                                size={14}
+                                color={t.inkMuted}
+                                strokeWidth={2.2}
+                              />
+                            )}
+                          </View>
+
                           <Text
                             numberOfLines={1}
                             style={[
-                              styles.stepTitle,
-                              { color: t.ink, fontFamily: BrioFonts.display },
+                              styles.nodeGameTitle,
+                              {
+                                color: skipped ? t.inkSecondary : t.ink,
+                                fontFamily: BrioFonts.display,
+                              },
                             ]}>
                             {stop.name}
                           </Text>
+
                           <Text
                             numberOfLines={1}
                             style={[
-                              styles.stepDomain,
+                              styles.nodeRealmTitle,
                               {
                                 color: t.inkSecondary,
                                 fontFamily: BrioFonts.sans,
                               },
                             ]}>
-                            {world.name}
+                            {world.realmTitle}
                           </Text>
                         </View>
-
-                        {/* Quiet right status */}
-                        {done ? (
-                          <Text
-                            style={[
-                              styles.rowStatusText,
-                              { color: t.mintText, fontFamily: BrioFonts.sans },
-                            ]}>
-                            Done
-                          </Text>
-                        ) : skipped ? (
-                          <Text
-                            style={[
-                              styles.rowStatusText,
-                              { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                            ]}>
-                            Skipped
-                          </Text>
-                        ) : isCurrent ? (
-                          <Text
-                            style={[
-                              styles.rowStatusText,
-                              { color: t.primarySoftText, fontFamily: BrioFonts.sans },
-                            ]}>
-                            Up next
-                          </Text>
-                        ) : (
-                          <ChevronRight
-                            size={16}
-                            color={t.inkMuted}
-                            strokeWidth={2}
-                          />
-                        )}
                       </BrioPressable>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
               </View>
             )}
 
+            {/* Physical 3D Anchor CTA below the Winding Quest Path */}
             <TactileButton
               testID="home-hero-cta"
               label={ctaLabel}
+              sublabel={ctaSublabel}
               tone={isCompleted ? 'mint' : 'primary'}
               disabled={!inst}
               onPress={handleLaunchWorkout}
               leftIcon={
                 isCompleted ? (
-                  <Check size={17} color="#FFFFFF" strokeWidth={2.6} />
+                  <Check size={18} color="#FFFFFF" strokeWidth={2.8} />
                 ) : (
                   <Play
-                    size={15}
+                    size={16}
                     color="#FFFFFF"
                     fill="#FFFFFF"
                     strokeWidth={2}
@@ -693,241 +1178,248 @@ export default function BrioTodayScreen() {
               }
             />
           </View>
-        </TactileCard>
 
-        {/* ── 4. Honest Rewards Banner (only when claimableCount > 0) ────── */}
-        {j.data.claimableCount > 0 ? (
-          <TactileCard
-            testID="home-rewards-banner"
-            padding={14}
-            radius={16}
-            onPress={() => router.push('/rewards' as Href)}
-            accessibilityLabel={`${j.data.claimableCount} reward${j.data.claimableCount === 1 ? '' : 's'} ready to claim`}>
-            <View style={styles.rewardsRow}>
-              <View
-                style={[
-                  styles.rewardsIconFrame,
-                  {
-                    backgroundColor: t.primarySoft,
-                    borderColor: hexAlpha(t.primary, t.dark ? 0.35 : 0.18),
-                  },
-                ]}>
-                <Gift size={17} color={t.primary} strokeWidth={2.1} />
+          {/* ── 4. Honest Rewards Banner (only when claimableCount > 0) ────── */}
+          {j.data.claimableCount > 0 ? (
+            <TactileCard
+              testID="home-rewards-banner"
+              padding={14}
+              radius={18}
+              backgroundColor={t.cardGlassStrong}
+              borderColor={hexAlpha(t.amber, t.dark ? 0.5 : 0.38)}
+              lipColor={t.amberLip}
+              onPress={() => router.push('/rewards' as Href)}
+              accessibilityLabel={`${j.data.claimableCount} reward${j.data.claimableCount === 1 ? '' : 's'} ready to claim`}>
+              <View style={styles.rewardsRow}>
+                <View
+                  style={[
+                    styles.rewardsIconFrame,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
+                    },
+                  ]}>
+                  <Gift size={18} color={t.amber} strokeWidth={2.2} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.rewardsText,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  {`${j.data.claimableCount} reward${j.data.claimableCount === 1 ? '' : 's'} ready to claim`}
+                </Text>
+                <ChevronRight size={17} color={t.amberText} strokeWidth={2.2} />
               </View>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.rewardsText,
-                  { color: t.ink, fontFamily: BrioFonts.display },
-                ]}>
-                {`${j.data.claimableCount} reward${j.data.claimableCount === 1 ? '' : 's'} ready to claim`}
-              </Text>
-              <ChevronRight size={16} color={t.inkMuted} strokeWidth={2} />
-            </View>
-          </TactileCard>
-        ) : null}
+            </TactileCard>
+          ) : null}
 
-        {/* ── 5. Quick Practice Section ──────────────────────────────────── */}
-        <View style={styles.quickSection}>
-          <Text
-            style={[
-              styles.sectionHeading,
-              { color: t.ink, fontFamily: BrioFonts.display },
-            ]}>
-            Quick Practice
-          </Text>
+          {/* ── 5. Quick Portals Row ───────────────────────────────────────── */}
+          <View style={styles.portalsSection}>
+            <Text
+              style={[
+                styles.sectionHeading,
+                { color: t.ink, fontFamily: BrioFonts.display },
+              ]}>
+              Quick Portals
+            </Text>
 
-          <View style={styles.quickPair}>
-            {/* 60s Timed Sprint */}
-            <View style={styles.quickPairCol}>
-              <TactileCard
-                testID="brio-blitz-card"
-                padding={12}
-                radius={16}
-                onPress={() => router.push('/(tabs)/flow' as Href)}
-                accessibilityLabel="Launch 60 second Timed Sprint"
-                style={styles.dailyPickCard}>
-                <View style={styles.dailyPickTop}>
-                  <View
-                    style={[
-                      styles.worldArtFrame,
-                      {
-                        backgroundColor: t.surfaceAlt,
-                        borderColor: t.border,
-                      },
-                    ]}>
+            <View style={styles.portalsPair}>
+              {/* Portal 1: 60s Blitz Arena */}
+              <View style={styles.portalCol}>
+                <TactileCard
+                  testID="brio-blitz-card"
+                  padding={0}
+                  radius={20}
+                  backgroundColor={t.cardGlassStrong}
+                  borderColor={hexAlpha(t.violet, t.dark ? 0.45 : 0.28)}
+                  onPress={() => router.push('/(tabs)/flow' as Href)}
+                  accessibilityLabel="Enter 60s Blitz Arena arcade mode"
+                  style={styles.portalCard}>
+                  <View style={styles.portalArtWindow}>
                     <Image
-                      source={BRIO_ART.worlds.speed}
+                      source={BRIO_ART.heroBlitzArena}
                       style={styles.artCover}
                       resizeMode="cover"
                       accessibilityIgnoresInvertColors
                     />
-                  </View>
-                  <Text
-                    style={[
-                      styles.dailyPickEyebrow,
-                      { color: t.inkMuted, fontFamily: BrioFonts.mono },
-                    ]}>
-                    60S SPRINT
-                  </Text>
-                </View>
-
-                <View style={styles.dailyPickBottom}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.quickCardTitle,
-                      { color: t.ink, fontFamily: BrioFonts.display },
-                    ]}>
-                    Timed Sprint
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.quickCardSub,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                    ]}>
-                    5 disciplines · 60s
-                  </Text>
-                </View>
-              </TactileCard>
-            </View>
-
-            {/* Daily Pick */}
-            {spotlightGame && spotlightWorld ? (
-              <View style={styles.quickPairCol}>
-                <TactileCard
-                  testID="brio-spotlight-card"
-                  padding={12}
-                  radius={16}
-                  onPress={() =>
-                    router.push(
-                      `/game/${spotlightGame.id}?difficulty=normal&skipIntro=1` as Href,
-                    )
-                  }
-                  accessibilityLabel={`Daily pick: ${spotlightGame.name}`}
-                  style={styles.dailyPickCard}>
-                  <View style={styles.dailyPickTop}>
                     <View
                       style={[
-                        styles.worldArtFrame,
-                        {
-                          backgroundColor: t.surfaceAlt,
-                          borderColor: t.border,
-                        },
+                        styles.portalTwilightBadge,
+                        { pointerEvents: 'none' },
                       ]}>
+                      <Zap size={10} color="#E2D4FF" fill="#E2D4FF" strokeWidth={2.2} />
+                      <Text
+                        style={[
+                          styles.portalBadgeText,
+                          { color: '#F2ECFF', fontFamily: BrioFonts.mono },
+                        ]}>
+                        ARCADE
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.portalBody}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.portalTitle,
+                        { color: t.ink, fontFamily: BrioFonts.display },
+                      ]}>
+                      60s Blitz Arena
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.portalSub,
+                        { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                      ]}>
+                      5 realms · rapid rush
+                    </Text>
+                  </View>
+                </TactileCard>
+              </View>
+
+              {/* Portal 2: Realm Spotlight */}
+              {spotlightGame && spotlightWorld ? (
+                <View style={styles.portalCol}>
+                  <TactileCard
+                    testID="brio-spotlight-card"
+                    padding={0}
+                    radius={20}
+                    backgroundColor={t.cardGlassStrong}
+                    borderColor={hexAlpha(
+                      spotlightWorld.accent,
+                      t.dark ? 0.48 : 0.3,
+                    )}
+                    onPress={() =>
+                      router.push(
+                        `/game/${spotlightGame.id}?difficulty=normal&skipIntro=1` as Href,
+                      )
+                    }
+                    accessibilityLabel={`Daily pick: ${spotlightGame.name}, ${spotlightWorld.realmTitle}`}
+                    style={styles.portalCard}>
+                    <View style={styles.portalArtWindow}>
                       <Image
                         source={spotlightWorld.art}
                         style={styles.artCover}
                         resizeMode="cover"
                         accessibilityIgnoresInvertColors
                       />
+                      <View
+                        style={[
+                          styles.portalSpotlightBadge,
+                          { pointerEvents: 'none' },
+                        ]}>
+                        <Sparkles size={10} color="#FFE49E" strokeWidth={2.2} />
+                        <Text
+                          style={[
+                            styles.portalBadgeText,
+                            { color: '#FFF5D6', fontFamily: BrioFonts.mono },
+                          ]}>
+                          DAILY PICK
+                        </Text>
+                      </View>
                     </View>
-                    <Text
-                      style={[
-                        styles.dailyPickEyebrow,
-                        { color: t.inkMuted, fontFamily: BrioFonts.mono },
-                      ]}>
-                      DAILY PICK
-                    </Text>
-                  </View>
 
-                  <View style={styles.dailyPickBottom}>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.quickCardTitle,
-                        { color: t.ink, fontFamily: BrioFonts.display },
-                      ]}>
-                      {spotlightGame.name}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.quickCardSub,
-                        { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                      ]}>
-                      {spotlightWorld.name}
-                    </Text>
-                  </View>
-                </TactileCard>
+                    <View style={styles.portalBody}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.portalTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {spotlightGame.name}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.portalSub,
+                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                        ]}>
+                        {spotlightWorld.realmTitle}
+                      </Text>
+                    </View>
+                  </TactileCard>
+                </View>
+              ) : null}
+            </View>
+
+            {/* Recent Expeditions Strip (only when user has recent sessions) */}
+            {recentGames.length > 0 ? (
+              <View style={styles.recentBlock}>
+                <Text
+                  style={[
+                    styles.recentEyebrow,
+                    { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                  ]}>
+                  RECENT REALMS
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.recentScroll}
+                  contentContainerStyle={styles.recentContent}>
+                  {recentGames.map((game) => {
+                    const world = getBrioWorldByCategory(game.primaryCategory);
+                    return (
+                      <TactileCard
+                        key={game.id}
+                        padding={10}
+                        radius={16}
+                        backgroundColor={t.cardGlass}
+                        onPress={() =>
+                          router.push(
+                            `/game/${game.id}?difficulty=normal&skipIntro=1` as Href,
+                          )
+                        }
+                        accessibilityLabel={`Play recent game ${game.name}`}
+                        style={styles.recentCard}>
+                        <View style={styles.recentRow}>
+                          <View
+                            style={[
+                              styles.recentArtFrame,
+                              {
+                                backgroundColor: t.surfaceAlt,
+                                borderColor: hexAlpha(world.accent, 0.45),
+                              },
+                            ]}>
+                            <Image
+                              source={world.art}
+                              style={styles.artCover}
+                              resizeMode="cover"
+                              accessibilityIgnoresInvertColors
+                            />
+                          </View>
+                          <View style={styles.recentMeta}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.recentTitle,
+                                { color: t.ink, fontFamily: BrioFonts.display },
+                              ]}>
+                              {game.name}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.recentDomain,
+                                {
+                                  color: t.inkSecondary,
+                                  fontFamily: BrioFonts.sans,
+                                },
+                              ]}>
+                              {world.realmTitle}
+                            </Text>
+                          </View>
+                        </View>
+                      </TactileCard>
+                    );
+                  })}
+                </ScrollView>
               </View>
             ) : null}
           </View>
-
-          {/* Quiet Recent row (only when user has recent sessions) */}
-          {recentGames.length > 0 ? (
-            <View style={styles.recentBlock}>
-              <Text
-                style={[
-                  styles.recentEyebrow,
-                  { color: t.inkMuted, fontFamily: BrioFonts.mono },
-                ]}>
-                RECENT
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.recentScroll}
-                contentContainerStyle={styles.recentContent}>
-                {recentGames.map((game) => {
-                  const world = getBrioWorldByCategory(game.primaryCategory);
-                  return (
-                    <TactileCard
-                      key={game.id}
-                      padding={10}
-                      radius={14}
-                      onPress={() =>
-                        router.push(
-                          `/game/${game.id}?difficulty=normal&skipIntro=1` as Href,
-                        )
-                      }
-                      accessibilityLabel={`Play recent game ${game.name}`}
-                      style={styles.recentCard}>
-                      <View style={styles.recentRow}>
-                        <View
-                          style={[
-                            styles.recentArtFrame,
-                            {
-                              backgroundColor: t.surfaceAlt,
-                              borderColor: t.border,
-                            },
-                          ]}>
-                          <Image
-                            source={world.art}
-                            style={styles.artCover}
-                            resizeMode="cover"
-                            accessibilityIgnoresInvertColors
-                          />
-                        </View>
-                        <View style={styles.recentMeta}>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.recentTitle,
-                              { color: t.ink, fontFamily: BrioFonts.display },
-                            ]}>
-                            {game.name}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.recentDomain,
-                              {
-                                color: t.inkSecondary,
-                                fontFamily: BrioFonts.sans,
-                              },
-                            ]}>
-                            {world.shortName}
-                          </Text>
-                        </View>
-                      </View>
-                    </TactileCard>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
         </View>
       </ScrollView>
     </BrioScreen>
@@ -935,58 +1427,74 @@ export default function BrioTodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 18,
+  scrollOuter: {
+    paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 32,
+    paddingBottom: 118,
+    alignItems: 'center',
+  },
+  scrollInner: {
+    width: '100%',
+    maxWidth: 520,
     gap: 16,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
   brandCol: {
-    gap: 2,
+    flex: 1,
+    minWidth: 0,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
   },
-  appIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1,
+  appIconFrame: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderBottomWidth: 2.5,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  brandTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
   },
   wordmark: {
-    fontSize: 22,
+    fontSize: 17.5,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   },
   greetingText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
     letterSpacing: -0.1,
   },
   statusPills: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
-  statPill: {
+  hudPill: {
     height: 36,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingHorizontal: 9,
+    borderRadius: 13,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4.5,
   },
-  statPillNum: {
-    fontSize: 13,
+  hudPillNum: {
+    fontSize: 12.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -999,6 +1507,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  streakOrbHost: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   streakOrb: {
     width: 32,
     height: 32,
@@ -1007,152 +1521,234 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   todayPendingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   streakLetter: {
     fontSize: 11,
-    letterSpacing: 0.2,
+    letterSpacing: 0.25,
   },
-  workoutCard: {
+  questSection: {
+    gap: 12,
+  },
+  questHeaderTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  relicMedallion: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     overflow: 'hidden',
+    flexShrink: 0,
   },
-  bannerWrap: {
-    height: 132,
-    width: '100%',
-    position: 'relative',
-    overflow: 'hidden',
-    borderTopLeftRadius: 17,
-    borderTopRightRadius: 17,
-    backgroundColor: '#E8E3DA',
+  questHeaderMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  bannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  bannerLeftCol: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: '58%',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    justifyContent: 'space-between',
-  },
-  bannerCopyBlock: {
-    gap: 3,
-  },
-  bannerEyebrow: {
+  questEyebrow: {
     fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: '#4B525E',
-  },
-  bannerHeadline: {
-    fontSize: 19,
     fontWeight: '800',
-    letterSpacing: -0.4,
-    color: '#14171F',
+    letterSpacing: 1.1,
   },
-  rerollPill: {
-    alignSelf: 'flex-start',
+  questHeadline: {
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  shufflePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    paddingVertical: 7,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(20, 23, 31, 0.12)',
+    borderBottomWidth: 2.5,
+    flexShrink: 0,
   },
-  rerollPillArmed: {
-    backgroundColor: '#FAF4EC',
-    borderColor: '#B8732F',
-  },
-  rerollText: {
+  shuffleText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#14171F',
-  },
-  rerollTextArmed: {
-    color: '#8C531C',
     fontWeight: '700',
   },
   pressedFade: {
-    opacity: 0.76,
+    opacity: 0.78,
   },
-  workoutBody: {
-    padding: 16,
-    paddingTop: 14,
-    gap: 14,
+  questProgressWrap: {
+    marginTop: 12,
   },
   loadFallback: {
-    paddingVertical: 10,
     alignItems: 'center',
   },
-  skeletonList: {
-    gap: 10,
-    paddingVertical: 4,
+  skeletonTrail: {
+    gap: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
   },
-  skeletonRow: {
-    height: 58,
-    borderRadius: 12,
+  skeletonStopRow: {
+    alignItems: 'center',
+    gap: 14,
   },
-  workoutList: {
-    marginTop: -2,
+  skeletonOrb: {
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    borderRadius: NODE_SIZE / 2,
+    borderWidth: 1,
   },
-  rowDivider: {
-    borderTopWidth: 1,
+  skeletonCard: {
+    flex: 1,
+    height: 70,
+    borderRadius: 18,
+    borderWidth: 1,
   },
-  workoutRow: {
+  trailCanvas: {
+    width: '100%',
+    position: 'relative',
+  },
+  trailRows: {
+    paddingTop: TRAIL_TOP_PAD,
+    paddingBottom: TRAIL_BOTTOM_PAD,
+  },
+  trailRow: {
+    height: ROW_HEIGHT,
+    alignItems: 'center',
+    gap: 14,
+  },
+  medallionColumn: {
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    flexShrink: 0,
+  },
+  activeHaloRing: {
+    position: 'absolute',
+    width: NODE_SIZE + 14,
+    height: NODE_SIZE + 14,
+    borderRadius: (NODE_SIZE + 14) / 2,
+    borderWidth: 2,
+  },
+  nodePedestal: {
+    position: 'absolute',
+    top: 5,
+    left: 0,
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    borderRadius: NODE_SIZE / 2,
+  },
+  nodeDisc: {
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    borderRadius: NODE_SIZE / 2,
+    borderWidth: 3,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  skippedArtFade: {
+    opacity: 0.56,
+  },
+  nodeInnerSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '38%',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  playNextBadge: {
+    position: 'absolute',
+    top: -13,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 4,
+  },
+  playNextText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  nodeCornerSeal: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 3,
+  },
+  nodeSealNum: {
+    fontSize: 11,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  nodeSealSkip: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  nodeLabelCard: {
+    flex: 1,
+    maxWidth: 270,
+    minWidth: 0,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    gap: 3,
+  },
+  nodeCardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 11,
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 1,
   },
-  stepDot: {
+  domainChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 7,
+    borderWidth: 1,
+    flexShrink: 1,
+  },
+  domainChipText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.55,
+  },
+  nodeStatusTag: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+  currentPlayDot: {
     width: 22,
     height: 22,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  stepDotNum: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  worldArtFrame: {
-    width: 44,
-    height: 44,
-    borderRadius: 11,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  artCover: {
-    width: '100%',
-    height: '100%',
-  },
-  stepMeta: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  stepTitle: {
+  nodeGameTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '800',
+    letterSpacing: -0.25,
   },
-  stepDomain: {
+  nodeRealmTitle: {
     fontSize: 12,
     fontWeight: '500',
-  },
-  rowStatusText: {
-    fontSize: 12.5,
-    fontWeight: '600',
   },
   rewardsRow: {
     flexDirection: 'row',
@@ -1160,82 +1756,113 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rewardsIconFrame: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rewardsText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
     letterSpacing: -0.15,
   },
-  quickSection: {
+  portalsSection: {
     gap: 12,
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 16.5,
+    fontWeight: '800',
     letterSpacing: -0.25,
   },
-  quickPair: {
+  portalsPair: {
     flexDirection: 'row',
     gap: 12,
   },
-  quickPairCol: {
+  portalCol: {
     flex: 1,
+    minWidth: 0,
   },
-  dailyPickCard: {
-    height: 152,
-    justifyContent: 'space-between',
+  portalCard: {
+    overflow: 'hidden',
   },
-  dailyPickTop: {
+  portalArtWindow: {
+    height: 102,
+    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  portalTwilightBadge: {
+    position: 'absolute',
+    top: 9,
+    left: 9,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(20, 24, 62, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(196, 174, 255, 0.48)',
+    boxShadow: '0 2px 10px rgba(120, 82, 224, 0.42)',
   },
-  dailyPickEyebrow: {
-    fontSize: 10,
-    fontWeight: '700',
+  portalSpotlightBadge: {
+    position: 'absolute',
+    top: 9,
+    left: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(26, 20, 44, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 220, 134, 0.52)',
+    boxShadow: '0 2px 10px rgba(212, 146, 36, 0.34)',
+  },
+  portalBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
     letterSpacing: 0.7,
-    paddingTop: 2,
   },
-  dailyPickBottom: {
+  portalBody: {
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     gap: 2,
   },
-  quickCardTitle: {
+  portalTitle: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.2,
   },
-  quickCardSub: {
+  portalSub: {
     fontSize: 12,
     fontWeight: '500',
   },
   recentBlock: {
     gap: 8,
-    marginTop: 2,
+    marginTop: 4,
   },
   recentEyebrow: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   recentScroll: {
-    marginHorizontal: -18,
+    marginHorizontal: -16,
   },
   recentContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingBottom: 2,
     gap: 10,
   },
   recentCard: {
-    minWidth: 160,
-    maxWidth: 190,
+    minWidth: 164,
+    maxWidth: 196,
   },
   recentRow: {
     flexDirection: 'row',
@@ -1243,11 +1870,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   recentArtFrame: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    borderWidth: 1.5,
     overflow: 'hidden',
+    flexShrink: 0,
   },
   recentMeta: {
     flex: 1,
@@ -1262,5 +1890,9 @@ const styles = StyleSheet.create({
   recentDomain: {
     fontSize: 11.5,
     fontWeight: '500',
+  },
+  artCover: {
+    width: '100%',
+    height: '100%',
   },
 });

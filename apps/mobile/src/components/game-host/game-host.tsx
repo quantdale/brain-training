@@ -27,6 +27,8 @@ import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useRouteFocusEffect } from '@/routing/use-route-focus-effect';
 import { NavigationContext } from 'expo-router/react-navigation';
 
+import { getBrioWorldByCategory } from '@/brio/artwork';
+import { useBrioTheme } from '@/brio/theme';
 import { isDevBuild, testId } from '@/sdk';
 import type { DifficultyLevel, GameCategory } from '@/sdk';
 import { markGameFirstInteraction } from '@/sdk/perf';
@@ -292,6 +294,7 @@ export function GameHost({
   children,
 }: GameHostProps) {
   const theme = useTheme();
+  const bt = useBrioTheme();
   const runnerContext = useWorkoutRunnerHost();
   const launchParams = useGameLaunchParams();
   const effectiveMode: GameHostMode = mode ?? runnerContext?.mode ?? 'standalone';
@@ -415,6 +418,7 @@ export function GameHost({
   }, [navigation, interceptBack]);
 
   const definition = getGameDefinition(gameId);
+  const world = getBrioWorldByCategory(definition?.primaryCategory);
   const tone = domainTone(definition?.primaryCategory);
   const categoryLabel = definition?.primaryCategory;
   const gameName = definition?.name ?? gameId;
@@ -548,7 +552,7 @@ export function GameHost({
       : onQuit;
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]} testID={testId(gameId, 'screen')}>
+    <View style={[styles.screen, { backgroundColor: 'transparent' }]} testID={testId(gameId, 'screen')}>
       {showingTutorial ? (
         <View style={styles.tutorialContent}>
           {tutorial}
@@ -682,7 +686,14 @@ export function GameHost({
               </ThemedText>
             ) : null}
 
-            <View style={styles.metaStrip}>
+            <View
+              style={[
+                styles.metaStrip,
+                {
+                  backgroundColor: bt.surfaceAlt,
+                  borderColor: bt.border,
+                },
+              ]}>
               <View style={styles.metaCell}>
                 <ThemedText type="eyebrow" themeColor="textMuted">
                   Difficulty
@@ -693,7 +704,7 @@ export function GameHost({
               </View>
               {rewardHint !== undefined ? (
                 <>
-                  <View style={[styles.metaDivider, { backgroundColor: theme.border }]} />
+                  <View style={[styles.metaDivider, { backgroundColor: bt.border }]} />
                   <View style={styles.metaCell}>
                     <ThemedText type="eyebrow" themeColor="textMuted">
                       Reward
@@ -734,15 +745,14 @@ export function GameHost({
         ) : null}
 
         {view === 'session' ? (
-          // Change 076 (lock section 1): the session lives on the immersive
-          // stage panel — charcoal in both schemes — with the instrument strip
-          // in stage presentation and the game's own board on its light
-          // surface inside. Mechanic first; chrome recedes.
+          // Transparent stage container so the painted realm glows around
+          // the floating HUD strip and the sculpted frosted puzzle table.
           <View
-            style={[styles.stagePanel, { backgroundColor: theme.stage }]}
+            style={styles.stagePanel}
             onTouchStart={handleSessionTouchStart}>
             <SessionHeader
               onStage
+              accentColor={world.accent}
               round={typeof header === 'string' ? header : undefined}
               score={score === undefined ? undefined : `Score ${formatHudScore(score)}`}
               scoreTestID={testId(gameId, 'score')}
@@ -754,8 +764,13 @@ export function GameHost({
                   testID={testId(gameId, 'pause')}
                   label="Pause"
                   onPress={onPause}
-                  // The secondary fill nearly matches the stage in dark mode.
-                  style={{ borderWidth: 1, borderColor: theme.stageBorder }}
+                  style={{
+                    backgroundColor: bt.surfaceAlt,
+                    borderWidth: 1,
+                    borderColor: bt.border,
+                    borderBottomWidth: 2,
+                    borderBottomColor: bt.cardLip,
+                  }}
                 />
               }>
               {/* Games that pass a non-string header (custom round chip) keep
@@ -766,9 +781,22 @@ export function GameHost({
             {isDevBuild() && qaPanelPosition === 'above' ? qaPanel : null}
 
             <View
-              style={[styles.mechanicStage, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[
+                styles.mechanicStage,
+                {
+                  backgroundColor: bt.cardGlassStrong,
+                  borderColor: bt.border,
+                  borderBottomColor: bt.cardLip,
+                  boxShadow: bt.dark
+                    ? '0 14px 36px rgba(4, 7, 22, 0.46)'
+                    : '0 10px 28px rgba(56, 40, 24, 0.10)',
+                },
+              ]}
               testID={testId(gameId, 'stage')}>
-              {children}
+              <View style={[styles.mechanicAccentBar, { backgroundColor: world.accent }]} />
+              <View style={styles.mechanicStageBody}>
+                {children}
+              </View>
             </View>
 
             {isDevBuild() && qaPanelPosition === 'below' ? qaPanel : null}
@@ -828,6 +856,7 @@ export function GameHost({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    overflow: 'hidden',
   },
   sessionMetadata: {
     position: 'absolute',
@@ -876,16 +905,25 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   mechanicStage: {
-    gap: Spacing.three,
-    padding: Spacing.two,
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderBottomWidth: 3,
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+  mechanicAccentBar: {
+    height: 3,
+    width: '100%',
+  },
+  mechanicStageBody: {
+    gap: Spacing.three,
+    padding: Spacing.three,
   },
   stagePanel: {
     flex: 1,
+    backgroundColor: 'transparent',
     borderRadius: Radii.large,
     padding: 0,
-    gap: Spacing.two,
+    gap: Spacing.twoHalf,
   },
   workoutContext: {
     gap: Spacing.half,
@@ -898,6 +936,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     marginTop: Spacing.one,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   metaCell: {
     gap: Spacing.half,

@@ -1,12 +1,13 @@
 /**
- * Results — `/results` (Calm Elevate Victory / Results Screen).
+ * Results — `/results` (Starlight Observatory / Sunlit Sanctuary Results Screen).
  *
- * Serene ceramic `BRIO_ART.heroVictoryChest` (on personal-best or strong
- * outcomes >= 0.72) or domain `world.art` (84×84 rounded, 1px hairline
- * border), subtle `<ConfettiBurst />`, crisp Manrope outcome headline, bold
- * tabular JetBrainsMono `%` score, quiet muted XP pill, clean neutral stat
- * cards for Session details, Rating movement, and Recent sessions, and poised
- * `<TactileButton>` CTAs.
+ * Full-bleed `<BrioScreen scene="observatory">` backdrop, frosted sculpted
+ * `<TactileCard>` ceremony summary with `BRIO_ART.heroVictoryChest` (on
+ * personal-best or strong outcomes >= 0.72) or painted realm art inside
+ * `<FloatingBob>`, jewel `<ConfettiBurst />`, crisp tabular `%` score,
+ * painted realm thumbnails across rating deltas & recent sessions, high-
+ * contrast dark-safe semantic tokens (`t.mintText`, `t.coralText`,
+ * `t.primarySoftText`), and physical 3D `<TactileButton>` CTAs.
  *
  * Preserves ALL DB queries, personal-best COUNT pushdown, workout-advance CAS
  * hook, once-per-session celebration guard, retired-game handling, accessibility
@@ -22,11 +23,11 @@ import {
 } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { formatDayLabel } from "@/analytics/format";
 import { BRIO_ART, getBrioWorldByCategory } from "@/brio/artwork";
 import {
+  BrioScreen,
   ConfettiBurst,
   FloatingBob,
   TactileButton,
@@ -301,7 +302,7 @@ export default function ResultsScreen() {
   );
 
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: t.canvas }}>
+    <BrioScreen scene="observatory">
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -316,11 +317,12 @@ export default function ResultsScreen() {
               style={({ pressed }) => [
                 styles.backBtn,
                 {
-                  backgroundColor: pressed ? t.surfaceAlt : t.surface,
+                  backgroundColor: pressed ? t.surfaceAlt : t.cardGlassStrong,
                   borderColor: t.border,
+                  borderBottomColor: t.cardLip,
                 },
               ]}>
-              <ArrowLeft size={18} color={t.ink} strokeWidth={2.2} />
+              <ArrowLeft size={18} color={t.ink} strokeWidth={2.3} />
             </Pressable>
             <Text
               testID="results-title"
@@ -364,152 +366,185 @@ export default function ResultsScreen() {
             <>
               <Entrance index={0}>
                 <View style={styles.summaryRoot}>
-                  {/* Calm Elevate Victory / Results Card */}
-                  <View
+                  {/* Frosted Sculpted Victory / Results Ceremony Card */}
+                  <TactileCard
                     testID="results-summary"
-                    accessibilityLiveRegion="polite"
-                    style={[
-                      styles.ceremonyCard,
-                      {
-                        backgroundColor: t.surface,
-                        borderColor: t.border,
-                      },
-                    ]}>
-                    <ConfettiBurst
-                      trigger={isCelebrate ? 1 : 0}
-                      count={10}
-                      radius={76}
-                    />
+                    padding={22}
+                    radius={26}
+                    backgroundColor={t.cardGlassStrong}
+                    style={styles.ceremonyCard}>
+                    <View
+                      accessibilityLiveRegion="polite"
+                      style={styles.ceremonyInner}>
+                      <ConfettiBurst
+                        trigger={isCelebrate ? 1 : 0}
+                        count={14}
+                        radius={84}
+                      />
 
-                    <View style={styles.metaHeader}>
-                      <View
-                        style={[
-                          styles.gameTagPill,
-                          {
-                            backgroundColor: domainSwatch.soft,
-                            borderColor: domainSwatch.softBorder,
-                          },
-                        ]}>
+                      <View style={styles.metaHeader}>
+                        <View style={styles.metaPillRow}>
+                          <View
+                            style={[
+                              styles.gameTagPill,
+                              {
+                                backgroundColor: domainSwatch.soft,
+                                borderColor: domainSwatch.softBorder,
+                              },
+                            ]}>
+                            <View
+                              style={[
+                                styles.gameTagDot,
+                                { backgroundColor: domainSwatch.accent },
+                              ]}
+                            />
+                            <Text
+                              testID="results-game"
+                              numberOfLines={1}
+                              style={[
+                                styles.gameNameLabel,
+                                { color: domainSwatch.softText, fontFamily: BrioFonts.display },
+                              ]}>
+                              {gameMeta?.name ?? session.gameId}
+                            </Text>
+                          </View>
+
+                          <View
+                            style={[
+                              styles.realmTagPill,
+                              {
+                                backgroundColor: t.surfaceAlt,
+                                borderColor: t.border,
+                              },
+                            ]}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.realmTagText,
+                                { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                              ]}>
+                              {world.realmTitle}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text
+                          testID="results-timestamp"
+                          style={[
+                            styles.timestampText,
+                            { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                          ]}>
+                          Played {formatRelativeDay(session.completedAt, mountedAt)}
+                        </Text>
+                      </View>
+
+                      <View style={styles.artStage}>
                         <View
                           style={[
-                            styles.gameTagDot,
-                            { backgroundColor: domainSwatch.accent },
+                            styles.artGlow,
+                            {
+                              backgroundColor: hexAlpha(
+                                isCelebrate ? t.amber : world.accent,
+                                t.dark ? 0.24 : 0.16,
+                              ),
+                            },
                           ]}
                         />
-                        <Text
-                          testID="results-game"
-                          numberOfLines={1}
-                          style={[
-                            styles.gameNameLabel,
-                            { color: domainSwatch.softText, fontFamily: BrioFonts.display },
-                          ]}>
-                          {gameMeta?.name ?? session.gameId}
-                        </Text>
+                        <FloatingBob amplitude={3} duration={3500}>
+                          <View
+                            style={[
+                              styles.artFrame,
+                              {
+                                backgroundColor: t.surfaceAlt,
+                                borderColor: isCelebrate
+                                  ? hexAlpha(t.amber, t.dark ? 0.60 : 0.48)
+                                  : domainSwatch.softBorder,
+                              },
+                            ]}>
+                            <Image
+                              source={heroArt}
+                              style={styles.artImage}
+                              resizeMode="cover"
+                              accessibilityIgnoresInvertColors
+                              testID="results-world"
+                            />
+                          </View>
+                        </FloatingBob>
                       </View>
-                      <Text
-                        testID="results-timestamp"
-                        style={[
-                          styles.timestampText,
-                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                        ]}>
-                        Played {formatRelativeDay(session.completedAt, mountedAt)}
-                      </Text>
-                    </View>
 
-                    <View style={styles.artStage}>
-                      <FloatingBob amplitude={2.5} duration={3600}>
+                      {showPersonalBest ? (
                         <View
+                          testID="results-personal-best"
                           style={[
-                            styles.artFrame,
+                            styles.pbPill,
                             {
-                              backgroundColor: t.surfaceAlt,
-                              borderColor: t.border,
+                              backgroundColor: t.amberSoft,
+                              borderColor: hexAlpha(t.amber, t.dark ? 0.42 : 0.30),
                             },
                           ]}>
-                          <Image
-                            source={heroArt}
-                            style={styles.artImage}
-                            resizeMode="cover"
-                            accessibilityIgnoresInvertColors
-                            testID="results-world"
-                          />
+                          <Sparkles size={13} color={t.amberText} strokeWidth={2.3} />
+                          <Text
+                            style={[
+                              styles.pbPillText,
+                              { color: t.amberText, fontFamily: BrioFonts.display },
+                            ]}>
+                            New personal best
+                          </Text>
                         </View>
-                      </FloatingBob>
-                    </View>
+                      ) : null}
 
-                    {showPersonalBest ? (
-                      <View
-                        testID="results-personal-best"
+                      <Text
+                        testID="results-band"
                         style={[
-                          styles.pbPill,
-                          {
-                            backgroundColor: t.amberSoft,
-                            borderColor: hexAlpha(t.amber, t.dark ? 0.36 : 0.26),
-                          },
+                          styles.headline,
+                          { color: t.ink, fontFamily: BrioFonts.display },
                         ]}>
-                        <Sparkles size={13} color={t.amber} strokeWidth={2.2} />
-                        <Text
-                          style={[
-                            styles.pbPillText,
-                            { color: t.amberText, fontFamily: BrioFonts.display },
-                          ]}>
-                          New personal best
-                        </Text>
+                        {band.label}
+                      </Text>
+
+                      <View testID="results-ring" style={styles.scoreBlock}>
+                        <AnimatedNumber
+                          value={Math.round(session.normalizedResult * 100)}
+                          format={(n) => `${Math.round(n)}%`}
+                          type="numeralXl"
+                          themeColor="text"
+                          testID="results-score"
+                        />
                       </View>
-                    ) : null}
 
-                    <Text
-                      testID="results-band"
-                      style={[
-                        styles.headline,
-                        { color: t.ink, fontFamily: BrioFonts.display },
-                      ]}>
-                      {band.label}
-                    </Text>
+                      {session.xp > 0 ? (
+                        <View
+                          style={[
+                            styles.rewardPill,
+                            {
+                              backgroundColor: t.mintSoft,
+                              borderColor: hexAlpha(t.mint, t.dark ? 0.40 : 0.26),
+                            },
+                          ]}>
+                          <Zap size={13} color={t.mintText} strokeWidth={2.3} />
+                          <Text
+                            style={[
+                              styles.rewardPillText,
+                              { color: t.mintText, fontFamily: BrioFonts.mono },
+                            ]}>
+                            +{Math.round(session.xp)} XP
+                          </Text>
+                        </View>
+                      ) : null}
 
-                    <View testID="results-ring" style={styles.scoreBlock}>
-                      <AnimatedNumber
-                        value={Math.round(session.normalizedResult * 100)}
-                        format={(n) => `${Math.round(n)}%`}
-                        type="numeralXl"
-                        themeColor="text"
-                        testID="results-score"
-                      />
+                      {gameMeta?.retired ? (
+                        <Badge
+                          label={
+                            successorGame
+                              ? `Retired · succeeded by ${successorGame.name}`
+                              : "Retired"
+                          }
+                          tone="info"
+                          size="sm"
+                          testID="results-retired-badge"
+                        />
+                      ) : null}
                     </View>
-
-                    {session.xp > 0 ? (
-                      <View
-                        style={[
-                          styles.rewardPill,
-                          {
-                            backgroundColor: t.surfaceAlt,
-                            borderColor: t.border,
-                          },
-                        ]}>
-                        <Zap size={13} color={t.amber} strokeWidth={2.2} />
-                        <Text
-                          style={[
-                            styles.rewardPillText,
-                            { color: t.ink, fontFamily: BrioFonts.mono },
-                          ]}>
-                          +{Math.round(session.xp)} XP
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    {gameMeta?.retired ? (
-                      <Badge
-                        label={
-                          successorGame
-                            ? `Retired · succeeded by ${successorGame.name}`
-                            : "Retired"
-                        }
-                        tone="info"
-                        size="sm"
-                        testID="results-retired-badge"
-                      />
-                    ) : null}
-                  </View>
+                  </TactileCard>
 
                   <SessionResultRewardCard
                     reward={{
@@ -522,18 +557,28 @@ export default function ResultsScreen() {
                   />
 
                   {workoutCompleted ? (
-                    <View
+                    <TactileCard
                       testID="results-workout-complete"
-                      accessibilityLiveRegion="polite"
-                      style={[
-                        styles.workoutCompleteCard,
-                        {
-                          backgroundColor: t.mintSoft,
-                          borderColor: hexAlpha(t.mint, t.dark ? 0.36 : 0.24),
-                        },
-                      ]}>
-                      <View style={styles.completeRow}>
-                        <Sparkles size={20} color={t.mint} strokeWidth={2.4} />
+                      padding={16}
+                      radius={22}
+                      backgroundColor={t.mintSoft}
+                      borderColor={hexAlpha(t.mint, t.dark ? 0.42 : 0.28)}
+                      lipColor={hexAlpha(t.mintLip, 0.5)}>
+                      <View
+                        accessibilityLiveRegion="polite"
+                        style={styles.completeRow}>
+                        <View
+                          style={[
+                            styles.completeThumb,
+                            { borderColor: hexAlpha(t.mint, 0.4) },
+                          ]}>
+                          <Image
+                            source={BRIO_ART.heroVictoryChest}
+                            style={styles.artImage}
+                            resizeMode="cover"
+                            accessibilityIgnoresInvertColors
+                          />
+                        </View>
                         <View style={styles.completeText}>
                           <Text
                             style={[
@@ -566,7 +611,7 @@ export default function ResultsScreen() {
                           ) : null}
                         </View>
                       </View>
-                    </View>
+                    </TactileCard>
                   ) : null}
 
                   {nextGameId && !workoutCompleted ? (
@@ -581,7 +626,7 @@ export default function ResultsScreen() {
                             styles.upNextThumb,
                             {
                               backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
-                              borderColor: hexAlpha(nextWorld.accent, 0.3),
+                              borderColor: hexAlpha(nextWorld.accent, 0.38),
                             },
                           ]}>
                           <Image
@@ -743,43 +788,97 @@ export default function ResultsScreen() {
                       RATING MOVEMENT
                     </Text>
                     {summaryRatingDeltas.length > 0 ? (
-                      summaryRatingDeltas.map((entry, index) => (
-                        <View
-                          key={entry.domain}
-                          testID={entry.testID}
-                          style={[
-                            styles.statRow,
-                            index < summaryRatingDeltas.length - 1
-                              ? {
-                                  borderBottomWidth: StyleSheet.hairlineWidth,
-                                  borderBottomColor: t.border,
-                                }
-                              : null,
-                          ]}>
-                          <Text
+                      summaryRatingDeltas.map((entry, index) => {
+                        const entryWorld = getBrioWorldByCategory(entry.domain);
+                        const deltaPillBg =
+                          entry.delta > 0
+                            ? t.mintSoft
+                            : entry.delta < 0
+                              ? t.coralSoft
+                              : t.surfaceAlt;
+                        const deltaPillText =
+                          entry.delta > 0
+                            ? t.mintText
+                            : entry.delta < 0
+                              ? t.coralText
+                              : t.inkSecondary;
+                        const deltaPillBorder =
+                          entry.delta > 0
+                            ? hexAlpha(t.mint, t.dark ? 0.36 : 0.24)
+                            : entry.delta < 0
+                              ? hexAlpha(t.coral, t.dark ? 0.36 : 0.24)
+                              : t.border;
+
+                        return (
+                          <View
+                            key={entry.domain}
+                            testID={entry.testID}
                             style={[
-                              styles.statRowLabel,
-                              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                              styles.statRow,
+                              index < summaryRatingDeltas.length - 1
+                                ? {
+                                    borderBottomWidth: StyleSheet.hairlineWidth,
+                                    borderBottomColor: t.border,
+                                  }
+                                : null,
                             ]}>
-                            {entry.domain}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.statRowValue,
-                              {
-                                color:
-                                  entry.delta > 0
-                                    ? t.mintText
-                                    : entry.delta < 0
-                                      ? t.coralText
-                                      : t.inkSecondary,
-                                fontFamily: BrioFonts.mono,
-                              },
-                            ]}>
-                            {`${entry.delta >= 0 ? "+" : ""}${entry.delta} → ${entry.ratingAfter}`}
-                          </Text>
-                        </View>
-                      ))
+                            <View style={styles.realmRowLeft}>
+                              <View
+                                style={[
+                                  styles.deltaRealmThumb,
+                                  {
+                                    backgroundColor: t.dark
+                                      ? entryWorld.darkBg
+                                      : entryWorld.pastelBg,
+                                    borderColor: hexAlpha(entryWorld.accent, 0.38),
+                                  },
+                                ]}>
+                                <Image
+                                  source={entryWorld.art}
+                                  style={styles.artImage}
+                                  resizeMode="cover"
+                                  accessibilityIgnoresInvertColors
+                                />
+                              </View>
+                              <View style={styles.realmLabelCol}>
+                                <Text
+                                  style={[
+                                    styles.statRowLabel,
+                                    { color: t.ink, fontFamily: BrioFonts.display },
+                                  ]}>
+                                  {entry.domain}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.realmSubMeta,
+                                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                                  ]}>
+                                  {entryWorld.realmTitle}
+                                </Text>
+                              </View>
+                            </View>
+                            <View
+                              style={[
+                                styles.deltaPill,
+                                {
+                                  backgroundColor: deltaPillBg,
+                                  borderColor: deltaPillBorder,
+                                },
+                              ]}>
+                              <Text
+                                style={[
+                                  styles.statRowValue,
+                                  {
+                                    color: deltaPillText,
+                                    fontFamily: BrioFonts.mono,
+                                  },
+                                ]}>
+                                {`${entry.delta >= 0 ? "+" : ""}${entry.delta} → ${entry.ratingAfter}`}
+                              </Text>
+                            </View>
+                          </View>
+                        );
+                      })
                     ) : (
                       <View style={styles.emptyRatingRow}>
                         <Text
@@ -817,12 +916,16 @@ export default function ResultsScreen() {
                   </Text>
                   {recent.slice(0, 10).map((s, index) => {
                     const active = s.id === session.id;
+                    const rowMeta = resolveGameMetadata(s.gameId);
+                    const rowWorld = getBrioWorldByCategory(
+                      rowMeta?.definition?.primaryCategory,
+                    );
                     return (
                       <Link key={s.id} href={`/results?id=${s.id}`} asChild>
                         <Pressable
                           testID={`results-session-${s.id}`}
                           accessibilityRole="button"
-                          accessibilityLabel={`${resolveGameMetadata(s.gameId)?.name ?? s.gameId} result from ${formatDayLabel(s.completedAt)}, ${Math.round(s.normalizedResult * 100)} percent`}
+                          accessibilityLabel={`${rowMeta?.name ?? s.gameId} result from ${formatDayLabel(s.completedAt)}, ${Math.round(s.normalizedResult * 100)} percent`}
                           accessibilityHint="Shows this session's results"
                           accessibilityState={{ selected: active }}
                           // Flattened: expo-router's <Link asChild> (Radix Slot) THROWS
@@ -836,20 +939,41 @@ export default function ResultsScreen() {
                             active && { backgroundColor: t.primarySoft },
                           ])}
                         >
+                          <View
+                            style={[
+                              styles.recentThumb,
+                              {
+                                backgroundColor: t.dark
+                                  ? rowWorld.darkBg
+                                  : rowWorld.pastelBg,
+                                borderColor: active
+                                  ? hexAlpha(t.primary, 0.5)
+                                  : hexAlpha(rowWorld.accent, 0.32),
+                              },
+                            ]}>
+                            <Image
+                              source={rowWorld.art}
+                              style={styles.artImage}
+                              resizeMode="cover"
+                              accessibilityIgnoresInvertColors
+                            />
+                          </View>
                           <View style={styles.recentText}>
                             <Text
+                              numberOfLines={1}
                               style={[
                                 styles.recentGameName,
                                 { color: t.ink, fontFamily: BrioFonts.display },
                               ]}>
-                              {resolveGameMetadata(s.gameId)?.name ?? s.gameId}
+                              {rowMeta?.name ?? s.gameId}
                             </Text>
                             <Text
+                              numberOfLines={1}
                               style={[
                                 styles.subtleMeta,
                                 { color: t.inkMuted, fontFamily: BrioFonts.sans },
                               ]}>
-                              {formatDayLabel(s.completedAt)}
+                              {`${rowWorld.realmTitle} · ${formatDayLabel(s.completedAt)}`}
                             </Text>
                           </View>
                           <Text
@@ -896,7 +1020,7 @@ export default function ResultsScreen() {
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </BrioScreen>
   );
 }
 
@@ -920,14 +1044,15 @@ const styles = StyleSheet.create({
   backBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     alignItems: "center",
     justifyContent: "center",
   },
   screenTitle: {
-    fontSize: 17,
-    fontWeight: "700",
+    fontSize: 18,
+    fontWeight: "800",
     letterSpacing: -0.2,
   },
   navSpacer: {
@@ -937,17 +1062,21 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ceremonyCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 24,
+    overflow: "hidden",
+  },
+  ceremonyInner: {
     alignItems: "center",
     gap: 8,
-    overflow: "hidden",
   },
   metaHeader: {
     alignItems: "center",
+    gap: 6,
+  },
+  metaPillRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 6,
   },
   gameTagPill: {
@@ -969,22 +1098,39 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.15,
   },
+  realmTagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  realmTagText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
   timestampText: {
     fontSize: 12,
     fontWeight: "500",
   },
   artStage: {
-    width: 96,
-    height: 96,
+    width: 108,
+    height: 108,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 4,
+    position: "relative",
+  },
+  artGlow: {
+    position: "absolute",
+    width: 102,
+    height: 102,
+    borderRadius: 51,
   },
   artFrame: {
-    width: 84,
-    height: 84,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 90,
+    height: 90,
+    borderRadius: 22,
+    borderWidth: 2,
     overflow: "hidden",
   },
   artImage: {
@@ -995,7 +1141,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
@@ -1003,7 +1149,7 @@ const styles = StyleSheet.create({
   },
   pbPillText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: 0.15,
   },
   headline: {
@@ -1021,30 +1167,32 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
     marginTop: 4,
   },
   rewardPillText: {
-    fontSize: 12.5,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
-  },
-  workoutCompleteCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
   },
   completeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
+  completeThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    overflow: "hidden",
+  },
   completeText: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   completeHeadline: {
     fontSize: 16,
@@ -1066,10 +1214,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   upNextThumb: {
-    width: 54,
-    height: 54,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 56,
+    height: 56,
+    borderRadius: 15,
+    borderWidth: 1.5,
     overflow: "hidden",
   },
   upNextArt: {
@@ -1107,7 +1255,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 44,
+    minHeight: 46,
     paddingVertical: 10,
     gap: 12,
   },
@@ -1116,9 +1264,38 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   statRowValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
+  },
+  realmRowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  deltaRealmThumb: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  realmLabelCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  realmSubMeta: {
+    fontSize: 11.5,
+    fontWeight: "500",
+  },
+  deltaPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   emptyRatingRow: {
     paddingVertical: 8,
@@ -1128,15 +1305,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: Spacing.two,
+    gap: Spacing.oneHalf,
     minHeight: MIN_TOUCH_TARGET,
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: Radii.small,
+    borderRadius: Radii.medium,
+  },
+  recentThumb: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    overflow: "hidden",
+    flexShrink: 0,
   },
   recentText: {
     flex: 1,
     flexShrink: 1,
+    minWidth: 0,
     gap: 2,
   },
   recentGameName: {

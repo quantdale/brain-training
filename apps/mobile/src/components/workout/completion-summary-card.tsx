@@ -1,12 +1,14 @@
 /**
- * WorkoutCompletionCard — Calm Elevate Daily Workout Complete Summary Card.
+ * WorkoutCompletionCard — Celebratory Daily Quest Summit Victory Card.
  *
- * Serene ceramic `BRIO_ART.heroVictoryChest` emblem (1px hairline border) with
- * subtle `<ConfettiBurst />`, crisp "Workout Complete!" Manrope headline,
- * neutral 1px 3-tile summary strip (Games Played / Total XP / Avg Score),
- * per-leg breakdown rows with domain mini-icons & scores, and a poised
+ * Frosted sculpted `<TactileCard>` showcasing `BRIO_ART.heroVictoryChest`
+ * inside a radiant summit banner with `<FloatingBob>` and `<ConfettiBurst />`,
+ * bold "Workout Complete!" headline, glowing progress meter, sculpted 3-tile
+ * summary strip (Games Played / Total XP / Avg Score), per-leg breakdown rows
+ * with painted realm thumbnails & scores, and a physical 3D
  * `<TactileButton label="Back to Today" tone="mint" />`.
- * Preserves all exported props, celebration-once guard, accessibility labels, and testIDs.
+ * Preserves all exported props, celebration-once guard, accessibility labels,
+ * and testIDs.
  */
 import {
   ArrowRight,
@@ -16,6 +18,7 @@ import {
   Coins,
   Flame,
   SkipForward,
+  Sparkles,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -35,6 +38,7 @@ import {
   FloatingBob,
   ShinyProgressBar,
   TactileButton,
+  TactileCard,
 } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
@@ -88,8 +92,8 @@ export function WorkoutCompletionCard({
   testID = 'workout-completion-card',
 }: WorkoutCompletionCardProps) {
   const t = useBrioTheme();
-  const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
-  const coralOn = (t as { coralOn?: string }).coralOn ?? '#FFFFFF';
+  const mintOn = t.mintOn;
+  const coralOn = t.coralOn;
   const isUnified = mode === 'unified';
   const [breakdownExpanded, setBreakdownExpanded] = useState(false);
 
@@ -115,19 +119,19 @@ export function WorkoutCompletionCard({
       case 'success':
         return {
           bg: t.mintSoft,
-          border: hexAlpha(t.mint, t.dark ? 0.42 : 0.28),
+          border: hexAlpha(t.mint, t.dark ? 0.44 : 0.30),
           text: t.mintText,
         };
       case 'accent':
         return {
           bg: t.primarySoft,
-          border: hexAlpha(t.primary, t.dark ? 0.42 : 0.25),
+          border: hexAlpha(t.primary, t.dark ? 0.44 : 0.28),
           text: t.primarySoftText,
         };
       case 'warning':
         return {
           bg: t.amberSoft,
-          border: hexAlpha(t.amber, t.dark ? 0.42 : 0.28),
+          border: hexAlpha(t.amber, t.dark ? 0.44 : 0.30),
           text: t.amberText,
         };
       case 'textSecondary':
@@ -189,75 +193,196 @@ export function WorkoutCompletionCard({
           },
         ],
       }}>
-      <View
+      <TactileCard
         testID={testID}
-        accessibilityLiveRegion="polite"
-        style={[
-          styles.card,
-          {
-            backgroundColor: t.surface,
-            borderColor: t.border,
-          },
-        ]}>
-        {isUnified ? (
-          <View
-            style={[
-              styles.unifiedHero,
-              {
-                backgroundColor: t.surfaceAlt,
-                borderBottomColor: t.border,
-              },
-            ]}>
+        padding={0}
+        radius={26}
+        backgroundColor={t.cardGlassStrong}
+        style={styles.card}>
+        <View accessibilityLiveRegion="polite">
+          {isUnified ? (
             <View
               style={[
-                styles.workoutTag,
+                styles.unifiedHero,
                 {
-                  backgroundColor: t.surface,
-                  borderColor: t.border,
+                  borderBottomColor: t.border,
                 },
               ]}>
-              <Text
-                numberOfLines={1}
+              {/* Atmospheric painted treasure summit backdrop */}
+              <Image
+                source={BRIO_ART.heroVictoryChest}
+                blurRadius={Platform.OS === 'web' ? 5 : 8}
+                style={styles.heroBackdropImg}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+              <View
                 style={[
-                  styles.workoutTagText,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                ]}>
-                {workoutName}
-              </Text>
-            </View>
+                  styles.heroBackdropVeil,
+                  {
+                    backgroundColor: t.dark
+                      ? 'rgba(11, 17, 42, 0.72)'
+                      : 'rgba(255, 249, 239, 0.78)',
+                  },
+                ]}
+              />
 
-            <View style={styles.chestStage}>
-              <ConfettiBurst trigger={burstTick} count={10} radius={76} />
-              <FloatingBob amplitude={2.5} duration={3600}>
+              <View
+                style={[
+                  styles.workoutTag,
+                  {
+                    backgroundColor: t.amberSoft,
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.48 : 0.36),
+                  },
+                ]}>
+                <Sparkles size={12} color={t.amberText} strokeWidth={2.4} />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.workoutTagText,
+                    { color: t.amberText, fontFamily: BrioFonts.display },
+                  ]}>
+                  {workoutName} · Summit Cleared
+                </Text>
+              </View>
+
+              <View style={styles.chestStage}>
                 <View
                   style={[
-                    styles.chestFrame,
+                    styles.chestGlow,
                     {
-                      backgroundColor: t.surface,
-                      borderColor: t.border,
+                      backgroundColor: hexAlpha(t.amber, t.dark ? 0.28 : 0.20),
+                    },
+                  ]}
+                />
+                <ConfettiBurst trigger={burstTick} count={18} radius={92} />
+                <FloatingBob amplitude={3} duration={3400}>
+                  <View
+                    style={[
+                      styles.chestFrame,
+                      {
+                        backgroundColor: t.surface,
+                        borderColor: hexAlpha(t.amber, t.dark ? 0.65 : 0.55),
+                      },
+                    ]}>
+                    <Image
+                      source={BRIO_ART.heroVictoryChest}
+                      style={styles.chestImage}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                      testID={`${testID}-emblem`}
+                    />
+                  </View>
+                </FloatingBob>
+              </View>
+
+              <Text
+                testID={`${testID}-headline`}
+                style={[
+                  styles.unifiedHeadline,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}>
+                Workout Complete!
+              </Text>
+
+              <View style={styles.heroBadgesRow}>
+                <View
+                  style={[
+                    styles.heroBadge,
+                    {
+                      backgroundColor: bandColors.bg,
+                      borderColor: bandColors.border,
+                    },
+                  ]}>
+                  <Text
+                    testID={`${testID}-band`}
+                    style={[
+                      styles.heroBadgeText,
+                      { color: bandColors.text, fontFamily: BrioFonts.display },
+                    ]}>
+                    {band.label}
+                  </Text>
+                </View>
+
+                {streakDays !== null && streakDays !== undefined && streakDays > 0 ? (
+                  <View
+                    testID={`${testID}-streak`}
+                    style={[
+                      styles.heroBadge,
+                      {
+                        backgroundColor: t.amberSoft,
+                        borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
+                      },
+                    ]}>
+                    <Flame size={14} color={t.amberText} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.heroBadgeMono,
+                        { color: t.amberText, fontFamily: BrioFonts.mono },
+                      ]}>
+                      {streakDays}-day streak
+                    </Text>
+                  </View>
+                ) : null}
+
+                {totalCoins !== undefined ? (
+                  <View
+                    testID={`${testID}-coins`}
+                    style={[
+                      styles.heroBadge,
+                      {
+                        backgroundColor: t.amberSoft,
+                        borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
+                      },
+                    ]}>
+                    <Coins size={13} color={t.amberText} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.heroBadgeMono,
+                        { color: t.amberText, fontFamily: BrioFonts.mono },
+                      ]}>
+                      +{totalCoins} coins
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.compactHero}>
+              <FloatingBob amplitude={2} duration={3600}>
+                <View
+                  style={[
+                    styles.compactChestFrame,
+                    {
+                      backgroundColor: t.surfaceAlt,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.42),
                     },
                   ]}>
                   <Image
                     source={BRIO_ART.heroVictoryChest}
-                    style={styles.chestImage}
+                    style={styles.compactChestImage}
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
-                    testID={`${testID}-emblem`}
                   />
                 </View>
               </FloatingBob>
-            </View>
-
-            <Text
-              testID={`${testID}-headline`}
-              style={[
-                styles.unifiedHeadline,
-                { color: t.ink, fontFamily: BrioFonts.display },
-              ]}>
-              Workout Complete!
-            </Text>
-
-            <View style={styles.heroBadgesRow}>
+              <View style={styles.titleText}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.compactEyebrow,
+                    { color: t.amberText, fontFamily: BrioFonts.display },
+                  ]}>
+                  {workoutName}
+                </Text>
+                <Text
+                  style={[
+                    styles.compactHeadline,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  Workout Complete!
+                </Text>
+              </View>
               <View
                 style={[
                   styles.heroBadge,
@@ -270,503 +395,429 @@ export function WorkoutCompletionCard({
                   testID={`${testID}-band`}
                   style={[
                     styles.heroBadgeText,
-                    { color: bandColors.text, fontFamily: BrioFonts.sans },
+                    { color: bandColors.text, fontFamily: BrioFonts.display },
                   ]}>
                   {band.label}
                 </Text>
               </View>
-
-              {streakDays !== null && streakDays !== undefined && streakDays > 0 ? (
-                <View
-                  testID={`${testID}-streak`}
-                  style={[
-                    styles.heroBadge,
-                    {
-                      backgroundColor: t.amberSoft,
-                      borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
-                    },
-                  ]}>
-                  <Flame size={14} color={t.amber} strokeWidth={2.4} />
-                  <Text
-                    style={[
-                      styles.heroBadgeMono,
-                      { color: t.amberText, fontFamily: BrioFonts.mono },
-                    ]}>
-                    {streakDays}-day streak
-                  </Text>
-                </View>
-              ) : null}
-
-              {totalCoins !== undefined ? (
-                <View
-                  testID={`${testID}-coins`}
-                  style={[
-                    styles.heroBadge,
-                    {
-                      backgroundColor: t.amberSoft,
-                      borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
-                    },
-                  ]}>
-                  <Coins size={13} color={t.amber} strokeWidth={2.4} />
-                  <Text
-                    style={[
-                      styles.heroBadgeMono,
-                      { color: t.amberText, fontFamily: BrioFonts.mono },
-                    ]}>
-                    +{totalCoins} coins
-                  </Text>
-                </View>
-              ) : null}
             </View>
-          </View>
-        ) : (
-          <View style={styles.compactHero}>
+          )}
+
+          <View style={styles.body}>
             <View
-              style={[
-                styles.compactChestFrame,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Image
-                source={BRIO_ART.heroVictoryChest}
-                style={styles.compactChestImage}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
+              testID={`${testID}-bar`}
+              accessibilityLabel={`Workout progress, ${summary.completedGames} of ${summary.totalGames} games`}>
+              <ShinyProgressBar
+                progress={summary.completionRatio}
+                color={t.mint}
+                height={8}
               />
             </View>
-            <View style={styles.titleText}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.compactEyebrow,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                {workoutName}
-              </Text>
-              <Text
-                style={[
-                  styles.compactHeadline,
-                  { color: t.ink, fontFamily: BrioFonts.display },
-                ]}>
-                Workout Complete!
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.heroBadge,
-                {
-                  backgroundColor: bandColors.bg,
-                  borderColor: bandColors.border,
-                },
-              ]}>
-              <Text
-                testID={`${testID}-band`}
-                style={[
-                  styles.heroBadgeText,
-                  { color: bandColors.text, fontFamily: BrioFonts.sans },
-                ]}>
-                {band.label}
-              </Text>
-            </View>
-          </View>
-        )}
 
-        <View style={styles.body}>
-          <View
-            testID={`${testID}-bar`}
-            accessibilityLabel={`Workout progress, ${summary.completedGames} of ${summary.totalGames} games`}>
-            <ShinyProgressBar
-              progress={summary.completionRatio}
-              color={t.mint}
-              height={6}
-            />
-          </View>
-
-          {/* Crisp 3-Tile Summary Strip: Games Played / Total XP / Average Score */}
-          <View style={styles.statGrid} testID={`${testID}-stats`}>
-            <View
-              style={[
-                styles.statTile,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Text
+            {/* Sculpted 3-Tile Summary Strip: Games Played / Total XP / Average Score */}
+            <View style={styles.statGrid} testID={`${testID}-stats`}>
+              <View
                 style={[
-                  styles.statNumeral,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {summary.completedGames}/{summary.totalGames}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statLabel,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                Games Played
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statTile,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.statNumeral,
-                  { color: t.mintText, fontFamily: BrioFonts.mono },
-                ]}>
-                +{summary.totalXp}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statLabel,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                Total XP
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statTile,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.statNumeral,
-                  { color: t.ink, fontFamily: BrioFonts.mono },
-                ]}>
-                {avgPercent}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.statLabel,
-                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                ]}>
-                Avg Score
-              </Text>
-            </View>
-          </View>
-
-          {/* Per-Leg Tactile Breakdown Rows with 3D Domain Mini-Icons & Scores */}
-          {isUnified && summary.outcomes.length > 0 ? (
-            <View style={styles.breakdownSection}>
-              <Pressable
-                onPress={() => setBreakdownExpanded((prev) => !prev)}
-                testID={`${testID}-breakdown-toggle`}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: breakdownExpanded }}
-                accessibilityLabel={`Leg breakdown, ${summary.outcomes.length} legs`}
-                style={({ pressed }) => [
-                  styles.breakdownToggle,
+                  styles.statTile,
                   {
-                    backgroundColor: pressed ? t.track : t.surfaceAlt,
+                    backgroundColor: t.surfaceAlt,
                     borderColor: t.border,
+                    borderBottomColor: t.cardLip,
                   },
                 ]}>
-                <View style={styles.breakdownToggleLeft}>
-                  <View style={styles.miniPreviewStack}>
-                    {summary.outcomes.slice(0, 4).map((outcome) => {
-                      const domainTone =
-                        resolveGameDomain?.(outcome.gameId)?.tone ?? 'memory';
-                      const world = getBrioWorldByKey(domainTone);
-                      return (
-                        <Image
-                          key={`${outcome.position}-${outcome.gameId}`}
-                          source={world.art}
-                          style={[
-                            styles.miniPreviewIcon,
-                            { borderColor: t.surface },
-                          ]}
-                          resizeMode="cover"
-                          accessibilityIgnoresInvertColors
-                        />
-                      );
-                    })}
+                <Text
+                  style={[
+                    styles.statNumeral,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {summary.completedGames}/{summary.totalGames}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Games Played
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.statTile,
+                  {
+                    backgroundColor: t.mintSoft,
+                    borderColor: hexAlpha(t.mint, t.dark ? 0.34 : 0.24),
+                    borderBottomColor: hexAlpha(t.mintLip, 0.45),
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.statNumeral,
+                    { color: t.mintText, fontFamily: BrioFonts.mono },
+                  ]}>
+                  +{summary.totalXp}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statLabel,
+                    { color: t.mintText, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Total XP
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.statTile,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                    borderBottomColor: t.cardLip,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.statNumeral,
+                    { color: t.amberText, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {avgPercent}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.statLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Avg Score
+                </Text>
+              </View>
+            </View>
+
+            {/* Per-Leg Tactile Breakdown Rows with Painted Realm Thumbnails & Scores */}
+            {isUnified && summary.outcomes.length > 0 ? (
+              <View style={styles.breakdownSection}>
+                <Pressable
+                  onPress={() => setBreakdownExpanded((prev) => !prev)}
+                  testID={`${testID}-breakdown-toggle`}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: breakdownExpanded }}
+                  accessibilityLabel={`Leg breakdown, ${summary.outcomes.length} legs`}
+                  style={({ pressed }) => [
+                    styles.breakdownToggle,
+                    {
+                      backgroundColor: pressed ? t.track : t.surfaceAlt,
+                      borderColor: t.border,
+                    },
+                  ]}>
+                  <View style={styles.breakdownToggleLeft}>
+                    <View style={styles.miniPreviewStack}>
+                      {summary.outcomes.slice(0, 4).map((outcome) => {
+                        const domainTone =
+                          resolveGameDomain?.(outcome.gameId)?.tone ?? 'memory';
+                        const world = getBrioWorldByKey(domainTone);
+                        return (
+                          <Image
+                            key={`${outcome.position}-${outcome.gameId}`}
+                            source={world.art}
+                            style={[
+                              styles.miniPreviewIcon,
+                              { borderColor: t.surface },
+                            ]}
+                            resizeMode="cover"
+                            accessibilityIgnoresInvertColors
+                          />
+                        );
+                      })}
+                    </View>
+                    <Text
+                      style={[
+                        styles.breakdownLabel,
+                        { color: t.ink, fontFamily: BrioFonts.display },
+                      ]}>
+                      Leg breakdown ({summary.completedGames}/{summary.totalGames})
+                    </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.breakdownLabel,
-                      { color: t.ink, fontFamily: BrioFonts.sans },
-                    ]}>
-                    Leg breakdown ({summary.completedGames}/{summary.totalGames})
-                  </Text>
-                </View>
+                  {breakdownExpanded ? (
+                    <ChevronDown size={17} color={t.inkSecondary} strokeWidth={2.4} />
+                  ) : (
+                    <ChevronRight size={17} color={t.inkSecondary} strokeWidth={2.4} />
+                  )}
+                </Pressable>
+
                 {breakdownExpanded ? (
-                  <ChevronDown size={17} color={t.inkSecondary} strokeWidth={2.4} />
-                ) : (
-                  <ChevronRight size={17} color={t.inkSecondary} strokeWidth={2.4} />
-                )}
-              </Pressable>
+                  <View testID={`${testID}-outcomes`} style={styles.outcomes}>
+                    {summary.outcomes.map((outcome) => {
+                      const name = resolveGameName?.(outcome.gameId) ?? outcome.gameId;
+                      const domain = resolveGameDomain?.(outcome.gameId) ?? null;
+                      const domainKey: DomainName = domain?.tone ?? 'memory';
+                      const world = getBrioWorldByKey(domainKey);
+                      const swatch = t.domains[domainKey];
+                      const detail = outcome.skipped
+                        ? 'Skipped'
+                        : outcome.session
+                          ? `${Math.round(outcome.session.normalizedResult * 100)}% · +${outcome.session.xp} XP`
+                          : 'Unplayed';
 
-              {breakdownExpanded ? (
-                <View testID={`${testID}-outcomes`} style={styles.outcomes}>
-                  {summary.outcomes.map((outcome) => {
-                    const name = resolveGameName?.(outcome.gameId) ?? outcome.gameId;
-                    const domain = resolveGameDomain?.(outcome.gameId) ?? null;
-                    const domainKey: DomainName = domain?.tone ?? 'memory';
-                    const world = getBrioWorldByKey(domainKey);
-                    const swatch = t.domains[domainKey];
-                    const detail = outcome.skipped
-                      ? 'Skipped'
-                      : outcome.session
-                        ? `${Math.round(outcome.session.normalizedResult * 100)}% · +${outcome.session.xp} XP`
-                        : 'Unplayed';
-
-                    return (
-                      <View
-                        key={`${outcome.position}-${outcome.gameId}`}
-                        testID={`${testID}-outcome-${outcome.gameId}`}
-                        style={[
-                          styles.outcomeRow,
-                          {
-                            backgroundColor: t.surfaceAlt,
-                            borderColor: t.border,
-                          },
-                        ]}>
-                        <View style={styles.outcomeIconWrap}>
-                          <View
-                            style={[
-                              styles.domainMiniFrame,
-                              {
-                                backgroundColor: t.dark
-                                  ? world.darkBg
-                                  : world.pastelBg,
-                                borderColor: swatch.softBorder,
-                              },
-                            ]}>
-                            <Image
-                              source={world.art}
-                              style={styles.domainMiniArt}
-                              resizeMode="cover"
-                              accessibilityIgnoresInvertColors
-                            />
+                      return (
+                        <View
+                          key={`${outcome.position}-${outcome.gameId}`}
+                          testID={`${testID}-outcome-${outcome.gameId}`}
+                          style={[
+                            styles.outcomeRow,
+                            {
+                              backgroundColor: t.surfaceAlt,
+                              borderColor: t.border,
+                            },
+                          ]}>
+                          <View style={styles.outcomeIconWrap}>
+                            <View
+                              style={[
+                                styles.domainMiniFrame,
+                                {
+                                  backgroundColor: t.dark
+                                    ? world.darkBg
+                                    : world.pastelBg,
+                                  borderColor: swatch.softBorder,
+                                },
+                              ]}>
+                              <Image
+                                source={world.art}
+                                style={styles.domainMiniArt}
+                                resizeMode="cover"
+                                accessibilityIgnoresInvertColors
+                              />
+                            </View>
+                            {outcome.played ? (
+                              <View
+                                style={[
+                                  styles.statusDot,
+                                  {
+                                    backgroundColor: t.mint,
+                                    borderColor: t.surfaceAlt,
+                                  },
+                                ]}>
+                                <Check size={9} color={mintOn} strokeWidth={3.4} />
+                              </View>
+                            ) : outcome.skipped ? (
+                              <View
+                                style={[
+                                  styles.statusDot,
+                                  {
+                                    backgroundColor: t.coral,
+                                    borderColor: t.surfaceAlt,
+                                  },
+                                ]}>
+                                <SkipForward size={8} color={coralOn} strokeWidth={3} />
+                              </View>
+                            ) : null}
                           </View>
-                          {outcome.played ? (
-                            <View
-                              style={[
-                                styles.statusDot,
-                                {
-                                  backgroundColor: t.mint,
-                                  borderColor: t.surfaceAlt,
-                                },
-                              ]}>
-                              <Check size={9} color={mintOn} strokeWidth={3.4} />
-                            </View>
-                          ) : outcome.skipped ? (
-                            <View
-                              style={[
-                                styles.statusDot,
-                                {
-                                  backgroundColor: t.coral,
-                                  borderColor: t.surfaceAlt,
-                                },
-                              ]}>
-                              <SkipForward size={8} color={coralOn} strokeWidth={3} />
-                            </View>
-                          ) : null}
-                        </View>
 
-                        <View style={styles.outcomeLeft}>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.outcomeName,
-                              { color: t.ink, fontFamily: BrioFonts.sans },
-                            ]}>
-                            {name}
-                          </Text>
-                          {domain ? (
+                          <View style={styles.outcomeLeft}>
                             <Text
                               numberOfLines={1}
                               style={[
-                                styles.outcomeDomain,
-                                {
-                                  color: swatch.softText,
-                                  fontFamily: BrioFonts.sans,
-                                },
+                                styles.outcomeName,
+                                { color: t.ink, fontFamily: BrioFonts.display },
                               ]}>
-                              {domain.label}
+                              {name}
                             </Text>
-                          ) : null}
-                        </View>
+                            {domain ? (
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.outcomeDomain,
+                                  {
+                                    color: swatch.softText,
+                                    fontFamily: BrioFonts.sans,
+                                  },
+                                ]}>
+                                {domain.label}
+                              </Text>
+                            ) : null}
+                          </View>
 
-                        <View
-                          style={[
-                            styles.outcomeScorePill,
-                            {
-                              backgroundColor: outcome.skipped
-                                ? t.coralSoft
-                                : outcome.session
-                                  ? t.mintSoft
-                                  : t.track,
-                              borderColor: outcome.skipped
-                                ? hexAlpha(t.coral, 0.28)
-                                : outcome.session
-                                  ? hexAlpha(t.mint, 0.3)
-                                  : t.border,
-                            },
-                          ]}>
-                          <Text
-                            testID={`${testID}-outcome-result-${outcome.gameId}`}
+                          <View
                             style={[
-                              styles.outcomeDetail,
+                              styles.outcomeScorePill,
                               {
-                                color: outcome.skipped
-                                  ? t.coralText
+                                backgroundColor: outcome.skipped
+                                  ? t.coralSoft
                                   : outcome.session
-                                    ? t.mintText
-                                    : t.inkMuted,
-                                fontFamily: BrioFonts.mono,
+                                    ? t.mintSoft
+                                    : t.track,
+                                borderColor: outcome.skipped
+                                  ? hexAlpha(t.coral, 0.28)
+                                  : outcome.session
+                                    ? hexAlpha(t.mint, 0.3)
+                                    : t.border,
                               },
                             ]}>
-                            {detail}
-                          </Text>
+                            <Text
+                              testID={`${testID}-outcome-result-${outcome.gameId}`}
+                              style={[
+                                styles.outcomeDetail,
+                                {
+                                  color: outcome.skipped
+                                    ? t.coralText
+                                    : outcome.session
+                                      ? t.mintText
+                                      : t.inkMuted,
+                                  fontFamily: BrioFonts.mono,
+                                },
+                              ]}>
+                              {detail}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
-          ) : resolveGameName && playedOutcomes.length > 0 ? (
-            <View testID={`${testID}-outcomes`} style={styles.outcomes}>
-              {playedOutcomes.map(({ gameId, session }) => {
-                const name = resolveGameName(gameId) ?? gameId;
-                const domain = resolveGameDomain?.(gameId) ?? null;
-                const domainKey: DomainName = domain?.tone ?? 'memory';
-                const world = getBrioWorldByKey(domainKey);
-                const swatch = t.domains[domainKey];
-                return (
-                  <View
-                    key={gameId}
-                    testID={`${testID}-outcome-${gameId}`}
-                    style={[
-                      styles.outcomeRow,
-                      {
-                        backgroundColor: t.surfaceAlt,
-                        borderColor: t.border,
-                      },
-                    ]}>
-                    <View
-                      style={[
-                        styles.domainMiniFrame,
-                        {
-                          backgroundColor: t.dark ? world.darkBg : world.pastelBg,
-                          borderColor: swatch.softBorder,
-                        },
-                      ]}>
-                      <Image
-                        source={world.art}
-                        style={styles.domainMiniArt}
-                        resizeMode="cover"
-                        accessibilityIgnoresInvertColors
-                      />
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.outcomeName,
-                        styles.compactOutcomeName,
-                        { color: t.ink, fontFamily: BrioFonts.sans },
-                      ]}>
-                      {name}
-                    </Text>
-                    <View
-                      style={[
-                        styles.outcomeScorePill,
-                        {
-                          backgroundColor: t.mintSoft,
-                          borderColor: hexAlpha(t.mint, 0.28),
-                        },
-                      ]}>
-                      <Text
-                        testID={`${testID}-outcome-result-${gameId}`}
-                        style={[
-                          styles.outcomeDetail,
-                          { color: t.mintText, fontFamily: BrioFonts.mono },
-                        ]}>
-                        {`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
-                      </Text>
-                    </View>
+                      );
+                    })}
                   </View>
-                );
-              })}
-            </View>
-          ) : null}
+                ) : null}
+              </View>
+            ) : resolveGameName && playedOutcomes.length > 0 ? (
+              <View testID={`${testID}-outcomes`} style={styles.outcomes}>
+                {playedOutcomes.map(({ gameId, session }) => {
+                  const name = resolveGameName(gameId) ?? gameId;
+                  const domain = resolveGameDomain?.(gameId) ?? null;
+                  const domainKey: DomainName = domain?.tone ?? 'memory';
+                  const world = getBrioWorldByKey(domainKey);
+                  const swatch = t.domains[domainKey];
+                  return (
+                    <View
+                      key={gameId}
+                      testID={`${testID}-outcome-${gameId}`}
+                      style={[
+                        styles.outcomeRow,
+                        {
+                          backgroundColor: t.surfaceAlt,
+                          borderColor: t.border,
+                        },
+                      ]}>
+                      <View
+                        style={[
+                          styles.domainMiniFrame,
+                          {
+                            backgroundColor: t.dark ? world.darkBg : world.pastelBg,
+                            borderColor: swatch.softBorder,
+                          },
+                        ]}>
+                        <Image
+                          source={world.art}
+                          style={styles.domainMiniArt}
+                          resizeMode="cover"
+                          accessibilityIgnoresInvertColors
+                        />
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.outcomeName,
+                          styles.compactOutcomeName,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {name}
+                      </Text>
+                      <View
+                        style={[
+                          styles.outcomeScorePill,
+                          {
+                            backgroundColor: t.mintSoft,
+                            borderColor: hexAlpha(t.mint, 0.28),
+                          },
+                        ]}>
+                        <Text
+                          testID={`${testID}-outcome-result-${gameId}`}
+                          style={[
+                            styles.outcomeDetail,
+                            { color: t.mintText, fontFamily: BrioFonts.mono },
+                          ]}>
+                          {`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
-          {onDone ? (
-            <View style={styles.doneRow}>
-              <TactileButton
-                testID="workout-summary-done"
-                label="Back to Today"
-                tone="mint"
-                rightIcon={
-                  <ArrowRight size={19} color={mintOn} strokeWidth={2.6} />
-                }
-                onPress={onDone}
-              />
-            </View>
-          ) : null}
+            {onDone ? (
+              <View style={styles.doneRow}>
+                <TactileButton
+                  testID="workout-summary-done"
+                  label="Back to Today"
+                  tone="mint"
+                  rightIcon={
+                    <ArrowRight size={19} color={mintOn} strokeWidth={2.6} />
+                  }
+                  onPress={onDone}
+                />
+              </View>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </TactileCard>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    borderWidth: 1,
     overflow: 'hidden',
   },
   unifiedHero: {
     alignItems: 'center',
     paddingHorizontal: 22,
     paddingTop: 24,
-    paddingBottom: 20,
+    paddingBottom: 22,
     gap: 10,
     borderBottomWidth: 1,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  heroBackdropImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  heroBackdropVeil: {
+    ...StyleSheet.absoluteFillObject,
   },
   workoutTag: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
   workoutTagText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   chestStage: {
-    width: 102,
-    height: 102,
+    width: 114,
+    height: 114,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 4,
     position: 'relative',
   },
+  chestGlow: {
+    position: 'absolute',
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+  },
   chestFrame: {
-    width: 88,
-    height: 88,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 96,
+    height: 96,
+    borderRadius: 24,
+    borderWidth: 2,
     overflow: 'hidden',
   },
   chestImage: {
@@ -774,8 +825,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   unifiedHeadline: {
-    fontSize: 28,
-    lineHeight: 33,
+    fontSize: 29,
+    lineHeight: 34,
     fontWeight: '800',
     letterSpacing: -0.6,
     textAlign: 'center',
@@ -799,11 +850,11 @@ const styles = StyleSheet.create({
   },
   heroBadgeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   heroBadgeMono: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   compactHero: {
@@ -815,10 +866,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   compactChestFrame: {
-    width: 54,
-    height: 54,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    borderWidth: 1.5,
     overflow: 'hidden',
   },
   compactChestImage: {
@@ -830,9 +881,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   compactEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
   },
   compactHeadline: {
@@ -855,10 +906,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 8,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     gap: 4,
   },
   statNumeral: {
@@ -882,7 +934,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1,
   },
   breakdownToggleLeft: {
@@ -903,8 +955,8 @@ const styles = StyleSheet.create({
     marginRight: -6,
   },
   breakdownLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
     letterSpacing: -0.1,
     marginLeft: 8,
   },
@@ -917,16 +969,16 @@ const styles = StyleSheet.create({
     gap: 11,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1,
   },
   outcomeIconWrap: {
     position: 'relative',
   },
   domainMiniFrame: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     borderWidth: 1,
     overflow: 'hidden',
   },

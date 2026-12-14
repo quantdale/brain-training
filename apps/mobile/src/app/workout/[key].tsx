@@ -24,6 +24,10 @@ import {
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getBrioWorldByCategory } from '@/brio/artwork';
+import { BrioScreen } from '@/brio/components';
+import { useBrioTheme } from '@/brio/theme';
+
 import { ErrorBoundary } from '@/components/error-boundary';
 import {
   WorkoutRunnerHostProvider,
@@ -165,6 +169,7 @@ function buildFallbackSummary(
 
 export default function ContinuousWorkoutScreen() {
   const theme = useTheme();
+  const bt = useBrioTheme();
   const { key: rawKey } = useLocalSearchParams<{ key?: string | string[] }>();
   const instanceKey = useMemo(() => decodeWorkoutKey(rawKey), [rawKey]);
 
@@ -627,30 +632,36 @@ export default function ContinuousWorkoutScreen() {
 
   if (phase === 'summary' && summary) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: theme.background }]}
-        testID="workout-runner-summary">
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}>
-          <WorkoutCompletionCard
-            mode="unified"
-            summary={summary}
-            totalCoins={totalSessionCoins}
-            resolveGameName={resolveGameName}
-            resolveGameDomain={resolveDomainInfo}
-            onDone={handleDirectExit}
-            testID="workout-unified-summary"
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <BrioScreen scene="observatory">
+        <View style={styles.safe} testID="workout-runner-summary">
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            <WorkoutCompletionCard
+              mode="unified"
+              summary={summary}
+              totalCoins={totalSessionCoins}
+              resolveGameName={resolveGameName}
+              resolveGameDomain={resolveDomainInfo}
+              onDone={handleDirectExit}
+              testID="workout-unified-summary"
+            />
+          </ScrollView>
+        </View>
+      </BrioScreen>
     );
   }
 
+  const activeWorld = getBrioWorldByCategory(
+    activeGameId ? getGameDefinition(activeGameId)?.primaryCategory : undefined,
+  );
+
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: theme.background }]}
-      testID="workout-runner-screen">
+    <BrioScreen
+      scene="realm"
+      realmArt={activeWorld.art}
+      veilOpacity={bt.dark ? 0.50 : 0.36}>
+      <View style={styles.safe} testID="workout-runner-screen">
       <WorkoutStepper
         segments={stepperSegments}
         currentLegNumber={
@@ -776,7 +787,8 @@ export default function ContinuousWorkoutScreen() {
           </Card>
         </View>
       ) : null}
-    </SafeAreaView>
+      </View>
+    </BrioScreen>
   );
 }
 

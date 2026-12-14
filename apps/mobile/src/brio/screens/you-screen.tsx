@@ -1,17 +1,24 @@
 /**
- * BRIO — Profile Screen (Composed Identity, Ceramic Milestones & Studio Settings).
+ * Brain Training — Adventurer's Camp & Relic Vault.
  *
- * Calm, mature, neutral-first editorial profile inspired by Elevate Performance
- * and Apple Health, with full SQLite preference persistence.
+ * Handcrafted Monument Valley × Two Dots camp screen resting over the living
+ * Starlit Observatory (Dark) and Sunlit Botanical Sanctuary (Light) backdrops,
+ * with full SQLite preference persistence.
  */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import {
   Check,
   ChevronRight,
+  Coins,
   Database,
+  Flame,
+  Gamepad2,
   Info,
+  Moon,
   SlidersHorizontal,
+  Sparkles,
+  Sun,
   Vibrate,
   Volume2,
   X,
@@ -55,22 +62,26 @@ import {
 import {
   BrioPressable,
   BrioScreen,
+  FloatingBob,
   ShinyProgressBar,
   TactileButton,
   TactileCard,
   ThemeSwitchPill,
+  WorldBackdrop,
 } from '../components';
 import { useBrioJournal } from '../data';
-import { BrioFonts, useBrioTheme } from '../theme';
+import { BrioFonts, hexAlpha, useBrioTheme } from '../theme';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const DISPLAY_WEIGHT = Platform.OS === 'web' ? '400' : '800';
+const DISPLAY_WEIGHT_SEMI = Platform.OS === 'web' ? '400' : '700';
 
 type AppearanceOptionId = 'light' | 'dark' | 'system';
 
 const APPEARANCE_SEGMENTS: readonly { id: AppearanceOptionId; label: string }[] = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'system', label: 'System' },
+  { id: 'light', label: 'Daylight' },
+  { id: 'dark', label: 'Starlight' },
+  { id: 'system', label: 'Auto' },
 ];
 
 interface EvaluatedMilestone {
@@ -81,7 +92,7 @@ interface EvaluatedMilestone {
 }
 
 /**
- * Calm spring-animated toggle switch (zero web-console warnings).
+ * Tactile spring-animated toggle switch (zero web-console warnings).
  */
 function BrioToggle({
   value,
@@ -129,7 +140,7 @@ function BrioToggle({
         styles.toggleTrack,
         {
           backgroundColor: value ? t.primary : t.track,
-          borderColor: value ? t.primary : t.border,
+          borderColor: value ? t.primaryLip : t.border,
         },
       ]}>
       <Animated.View
@@ -212,17 +223,17 @@ export default function BrioYouScreen() {
   const protectionCount = inv.freeze + inv.shield + inv.recovery;
   const rewardsSubtitle = useMemo(() => {
     if (d.claimableCount > 0 && protectionCount > 0) {
-      return `${d.claimableCount} ready to claim · ${protectionCount} protection ${
-        protectionCount === 1 ? 'item' : 'items'
+      return `${d.claimableCount} ready to claim · ${protectionCount} ${
+        protectionCount === 1 ? 'shield' : 'shields'
       }`;
     }
     if (d.claimableCount > 0) {
       return `${d.claimableCount} ready to claim`;
     }
     if (protectionCount > 0) {
-      return `${protectionCount} protection ${protectionCount === 1 ? 'item' : 'items'}`;
+      return `${protectionCount} streak ${protectionCount === 1 ? 'shield' : 'shields'}`;
     }
-    return `${d.balance.toLocaleString()} coins`;
+    return `${d.balance.toLocaleString()} coins in vault`;
   }, [d.balance, d.claimableCount, protectionCount]);
 
   const openMilestone = (entry: EvaluatedMilestone) => {
@@ -282,49 +293,90 @@ export default function BrioYouScreen() {
     router.push(route);
   };
 
+  const goldRim = t.dark ? '#F5C45E' : '#D99A2E';
+  const goldRimInner = t.dark ? 'rgba(255, 224, 138, 0.42)' : 'rgba(255, 240, 194, 0.9)';
+  const vaultBorder =
+    d.claimableCount > 0
+      ? hexAlpha(t.primary, t.dark ? 0.72 : 0.62)
+      : hexAlpha(t.amber, t.dark ? 0.52 : 0.46);
+  const vaultGlow =
+    d.claimableCount > 0
+      ? t.dark
+        ? '0 10px 28px rgba(230, 94, 71, 0.24)'
+        : '0 10px 24px rgba(222, 84, 62, 0.14)'
+      : t.dark
+        ? '0 10px 28px rgba(207, 129, 33, 0.20)'
+        : '0 10px 24px rgba(212, 126, 30, 0.12)';
+
   return (
-    <BrioScreen>
+    <BrioScreen scene="observatory">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 96, 112) },
+          { paddingBottom: Math.max(insets.bottom + 100, 118) },
         ]}>
         <View style={styles.column}>
-          {/* 1. Clean Editorial Header */}
+          {/* 1. Camp Header */}
           <View style={styles.headerRow}>
             <Text
               style={[
                 styles.headerTitle,
                 { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Profile
+              Adventurer&apos;s Camp
             </Text>
             <ThemeSwitchPill />
           </View>
 
-          {/* 2. Composed Identity Card */}
+          {/* 2. Hero Explorer Pavilion Card */}
           <TactileCard
-            padding={20}
-            radius={16}
+            padding={22}
+            radius={24}
+            backgroundColor={t.cardGlassStrong}
+            borderColor={t.dark ? 'rgba(255, 214, 130, 0.24)' : 'rgba(217, 174, 112, 0.56)'}
             testID="brio-you-hero"
             style={styles.heroCard}>
+            {/* Top specular pavilion rim highlight */}
+            <View
+              style={[
+                styles.pavilionRim,
+                { backgroundColor: t.rimHighlight, pointerEvents: 'none' },
+              ]}
+            />
+
             <View style={styles.heroCenter}>
-              <View
-                style={[
-                  styles.emblemFrame,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Image
-                  source={BRIO_ART.appIcon}
-                  style={styles.emblemImage}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
+              <FloatingBob amplitude={4} duration={3600}>
+                <View
+                  style={[
+                    styles.crestHalo,
+                    {
+                      borderColor: goldRim,
+                      backgroundColor: t.dark
+                        ? 'rgba(245, 196, 94, 0.14)'
+                        : 'rgba(255, 236, 192, 0.65)',
+                      boxShadow: t.dark
+                        ? '0 10px 26px rgba(245, 196, 94, 0.28)'
+                        : '0 10px 22px rgba(217, 154, 46, 0.22)',
+                    },
+                  ]}>
+                  <View
+                    style={[
+                      styles.emblemFrame,
+                      {
+                        borderColor: goldRimInner,
+                        backgroundColor: t.surfaceAlt,
+                      },
+                    ]}>
+                    <Image
+                      source={BRIO_ART.appIcon}
+                      style={styles.emblemImage}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </View>
+                </View>
+              </FloatingBob>
 
               <Text
                 style={[
@@ -338,41 +390,55 @@ export default function BrioYouScreen() {
                 style={[
                   styles.levelPill,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.amberSoft,
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.48 : 0.36),
                   },
                 ]}>
+                <Sparkles size={12} color={t.amberText} strokeWidth={2.4} />
                 <Text
                   style={[
                     styles.levelPillText,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    { color: t.amberText, fontFamily: BrioFonts.mono },
                   ]}>
                   Level {level}
                 </Text>
               </View>
 
               <View style={styles.xpMeterBlock}>
-                <ShinyProgressBar progress={progress} color={t.primary} height={6} />
+                <ShinyProgressBar progress={progress} color={t.primary} height={8} />
                 <Text
                   style={[
                     styles.xpLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
                   ]}>
                   {xpInto.toLocaleString()} / {xpNeeded.toLocaleString()} XP
                 </Text>
               </View>
             </View>
 
-            {/* 3 Clean Neutral Stat Cells */}
+            {/* 3 Gleaming Stat Crystals */}
             <View style={styles.statsRow} testID="brio-you-stats">
               <View
                 style={[
-                  styles.statCell,
+                  styles.crystalCell,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.primarySoft,
+                    borderColor: hexAlpha(t.primary, t.dark ? 0.38 : 0.28),
+                    borderBottomColor: hexAlpha(t.primaryLip, t.dark ? 0.65 : 0.38),
                   },
                 ]}>
+                <View
+                  style={[
+                    styles.crystalGleam,
+                    {
+                      backgroundColor: t.dark
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : 'rgba(255, 255, 255, 0.72)',
+                      pointerEvents: 'none',
+                    },
+                  ]}
+                />
+                <Flame size={16} color={t.primary} strokeWidth={2.3} />
                 <Text
                   numberOfLines={1}
                   style={[
@@ -384,7 +450,7 @@ export default function BrioYouScreen() {
                 <Text
                   style={[
                     styles.statLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.primarySoftText, fontFamily: BrioFonts.sans },
                   ]}>
                   Streak
                 </Text>
@@ -392,12 +458,25 @@ export default function BrioYouScreen() {
 
               <View
                 style={[
-                  styles.statCell,
+                  styles.crystalCell,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.amberSoft,
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.38 : 0.28),
+                    borderBottomColor: hexAlpha(t.amberLip, t.dark ? 0.65 : 0.38),
                   },
                 ]}>
+                <View
+                  style={[
+                    styles.crystalGleam,
+                    {
+                      backgroundColor: t.dark
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : 'rgba(255, 255, 255, 0.72)',
+                      pointerEvents: 'none',
+                    },
+                  ]}
+                />
+                <Coins size={16} color={t.amber} strokeWidth={2.3} />
                 <Text
                   numberOfLines={1}
                   style={[
@@ -409,7 +488,7 @@ export default function BrioYouScreen() {
                 <Text
                   style={[
                     styles.statLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.amberText, fontFamily: BrioFonts.sans },
                   ]}>
                   Coins
                 </Text>
@@ -417,48 +496,76 @@ export default function BrioYouScreen() {
 
               <View
                 style={[
-                  styles.statCell,
+                  styles.crystalCell,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.skySoft,
+                    borderColor: hexAlpha(t.sky, t.dark ? 0.38 : 0.28),
+                    borderBottomColor: hexAlpha(t.skyLip, t.dark ? 0.65 : 0.38),
                   },
                 ]}>
+                <View
+                  style={[
+                    styles.crystalGleam,
+                    {
+                      backgroundColor: t.dark
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : 'rgba(255, 255, 255, 0.72)',
+                      pointerEvents: 'none',
+                    },
+                  ]}
+                />
+                <Gamepad2 size={16} color={t.sky} strokeWidth={2.3} />
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.statValue,
                     { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
-                  {unlockedCount}/{BRIO_TROPHIES.length}
+                  {d.totalSessions.toLocaleString()}
                 </Text>
                 <Text
                   style={[
                     styles.statLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.skyText, fontFamily: BrioFonts.sans },
                   ]}>
-                  Milestones
+                  Games
                 </Text>
               </View>
             </View>
           </TactileCard>
 
-          {/* 3. Milestones Grid */}
+          {/* 3. Relic Trophy Vault */}
           <View style={styles.sectionHeaderRow}>
             <Text
               style={[
                 styles.sectionTitle,
                 { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Milestones
+              Relic Vault
             </Text>
-            <Text
+            <View
               style={[
-                styles.sectionCount,
-                { color: t.inkMuted, fontFamily: BrioFonts.mono },
-              ]}
-              testID="brio-trophies-unlocked-pill">
-              {unlockedCount} / {BRIO_TROPHIES.length}
-            </Text>
+                styles.sectionCountPill,
+                {
+                  backgroundColor: unlockedCount > 0 ? t.mintSoft : t.cardGlass,
+                  borderColor:
+                    unlockedCount > 0
+                      ? hexAlpha(t.mint, t.dark ? 0.42 : 0.34)
+                      : t.border,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.sectionCount,
+                  {
+                    color: unlockedCount > 0 ? t.mintText : t.inkSecondary,
+                    fontFamily: BrioFonts.mono,
+                  },
+                ]}
+                testID="brio-trophies-unlocked-pill">
+                {unlockedCount} / {BRIO_TROPHIES.length}
+              </Text>
+            </View>
           </View>
 
           <View style={styles.milestoneGrid} testID="brio-trophy-grid">
@@ -470,7 +577,14 @@ export default function BrioYouScreen() {
                   <TactileCard
                     onPress={() => openMilestone(entry)}
                     padding={14}
-                    radius={16}
+                    radius={20}
+                    backgroundColor={unlocked ? t.cardGlassStrong : t.cardGlass}
+                    borderColor={
+                      unlocked
+                        ? hexAlpha(t.mint, t.dark ? 0.52 : 0.42)
+                        : t.border
+                    }
+                    lipColor={unlocked ? hexAlpha(t.mintLip, t.dark ? 0.8 : 0.45) : t.cardLip}
                     testID={`brio-trophy-${trophy.id}`}
                     accessibilityLabel={`${trophy.title}, ${unlocked ? 'Unlocked' : entry.status}`}
                     style={styles.milestoneCard}>
@@ -479,31 +593,38 @@ export default function BrioYouScreen() {
                         style={[
                           styles.milestoneCheckBadge,
                           {
-                            backgroundColor: t.mintSoft,
-                            borderColor: t.border,
+                            backgroundColor: t.mint,
+                            borderColor: t.mintLip,
+                            boxShadow: '0 3px 10px rgba(25, 148, 110, 0.38)',
                           },
                         ]}>
-                        <Check size={12} color={t.mint} strokeWidth={2.6} />
+                        <Check size={12} color={t.mintOn} strokeWidth={3} />
                       </View>
                     ) : null}
 
                     <View
                       style={[
-                        styles.milestoneArtFrame,
+                        styles.medallionRing,
                         {
-                          backgroundColor: t.surfaceAlt,
-                          borderColor: t.border,
+                          borderColor: unlocked
+                            ? hexAlpha(trophy.accent, t.dark ? 0.85 : 0.72)
+                            : hexAlpha(trophy.accent, t.dark ? 0.32 : 0.28),
+                          backgroundColor: t.dark
+                            ? hexAlpha(trophy.accent, 0.16)
+                            : trophy.pastelBg,
                         },
                       ]}>
-                      <Image
-                        source={trophy.art}
-                        style={[
-                          styles.milestoneArtImg,
-                          { opacity: unlocked ? 1 : 0.48 },
-                        ]}
-                        resizeMode="cover"
-                        accessibilityIgnoresInvertColors
-                      />
+                      <View style={styles.milestoneArtFrame}>
+                        <Image
+                          source={trophy.art}
+                          style={[
+                            styles.milestoneArtImg,
+                            { opacity: unlocked ? 1 : 0.54 },
+                          ]}
+                          resizeMode="cover"
+                          accessibilityIgnoresInvertColors
+                        />
+                      </View>
                     </View>
 
                     <Text
@@ -521,8 +642,8 @@ export default function BrioYouScreen() {
                     <View style={styles.milestoneProgressWrap}>
                       <ShinyProgressBar
                         progress={entry.progress}
-                        color={unlocked ? t.mint : t.primary}
-                        height={4}
+                        color={unlocked ? t.mint : trophy.accent}
+                        height={6}
                       />
                       <Text
                         numberOfLines={1}
@@ -533,7 +654,7 @@ export default function BrioYouScreen() {
                             fontFamily: BrioFonts.mono,
                           },
                         ]}>
-                        {unlocked ? 'Completed' : entry.status}
+                        {unlocked ? 'Unlocked' : entry.status}
                       </Text>
                     </View>
                   </TactileCard>
@@ -542,28 +663,52 @@ export default function BrioYouScreen() {
             })}
           </View>
 
-          {/* 4. Rewards & Streak Protection Row */}
+          {/* 4. Treasure Vault & Streak Shields Portal */}
           <TactileCard
             onPress={() => navigateTo('/rewards')}
-            padding={14}
-            radius={16}
+            padding={16}
+            radius={22}
+            backgroundColor={t.cardGlassStrong}
+            borderColor={vaultBorder}
+            lipColor={d.claimableCount > 0 ? t.primaryLip : t.amberLip}
             testID="brio-rewards-banner"
-            accessibilityLabel={`Rewards and Streak Protection, ${rewardsSubtitle}`}>
+            accessibilityLabel={`Rewards and Streak Vault, ${rewardsSubtitle}`}
+            style={{ boxShadow: vaultGlow }}>
             <View style={styles.rewardsRow}>
-              <View
-                style={[
-                  styles.rewardsThumbWrap,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Image
-                  source={BRIO_ART.heroVictoryChest}
-                  style={styles.rewardsThumb}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
+              <View style={styles.rewardsChestAnchor}>
+                <View
+                  style={[
+                    styles.rewardsThumbWrap,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: goldRim,
+                    },
+                  ]}>
+                  <Image
+                    source={BRIO_ART.heroVictoryChest}
+                    style={styles.rewardsThumb}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+                {d.claimableCount > 0 ? (
+                  <View
+                    style={[
+                      styles.rewardsBadgePip,
+                      {
+                        backgroundColor: t.primary,
+                        borderColor: t.surface,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.rewardsBadgePipText,
+                        { color: t.primaryOn, fontFamily: BrioFonts.mono },
+                      ]}>
+                      {d.claimableCount}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.rewardsCopy}>
@@ -573,7 +718,7 @@ export default function BrioYouScreen() {
                     styles.rewardsTitle,
                     { color: t.ink, fontFamily: BrioFonts.display },
                   ]}>
-                  Rewards & Streak Protection
+                  Rewards &amp; Streak Vault
                 </Text>
                 <Text
                   numberOfLines={1}
@@ -582,17 +727,34 @@ export default function BrioYouScreen() {
                     {
                       color: d.claimableCount > 0 ? t.primarySoftText : t.inkSecondary,
                       fontFamily: BrioFonts.sans,
+                      fontWeight: d.claimableCount > 0 ? '700' : '500',
                     },
                   ]}>
                   {rewardsSubtitle}
                 </Text>
               </View>
 
-              <ChevronRight size={18} color={t.inkMuted} strokeWidth={2} />
+              <View
+                style={[
+                  styles.rewardsArrowPill,
+                  {
+                    backgroundColor: d.claimableCount > 0 ? t.primarySoft : t.amberSoft,
+                    borderColor:
+                      d.claimableCount > 0
+                        ? hexAlpha(t.primary, 0.36)
+                        : hexAlpha(t.amber, 0.34),
+                  },
+                ]}>
+                <ChevronRight
+                  size={17}
+                  color={d.claimableCount > 0 ? t.primarySoftText : t.amberText}
+                  strokeWidth={2.4}
+                />
+              </View>
             </View>
           </TactileCard>
 
-          {/* 5. Clean Studio Settings */}
+          {/* 5. Game World Settings */}
           <View style={styles.sectionHeaderRow}>
             <Text
               style={[
@@ -605,10 +767,11 @@ export default function BrioYouScreen() {
 
           <TactileCard
             padding={0}
-            radius={16}
+            radius={22}
+            backgroundColor={t.cardGlassStrong}
             testID="brio-studio-settings"
             style={styles.settingsCard}>
-            {/* Appearance 3-way clean hairline segmented control */}
+            {/* World Sky (Appearance) 3-way tactile segmented pill */}
             <View
               style={[
                 styles.settingsBlock,
@@ -619,7 +782,7 @@ export default function BrioYouScreen() {
                   styles.settingsRowTitle,
                   { color: t.ink, fontFamily: BrioFonts.sans },
                 ]}>
-                Appearance
+                World Sky
               </Text>
 
               <View
@@ -633,6 +796,13 @@ export default function BrioYouScreen() {
                 testID="brio-appearance-picker">
                 {APPEARANCE_SEGMENTS.map((seg) => {
                   const active = activeThemeChoice === seg.id;
+                  const activeIconColor =
+                    seg.id === 'light'
+                      ? t.amber
+                      : seg.id === 'dark'
+                        ? t.violet
+                        : t.sky;
+
                   return (
                     <Pressable
                       key={seg.id}
@@ -646,9 +816,30 @@ export default function BrioYouScreen() {
                         active && {
                           backgroundColor: t.surface,
                           borderColor: t.border,
+                          borderBottomColor: t.cardLip,
                           borderWidth: 1,
+                          borderBottomWidth: 2,
                         },
                       ]}>
+                      {seg.id === 'light' ? (
+                        <Sun
+                          size={14}
+                          color={active ? activeIconColor : t.inkMuted}
+                          strokeWidth={2.2}
+                        />
+                      ) : seg.id === 'dark' ? (
+                        <Moon
+                          size={14}
+                          color={active ? activeIconColor : t.inkMuted}
+                          strokeWidth={2.2}
+                        />
+                      ) : (
+                        <Sparkles
+                          size={14}
+                          color={active ? activeIconColor : t.inkMuted}
+                          strokeWidth={2.2}
+                        />
+                      )}
                       <Text
                         numberOfLines={1}
                         style={[
@@ -676,9 +867,12 @@ export default function BrioYouScreen() {
               <View
                 style={[
                   styles.settingsIconBadge,
-                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                  {
+                    backgroundColor: t.primarySoft,
+                    borderColor: hexAlpha(t.primary, 0.28),
+                  },
                 ]}>
-                <Volume2 size={16} color={t.inkSecondary} strokeWidth={2} />
+                <Volume2 size={16} color={t.primarySoftText} strokeWidth={2.1} />
               </View>
               <Text
                 style={[
@@ -705,9 +899,12 @@ export default function BrioYouScreen() {
               <View
                 style={[
                   styles.settingsIconBadge,
-                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                  {
+                    backgroundColor: t.amberSoft,
+                    borderColor: hexAlpha(t.amber, 0.28),
+                  },
                 ]}>
-                <Vibrate size={16} color={t.inkSecondary} strokeWidth={2} />
+                <Vibrate size={16} color={t.amberText} strokeWidth={2.1} />
               </View>
               <Text
                 style={[
@@ -734,9 +931,12 @@ export default function BrioYouScreen() {
               <View
                 style={[
                   styles.settingsIconBadge,
-                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                  {
+                    backgroundColor: t.violetSoft,
+                    borderColor: hexAlpha(t.violet, 0.28),
+                  },
                 ]}>
-                <SlidersHorizontal size={16} color={t.inkSecondary} strokeWidth={2} />
+                <SlidersHorizontal size={16} color={t.violetText} strokeWidth={2.1} />
               </View>
               <Text
                 style={[
@@ -770,9 +970,12 @@ export default function BrioYouScreen() {
               <View
                 style={[
                   styles.settingsIconBadge,
-                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                  {
+                    backgroundColor: t.skySoft,
+                    borderColor: hexAlpha(t.sky, 0.28),
+                  },
                 ]}>
-                <Database size={16} color={t.inkSecondary} strokeWidth={2} />
+                <Database size={16} color={t.skyText} strokeWidth={2.1} />
               </View>
               <Text
                 style={[
@@ -780,16 +983,16 @@ export default function BrioYouScreen() {
                   styles.flex1,
                   { color: t.ink, fontFamily: BrioFonts.sans },
                 ]}>
-                Backups & Data
+                Backups &amp; Data
               </Text>
               <ChevronRight size={17} color={t.inkMuted} strokeWidth={2} />
             </Pressable>
 
-            {/* About */}
+            {/* About Brain Training */}
             <Pressable
               onPress={() => navigateTo('/about')}
               accessibilityRole="button"
-              accessibilityLabel="About"
+              accessibilityLabel="About Brain Training"
               testID="profile-about"
               style={({ pressed }) => [
                 styles.settingsRow,
@@ -801,9 +1004,12 @@ export default function BrioYouScreen() {
               <View
                 style={[
                   styles.settingsIconBadge,
-                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                  {
+                    backgroundColor: t.mintSoft,
+                    borderColor: hexAlpha(t.mint, 0.28),
+                  },
                 ]}>
-                <Info size={16} color={t.inkSecondary} strokeWidth={2} />
+                <Info size={16} color={t.mintText} strokeWidth={2.1} />
               </View>
               <Text
                 style={[
@@ -811,7 +1017,7 @@ export default function BrioYouScreen() {
                   styles.flex1,
                   { color: t.ink, fontFamily: BrioFonts.sans },
                 ]}>
-                About
+                About Brain Training
               </Text>
               <ChevronRight size={17} color={t.inkMuted} strokeWidth={2} />
             </Pressable>
@@ -819,7 +1025,7 @@ export default function BrioYouScreen() {
         </View>
       </ScrollView>
 
-      {/* Calm Full-Screen Milestone Inspection Modal */}
+      {/* Relic Inspection Modal */}
       <Modal
         visible={inspected !== null}
         transparent
@@ -829,6 +1035,10 @@ export default function BrioYouScreen() {
         <View
           style={[styles.modalRoot, { backgroundColor: t.canvas }]}
           testID="brio-trophy-modal">
+          <WorldBackdrop
+            scene="observatory"
+            veilOpacity={t.dark ? 0.44 : 0.26}
+          />
           {inspected ? (
             <View style={styles.modalColumn}>
               {/* Top-Right Close Button */}
@@ -840,50 +1050,67 @@ export default function BrioYouScreen() {
                 <BrioPressable
                   onPress={closeMilestone}
                   haptic="selection"
-                  accessibilityLabel="Close milestone details"
+                  accessibilityLabel="Close relic details"
                   testID="brio-trophy-modal-x"
                   style={[
                     styles.modalCloseBtn,
                     {
-                      backgroundColor: t.surface,
+                      backgroundColor: t.cardGlassStrong,
                       borderColor: t.border,
+                      borderBottomColor: t.cardLip,
                     },
                   ]}>
-                  <X size={18} color={t.inkSecondary} strokeWidth={2.2} />
+                  <X size={18} color={t.ink} strokeWidth={2.2} />
                 </BrioPressable>
               </View>
 
-              {/* Centered Ceramic Emblem Showcase */}
+              {/* Centered Floating Relic Showcase */}
               <View style={styles.modalStage}>
-                <View
-                  style={[
-                    styles.modalEmblemFrame,
-                    {
-                      backgroundColor: t.surface,
-                      borderColor: t.border,
-                    },
-                  ]}>
-                  <Image
-                    source={inspected.trophy.art}
+                <FloatingBob amplitude={4} duration={3400}>
+                  <View
                     style={[
-                      styles.modalEmblemImg,
-                      { opacity: inspected.unlocked ? 1 : 0.48 },
-                    ]}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
+                      styles.modalMedallionOuter,
+                      {
+                        borderColor: inspected.unlocked
+                          ? t.mint
+                          : inspected.trophy.accent,
+                        backgroundColor: t.dark
+                          ? hexAlpha(
+                              inspected.unlocked ? t.mint : inspected.trophy.accent,
+                              0.18,
+                            )
+                          : inspected.trophy.pastelBg,
+                        boxShadow: inspected.unlocked
+                          ? '0 14px 36px rgba(25, 148, 110, 0.34)'
+                          : `0 12px 30px ${hexAlpha(inspected.trophy.accent, 0.24)}`,
+                      },
+                    ]}>
+                    <View style={styles.modalEmblemFrame}>
+                      <Image
+                        source={inspected.trophy.art}
+                        style={[
+                          styles.modalEmblemImg,
+                          { opacity: inspected.unlocked ? 1 : 0.56 },
+                        ]}
+                        resizeMode="cover"
+                        accessibilityIgnoresInvertColors
+                      />
+                    </View>
+                  </View>
+                </FloatingBob>
 
                 <View
                   style={[
                     styles.modalStatusPill,
                     {
-                      backgroundColor: inspected.unlocked ? t.mintSoft : t.surfaceAlt,
-                      borderColor: t.border,
+                      backgroundColor: inspected.unlocked ? t.mintSoft : t.cardGlassStrong,
+                      borderColor: inspected.unlocked
+                        ? hexAlpha(t.mint, 0.45)
+                        : t.border,
                     },
                   ]}>
                   {inspected.unlocked ? (
-                    <Check size={13} color={t.mint} strokeWidth={2.6} />
+                    <Check size={13} color={t.mint} strokeWidth={2.8} />
                   ) : null}
                   <Text
                     style={[
@@ -893,7 +1120,7 @@ export default function BrioYouScreen() {
                         fontFamily: BrioFonts.sans,
                       },
                     ]}>
-                    {inspected.unlocked ? 'Completed' : 'In Progress'}
+                    {inspected.unlocked ? 'Unlocked' : 'In Progress'}
                   </Text>
                 </View>
 
@@ -915,7 +1142,8 @@ export default function BrioYouScreen() {
 
                 <TactileCard
                   padding={16}
-                  radius={16}
+                  radius={18}
+                  backgroundColor={t.cardGlassStrong}
                   style={styles.modalProgressCard}>
                   <View style={styles.modalProgressHeader}>
                     <Text
@@ -938,8 +1166,8 @@ export default function BrioYouScreen() {
                   </View>
                   <ShinyProgressBar
                     progress={inspected.progress}
-                    color={inspected.unlocked ? t.mint : t.primary}
-                    height={6}
+                    color={inspected.unlocked ? t.mint : inspected.trophy.accent}
+                    height={8}
                   />
                 </TactileCard>
               </View>
@@ -977,7 +1205,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 
-  /* Header */
+  /* Camp Header */
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -986,21 +1214,40 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 26,
-    fontWeight: '800',
+    fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.5,
   },
 
-  /* Composed Identity Card */
+  /* Hero Explorer Pavilion Card */
   heroCard: {
     gap: 18,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  pavilionRim: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.5,
+    borderRadius: 999,
   },
   heroCenter: {
     alignItems: 'center',
   },
+  crestHalo: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    borderWidth: 2.5,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emblemFrame: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
+    width: '100%',
+    height: '100%',
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -1009,22 +1256,26 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   rankTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.35,
-    marginTop: 12,
+    fontSize: 24,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: -0.4,
+    marginTop: 14,
     textAlign: 'center',
   },
   levelPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
-    marginTop: 6,
+    marginTop: 7,
   },
   levelPillText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   xpMeterBlock: {
     width: '100%',
@@ -1041,25 +1292,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  statCell: {
+  crystalCell: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 11,
+    paddingVertical: 12,
     paddingHorizontal: 8,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    gap: 3,
+    borderBottomWidth: 2.5,
+    gap: 4,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  crystalGleam: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 2,
+    borderBottomLeftRadius: 999,
+    borderBottomRightRadius: 999,
   },
   statValue: {
-    fontSize: 16,
+    fontSize: 16.5,
     fontWeight: '700',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   statLabel: {
     fontSize: 11.5,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 
   /* Section Header */
@@ -1072,17 +1335,23 @@ const styles = StyleSheet.create({
     marginBottom: -4,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: DISPLAY_WEIGHT_SEMI,
     letterSpacing: -0.3,
   },
+  sectionCountPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   sectionCount: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
 
-  /* Milestones 2-Column Grid */
+  /* Relic Trophy Vault 2-Column Grid */
   milestoneGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1095,7 +1364,7 @@ const styles = StyleSheet.create({
   milestoneCard: {
     alignItems: 'center',
     position: 'relative',
-    minHeight: 150,
+    minHeight: 160,
     justifyContent: 'space-between',
     gap: 10,
   },
@@ -1103,19 +1372,27 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
+  medallionRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    borderWidth: 2,
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   milestoneArtFrame: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: '100%',
+    height: '100%',
+    borderRadius: 17,
     overflow: 'hidden',
   },
   milestoneArtImg: {
@@ -1123,8 +1400,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   milestoneTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: DISPLAY_WEIGHT_SEMI,
     textAlign: 'center',
     letterSpacing: -0.15,
   },
@@ -1139,40 +1416,68 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Rewards & Streak Protection Row */
+  /* Treasure Vault & Streak Shields Portal */
   rewardsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
+  },
+  rewardsChestAnchor: {
+    position: 'relative',
+    flexShrink: 0,
   },
   rewardsThumbWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+    width: 60,
+    height: 60,
+    borderRadius: 17,
+    borderWidth: 2,
     overflow: 'hidden',
-    flexShrink: 0,
   },
   rewardsThumb: {
     width: '100%',
     height: '100%',
   },
+  rewardsBadgePip: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rewardsBadgePipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   rewardsCopy: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 3,
   },
   rewardsTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.15,
+    fontSize: 16,
+    fontWeight: DISPLAY_WEIGHT_SEMI,
+    letterSpacing: -0.2,
   },
   rewardsSubtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    fontSize: 13,
+  },
+  rewardsArrowPill: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 
-  /* Clean Studio Settings */
+  /* Game World Settings */
   settingsCard: {
     overflow: 'hidden',
   },
@@ -1184,18 +1489,20 @@ const styles = StyleSheet.create({
   },
   segmentTrack: {
     flexDirection: 'row',
-    padding: 3,
-    borderRadius: 12,
+    padding: 4,
+    borderRadius: 14,
     borderWidth: 1,
-    gap: 3,
+    gap: 4,
   },
   segmentPill: {
     flex: 1,
-    minHeight: 34,
-    borderRadius: 9,
+    flexDirection: 'row',
+    minHeight: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    gap: 5,
+    paddingHorizontal: 6,
   },
   segmentLabel: {
     fontSize: 13,
@@ -1207,15 +1514,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderBottomWidth: 1,
-    minHeight: 54,
+    minHeight: 56,
   },
   settingsRowLast: {
     borderBottomWidth: 0,
   },
   settingsIconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1242,7 +1549,7 @@ const styles = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(15, 23, 42, 0.18)',
   },
 
-  /* Full-Screen Milestone Inspection Modal */
+  /* Relic Inspection Modal */
   modalRoot: {
     flex: 1,
     paddingHorizontal: 24,
@@ -1260,8 +1567,9 @@ const styles = StyleSheet.create({
   modalCloseBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1270,11 +1578,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  modalMedallionOuter: {
+    width: 148,
+    height: 148,
+    borderRadius: 36,
+    borderWidth: 3,
+    padding: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalEmblemFrame: {
-    width: 136,
-    height: 136,
-    borderRadius: 28,
-    borderWidth: 1,
+    width: '100%',
+    height: '100%',
+    borderRadius: 29,
     overflow: 'hidden',
   },
   modalEmblemImg: {
@@ -1285,19 +1601,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
-    marginTop: 18,
+    marginTop: 20,
   },
   modalStatusText: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   modalTitle: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 26,
+    fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.4,
     textAlign: 'center',
     marginTop: 12,
@@ -1308,7 +1624,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     textAlign: 'center',
     marginTop: 6,
-    maxWidth: 290,
+    maxWidth: 300,
   },
   modalProgressCard: {
     width: '100%',

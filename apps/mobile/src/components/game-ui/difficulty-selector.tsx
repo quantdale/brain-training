@@ -1,13 +1,14 @@
 /**
- * DifficultySelector — Clean Elevate segmented control for difficulty levels.
+ * DifficultySelector — Sculpted tactile game difficulty keys.
  *
- * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` in a 1px hairline
- * track with a poised Slate-Cobalt active fill and zero chunky bottom lip.
+ * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` as physical stone-key
+ * pills with bottom lip depth (`borderBottomWidth: 2.5`) and a luminous
+ * glowing selected state inside a frosted recessed tray.
  */
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BrioFonts, useBrioHapticsEnabled, useBrioTheme } from '@/brio/theme';
+import { BrioFonts, hexAlpha, useBrioHapticsEnabled, useBrioTheme } from '@/brio/theme';
 import { DIFFICULTY_LABELS, testId } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
 
@@ -51,25 +52,37 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
             }}
             style={({ pressed }) => [
               styles.pill,
+              {
+                borderBottomWidth: pressed ? 1 : 2.5,
+                transform: [{ translateY: pressed ? 1.5 : 0 }],
+              },
               isSelected
                 ? {
                     backgroundColor: t.primary,
-                    borderColor: 'transparent',
+                    borderColor: t.dark
+                      ? 'rgba(255, 204, 190, 0.44)'
+                      : 'rgba(255, 255, 255, 0.36)',
+                    borderBottomColor: t.primaryLip,
+                    boxShadow: t.dark
+                      ? `0 4px 14px ${hexAlpha(t.primary, 0.46)}`
+                      : `0 4px 12px ${hexAlpha(t.primary, 0.30)}`,
                   }
                 : {
-                    backgroundColor: pressed ? t.surface : 'transparent',
-                    borderColor: pressed ? t.border : 'transparent',
+                    backgroundColor: pressed ? t.cardGlassStrong : t.cardGlass,
+                    borderColor: t.border,
+                    borderBottomColor: t.cardLip,
                   },
             ]}>
+            {isSelected ? <View style={styles.selectedGleam} /> : null}
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.82}
+              minimumFontScale={0.78}
               style={[
                 styles.label,
                 {
                   color: isSelected ? t.primaryOn : t.inkSecondary,
-                  fontWeight: isSelected ? '700' : '600',
+                  fontWeight: isSelected ? '800' : '600',
                   fontFamily: BrioFonts.display,
                 },
               ]}>
@@ -86,22 +99,32 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 3,
-    borderRadius: 12,
+    padding: 4,
+    borderRadius: 16,
     borderWidth: 1,
-    gap: 3,
+    gap: 5,
   },
   pill: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: 9,
+    minHeight: 42,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
+    overflow: 'hidden',
+  },
+  selectedGleam: {
+    position: 'absolute',
+    top: 0,
+    left: 6,
+    right: 6,
+    height: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.30)',
   },
   label: {
-    fontSize: 12.5,
+    fontSize: 12,
     letterSpacing: -0.1,
   },
 });

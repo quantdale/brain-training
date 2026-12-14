@@ -24,6 +24,30 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
+
+const WEB_THEME_STORAGE_KEY = 'brain-training.themeId';
+
+function readWebStoredThemeId(): string | null {
+  if (Platform.OS !== 'web') return null;
+  try {
+    const val = typeof window !== 'undefined' ? window.localStorage?.getItem(WEB_THEME_STORAGE_KEY) : null;
+    return typeof val === 'string' && val.length > 0 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeWebStoredThemeId(id: string): void {
+  if (Platform.OS !== 'web') return;
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage?.setItem(WEB_THEME_STORAGE_KEY, id);
+    }
+  } catch {
+    // Ignore restricted web storage environments.
+  }
+}
 
 import { readCosmeticSettings, setActiveCosmetics } from '@/cosmetics';
 import { DEFAULT_THEME_ID, getThemeOption, THEME_SETTINGS_KEY } from '@/theme/registry';
@@ -108,7 +132,10 @@ export function SettingsProvider({
   const [reduceAnimationsOverride, setReduceAnimationsOverride] = useState<boolean | undefined>(
     initialReduceAnimations,
   );
-  const [themeId, updateThemeId] = useState<string>(initialThemeId);
+  const [themeId, updateThemeId] = useState<string>(() => {
+    if (initialThemeId !== DEFAULT_THEME_ID) return initialThemeId;
+    return readWebStoredThemeId() ?? initialThemeId;
+  });
   // Latest committed settings, so two synchronous toggles compose correctly
   // without reading state inside a setState updater. Persistence is a side
   // effect: React may replay/discard an updater, so a discarded concurrent
@@ -143,7 +170,10 @@ export function SettingsProvider({
   );
 
   const setThemeId = useCallback((id: string) => {
-    if (!preferenceChangesBlocked()) updateThemeId(id);
+    if (!preferenceChangesBlocked()) {
+      updateThemeId(id);
+      writeWebStoredThemeId(id);
+    }
   }, []);
 
   const hydratePreferences = useCallback((profileSettings: Record<string, unknown>) => {

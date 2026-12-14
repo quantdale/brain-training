@@ -15,10 +15,12 @@
  * paused time is excluded from the per-problem budget exactly — pausing
  * cannot be used to gain thinking time (see reducer.ts docs).
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme, type BrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   isDevBuild,
   liveAudioHaptics,
@@ -29,8 +31,7 @@ import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { GameButton, StatRow } from '@/components/game-ui';
+import { StatRow, usePrefersReducedMotion } from '@/components/game-ui';
 import {
   GameHost,
   GameResults,
@@ -39,10 +40,8 @@ import {
 } from '@/components/game-host';
 import type { GameHostView } from '@/components/game-host';
 import { useSafeBack } from '@/components/ui';
+import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
 
-import { FeedbackPanel } from './components/feedback';
-import { NumberPad } from './components/number-pad';
-import { ProblemDisplay } from './components/problem';
 import { QaPanel } from './components/qa-panel';
 import { Tutorial } from './components/tutorial';
 import { mathParamsFromProfile, sessionChallengeRating } from './difficulty';
@@ -58,7 +57,7 @@ import {
 } from './session';
 import type { SessionPersistence } from './session';
 import { ownsContinuation, GAME_ID, createInitialMathState } from './types';
-import type { MathAction } from './types';
+import type { MathAction, MathProblem, MathRoundOutcome } from './types';
 import { SCORING_VERSION } from './versions';
 
 /** Budget ticker granularity in ms (drives both display and timeout checks). */
@@ -89,7 +88,7 @@ export default function MathScreen(props: MathScreenProps = {}) {
     persistSession = dbSessionPersister,
     xpHook = pipelineXpRatingHook,
   } = props;
-  const theme = useTheme();
+  const t = useBrioTheme();
   const goBack = useSafeBack('/games');
   const [state, dispatch] = useReducer(mathGameReducer, undefined, createInitialMathState);
 
@@ -453,34 +452,33 @@ export default function MathScreen(props: MathScreenProps = {}) {
             <View
               style={styles.section}
               testID={testId(GAME_ID, 'problem', String(state.problemIndex + 1))}>
-              <ProblemDisplay problem={state.problem} input={state.input} />
+              <ObservatoryEquationCard problem={state.problem} input={state.input} />
               {state.problemBudgetMs > 0 ? (
                 <TimerBar
                   remainingMs={remainingMs}
                   totalMs={state.problemBudgetMs}
-                  theme={theme}
+                  t={t}
                 />
               ) : null}
               <View style={styles.padRow}>
-                <GameButton
-                  small
-                  variant="secondary"
+                <ClearKeycap
                   testID={testId(GAME_ID, 'clear')}
-                  label="Clear"
+                  hasInput={state.input.length > 0}
                   onPress={handleClearInput}
                 />
               </View>
-              <NumberPad
+              <ClockworkNumberPad
                 onDigit={handleDigit}
                 onBackspace={handleBackspace}
                 onSubmit={handleSubmit}
+                hasInput={state.input.length > 0}
               />
             </View>
           ) : null}
 
           {state.phase === 'feedback' && state.problem !== null && state.outcome !== null ? (
             <View style={styles.section}>
-              <FeedbackPanel
+              <ClockworkFeedbackCard
                 outcome={state.outcome}
                 problem={state.problem}
                 enteredAnswer={state.enteredAnswer}
@@ -549,29 +547,782 @@ export default function MathScreen(props: MathScreenProps = {}) {
   );
 }
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+/** Clockwork Spire observatory brass & cobalt pigments. */
+const OBSERVATORY_GOLD = '#D9A441';
+const OBSERVATORY_GOLD_SOFT = '#F0C978';
+const SPIRE_COBALT = '#345ED4';
+const SPIRE_COBALT_DARK = '#6E9CFF';
+const SPIRE_COBALT_LIP = '#20409E';
+const EMERALD_FACE = '#1C9B74';
+const EMERALD_PRESSED = '#22B488';
+const EMERALD_RIM = '#62E2B9';
+const EMERALD_LIP = '#0E664B';
+const CORAL_FACE = '#D64257';
+const CORAL_RIM = '#FF8697';
+const CORAL_LIP = '#942134';
+
+const KEYCAP_LIP_IDLE = 4;
+const KEYCAP_LIP_PRESSED = 1.5;
+
+const PAD_ROWS: readonly (readonly (number | 'backspace' | 'submit')[])[] = [
+  [1, 2, 3],
+  [4, 5, 6],
+  [7, 8, 9],
+  ['backspace', 0, 'submit'],
+];
+
+/** Crisp luminous observatory dial card for the active equation. */
+function ObservatoryEquationCard({
+  problem,
+  input,
+}: {
+  readonly problem: MathProblem;
+  readonly input: string;
+}) {
+  const t = useBrioTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const popScale = useRef(new Animated.Value(1)).current;
+  const hasInput = input.length > 0;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      popScale.setValue(1);
+      return;
+    }
+    popScale.setValue(hasInput ? 1.06 : 0.97);
+    const anim = Animated.spring(popScale, {
+      toValue: 1,
+      friction: 6,
+      tension: 260,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    });
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [input, hasInput, reducedMotion, popScale]);
+
+  const cobalt = t.dark ? SPIRE_COBALT_DARK : SPIRE_COBALT;
+  const dialBorder = t.dark
+    ? 'rgba(130, 174, 255, 0.34)'
+    : 'rgba(52, 94, 212, 0.28)';
+  const dialLip = t.dark ? 'rgba(6, 10, 26, 0.94)' : '#C6D2EA';
+  const slotBg = hasInput
+    ? t.dark
+      ? hexAlpha(SPIRE_COBALT_DARK, 0.2)
+      : t.domains.math.soft
+    : t.surfaceAlt;
+  const slotBorder = hasInput ? cobalt : hexAlpha(OBSERVATORY_GOLD, t.dark ? 0.42 : 0.45);
+
+  return (
+    <View
+      style={[
+        styles.dialCard,
+        {
+          backgroundColor: t.cardGlass,
+          borderColor: dialBorder,
+          borderBottomColor: dialLip,
+        },
+      ]}>
+      {/* Luminous golden-cobalt hairline accent & specular top rim */}
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.dialTopGoldLine,
+          {
+            pointerEvents: 'none',
+            backgroundColor: hexAlpha(
+              t.dark ? OBSERVATORY_GOLD_SOFT : OBSERVATORY_GOLD,
+              t.dark ? 0.58 : 0.65,
+            ),
+          },
+        ]}
+      />
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.dialSpecularRim,
+          {
+            pointerEvents: 'none',
+            backgroundColor: t.rimHighlight,
+          },
+        ]}
+      />
+
+      {/* Observatory brass/cobalt operator dial header */}
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.dialHeader, { pointerEvents: 'none' }]}>
+        <View
+          style={[
+            styles.dialTick,
+            { backgroundColor: hexAlpha(OBSERVATORY_GOLD, t.dark ? 0.45 : 0.5) },
+          ]}
+        />
+        <View
+          style={[
+            styles.operatorDialChip,
+            {
+              backgroundColor: t.domains.math.soft,
+              borderColor: hexAlpha(
+                t.dark ? OBSERVATORY_GOLD_SOFT : SPIRE_COBALT,
+                t.dark ? 0.42 : 0.32,
+              ),
+            },
+          ]}>
+          <View
+            style={[
+              styles.operatorDot,
+              { backgroundColor: t.dark ? OBSERVATORY_GOLD_SOFT : OBSERVATORY_GOLD },
+            ]}
+          />
+          <Text style={[styles.operatorDialGlyph, { color: t.domains.math.softText }]}>
+            {problem.secondOperator !== undefined
+              ? `${problem.operator} ${problem.secondOperator}`
+              : problem.operator}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.dialTick,
+            { backgroundColor: hexAlpha(OBSERVATORY_GOLD, t.dark ? 0.45 : 0.5) },
+          ]}
+        />
+      </View>
+
+      {/* Generous display tabular JetBrainsMono equation readout */}
+      <View style={styles.equationRow} testID={testId(GAME_ID, 'problem-text')} accessible>
+        <Text
+          style={[styles.operand, { color: t.ink }]}
+          testID={testId(GAME_ID, 'problem-left')}>
+          {problem.left}
+        </Text>
+        <Text style={[styles.operator, { color: cobalt }]}>
+          {problem.operator}
+        </Text>
+        <Text
+          style={[styles.operand, { color: t.ink }]}
+          testID={testId(GAME_ID, 'problem-right')}>
+          {problem.right}
+        </Text>
+        {problem.secondOperator !== undefined ? (
+          <>
+            <Text
+              style={[styles.operator, { color: cobalt }]}
+              testID={testId(GAME_ID, 'problem-second-op')}>
+              {problem.secondOperator}
+            </Text>
+            <Text
+              style={[styles.operand, { color: t.ink }]}
+              testID={testId(GAME_ID, 'problem-second-operand')}>
+              {problem.secondOperand}
+            </Text>
+          </>
+        ) : null}
+        <Text style={[styles.equals, { color: t.inkSecondary }]}>=</Text>
+        <Animated.View
+          style={[
+            styles.answerSlot,
+            {
+              backgroundColor: slotBg,
+              borderColor: slotBorder,
+              borderBottomColor: hasInput
+                ? t.dark
+                  ? '#355BB8'
+                  : SPIRE_COBALT_LIP
+                : t.border,
+              transform: [{ scale: popScale }],
+            },
+          ]}>
+          <Text
+            style={[
+              styles.answerText,
+              { color: hasInput ? cobalt : t.inkMuted },
+            ]}
+            testID={testId(GAME_ID, 'answer-input')}
+            accessibilityLabel={`Your answer: ${hasInput ? input : 'empty'}`}>
+            {hasInput ? input : '?'}
+          </Text>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+/** Sculpted miniature 3D clear keycap above the keypad. */
+function ClearKeycap({
+  testID,
+  hasInput,
+  onPress,
+}: {
+  readonly testID: string;
+  readonly hasInput: boolean;
+  readonly onPress: (event?: GestureResponderEvent) => void;
+}) {
+  const t = useBrioTheme();
+  const [pressed, setPressed] = useState(false);
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel="Clear"
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      onPress={onPress}
+      style={styles.clearWrap}>
+      <View
+        style={[
+          styles.clearFace,
+          {
+            backgroundColor: pressed
+              ? t.coralSoft
+              : hasInput
+                ? t.cardGlassStrong
+                : t.cardGlass,
+            borderColor: pressed
+              ? CORAL_FACE
+              : hasInput
+                ? hexAlpha(t.coral, t.dark ? 0.48 : 0.36)
+                : t.border,
+            borderBottomColor: pressed
+              ? CORAL_LIP
+              : hasInput
+                ? hexAlpha(t.coral, t.dark ? 0.6 : 0.44)
+                : t.cardLip,
+            borderBottomWidth: pressed ? 1.5 : 3.5,
+            marginTop: pressed ? 2 : 0,
+          },
+        ]}>
+        <View
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.keySpecular,
+            { pointerEvents: 'none', backgroundColor: t.rimHighlight },
+          ]}
+        />
+        <Text
+          style={[
+            styles.clearLabel,
+            { color: pressed || hasInput ? t.coralText : t.inkSecondary },
+          ]}>
+          Clear
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Sculpted 3×4 Clockwork Spire physical 3D keycap keypad. */
+const ClockworkNumberPad = memo(function ClockworkNumberPad({
+  onDigit,
+  onBackspace,
+  onSubmit,
+  hasInput,
+}: {
+  readonly onDigit: (digit: number, event?: GestureResponderEvent) => void;
+  readonly onBackspace: (event?: GestureResponderEvent) => void;
+  readonly onSubmit: (event?: GestureResponderEvent) => void;
+  readonly hasInput: boolean;
+}) {
+  const t = useBrioTheme();
+
+  return (
+    <View
+      style={[
+        styles.padTray,
+        {
+          backgroundColor: t.surfaceAlt,
+          borderColor: t.dark
+            ? 'rgba(168, 200, 255, 0.24)'
+            : 'rgba(186, 166, 144, 0.65)',
+          borderTopColor: t.dark
+            ? 'rgba(6, 10, 26, 0.62)'
+            : 'rgba(164, 142, 118, 0.5)',
+        },
+      ]}
+      testID={testId(GAME_ID, 'number-pad')}
+      accessible={false}>
+      {PAD_ROWS.map((row, rowIndex) => (
+        <View key={rowIndex} style={styles.padGridRow}>
+          {row.map((key) => {
+            if (key === 'backspace') {
+              return (
+                <ClockworkKeycap
+                  key="backspace"
+                  icon="backspace"
+                  accessibilityLabel="Delete last digit"
+                  testID={testId(GAME_ID, 'backspace')}
+                  onPress={onBackspace}
+                />
+              );
+            }
+            if (key === 'submit') {
+              return (
+                <ClockworkKeycap
+                  key="submit"
+                  icon="check"
+                  accessibilityLabel="Submit answer"
+                  testID={testId(GAME_ID, 'submit')}
+                  onPress={onSubmit}
+                  accent
+                  ready={hasInput}
+                />
+              );
+            }
+            return (
+              <ClockworkKeycap
+                key={key}
+                label={String(key)}
+                accessibilityLabel={`Digit ${key}`}
+                testID={testId(GAME_ID, 'digit', String(key))}
+                onPressDigit={onDigit}
+                digit={key}
+              />
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+});
+
+interface ClockworkKeycapProps {
+  readonly label?: string;
+  readonly icon?: AppIconName;
+  readonly accessibilityLabel: string;
+  readonly testID: string;
+  readonly onPress?: (event?: GestureResponderEvent) => void;
+  readonly onPressDigit?: (digit: number, event?: GestureResponderEvent) => void;
+  readonly digit?: number;
+  readonly accent?: boolean;
+  readonly ready?: boolean;
+}
+
+const ClockworkKeycap = memo(function ClockworkKeycap({
+  label,
+  icon,
+  accessibilityLabel,
+  testID,
+  onPress,
+  onPressDigit,
+  digit,
+  accent = false,
+  ready = false,
+}: ClockworkKeycapProps) {
+  const t = useBrioTheme();
+  const [isPressed, setIsPressed] = useState(false);
+  const isBackspace = icon === 'backspace';
+
+  // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
+  // and backspace keys, with an `onPress` fallback when `onPressIn` was not
+  // delivered. Submit (`accent`) keeps authoritative verdict haptics in `handleSubmit`.
+  const pressInHapticFired = useRef(false);
+
+  const handlePressIn = () => {
+    setIsPressed(true);
+    if (!accent) {
+      pressInHapticFired.current = true;
+      liveAudioHaptics.haptic('light');
+    }
+  };
+
+  const handlePressOut = () => {
+    setIsPressed(false);
+    if (!accent) {
+      pressInHapticFired.current = false;
+    }
+  };
+
+  const handlePress = (event: GestureResponderEvent) => {
+    if (!accent && !pressInHapticFired.current) {
+      liveAudioHaptics.haptic('light');
+    }
+    pressInHapticFired.current = false;
+    if (onPressDigit !== undefined && digit !== undefined) {
+      onPressDigit(digit, event);
+    } else {
+      onPress?.(event);
+    }
+  };
+
+  const faceBg = accent
+    ? isPressed
+      ? EMERALD_PRESSED
+      : ready
+        ? EMERALD_FACE
+        : SPIRE_COBALT
+    : isBackspace
+      ? isPressed
+        ? CORAL_FACE
+        : t.coralSoft
+      : isPressed
+        ? t.dark
+          ? '#26376B'
+          : '#EEF3FF'
+        : t.dark
+          ? '#1A254B'
+          : t.surface;
+
+  const borderColor = accent
+    ? ready || isPressed
+      ? EMERALD_RIM
+      : t.dark
+        ? '#7AA4FF'
+        : '#5D83E6'
+    : isBackspace
+      ? isPressed
+        ? CORAL_RIM
+        : hexAlpha(CORAL_FACE, t.dark ? 0.52 : 0.36)
+      : isPressed
+        ? t.dark
+          ? SPIRE_COBALT_DARK
+          : SPIRE_COBALT
+        : t.dark
+          ? 'rgba(182, 208, 255, 0.28)'
+          : 'rgba(214, 192, 168, 0.92)';
+
+  const lipColor = accent
+    ? ready || isPressed
+      ? EMERALD_LIP
+      : SPIRE_COBALT_LIP
+    : isBackspace
+      ? CORAL_LIP
+      : t.dark
+        ? '#080D21'
+        : t.cardLip;
+
+  const topRimColor = accent
+    ? ready || isPressed
+      ? 'rgba(205, 255, 238, 0.62)'
+      : 'rgba(216, 232, 255, 0.5)'
+    : isBackspace
+      ? isPressed
+        ? 'rgba(255, 224, 230, 0.55)'
+        : 'rgba(255, 255, 255, 0.42)'
+      : t.dark
+        ? 'rgba(215, 232, 255, 0.24)'
+        : 'rgba(255, 255, 255, 0.95)';
+
+  const glyphColor = accent
+    ? '#FFFFFF'
+    : isBackspace
+      ? isPressed
+        ? '#FFFFFF'
+        : t.coralText
+      : isPressed
+        ? t.dark
+          ? '#FFFFFF'
+          : SPIRE_COBALT
+        : t.ink;
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: false }}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
+      style={styles.keyWrap}>
+      <View
+        style={[
+          styles.keyFace,
+          {
+            backgroundColor: faceBg,
+            borderColor,
+            borderBottomColor: lipColor,
+            borderBottomWidth: isPressed ? KEYCAP_LIP_PRESSED : KEYCAP_LIP_IDLE,
+            marginTop: isPressed ? KEYCAP_LIP_IDLE - KEYCAP_LIP_PRESSED : 0,
+          },
+        ]}>
+        {/* Crisp top specular rim on every sculpted physical keycap */}
+        <View
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.keySpecular,
+            { pointerEvents: 'none', backgroundColor: topRimColor },
+          ]}
+        />
+        {icon ? (
+          <AppIcon
+            name={icon}
+            size={23}
+            color={glyphColor}
+            testID={`control-icon-${icon}`}
+          />
+        ) : (
+          <Text style={[styles.digitLabel, { color: glyphColor }]}>
+            {label}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+});
+
+/** Sculpted emerald/coral/amber instant verdict dial card. */
+function ClockworkFeedbackCard({
+  outcome,
+  problem,
+  enteredAnswer,
+  isLastProblem,
+  onNext,
+}: {
+  readonly outcome: MathRoundOutcome;
+  readonly problem: MathProblem;
+  readonly enteredAnswer: string;
+  readonly isLastProblem: boolean;
+  readonly onNext: () => void;
+}) {
+  const t = useBrioTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const enterScale = useRef(new Animated.Value(reducedMotion ? 1 : 0.95)).current;
+  const enterOpacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const shakeX = useRef(new Animated.Value(0)).current;
+  const [nextPressed, setNextPressed] = useState(false);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      enterScale.setValue(1);
+      enterOpacity.setValue(1);
+      shakeX.setValue(0);
+      return;
+    }
+    enterScale.setValue(0.95);
+    enterOpacity.setValue(0);
+    shakeX.setValue(0);
+
+    const animations: Animated.CompositeAnimation[] = [
+      Animated.spring(enterScale, {
+        toValue: 1,
+        friction: 6.5,
+        tension: 260,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(enterOpacity, {
+        toValue: 1,
+        duration: 130,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ];
+
+    if (outcome === 'incorrect') {
+      animations.push(
+        Animated.sequence([
+          Animated.timing(shakeX, { toValue: -5, duration: 36, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeX, { toValue: 5, duration: 36, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeX, { toValue: -3, duration: 32, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeX, { toValue: 3, duration: 32, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeX, { toValue: 0, duration: 30, useNativeDriver: USE_NATIVE_DRIVER }),
+        ]),
+      );
+    }
+
+    const anim = Animated.parallel(animations);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [outcome, problem.left, problem.right, reducedMotion, enterScale, enterOpacity, shakeX]);
+
+  const verdict =
+    outcome === 'correct'
+      ? {
+          title: 'Correct!',
+          icon: 'check' as const,
+          accent: EMERALD_FACE,
+          lip: EMERALD_LIP,
+          rim: EMERALD_RIM,
+          soft: t.mintSoft,
+          testID: 'feedback-correct',
+        }
+      : outcome === 'incorrect'
+        ? {
+            title: 'Not quite',
+            icon: 'close' as const,
+            accent: CORAL_FACE,
+            lip: CORAL_LIP,
+            rim: CORAL_RIM,
+            soft: t.coralSoft,
+            testID: 'feedback-incorrect',
+          }
+        : {
+            title: "Time's up",
+            icon: 'time' as const,
+            accent: t.amber,
+            lip: t.amberLip,
+            rim: OBSERVATORY_GOLD_SOFT,
+            soft: t.amberSoft,
+            testID: 'feedback-timeout',
+          };
+
+  const cobalt = t.dark ? SPIRE_COBALT_DARK : SPIRE_COBALT;
+  const expected = outcome === 'correct' ? null : `The answer was ${problem.answer}`;
+
+  return (
+    <Animated.View
+      style={[
+        styles.feedbackCard,
+        {
+          backgroundColor: t.cardGlassStrong,
+          borderColor: hexAlpha(verdict.accent, t.dark ? 0.56 : 0.42),
+          borderBottomColor: verdict.lip,
+          opacity: enterOpacity,
+          transform: [{ translateX: shakeX }, { scale: enterScale }],
+        },
+      ]}
+      testID={testId(GAME_ID, 'feedback')}>
+      {/* Sculpted vibrant verdict header band */}
+      <View style={[styles.verdictStage, { backgroundColor: verdict.soft }]}>
+        <View
+          style={[
+            styles.verdictPill,
+            {
+              backgroundColor: verdict.accent,
+              borderColor: verdict.rim,
+              borderBottomColor: verdict.lip,
+            },
+          ]}>
+          <View
+            style={styles.verdictBadge}
+            importantForAccessibility="no-hide-descendants">
+            <AppIcon
+              name={verdict.icon}
+              size={16}
+              color="#FFFFFF"
+              testID={`status-icon-${verdict.icon}`}
+            />
+          </View>
+          <Text
+            style={styles.verdictTitle}
+            testID={testId(GAME_ID, verdict.testID)}>
+            {verdict.title}
+          </Text>
+        </View>
+      </View>
+
+      {/* Recessed tabular equation summary tray */}
+      <View
+        style={[
+          styles.equationStrip,
+          { backgroundColor: t.surfaceAlt, borderColor: t.border },
+        ]}>
+        <Text
+          style={[styles.feedbackEquationText, { color: t.ink }]}
+          testID={testId(GAME_ID, 'feedback-problem')}>
+          {problem.left} {problem.operator} {problem.right}
+          {problem.secondOperator !== undefined
+            ? ` ${problem.secondOperator} ${problem.secondOperand}`
+            : ''}{' '}
+          ={' '}
+          {outcome === 'correct'
+            ? String(problem.answer)
+            : enteredAnswer.length > 0
+              ? enteredAnswer
+              : '—'}
+        </Text>
+        {expected !== null ? (
+          <View
+            style={[
+              styles.expectedPill,
+              {
+                backgroundColor: t.domains.math.soft,
+                borderColor: t.domains.math.softBorder,
+              },
+            ]}>
+            <Text
+              style={[styles.expectedText, { color: cobalt }]}
+              testID={testId(GAME_ID, 'feedback-expected-answer')}>
+              {expected}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Sculpted 3D next-problem keycap */}
+      <View style={styles.feedbackActionRow}>
+        <Pressable
+          testID={testId(GAME_ID, 'next-problem')}
+          accessibilityRole="button"
+          accessibilityLabel={isLastProblem ? 'See results' : 'Next problem'}
+          onPressIn={() => setNextPressed(true)}
+          onPressOut={() => setNextPressed(false)}
+          onPress={onNext}
+          style={styles.nextButtonWrap}>
+          <View
+            style={[
+              styles.nextButtonFace,
+              {
+                backgroundColor:
+                  outcome === 'correct' ? EMERALD_FACE : SPIRE_COBALT,
+                borderColor:
+                  outcome === 'correct' ? EMERALD_RIM : '#7AA4FF',
+                borderBottomColor:
+                  outcome === 'correct' ? EMERALD_LIP : SPIRE_COBALT_LIP,
+                borderBottomWidth: nextPressed ? KEYCAP_LIP_PRESSED : KEYCAP_LIP_IDLE,
+                marginTop: nextPressed ? KEYCAP_LIP_IDLE - KEYCAP_LIP_PRESSED : 0,
+              },
+            ]}>
+            <View
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.keySpecular,
+                {
+                  pointerEvents: 'none',
+                  backgroundColor: 'rgba(255, 255, 255, 0.45)',
+                },
+              ]}
+            />
+            <Text style={styles.nextButtonLabel}>
+              {isLastProblem ? 'See results' : 'Next problem'}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 /** Budget countdown bar (rendered only for timed problems). */
 function TimerBar({
   remainingMs,
   totalMs,
-  theme,
+  t,
 }: {
   remainingMs: number;
   totalMs: number;
-  theme: ReturnType<typeof useTheme>;
+  t: BrioTheme;
 }) {
   const fraction = totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
   const seconds = Math.ceil(remainingMs / 1000);
+  const fillColor =
+    fraction <= 0.2
+      ? CORAL_FACE
+      : fraction <= 0.45
+        ? OBSERVATORY_GOLD
+        : t.dark
+          ? SPIRE_COBALT_DARK
+          : SPIRE_COBALT;
   return (
     <View
-      style={[styles.timerBar, { backgroundColor: theme.border }]}
+      style={[
+        styles.timerBar,
+        {
+          backgroundColor: t.surfaceAlt,
+          borderColor: t.border,
+        },
+      ]}
       testID={testId(GAME_ID, 'timer')}
       accessibilityLabel={`Time remaining ${seconds} second${seconds === 1 ? '' : 's'}`}
       accessible>
       <View
         style={[
           styles.timerFill,
-          // Change 076: time instrument (metric identity) instead of the CTA red.
-          { width: `${Math.round(fraction * 100)}%`, backgroundColor: theme.info },
+          { width: `${Math.round(fraction * 100)}%`, backgroundColor: fillColor },
         ]}
       />
     </View>
@@ -580,15 +1331,284 @@ function TimerBar({
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.three,
+    gap: Spacing.twoHalf,
+  },
+  dialCard: {
+    position: 'relative',
+    alignSelf: 'stretch',
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    paddingHorizontal: Spacing.three,
+    paddingTop: 14,
+    paddingBottom: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    overflow: 'hidden',
+  },
+  dialTopGoldLine: {
+    position: 'absolute',
+    top: 0,
+    left: 28,
+    right: 28,
+    height: 2.5,
+    borderBottomLeftRadius: 99,
+    borderBottomRightRadius: 99,
+  },
+  dialSpecularRim: {
+    position: 'absolute',
+    top: 2,
+    left: 16,
+    right: 16,
+    height: 1.5,
+    borderRadius: 99,
+  },
+  dialHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  dialTick: {
+    width: 18,
+    height: 1.5,
+    borderRadius: 99,
+  },
+  operatorDialChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+  },
+  operatorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 99,
+  },
+  operatorDialGlyph: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  equationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  operand: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 44,
+    lineHeight: 52,
+    fontWeight: '800',
+    letterSpacing: -1.2,
+    fontVariant: ['tabular-nums'],
+  },
+  operator: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 34,
+    lineHeight: 42,
+    fontWeight: '700',
+  },
+  equals: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: '600',
+  },
+  answerSlot: {
+    minWidth: 88,
+    paddingHorizontal: 15,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  answerText: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 42,
+    lineHeight: 48,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
   },
   padRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
   },
-  timerBar: {
-    height: 10,
+  clearWrap: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: 86,
+    justifyContent: 'flex-end',
+  },
+  clearFace: {
+    position: 'relative',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1.25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  clearLabel: {
+    fontFamily: BrioFonts.display,
+    fontSize: 13.5,
+    lineHeight: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  padTray: {
+    gap: 10,
+    alignSelf: 'stretch',
+    padding: 10,
+    borderRadius: 22,
+    borderWidth: 1.5,
+  },
+  padGridRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  keyWrap: {
+    flex: 1,
+    height: 62,
+    minHeight: MIN_TOUCH_TARGET + 14,
+    justifyContent: 'flex-end',
+  },
+  keyFace: {
+    flex: 1,
+    position: 'relative',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  keySpecular: {
+    position: 'absolute',
+    top: 2,
+    left: 8,
+    right: 8,
+    height: 3,
+    borderRadius: 99,
+  },
+  digitLabel: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  feedbackCard: {
+    position: 'relative',
+    alignSelf: 'stretch',
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    overflow: 'hidden',
+    gap: Spacing.twoHalf,
+    paddingBottom: Spacing.three,
+  },
+  verdictStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 16,
+  },
+  verdictPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingLeft: 9,
+    paddingRight: 18,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
+    borderWidth: 1.25,
+    borderBottomWidth: 3,
+  },
+  verdictBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verdictTitle: {
+    fontFamily: BrioFonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.15,
+  },
+  equationStrip: {
+    marginHorizontal: Spacing.three,
+    borderRadius: 16,
+    borderWidth: 1.25,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 14,
+    alignItems: 'center',
+    gap: 8,
+  },
+  feedbackEquationText: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  expectedPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+  },
+  expectedText: {
+    fontFamily: BrioFonts.sans,
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  feedbackActionRow: {
+    paddingHorizontal: Spacing.three,
+    alignItems: 'stretch',
+  },
+  nextButtonWrap: {
+    height: 56,
+    minHeight: MIN_TOUCH_TARGET + 8,
+    justifyContent: 'flex-end',
+  },
+  nextButtonFace: {
+    flex: 1,
+    position: 'relative',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  nextButtonLabel: {
+    fontFamily: BrioFonts.display,
+    fontSize: 16.5,
+    lineHeight: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+  },
+  timerBar: {
+    height: 11,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   timerFill: {

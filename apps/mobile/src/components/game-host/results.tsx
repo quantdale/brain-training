@@ -1,11 +1,12 @@
 /**
- * `<GameResults>` — Calm Elevate Victory / Results Card for GameHost games.
+ * `<GameResults>` — Painted Realm Victory / Results Shrine for GameHost games.
  *
- * Features serene ceramic `BRIO_ART.heroVictoryChest` (on strong outcomes
- * >= 0.72) or domain `world.art` (84×84 rounded, 1px hairline border), subtle
- * `<ConfettiBurst />`, crisp Manrope outcome headline, bold tabular
- * JetBrainsMono `%` score, quiet muted XP/coins pills, neutral 1px stat card
- * wrapping `{children}`, and poised `<TactileButton>` CTAs.
+ * Features a full-bleed painted realm emblem banner, floating double-rimmed
+ * victory medallion (`BRIO_ART.heroVictoryChest` on strong outcomes >= 0.72 or
+ * domain `world.art`), joyful `<ConfettiBurst />` on high scores & completion,
+ * crisp Manrope outcome headline, bold tabular `%` score, gleaming amethyst XP
+ * & golden Coins gem pills, frosted stat card wrapping `{children}`, and
+ * physical 3D `<TactileButton>` actions.
  *
  * Preserves ALL workout-advance CAS logic, persistence error handling,
  * SessionResultRewardCard display, perf instrumentation, and testIDs.
@@ -24,7 +25,6 @@ import {
 } from '@/brio/components';
 import {
   BrioFonts,
-  domainKeyForCategory,
   hexAlpha,
   useBrioTheme,
 } from '@/brio/theme';
@@ -126,7 +126,6 @@ export function GameResults({
   const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
   const definition = getGameDefinition(gameId);
   const world = getBrioWorldByCategory(definition?.primaryCategory);
-  const domainSwatch = t.domains[domainKeyForCategory(definition?.primaryCategory)];
 
   // Dev-only perf seam (campaign 010, debt D4): bracket the session-completion
   // DB write as observed through the persistence lifecycle.
@@ -280,6 +279,11 @@ export function GameResults({
   const nextWorld = nextGameDef ? getBrioWorldByCategory(nextGameDef.primaryCategory) : null;
   const scorePercent = hasScore ? Math.round(normalizedResult * 100) : 0;
   const heroArt = isCelebrate ? BRIO_ART.heroVictoryChest : world.art;
+  const showConfetti =
+    isCelebrate ||
+    strongOutcome ||
+    showWorkoutComplete ||
+    (!hasScore && persistState !== 'failed');
 
   const nextPosition = nextProvenance ? nextProvenance.legIndex + 1 : null;
   const workoutTotalGames =
@@ -310,128 +314,170 @@ export function GameResults({
 
   return (
     <View style={styles.section} testID={testId(gameId, 'results')}>
-      {/* Calm Elevate Victory / Results Card */}
+      {/* Painted Realm Victory / Results Shrine */}
       <View
         testID={testId(gameId, 'result-artifact')}
         accessibilityLiveRegion="polite"
         style={[
           styles.ceremonyCard,
           {
-            backgroundColor: t.surface,
+            backgroundColor: t.cardGlassStrong,
             borderColor: t.border,
+            borderBottomColor: t.cardLip,
+            boxShadow: t.dark
+              ? '0 14px 36px rgba(4, 7, 22, 0.46)'
+              : '0 10px 28px rgba(56, 40, 24, 0.10)',
           },
         ]}>
         <ConfettiBurst
-          trigger={isCelebrate ? 1 : 0}
-          count={10}
-          radius={76}
+          trigger={showConfetti ? 1 : 0}
+          count={18}
+          radius={96}
         />
 
+        {/* Painted realm emblem header banner */}
         <View
           style={[
-            styles.gameTagPill,
-            {
-              backgroundColor: domainSwatch.soft,
-              borderColor: domainSwatch.softBorder,
-            },
+            styles.realmHeaderBanner,
+            { backgroundColor: t.dark ? world.darkBg : world.pastelBg },
           ]}>
-          <View style={[styles.gameTagDot, { backgroundColor: domainSwatch.accent }]} />
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.gameTagText,
-              { color: domainSwatch.softText, fontFamily: BrioFonts.display },
-            ]}>
-            {definition?.name ?? world.name}
-          </Text>
-        </View>
-
-        <View style={styles.artStage}>
-          <FloatingBob amplitude={2.5} duration={3600}>
+          <Image
+            source={world.art}
+            style={styles.realmHeaderImg}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+          <View style={[styles.realmHeaderScrim, { pointerEvents: 'none' }]} />
+          <View style={styles.realmHeaderBadgeRow}>
             <View
               style={[
-                styles.artFrame,
+                styles.gameTagPill,
                 {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
+                  backgroundColor: t.dark
+                    ? 'rgba(14, 21, 48, 0.86)'
+                    : 'rgba(255, 252, 246, 0.92)',
+                  borderColor: t.dark
+                    ? 'rgba(205, 226, 255, 0.28)'
+                    : 'rgba(255, 255, 255, 0.86)',
                 },
               ]}>
-              <Image
-                source={heroArt}
-                style={styles.artImage}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-                testID={testId(gameId, 'result-world')}
+              <View style={[styles.gameTagDot, { backgroundColor: world.accent }]} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.gameTagText,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}>
+                {world.realmTitle} · {definition?.name ?? world.name}
+              </Text>
+            </View>
+          </View>
+        </View>
+        <View style={[styles.realmAccentSeam, { backgroundColor: world.accent }]} />
+
+        <View style={styles.ceremonyBody}>
+          <View style={styles.artStage}>
+            <FloatingBob amplitude={3} duration={3400}>
+              <View
+                style={[
+                  styles.artFrameOuter,
+                  {
+                    backgroundColor: t.cardGlassStrong,
+                    borderColor: hexAlpha(world.accent, t.dark ? 0.65 : 0.48),
+                    borderBottomColor: world.lip,
+                    boxShadow: t.dark
+                      ? `0 8px 22px ${hexAlpha(world.accent, 0.36)}`
+                      : `0 8px 18px ${hexAlpha(world.accent, 0.22)}`,
+                  },
+                ]}>
+                <View
+                  style={[
+                    styles.artFrame,
+                    {
+                      backgroundColor: t.surfaceAlt,
+                      borderColor: t.border,
+                    },
+                  ]}>
+                  <Image
+                    source={heroArt}
+                    style={styles.artImage}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                    testID={testId(gameId, 'result-world')}
+                  />
+                </View>
+              </View>
+            </FloatingBob>
+          </View>
+
+          <Text
+            testID={testId(gameId, 'result-headline')}
+            style={[
+              styles.headline,
+              { color: t.ink, fontFamily: BrioFonts.display },
+            ]}>
+            {headline}
+          </Text>
+
+          {hasScore ? (
+            <View style={styles.scoreBlock}>
+              <AnimatedNumber
+                value={scorePercent}
+                format={(n) => `${Math.round(n)}%`}
+                type="numeralXl"
+                themeColor="text"
+                testID={testId(gameId, 'result-performance')}
               />
             </View>
-          </FloatingBob>
+          ) : null}
+
+          {showReward ? (
+            <View style={styles.rewardPillsRow}>
+              {rewardXp > 0 ? (
+                <View
+                  style={[
+                    styles.rewardPill,
+                    {
+                      backgroundColor: t.violetSoft,
+                      borderColor: hexAlpha(t.violet, t.dark ? 0.52 : 0.36),
+                      borderBottomColor: hexAlpha(t.violetLip, t.dark ? 0.65 : 0.42),
+                    },
+                  ]}>
+                  <Zap size={14} color={t.violetText} strokeWidth={2.4} />
+                  <Text
+                    style={[
+                      styles.rewardPillText,
+                      { color: t.violetText, fontFamily: BrioFonts.monoBold },
+                    ]}>
+                    +{Math.round(rewardXp)} XP
+                  </Text>
+                </View>
+              ) : null}
+              {rewardCoins > 0 ? (
+                <View
+                  style={[
+                    styles.rewardPill,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.38),
+                      borderBottomColor: hexAlpha(t.amberLip, t.dark ? 0.65 : 0.42),
+                    },
+                  ]}>
+                  <Coins size={14} color={t.amberText} strokeWidth={2.4} />
+                  <Text
+                    style={[
+                      styles.rewardPillText,
+                      { color: t.amberText, fontFamily: BrioFonts.monoBold },
+                    ]}>
+                    +{Math.round(rewardCoins)} coins
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {badge ? <View style={styles.badgeSlot}>{badge}</View> : null}
         </View>
-
-        <Text
-          testID={testId(gameId, 'result-headline')}
-          style={[
-            styles.headline,
-            { color: t.ink, fontFamily: BrioFonts.display },
-          ]}>
-          {headline}
-        </Text>
-
-        {hasScore ? (
-          <View style={styles.scoreBlock}>
-            <AnimatedNumber
-              value={scorePercent}
-              format={(n) => `${Math.round(n)}%`}
-              type="numeralXl"
-              themeColor="text"
-              testID={testId(gameId, 'result-performance')}
-            />
-          </View>
-        ) : null}
-
-        {showReward ? (
-          <View style={styles.rewardPillsRow}>
-            {rewardXp > 0 ? (
-              <View
-                style={[
-                  styles.rewardPill,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Zap size={13} color={t.amber} strokeWidth={2.2} />
-                <Text
-                  style={[
-                    styles.rewardPillText,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  +{Math.round(rewardXp)} XP
-                </Text>
-              </View>
-            ) : null}
-            {rewardCoins > 0 ? (
-              <View
-                style={[
-                  styles.rewardPill,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Coins size={13} color={t.amber} strokeWidth={2.2} />
-                <Text
-                  style={[
-                    styles.rewardPillText,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  +{Math.round(rewardCoins)} coins
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        {badge ? <View style={styles.badgeSlot}>{badge}</View> : null}
       </View>
 
       {persistState === 'failed' ? (
@@ -465,7 +511,8 @@ export function GameResults({
             styles.workoutCompleteCard,
             {
               backgroundColor: t.mintSoft,
-              borderColor: hexAlpha(t.mint, t.dark ? 0.36 : 0.24),
+              borderColor: hexAlpha(t.mint, t.dark ? 0.42 : 0.28),
+              borderBottomColor: hexAlpha(t.mintLip, t.dark ? 0.62 : 0.36),
             },
           ]}>
           <View style={styles.completionHeader}>
@@ -515,6 +562,7 @@ export function GameResults({
       {showNextGame ? (
         <TactileCard
           testID={testId(gameId, 'next-context')}
+          backgroundColor={t.cardGlassStrong}
           padding={14}
           radius={22}
           style={styles.upNextCard}>
@@ -634,6 +682,7 @@ export function GameResults({
       </View>
 
       <TactileCard
+        backgroundColor={t.cardGlassStrong}
         padding={16}
         radius={22}
         style={styles.factsCard}
@@ -649,23 +698,52 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ceremonyCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
+    borderBottomWidth: 3.5,
+    overflow: 'hidden',
+  },
+  realmHeaderBanner: {
+    width: '100%',
+    height: 92,
+    position: 'relative',
+    overflow: 'hidden',
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+  },
+  realmHeaderImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  realmHeaderScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(10, 14, 32, 0.26)',
+  },
+  realmHeaderBadgeRow: {
+    paddingTop: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  realmAccentSeam: {
+    height: 3,
+    width: '100%',
+  },
+  ceremonyBody: {
     paddingHorizontal: 22,
-    paddingTop: 22,
     paddingBottom: 24,
     alignItems: 'center',
     gap: 8,
-    overflow: 'hidden',
   },
   gameTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    maxWidth: '100%',
   },
   gameTagDot: {
     width: 7,
@@ -678,16 +756,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.15,
   },
   artStage: {
-    width: 96,
-    height: 96,
+    marginTop: -42,
+    marginBottom: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 4,
+  },
+  artFrameOuter: {
+    padding: 4,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
   },
   artFrame: {
-    width: 84,
-    height: 84,
-    borderRadius: 20,
+    width: 82,
+    height: 82,
+    borderRadius: 19,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -710,21 +793,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: 9,
+    marginTop: 6,
   },
   rewardPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
   },
   rewardPillText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   badgeSlot: {
@@ -732,8 +816,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   workoutCompleteCard: {
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
+    borderBottomWidth: 3,
     padding: 16,
     gap: 6,
   },

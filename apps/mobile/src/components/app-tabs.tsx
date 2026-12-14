@@ -1,12 +1,13 @@
 /**
- * BRIO — Clean Elevate-Style Bottom Navigation Bar (Native).
+ * Brain Training — Floating Sculpted Game Dock (Native).
  *
- * Calm neutral surface, hairline top border, single poised Slate-Cobalt active accent.
- * Five clear destinations: Today · Sprint · Games · Stats · Profile
+ * Hovers cleanly above the painted daylight/starlight game world so the
+ * horizon islands and glowing water stay visible behind the dock.
+ * Five destinations: Quest · Blitz · Worlds · Atlas · Camp
  */
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { BarChart3, Gamepad2, Home, Timer, User } from 'lucide-react-native';
+import { Compass, Map, Shield, Sparkles, Zap } from 'lucide-react-native';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,11 +15,11 @@ import { BrioFonts, useBrioTheme } from '@/brio/theme';
 import { useSettings } from '@/components/settings/settings-provider';
 
 const DESTINATIONS = [
-  { name: 'index', label: 'Today', id: 'tab-home', Icon: Home },
-  { name: 'flow', label: 'Sprint', id: 'tab-flow', Icon: Timer },
-  { name: 'games', label: 'Games', id: 'tab-games', Icon: Gamepad2 },
-  { name: 'progress', label: 'Stats', id: 'tab-progress', Icon: BarChart3 },
-  { name: 'profile', label: 'Profile', id: 'tab-profile', Icon: User },
+  { name: 'index', label: 'Quest', id: 'tab-home', Icon: Compass },
+  { name: 'flow', label: 'Blitz', id: 'tab-flow', Icon: Zap },
+  { name: 'games', label: 'Worlds', id: 'tab-games', Icon: Map },
+  { name: 'progress', label: 'Atlas', id: 'tab-progress', Icon: Sparkles },
+  { name: 'profile', label: 'Camp', id: 'tab-profile', Icon: Shield },
 ] as const;
 
 export function nativeTabLabelFontSize(fontScale: number): number {
@@ -39,7 +40,7 @@ interface DockTabBarProps {
   };
 }
 
-function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
+function GameFloatingDock({ state, descriptors, navigation }: DockTabBarProps) {
   const t = useBrioTheme();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -47,14 +48,24 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
   return (
     <View
       style={[
-        styles.barOuter,
+        styles.dockWrap,
         {
-          backgroundColor: t.navBg,
-          borderTopColor: t.navBorder,
           paddingBottom: Math.max(insets.bottom, 10),
+          pointerEvents: 'box-none',
         },
       ]}>
-      <View style={styles.barInner}>
+      <View
+        style={[
+          styles.dockPill,
+          {
+            backgroundColor: t.navBg,
+            borderColor: t.navBorder,
+            borderBottomColor: t.cardLip,
+            boxShadow: t.dark
+              ? '0 12px 32px rgba(3, 6, 20, 0.55)'
+              : '0 10px 26px rgba(48, 34, 18, 0.14)',
+          },
+        ]}>
         {state.routes.map((route, index) => {
           const dest = DESTINATIONS.find((d) => d.name === route.name);
           if (!dest) return null;
@@ -86,16 +97,24 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
               onPress={onPress}
               style={({ pressed }) => [
                 styles.tabItem,
-                pressed ? { opacity: 0.72 } : null,
+                pressed ? { opacity: 0.78, transform: [{ scale: 0.94 }] } : null,
               ]}>
               <View
                 style={[
-                  styles.iconPill,
-                  focused ? { backgroundColor: t.navActiveBg } : null,
+                  styles.iconCapsule,
+                  focused
+                    ? {
+                        backgroundColor: t.navActiveBg,
+                        borderColor: t.dark
+                          ? 'rgba(255, 176, 161, 0.30)'
+                          : 'rgba(222, 84, 62, 0.24)',
+                        borderWidth: 1,
+                      }
+                    : null,
                 ]}>
                 <Icon
                   size={20}
-                  strokeWidth={focused ? 2.2 : 1.8}
+                  strokeWidth={focused ? 2.4 : 1.9}
                   color={focused ? t.navActiveInk : t.navIdleInk}
                 />
               </View>
@@ -106,7 +125,7 @@ function BrioBottomNav({ state, descriptors, navigation }: DockTabBarProps) {
                   styles.tabLabel,
                   {
                     color: focused ? t.navActiveInk : t.navIdleInk,
-                    fontWeight: focused ? '700' : '500',
+                    fontWeight: focused ? '700' : '600',
                     fontFamily: BrioFonts.sans,
                   },
                 ]}>
@@ -124,10 +143,11 @@ export default function AppTabs() {
   return (
     <Tabs
       backBehavior="history"
-      tabBar={(props) => <BrioBottomNav {...props} />}
+      tabBar={(props) => <GameFloatingDock {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
+        sceneStyle: { backgroundColor: 'transparent' },
       }}>
       {DESTINATIONS.map(({ name, label, id }) => (
         <Tabs.Screen
@@ -145,18 +165,26 @@ export default function AppTabs() {
 }
 
 const styles = StyleSheet.create({
-  barOuter: {
-    borderTopWidth: 1,
-    paddingTop: 7,
-    paddingHorizontal: 8,
+  dockWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    paddingTop: 4,
+    alignItems: 'center',
   },
-  barInner: {
+  dockPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    maxWidth: 460,
+    maxWidth: 440,
     width: '100%',
-    alignSelf: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
   },
   tabItem: {
     flex: 1,
@@ -165,15 +193,15 @@ const styles = StyleSheet.create({
     gap: 3,
     minHeight: 46,
   },
-  iconPill: {
+  iconCapsule: {
     width: 44,
     height: 30,
-    borderRadius: 12,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabLabel: {
     fontSize: 11,
-    letterSpacing: -0.1,
+    letterSpacing: 0.05,
   },
 });

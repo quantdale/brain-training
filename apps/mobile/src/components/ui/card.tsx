@@ -1,14 +1,14 @@
 /**
- * `Card` — BRIO tactile consumer surface primitive.
+ * `Card` — Brain Training sculpted game-world surface primitive.
  *
- * Crisp rounded 18–22px corners with physical 3D bottom lip depth (`borderBottomWidth`)
- * so every screen and game across the entire 35-game catalog shares one unified,
- * tactile Daylight Studio / Midnight Arcade craft language.
+ * Crisp 18–22px corners with luminous rim borders and physical 3D underside
+ * depth so every screen and game module shares one tactile craft language.
  */
 
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
+import { useBrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Elevation, Spacing, type ElevationName, type ThemeColor } from '@/theme/tokens';
 import { Tappable } from './tappable';
@@ -62,24 +62,27 @@ export function Card({
   ...rest
 }: CardProps) {
   const theme = useTheme();
+  const bt = useBrioTheme();
   const surface: ViewStyle = {
     backgroundColor: tone
       ? theme[tone]
       : variant === 'stage'
-        ? theme.stage
+        ? bt.cardGlassStrong
         : variant === 'hero'
-          ? theme.surfaceRaised
-          : theme.surface,
+          ? bt.cardGlassStrong
+          : bt.cardGlass,
     borderRadius:
       shape === 'poster'
-        ? 14
+        ? 18
         : shape === 'soft' || variant === 'hero' || variant === 'stage'
-          ? 16
-          : 14,
+          ? 22
+          : 18,
     padding: PADDING[padding],
     ...Elevation[ELEVATION_BY_VARIANT[variant]],
     borderWidth: 1,
-    borderColor: theme.border,
+    borderColor: bt.border,
+    borderBottomWidth: variant === 'outlined' ? 1 : 3,
+    borderBottomColor: variant === 'outlined' ? bt.border : bt.cardLip,
   };
 
   if (onPress) {

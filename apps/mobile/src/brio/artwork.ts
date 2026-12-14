@@ -1,55 +1,66 @@
 /**
- * BRIO — Curated Editorial Artwork, Cognitive Domains, Collections & Milestones.
+ * Brain Training — Living Game World Artwork, 8 Painted Realm Biomes,
+ * Quest Packs & Explorer Milestones.
  *
- * Calm, museum-grade ceramic & architectural stone artwork aligned with Elevate,
- * NYT Games, and Apple Editorial restraint.
+ * Monument Valley × Two Dots × Alto's Odyssey cohesive gouache & cut-paper
+ * visual world. Every screen and live game stage draws from these painted
+ * environments and realm dioramas.
  */
 import type { ImageSourcePropType } from 'react-native';
 
 import type { DomainName } from '@/theme/tokens';
 
-const MILESTONE_ART = require('../../assets/brio/hero-victory-chest.jpg') as ImageSourcePropType;
-const DAILY_HERO_ART = require('../../assets/brio/hero-daily-quest.jpg') as ImageSourcePropType;
-const SPRINT_HERO_ART = require('../../assets/brio/hero-blitz-arena.jpg') as ImageSourcePropType;
-const APP_ICON_ART = require('../../assets/brio/app-icon-brio.jpg') as ImageSourcePropType;
+export const WORLD_BACKDROPS = {
+  daylightWorld: require('../../assets/world/env-daylight-world.jpg') as ImageSourcePropType,
+  starlightWorld: require('../../assets/world/env-starlight-world.jpg') as ImageSourcePropType,
+  arcadeArena: require('../../assets/world/env-arcade-arena.jpg') as ImageSourcePropType,
+  observatoryDark: require('../../assets/world/env-observatory-dark.jpg') as ImageSourcePropType,
+  sanctuaryDay: require('../../assets/world/env-sanctuary-day.jpg') as ImageSourcePropType,
+} as const;
 
-const WORLD_ART = {
-  memory: require('../../assets/brio/world-memory.jpg') as ImageSourcePropType,
-  attention: require('../../assets/brio/world-attention.jpg') as ImageSourcePropType,
-  speed: require('../../assets/brio/world-speed.jpg') as ImageSourcePropType,
-  math: require('../../assets/brio/world-math.jpg') as ImageSourcePropType,
-  language: require('../../assets/brio/world-language.jpg') as ImageSourcePropType,
-  logic: require('../../assets/brio/world-logic.jpg') as ImageSourcePropType,
-  flexibility: require('../../assets/brio/world-flexibility.jpg') as ImageSourcePropType,
-  spatial: require('../../assets/brio/world-spatial.jpg') as ImageSourcePropType,
+const RELIC_VAULT_ART = require('../../assets/world/relic-vault-chest.jpg') as ImageSourcePropType;
+const APP_ICON_ART = require('../../assets/world/app-icon-game.jpg') as ImageSourcePropType;
+
+const REALM_ART = {
+  memory: require('../../assets/world/realm-memory.jpg') as ImageSourcePropType,
+  attention: require('../../assets/world/realm-attention.jpg') as ImageSourcePropType,
+  speed: require('../../assets/world/realm-speed.jpg') as ImageSourcePropType,
+  math: require('../../assets/world/realm-math.jpg') as ImageSourcePropType,
+  language: require('../../assets/world/realm-language.jpg') as ImageSourcePropType,
+  logic: require('../../assets/world/realm-logic.jpg') as ImageSourcePropType,
+  flexibility: require('../../assets/world/realm-flexibility.jpg') as ImageSourcePropType,
+  spatial: require('../../assets/world/realm-spatial.jpg') as ImageSourcePropType,
 } as const;
 
 export const BRIO_ART = {
-  // Calm editorial aliases (replacing cartoon mascot / loud chest references seamlessly)
-  pipHappy: MILESTONE_ART,
-  pipCelebrate: MILESTONE_ART,
-  pipFocus: WORLD_ART.logic,
-  heroDailyQuest: DAILY_HERO_ART,
-  heroBlitzArena: SPRINT_HERO_ART,
-  heroVictoryChest: MILESTONE_ART,
+  pipHappy: RELIC_VAULT_ART,
+  pipCelebrate: RELIC_VAULT_ART,
+  pipFocus: REALM_ART.logic,
+  heroDailyQuest: WORLD_BACKDROPS.daylightWorld,
+  heroDailyQuestDark: WORLD_BACKDROPS.starlightWorld,
+  heroBlitzArena: WORLD_BACKDROPS.arcadeArena,
+  heroVictoryChest: RELIC_VAULT_ART,
   appIcon: APP_ICON_ART,
-  trophySpark: WORLD_ART.math,
-  trophyStreak: WORLD_ART.attention,
-  trophyMaster: MILESTONE_ART,
-  trophyLegend: WORLD_ART.spatial,
-  worlds: WORLD_ART,
+  trophySpark: REALM_ART.math,
+  trophyStreak: REALM_ART.attention,
+  trophyMaster: RELIC_VAULT_ART,
+  trophyLegend: REALM_ART.spatial,
+  worlds: REALM_ART,
+  backdrops: WORLD_BACKDROPS,
 } as const;
 
 export interface BrioWorldMeta {
   readonly key: DomainName;
   readonly category: string;
   readonly name: string;
+  readonly realmTitle: string;
   readonly shortName: string;
   readonly tagline: string;
   readonly accent: string;
   readonly lip: string;
   readonly pastelBg: string;
   readonly darkBg: string;
+  readonly glowHex: string;
   readonly art: ImageSourcePropType;
 }
 
@@ -58,97 +69,113 @@ export const BRIO_WORLDS: readonly BrioWorldMeta[] = [
     key: 'memory',
     category: 'Memory',
     name: 'Memory',
+    realmTitle: 'Blossom Lanterns',
     shortName: 'Memory',
-    tagline: 'Hold patterns, recall accurately',
-    accent: '#B85A68',
-    lip: '#9A4754',
-    pastelBg: '#F9F1F2',
-    darkBg: '#241B1E',
-    art: WORLD_ART.memory,
+    tagline: 'Hold glowing patterns & recall every sequence',
+    accent: '#D94B6A',
+    lip: '#A62D49',
+    pastelBg: '#FDEFF2',
+    darkBg: '#2A182D',
+    glowHex: '#FF7A96',
+    art: REALM_ART.memory,
   },
   {
     key: 'attention',
     category: 'Attention',
     name: 'Attention',
+    realmTitle: 'Sunburst Canyon',
     shortName: 'Attention',
-    tagline: 'Filter distractions, lock onto signals',
-    accent: '#B57435',
-    lip: '#945D27',
-    pastelBg: '#FAF4EC',
-    darkBg: '#241F19',
-    art: WORLD_ART.attention,
+    tagline: 'Spot hidden beacons & filter distractions',
+    accent: '#E07A2F',
+    lip: '#AD5719',
+    pastelBg: '#FEF3E7',
+    darkBg: '#2C1F1A',
+    glowHex: '#FFB35C',
+    art: REALM_ART.attention,
   },
   {
     key: 'speed',
     category: 'Speed',
     name: 'Speed',
+    realmTitle: 'Coral Currents',
     shortName: 'Speed',
-    tagline: 'Process and respond cleanly',
-    accent: '#9A8032',
-    lip: '#7D6725',
-    pastelBg: '#F9F6EC',
-    darkBg: '#232018',
-    art: WORLD_ART.speed,
+    tagline: 'Ride quick reflexes & swift split-second reads',
+    accent: '#0F9EB0',
+    lip: '#087280',
+    pastelBg: '#E6F9FB',
+    darkBg: '#102936',
+    glowHex: '#3FE0EE',
+    art: REALM_ART.speed,
   },
   {
     key: 'math',
     category: 'Math',
     name: 'Math',
+    realmTitle: 'Clockwork Spire',
     shortName: 'Math',
-    tagline: 'Mental arithmetic & estimation',
-    accent: '#3562AD',
-    lip: '#274C8C',
-    pastelBg: '#EFF3FA',
-    darkBg: '#19212E',
-    art: WORLD_ART.math,
+    tagline: 'Snap mental arithmetic & celestial estimation',
+    accent: '#3660D6',
+    lip: '#2344A3',
+    pastelBg: '#ECF2FE',
+    darkBg: '#152042',
+    glowHex: '#73A2FF',
+    art: REALM_ART.math,
   },
   {
     key: 'language',
     category: 'Language',
     name: 'Language',
+    realmTitle: 'Cloud Pagoda',
     shortName: 'Language',
-    tagline: 'Vocabulary, precision & phrasing',
-    accent: '#2E7D63',
-    lip: '#22634D',
-    pastelBg: '#EEF6F3',
-    darkBg: '#172420',
-    art: WORLD_ART.language,
+    tagline: 'Weave crisp words, chains & nuance',
+    accent: '#1D966E',
+    lip: '#136E50',
+    pastelBg: '#E9F8F2',
+    darkBg: '#112B28',
+    glowHex: '#4DE3AE',
+    art: REALM_ART.language,
   },
   {
     key: 'logic',
     category: 'Logic & Problem Solving',
     name: 'Logic',
+    realmTitle: 'Astrolabe Foundry',
     shortName: 'Logic',
-    tagline: 'Deduction, rules & sequences',
-    accent: '#2A7585',
-    lip: '#1F5C69',
-    pastelBg: '#EEF5F7',
-    darkBg: '#172226',
-    art: WORLD_ART.logic,
+    tagline: 'Crack codes, deduce rules & unlock paths',
+    accent: '#1E7E8C',
+    lip: '#125A66',
+    pastelBg: '#E9F6F8',
+    darkBg: '#122733',
+    glowHex: '#50CEDE',
+    art: REALM_ART.logic,
   },
   {
     key: 'flexibility',
     category: 'Flexibility',
     name: 'Flexibility',
+    realmTitle: 'Aurora Peaks',
     shortName: 'Flexibility',
-    tagline: 'Adapt smoothly as rules change',
-    accent: '#6A5A9E',
-    lip: '#534580',
-    pastelBg: '#F4F2F9',
-    darkBg: '#1F1C2A',
-    art: WORLD_ART.flexibility,
+    tagline: 'Pivot smoothly as colors & rules shift',
+    accent: '#7C52D9',
+    lip: '#5935A8',
+    pastelBg: '#F2EEFE',
+    darkBg: '#22183E',
+    glowHex: '#B694FF',
+    art: REALM_ART.flexibility,
   },
   {
     key: 'spatial',
     category: 'Spatial',
     name: 'Spatial',
+    realmTitle: 'Escher Citadel',
     shortName: 'Spatial',
-    tagline: 'Mental rotation & orientation',
-    accent: '#4B5C9E',
-    lip: '#3A4880',
-    pastelBg: '#F0F2F9',
-    darkBg: '#1B1E2C',
-    art: WORLD_ART.spatial,
+    tagline: 'Rotate shapes, fold geometry & chart grids',
+    accent: '#4E5ED1',
+    lip: '#3441A1',
+    pastelBg: '#EEF0FE',
+    darkBg: '#191E45',
+    glowHex: '#8C9BFF',
+    art: REALM_ART.spatial,
   },
 ] as const;
 
@@ -166,6 +193,7 @@ export function getBrioWorldByKey(key: DomainName): BrioWorldMeta {
 export interface BrioCollection {
   readonly id: string;
   readonly title: string;
+  readonly subtitle: string;
   readonly duration: string;
   readonly accent: string;
   readonly lip: string;
@@ -178,46 +206,50 @@ export interface BrioCollection {
 export const BRIO_COLLECTIONS: readonly BrioCollection[] = [
   {
     id: 'morning-warmup',
-    title: 'Morning Warm-Up',
+    title: 'Sunrise Spark',
+    subtitle: 'Quick reflexes & pattern snap',
     duration: '3 min',
-    accent: '#B57435',
-    lip: '#945D27',
-    pastelBg: '#FAF4EC',
-    darkBg: '#241F19',
-    art: WORLD_ART.speed,
+    accent: '#E07A2F',
+    lip: '#AD5719',
+    pastelBg: '#FEF3E7',
+    darkBg: '#2C1F1A',
+    art: REALM_ART.speed,
     gameIds: ['speed-reaction-time', 'memory-grid-recall', 'math-fast-math'],
   },
   {
     id: 'deep-focus',
-    title: 'Deep Focus',
+    title: 'Aurora Focus',
+    subtitle: 'Rule shifts & sharp signal hunting',
     duration: '4 min',
-    accent: '#6A5A9E',
-    lip: '#534580',
-    pastelBg: '#F4F2F9',
-    darkBg: '#1F1C2A',
-    art: WORLD_ART.attention,
+    accent: '#7C52D9',
+    lip: '#5935A8',
+    pastelBg: '#F2EEFE',
+    darkBg: '#22183E',
+    art: REALM_ART.flexibility,
     gameIds: ['flexibility-color-stroop', 'attention-odd-one-out', 'attention-symbol-tracker'],
   },
   {
     id: 'analytical',
-    title: 'Analytical Thinking',
+    title: 'Citadel Mind',
+    subtitle: 'Code breaking & impossible geometry',
     duration: '5 min',
-    accent: '#2A7585',
-    lip: '#1F5C69',
-    pastelBg: '#EEF5F7',
-    darkBg: '#172226',
-    art: WORLD_ART.logic,
+    accent: '#1E7E8C',
+    lip: '#125A66',
+    pastelBg: '#E9F6F8',
+    darkBg: '#122733',
+    art: REALM_ART.logic,
     gameIds: ['logic-code-cracker', 'spatial-mental-rotation', 'logic-next-sequence'],
   },
   {
     id: 'verbal-clarity',
-    title: 'Verbal Clarity',
+    title: 'Pagoda Words',
+    subtitle: 'Agile vocabulary & verbal flow',
     duration: '4 min',
-    accent: '#2E7D63',
-    lip: '#22634D',
-    pastelBg: '#EEF6F3',
-    darkBg: '#172420',
-    art: WORLD_ART.language,
+    accent: '#1D966E',
+    lip: '#136E50',
+    pastelBg: '#E9F8F2',
+    darkBg: '#112B28',
+    art: REALM_ART.language,
     gameIds: ['language-word-scramble', 'language-context-fit', 'language-word-chain'],
   },
 ] as const;
@@ -244,12 +276,12 @@ export interface BrioTrophy {
 export const BRIO_TROPHIES: readonly BrioTrophy[] = [
   {
     id: 'first-session',
-    title: 'First Session',
-    criterion: 'Complete your first training exercise',
-    accent: '#3562AD',
-    pastelBg: '#EFF3FA',
-    art: WORLD_ART.math,
-    targetLabel: '1 session',
+    title: 'First Spark',
+    criterion: 'Complete your very first game stage',
+    accent: '#3660D6',
+    pastelBg: '#ECF2FE',
+    art: REALM_ART.math,
+    targetLabel: '1 game',
     check: (p) => ({
       unlocked: p.totalSessions >= 1,
       progress: Math.min(1, p.totalSessions / 1),
@@ -258,11 +290,11 @@ export const BRIO_TROPHIES: readonly BrioTrophy[] = [
   },
   {
     id: 'three-day-cadence',
-    title: '3-Day Cadence',
-    criterion: 'Train three consecutive days',
-    accent: '#B57435',
-    pastelBg: '#FAF4EC',
-    art: WORLD_ART.attention,
+    title: 'Lantern Keeper',
+    criterion: 'Keep your flame lit 3 days in a row',
+    accent: '#E07A2F',
+    pastelBg: '#FEF3E7',
+    art: REALM_ART.attention,
     targetLabel: '3-day streak',
     check: (p) => ({
       unlocked: p.streak >= 3,
@@ -272,25 +304,25 @@ export const BRIO_TROPHIES: readonly BrioTrophy[] = [
   },
   {
     id: 'balanced-mind',
-    title: 'Balanced Mind',
-    criterion: 'Train across 4 different cognitive domains',
-    accent: '#2E7D63',
-    pastelBg: '#EEF6F3',
-    art: WORLD_ART.language,
-    targetLabel: '4 domains',
+    title: 'Atlas Explorer',
+    criterion: 'Chart 4 distinct cognitive realms',
+    accent: '#1D966E',
+    pastelBg: '#E9F8F2',
+    art: REALM_ART.language,
+    targetLabel: '4 realms',
     check: (p) => ({
       unlocked: p.domainsRated >= 4,
       progress: Math.min(1, p.domainsRated / 4),
-      status: `${Math.min(4, p.domainsRated)} / 4 domains`,
+      status: `${Math.min(4, p.domainsRated)} / 4 realms`,
     }),
   },
   {
     id: 'sprint-milestone',
-    title: 'Sprint Pacer',
-    criterion: 'Score 1,000+ in a Timed Sprint run',
-    accent: '#9A8032',
-    pastelBg: '#F9F6EC',
-    art: WORLD_ART.speed,
+    title: 'Blitz Ace',
+    criterion: 'Score 1,000+ in a 60s Blitz run',
+    accent: '#0F9EB0',
+    pastelBg: '#E6F9FB',
+    art: REALM_ART.speed,
     targetLabel: '1,000 pts',
     check: (p) => ({
       unlocked: p.blitzBest >= 1000,
@@ -300,12 +332,12 @@ export const BRIO_TROPHIES: readonly BrioTrophy[] = [
   },
   {
     id: 'steady-practice',
-    title: 'Steady Practice',
-    criterion: 'Log 10 completed sessions',
-    accent: '#B85A68',
-    pastelBg: '#F9F1F2',
-    art: WORLD_ART.memory,
-    targetLabel: '10 sessions',
+    title: 'Island Voyager',
+    criterion: 'Finish 10 complete game sessions',
+    accent: '#D94B6A',
+    pastelBg: '#FDEFF2',
+    art: REALM_ART.memory,
+    targetLabel: '10 games',
     check: (p) => ({
       unlocked: p.totalSessions >= 10,
       progress: Math.min(1, p.totalSessions / 10),
@@ -314,11 +346,11 @@ export const BRIO_TROPHIES: readonly BrioTrophy[] = [
   },
   {
     id: 'level-five',
-    title: 'Senior Practitioner',
-    criterion: 'Reach Level 5 across all training',
-    accent: '#4B5C9E',
-    pastelBg: '#F0F2F9',
-    art: WORLD_ART.spatial,
+    title: 'Citadel Sage',
+    criterion: 'Reach Explorer Level 5',
+    accent: '#4E5ED1',
+    pastelBg: '#EEF0FE',
+    art: REALM_ART.spatial,
     targetLabel: 'Level 5',
     check: (p) => ({
       unlocked: p.level >= 5,
@@ -329,10 +361,10 @@ export const BRIO_TROPHIES: readonly BrioTrophy[] = [
 ] as const;
 
 export function playerRankForLevel(level: number): string {
-  if (level >= 25) return 'Master';
-  if (level >= 15) return 'Expert';
-  if (level >= 10) return 'Advanced';
-  if (level >= 6) return 'Proficient';
-  if (level >= 3) return 'Focused';
-  return 'Starter';
+  if (level >= 25) return 'Grandmaster';
+  if (level >= 15) return 'Luminary';
+  if (level >= 10) return 'Navigator';
+  if (level >= 6) return 'Pathfinder';
+  if (level >= 3) return 'Wayfarer';
+  return 'Stargazer';
 }

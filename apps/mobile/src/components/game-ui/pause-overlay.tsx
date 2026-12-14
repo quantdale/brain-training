@@ -1,10 +1,11 @@
 /**
- * PauseOverlay — shared opaque pause surface (task 10.2).
+ * PauseOverlay — shared opaque pause shrine (task 10.2).
  *
  * Canonical pause contract: see `@/sdk/pause` (`createPauseOverlaySpec`).
- * The overlay is fully opaque so no challenge pixel peeks through; the
- * parent screen hides its content from the accessibility tree while
- * paused (importantForAccessibility / accessibilityElementsHidden).
+ * The backdrop is fully opaque (`bt.canvas` under a softly blurred realm haze)
+ * so zero challenge pixels peek through while paused; the parent screen hides
+ * its content from the accessibility tree while paused
+ * (`importantForAccessibility` / `accessibilityElementsHidden`).
  *
  * Theme-aware, generic: callers supply `gameId`, `onResume`, `onQuit`.
  *
@@ -17,15 +18,17 @@
  *   state is announced imperatively instead, and the SR cursor is parked on
  *   Resume so TalkBack users land inside the overlay.
  */
+import { Pause } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 
-import { createPauseOverlaySpec, testId } from "@/sdk";
+import { getBrioWorldByCategory } from "@/brio/artwork";
+import { BrioFonts, domainKeyForCategory, hexAlpha, useBrioTheme } from "@/brio/theme";
 import { announce } from "@/components/a11y/announcements";
 import { requestAccessibilityFocus } from "@/components/a11y/focus";
-import { ThemedText } from "@/components/themed-text";
 import { Radii, Spacing } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { getGameDefinition } from "@/registry/registry";
+import { createPauseOverlaySpec, testId } from "@/sdk";
 
 import { GameButton } from "./game-button";
 
@@ -36,7 +39,10 @@ export interface PauseOverlayProps {
 }
 
 export function PauseOverlay({ gameId, onResume, onQuit }: PauseOverlayProps) {
-  const theme = useTheme();
+  const bt = useBrioTheme();
+  const definition = getGameDefinition(gameId);
+  const world = getBrioWorldByCategory(definition?.primaryCategory);
+  const swatch = bt.domains[domainKeyForCategory(definition?.primaryCategory)];
   const spec = createPauseOverlaySpec(gameId);
   const resumeRef = useRef<View | null>(null);
 
@@ -50,29 +56,127 @@ export function PauseOverlay({ gameId, onResume, onQuit }: PauseOverlayProps) {
 
   return (
     <View
-      style={[styles.overlay, { backgroundColor: theme.background }]}
+      style={[styles.overlay, { backgroundColor: bt.canvas }]}
       testID={spec.testID}
       importantForAccessibility="auto"
     >
-      <ThemedText type="headline" testID={testId(gameId, "pause-title")}>
-        Paused
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        The challenge is hidden and the timers are frozen.
-      </ThemedText>
-      <View style={styles.actions}>
-        <GameButton
-          ref={resumeRef}
-          testID={testId(gameId, "resume")}
-          label="Resume"
-          onPress={onResume}
+      {/* Atmospheric realm haze rendered over solid `bt.canvas` so challenge
+          content underneath is 100% obscured while keeping the world mood. */}
+      <View style={[StyleSheet.absoluteFillObject, { pointerEvents: "none" }]}>
+        <Image
+          source={world.art}
+          resizeMode="cover"
+          blurRadius={Platform.OS === "web" ? 8 : 12}
+          style={[styles.backdropArt, { opacity: bt.dark ? 0.28 : 0.24 }]}
+          accessibilityIgnoresInvertColors
         />
-        <GameButton
-          testID={testId(gameId, "quit")}
-          label="Quit"
-          variant="secondary"
-          onPress={onQuit}
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              backgroundColor: bt.dark
+                ? "rgba(8, 13, 34, 0.72)"
+                : "rgba(253, 244, 231, 0.70)",
+            },
+          ]}
         />
+      </View>
+
+      <View
+        style={[
+          styles.shrine,
+          {
+            backgroundColor: bt.cardGlassStrong,
+            borderColor: bt.border,
+            borderBottomColor: bt.cardLip,
+            boxShadow: bt.dark
+              ? "0 18px 42px rgba(4, 7, 22, 0.58)"
+              : "0 14px 36px rgba(56, 40, 24, 0.14)",
+          },
+        ]}
+      >
+        <View style={[styles.accentBar, { backgroundColor: world.accent }]} />
+
+        <View style={styles.shrineBody}>
+          <View
+            style={[
+              styles.emblem,
+              {
+                backgroundColor: swatch.soft,
+                borderColor: swatch.softBorder,
+                borderBottomColor: hexAlpha(world.lip, bt.dark ? 0.55 : 0.32),
+              },
+            ]}
+          >
+            <Pause size={24} color={swatch.accent} strokeWidth={2.4} />
+          </View>
+
+          <View
+            style={[
+              styles.realmPill,
+              {
+                backgroundColor: swatch.soft,
+                borderColor: swatch.softBorder,
+              },
+            ]}
+          >
+            <View style={[styles.realmDot, { backgroundColor: world.accent }]} />
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.realmText,
+                { color: swatch.softText, fontFamily: BrioFonts.display },
+              ]}
+            >
+              {world.realmTitle}
+            </Text>
+          </View>
+
+          <Text
+            testID={testId(gameId, "pause-title")}
+            style={[
+              styles.title,
+              { color: bt.ink, fontFamily: BrioFonts.display },
+            ]}
+          >
+            Paused
+          </Text>
+
+          <Text
+            style={[
+              styles.subtitle,
+              { color: bt.inkSecondary, fontFamily: BrioFonts.sans },
+            ]}
+          >
+            The challenge is hidden and the timers are frozen.
+          </Text>
+
+          <View style={styles.actions}>
+            <GameButton
+              ref={resumeRef}
+              testID={testId(gameId, "resume")}
+              label="Resume"
+              onPress={onResume}
+              style={styles.actionButton}
+            />
+            <GameButton
+              testID={testId(gameId, "quit")}
+              label="Quit"
+              variant="secondary"
+              onPress={onQuit}
+              style={[
+                styles.actionButton,
+                {
+                  backgroundColor: bt.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: bt.border,
+                  borderBottomWidth: 3,
+                  borderBottomColor: bt.cardLip,
+                },
+              ]}
+            />
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -89,7 +193,74 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.four,
-    gap: Spacing.three,
+    overflow: "hidden",
+  },
+  backdropArt: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  shrine: {
+    width: "100%",
+    maxWidth: 360,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderBottomWidth: 4,
+    overflow: "hidden",
+  },
+  accentBar: {
+    height: 3.5,
+    width: "100%",
+  },
+  shrineBody: {
+    alignItems: "center",
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.four,
+    gap: 10,
+  },
+  emblem: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  realmPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  realmDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+  },
+  realmText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  title: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+    textAlign: "center",
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "500",
+    textAlign: "center",
+    maxWidth: 280,
   },
   actions: {
     // Wraps and centers instead of clipping Resume/Quit at a 2x system font
@@ -98,7 +269,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "center",
     alignItems: "center",
-    gap: Spacing.three,
+    gap: Spacing.twoHalf,
     marginTop: Spacing.two,
+    width: "100%",
+  },
+  actionButton: {
+    minWidth: 128,
   },
 });

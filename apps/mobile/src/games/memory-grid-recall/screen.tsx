@@ -16,9 +16,19 @@
  * accessibility tree while paused, so the answer cannot be read off the UI
  * during a pause.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from '@/components/a11y';
 import {
   assertDevOnly,
   isDevBuild,
@@ -31,8 +41,8 @@ import { pipelineXpRatingHook } from '@/rating/xp-hook';
 import { ThemedText } from '@/components/themed-text';
 import { GameButton, StatRow } from '@/components/game-ui';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppIcon } from '@/components/ui/app-icon';
+import { Radii, Spacing } from '@/constants/theme';
 import {
   GameHost,
   GameResults,
@@ -40,7 +50,6 @@ import {
   useGameSession,
 } from '@/components/game-host';
 
-import { Board } from './components/board';
 import type { CellVisualState } from './components/cell';
 import { QaPanel } from './components/qa-panel';
 import { Tutorial } from './components/tutorial';
@@ -105,7 +114,7 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     persistSession = dbSessionPersister,
     xpHook = pipelineXpRatingHook,
   } = props;
-  const theme = useTheme();
+  const t = useBrioTheme();
   const goBack = useSafeBack('/games');
   const [state, reactDispatch] = useReducer(
     gridRecallGameReducer,
@@ -468,67 +477,143 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
       {inSession ? (
         <>
           {state.phase === 'study' ? (
-            <>
-              <ThemedText
-                type="bodyLarge"
-                themeColor="text"
-                testID={testId(GAME_ID, 'reveal-status')}
-              >
-                Memorize the highlighted pattern…
-              </ThemedText>
-              <Board
+            <View style={styles.section}>
+              <LanternBoard
                 gridSize={gridSize}
                 testID={testId(GAME_ID, 'study-board')}
                 visualFor={visualFor}
                 disabled
                 onPressCell={handleTapCell}
+                phaseBadge={
+                  <View style={styles.phaseBar}>
+                    <View
+                      style={[
+                        styles.phasePill,
+                        {
+                          backgroundColor: t.dark
+                            ? 'rgba(217, 75, 106, 0.22)'
+                            : 'rgba(253, 232, 238, 0.96)',
+                          borderColor: t.dark
+                            ? 'rgba(255, 122, 150, 0.52)'
+                            : '#F2B2C2',
+                        },
+                      ]}
+                    >
+                      <View
+                        importantForAccessibility="no-hide-descendants"
+                        style={[
+                          styles.phaseDot,
+                          {
+                            backgroundColor: LANTERN_ROSE_GLOW,
+                            borderColor: 'rgba(255, 255, 255, 0.65)',
+                          },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.phaseLabel,
+                          { color: t.dark ? '#FFB5C6' : '#9E2441' },
+                        ]}
+                        testID={testId(GAME_ID, 'reveal-status')}
+                      >
+                        WATCH THE LANTERNS
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.countChip,
+                        {
+                          backgroundColor: t.surfaceAlt,
+                          borderColor: t.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.countChipText, { color: t.inkSecondary }]}>
+                        {state.targetCount} LIT
+                      </Text>
+                    </View>
+                  </View>
+                }
               />
-            </>
+            </View>
           ) : null}
 
           {state.phase === 'input' ? (
-            <>
-              <View style={styles.statusRow}>
-                <ThemedText
-                  type="bodyLarge"
-                  themeColor="text"
-                  testID={testId(GAME_ID, 'input-status')}
-                >
-                  Rebuild the pattern
-                </ThemedText>
-                <View
-                  style={styles.dots}
-                  testID={testId(GAME_ID, 'progress')}
-                  accessibilityLabel={`${state.selections.length} of ${state.targetCount} cells selected`}
-                >
-                  {Array.from({ length: state.targetCount }, (_, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.dot,
-                        {
-                          backgroundColor:
-                            i < state.selections.length
-                              ? theme.memory
-                              : theme.border,
-                        },
-                      ]}
-                    />
-                  ))}
-                </View>
-              </View>
-              <Board
+            <View style={styles.section}>
+              <LanternBoard
                 gridSize={gridSize}
                 testID={testId(GAME_ID, 'input-board')}
                 visualFor={visualFor}
                 onPressCell={handleTapCell}
+                phaseBadge={
+                  <View style={styles.phaseBar}>
+                    <View
+                      style={[
+                        styles.phasePill,
+                        {
+                          backgroundColor: t.dark
+                            ? 'rgba(28, 155, 116, 0.22)'
+                            : 'rgba(230, 248, 240, 0.96)',
+                          borderColor: t.dark
+                            ? 'rgba(110, 235, 192, 0.45)'
+                            : '#A9DFC9',
+                        },
+                      ]}
+                    >
+                      <View
+                        importantForAccessibility="no-hide-descendants"
+                        style={[
+                          styles.phaseDot,
+                          {
+                            backgroundColor: JADE_RECALL,
+                            borderColor: 'rgba(255, 255, 255, 0.65)',
+                          },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.phaseLabel,
+                          { color: t.dark ? '#8CF2CE' : '#0E664A' },
+                        ]}
+                        testID={testId(GAME_ID, 'input-status')}
+                      >
+                        RECALL THE PATTERN
+                      </Text>
+                    </View>
+                    <View
+                      style={styles.dots}
+                      testID={testId(GAME_ID, 'progress')}
+                      accessibilityLabel={`${state.selections.length} of ${state.targetCount} cells selected`}
+                    >
+                      {Array.from({ length: state.targetCount }, (_, i) => {
+                        const filled = i < state.selections.length;
+                        return (
+                          <View
+                            key={i}
+                            style={[
+                              styles.dot,
+                              {
+                                backgroundColor: filled
+                                  ? LANTERN_ROSE
+                                  : t.track,
+                                borderColor: filled
+                                  ? LANTERN_ROSE_GLOW
+                                  : t.border,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  </View>
+                }
               />
               <GameButton
                 testID={testId(GAME_ID, 'submit')}
                 label="Check answer"
                 onPress={handleSubmit}
               />
-            </>
+            </View>
           ) : null}
 
           {state.phase === 'roundResult' ? (
@@ -536,35 +621,72 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
               style={styles.section}
               testID={testId(GAME_ID, 'round-result')}
             >
-              <ThemedText
-                type="headline"
-                themeColor={
-                  state.roundOutcome === 'passed' ? 'successText' : 'dangerText'
-                }
-                testID={testId(
-                  GAME_ID,
-                  state.roundOutcome === 'passed'
-                    ? 'round-passed'
-                    : 'round-failed',
-                )}
-              >
-                {state.roundOutcome === 'passed'
-                  ? 'Pattern rebuilt!'
-                  : 'Not quite'}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                You recalled {state.roundCorrectTargets} of{' '}
-                {state.targetCount} cells
-                {state.roundWrongTaps > 0
-                  ? ` (${state.roundWrongTaps} wrong tap${state.roundWrongTaps > 1 ? 's' : ''})`
-                  : ''}
-              </ThemedText>
-              <Board
+              <LanternBoard
                 gridSize={gridSize}
                 testID={testId(GAME_ID, 'round-result-board')}
                 visualFor={visualFor}
                 disabled
                 onPressCell={handleTapCell}
+                phaseBadge={
+                  <View style={styles.resultHeader}>
+                    <View
+                      style={[
+                        styles.phasePill,
+                        state.roundOutcome === 'passed'
+                          ? {
+                              backgroundColor: t.mintSoft,
+                              borderColor: hexAlpha(JADE_RECALL, t.dark ? 0.52 : 0.4),
+                            }
+                          : {
+                              backgroundColor: t.coralSoft,
+                              borderColor: hexAlpha(CORAL_WRONG, t.dark ? 0.52 : 0.4),
+                            },
+                      ]}
+                    >
+                      <View
+                        importantForAccessibility="no-hide-descendants"
+                        style={[
+                          styles.phaseDot,
+                          {
+                            backgroundColor:
+                              state.roundOutcome === 'passed'
+                                ? JADE_RECALL
+                                : CORAL_WRONG,
+                            borderColor: 'rgba(255, 255, 255, 0.65)',
+                          },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.phaseLabel,
+                          {
+                            color:
+                              state.roundOutcome === 'passed'
+                                ? t.mintText
+                                : t.coralText,
+                          },
+                        ]}
+                        testID={testId(
+                          GAME_ID,
+                          state.roundOutcome === 'passed'
+                            ? 'round-passed'
+                            : 'round-failed',
+                        )}
+                      >
+                        {state.roundOutcome === 'passed'
+                          ? 'PATTERN REBUILT!'
+                          : 'NOT QUITE'}
+                      </Text>
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      You recalled {state.roundCorrectTargets} of{' '}
+                      {state.targetCount} cells
+                      {state.roundWrongTaps > 0
+                        ? ` (${state.roundWrongTaps} wrong tap${state.roundWrongTaps > 1 ? 's' : ''})`
+                        : ''}
+                    </ThemedText>
+                  </View>
+                }
               />
               <GameButton
                 testID={testId(GAME_ID, 'next-round')}
@@ -636,24 +758,596 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
   );
 }
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+/** Blossom Lanterns jewel-gouache pigments. */
+const LANTERN_ROSE = '#D94B6A';
+const LANTERN_ROSE_GLOW = '#FF7A96';
+const LANTERN_ROSE_LIP = '#94223E';
+const LANTERN_SELECTED = '#C83E5E';
+const LANTERN_SELECTED_LIP = '#871C36';
+const JADE_RECALL = '#1C9B74';
+const JADE_RIM = '#5DE0B5';
+const JADE_LIP = '#0E664B';
+const CORAL_WRONG = '#D64257';
+const CORAL_RIM = '#FF8697';
+const CORAL_LIP = '#912032';
+const AMBER_GHOST = '#CF8121';
+
+const TILE_LIP_IDLE = 4;
+const TILE_LIP_PRESSED = 1.5;
+
+interface LanternBoardProps {
+  readonly gridSize: number;
+  readonly testID: string;
+  readonly visualFor: (index: number) => CellVisualState;
+  readonly disabled?: boolean;
+  readonly onPressCell: (index: number, event?: GestureResponderEvent) => void;
+  readonly phaseBadge?: ReactNode;
+}
+
+const LanternBoard = memo(function LanternBoard({
+  gridSize,
+  testID,
+  visualFor,
+  disabled = false,
+  onPressCell,
+  phaseBadge,
+}: LanternBoardProps) {
+  const t = useBrioTheme();
+  const side = Math.round(Math.sqrt(gridSize));
+
+  return (
+    <View
+      style={[
+        styles.lanternStage,
+        {
+          backgroundColor: t.cardGlass,
+          borderColor: t.dark
+            ? 'rgba(255, 168, 188, 0.24)'
+            : 'rgba(217, 75, 106, 0.22)',
+          borderBottomColor: t.cardLip,
+        },
+      ]}
+    >
+      {/* Subtle luminous top specular rim on the outer stage card */}
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.stageSpecular,
+          {
+            pointerEvents: 'none',
+            backgroundColor: t.rimHighlight,
+          },
+        ]}
+      />
+
+      {phaseBadge}
+
+      {/* Sculpted sunken stone tray holding the 3D lantern tiles */}
+      <View
+        style={[
+          styles.stoneTray,
+          {
+            backgroundColor: t.surfaceAlt,
+            borderColor: t.dark
+              ? 'rgba(168, 200, 255, 0.22)'
+              : 'rgba(186, 160, 134, 0.62)',
+            borderTopColor: t.dark
+              ? 'rgba(6, 10, 26, 0.65)'
+              : 'rgba(164, 138, 114, 0.52)',
+          },
+        ]}
+        testID={testID}
+        accessibilityLabel="Grid Recall board"
+      >
+        <View style={styles.grid}>
+          {Array.from({ length: gridSize }, (_, index) => (
+            <View
+              key={index}
+              style={[styles.cellWrap, { width: `${100 / side}%` }]}
+            >
+              <LanternTile
+                index={index}
+                visual={visualFor(index)}
+                disabled={disabled}
+                onPressCell={onPressCell}
+              />
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+});
+
+interface LanternTileProps {
+  readonly index: number;
+  readonly visual: CellVisualState;
+  readonly disabled?: boolean;
+  readonly onPressCell?: (index: number, event?: GestureResponderEvent) => void;
+}
+
+const LanternTile = memo(function LanternTile({
+  index,
+  visual,
+  disabled = false,
+  onPressCell,
+}: LanternTileProps) {
+  const t = useBrioTheme();
+  const reducedMotion = usePrefersReducedMotion();
+
+  const [isPressed, setIsPressed] = useState(false);
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [shakeAnim] = useState(() => new Animated.Value(0));
+  const prevVisualRef = useRef<CellVisualState>(visual);
+
+  useEffect(() => {
+    if (disabled) {
+      setIsPressed(false);
+    }
+  }, [disabled]);
+
+  useEffect(() => {
+    const prev = prevVisualRef.current;
+    prevVisualRef.current = visual;
+    if (prev === visual) return;
+
+    if (reducedMotion) {
+      scaleAnim.setValue(1);
+      shakeAnim.setValue(0);
+      return;
+    }
+
+    if (visual === 'extra') {
+      scaleAnim.setValue(0.95);
+      shakeAnim.setValue(0);
+      const anim = Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 6,
+          tension: 240,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.timing(shakeAnim, { toValue: -5, duration: 36, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeAnim, { toValue: 5, duration: 36, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeAnim, { toValue: -3, duration: 32, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeAnim, { toValue: 3, duration: 32, useNativeDriver: USE_NATIVE_DRIVER }),
+          Animated.timing(shakeAnim, { toValue: 0, duration: 30, useNativeDriver: USE_NATIVE_DRIVER }),
+        ]),
+      ]);
+      anim.start();
+      return () => anim.stop();
+    }
+
+    if (visual === 'target' || visual === 'found') {
+      scaleAnim.setValue(0.9);
+      const pop = Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 5.5,
+        tension: 250,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      });
+      pop.start();
+      return () => pop.stop();
+    }
+
+    if (visual === 'selected' || visual === 'missed') {
+      scaleAnim.setValue(0.92);
+      const pop = Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 220,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      });
+      pop.start();
+      return () => pop.stop();
+    }
+  }, [visual, reducedMotion, scaleAnim, shakeAnim]);
+
+  const handlePressIn = () => {
+    if (disabled) return;
+    setIsPressed(true);
+  };
+
+  const handlePressOut = () => {
+    setIsPressed(false);
+  };
+
+  const isMissed = visual === 'missed';
+  const depressed = isPressed && !disabled && !isMissed;
+
+  const faceBg =
+    visual === 'target'
+      ? LANTERN_ROSE
+      : visual === 'selected'
+        ? LANTERN_SELECTED
+        : visual === 'found'
+          ? JADE_RECALL
+          : visual === 'extra'
+            ? CORAL_WRONG
+            : visual === 'missed'
+              ? t.amberSoft
+              : t.dark
+                ? '#1B274F'
+                : t.surface;
+
+  const borderColor =
+    visual === 'target' || visual === 'selected'
+      ? LANTERN_ROSE_GLOW
+      : visual === 'found'
+        ? JADE_RIM
+        : visual === 'extra'
+          ? CORAL_RIM
+          : visual === 'missed'
+            ? t.amber
+            : t.dark
+              ? 'rgba(186, 212, 255, 0.28)'
+              : 'rgba(214, 192, 168, 0.92)';
+
+  const lipColor =
+    visual === 'target'
+      ? LANTERN_ROSE_LIP
+      : visual === 'selected'
+        ? LANTERN_SELECTED_LIP
+        : visual === 'found'
+          ? JADE_LIP
+          : visual === 'extra'
+            ? CORAL_LIP
+            : t.dark
+              ? '#090F26'
+              : t.cardLip;
+
+  const topSpecularColor =
+    visual === 'target' || visual === 'selected'
+      ? 'rgba(255, 224, 232, 0.62)'
+      : visual === 'found'
+        ? 'rgba(202, 255, 236, 0.55)'
+        : visual === 'extra'
+          ? 'rgba(255, 222, 228, 0.52)'
+          : t.dark
+            ? 'rgba(215, 232, 255, 0.22)'
+            : 'rgba(255, 255, 255, 0.92)';
+
+  const verdictIcon =
+    visual === 'found' ? 'check' : visual === 'extra' ? 'close' : null;
+
+  const accessibilityLabel =
+    visual === 'found'
+      ? `Correct: Cell ${index + 1}`
+      : visual === 'missed'
+        ? `Missed target: Cell ${index + 1}`
+        : visual === 'extra'
+          ? `Wrong pick: Cell ${index + 1}`
+          : visual === 'target'
+            ? `Cell ${index + 1}, highlighted`
+            : `Cell ${index + 1}`;
+
+  return (
+    <Animated.View
+      style={[
+        styles.slot,
+        {
+          transform: [{ translateX: shakeAnim }, { scale: scaleAnim }],
+        },
+      ]}
+    >
+      <Pressable
+        testID={testId(GAME_ID, 'cell', String(index))}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled, selected: visual === 'selected' }}
+        disabled={disabled}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
+        style={[
+          styles.keycap,
+          isMissed
+            ? {
+                backgroundColor: faceBg,
+                borderColor,
+                borderWidth: 2,
+                borderStyle: 'dashed',
+              }
+            : {
+                backgroundColor: faceBg,
+                borderColor,
+                borderWidth: 1.5,
+                borderBottomColor: lipColor,
+                borderBottomWidth: depressed ? TILE_LIP_PRESSED : TILE_LIP_IDLE,
+                marginTop: depressed ? TILE_LIP_IDLE - TILE_LIP_PRESSED : 0,
+              },
+        ]}
+      >
+        {/* Subtle inner top specular highlight on every physical 3D tile */}
+        {!isMissed ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.tileSpecular,
+              {
+                pointerEvents: 'none',
+                backgroundColor: topSpecularColor,
+              },
+            ]}
+          />
+        ) : null}
+
+        {/* Soft inner warm lantern aura when lit during preview */}
+        {visual === 'target' ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.lanternGlowAura,
+              { pointerEvents: 'none' },
+            ]}
+          />
+        ) : null}
+
+        {/* Tactile recessed dimple on idle stone tiles */}
+        {visual === 'idle' ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.idleDimple,
+              {
+                pointerEvents: 'none',
+                backgroundColor: t.dark
+                  ? 'rgba(186, 212, 255, 0.16)'
+                  : 'rgba(190, 168, 144, 0.45)',
+              },
+            ]}
+          />
+        ) : null}
+
+        {/* Warm blossom lantern diamond crest during preview */}
+        {visual === 'target' ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.lanternDiamond, { pointerEvents: 'none' }]}
+          >
+            <View style={styles.lanternCore} />
+          </View>
+        ) : null}
+
+        {/* Selected recall lock-in glowing lantern pearl */}
+        {visual === 'selected' ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.selectedHalo, { pointerEvents: 'none' }]}
+          >
+            <View style={styles.selectedNucleus} />
+          </View>
+        ) : null}
+
+        {/* Verdict seal for found (✓) and extra (✕) */}
+        {verdictIcon !== null ? (
+          <View
+            testID={testId(GAME_ID, 'cell-verdict', String(index))}
+            style={[
+              styles.verdictSeal,
+              {
+                backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                borderColor: 'rgba(255, 255, 255, 0.56)',
+              },
+            ]}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <AppIcon name={verdictIcon} color="#FFFFFF" size={17} />
+          </View>
+        ) : null}
+
+        {/* Missed target amber ghost ring (NEVER green ✓, AT-07) */}
+        {isMissed ? (
+          <View
+            testID={testId(GAME_ID, 'cell-verdict', String(index))}
+            style={[
+              styles.verdictSeal,
+              styles.missedBadge,
+              {
+                backgroundColor: t.dark
+                  ? hexAlpha(AMBER_GHOST, 0.18)
+                  : '#FFFDF8',
+                borderColor: t.amber,
+              },
+            ]}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View
+              testID={testId(GAME_ID, 'cell-verdict-missed', String(index))}
+              style={[styles.missedRing, { borderColor: t.amber }]}
+            />
+          </View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
+  );
+});
+
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
-  statusRow: {
+  lanternStage: {
+    position: 'relative',
+    width: '100%',
+    maxWidth: 356,
+    alignSelf: 'center',
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 12,
+    gap: 10,
+    overflow: 'hidden',
+  },
+  stageSpecular: {
+    position: 'absolute',
+    top: 1,
+    left: 20,
+    right: 20,
+    height: 2,
+    borderRadius: 99,
+  },
+  phaseBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.two,
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  resultHeader: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  phasePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    borderWidth: 1.25,
+  },
+  phaseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  phaseLabel: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 11.5,
+    lineHeight: 15,
+    fontWeight: '800',
+    letterSpacing: 1.0,
+  },
+  countChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+  },
+  countChipText: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    fontVariant: ['tabular-nums'],
+  },
+  stoneTray: {
+    borderRadius: 22,
+    borderWidth: 1.5,
+    padding: 8,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignSelf: 'stretch',
+  },
+  cellWrap: {
+    padding: 4,
+  },
+  slot: {
+    aspectRatio: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+  },
+  keycap: {
+    flex: 1,
+    position: 'relative',
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  tileSpecular: {
+    position: 'absolute',
+    top: 2,
+    left: 7,
+    right: 7,
+    height: 3,
+    borderRadius: 99,
+  },
+  lanternGlowAura: {
+    position: 'absolute',
+    width: '72%',
+    height: '72%',
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 166, 186, 0.28)',
+  },
+  idleDimple: {
+    width: 7,
+    height: 7,
+    borderRadius: 99,
+  },
+  lanternDiamond: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+    backgroundColor: 'rgba(255, 196, 210, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '45deg' }],
+  },
+  lanternCore: {
+    width: 7,
+    height: 7,
+    borderRadius: 2,
+    backgroundColor: '#FFFFFF',
+  },
+  selectedHalo: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 218, 228, 0.75)',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedNucleus: {
+    width: 10,
+    height: 10,
+    borderRadius: 99,
+    backgroundColor: '#FFFFFF',
+  },
+  verdictSeal: {
+    width: 28,
+    height: 28,
+    borderRadius: Radii.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missedBadge: {
+    borderWidth: 1.5,
+  },
+  missedRing: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2.2,
   },
   dots: {
     flexDirection: 'row',
-    gap: Spacing.oneHalf,
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
   },
   dot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: 99,
+    borderWidth: 1.25,
   },
   finalScore: {
     alignItems: 'center',

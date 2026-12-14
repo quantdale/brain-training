@@ -1,9 +1,14 @@
 /**
- * BRIO — Calm, Refined Elevate-Grade UI Primitives.
+ * Brain Training — Living Game World & Sculpted 3D Tactile Primitives.
  *
- * Replaces chunky cartoon keycap lips and neon confetti with poised,
- * hairline-bordered surfaces, crisp spring scale feedback, clean thin progress
- * tracks, and zero web-console warnings (`useNativeDriver: Platform.OS !== 'web'`).
+ * Monument Valley × Two Dots × Alto's Odyssey inspired craft:
+ *  - `<WorldBackdrop>` / `<BrioScreen>`: full-bleed painted environments with
+ *    subtle breathing starlight/sun-mote particles and soft atmospheric depth.
+ *  - `<TactileButton>`: true physical 3D sculpted game key that compresses
+ *    downward (`translateY: 3`) into its curved shadow lip on press.
+ *  - `<TactileCard>`: frosted translucent game surface over the painted world,
+ *    with luminous rim border and subtle physical bottom depth.
+ *  - `<ShinyProgressBar>`: glowing rounded energy meter with top glass gleam.
  */
 import * as Haptics from 'expo-haptics';
 import { Moon, Sun } from 'lucide-react-native';
@@ -23,12 +28,14 @@ import {
   StyleSheet,
   Text,
   View,
+  type ImageSourcePropType,
   type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
   enqueuePreferenceWrite,
@@ -38,7 +45,7 @@ import { useOptionalSettings } from '@/components/settings/settings-provider';
 import { showToast } from '@/components/ui/toast';
 import { getDb } from '@/db';
 import { THEME_SETTINGS_KEY } from '@/theme/registry';
-import { BRIO_ART } from './artwork';
+import { BRIO_ART, WORLD_BACKDROPS } from './artwork';
 import {
   BrioFonts,
   useBrioHapticsEnabled,
@@ -46,6 +53,8 @@ import {
 } from './theme';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+export type WorldScene = 'world' | 'arcade' | 'observatory' | 'realm';
 
 function fireHaptic(kind: 'light' | 'medium' | 'selection' | 'success', enabled: boolean) {
   if (!enabled || Platform.OS === 'web') return;
@@ -66,27 +75,185 @@ function fireHaptic(kind: 'light' | 'medium' | 'selection' | 'success', enabled:
   }
 }
 
+const AMBIENT_MOTES = [
+  { left: '12%', top: '10%', size: 7, delay: 0, kind: 'star' as const },
+  { left: '84%', top: '14%', size: 6, delay: 600, kind: 'dot' as const },
+  { left: '26%', top: '24%', size: 5, delay: 1100, kind: 'dot' as const },
+  { left: '74%', top: '28%', size: 8, delay: 300, kind: 'star' as const },
+  { left: '9%', top: '44%', size: 5, delay: 900, kind: 'dot' as const },
+  { left: '90%', top: '48%', size: 7, delay: 1500, kind: 'star' as const },
+  { left: '18%', top: '68%', size: 6, delay: 450, kind: 'dot' as const },
+  { left: '82%', top: '74%', size: 6, delay: 1200, kind: 'star' as const },
+];
+
+/**
+ * Full-bleed living painted game world backdrop with delicate breathing
+ * starlight / sun-mote particles so the surroundings actively contribute to
+ * the mood — especially in Dark Mode.
+ */
+export function WorldBackdrop({
+  scene = 'world',
+  realmArt,
+  veilOpacity,
+  tintColor,
+}: {
+  scene?: WorldScene;
+  realmArt?: ImageSourcePropType;
+  veilOpacity?: number;
+  tintColor?: string;
+}) {
+  const t = useBrioTheme();
+  const ctx = useOptionalSettings();
+  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reduced) {
+      pulse.setValue(0.5);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 3800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 3800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduced]);
+
+  const source = useMemo<ImageSourcePropType>(() => {
+    if (scene === 'realm' && realmArt) return realmArt;
+    if (scene === 'arcade') return WORLD_BACKDROPS.arcadeArena;
+    if (scene === 'observatory') {
+      return t.dark ? WORLD_BACKDROPS.observatoryDark : WORLD_BACKDROPS.sanctuaryDay;
+    }
+    return t.dark ? WORLD_BACKDROPS.starlightWorld : WORLD_BACKDROPS.daylightWorld;
+  }, [realmArt, scene, t.dark]);
+
+  const isDarkAtmosphere = t.dark || scene === 'arcade';
+  const defaultVeil =
+    scene === 'realm'
+      ? t.dark
+        ? 0.54
+        : 0.44
+      : scene === 'arcade'
+        ? 0.24
+        : t.dark
+          ? 0.20
+          : 0.16;
+  const resolvedVeil = veilOpacity ?? defaultVeil;
+
+  const moteColor = isDarkAtmosphere ? '#FFE08A' : '#FFFFFF';
+  const moteOpacityA = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.22, 0.78] });
+  const moteOpacityB = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.72, 0.20] });
+  const moteDriftA = pulse.interpolate({ inputRange: [0, 1], outputRange: [0, -7] });
+  const moteDriftB = pulse.interpolate({ inputRange: [0, 1], outputRange: [-6, 2] });
+
+  return (
+    <View style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}>
+      <Image
+        source={source}
+        resizeMode="cover"
+        blurRadius={scene === 'realm' ? (Platform.OS === 'web' ? 2 : 3) : 0}
+        style={styles.backdropImg}
+        accessibilityIgnoresInvertColors
+      />
+      {/* Soft atmospheric readability veil keeping aurora/clouds & horizon vivid */}
+      <View
+        style={[
+          StyleSheet.absoluteFillObject,
+          {
+            backgroundColor: isDarkAtmosphere
+              ? `rgba(8, 12, 32, ${resolvedVeil})`
+              : `rgba(255, 248, 238, ${resolvedVeil})`,
+          },
+        ]}
+      />
+      {tintColor ? (
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { backgroundColor: tintColor, opacity: isDarkAtmosphere ? 0.14 : 0.08 },
+          ]}
+        />
+      ) : null}
+      {/* Ambient breathing starlight & drifting sun motes */}
+      {!reduced
+        ? AMBIENT_MOTES.map((mote, i) => (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute',
+                left: mote.left as `${number}%`,
+                top: mote.top as `${number}%`,
+                opacity: i % 2 === 0 ? moteOpacityA : moteOpacityB,
+                transform: [{ translateY: i % 2 === 0 ? moteDriftA : moteDriftB }],
+              }}>
+              <Svg width={mote.size * 2} height={mote.size * 2} viewBox="0 0 16 16">
+                {mote.kind === 'star' ? (
+                  <Path
+                    d="M8 1 L9.7 6.3 L15 8 L9.7 9.7 L8 15 L6.3 9.7 L1 8 L6.3 6.3 Z"
+                    fill={moteColor}
+                  />
+                ) : (
+                  <Circle cx={8} cy={8} r={3.5} fill={moteColor} />
+                )}
+              </Svg>
+            </Animated.View>
+          ))
+        : null}
+    </View>
+  );
+}
+
 export function BrioScreen({
   children,
   style,
+  scene = 'world',
+  realmArt,
+  veilOpacity,
+  tintColor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  scene?: WorldScene;
+  realmArt?: ImageSourcePropType;
+  veilOpacity?: number;
+  tintColor?: string;
 }) {
   const t = useBrioTheme();
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.screen, { backgroundColor: t.canvas }, style]}>
-      {children}
-    </SafeAreaView>
+    <View style={[styles.screen, { backgroundColor: t.canvas }]}>
+      <WorldBackdrop
+        scene={scene}
+        realmArt={realmArt}
+        veilOpacity={veilOpacity}
+        tintColor={tintColor}
+      />
+      <SafeAreaView edges={['top']} style={[styles.safeFill, style]}>
+        {children}
+      </SafeAreaView>
+    </View>
   );
 }
 
 /**
- * Refined Elevate-grade primary/secondary button.
- * Crisp rounded geometry (`borderRadius: 14`), subtle spring press (`0.985`),
- * zero cartoon bottom lips, zero loud gloss stripes.
+ * Physical 3D Sculpted Game Key Button.
+ *
+ * Features a face-sized curved bottom lip (`lipColor`), delicate upper specular
+ * gleam, and genuine downward compression (`translateY: 3`) on press — tactile
+ * like a handcrafted Nintendo / Duolingo / Monument Valley stone switch.
  */
 export type TactileButtonTone = 'primary' | 'mint' | 'amber' | 'coral' | 'surface' | 'custom';
 
@@ -96,7 +263,7 @@ export function TactileButton({
   onPress,
   tone = 'primary',
   fillColor,
-  lipColor: _lipColor,
+  lipColor,
   inkColor,
   leftIcon,
   rightIcon,
@@ -123,30 +290,58 @@ export function TactileButton({
 }) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
-  const scale = useRef(new Animated.Value(1)).current;
+  const pressY = useRef(new Animated.Value(0)).current;
+  const lipDepth = compact ? 3 : 4;
+  const radius = compact ? 14 : 18;
 
   const colors = useMemo(() => {
     if (tone === 'custom' && fillColor) {
       return {
         fill: fillColor,
+        lip: lipColor ?? 'rgba(0, 0, 0, 0.34)',
         ink: inkColor ?? '#FFFFFF',
-        border: 'transparent',
+        border: 'rgba(255, 255, 255, 0.22)',
       };
     }
     switch (tone) {
       case 'mint':
-        return { fill: t.mint, ink: t.mintOn, border: 'transparent' };
+        return {
+          fill: t.mint,
+          lip: lipColor ?? t.mintLip,
+          ink: t.mintOn,
+          border: 'rgba(255, 255, 255, 0.22)',
+        };
       case 'amber':
-        return { fill: t.amber, ink: t.amberOn, border: 'transparent' };
+        return {
+          fill: t.amber,
+          lip: lipColor ?? t.amberLip,
+          ink: t.amberOn,
+          border: 'rgba(255, 255, 255, 0.24)',
+        };
       case 'coral':
-        return { fill: t.coral, ink: t.coralOn, border: 'transparent' };
+        return {
+          fill: t.coral,
+          lip: lipColor ?? t.coralLip,
+          ink: t.coralOn,
+          border: 'rgba(255, 255, 255, 0.22)',
+        };
       case 'surface':
-        return { fill: t.surface, ink: t.ink, border: t.border };
+        return {
+          fill: t.cardGlassStrong,
+          lip: lipColor ?? t.cardLip,
+          ink: t.ink,
+          border: t.border,
+        };
       case 'primary':
       default:
-        return { fill: t.primary, ink: t.primaryOn, border: 'transparent' };
+        return {
+          fill: t.primary,
+          lip: lipColor ?? t.primaryLip,
+          ink: t.primaryOn,
+          border: 'rgba(255, 255, 255, 0.24)',
+        };
     }
-  }, [fillColor, inkColor, t, tone]);
+  }, [fillColor, inkColor, lipColor, t, tone]);
 
   return (
     <Pressable
@@ -159,75 +354,103 @@ export function TactileButton({
       onPressIn={() => {
         if (disabled) return;
         fireHaptic('light', haptics);
-        Animated.spring(scale, {
-          toValue: 0.98,
-          stiffness: 420,
+        Animated.spring(pressY, {
+          toValue: lipDepth - 1,
+          stiffness: 520,
           damping: 26,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
       onPressOut={() => {
-        Animated.spring(scale, {
-          toValue: 1,
-          stiffness: 380,
-          damping: 24,
+        Animated.spring(pressY, {
+          toValue: 0,
+          stiffness: 420,
+          damping: 20,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
-      style={[{ opacity: disabled ? 0.48 : 1 }, style]}>
-      <Animated.View
-        style={[
-          styles.btnFace,
-          compact ? styles.btnFaceCompact : styles.btnFaceRegular,
-          {
-            backgroundColor: colors.fill,
-            borderColor: colors.border,
-            borderWidth: colors.border === 'transparent' ? 0 : 1,
-            borderRadius: compact ? 12 : 14,
-            transform: [{ scale }],
-          },
-        ]}>
-        {leftIcon ? <View style={styles.btnIconSlot}>{leftIcon}</View> : null}
-        <View style={styles.btnTextCol}>
-          <Text
-            numberOfLines={1}
+      style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
+      <View style={{ paddingBottom: lipDepth }}>
+        {/* Curved 3D physical bottom shadow lip */}
+        {!disabled ? (
+          <View
             style={[
-              compact ? styles.btnLabelCompact : styles.btnLabel,
-              { color: colors.ink, fontFamily: BrioFonts.display },
-            ]}>
-            {label}
-          </Text>
-          {sublabel ? (
+              styles.btnLip,
+              {
+                top: lipDepth,
+                borderRadius: radius,
+                backgroundColor: colors.lip,
+              },
+            ]}
+          />
+        ) : null}
+        <Animated.View
+          style={[
+            styles.btnFace,
+            compact ? styles.btnFaceCompact : styles.btnFaceRegular,
+            {
+              backgroundColor: colors.fill,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: radius,
+              transform: [{ translateY: pressY }],
+            },
+          ]}>
+          {/* Delicate top specular edge gleam */}
+          {tone !== 'surface' ? (
+            <View
+              style={[
+                styles.btnGleam,
+                {
+                  borderTopLeftRadius: radius,
+                  borderTopRightRadius: radius,
+                },
+              ]}
+            />
+          ) : null}
+          {leftIcon ? <View style={styles.btnIconSlot}>{leftIcon}</View> : null}
+          <View style={styles.btnTextCol}>
             <Text
               numberOfLines={1}
               style={[
-                styles.btnSublabel,
-                {
-                  color: tone === 'surface' ? t.inkSecondary : 'rgba(255,255,255,0.82)',
-                  fontFamily: BrioFonts.sans,
-                },
+                compact ? styles.btnLabelCompact : styles.btnLabel,
+                { color: colors.ink, fontFamily: BrioFonts.display },
               ]}>
-              {sublabel}
+              {label}
             </Text>
-          ) : null}
-        </View>
-        {rightIcon ? <View style={styles.btnIconSlot}>{rightIcon}</View> : null}
-      </Animated.View>
+            {sublabel ? (
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.btnSublabel,
+                  {
+                    color: tone === 'surface' ? t.inkSecondary : 'rgba(255,255,255,0.88)',
+                    fontFamily: BrioFonts.sans,
+                  },
+                ]}>
+                {sublabel}
+              </Text>
+            ) : null}
+          </View>
+          {rightIcon ? <View style={styles.btnIconSlot}>{rightIcon}</View> : null}
+        </Animated.View>
+      </View>
     </Pressable>
   );
 }
 
 /**
- * Calm Elevate-grade hairline card (1px crisp border, soft shadow in light mode).
+ * Sculpted translucent glass game card resting over the painted world.
+ * Features luminous rim borders and physical underside depth.
  */
 export function TactileCard({
   children,
   onPress,
   backgroundColor,
   borderColor,
-  lipColor: _lipColor,
+  lipColor,
   padding = 18,
-  radius = 16,
+  radius = 20,
   style,
   testID,
   accessibilityLabel,
@@ -248,12 +471,16 @@ export function TactileCard({
   const scale = useRef(new Animated.Value(1)).current;
 
   const cardStyle: ViewStyle = {
-    backgroundColor: backgroundColor ?? t.surface,
+    backgroundColor: backgroundColor ?? t.cardGlass,
     borderColor: borderColor ?? t.border,
     borderWidth: 1,
+    borderBottomWidth: 3,
+    borderBottomColor: lipColor ?? t.cardLip,
     borderRadius: radius,
     padding,
-    boxShadow: t.dark ? 'none' : '0 1px 4px rgba(15, 23, 42, 0.04)',
+    boxShadow: t.dark
+      ? '0 10px 28px rgba(4, 7, 22, 0.36)'
+      : '0 8px 24px rgba(56, 40, 24, 0.08)',
   };
 
   if (!onPress) {
@@ -275,8 +502,8 @@ export function TactileCard({
       }}
       onPressIn={() => {
         Animated.spring(scale, {
-          toValue: 0.985,
-          stiffness: 420,
+          toValue: 0.98,
+          stiffness: 440,
           damping: 26,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
@@ -285,7 +512,7 @@ export function TactileCard({
         Animated.spring(scale, {
           toValue: 1,
           stiffness: 380,
-          damping: 24,
+          damping: 22,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}>
@@ -297,7 +524,7 @@ export function TactileCard({
 }
 
 /**
- * Lightweight spring pressable for pills, rows, and icon buttons.
+ * Springy tactile pressable for pills, game nodes, and icon medallions.
  */
 export function BrioPressable({
   children,
@@ -334,9 +561,9 @@ export function BrioPressable({
       }}
       onPressIn={() => {
         Animated.spring(scale, {
-          toValue: 0.97,
-          stiffness: 440,
-          damping: 26,
+          toValue: 0.95,
+          stiffness: 460,
+          damping: 24,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
@@ -344,7 +571,7 @@ export function BrioPressable({
         Animated.spring(scale, {
           toValue: 1,
           stiffness: 380,
-          damping: 24,
+          damping: 20,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}>
@@ -356,12 +583,12 @@ export function BrioPressable({
 }
 
 /**
- * Clean, understated progress bar (Elevate style: smooth solid fill, no candy gloss).
+ * Luminous game energy progress bar with subtle upper specular glass highlight.
  */
 export function ShinyProgressBar({
   progress,
   color,
-  height = 6,
+  height = 8,
   trackColor,
   style,
 }: {
@@ -374,7 +601,7 @@ export function ShinyProgressBar({
   const t = useBrioTheme();
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const fillColor = color ?? t.primary;
-  const pct = clamped > 0 ? Math.max(4, Math.round(clamped * 100)) : 0;
+  const pct = clamped > 0 ? Math.max(6, Math.round(clamped * 100)) : 0;
 
   return (
     <View
@@ -394,20 +621,30 @@ export function ShinyProgressBar({
             height,
             borderRadius: height / 2,
             backgroundColor: fillColor,
-          }}
-        />
+            overflow: 'hidden',
+          }}>
+          <View
+            style={{
+              height: Math.max(2, Math.floor(height * 0.36)),
+              marginTop: 1,
+              marginHorizontal: 3,
+              borderRadius: 999,
+              backgroundColor: 'rgba(255, 255, 255, 0.32)',
+            }}
+          />
+        </View>
       ) : null}
     </View>
   );
 }
 
 /**
- * Very subtle calm hover/breathing motion (disabled when reduced motion is active).
+ * Gentle buoyant island hover animation (automatically honors reduced motion).
  */
 export function FloatingBob({
   children,
-  amplitude = 2.5,
-  duration = 3600,
+  amplitude = 4,
+  duration = 3200,
   style,
 }: {
   children: ReactNode;
@@ -452,11 +689,11 @@ export function FloatingBob({
 }
 
 /**
- * Quiet editorial note callout (retained export name for clean compatibility).
+ * Relic companion badge callout (retains export name for seamless compatibility).
  */
 export function PipCompanion({
   mood = 'happy',
-  size = 44,
+  size = 46,
   message,
   onPress,
 }: {
@@ -475,7 +712,7 @@ export function PipCompanion({
         {
           width: size,
           height: size,
-          borderRadius: 12,
+          borderRadius: 14,
           borderColor: t.border,
           backgroundColor: t.surfaceAlt,
         },
@@ -493,7 +730,7 @@ export function PipCompanion({
       style={[
         styles.noteCard,
         {
-          backgroundColor: t.surface,
+          backgroundColor: t.cardGlass,
           borderColor: t.border,
         },
       ]}>
@@ -506,14 +743,14 @@ export function PipCompanion({
 }
 
 /**
- * Subtle restrained celebration particles in muted editorial tones.
+ * Jewel-toned geometric diamond & star celebration burst.
  */
-const MUTED_CELEBRATION = ['#2B5CE6', '#2E7D5B', '#B8732F', '#6A5A9E', '#2A7585', '#B85A68'];
+const JEWEL_CELEBRATION = ['#FF6B57', '#FFD166', '#22D3C5', '#A678FF', '#4CE8C2', '#FF85A1'];
 
 export function ConfettiBurst({
   trigger,
-  count = 10,
-  radius = 64,
+  count = 16,
+  radius = 84,
 }: {
   trigger: number;
   count?: number;
@@ -527,13 +764,14 @@ export function ConfettiBurst({
   const particles = useMemo(
     () =>
       Array.from({ length: count }, (_, idx) => {
-        const angle = (idx / count) * Math.PI * 2;
-        const dist = radius * (0.65 + ((idx * 29) % 10) / 25);
+        const angle = (idx / count) * Math.PI * 2 + (idx % 3) * 0.14;
+        const dist = radius * (0.62 + ((idx * 29) % 10) / 22);
         return {
           dx: Math.cos(angle) * dist,
           dy: Math.sin(angle) * dist,
-          size: idx % 2 === 0 ? 6 : 5,
-          color: MUTED_CELEBRATION[idx % MUTED_CELEBRATION.length],
+          size: idx % 3 === 0 ? 9 : 6,
+          rot: idx % 2 === 0 ? '45deg' : '0deg',
+          color: JEWEL_CELEBRATION[idx % JEWEL_CELEBRATION.length],
         };
       }),
     [count, radius],
@@ -545,7 +783,7 @@ export function ConfettiBurst({
     anim.setValue(0);
     Animated.timing(anim, {
       toValue: 1,
-      duration: 560,
+      duration: 640,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start(({ finished }) => {
@@ -560,8 +798,8 @@ export function ConfettiBurst({
       {particles.map((pt, i) => {
         const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [0, pt.dx] });
         const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [0, pt.dy] });
-        const opacity = anim.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.85, 0] });
-        const scale = anim.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.4, 1, 0.2] });
+        const opacity = anim.interpolate({ inputRange: [0, 0.22, 1], outputRange: [0, 1, 0] });
+        const scale = anim.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.3, 1.15, 0.2] });
         return (
           <Animated.View
             key={i}
@@ -569,10 +807,10 @@ export function ConfettiBurst({
               position: 'absolute',
               width: pt.size,
               height: pt.size,
-              borderRadius: pt.size / 2,
+              borderRadius: pt.rot === '45deg' ? 2 : pt.size / 2,
               backgroundColor: pt.color,
               opacity,
-              transform: [{ translateX }, { translateY }, { scale }],
+              transform: [{ translateX }, { translateY }, { scale }, { rotate: pt.rot }],
             }}
           />
         );
@@ -641,7 +879,7 @@ export function AnimatedScore({
 }
 
 /**
- * Quiet 1-tap Light ↔ Dark appearance toggle.
+ * Playful Daylight ↔ Starlight lantern toggle pill.
  */
 export function ThemeSwitchPill() {
   const t = useBrioTheme();
@@ -654,7 +892,7 @@ export function ThemeSwitchPill() {
     void enqueuePreferenceWrite(() =>
       getDb().profile.update({ settings: { [THEME_SETTINGS_KEY]: next } }),
     ).catch((error: unknown) => {
-      console.error('[brio] failed to persist appearance', error);
+      console.error('[brain-training] failed to persist appearance', error);
       showToast({ title: "Couldn't save appearance", tone: 'danger' });
     });
   };
@@ -664,18 +902,19 @@ export function ThemeSwitchPill() {
       onPress={toggle}
       haptic="selection"
       hitSlop={6}
-      accessibilityLabel={t.dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+      accessibilityLabel={t.dark ? 'Switch to Daylight world' : 'Switch to Starlight world'}
       style={[
         styles.themePill,
         {
-          backgroundColor: t.surface,
+          backgroundColor: t.cardGlassStrong,
           borderColor: t.border,
+          borderBottomColor: t.cardLip,
         },
       ]}>
       {t.dark ? (
-        <Sun size={16} color={t.inkSecondary} strokeWidth={2} />
+        <Sun size={16} color="#FFD682" strokeWidth={2.3} />
       ) : (
-        <Moon size={16} color={t.inkSecondary} strokeWidth={2} />
+        <Moon size={16} color="#4A5ACF" strokeWidth={2.3} />
       )}
     </BrioPressable>
   );
@@ -685,15 +924,38 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  safeFill: {
+    flex: 1,
+  },
+  backdropImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  btnLip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   btnFace: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    overflow: 'hidden',
+  },
+  btnGleam: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
   },
   btnFaceRegular: {
-    minHeight: 50,
-    paddingHorizontal: 20,
+    minHeight: 52,
+    paddingHorizontal: 22,
     paddingVertical: 13,
   },
   btnFaceCompact: {
@@ -710,14 +972,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnLabel: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: Platform.OS === 'web' ? '400' : '700',
-    letterSpacing: -0.15,
+    letterSpacing: -0.1,
   },
   btnLabelCompact: {
     fontSize: 13,
     fontWeight: Platform.OS === 'web' ? '400' : '700',
-    letterSpacing: -0.1,
+    letterSpacing: -0.05,
   },
   btnSublabel: {
     fontSize: 12,
@@ -733,7 +995,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
   },
   noteThumb: {
@@ -757,10 +1019,11 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   themePill: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
     borderWidth: 1,
+    borderBottomWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },

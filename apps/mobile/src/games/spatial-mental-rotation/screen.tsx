@@ -16,12 +16,13 @@
  * elapsed time — and covers the board with the opaque shared `PauseOverlay`,
  * hidden from the accessibility tree while paused.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { assertDevOnly, isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
 import { pipelineXpRatingHook } from '@/rating/xp-hook';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber, useSafeBack } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -71,6 +72,168 @@ export interface SpatialScreenProps {
 /** Round-clock polling period in ms. */
 const CLOCK_TICK_MS = 250;
 
+/**
+ * CitadelStoneTablet — Carved Monument Valley architectural stone tablet
+ * framing each polyomino (`borderRadius: 22`, `borderBottomWidth: 4`, crisp
+ * sunlit ivory/cobalt shadows and glowing active selection rims).
+ */
+function CitadelStoneTablet({
+  label,
+  role,
+  badgeText,
+  verdictTone,
+  children,
+}: {
+  label: string;
+  role: 'target' | 'candidate';
+  badgeText?: string;
+  verdictTone?: 'passed' | 'failed' | 'timeout' | null;
+  children: ReactNode;
+}) {
+  const bt = useBrioTheme();
+  const spatial = bt.domains.spatial;
+  const isCandidate = role === 'candidate';
+
+  const activeRimColor =
+    verdictTone === 'passed'
+      ? bt.mint
+      : verdictTone === 'timeout'
+        ? bt.amber
+        : verdictTone === 'failed'
+          ? bt.coral
+          : isCandidate
+            ? bt.dark
+              ? '#7C90FF'
+              : spatial.accent
+            : bt.dark
+              ? 'rgba(148, 166, 245, 0.34)'
+              : '#C3CBF2';
+
+  const tabletLipColor =
+    verdictTone === 'passed'
+      ? bt.mintLip
+      : verdictTone === 'timeout'
+        ? bt.amberLip
+        : verdictTone === 'failed'
+          ? bt.coralLip
+          : isCandidate
+            ? bt.dark
+              ? '#2B3A91'
+              : '#3644A8'
+            : bt.dark
+              ? '#090F29'
+              : '#B7C0E8';
+
+  const tabletBg = bt.dark
+    ? isCandidate
+      ? '#16204A'
+      : '#121A3C'
+    : isCandidate
+      ? '#FAF9FF'
+      : '#FFFDF7';
+
+  const tabletShadow =
+    verdictTone === 'passed'
+      ? bt.dark
+        ? '0 10px 26px rgba(25, 148, 110, 0.38)'
+        : '0 10px 24px rgba(25, 148, 110, 0.2)'
+      : verdictTone === 'failed'
+        ? bt.dark
+          ? '0 10px 26px rgba(214, 66, 87, 0.36)'
+          : '0 10px 24px rgba(214, 66, 87, 0.2)'
+        : verdictTone === 'timeout'
+          ? bt.dark
+            ? '0 10px 26px rgba(212, 126, 30, 0.34)'
+            : '0 10px 24px rgba(212, 126, 30, 0.18)'
+          : isCandidate
+            ? bt.dark
+              ? '0 10px 28px rgba(89, 106, 224, 0.42)'
+              : '0 12px 26px rgba(56, 72, 178, 0.2)'
+            : bt.dark
+              ? '0 10px 24px rgba(6, 10, 28, 0.44)'
+              : '0 10px 22px rgba(64, 72, 126, 0.12)';
+
+  const recessBg = bt.dark ? 'rgba(9, 14, 34, 0.72)' : 'rgba(235, 239, 252, 0.62)';
+  const recessBorder = bt.dark ? 'rgba(138, 156, 240, 0.22)' : 'rgba(154, 166, 224, 0.42)';
+
+  return (
+    <View
+      style={[
+        styles.stoneTablet,
+        {
+          backgroundColor: tabletBg,
+          borderColor: activeRimColor,
+          borderBottomColor: tabletLipColor,
+          boxShadow: tabletShadow,
+        },
+      ]}>
+      {/* Carved sunlit cornice bar */}
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.tabletCornice,
+          {
+            pointerEvents: 'none',
+            backgroundColor: activeRimColor,
+            opacity: isCandidate || verdictTone ? 0.95 : 0.6,
+          },
+        ]}
+      />
+      <View style={styles.tabletHeaderRow}>
+        <View style={styles.tabletLabelGroup}>
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.architectDiamond,
+              { backgroundColor: activeRimColor },
+            ]}
+          />
+          <ThemedText
+            type="caption"
+            themeColor="textSecondary"
+            style={[
+              styles.tabletLabel,
+              (isCandidate || verdictTone) && {
+                color: bt.dark ? '#DCE3FF' : '#2E3A8F',
+              },
+            ]}>
+            {label}
+          </ThemedText>
+        </View>
+        {badgeText ? (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.tabletBadge,
+              {
+                backgroundColor: hexAlpha(activeRimColor, bt.dark ? 0.24 : 0.12),
+                borderColor: hexAlpha(activeRimColor, bt.dark ? 0.46 : 0.32),
+              },
+            ]}>
+            <Text
+              style={[
+                styles.tabletBadgeText,
+                { color: bt.dark ? '#DCE3FF' : '#2E3A8F' },
+              ]}>
+              {badgeText}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <View
+        style={[
+          styles.tabletRecess,
+          {
+            backgroundColor: recessBg,
+            borderColor: recessBorder,
+          },
+        ]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 export default function SpatialScreen(props: SpatialScreenProps = {}) {
   const {
     clock = systemClock,
@@ -80,6 +243,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
     xpHook = pipelineXpRatingHook,
   } = props;
   const goBack = useSafeBack('/games');
+  const bt = useBrioTheme();
   const [state, reactDispatch] = useReducer(spatialGameReducer, undefined, createInitialSpatialState);
 
   const stateRef = useRef(state);
@@ -352,6 +516,34 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
         : state.candidateDegrees === 270
           ? -90
           : 0;
+  const spinBadgeText =
+    spinBackDegrees === 90
+      ? '↻ 90°'
+      : spinBackDegrees === 180
+        ? '↻ 180°'
+        : spinBackDegrees === -90
+          ? '↺ 90°'
+          : '0°';
+
+  const spatial = bt.domains.spatial;
+  const verdictSurface =
+    state.roundOutcome === 'passed'
+      ? {
+          bg: bt.mintSoft,
+          border: bt.mint,
+          lip: bt.mintLip,
+        }
+      : state.roundOutcome === 'timeout'
+        ? {
+            bg: bt.amberSoft,
+            border: bt.amber,
+            lip: bt.amberLip,
+          }
+        : {
+            bg: bt.coralSoft,
+            border: bt.coral,
+            lip: bt.coralLip,
+          };
 
   return (
     <GameHost
@@ -393,37 +585,64 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
       {inSession ? (
         <>
           {state.phase === 'play' ? (
-            <>
-              <TimerBar
-                remainingMs={state.timeRemainingMs}
-                budgetMs={state.timeBudgetMs}
-                testID={testId(GAME_ID, 'timer')}
-              />
-              <ThemedText
-                type="bodyLarge"
-                themeColor="text"
-                testID={testId(GAME_ID, 'play-status')}>
-                Is the candidate the target rotated?
-              </ThemedText>
+            <View style={styles.section}>
+              <View
+                style={[
+                  styles.timerPlinth,
+                  {
+                    backgroundColor: bt.dark ? 'rgba(18, 26, 60, 0.84)' : 'rgba(255, 253, 248, 0.94)',
+                    borderColor: bt.dark ? 'rgba(148, 166, 245, 0.28)' : '#CFD6F6',
+                    borderBottomColor: bt.dark ? '#080D24' : '#BAC4EE',
+                  },
+                ]}>
+                <TimerBar
+                  remainingMs={state.timeRemainingMs}
+                  budgetMs={state.timeBudgetMs}
+                  testID={testId(GAME_ID, 'timer')}
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.promptPlaque,
+                  {
+                    backgroundColor: bt.dark ? 'rgba(24, 34, 78, 0.82)' : 'rgba(245, 246, 255, 0.94)',
+                    borderColor: bt.dark ? 'rgba(148, 166, 245, 0.34)' : '#C8D0F8',
+                    borderBottomColor: bt.dark ? '#0B112E' : '#B5C0F0',
+                  },
+                ]}>
+                <View
+                  importantForAccessibility="no-hide-descendants"
+                  style={[styles.promptOrnament, { backgroundColor: spatial.accent }]}
+                />
+                <ThemedText
+                  type="bodyLarge"
+                  themeColor="text"
+                  style={styles.promptCopy}
+                  testID={testId(GAME_ID, 'play-status')}>
+                  Is the candidate the target rotated?
+                </ThemedText>
+              </View>
+
               <View style={styles.shapesRow}>
                 <View style={styles.shapeSlot}>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Target
-                  </ThemedText>
-                  <BlockShape blocks={state.target} kind="target" />
+                  <CitadelStoneTablet label="Target" role="target" badgeText="REF">
+                    <BlockShape blocks={state.target} kind="target" />
+                  </CitadelStoneTablet>
                 </View>
                 <View style={styles.shapeSlot}>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Candidate
-                  </ThemedText>
-                  <BlockShape blocks={state.candidate} kind="candidate" />
+                  <CitadelStoneTablet label="Candidate" role="candidate" badgeText="ROTATED?">
+                    <BlockShape blocks={state.candidate} kind="candidate" />
+                  </CitadelStoneTablet>
                 </View>
               </View>
+
               <View style={styles.answerRow}>
                 <AnswerButton
                   testID={testId(GAME_ID, 'same')}
                   label="Same"
                   answer="same"
+                  style={styles.answerKeycap}
                   onPressAnswer={handleAnswer}
                 />
                 <AnswerButton
@@ -431,37 +650,72 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                   label="Different"
                   variant="secondary"
                   answer="different"
+                  style={[
+                    styles.answerKeycap,
+                    {
+                      borderColor: bt.dark ? 'rgba(148, 166, 245, 0.38)' : '#BFC8F2',
+                      borderBottomColor: bt.dark ? '#090F29' : '#9AA6DF',
+                    },
+                  ]}
                   onPressAnswer={handleAnswer}
                 />
               </View>
-            </>
+            </View>
           ) : null}
 
           {state.phase === 'roundResult' ? (
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
               {/* The play prompt stays mounted through feedback: the verdict
                * must never cover the stem (Imprint rule). */}
-              <ThemedText
-                type="bodyLarge"
-                themeColor="text"
-                testID={testId(GAME_ID, 'play-status')}>
-                Is the candidate the target rotated?
-              </ThemedText>
-              <ThemedText
-                type="headline"
-                themeColor={
-                  state.roundOutcome === 'passed' ? 'successText' : state.roundOutcome === 'timeout' ? 'warningText' : 'dangerText'
-                }
-                testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
-                {outcomeText}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {state.roundOutcome === 'passed'
-                  ? `Correct — the candidate is ${state.kind === 'same' ? 'a rotation of' : 'not a rotation of'} the target.`
-                  : state.roundOutcome === 'timeout'
-                    ? `The timer ran out. The correct answer was ${state.kind === 'same' ? '“Same”' : '“Different”'}.`
-                    : `The correct answer was ${state.kind === 'same' ? '“Same”' : '“Different”'}.`}
-              </ThemedText>
+              <View
+                style={[
+                  styles.promptPlaque,
+                  {
+                    backgroundColor: bt.dark ? 'rgba(24, 34, 78, 0.82)' : 'rgba(245, 246, 255, 0.94)',
+                    borderColor: bt.dark ? 'rgba(148, 166, 245, 0.34)' : '#C8D0F8',
+                    borderBottomColor: bt.dark ? '#0B112E' : '#B5C0F0',
+                  },
+                ]}>
+                <View
+                  importantForAccessibility="no-hide-descendants"
+                  style={[styles.promptOrnament, { backgroundColor: spatial.accent }]}
+                />
+                <ThemedText
+                  type="bodyLarge"
+                  themeColor="text"
+                  style={styles.promptCopy}
+                  testID={testId(GAME_ID, 'play-status')}>
+                  Is the candidate the target rotated?
+                </ThemedText>
+              </View>
+
+              <View
+                style={[
+                  styles.verdictPlaque,
+                  {
+                    backgroundColor: verdictSurface.bg,
+                    borderColor: verdictSurface.border,
+                    borderBottomColor: verdictSurface.lip,
+                  },
+                ]}>
+                <ThemedText
+                  type="headline"
+                  themeColor={
+                    state.roundOutcome === 'passed' ? 'successText' : state.roundOutcome === 'timeout' ? 'warningText' : 'dangerText'
+                  }
+                  style={styles.verdictTitle}
+                  testID={testId(GAME_ID, state.roundOutcome === 'passed' ? 'round-passed' : 'round-failed')}>
+                  {outcomeText}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.verdictSubcopy}>
+                  {state.roundOutcome === 'passed'
+                    ? `Correct — the candidate is ${state.kind === 'same' ? 'a rotation of' : 'not a rotation of'} the target.`
+                    : state.roundOutcome === 'timeout'
+                      ? `The timer ran out. The correct answer was ${state.kind === 'same' ? '“Same”' : '“Different”'}.`
+                      : `The correct answer was ${state.kind === 'same' ? '“Same”' : '“Different”'}.`}
+                </ThemedText>
+              </View>
+
               {/* Both verdict states stay visible together: the correct answer
                * reads correct and the wrong pick — when there is one — reads
                * as the wrong pick, while the transformed stimulus (both
@@ -481,28 +735,33 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                   verdict={verdictFor('different')}
                 />
               </View>
+
               <View style={styles.shapesRow}>
                 <View style={styles.shapeSlot}>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Target
-                  </ThemedText>
-                  <BlockShape blocks={state.target} kind="target" />
+                  <CitadelStoneTablet label="Target" role="target" badgeText="REF">
+                    <BlockShape blocks={state.target} kind="target" />
+                  </CitadelStoneTablet>
                 </View>
                 <View style={styles.shapeSlot}>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Candidate
-                  </ThemedText>
-                  <BlockShape
-                    blocks={state.candidate}
-                    kind="candidate"
-                    spinBackDegrees={spinBackDegrees}
-                    animateSpinBack
-                  />
+                  <CitadelStoneTablet
+                    label="Candidate"
+                    role="candidate"
+                    badgeText={spinBadgeText}
+                    verdictTone={state.roundOutcome}>
+                    <BlockShape
+                      blocks={state.candidate}
+                      kind="candidate"
+                      spinBackDegrees={spinBackDegrees}
+                      animateSpinBack
+                    />
+                  </CitadelStoneTablet>
                 </View>
               </View>
+
               <GameButton
                 testID={testId(GAME_ID, 'next-round')}
                 label={state.roundIndex + 1 >= state.rounds ? 'See results' : 'Next round'}
+                style={styles.nextKeycap}
                 onPress={handleNextRound}
               />
             </View>
@@ -570,20 +829,139 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
+    width: '100%',
+  },
+  timerPlinth: {
+    alignSelf: 'stretch',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 6,
+  },
+  promptPlaque: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 10,
+  },
+  promptOrnament: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+    transform: [{ rotate: '45deg' }],
+  },
+  promptCopy: {
+    textAlign: 'center',
+    flexShrink: 1,
   },
   shapesRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'center',
     alignItems: 'flex-start',
     flexWrap: 'wrap',
     gap: Spacing.three,
   },
   shapeSlot: {
     alignItems: 'center',
-    gap: Spacing.two,
+  },
+  stoneTablet: {
+    position: 'relative',
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    paddingHorizontal: 12,
+    paddingTop: 14,
+    paddingBottom: 12,
+    alignItems: 'center',
+    gap: 10,
+    overflow: 'hidden',
+  },
+  tabletCornice: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 3.5,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+  },
+  tabletHeaderRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  tabletLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  architectDiamond: {
+    width: 7,
+    height: 7,
+    borderRadius: 1.5,
+    transform: [{ rotate: '45deg' }],
+  },
+  tabletLabel: {
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  tabletBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  tabletBadgeText: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
+  },
+  tabletRecess: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 4,
+  },
+  verdictPlaque: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+  },
+  verdictTitle: {
+    textAlign: 'center',
+  },
+  verdictSubcopy: {
+    textAlign: 'center',
   },
   answerRow: {
     flexDirection: 'row',
     gap: Spacing.two,
+    width: '100%',
+  },
+  answerKeycap: {
+    flex: 1,
+    borderRadius: 18,
+    borderBottomWidth: 4,
+  },
+  nextKeycap: {
+    alignSelf: 'stretch',
+    borderRadius: 18,
+    borderBottomWidth: 4,
   },
 });

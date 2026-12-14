@@ -1,7 +1,7 @@
 /**
- * BRIO — Clean Elevate-Style Bottom Navigation Bar (Web).
- * Matches the native restrained tab bar 1:1.
- * Note: `<TabList asChild>` must be a direct child of `<Tabs>` for expo-router/ui.
+ * Brain Training — Floating Sculpted Game Dock (Web).
+ * Matches the native floating dock 1:1 so the painted world horizon glows
+ * seamlessly underneath the translucent capsule dock.
  */
 import type { Href } from 'expo-router';
 import {
@@ -12,18 +12,18 @@ import {
   type TabListProps,
   type TabTriggerSlotProps,
 } from 'expo-router/ui';
-import { BarChart3, Gamepad2, Home, Timer, User } from 'lucide-react-native';
+import { Compass, Map, Shield, Sparkles, Zap } from 'lucide-react-native';
 import { forwardRef, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, useBrioTheme } from '@/brio/theme';
 
 const DESTINATIONS = [
-  { name: 'index', href: '/' as const, label: 'Today', id: 'tab-home', Icon: Home },
-  { name: 'flow', href: '/flow' as const, label: 'Sprint', id: 'tab-flow', Icon: Timer },
-  { name: 'games', href: '/games' as const, label: 'Games', id: 'tab-games', Icon: Gamepad2 },
-  { name: 'progress', href: '/progress' as const, label: 'Stats', id: 'tab-progress', Icon: BarChart3 },
-  { name: 'profile', href: '/profile' as const, label: 'Profile', id: 'tab-profile', Icon: User },
+  { name: 'index', href: '/' as const, label: 'Quest', id: 'tab-home', Icon: Compass },
+  { name: 'flow', href: '/flow' as const, label: 'Blitz', id: 'tab-flow', Icon: Zap },
+  { name: 'games', href: '/games' as const, label: 'Worlds', id: 'tab-games', Icon: Map },
+  { name: 'progress', href: '/progress' as const, label: 'Atlas', id: 'tab-progress', Icon: Sparkles },
+  { name: 'profile', href: '/profile' as const, label: 'Camp', id: 'tab-profile', Icon: Shield },
 ] as const;
 
 type IconComp = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>;
@@ -41,15 +41,26 @@ const NavTrigger = forwardRef<
       accessibilityRole="tab"
       accessibilityState={{ selected: !!isFocused }}
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.tabItem, pressed ? { opacity: 0.72 } : null]}>
+      style={({ pressed }) => [
+        styles.tabItem,
+        pressed ? { opacity: 0.78, transform: [{ scale: 0.94 }] } : null,
+      ]}>
       <View
         style={[
-          styles.iconPill,
-          isFocused ? { backgroundColor: t.navActiveBg } : null,
+          styles.iconCapsule,
+          isFocused
+            ? {
+                backgroundColor: t.navActiveBg,
+                borderColor: t.dark
+                  ? 'rgba(255, 176, 161, 0.30)'
+                  : 'rgba(222, 84, 62, 0.24)',
+                borderWidth: 1,
+              }
+            : null,
         ]}>
         <Icon
           size={20}
-          strokeWidth={isFocused ? 2.2 : 1.8}
+          strokeWidth={isFocused ? 2.4 : 1.9}
           color={isFocused ? t.navActiveInk : t.navIdleInk}
         />
       </View>
@@ -59,7 +70,7 @@ const NavTrigger = forwardRef<
           styles.tabLabel,
           {
             color: isFocused ? t.navActiveInk : t.navIdleInk,
-            fontWeight: isFocused ? '700' : '500',
+            fontWeight: isFocused ? '700' : '600',
             fontFamily: BrioFonts.sans,
           },
         ]}>
@@ -69,18 +80,24 @@ const NavTrigger = forwardRef<
   );
 });
 
-function BrioWebTabBar({ children }: TabListProps) {
+function GameWebFloatingDock({ children }: TabListProps) {
   const t = useBrioTheme();
   return (
-    <View
-      style={[
-        styles.barOuter,
-        {
-          backgroundColor: t.navBg,
-          borderTopColor: t.navBorder,
-        },
-      ]}>
-      <View style={styles.barInner}>{children}</View>
+    <View style={[styles.dockWrap, { pointerEvents: 'box-none' }]}>
+      <View
+        style={[
+          styles.dockPill,
+          {
+            backgroundColor: t.navBg,
+            borderColor: t.navBorder,
+            borderBottomColor: t.cardLip,
+            boxShadow: t.dark
+              ? '0 12px 32px rgba(3, 6, 20, 0.55)'
+              : '0 10px 26px rgba(48, 34, 18, 0.14)',
+          },
+        ]}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -90,32 +107,40 @@ export default function AppTabsWeb() {
     <Tabs style={{ flex: 1 }}>
       <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
-        <BrioWebTabBar>
+        <GameWebFloatingDock>
           {DESTINATIONS.map((dest) => (
             <TabTrigger key={dest.name} name={dest.name} href={dest.href as Href} asChild>
               <NavTrigger label={dest.label} Icon={dest.Icon} testID={dest.id} />
             </TabTrigger>
           ))}
-        </BrioWebTabBar>
+        </GameWebFloatingDock>
       </TabList>
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  barOuter: {
-    borderTopWidth: 1,
-    paddingTop: 7,
-    paddingBottom: 11,
-    paddingHorizontal: 8,
+  dockWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    paddingTop: 4,
+    alignItems: 'center',
   },
-  barInner: {
+  dockPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    maxWidth: 460,
+    maxWidth: 440,
     width: '100%',
-    alignSelf: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
   },
   tabItem: {
     flex: 1,
@@ -124,15 +149,15 @@ const styles = StyleSheet.create({
     gap: 3,
     minHeight: 46,
   },
-  iconPill: {
+  iconCapsule: {
     width: 44,
     height: 30,
-    borderRadius: 12,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabLabel: {
     fontSize: 11,
-    letterSpacing: -0.1,
+    letterSpacing: 0.05,
   },
 });

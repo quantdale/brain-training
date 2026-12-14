@@ -1,16 +1,29 @@
 /**
- * BRIO — Games Catalog Screen.
+ * Brain Training — Mind Atlas & 35-Game World Library.
  *
- * Calm, structured NYT Games × Elevate editorial catalog showcasing all 8
- * cognitive domains, curated collections, and all 35 playable exercises with
- * split non-nested row actions, subtle 5-dot mastery indicators, and full
- * Light / Dark theme parity.
+ * Monument Valley × Two Dots (Owen Davey) craft:
+ *  - Living painted world backdrop subtly tinted by the selected realm's
+ *    jewel-gouache accent.
+ *  - 8 full-bleed Illustrated Realm Portal Cards + tactile "All Realms" pill.
+ *  - Curated Quest Pack travel-poster tickets with honest "Starts with <Game>"
+ *    subtitles and duration gems.
+ *  - All 35 playable games as sculpted translucent frosted cartridges with
+ *    58×58 painted biome dioramas, gleaming star/gem mastery pips, and
+ *    non-nested sibling physical 3D Play keys.
  */
 import { router, type Href } from 'expo-router';
-import { ChevronRight, Search, Shuffle, X } from 'lucide-react-native';
+import {
+  ChevronRight,
+  Clock,
+  Compass,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +31,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import {
@@ -44,13 +58,45 @@ import { useBrioJournal } from '../data';
 import {
   BrioFonts,
   domainKeyForCategory,
+  hexAlpha,
   useBrioTheme,
 } from '../theme';
 
-const WORLD_CARD_WIDTH = 112;
-const WORLD_CARD_GAP = 10;
-const WORLD_SNAP_INTERVAL = WORLD_CARD_WIDTH + WORLD_CARD_GAP;
-const MASTERY_DOT_COUNT = 5;
+const REALM_CARD_WIDTH = 138;
+const REALM_CARD_HEIGHT = 172;
+const REALM_CARD_GAP = 12;
+const REALM_SNAP_INTERVAL = REALM_CARD_WIDTH + REALM_CARD_GAP;
+const QUEST_TICKET_WIDTH = 276;
+const QUEST_TICKET_GAP = 12;
+const MASTERY_PIP_COUNT = 5;
+
+const DISPLAY_WEIGHT = Platform.OS === 'web' ? '400' : '700';
+const SEMIBOLD_WEIGHT = Platform.OS === 'web' ? '400' : '600';
+
+function MasteryStarPip({
+  filled,
+  fillColor,
+  emptyColor,
+}: {
+  filled: boolean;
+  fillColor: string;
+  emptyColor: string;
+}) {
+  return (
+    <Svg width={13} height={13} viewBox="0 0 16 16">
+      <Path
+        d="M8 1.2 L9.9 6.1 L14.8 8 L9.9 9.9 L8 14.8 L6.1 9.9 L1.2 8 L6.1 6.1 Z"
+        fill={filled ? fillColor : emptyColor}
+      />
+      {filled ? (
+        <Path
+          d="M8 4.4 L8.9 7.1 L11.6 8 L8.9 8.9 L8 11.6 L7.1 8.9 L4.4 8 L7.1 7.1 Z"
+          fill="rgba(255, 255, 255, 0.58)"
+        />
+      ) : null}
+    </Svg>
+  );
+}
 
 export default function BrioGamesScreen() {
   const t = useBrioTheme();
@@ -109,6 +155,7 @@ export default function BrioGamesScreen() {
         game.name,
         game.primaryCategory,
         world.name,
+        world.realmTitle,
         world.shortName,
         identity.verb,
         identity.interaction,
@@ -167,561 +214,765 @@ export default function BrioGamesScreen() {
   const selectedRating = selectedWorld
     ? ratingByCategory.get(selectedWorld.category)
     : undefined;
+  const allRealmsSelected = selectedCategory === null;
 
   return (
-    <BrioScreen>
+    <BrioScreen scene="world" tintColor={selectedWorld?.accent}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
-        {/* 1. Clean Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTitleRow}>
-            <Text
-              style={[
-                styles.headerTitle,
-                { color: t.ink, fontFamily: BrioFonts.display },
-              ]}>
-              Games
-            </Text>
-            <View
-              style={[
-                styles.countBadge,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
+        <View style={styles.contentColumn}>
+          {/* 1. Worlds Header */}
+          <View style={styles.header}>
+            <View style={styles.headerTitleCol}>
               <Text
                 style={[
-                  styles.countBadgeText,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.mono },
-                ]}>
-                {allGames.length}
-              </Text>
-            </View>
-          </View>
-          <ThemeSwitchPill />
-        </View>
-
-        {/* 2. Clean Hairline Search Input */}
-        <View style={styles.searchSection}>
-          <View
-            style={[
-              styles.searchBar,
-              {
-                backgroundColor: t.surface,
-                borderColor: searchFocused ? t.primary : t.border,
-              },
-            ]}>
-            <Search
-              size={17}
-              color={searchFocused ? t.primary : t.inkMuted}
-              strokeWidth={2}
-            />
-            <TextInput
-              ref={searchInputRef}
-              testID="games-search-input"
-              value={query}
-              onChangeText={setQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              placeholder="Search exercises or skills…"
-              placeholderTextColor={t.inkMuted}
-              returnKeyType="search"
-              autoCorrect={false}
-              autoCapitalize="none"
-              clearButtonMode="never"
-              accessibilityLabel="Search exercises or skills"
-              style={[
-                styles.searchInput,
-                { color: t.ink, fontFamily: BrioFonts.sans },
-              ]}
-            />
-            {hasQuery ? (
-              <Pressable
-                testID="games-search-clear"
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                hitSlop={8}
-                onPress={() => setQuery('')}
-                style={({ pressed }) => [
-                  styles.clearSearchBtn,
-                  { backgroundColor: t.surfaceAlt },
-                  pressed && styles.pressedFade,
-                ]}>
-                <X size={13} color={t.inkSecondary} strokeWidth={2.2} />
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-
-        {/* 3. Calm 8-Domain Horizontal Filter Cards */}
-        <View style={styles.sectionHeaderRow}>
-          <Text
-            style={[
-              styles.sectionLabel,
-              { color: t.inkMuted, fontFamily: BrioFonts.display },
-            ]}>
-            DOMAINS
-          </Text>
-          {selectedWorld ? (
-            <BrioPressable
-              testID="games-world-reset-all"
-              accessibilityLabel="All domains"
-              onPress={() => setSelectedCategory(null)}
-              style={[
-                styles.allResetChip,
-                {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
-                },
-              ]}>
-              <X size={12} color={t.inkSecondary} strokeWidth={2.2} />
-              <Text
-                style={[
-                  styles.allResetText,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                ]}>
-                All domains
-              </Text>
-            </BrioPressable>
-          ) : null}
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={WORLD_SNAP_INTERVAL}
-          decelerationRate="fast"
-          snapToAlignment="start"
-          contentContainerStyle={styles.worldsCarousel}>
-          {BRIO_WORLDS.map((world) => {
-            const swatch = t.domains[world.key];
-            const isSelected = selectedCategory === world.category;
-            const gameCount = countByCategory.get(world.category) ?? 0;
-            const rating = ratingByCategory.get(world.category);
-
-            return (
-              <TactileCard
-                key={world.key}
-                testID={`world-card-${world.key}`}
-                accessibilityLabel={`${world.name}, ${gameCount} ${gameCount === 1 ? 'game' : 'games'}${rating !== undefined ? `, rating ${rating.toLocaleString()}` : ''}`}
-                padding={10}
-                radius={14}
-                backgroundColor={t.surface}
-                borderColor={isSelected ? swatch.accent : t.border}
-                onPress={() =>
-                  setSelectedCategory((prev) =>
-                    prev === world.category ? null : world.category,
-                  )
-                }
-                style={[
-                  styles.worldCard,
-                  isSelected ? styles.worldCardSelected : null,
-                ]}>
-                <View
-                  style={[
-                    styles.worldArtFrame,
-                    {
-                      backgroundColor: swatch.soft,
-                      borderColor: isSelected ? swatch.softBorder : t.border,
-                    },
-                  ]}>
-                  <Image
-                    source={world.art}
-                    style={styles.coverImg}
-                    resizeMode="cover"
-                  />
-                </View>
-
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.worldTitle,
-                    { color: t.ink, fontFamily: BrioFonts.display },
-                  ]}>
-                  {world.shortName}
-                </Text>
-
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.worldMetaText,
-                    rating !== undefined
-                      ? {
-                          color: isSelected ? swatch.softText : t.inkSecondary,
-                          fontFamily: BrioFonts.mono,
-                        }
-                      : {
-                          color: t.inkMuted,
-                          fontFamily: BrioFonts.sans,
-                        },
-                  ]}>
-                  {rating !== undefined
-                    ? rating.toLocaleString()
-                    : `${gameCount} ${gameCount === 1 ? 'game' : 'games'}`}
-                </Text>
-              </TactileCard>
-            );
-          })}
-        </ScrollView>
-
-        {/* 4. World Spotlight (filtered) OR Curated Collections (unfiltered & no search) */}
-        {selectedWorld && selectedSwatch ? (
-          <View style={styles.spotlightSection}>
-            <TactileCard
-              testID={`world-spotlight-${selectedWorld.key}`}
-              padding={14}
-              radius={16}
-              backgroundColor={t.surface}
-              borderColor={t.border}>
-              <View style={styles.spotlightRow}>
-                <View
-                  style={[
-                    styles.spotlightArtFrame,
-                    {
-                      backgroundColor: selectedSwatch.soft,
-                      borderColor: selectedSwatch.softBorder,
-                    },
-                  ]}>
-                  <Image
-                    source={selectedWorld.art}
-                    style={styles.coverImg}
-                    resizeMode="cover"
-                  />
-                </View>
-
-                <View style={styles.spotlightBody}>
-                  <View style={styles.spotlightTitleRow}>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.spotlightTitle,
-                        { color: t.ink, fontFamily: BrioFonts.display },
-                      ]}>
-                      {selectedWorld.name}
-                    </Text>
-                    {selectedRating !== undefined ? (
-                      <View
-                        style={[
-                          styles.spotlightRatingBadge,
-                          {
-                            backgroundColor: selectedSwatch.soft,
-                            borderColor: selectedSwatch.softBorder,
-                          },
-                        ]}>
-                        <Text
-                          style={[
-                            styles.spotlightRatingText,
-                            {
-                              color: selectedSwatch.softText,
-                              fontFamily: BrioFonts.mono,
-                            },
-                          ]}>
-                          {selectedRating.toLocaleString()}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <Text
-                    numberOfLines={2}
-                    style={[
-                      styles.spotlightTagline,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                    ]}>
-                    {selectedWorld.tagline}
-                  </Text>
-
-                  <Pressable
-                    testID="games-surprise-me-btn"
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play random ${selectedWorld.name} exercise`}
-                    onPress={handleRandomInDomain}
-                    style={({ pressed }) => [
-                      styles.randomBtn,
-                      {
-                        backgroundColor: t.surfaceAlt,
-                        borderColor: t.border,
-                      },
-                      pressed && styles.pressedFade,
-                    ]}>
-                    <Shuffle size={13} color={t.inkSecondary} strokeWidth={2} />
-                    <Text
-                      style={[
-                        styles.randomBtnText,
-                        { color: t.ink, fontFamily: BrioFonts.display },
-                      ]}>
-                      Random
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            </TactileCard>
-          </View>
-        ) : !hasQuery ? (
-          <View style={styles.collectionsSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: t.inkMuted, fontFamily: BrioFonts.display },
-                ]}>
-                COLLECTIONS
-              </Text>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.collectionsScroll}>
-              {BRIO_COLLECTIONS.map((collection) => {
-                const firstGame =
-                  collection.gameIds
-                    .map((id) => getGameDefinition(id))
-                    .find((g): g is GameDefinition => Boolean(g)) ?? allGames[0];
-                const collectionSubtitle = firstGame
-                  ? `Quick start · ${firstGame.name}`
-                  : collection.duration;
-
-                return (
-                  <TactileCard
-                    key={collection.id}
-                    testID={`collection-card-${collection.id}`}
-                    accessibilityLabel={`${collection.title}, ${collectionSubtitle}`}
-                    padding={11}
-                    radius={14}
-                    backgroundColor={t.surface}
-                    borderColor={t.border}
-                    onPress={() => handleLaunchCollection(collection)}
-                    style={styles.collectionCard}>
-                    <View style={styles.collectionRow}>
-                      <View
-                        style={[
-                          styles.collectionArtFrame,
-                          {
-                            backgroundColor: t.surfaceAlt,
-                            borderColor: t.border,
-                          },
-                        ]}>
-                        <Image
-                          source={collection.art}
-                          style={styles.coverImg}
-                          resizeMode="cover"
-                        />
-                      </View>
-
-                      <View style={styles.collectionInfo}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.collectionTitle,
-                            { color: t.ink, fontFamily: BrioFonts.display },
-                          ]}>
-                          {collection.title}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.collectionDuration,
-                            { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                          ]}>
-                          {collectionSubtitle}
-                        </Text>
-                      </View>
-
-                      <ChevronRight
-                        size={15}
-                        color={t.inkMuted}
-                        strokeWidth={2}
-                      />
-                    </View>
-                  </TactileCard>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        {/* 5. Playable Exercises — Split Non-Nested Editorial Rows */}
-        <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
-          <Text
-            style={[
-              styles.sectionLabel,
-              { color: t.inkMuted, fontFamily: BrioFonts.display },
-            ]}>
-            {selectedWorld
-              ? `${selectedWorld.name.toUpperCase()} EXERCISES`
-              : hasQuery
-                ? 'MATCHING EXERCISES'
-                : 'ALL EXERCISES'}
-          </Text>
-          <Text
-            style={[
-              styles.listCountLabel,
-              { color: t.inkMuted, fontFamily: BrioFonts.mono },
-            ]}>
-            {filteredGames.length}
-          </Text>
-        </View>
-
-        <View style={styles.gamesList}>
-          {filteredGames.length === 0 ? (
-            /* 6. Clean Empty State */
-            <TactileCard
-              testID="games-empty-state"
-              padding={28}
-              radius={16}
-              style={styles.emptyCard}>
-              <View
-                style={[
-                  styles.emptyArtFrame,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Image
-                  source={BRIO_ART.pipFocus}
-                  style={styles.coverImg}
-                  resizeMode="cover"
-                />
-              </View>
-              <Text
-                style={[
-                  styles.emptyTitle,
+                  styles.headerTitle,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                No matching exercises
+                Worlds
               </Text>
-              <View style={styles.emptyBtnWrap}>
-                <TactileButton
-                  testID="games-clear-filters-btn"
-                  label="Clear filters"
-                  compact
-                  tone="surface"
-                  onPress={clearFilters}
-                />
-              </View>
-            </TactileCard>
-          ) : (
-            filteredGames.map((game) => {
-              const world = getBrioWorldByCategory(game.primaryCategory);
-              const domainKey = domainKeyForCategory(game.primaryCategory);
-              const swatch = t.domains[domainKey];
-              const identity = getGameIdentity(game);
-              const lifetimeCount = journal.data.gameCounts?.[game.id];
-              const playedSessions =
-                typeof lifetimeCount === 'number'
-                  ? lifetimeCount
-                  : (recentCountByGame.get(game.id) ?? 0);
-              const filledDots = Math.min(MASTERY_DOT_COUNT, playedSessions);
+              <Text
+                style={[
+                  styles.headerSubtitle,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.semibold },
+                ]}>
+                {BRIO_WORLDS.length} realms · {allGames.length} games
+              </Text>
+            </View>
+            <ThemeSwitchPill />
+          </View>
+
+          {/* 2. Frosted Search Bar + Playful 3D "Surprise Me" Compass */}
+          <View style={styles.controlsRow}>
+            <View
+              style={[
+                styles.searchBar,
+                {
+                  backgroundColor: t.cardGlassStrong,
+                  borderColor: searchFocused
+                    ? (selectedWorld?.accent ?? t.primary)
+                    : t.border,
+                  borderBottomColor: searchFocused
+                    ? (selectedWorld?.lip ?? t.primaryLip)
+                    : t.cardLip,
+                  boxShadow: t.dark
+                    ? '0 6px 16px rgba(4, 7, 22, 0.34)'
+                    : '0 4px 14px rgba(56, 40, 24, 0.08)',
+                },
+              ]}>
+              <Search
+                size={16}
+                color={
+                  searchFocused
+                    ? (selectedWorld?.accent ?? t.primary)
+                    : t.inkMuted
+                }
+                strokeWidth={2.2}
+              />
+              <TextInput
+                ref={searchInputRef}
+                testID="games-search-input"
+                value={query}
+                onChangeText={setQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                placeholder="Search games or realms…"
+                placeholderTextColor={t.inkMuted}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+                clearButtonMode="never"
+                accessibilityLabel="Search games or realms"
+                style={[
+                  styles.searchInput,
+                  { color: t.ink, fontFamily: BrioFonts.sans },
+                ]}
+              />
+              {hasQuery ? (
+                <Pressable
+                  testID="games-search-clear"
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  hitSlop={8}
+                  onPress={() => setQuery('')}
+                  style={({ pressed }) => [
+                    styles.clearSearchBtn,
+                    { backgroundColor: t.surfaceAlt },
+                    pressed && styles.pressedFade,
+                  ]}>
+                  <X size={13} color={t.inkSecondary} strokeWidth={2.3} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <TactileButton
+              testID="games-surprise-me-btn"
+              compact
+              tone={selectedWorld ? 'custom' : 'primary'}
+              fillColor={selectedWorld?.accent}
+              lipColor={selectedWorld?.lip}
+              inkColor="#FFFFFF"
+              label="Surprise Me"
+              leftIcon={<Compass size={15} color="#FFFFFF" strokeWidth={2.3} />}
+              accessibilityLabel={
+                selectedWorld
+                  ? `Surprise me with a random ${selectedWorld.realmTitle} game`
+                  : 'Surprise me with a random game'
+              }
+              onPress={handleRandomInDomain}
+              style={styles.surpriseBtn}
+            />
+          </View>
+
+          {/* 3. 8 Illustrated Realm Portal Cards + "All Realms" Tactile Portal Pill */}
+          <View style={styles.sectionHeaderRow}>
+            <Text
+              style={[
+                styles.sectionLabel,
+                { color: t.inkSecondary, fontFamily: BrioFonts.display },
+              ]}>
+              REALM PORTALS
+            </Text>
+
+            <BrioPressable
+              testID="games-world-reset-all"
+              accessibilityLabel="All Realms"
+              onPress={() => setSelectedCategory(null)}
+              style={[
+                styles.allRealmsPill,
+                allRealmsSelected
+                  ? {
+                      backgroundColor: t.primary,
+                      borderColor: 'rgba(255, 255, 255, 0.28)',
+                      borderBottomColor: t.primaryLip,
+                      boxShadow: t.dark
+                        ? '0 4px 14px rgba(230, 94, 71, 0.34)'
+                        : '0 4px 12px rgba(222, 84, 62, 0.26)',
+                    }
+                  : {
+                      backgroundColor: t.cardGlassStrong,
+                      borderColor: t.border,
+                      borderBottomColor: t.cardLip,
+                    },
+              ]}>
+              <Sparkles
+                size={12}
+                color={allRealmsSelected ? '#FFFFFF' : t.inkSecondary}
+                strokeWidth={2.3}
+              />
+              <Text
+                style={[
+                  styles.allRealmsText,
+                  {
+                    color: allRealmsSelected ? '#FFFFFF' : t.ink,
+                    fontFamily: BrioFonts.display,
+                  },
+                ]}>
+                All Realms
+              </Text>
+            </BrioPressable>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={REALM_SNAP_INTERVAL}
+            decelerationRate="fast"
+            snapToAlignment="start"
+            contentContainerStyle={styles.worldsCarousel}>
+            {BRIO_WORLDS.map((world) => {
+              const isSelected = selectedCategory === world.category;
+              const gameCount = countByCategory.get(world.category) ?? 0;
+              const rating = ratingByCategory.get(world.category);
+              const activeBorderColor = t.dark ? world.glowHex : world.accent;
 
               return (
                 <View
-                  key={game.id}
-                  testID={`game-card-${game.id}`}
-                  style={[
-                    styles.gameCard,
-                    {
-                      backgroundColor: t.surface,
-                      borderColor: t.border,
-                      boxShadow: t.dark
-                        ? 'none'
-                        : '0 1px 4px rgba(15, 23, 42, 0.04)',
-                    },
-                  ]}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${game.name}, ${world.name} · ${identity.verb}`}
-                    onPress={() => openGameDetail(game.id)}
-                    style={({ pressed }) => [
-                      styles.gameDetailPressable,
-                      pressed && styles.pressedFade,
+                  key={world.key}
+                  style={isSelected ? styles.realmCardElevated : undefined}>
+                  <BrioPressable
+                    testID={`world-card-${world.key}`}
+                    accessibilityLabel={`${world.realmTitle}, ${world.name}, ${gameCount} ${gameCount === 1 ? 'game' : 'games'}${rating !== undefined ? `, rating ${rating.toLocaleString()}` : ''}`}
+                    onPress={() =>
+                      setSelectedCategory((prev) =>
+                        prev === world.category ? null : world.category,
+                      )
+                    }
+                    style={[
+                      styles.realmPortalCard,
+                      isSelected
+                        ? {
+                            borderWidth: 2.5,
+                            borderColor: activeBorderColor,
+                            boxShadow: `0 12px 24px ${hexAlpha(world.accent, t.dark ? 0.5 : 0.34)}, 0 0 0 2px ${hexAlpha(world.glowHex, t.dark ? 0.36 : 0.24)}`,
+                          }
+                        : {
+                            borderWidth: 1.5,
+                            borderColor: t.dark
+                              ? 'rgba(205, 226, 255, 0.24)'
+                              : 'rgba(255, 255, 255, 0.78)',
+                            borderBottomWidth: 3,
+                            borderBottomColor: t.dark
+                              ? 'rgba(6, 10, 26, 0.92)'
+                              : hexAlpha(world.lip, 0.48),
+                            boxShadow: t.dark
+                              ? '0 8px 20px rgba(4, 7, 22, 0.46)'
+                              : '0 6px 16px rgba(45, 32, 18, 0.14)',
+                          },
                     ]}>
-                    <View
-                      style={[
-                        styles.gameArtFrame,
-                        {
-                          backgroundColor: swatch.soft,
-                          borderColor: swatch.softBorder,
-                        },
-                      ]}>
-                      <Image
-                        source={world.art}
-                        style={styles.coverImg}
-                        resizeMode="cover"
-                      />
-                    </View>
+                    {/* Full-bleed Monument Valley Realm Painting */}
+                    <Image
+                      source={world.art}
+                      style={styles.realmFullBleedImg}
+                      resizeMode="cover"
+                    />
 
-                    <View style={styles.gameTextCol}>
-                      <Text
-                        numberOfLines={1}
+                    {/* Top floating realm count badge + active beacon */}
+                    <View style={styles.realmTopRow}>
+                      {isSelected ? (
+                        <View
+                          style={[
+                            styles.realmActiveBeacon,
+                            {
+                              backgroundColor: world.glowHex,
+                              boxShadow: `0 0 10px ${world.glowHex}`,
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <View />
+                      )}
+                      <View
                         style={[
-                          styles.gameName,
-                          { color: t.ink, fontFamily: BrioFonts.display },
-                        ]}>
-                        {game.name}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.gameSubtitle,
+                          styles.realmCountBadge,
                           {
-                            color: t.inkSecondary,
-                            fontFamily: BrioFonts.sans,
+                            backgroundColor: isSelected
+                              ? hexAlpha(world.accent, 0.92)
+                              : 'rgba(13, 18, 38, 0.72)',
+                            borderColor: isSelected
+                              ? 'rgba(255, 255, 255, 0.45)'
+                              : hexAlpha(world.glowHex, 0.42),
                           },
                         ]}>
-                        {world.name} · {identity.verb}
-                      </Text>
-                      <View style={styles.masteryRow}>
-                        {Array.from(
-                          { length: MASTERY_DOT_COUNT },
-                          (_, idx) => (
-                            <View
-                              key={idx}
-                              style={[
-                                styles.masteryDot,
-                                {
-                                  backgroundColor:
-                                    idx < filledDots ? swatch.accent : t.track,
-                                },
-                              ]}
-                            />
-                          ),
-                        )}
+                        <Text
+                          style={[
+                            styles.realmCountText,
+                            { fontFamily: BrioFonts.monoBold },
+                          ]}>
+                          {gameCount} {gameCount === 1 ? 'game' : 'games'}
+                        </Text>
                       </View>
                     </View>
-                  </Pressable>
 
-                  <Pressable
-                    testID={`game-play-${game.id}`}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play ${game.name}`}
-                    onPress={() => launchGame(game.id)}
-                    style={({ pressed }) => [
-                      styles.gamePlayBtn,
-                      { backgroundColor: t.primarySoft },
-                      pressed && styles.pressedFade,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.gamePlayBtnText,
-                        {
-                          color: t.primarySoftText,
-                          fontFamily: BrioFonts.display,
-                        },
-                      ]}>
-                      Play
-                    </Text>
-                  </Pressable>
+                    {/* Sculpted Bottom Label Scrim */}
+                    <View style={styles.realmScrimWrap}>
+                      <View
+                        style={[
+                          styles.realmScrimMist,
+                          { backgroundColor: hexAlpha(world.darkBg, 0.34) },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.realmScrimBody,
+                          {
+                            backgroundColor: hexAlpha(world.darkBg, 0.88),
+                            borderTopColor: hexAlpha(
+                              world.glowHex,
+                              isSelected ? 0.56 : 0.24,
+                            ),
+                          },
+                        ]}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.realmCategoryTag,
+                            {
+                              color: world.glowHex,
+                              fontFamily: BrioFonts.display,
+                            },
+                          ]}>
+                          {world.name.toUpperCase()}
+                        </Text>
+                        <Text
+                          numberOfLines={2}
+                          style={[
+                            styles.realmTitleText,
+                            { fontFamily: BrioFonts.display },
+                          ]}>
+                          {world.realmTitle}
+                        </Text>
+                      </View>
+                    </View>
+                  </BrioPressable>
                 </View>
               );
-            })
-          )}
+            })}
+          </ScrollView>
+
+          {/* 4. Selected Realm Spotlight OR Curated Quest Packs */}
+          {selectedWorld && selectedSwatch ? (
+            <View style={styles.spotlightSection}>
+              <TactileCard
+                testID={`world-spotlight-${selectedWorld.key}`}
+                padding={14}
+                radius={20}
+                backgroundColor={t.cardGlassStrong}
+                borderColor={
+                  t.dark
+                    ? hexAlpha(selectedWorld.glowHex, 0.42)
+                    : hexAlpha(selectedWorld.accent, 0.36)
+                }
+                lipColor={
+                  t.dark
+                    ? 'rgba(6, 10, 26, 0.92)'
+                    : hexAlpha(selectedWorld.lip, 0.45)
+                }>
+                <View style={styles.spotlightRow}>
+                  <View
+                    style={[
+                      styles.spotlightArtFrame,
+                      {
+                        borderColor: t.dark
+                          ? hexAlpha(selectedWorld.glowHex, 0.65)
+                          : hexAlpha(selectedWorld.accent, 0.55),
+                        boxShadow: `0 4px 12px ${hexAlpha(selectedWorld.accent, 0.26)}`,
+                      },
+                    ]}>
+                    <Image
+                      source={selectedWorld.art}
+                      style={styles.coverImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+
+                  <View style={styles.spotlightBody}>
+                    <View style={styles.spotlightTitleRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.spotlightTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {selectedWorld.realmTitle}
+                      </Text>
+                      {selectedRating !== undefined ? (
+                        <View
+                          style={[
+                            styles.spotlightRatingBadge,
+                            {
+                              backgroundColor: selectedSwatch.soft,
+                              borderColor: selectedSwatch.softBorder,
+                            },
+                          ]}>
+                          <Text
+                            style={[
+                              styles.spotlightRatingText,
+                              {
+                                color: selectedSwatch.softText,
+                                fontFamily: BrioFonts.monoBold,
+                              },
+                            ]}>
+                            {selectedRating.toLocaleString()}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.spotlightCategory,
+                        {
+                          color: selectedSwatch.softText,
+                          fontFamily: BrioFonts.semibold,
+                        },
+                      ]}>
+                      {selectedWorld.name} · {filteredGames.length}{' '}
+                      {filteredGames.length === 1 ? 'game' : 'games'}
+                    </Text>
+                  </View>
+                </View>
+              </TactileCard>
+            </View>
+          ) : !hasQuery ? (
+            <View style={styles.collectionsSection}>
+              <View style={styles.sectionHeaderRow}>
+                <Text
+                  style={[
+                    styles.sectionLabel,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.display },
+                  ]}>
+                  CURATED QUEST PACKS
+                </Text>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
+                snapToInterval={QUEST_TICKET_WIDTH + QUEST_TICKET_GAP}
+                snapToAlignment="start"
+                contentContainerStyle={styles.collectionsScroll}>
+                {BRIO_COLLECTIONS.map((collection) => {
+                  const firstGame =
+                    collection.gameIds
+                      .map((id) => getGameDefinition(id))
+                      .find((g): g is GameDefinition => Boolean(g)) ??
+                    allGames[0];
+                  const startsWithLabel = firstGame
+                    ? `Starts with ${firstGame.name}`
+                    : collection.subtitle;
+
+                  return (
+                    <TactileCard
+                      key={collection.id}
+                      testID={`collection-card-${collection.id}`}
+                      accessibilityLabel={`${collection.title}, ${collection.duration}, ${startsWithLabel}`}
+                      padding={0}
+                      radius={20}
+                      backgroundColor={t.cardGlassStrong}
+                      borderColor={
+                        t.dark
+                          ? hexAlpha(collection.accent, 0.44)
+                          : hexAlpha(collection.accent, 0.34)
+                      }
+                      lipColor={
+                        t.dark
+                          ? 'rgba(6, 10, 26, 0.92)'
+                          : hexAlpha(collection.lip, 0.46)
+                      }
+                      onPress={() => handleLaunchCollection(collection)}
+                      style={styles.questTicket}>
+                      {/* Owen Davey Travel-Poster Painted Banner */}
+                      <View style={styles.questBannerWrap}>
+                        <Image
+                          source={collection.art}
+                          style={styles.realmFullBleedImg}
+                          resizeMode="cover"
+                        />
+                        <View
+                          style={[
+                            styles.questBannerScrim,
+                            {
+                              backgroundColor: hexAlpha(collection.darkBg, 0.24),
+                            },
+                          ]}
+                        />
+                        <View style={styles.questBannerTopRow}>
+                          <View
+                            style={[
+                              styles.questCountStamp,
+                              {
+                                backgroundColor: 'rgba(13, 18, 38, 0.72)',
+                                borderColor: 'rgba(255, 255, 255, 0.26)',
+                              },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.questStampText,
+                                { fontFamily: BrioFonts.monoBold },
+                              ]}>
+                              {collection.gameIds.length} GAMES
+                            </Text>
+                          </View>
+
+                          {/* Duration Gem */}
+                          <View
+                            style={[
+                              styles.questDurationGem,
+                              {
+                                backgroundColor: collection.accent,
+                                borderColor: 'rgba(255, 255, 255, 0.36)',
+                                borderBottomColor: collection.lip,
+                              },
+                            ]}>
+                            <Clock
+                              size={11}
+                              color="#FFFFFF"
+                              strokeWidth={2.4}
+                            />
+                            <Text
+                              style={[
+                                styles.questDurationText,
+                                { fontFamily: BrioFonts.monoBold },
+                              ]}>
+                              {collection.duration}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Sculpted Ticket Stub Divider */}
+                      <View
+                        style={[
+                          styles.questPerforation,
+                          {
+                            borderBottomColor: t.dark
+                              ? hexAlpha(collection.accent, 0.32)
+                              : hexAlpha(collection.accent, 0.24),
+                          },
+                        ]}
+                      />
+
+                      {/* Ticket Footer with Honest Non-Truncated "Starts with <Game>" */}
+                      <View style={styles.questTicketBody}>
+                        <View style={styles.questTextCol}>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.questTitle,
+                              { color: t.ink, fontFamily: BrioFonts.display },
+                            ]}>
+                            {collection.title}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.questStartsWith,
+                              {
+                                color: t.inkSecondary,
+                                fontFamily: BrioFonts.semibold,
+                              },
+                            ]}>
+                            {startsWithLabel}
+                          </Text>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.questArrowMedallion,
+                            {
+                              backgroundColor: hexAlpha(
+                                collection.accent,
+                                t.dark ? 0.24 : 0.14,
+                              ),
+                              borderColor: hexAlpha(
+                                collection.accent,
+                                t.dark ? 0.45 : 0.32,
+                              ),
+                            },
+                          ]}>
+                          <ChevronRight
+                            size={15}
+                            color={t.dark ? '#FFFFFF' : collection.accent}
+                            strokeWidth={2.5}
+                          />
+                        </View>
+                      </View>
+                    </TactileCard>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {/* 5. Sculpted Game Cartridges (All 35 Games) */}
+          <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
+            <Text
+              style={[
+                styles.sectionLabel,
+                { color: t.inkSecondary, fontFamily: BrioFonts.display },
+              ]}>
+              {selectedWorld
+                ? `${selectedWorld.realmTitle.toUpperCase()} GAMES`
+                : hasQuery
+                  ? 'MATCHING GAMES'
+                  : 'GAME CARTRIDGES'}
+            </Text>
+            <View
+              style={[
+                styles.listCountPill,
+                {
+                  backgroundColor: t.cardGlassStrong,
+                  borderColor: t.border,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.listCountLabel,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.monoBold },
+                ]}>
+                {filteredGames.length}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.gamesList}>
+            {filteredGames.length === 0 ? (
+              /* 6. Clean Empty State */
+              <TactileCard
+                testID="games-empty-state"
+                padding={28}
+                radius={20}
+                backgroundColor={t.cardGlassStrong}
+                style={styles.emptyCard}>
+                <View
+                  style={[
+                    styles.emptyArtFrame,
+                    {
+                      backgroundColor: t.surfaceAlt,
+                      borderColor: t.border,
+                    },
+                  ]}>
+                  <Image
+                    source={BRIO_ART.pipFocus}
+                    style={styles.coverImg}
+                    resizeMode="cover"
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.emptyTitle,
+                    { color: t.ink, fontFamily: BrioFonts.display },
+                  ]}>
+                  No matching games
+                </Text>
+                <View style={styles.emptyBtnWrap}>
+                  <TactileButton
+                    testID="games-clear-filters-btn"
+                    label="Clear filters"
+                    compact
+                    tone="surface"
+                    onPress={clearFilters}
+                  />
+                </View>
+              </TactileCard>
+            ) : (
+              filteredGames.map((game) => {
+                const world = getBrioWorldByCategory(game.primaryCategory);
+                const domainKey = domainKeyForCategory(game.primaryCategory);
+                const swatch = t.domains[domainKey];
+                const identity = getGameIdentity(game);
+                const lifetimeCount = journal.data.gameCounts?.[game.id];
+                const playedSessions =
+                  typeof lifetimeCount === 'number'
+                    ? lifetimeCount
+                    : (recentCountByGame.get(game.id) ?? 0);
+                const filledPips = Math.min(MASTERY_PIP_COUNT, playedSessions);
+
+                return (
+                  <View
+                    key={game.id}
+                    testID={`game-card-${game.id}`}
+                    style={[
+                      styles.gameCartridge,
+                      {
+                        backgroundColor: t.cardGlass,
+                        borderColor: t.border,
+                        borderBottomColor: t.cardLip,
+                        boxShadow: t.dark
+                          ? '0 8px 22px rgba(4, 7, 22, 0.34)'
+                          : '0 6px 18px rgba(56, 40, 24, 0.08)',
+                      },
+                    ]}>
+                    {/* Sibling Pressable 1: Opens /game-detail/[id] */}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${game.name}, ${world.realmTitle} (${world.name}) · ${identity.verb}`}
+                      onPress={() => openGameDetail(game.id)}
+                      style={({ pressed }) => [
+                        styles.gameDetailPressable,
+                        pressed && styles.pressedFade,
+                      ]}>
+                      {/* 58×58 Rounded Painted Realm Biome Diorama Emblem */}
+                      <View
+                        style={[
+                          styles.gameDioramaFrame,
+                          {
+                            backgroundColor: swatch.soft,
+                            borderColor: t.dark
+                              ? hexAlpha(world.glowHex, 0.68)
+                              : hexAlpha(world.accent, 0.58),
+                            boxShadow: `0 4px 12px ${hexAlpha(world.accent, t.dark ? 0.34 : 0.2)}`,
+                          },
+                        ]}>
+                        <Image
+                          source={world.art}
+                          style={styles.coverImg}
+                          resizeMode="cover"
+                        />
+                        <View style={styles.dioramaGleam} />
+                      </View>
+
+                      <View style={styles.gameTextCol}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.gameName,
+                            { color: t.ink, fontFamily: BrioFonts.display },
+                          ]}>
+                          {game.name}
+                        </Text>
+
+                        {/* Realm Tag Pill */}
+                        <View
+                          style={[
+                            styles.realmTagPill,
+                            {
+                              backgroundColor: swatch.soft,
+                              borderColor: swatch.softBorder,
+                            },
+                          ]}>
+                          <View
+                            style={[
+                              styles.realmTagDot,
+                              {
+                                backgroundColor: t.dark
+                                  ? world.glowHex
+                                  : world.accent,
+                              },
+                            ]}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.realmTagText,
+                              {
+                                color: swatch.softText,
+                                fontFamily: BrioFonts.semibold,
+                              },
+                            ]}>
+                            {world.realmTitle}
+                          </Text>
+                        </View>
+
+                        {/* Gleaming Mastery Star/Gem Pips */}
+                        <View style={styles.masteryRow}>
+                          {Array.from(
+                            { length: MASTERY_PIP_COUNT },
+                            (_, idx) => (
+                              <MasteryStarPip
+                                key={idx}
+                                filled={idx < filledPips}
+                                fillColor={
+                                  t.dark ? world.glowHex : world.accent
+                                }
+                                emptyColor={t.track}
+                              />
+                            ),
+                          )}
+                        </View>
+                      </View>
+                    </Pressable>
+
+                    {/* Sibling Pressable 2: Physical 3D Play Key -> /game/[id] */}
+                    <TactileButton
+                      testID={`game-play-${game.id}`}
+                      compact
+                      tone="custom"
+                      fillColor={world.accent}
+                      lipColor={world.lip}
+                      inkColor="#FFFFFF"
+                      label="Play"
+                      accessibilityLabel={`Play ${game.name}`}
+                      onPress={() => launchGame(game.id)}
+                      style={styles.gamePlayBtn}
+                    />
+                  </View>
+                );
+              })
+            )}
+          </View>
         </View>
       </ScrollView>
     </BrioScreen>
@@ -730,62 +981,67 @@ export default function BrioGamesScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingBottom: 36,
+    paddingBottom: 118,
+    alignItems: 'center',
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: 560,
   },
   coverImg: {
     width: '100%',
     height: '100%',
   },
   pressedFade: {
-    opacity: 0.72,
+    opacity: 0.74,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 10,
     paddingBottom: 14,
   },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  headerTitleCol: {
+    gap: 2,
   },
   headerTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontSize: 30,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: -0.7,
+    lineHeight: 34,
   },
-  countBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
+  headerSubtitle: {
+    fontSize: 13.5,
+    fontWeight: SEMIBOLD_WEIGHT,
+    letterSpacing: -0.1,
   },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  searchSection: {
-    paddingHorizontal: 20,
-    marginBottom: 18,
-  },
-  searchBar: {
+  controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 44,
-    paddingHorizontal: 13,
-    borderRadius: 12,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+  },
+  searchBar: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 43,
+    paddingHorizontal: 12,
+    borderRadius: 15,
     borderWidth: 1,
+    borderBottomWidth: 3,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14.5,
+    minWidth: 0,
+    fontSize: 14,
     fontWeight: '500',
-    paddingVertical: 9,
+    paddingVertical: 8,
   },
   clearSearchBtn: {
     width: 24,
@@ -793,6 +1049,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  surpriseBtn: {
+    flexShrink: 0,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -802,74 +1061,119 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
+    fontSize: 11.5,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: 1.0,
   },
-  allResetChip: {
+  allRealmsPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
+    borderBottomWidth: 3,
   },
-  allResetText: {
+  allRealmsText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: -0.1,
   },
   worldsCarousel: {
     paddingHorizontal: 20,
-    gap: WORLD_CARD_GAP,
-    paddingBottom: 4,
+    paddingTop: 6,
+    paddingBottom: 12,
+    gap: REALM_CARD_GAP,
   },
-  worldCard: {
-    width: WORLD_CARD_WIDTH,
-    alignItems: 'center',
+  realmCardElevated: {
+    transform: [{ translateY: -4 }],
   },
-  worldCardSelected: {
-    borderWidth: 1.5,
-  },
-  worldArtFrame: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
-    borderWidth: 1,
+  realmPortalCard: {
+    width: REALM_CARD_WIDTH,
+    height: REALM_CARD_HEIGHT,
+    borderRadius: 20,
     overflow: 'hidden',
-    marginBottom: 8,
+    justifyContent: 'space-between',
   },
-  worldTitle: {
-    fontSize: 13,
+  realmFullBleedImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  realmTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 9,
+    paddingTop: 9,
+  },
+  realmActiveBeacon: {
+    width: 9,
+    height: 9,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  realmCountBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  realmCountText: {
+    color: '#FFFFFF',
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: -0.15,
-    textAlign: 'center',
-  },
-  worldMetaText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 2,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0.1,
+  },
+  realmScrimWrap: {
+    width: '100%',
+  },
+  realmScrimMist: {
+    height: 16,
+    width: '100%',
+  },
+  realmScrimBody: {
+    paddingHorizontal: 10,
+    paddingTop: 7,
+    paddingBottom: 10,
+    borderTopWidth: 1,
+    gap: 2,
+  },
+  realmCategoryTag: {
+    fontSize: 9.5,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: 0.9,
+  },
+  realmTitleText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: DISPLAY_WEIGHT,
+    lineHeight: 16,
+    letterSpacing: -0.15,
   },
   spotlightSection: {
     paddingHorizontal: 20,
-    marginTop: 14,
+    marginTop: 8,
   },
   spotlightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
   spotlightArtFrame: {
-    width: 68,
-    height: 68,
+    width: 54,
+    height: 54,
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: 2,
     overflow: 'hidden',
   },
   spotlightBody: {
     flex: 1,
     minWidth: 0,
+    gap: 3,
   },
   spotlightTitleRow: {
     flexDirection: 'row',
@@ -878,13 +1182,13 @@ const styles = StyleSheet.create({
   },
   spotlightTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.3,
     flexShrink: 1,
   },
   spotlightRatingBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -893,83 +1197,129 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  spotlightTagline: {
+  spotlightCategory: {
     fontSize: 13,
-    fontWeight: '500',
-    lineHeight: 18,
-    marginTop: 2,
-  },
-  randomBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 12,
-    minHeight: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  randomBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    letterSpacing: -0.1,
+    fontWeight: SEMIBOLD_WEIGHT,
   },
   collectionsSection: {
-    marginTop: 18,
+    marginTop: 12,
   },
   collectionsScroll: {
     paddingHorizontal: 20,
-    gap: 10,
-    paddingBottom: 4,
+    paddingBottom: 8,
+    gap: QUEST_TICKET_GAP,
   },
-  collectionCard: {
-    width: 268,
+  questTicket: {
+    width: QUEST_TICKET_WIDTH,
+    overflow: 'hidden',
   },
-  collectionRow: {
+  questBannerWrap: {
+    width: '100%',
+    height: 92,
+    overflow: 'hidden',
+  },
+  questBannerScrim: {
+    ...StyleSheet.absoluteFillObject,
+    pointerEvents: 'none',
+  },
+  questBannerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 11,
+    paddingTop: 10,
+  },
+  questCountStamp: {
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  questStampText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  questDurationGem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderBottomWidth: 2,
+  },
+  questDurationText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  questPerforation: {
+    width: '100%',
+    borderBottomWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  questTicketBody: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  collectionArtFrame: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  collectionInfo: {
+  questTextCol: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 3,
   },
-  collectionTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+  questTitle: {
+    fontSize: 15.5,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: -0.25,
   },
-  collectionDuration: {
-    fontSize: 12,
-    fontWeight: '500',
+  questStartsWith: {
+    fontSize: 12.5,
+    fontWeight: SEMIBOLD_WEIGHT,
+    lineHeight: 17,
+  },
+  questArrowMedallion: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   gamesListHeader: {
-    marginTop: 22,
+    marginTop: 18,
+  },
+  listCountPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   listCountLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   gamesList: {
     paddingHorizontal: 20,
-    gap: 10,
+    gap: 11,
   },
-  gameCard: {
+  gameCartridge: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderBottomWidth: 3,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    paddingVertical: 11,
+    paddingLeft: 11,
+    paddingRight: 12,
     gap: 12,
   },
   gameDetailPressable: {
@@ -979,63 +1329,76 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  gameArtFrame: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    borderWidth: 1,
+  gameDioramaFrame: {
+    width: 58,
+    height: 58,
+    borderRadius: 15,
+    borderWidth: 2,
     overflow: 'hidden',
+  },
+  dioramaGleam: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
+    pointerEvents: 'none',
   },
   gameTextCol: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 4,
   },
   gameName: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontSize: 15.5,
+    fontWeight: DISPLAY_WEIGHT,
+    letterSpacing: -0.25,
   },
-  gameSubtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  masteryRow: {
+  realmTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
+    alignSelf: 'flex-start',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  masteryDot: {
+  realmTagDot: {
     width: 6,
     height: 6,
     borderRadius: 999,
   },
-  gamePlayBtn: {
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+  realmTagText: {
+    fontSize: 11,
+    fontWeight: SEMIBOLD_WEIGHT,
+    flexShrink: 1,
   },
-  gamePlayBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: -0.1,
+  masteryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 1,
+  },
+  gamePlayBtn: {
+    minWidth: 68,
+    flexShrink: 0,
   },
   emptyCard: {
     alignItems: 'center',
   },
   emptyArtFrame: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
+    width: 64,
+    height: 64,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.25,
     marginTop: 14,
   },

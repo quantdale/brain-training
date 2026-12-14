@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Brio",
+    "name": "Brain Training",
     "slug": "brain-training",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -40,7 +40,7 @@
     "android": {
       "package": "com.braintraining.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F7FB",
+        "backgroundColor": "#FFF4E4",
         "foregroundImage": "./assets/branding/adaptive-foreground.png",
         "monochromeImage": "./assets/branding/adaptive-monochrome.png"
       },
@@ -62,11 +62,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F6F8",
+          "backgroundColor": "#FFF4E4",
           "image": "./assets/branding/splash-mark.png",
           "imageWidth": 96,
           "dark": {
-            "backgroundColor": "#101217",
+            "backgroundColor": "#0B1026",
             "image": "./assets/branding/splash-mark.png"
           }
         }

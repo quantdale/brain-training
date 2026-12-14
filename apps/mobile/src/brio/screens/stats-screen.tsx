@@ -1,13 +1,22 @@
 /**
- * BRIO — Stats & Mind Map Screen.
+ * Brain Training — Celestial Observatory & Mind Atlas Screen.
  *
- * Calm, mature, neutral-first analytics combining Elevate Performance metrics,
- * Peak's 8-axis octagonal Mind Map, and Apple Health weekly & 12-week consistency
- * — backed by the canonical local SQLite journal.
+ * Monument Valley × Alto's Odyssey inspired celestial observatory combining
+ * the Brain Index hero medallion, an 8-axis glowing Celestial Astrolabe radar
+ * with interactive realm spotlighting, 7-day luminous energy towers, a 12-week
+ * jewel consistency mosaic, and recent expeditions — backed by the canonical
+ * local SQLite journal.
  */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ArrowUpRight } from 'lucide-react-native';
+import {
+  ArrowUpRight,
+  Calendar,
+  Compass,
+  Flame,
+  Layers,
+  Sparkles,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   Image,
@@ -19,7 +28,17 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Polygon } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  Line,
+  LinearGradient,
+  Path,
+  Polygon,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 
 import {
   levelForXp,
@@ -54,13 +73,14 @@ import {
   useBrioTheme,
 } from '../theme';
 
-const RADAR_SIZE = 292;
+const RADAR_SIZE = 296;
 const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_MAX_R = 92;
-const RADAR_LABEL_R = 118;
+const RADAR_MAX_R = 86;
+const RADAR_LABEL_R = 114;
 const RADAR_RINGS = [0.25, 0.5, 0.75, 1] as const;
+const ASTROLABE_TICKS = 16;
 const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
-const BAR_TRACK_HEIGHT = 68;
+const BAR_TRACK_HEIGHT = 76;
 
 interface HeatmapCell {
   readonly key: string;
@@ -98,6 +118,20 @@ function octagonPoints(radius: number): string {
     const pt = polarPoint(idx, 8, radius);
     return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
   }).join(' ');
+}
+
+function starSparklePath(cx: number, cy: number, outerR: number, innerR: number): string {
+  return [
+    `M ${cx.toFixed(1)} ${(cy - outerR).toFixed(1)}`,
+    `L ${(cx + innerR).toFixed(1)} ${(cy - innerR).toFixed(1)}`,
+    `L ${(cx + outerR).toFixed(1)} ${cy.toFixed(1)}`,
+    `L ${(cx + innerR).toFixed(1)} ${(cy + innerR).toFixed(1)}`,
+    `L ${cx.toFixed(1)} ${(cy + outerR).toFixed(1)}`,
+    `L ${(cx - innerR).toFixed(1)} ${(cy + innerR).toFixed(1)}`,
+    `L ${(cx - outerR).toFixed(1)} ${cy.toFixed(1)}`,
+    `L ${(cx - innerR).toFixed(1)} ${(cy - innerR).toFixed(1)}`,
+    'Z',
+  ].join(' ');
 }
 
 function formatShortCalendarDate(date: Date): string {
@@ -158,10 +192,17 @@ export default function BrioStatsScreen() {
   const xpCurrent = xpIntoLevel(d.xp);
   const xpNeeded = xpForNextLevel(d.xp);
 
-  const currentStreak = useMemo(() => {
+  const { bestStreak, activeDays } = useMemo(() => {
     const state = reconstructStreak(d.dates, todayKey, d.covered);
-    return effectiveCurrent(state, todayKey);
-  }, [d.dates, d.covered, todayKey]);
+    const liveStreak = effectiveCurrent(state, todayKey);
+    const dailyPositiveDays = Object.values(d.dailyCounts ?? {}).filter(
+      (count) => typeof count === 'number' && count > 0,
+    ).length;
+    return {
+      bestStreak: Math.max(state.longest, liveStreak),
+      activeDays: Math.max(d.dates.length, dailyPositiveDays),
+    };
+  }, [d.dates, d.covered, d.dailyCounts, todayKey]);
 
   const ratingByCategory = useMemo(() => {
     const map = new Map<string, { rating: number; sessions: number }>();
@@ -173,7 +214,7 @@ export default function BrioStatsScreen() {
     return map;
   }, [d.ratings]);
 
-  const { brioIndex, ratedCount } = useMemo(() => {
+  const { brainIndex, ratedCount } = useMemo(() => {
     let sum = 0;
     let count = 0;
 
@@ -186,7 +227,7 @@ export default function BrioStatsScreen() {
     }
 
     return {
-      brioIndex: count > 0 ? Math.round(sum / count) : null,
+      brainIndex: count > 0 ? Math.round(sum / count) : null,
       ratedCount: count,
     };
   }, [ratingByCategory]);
@@ -223,10 +264,22 @@ export default function BrioStatsScreen() {
     [],
   );
 
+  const astrolabeTicks = useMemo(
+    () =>
+      Array.from({ length: ASTROLABE_TICKS }, (_, idx) => {
+        const major = idx % 2 === 0;
+        const inner = polarPoint(idx, ASTROLABE_TICKS, RADAR_MAX_R + 3.5);
+        const outer = polarPoint(idx, ASTROLABE_TICKS, RADAR_MAX_R + (major ? 8.5 : 6));
+        return { idx, major, inner, outer };
+      }),
+    [],
+  );
+
   const selectedVertex = useMemo(
     () => radarVertices.find((v) => v.world.key === selectedDomainKey) ?? radarVertices[0],
     [radarVertices, selectedDomainKey],
   );
+  const selectedSwatch = t.domains[selectedVertex.world.key];
 
   const playableByCategory = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -349,7 +402,7 @@ export default function BrioStatsScreen() {
     setSelectedCellKey(cellKey);
   };
 
-  const handlePracticeSelectedDomain = () => {
+  const handleExploreSelectedRealm = () => {
     const games = playableByCategory.get(selectedVertex.world.category);
     if (games && games.length > 0) {
       const lastPlayed = d.recentGameIds[0];
@@ -374,7 +427,11 @@ export default function BrioStatsScreen() {
 
   const activeCellDotColor = activeCell
     ? activeCell.practiced
-      ? t.mint
+      ? activeCell.sessions >= 3
+        ? t.dark
+          ? '#FFD166'
+          : t.amber
+        : t.mint
       : activeCell.covered
         ? t.sky
         : activeCell.isToday
@@ -382,177 +439,199 @@ export default function BrioStatsScreen() {
           : t.inkMuted
     : t.inkMuted;
 
+  const goldRing = t.dark ? 'rgba(255, 214, 130, 0.28)' : 'rgba(182, 126, 46, 0.28)';
+  const goldRingOuter = t.dark ? 'rgba(255, 214, 130, 0.48)' : 'rgba(182, 126, 46, 0.46)';
+  const starRay = t.dark ? 'rgba(176, 208, 255, 0.20)' : 'rgba(122, 110, 148, 0.22)';
+  const polyHaloColor = t.dark ? '#3FE0EE' : t.primary;
+  const heroScoreColor = t.dark ? '#FFF5DC' : t.ink;
+
   return (
-    <BrioScreen>
+    <BrioScreen scene="observatory">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 96, 112) },
+          { paddingBottom: Math.max(insets.bottom + 118, 118) },
         ]}>
         <View style={styles.column}>
-          {/* 1. Clean Editorial Header */}
+          {/* 1. Observatory Header */}
           <View style={styles.headerRow}>
-            <Text
-              style={[
-                styles.headerTitle,
-                { color: t.ink, fontFamily: BrioFonts.display },
-              ]}
-              testID="brio-stats-title">
-              Stats
-            </Text>
-
-            <View style={styles.headerActions}>
-              <BrioPressable
-                onPress={() => router.push('/progress-detail')}
-                accessibilityLabel="Open detailed training stats"
-                testID="brio-stats-details-pill"
+            <View style={styles.headerTitleGroup}>
+              <View
                 style={[
-                  styles.detailsOutlineBtn,
+                  styles.observatoryCrest,
                   {
-                    backgroundColor: t.surface,
-                    borderColor: t.border,
+                    backgroundColor: t.cardGlassStrong,
+                    borderColor: t.dark ? 'rgba(255, 214, 130, 0.34)' : t.border,
+                    borderBottomColor: t.cardLip,
                   },
                 ]}>
-                <Text
-                  style={[
-                    styles.detailsOutlineText,
-                    { color: t.ink, fontFamily: BrioFonts.sans },
-                  ]}>
-                  Details
-                </Text>
-                <ArrowUpRight size={14} color={t.inkSecondary} strokeWidth={2} />
-              </BrioPressable>
-              <ThemeSwitchPill />
+                <Compass
+                  size={17}
+                  color={t.dark ? '#FFD166' : t.primary}
+                  strokeWidth={2.2}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.headerTitle,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}
+                testID="brio-stats-title">
+                Mind Atlas
+              </Text>
             </View>
+
+            <ThemeSwitchPill />
           </View>
 
-          {/* 2. Overall Score Card (Elevate Performance DNA) */}
-          <TactileCard padding={18} radius={16} testID="brio-hero-index-card">
+          {/* 2. Hero Celestial Index Card */}
+          <TactileCard
+            padding={20}
+            radius={24}
+            backgroundColor={t.cardGlass}
+            borderColor={t.dark ? 'rgba(255, 214, 130, 0.24)' : t.border}
+            testID="brio-hero-index-card">
             <View style={styles.heroTopRow}>
               <View style={styles.heroScoreCol}>
-                <Text
-                  style={[
-                    styles.heroEyebrow,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                  ]}>
-                  BRIO INDEX
-                </Text>
+                <View style={styles.eyebrowRow}>
+                  <Sparkles
+                    size={12}
+                    color={t.dark ? '#FFD166' : t.amber}
+                    strokeWidth={2.4}
+                  />
+                  <Text
+                    style={[
+                      styles.heroEyebrow,
+                      {
+                        color: t.dark ? '#FFD682' : t.amberText,
+                        fontFamily: BrioFonts.sans,
+                      },
+                    ]}>
+                    BRAIN INDEX
+                  </Text>
+                </View>
+
                 <View style={styles.heroScoreLine} testID="brio-index-value">
-                  {brioIndex !== null ? (
+                  {brainIndex !== null ? (
                     <AnimatedScore
-                      value={brioIndex}
-                      style={[styles.heroScoreNum, { color: t.ink }]}
+                      value={brainIndex}
+                      style={[
+                        styles.heroScoreNum,
+                        { color: heroScoreColor, fontFamily: BrioFonts.monoBold },
+                      ]}
                     />
                   ) : (
                     <Text
                       style={[
                         styles.heroScoreNum,
-                        { color: t.ink, fontFamily: BrioFonts.mono },
+                        { color: heroScoreColor, fontFamily: BrioFonts.monoBold },
                       ]}>
                       —
                     </Text>
                   )}
                 </View>
-                {brioIndex === null ? (
+
+                <View
+                  style={[
+                    styles.levelBadge,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: t.dark
+                        ? 'rgba(255, 214, 130, 0.34)'
+                        : hexAlpha(t.amber, 0.28),
+                    },
+                  ]}
+                  testID="brio-level-badge">
                   <Text
+                    numberOfLines={1}
                     style={[
-                      styles.baselineNote,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                      styles.levelBadgeText,
+                      { color: t.amberText, fontFamily: BrioFonts.semibold },
                     ]}>
-                    Complete a session to establish your baseline
+                    Level {level} · {rank}
                   </Text>
-                ) : null}
+                </View>
               </View>
 
-              <View
+              <BrioPressable
+                onPress={() => router.push('/progress-detail')}
+                accessibilityLabel="Open detailed training stats"
+                testID="brio-stats-details-pill"
                 style={[
-                  styles.levelBadge,
+                  styles.detailsTactileBtn,
                   {
-                    backgroundColor: t.surfaceAlt,
+                    backgroundColor: t.cardGlassStrong,
                     borderColor: t.border,
+                    borderBottomColor: t.cardLip,
                   },
-                ]}
-                testID="brio-level-badge">
+                ]}>
                 <Text
-                  numberOfLines={1}
                   style={[
-                    styles.levelBadgeText,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    styles.detailsTactileText,
+                    { color: t.ink, fontFamily: BrioFonts.semibold },
                   ]}>
-                  Level {level} · {rank}
+                  Details
                 </Text>
-              </View>
+                <ArrowUpRight
+                  size={14}
+                  color={t.primarySoftText}
+                  strokeWidth={2.4}
+                />
+              </BrioPressable>
             </View>
 
-            {/* Thin XP Progress Strip */}
+            {/* Gleaming XP Progress Strip */}
             <View style={styles.xpBlock}>
               <View style={styles.xpLabelRow}>
                 <Text
                   style={[
                     styles.xpLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Level progress
+                  Next Rank
                 </Text>
                 <Text
                   style={[
                     styles.xpNumbers,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
+                    { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
                   {xpCurrent.toLocaleString()} / {xpNeeded.toLocaleString()} XP
                 </Text>
               </View>
-              <ShinyProgressBar progress={progress} color={t.primary} height={6} />
+              <ShinyProgressBar
+                progress={progress}
+                color={t.dark ? '#FFD166' : t.primary}
+                height={8}
+              />
             </View>
 
-            {/* 3 Clean Neutral Metric Cells */}
+            {/* 3 Jewel-Toned Mini Stat Pills */}
             <View style={styles.metricRow}>
               <View
                 style={[
                   styles.metricCell,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}
-                testID="brio-stat-streak">
-                <Text
-                  style={[
-                    styles.metricValue,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
-                  ]}>
-                  {currentStreak}d
-                </Text>
-                <Text
-                  style={[
-                    styles.metricLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                  ]}>
-                  Streak
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.metricCell,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.skySoft,
+                    borderColor: t.dark
+                      ? 'rgba(79, 224, 238, 0.28)'
+                      : hexAlpha(t.sky, 0.24),
                   },
                 ]}
                 testID="brio-stat-sessions">
+                <Layers size={13} color={t.skyText} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.metricValue,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
+                    { color: t.skyText, fontFamily: BrioFonts.monoBold },
                   ]}>
                   {d.totalSessions.toLocaleString()}
                 </Text>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.metricLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
                   Sessions
                 </Text>
@@ -562,73 +641,225 @@ export default function BrioStatsScreen() {
                 style={[
                   styles.metricCell,
                   {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
+                    backgroundColor: t.mintSoft,
+                    borderColor: t.dark
+                      ? 'rgba(124, 242, 202, 0.28)'
+                      : hexAlpha(t.mint, 0.24),
                   },
                 ]}
                 testID="brio-stat-worlds">
+                <Calendar size={13} color={t.mintText} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.metricValue,
-                    { color: t.ink, fontFamily: BrioFonts.mono },
+                    { color: t.mintText, fontFamily: BrioFonts.monoBold },
                   ]}>
-                  {ratedCount}/8
+                  {activeDays.toLocaleString()}
                 </Text>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.metricLabel,
-                    { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Domains
+                  Active Days
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.metricCell,
+                  {
+                    backgroundColor: t.amberSoft,
+                    borderColor: t.dark
+                      ? 'rgba(255, 214, 130, 0.30)'
+                      : hexAlpha(t.amber, 0.26),
+                  },
+                ]}
+                testID="brio-stat-streak">
+                <Flame size={13} color={t.amberText} strokeWidth={2.2} />
+                <Text
+                  style={[
+                    styles.metricValue,
+                    { color: t.amberText, fontFamily: BrioFonts.monoBold },
+                  ]}>
+                  {bestStreak}d
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.metricLabel,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Best Streak
                 </Text>
               </View>
             </View>
           </TactileCard>
 
-          {/* 3. Interactive 8-Axis Mind Map Card (Peak Brain Map DNA) */}
-          <TactileCard padding={18} radius={16} testID="brio-mind-map-card">
+          {/* 3. The Star Constellation Mind Map (8-Axis Celestial Astrolabe) */}
+          <TactileCard
+            padding={18}
+            radius={24}
+            backgroundColor={t.cardGlass}
+            borderColor={t.dark ? 'rgba(168, 200, 255, 0.24)' : t.border}
+            testID="brio-mind-map-card">
             <View style={styles.cardHeaderRow}>
               <Text
                 style={[
                   styles.cardTitle,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                Mind Map
+                Star Constellation
               </Text>
-              <Text
+              <View
                 style={[
-                  styles.cardMeta,
-                  { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                  styles.realmCountPill,
+                  {
+                    backgroundColor: t.surfaceAlt,
+                    borderColor: t.border,
+                  },
                 ]}>
-                {ratedCount}/8 rated
-              </Text>
+                <Text
+                  style={[
+                    styles.cardMeta,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {ratedCount}/8 realms
+                </Text>
+              </View>
             </View>
 
-            {/* 292×292 Octagonal SVG Radar */}
+            {/* 296×296 Glowing Celestial Astrolabe */}
             <View style={styles.radarHost} testID="brio-mind-map-radar">
               <View style={styles.radarStage}>
                 <Svg
                   width={RADAR_SIZE}
                   height={RADAR_SIZE}
                   viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}>
-                  {/* Quiet Neutral Concentric Octagon Guide Webs */}
-                  {ringPolygons.map(({ ring, points }) => (
-                    <Polygon
-                      key={`ring-${ring}`}
-                      points={points}
-                      fill="none"
-                      stroke={
-                        ring === 1
-                          ? t.border
-                          : hexAlpha(t.inkMuted, t.dark ? 0.22 : 0.18)
-                      }
-                      strokeWidth={1}
+                  <Defs>
+                    <RadialGradient
+                      id="astrolabeCoreGlow"
+                      cx="50%"
+                      cy="50%"
+                      r="50%">
+                      <Stop
+                        offset="0%"
+                        stopColor={t.dark ? '#FFD166' : '#E07A2F'}
+                        stopOpacity={t.dark ? 0.22 : 0.14}
+                      />
+                      <Stop
+                        offset="55%"
+                        stopColor={t.dark ? '#3FE0EE' : '#0E97A8'}
+                        stopOpacity={t.dark ? 0.12 : 0.08}
+                      />
+                      <Stop offset="100%" stopColor={t.primary} stopOpacity={0} />
+                    </RadialGradient>
+
+                    <LinearGradient
+                      id="constellationFillGrad"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%">
+                      <Stop
+                        offset="0%"
+                        stopColor="#FFD166"
+                        stopOpacity={t.dark ? 0.34 : 0.24}
+                      />
+                      <Stop
+                        offset="52%"
+                        stopColor="#3FE0EE"
+                        stopOpacity={t.dark ? 0.28 : 0.22}
+                      />
+                      <Stop
+                        offset="100%"
+                        stopColor={t.primary}
+                        stopOpacity={t.dark ? 0.32 : 0.24}
+                      />
+                    </LinearGradient>
+
+                    <LinearGradient
+                      id="constellationStrokeGrad"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%">
+                      <Stop offset="0%" stopColor={t.dark ? '#FFD166' : '#D47E1E'} />
+                      <Stop offset="50%" stopColor={t.dark ? '#3FE0EE' : '#0E97A8'} />
+                      <Stop offset="100%" stopColor={t.primary} />
+                    </LinearGradient>
+                  </Defs>
+
+                  {/* Soft Celestial Nebula Halo */}
+                  <Circle
+                    cx={RADAR_CENTER}
+                    cy={RADAR_CENTER}
+                    r={RADAR_MAX_R + 6}
+                    fill="url(#astrolabeCoreGlow)"
+                  />
+
+                  {/* Outer Engraved Golden Astrolabe Bezel + Calibration Ticks */}
+                  <Circle
+                    cx={RADAR_CENTER}
+                    cy={RADAR_CENTER}
+                    r={RADAR_MAX_R + 3.5}
+                    fill="none"
+                    stroke={goldRingOuter}
+                    strokeWidth={1.1}
+                  />
+                  <Circle
+                    cx={RADAR_CENTER}
+                    cy={RADAR_CENTER}
+                    r={RADAR_MAX_R * 0.62}
+                    fill="none"
+                    stroke={goldRing}
+                    strokeWidth={0.9}
+                    strokeDasharray="3 4"
+                  />
+
+                  {astrolabeTicks.map((tick) => (
+                    <Line
+                      key={`tick-${tick.idx}`}
+                      x1={tick.inner.x}
+                      y1={tick.inner.y}
+                      x2={tick.outer.x}
+                      y2={tick.outer.y}
+                      stroke={tick.major ? goldRingOuter : goldRing}
+                      strokeWidth={tick.major ? 1.2 : 0.85}
+                      strokeLinecap="round"
                     />
                   ))}
 
-                  {/* 8 Axis Spokes */}
+                  {/* Concentric Astrolabe Circles & Fine Octagonal Webs */}
+                  {RADAR_RINGS.map((ring) => (
+                    <Circle
+                      key={`c-ring-${ring}`}
+                      cx={RADAR_CENTER}
+                      cy={RADAR_CENTER}
+                      r={RADAR_MAX_R * ring}
+                      fill="none"
+                      stroke={ring === 1 ? goldRingOuter : goldRing}
+                      strokeWidth={ring === 1 ? 1.15 : 0.85}
+                    />
+                  ))}
+
+                  {ringPolygons.map(({ ring, points }) =>
+                    ring === 0.5 || ring === 1 ? (
+                      <Polygon
+                        key={`oct-${ring}`}
+                        points={points}
+                        fill="none"
+                        stroke={starRay}
+                        strokeWidth={0.75}
+                      />
+                    ) : null,
+                  )}
+
+                  {/* 8 Radial Compass Rays */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
+                    const rayAccent = t.dark ? v.world.glowHex : t.domains[v.world.key].accent;
                     return (
                       <Line
                         key={`spoke-${v.world.key}`}
@@ -636,224 +867,246 @@ export default function BrioStatsScreen() {
                         y1={RADAR_CENTER}
                         x2={v.outer.x}
                         y2={v.outer.y}
-                        stroke={
-                          isSelected
-                            ? hexAlpha(t.primary, 0.55)
-                            : hexAlpha(t.inkMuted, t.dark ? 0.2 : 0.16)
-                        }
-                        strokeWidth={isSelected ? 1.5 : 1}
+                        stroke={isSelected ? rayAccent : starRay}
+                        strokeWidth={isSelected ? 1.8 : 0.95}
+                        strokeOpacity={isSelected ? 0.92 : 1}
                       />
                     );
                   })}
 
-                  {/* Calm Slate-Cobalt Mind Map Polygon */}
+                  {/* Central Astrolabe Pivot Star */}
+                  <Circle
+                    cx={RADAR_CENTER}
+                    cy={RADAR_CENTER}
+                    r={3.2}
+                    fill={t.dark ? '#FFD166' : t.amber}
+                    opacity={0.7}
+                  />
+
+                  {/* Soft Outer Glow Halo of the Constellation Polygon */}
                   <Polygon
                     points={polygonPoints}
-                    fill={hexAlpha(t.primary, 0.14)}
-                    stroke={t.primary}
-                    strokeWidth={2}
+                    fill="none"
+                    stroke={polyHaloColor}
+                    strokeWidth={6}
+                    strokeOpacity={t.dark ? 0.22 : 0.14}
                     strokeLinejoin="round"
                   />
 
-                  {/* Subtle Selection Ring on Active Vertex */}
-                  <Circle
-                    cx={selectedVertex.point.x}
-                    cy={selectedVertex.point.y}
-                    r={9}
-                    fill={t.domains[selectedVertex.world.key].accent}
-                    opacity={0.18}
+                  {/* Luminous Harmonic Constellation Polygon */}
+                  <Polygon
+                    points={polygonPoints}
+                    fill="url(#constellationFillGrad)"
+                    stroke="url(#constellationStrokeGrad)"
+                    strokeWidth={2.2}
+                    strokeLinejoin="round"
                   />
 
-                  {/* Muted Editorial Vertex Dots */}
+                  {/* Illuminated Star-Sparkle Vertex Dots */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
                     const swatch = t.domains[v.world.key];
+                    const starColor = t.dark ? v.world.glowHex : swatch.accent;
                     return (
-                      <Circle
-                        key={`dot-${v.world.key}`}
-                        cx={v.point.x}
-                        cy={v.point.y}
-                        r={isSelected ? 5 : 3.8}
-                        fill={swatch.accent}
-                        stroke={t.surface}
-                        strokeWidth={isSelected ? 2 : 1.5}
-                      />
+                      <G key={`star-${v.world.key}`}>
+                        {isSelected ? (
+                          <>
+                            <Circle
+                              cx={v.point.x}
+                              cy={v.point.y}
+                              r={13}
+                              fill={starColor}
+                              opacity={t.dark ? 0.26 : 0.18}
+                            />
+                            <Path
+                              d={starSparklePath(v.point.x, v.point.y, 10.5, 2.8)}
+                              fill={t.dark ? '#FFF6D6' : starColor}
+                              opacity={0.95}
+                            />
+                          </>
+                        ) : v.rating !== null ? (
+                          <Path
+                            d={starSparklePath(v.point.x, v.point.y, 6.2, 1.8)}
+                            fill={starColor}
+                            opacity={0.75}
+                          />
+                        ) : null}
+
+                        <Circle
+                          cx={v.point.x}
+                          cy={v.point.y}
+                          r={isSelected ? 4.4 : 3.3}
+                          fill={starColor}
+                          stroke={t.dark ? '#FFF9EA' : '#FFFFFF'}
+                          strokeWidth={isSelected ? 1.8 : 1.3}
+                        />
+                      </G>
                     );
                   })}
                 </Svg>
 
-                {/* Perimeter Domain Labels */}
+                {/* Non-Overlapping Perimeter Interactive Domain Buttons */}
                 {radarVertices.map((v) => {
                   const isSelected = v.world.key === selectedVertex.world.key;
+                  const swatch = t.domains[v.world.key];
                   return (
-                    <View
-                      key={`lbl-${v.world.key}`}
-                      style={[
-                        styles.radarLabelBox,
+                    <Pressable
+                      key={`hit-l-${v.world.key}`}
+                      onPress={() => handleSelectDomain(v.world)}
+                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${v.world.name}`}
+                      accessibilityState={{ selected: isSelected }}
+                      testID={`brio-radar-vertex-${v.world.key}`}
+                      style={({ pressed }) => [
+                        styles.radarPerimeterBtn,
                         {
-                          pointerEvents: 'none',
                           left: v.labelPos.x - 34,
-                          top: v.labelPos.y - 9,
+                          top: v.labelPos.y - 14,
+                          backgroundColor: isSelected ? swatch.soft : t.surfaceAlt,
+                          borderColor: isSelected ? swatch.accent : t.border,
                         },
+                        pressed && styles.pressedFade,
                       ]}>
+                      <View
+                        style={[
+                          styles.radarPerimeterDot,
+                          {
+                            backgroundColor: t.dark ? v.world.glowHex : swatch.accent,
+                          },
+                        ]}
+                      />
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.82}
                         style={[
                           styles.radarLabelText,
                           {
-                            color: isSelected ? t.ink : t.inkMuted,
-                            fontWeight: isSelected ? '700' : '500',
+                            color: isSelected ? swatch.softText : t.inkSecondary,
+                            fontWeight: isSelected ? '700' : '600',
                             fontFamily: BrioFonts.sans,
                           },
                         ]}>
                         {v.world.shortName}
                       </Text>
-                    </View>
+                    </Pressable>
                   );
                 })}
-
-                {/* Tappable Hit Zones on Spacious Perimeter Labels Only */}
-                {radarVertices.map((v) => (
-                  <Pressable
-                    key={`hit-l-${v.world.key}`}
-                    onPress={() => handleSelectDomain(v.world)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Select ${v.world.name}`}
-                    accessibilityState={{ selected: v.world.key === selectedVertex.world.key }}
-                    testID={`brio-radar-vertex-${v.world.key}`}
-                    style={[
-                      styles.radarHitZone,
-                      { left: v.labelPos.x - 34, top: v.labelPos.y - 22 },
-                    ]}
-                  />
-                ))}
               </View>
             </View>
 
-            {/* Clean Domain Selector Chips */}
-            <View style={styles.domainChipGrid} testID="brio-domain-chips">
-              {BRIO_WORLDS.map((world) => {
-                const active = world.key === selectedVertex.world.key;
-                const swatch = t.domains[world.key];
-                return (
-                  <Pressable
-                    key={world.key}
-                    onPress={() => handleSelectDomain(world)}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`${world.name} domain`}
-                    testID={`brio-domain-chip-${world.key}`}
-                    style={({ pressed }) => [
-                      styles.domainChip,
-                      {
-                        backgroundColor: active ? t.primarySoft : t.surfaceAlt,
-                        borderColor: active ? t.primary : t.border,
-                      },
-                      pressed && styles.pressedFade,
-                    ]}>
-                    <View
-                      style={[
-                        styles.domainChipDot,
-                        { backgroundColor: swatch.accent },
-                      ]}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.domainChipText,
-                        {
-                          color: active ? t.primarySoftText : t.inkSecondary,
-                          fontWeight: active ? '700' : '500',
-                          fontFamily: BrioFonts.sans,
-                        },
-                      ]}>
-                      {world.shortName}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Calm Selected Domain Spotlight Strip */}
+            {/* Realm Inspector Card */}
             <View
               style={[
-                styles.spotlightStrip,
+                styles.inspectorCard,
                 {
-                  backgroundColor: t.surfaceAlt,
-                  borderColor: t.border,
+                  backgroundColor: t.dark
+                    ? hexAlpha(selectedVertex.world.darkBg, 0.84)
+                    : selectedSwatch.soft,
+                  borderColor: selectedSwatch.softBorder,
                 },
               ]}
               testID="brio-domain-spotlight">
-              <View
-                style={[
-                  styles.spotlightArtWrap,
-                  {
-                    backgroundColor: t.surface,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Image
-                  source={selectedVertex.world.art}
-                  style={styles.spotlightArt}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-
-              <View style={styles.spotlightInfo}>
-                <Text
-                  numberOfLines={1}
+              <View style={styles.inspectorTopRow}>
+                <View
                   style={[
-                    styles.spotlightName,
-                    { color: t.ink, fontFamily: BrioFonts.display },
+                    styles.inspectorArtWrap,
+                    {
+                      borderColor: selectedSwatch.accent,
+                      backgroundColor: t.surface,
+                    },
                   ]}>
-                  {selectedVertex.world.name}
-                </Text>
+                  <Image
+                    source={selectedVertex.world.art}
+                    style={styles.inspectorArt}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
 
-                <View style={styles.spotlightMetaRow}>
-                  <Text
-                    style={[
-                      styles.spotlightRating,
-                      { color: t.ink, fontFamily: BrioFonts.mono },
-                    ]}
-                    testID="brio-spotlight-rating">
-                    {selectedVertex.rating !== null
-                      ? selectedVertex.rating.toLocaleString()
-                      : 'Unrated'}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.spotlightSessions,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                    ]}>
-                    · {selectedVertex.sessions}{' '}
-                    {selectedVertex.sessions === 1 ? 'session' : 'sessions'}
-                  </Text>
+                <View style={styles.inspectorInfo}>
+                  <View style={styles.inspectorTitleRow}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.inspectorRealmTitle,
+                        { color: t.ink, fontFamily: BrioFonts.display },
+                      ]}>
+                      {selectedVertex.world.realmTitle}
+                    </Text>
+                    <View
+                      style={[
+                        styles.inspectorDomainPill,
+                        {
+                          backgroundColor: t.dark
+                            ? 'rgba(255, 255, 255, 0.10)'
+                            : 'rgba(255, 255, 255, 0.78)',
+                          borderColor: selectedSwatch.softBorder,
+                        },
+                      ]}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.inspectorDomainText,
+                          { color: selectedSwatch.softText, fontFamily: BrioFonts.semibold },
+                        ]}>
+                        {selectedVertex.world.name}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.inspectorMetaRow}>
+                    <Text
+                      style={[
+                        styles.inspectorRating,
+                        { color: t.ink, fontFamily: BrioFonts.monoBold },
+                      ]}
+                      testID="brio-spotlight-rating">
+                      {selectedVertex.rating !== null
+                        ? selectedVertex.rating.toLocaleString()
+                        : 'Unrated'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.inspectorSessions,
+                        { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                      ]}>
+                      · {selectedVertex.sessions}{' '}
+                      {selectedVertex.sessions === 1 ? 'session' : 'sessions'}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
               <TactileButton
-                label="Practice"
+                label="Explore Realm"
                 compact
-                tone="primary"
-                style={styles.spotlightPracticeBtn}
-                onPress={handlePracticeSelectedDomain}
+                tone="custom"
+                fillColor={selectedSwatch.accent}
+                lipColor={selectedSwatch.lip}
+                inkColor={selectedSwatch.onAccent}
+                rightIcon={<ArrowUpRight size={15} color={selectedSwatch.onAccent} strokeWidth={2.4} />}
+                onPress={handleExploreSelectedRealm}
                 testID={`brio-train-domain-${selectedVertex.world.key}`}
-                accessibilityLabel={`Practice ${selectedVertex.world.name}`}
+                accessibilityLabel={`Explore ${selectedVertex.world.realmTitle}`}
               />
             </View>
           </TactileCard>
 
-          {/* 4. Weekly Activity & 12-Week Consistency Card (Apple Health DNA) */}
-          <TactileCard padding={18} radius={16} testID="brio-activity-card">
+          {/* 4. 7-Day Energy Towers + 12-Week Jewel Mosaic */}
+          <TactileCard
+            padding={20}
+            radius={24}
+            backgroundColor={t.cardGlass}
+            testID="brio-activity-card">
             <View style={styles.cardHeaderRow}>
               <Text
                 style={[
                   styles.cardTitle,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                Activity
+                Energy & Rhythm
               </Text>
               <Text
                 style={[
@@ -864,13 +1117,18 @@ export default function BrioStatsScreen() {
               </Text>
             </View>
 
-            {/* Clean 7-Day Vertical Bar Strip */}
+            {/* Glowing 7-Day Energy Towers */}
             <View style={styles.weekBarStrip} testID="brio-week-bars">
               {weekBars.map((day) => {
                 const fillHeight =
                   day.count > 0
-                    ? Math.max(10, Math.round((day.count / weekMax) * BAR_TRACK_HEIGHT))
+                    ? Math.max(12, Math.round((day.count / weekMax) * BAR_TRACK_HEIGHT))
                     : 0;
+                const towerFill = day.isToday
+                  ? t.primary
+                  : t.dark
+                    ? '#23B8C9'
+                    : t.sky;
 
                 return (
                   <View key={day.key} style={styles.weekBarCol}>
@@ -878,7 +1136,12 @@ export default function BrioStatsScreen() {
                       style={[
                         styles.weekBarCount,
                         {
-                          color: day.count > 0 ? t.inkSecondary : 'transparent',
+                          color:
+                            day.count > 0
+                              ? day.isToday
+                                ? t.primarySoftText
+                                : t.inkSecondary
+                              : 'transparent',
                           fontFamily: BrioFonts.mono,
                         },
                       ]}>
@@ -890,8 +1153,10 @@ export default function BrioStatsScreen() {
                         styles.weekBarTrack,
                         {
                           backgroundColor: t.track,
-                          borderColor: day.isToday ? hexAlpha(t.primary, 0.45) : 'transparent',
-                          borderWidth: day.isToday ? 1 : 0,
+                          borderColor: day.isToday
+                            ? hexAlpha(t.primary, t.dark ? 0.65 : 0.45)
+                            : 'transparent',
+                          borderWidth: day.isToday ? 1.2 : 0,
                         },
                       ]}>
                       {fillHeight > 0 ? (
@@ -900,10 +1165,20 @@ export default function BrioStatsScreen() {
                             styles.weekBarFill,
                             {
                               height: fillHeight,
-                              backgroundColor: t.primary,
+                              backgroundColor: towerFill,
                             },
-                          ]}
-                        />
+                          ]}>
+                          <View
+                            style={[
+                              styles.weekBarCapGleam,
+                              {
+                                backgroundColor: day.isToday
+                                  ? 'rgba(255, 232, 180, 0.72)'
+                                  : 'rgba(255, 255, 255, 0.42)',
+                              },
+                            ]}
+                          />
+                        </View>
                       ) : null}
                     </View>
 
@@ -912,7 +1187,7 @@ export default function BrioStatsScreen() {
                         styles.weekDayLetter,
                         {
                           color: day.isToday ? t.primarySoftText : t.inkMuted,
-                          fontWeight: day.isToday ? '700' : '500',
+                          fontWeight: day.isToday ? '700' : '600',
                           fontFamily: BrioFonts.sans,
                         },
                       ]}>
@@ -925,12 +1200,12 @@ export default function BrioStatsScreen() {
 
             <View style={[styles.cardDivider, { backgroundColor: t.border }]} />
 
-            {/* 12-Week Consistency Header + Active Day Readout */}
+            {/* 12-Week Jewel Mosaic Header + Interactive Day Readout */}
             <View style={styles.heatmapHeaderRow}>
               <Text
                 style={[
                   styles.heatmapLabel,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  { color: t.inkSecondary, fontFamily: BrioFonts.semibold },
                 ]}>
                 12 weeks · {practiced12w}d active
               </Text>
@@ -963,7 +1238,7 @@ export default function BrioStatsScreen() {
               ) : null}
             </View>
 
-            {/* Compact 12×7 Rounded Activity Grid */}
+            {/* 12×7 Vibrant Jewel Consistency Mosaic */}
             <View style={styles.heatmapMatrix} testID="brio-heatmap-grid">
               {heatmapWeeks.map((week, weekIdx) => (
                 <View key={`wk-${weekIdx}`} style={styles.heatmapColumn}>
@@ -971,7 +1246,15 @@ export default function BrioStatsScreen() {
                     const isSelected = activeCell?.key === cell.key;
                     const isTodayPending = cell.isToday && !cell.practiced && !cell.covered;
                     const fillColor = cell.practiced
-                      ? t.mint
+                      ? cell.sessions >= 3
+                        ? t.dark
+                          ? '#FFD166'
+                          : '#E08620'
+                        : cell.sessions === 2
+                          ? t.dark
+                            ? '#29CFA8'
+                            : '#15A87E'
+                          : t.mint
                       : cell.covered
                         ? t.sky
                         : t.track;
@@ -1002,7 +1285,7 @@ export default function BrioStatsScreen() {
                               : isTodayPending
                                 ? t.primary
                                 : 'transparent',
-                            borderWidth: isSelected ? 1.5 : isTodayPending ? 1 : 0,
+                            borderWidth: isSelected ? 1.5 : isTodayPending ? 1.2 : 0,
                           },
                         ]}
                       />
@@ -1013,14 +1296,14 @@ export default function BrioStatsScreen() {
             </View>
           </TactileCard>
 
-          {/* 5. Recent Sessions */}
+          {/* 5. Recent Expeditions */}
           <View style={styles.feedHeaderRow}>
             <Text
               style={[
                 styles.sectionTitle,
                 { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Recent Sessions
+              Recent Expeditions
             </Text>
             {recentSessions.length > 0 ? (
               <BrioPressable
@@ -1030,7 +1313,7 @@ export default function BrioStatsScreen() {
                 <Text
                   style={[
                     styles.seeAllText,
-                    { color: t.primarySoftText, fontFamily: BrioFonts.sans },
+                    { color: t.primarySoftText, fontFamily: BrioFonts.semibold },
                   ]}>
                   See all
                 </Text>
@@ -1039,21 +1322,25 @@ export default function BrioStatsScreen() {
           </View>
 
           {recentSessions.length === 0 ? (
-            <TactileCard padding={20} radius={16} testID="brio-stats-empty">
+            <TactileCard
+              padding={22}
+              radius={24}
+              backgroundColor={t.cardGlass}
+              testID="brio-stats-empty">
               <View style={styles.emptyWrap}>
                 <Text
                   style={[
                     styles.emptyTitle,
                     { color: t.ink, fontFamily: BrioFonts.display },
                   ]}>
-                  No sessions recorded yet
+                  No expeditions yet
                 </Text>
                 <Text
                   style={[
                     styles.emptyCopy,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Complete an exercise to populate your Mind Map and history.
+                  Complete a stage to illuminate your Star Constellation.
                 </Text>
                 <TactileButton
                   label="Start Training"
@@ -1067,17 +1354,31 @@ export default function BrioStatsScreen() {
           ) : (
             <TactileCard
               padding={0}
-              radius={16}
+              radius={24}
+              backgroundColor={t.cardGlass}
               style={styles.sessionListCard}
               testID="brio-recent-sessions">
               {recentSessions.map((item, idx) => {
                 const meta = resolveGameMetadata(item.gameId);
                 const world = getBrioWorldByCategory(meta?.primaryCategory);
+                const swatch = t.domains[world.key];
                 const rawNorm = Number.isFinite(item.normalizedResult)
                   ? item.normalizedResult
                   : 0;
                 const scorePct = Math.max(0, Math.min(100, Math.round(rawNorm * 100)));
                 const isLast = idx === recentSessions.length - 1;
+                const scorePillBg =
+                  scorePct >= 80
+                    ? t.mintSoft
+                    : scorePct >= 55
+                      ? t.skySoft
+                      : t.surfaceAlt;
+                const scorePillText =
+                  scorePct >= 80
+                    ? t.mintText
+                    : scorePct >= 55
+                      ? t.skyText
+                      : t.inkSecondary;
 
                 return (
                   <Pressable
@@ -1099,7 +1400,7 @@ export default function BrioStatsScreen() {
                         styles.sessionArtWrap,
                         {
                           backgroundColor: t.surfaceAlt,
-                          borderColor: t.border,
+                          borderColor: swatch.softBorder,
                         },
                       ]}>
                       <Image
@@ -1125,18 +1426,27 @@ export default function BrioStatsScreen() {
                           styles.sessionDate,
                           { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                         ]}>
-                        {world.shortName} · {formatRelativeDate(item.completedAt, nowMs)}
+                        {world.realmTitle} · {formatRelativeDate(item.completedAt, nowMs)}
                       </Text>
                     </View>
 
                     <View style={styles.sessionScoreCol}>
-                      <Text
+                      <View
                         style={[
-                          styles.sessionScorePct,
-                          { color: t.ink, fontFamily: BrioFonts.mono },
+                          styles.sessionScorePill,
+                          {
+                            backgroundColor: scorePillBg,
+                            borderColor: t.border,
+                          },
                         ]}>
-                        {scorePct}%
-                      </Text>
+                        <Text
+                          style={[
+                            styles.sessionScorePct,
+                            { color: scorePillText, fontFamily: BrioFonts.monoBold },
+                          ]}>
+                          {scorePct}%
+                        </Text>
+                      </View>
                       {typeof item.xp === 'number' && item.xp > 0 ? (
                         <Text
                           style={[
@@ -1160,7 +1470,7 @@ export default function BrioStatsScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 10,
   },
   column: {
@@ -1178,31 +1488,27 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 2,
   },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  headerActions: {
+  headerTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  detailsOutlineBtn: {
+  observatoryCrest: {
+    width: 36,
     height: 36,
-    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
-    flexDirection: 'row',
+    borderBottomWidth: 2.5,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
   },
-  detailsOutlineText: {
-    fontSize: 13,
-    fontWeight: '600',
+  headerTitle: {
+    fontSize: 27,
+    fontWeight: '800',
+    letterSpacing: -0.6,
   },
 
-  /* Overall Score Card */
+  /* Hero Celestial Index Card */
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1211,41 +1517,57 @@ const styles = StyleSheet.create({
   },
   heroScoreCol: {
     flex: 1,
-    gap: 2,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   heroEyebrow: {
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 1.1,
+    letterSpacing: 1.3,
   },
   heroScoreLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginTop: 2,
+    marginTop: 1,
   },
   heroScoreNum: {
-    fontSize: 40,
-    lineHeight: 44,
+    fontSize: 44,
+    lineHeight: 48,
     fontWeight: '800',
-    letterSpacing: -1.2,
+    letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
-  baselineNote: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    lineHeight: 18,
-    marginTop: 4,
-  },
   levelBadge: {
-    paddingHorizontal: 10,
+    marginTop: 4,
+    paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
-    maxWidth: '55%',
+    maxWidth: '100%',
   },
   levelBadgeText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  detailsTactileBtn: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderBottomWidth: 2.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  detailsTactileText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   xpBlock: {
     marginTop: 16,
@@ -1258,7 +1580,7 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   xpNumbers: {
     fontSize: 12,
@@ -1267,12 +1589,12 @@ const styles = StyleSheet.create({
   },
   metricRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 9,
     marginTop: 16,
   },
   metricCell: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     paddingVertical: 11,
     paddingHorizontal: 8,
@@ -1281,13 +1603,13 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   metricLabel: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
   },
 
   /* Shared Card Header */
@@ -1298,129 +1620,135 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.25,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  realmCountPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   cardMeta: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 
-  /* Mind Map Radar */
+  /* Star Constellation Astrolabe */
   radarHost: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
+    marginTop: 8,
   },
   radarStage: {
     width: RADAR_SIZE,
     height: RADAR_SIZE,
     position: 'relative',
   },
-  radarLabelBox: {
+  radarPerimeterBtn: {
     position: 'absolute',
     width: 68,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radarLabelText: {
-    fontSize: 11,
-    letterSpacing: -0.1,
-    textAlign: 'center',
-  },
-  radarHitZone: {
-    position: 'absolute',
-    width: 68,
-    height: 44,
-    borderRadius: 22,
-  },
-  domainChipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 6,
-  },
-  domainChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    minHeight: 36,
+    height: 28,
     borderRadius: 999,
     borderWidth: 1,
+    paddingHorizontal: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  radarPerimeterDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    flexShrink: 0,
+  },
+  radarLabelText: {
+    fontSize: 10,
+    letterSpacing: -0.15,
+    flexShrink: 1,
   },
   pressedFade: {
-    opacity: 0.76,
-  },
-  domainChipDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  domainChipText: {
-    fontSize: 12,
-    letterSpacing: -0.1,
+    opacity: 0.78,
   },
 
-  /* Calm Domain Spotlight Strip */
-  spotlightStrip: {
+  /* Realm Inspector Card */
+  inspectorCard: {
     marginTop: 14,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 12,
+    padding: 14,
+    gap: 12,
+  },
+  inspectorTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  spotlightArtWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
+  inspectorArtWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 15,
+    borderWidth: 1.5,
     overflow: 'hidden',
+    flexShrink: 0,
   },
-  spotlightArt: {
+  inspectorArt: {
     width: '100%',
     height: '100%',
   },
-  spotlightInfo: {
+  inspectorInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 5,
   },
-  spotlightName: {
-    fontSize: 15,
+  inspectorTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  inspectorRealmTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.25,
+    flexShrink: 1,
+  },
+  inspectorDomainPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  inspectorDomainText: {
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: -0.2,
   },
-  spotlightMetaRow: {
+  inspectorMetaRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 5,
   },
-  spotlightRating: {
-    fontSize: 14,
-    fontWeight: '700',
+  inspectorRating: {
+    fontSize: 16,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  spotlightSessions: {
+  inspectorSessions: {
     fontSize: 12.5,
     fontWeight: '500',
   },
-  spotlightPracticeBtn: {
-    flexShrink: 0,
-  },
 
-  /* Weekly Bar Strip + 12-Week Consistency Grid */
+  /* 7-Day Energy Towers + 12-Week Jewel Mosaic */
   weekBarStrip: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: 8,
-    marginTop: 14,
+    marginTop: 16,
   },
   weekBarCol: {
     flex: 1,
@@ -1429,22 +1757,29 @@ const styles = StyleSheet.create({
   },
   weekBarCount: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   weekBarTrack: {
-    width: 24,
+    width: 26,
     height: BAR_TRACK_HEIGHT,
-    borderRadius: 8,
+    borderRadius: 10,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
   weekBarFill: {
     width: '100%',
-    borderRadius: 7,
+    borderRadius: 9,
+    overflow: 'hidden',
+  },
+  weekBarCapGleam: {
+    height: 3,
+    marginTop: 2,
+    marginHorizontal: 4,
+    borderRadius: 999,
   },
   weekDayLetter: {
-    fontSize: 11.5,
+    fontSize: 12,
   },
   cardDivider: {
     height: 1,
@@ -1467,7 +1802,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
@@ -1496,21 +1831,21 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 1,
     maxWidth: 20,
-    borderRadius: 4,
+    borderRadius: 5,
   },
 
-  /* Recent Sessions */
+  /* Recent Expeditions */
   feedHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 2,
-    marginTop: 2,
+    marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.35,
   },
   seeAllBtn: {
     paddingVertical: 4,
@@ -1518,7 +1853,7 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   emptyWrap: {
     alignItems: 'center',
@@ -1526,8 +1861,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     textAlign: 'center',
   },
   emptyCopy: {
@@ -1545,14 +1880,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
   },
   sessionArtWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: 1,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1.2,
     overflow: 'hidden',
     flexShrink: 0,
   },
@@ -1567,7 +1902,7 @@ const styles = StyleSheet.create({
   },
   sessionTitle: {
     fontSize: 14.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: -0.15,
   },
   sessionDate: {
@@ -1577,17 +1912,23 @@ const styles = StyleSheet.create({
   sessionScoreCol: {
     alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 1,
+    gap: 3,
     flexShrink: 0,
   },
+  sessionScorePill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   sessionScorePct: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   sessionXp: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 });
