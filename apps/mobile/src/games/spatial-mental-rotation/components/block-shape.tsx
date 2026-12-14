@@ -1,10 +1,12 @@
 /**
- * BlockShape — PRISM Faceted Sapphire Glass Polyominoes for Mental Rotation.
+ * BlockShape — BRIO Monument-Valley × Brilliant 3D Tactile Spatial Block Card.
  *
- * Renders each polyomino on a dark obsidian drafting stage with a whisper-subtle
- * sapphire blueprint dot grid. Each block is drawn as a crisp faceted sapphire-
- * indigo optical glass crystal with beveled inner highlight rims, translucent
- * depth facets, and a CVD-safe white geometric motif.
+ * Renders each polyomino on a crisp Daylight Studio / Midnight Arcade tactile
+ * card (`borderBottomWidth: 4`) with a whisper-subtle geometric dot grid.
+ * Each block is sculpted as a beveled 3D-shaded royal-indigo / coral / emerald /
+ * amber tile with crisp top highlight, extruded 3D base pedestal, bottom facet
+ * shade, and a high-contrast CVD-safe white geometric motif so blocks pop off
+ * the card cleanly in both Light and Dark themes.
  *
  * On verdict reveal (`animateSpinBack`), the candidate smoothly spins back to
  * align with the target using React Native's `Animated` API, respecting
@@ -14,9 +16,9 @@ import { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
 import { ThemeColor } from '@/constants/theme';
-import { hexAlpha } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
@@ -28,15 +30,27 @@ export const BLOCK_PALETTE: readonly ThemeColor[] = ['accent', 'success', 'warni
 /** Accessible motif labels paired 1-to-1 with `BLOCK_PALETTE` for CVD safety. */
 export const BLOCK_MOTIF_LABELS: readonly string[] = ['dot', 'diamond', 'bars', 'cross'];
 
-/** Faceted sapphire-indigo glass crystal hues tuned for pure obsidian stage. */
-const CRYSTAL_GLASS_FILLS: readonly string[] = [
-  '#6366F1', // Sapphire Indigo
-  '#06B6D4', // Optical Cyan
-  '#A855F7', // Dichroic Violet
-  '#F43F5E', // Rose Quartz
+interface SculptedBlockSwatch {
+  readonly face: string;
+  readonly baseLip: string;
+  readonly rim: string;
+}
+
+/** Monument-Valley × Brilliant 3D block palette (Daylight Studio). */
+const LIGHT_BLOCK_SWATCHES: readonly SculptedBlockSwatch[] = [
+  { face: '#4F46E5', baseLip: '#312E81', rim: 'rgba(255, 255, 255, 0.42)' }, // Royal Indigo
+  { face: '#FF4D6D', baseLip: '#BE123C', rim: 'rgba(255, 255, 255, 0.42)' }, // Vibrant Coral
+  { face: '#10B981', baseLip: '#047857', rim: 'rgba(255, 255, 255, 0.42)' }, // Mint Jade
+  { face: '#F59E0B', baseLip: '#B45309', rim: 'rgba(255, 255, 255, 0.48)' }, // Sunburst Amber
 ];
 
-const SAPPHIRE_GLASS = '#818CF8';
+/** Monument-Valley × Brilliant 3D block palette (Midnight Arcade). */
+const DARK_BLOCK_SWATCHES: readonly SculptedBlockSwatch[] = [
+  { face: '#6366F1', baseLip: '#3730A3', rim: 'rgba(255, 255, 255, 0.46)' }, // Electric Indigo
+  { face: '#FF5C7C', baseLip: '#B81D40', rim: 'rgba(255, 255, 255, 0.46)' }, // Radiant Coral
+  { face: '#2DD4A0', baseLip: '#058C60', rim: 'rgba(255, 255, 255, 0.46)' }, // Luminous Mint
+  { face: '#FFB020', baseLip: '#B46900', rim: 'rgba(255, 255, 255, 0.50)' }, // Golden Amber
+];
 
 /** Default canvas size in px (shapes scale to fit). */
 export const SHAPE_CANVAS = 200;
@@ -70,7 +84,7 @@ export interface BlockShapeProps {
 
 function renderMotif(colorIndex: number, cx: number, cy: number, tileSize: number, ink: string) {
   const r = Math.max(3, tileSize * 0.16);
-  const strokeW = Math.max(1.8, tileSize * 0.08);
+  const strokeW = Math.max(1.8, tileSize * 0.085);
   switch (colorIndex % 4) {
     case 0:
       return <Circle cx={cx} cy={cy} r={r} fill={ink} />;
@@ -140,6 +154,7 @@ export const BlockShape = memo(function BlockShape({
   spinBackDegrees = 0,
   animateSpinBack = false,
 }: BlockShapeProps) {
+  const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const spinAnim = useRef(new Animated.Value(0)).current;
 
@@ -180,9 +195,10 @@ export const BlockShape = memo(function BlockShape({
   const cell = Math.min(MAX_CELL, Math.floor((size - 2 * PAD) / Math.max(spanX, spanY)));
   const tile = Math.max(12, cell - CELL_GAP);
   const offsetX = (size - spanX * cell) / 2 + CELL_GAP / 2;
-  const offsetY = (size - spanY * cell) / 2 + CELL_GAP / 2;
-  const rx = Math.min(7, Math.round(tile * 0.18));
-  const bevel = Math.max(3, Math.round(tile * 0.13));
+  const offsetY = (size - spanY * cell) / 2 + CELL_GAP / 2 - 1;
+  const rx = Math.min(8, Math.round(tile * 0.2));
+  const bevel = Math.max(3, Math.round(tile * 0.14));
+  const extrudeY = Math.max(2.5, Math.round(tile * 0.08));
 
   // Coordinates follow this rendered orientation. Color groups + motifs preserve
   // the matching task without relying on hue alone or revealing the answer.
@@ -197,6 +213,8 @@ export const BlockShape = memo(function BlockShape({
     outputRange: ['-360deg', '360deg'],
   });
 
+  const spatial = t.domains.spatial;
+  const swatches = t.dark ? DARK_BLOCK_SWATCHES : LIGHT_BLOCK_SWATCHES;
   const motifInk = '#FFFFFF';
   const dotGridCount = 7;
   const dotStep = size / (dotGridCount + 1);
@@ -209,27 +227,38 @@ export const BlockShape = memo(function BlockShape({
         {
           width: size,
           height: size,
-          borderColor:
+          backgroundColor: t.surface,
+          borderColor: kind === 'target' ? spatial.softBorder : t.border,
+          borderBottomColor:
             kind === 'target'
-              ? hexAlpha(SAPPHIRE_GLASS, 0.32)
-              : 'rgba(255, 255, 255, 0.10)',
+              ? t.dark
+                ? '#111530'
+                : hexAlpha(spatial.accent, 0.36)
+              : t.cardLip,
         },
       ]}
       testID={testId(GAME_ID, kind, 'shape')}
       accessible
       accessibilityRole="image"
       accessibilityLabel={description}>
-      {/* Whisper-subtle sapphire glass top sheen */}
+      {/* Crisp top studio card sheen */}
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
         style={[
-          styles.topGlint,
-          { backgroundColor: hexAlpha(SAPPHIRE_GLASS, kind === 'target' ? 0.55 : 0.25) },
+          styles.topSheen,
+          {
+            backgroundColor:
+              kind === 'target'
+                ? hexAlpha(spatial.accent, t.dark ? 0.45 : 0.35)
+                : t.dark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(255, 255, 255, 0.9)',
+          },
         ]}
       />
 
-      {/* Whisper-subtle dark blueprint dot grid + sapphire origin pip */}
+      {/* Crisp Monument-Valley architectural drafting dot grid + origin pip */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           {Array.from({ length: dotGridCount }, (_, row) =>
@@ -238,23 +267,23 @@ export const BlockShape = memo(function BlockShape({
                 key={`dot-${row}-${col}`}
                 cx={Math.round((col + 1) * dotStep)}
                 cy={Math.round((row + 1) * dotStep)}
-                r={1}
-                fill={SAPPHIRE_GLASS}
-                fillOpacity={0.22}
+                r={1.15}
+                fill={spatial.accent}
+                fillOpacity={t.dark ? 0.24 : 0.18}
               />
             )),
           )}
           <Circle
             cx={half}
             cy={half}
-            r={2}
-            fill={SAPPHIRE_GLASS}
-            fillOpacity={0.42}
+            r={2.2}
+            fill={spatial.accent}
+            fillOpacity={t.dark ? 0.45 : 0.32}
           />
         </Svg>
       </View>
 
-      {/* Faceted sapphire-indigo glass polyomino layer */}
+      {/* Beveled 3D-shaded sculpted geometric polyomino layer */}
       <Animated.View
         style={[
           styles.svgWrap,
@@ -264,58 +293,67 @@ export const BlockShape = memo(function BlockShape({
           {blocks.map((block, index) => {
             const x = offsetX + (block.x - minX) * cell;
             const y = offsetY + (block.y - minY) * cell;
-            const fill = CRYSTAL_GLASS_FILLS[block.colorIndex % CRYSTAL_GLASS_FILLS.length];
+            const swatch = swatches[block.colorIndex % swatches.length];
             const cx = x + tile / 2;
             const cy = y + tile / 2;
             const innerInset = bevel;
 
             return (
               <G key={index} testID={testId(GAME_ID, kind, 'block', String(index))}>
-                {/* Subtle ambient depth shadow */}
+                {/* Soft grounded drop shadow */}
                 <Rect
-                  x={x + 1.5}
-                  y={y + 2.5}
+                  x={x + 1}
+                  y={y + extrudeY + 2}
                   width={tile}
                   height={tile}
                   rx={rx}
-                  fill="rgba(0, 0, 0, 0.52)"
+                  fill={t.dark ? 'rgba(5, 8, 22, 0.56)' : 'rgba(28, 36, 72, 0.16)'}
                 />
-                {/* Optical glass block body */}
+                {/* Physical 3D extruded bottom base pedestal */}
+                <Rect
+                  x={x}
+                  y={y + extrudeY}
+                  width={tile}
+                  height={tile}
+                  rx={rx}
+                  fill={swatch.baseLip}
+                />
+                {/* Crisp sculpted block top face */}
                 <Rect
                   x={x}
                   y={y}
                   width={tile}
                   height={tile}
                   rx={rx}
-                  fill={fill}
-                  stroke="rgba(255, 255, 255, 0.34)"
+                  fill={swatch.face}
+                  stroke={swatch.rim}
                   strokeWidth={1}
                 />
-                {/* Top beveled glass facet */}
+                {/* Crisp top highlight bevel facet */}
                 <Polygon
-                  points={`${x + rx * 0.55},${y + 0.5} ${x + tile - rx * 0.55},${y + 0.5} ${x + tile - innerInset},${y + innerInset} ${x + innerInset},${y + innerInset}`}
-                  fill="rgba(255, 255, 255, 0.42)"
+                  points={`${x + rx * 0.5},${y + 0.6} ${x + tile - rx * 0.5},${y + 0.6} ${x + tile - innerInset},${y + innerInset} ${x + innerInset},${y + innerInset}`}
+                  fill="rgba(255, 255, 255, 0.38)"
                 />
-                {/* Left beveled glass facet */}
+                {/* Left light-catching bevel facet */}
                 <Polygon
-                  points={`${x + 0.5},${y + rx * 0.55} ${x + innerInset},${y + innerInset} ${x + innerInset},${y + tile - innerInset} ${x + 0.5},${y + tile - rx * 0.55}`}
-                  fill="rgba(255, 255, 255, 0.22)"
+                  points={`${x + 0.6},${y + rx * 0.5} ${x + innerInset},${y + innerInset} ${x + innerInset},${y + tile - innerInset} ${x + 0.6},${y + tile - rx * 0.5}`}
+                  fill="rgba(255, 255, 255, 0.18)"
                 />
-                {/* Bottom recessed shadow facet */}
+                {/* Bottom shaded facet */}
                 <Polygon
-                  points={`${x + innerInset},${y + tile - innerInset} ${x + tile - innerInset},${y + tile - innerInset} ${x + tile - rx * 0.55},${y + tile - 0.5} ${x + rx * 0.55},${y + tile - 0.5}`}
-                  fill="rgba(0, 0, 0, 0.32)"
+                  points={`${x + innerInset},${y + tile - innerInset} ${x + tile - innerInset},${y + tile - innerInset} ${x + tile - rx * 0.5},${y + tile - 0.6} ${x + rx * 0.5},${y + tile - 0.6}`}
+                  fill="rgba(0, 0, 0, 0.24)"
                 />
-                {/* Right recessed shadow facet */}
+                {/* Right shaded facet */}
                 <Polygon
-                  points={`${x + tile - innerInset},${y + innerInset} ${x + tile - 0.5},${y + rx * 0.55} ${x + tile - 0.5},${y + tile - rx * 0.55} ${x + tile - innerInset},${y + tile - innerInset}`}
-                  fill="rgba(0, 0, 0, 0.22)"
+                  points={`${x + tile - innerInset},${y + innerInset} ${x + tile - 0.6},${y + rx * 0.5} ${x + tile - 0.6},${y + tile - rx * 0.5} ${x + tile - innerInset},${y + tile - innerInset}`}
+                  fill="rgba(0, 0, 0, 0.14)"
                 />
-                {/* Crisp beveled inner highlight rim */}
+                {/* Inner top-left specular crease */}
                 <Path
                   d={`M ${x + innerInset} ${y + tile - innerInset} V ${y + innerInset} H ${x + tile - innerInset}`}
                   fill="none"
-                  stroke="rgba(255, 255, 255, 0.52)"
+                  stroke="rgba(255, 255, 255, 0.58)"
                   strokeWidth={1}
                 />
                 {/* CVD-safe crisp white geometric motif */}
@@ -332,18 +370,18 @@ export const BlockShape = memo(function BlockShape({
 const styles = StyleSheet.create({
   canvas: {
     position: 'relative',
-    backgroundColor: '#06070B',
-    borderWidth: 1,
-    borderRadius: 22,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    borderRadius: 24,
     overflow: 'hidden',
   },
-  topGlint: {
+  topSheen: {
     position: 'absolute',
-    top: 0,
-    left: 28,
-    right: 28,
-    height: 1.5,
-    borderRadius: 1,
+    top: 1,
+    left: 22,
+    right: 22,
+    height: 2,
+    borderRadius: 99,
     zIndex: 2,
   },
   svgWrap: {

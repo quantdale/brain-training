@@ -1,13 +1,15 @@
 /**
- * LegCompleteBeat — PRISM Obsidian Transition Beat between workout legs 1..N-1.
+ * LegCompleteBeat — BRIO Joyful Between-Game Celebration Card for workout legs
+ * 1..N-1.
  *
- * Dramatic full-height obsidian stage floating the next game's 3D optical glass
- * sculpture with radial AuraHalo, Instrument Serif game name, quiet completed
- * summary badge with tabular score/XP/Coins, and a luminous pill Continue CTA.
- * Preserves all props and testIDs.
+ * Floating bespoke 3D Pip celebration artwork with radial ConfettiBurst, bold
+ * Manrope "Nice work!" headline, tabular score % / +XP / +Gems reward pills,
+ * tactile Next Game preview card with its 3D world sculpture, chunky 3D
+ * TactileButton "Continue" CTA, and quiet "Skip next" / "Take a break" actions.
+ * Preserves all exported props, busy disabling, accessibility labels, and testIDs.
  */
-import { ArrowRight, Check, Coins, Sparkles } from 'lucide-react-native';
-import { useEffect, useMemo } from 'react';
+import { ArrowRight, Check, Gem, Sparkles, Target } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -18,14 +20,17 @@ import {
   View,
 } from 'react-native';
 
+import { BRIO_ART, getBrioWorldByKey } from '@/brio/artwork';
+import {
+  ConfettiBurst,
+  FloatingBob,
+  TactileButton,
+} from '@/brio/components';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, type DomainName } from '@/constants/theme';
-import { PRISM_WORLD_BY_KEY } from '@/prism/artwork';
-import { AuraHalo, LevitatingFloat } from '@/prism/juice';
-import { LuminousButton, QuietLabel, SerifHeading } from '@/prism/primitives';
-import { PrismFonts, hexAlpha, usePrismTheme } from '@/prism/theme';
 
 export interface LegCompleteBeatProps {
   /** Completed game display name. */
@@ -36,7 +41,7 @@ export interface LegCompleteBeatProps {
   readonly accuracyPercent?: number | null;
   /** XP earned for the completed leg. */
   readonly xp: number;
-  /** Coins earned for the completed leg, when > 0. */
+  /** Coins/gems earned for the completed leg, when > 0. */
   readonly currency?: number;
   /** Next leg game display name. */
   readonly nextGameName: string;
@@ -73,12 +78,17 @@ export function LegCompleteBeat({
   onExit,
   testID = 'workout-leg-complete-beat',
 }: LegCompleteBeatProps) {
-  const p = usePrismTheme();
+  const t = useBrioTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
+  const [burstTick, setBurstTick] = useState(0);
   const entrance = useMemo(
     () => new Animated.Value(prefersReducedMotion ? 1 : 0),
     [prefersReducedMotion],
   );
+
+  useEffect(() => {
+    setBurstTick(1);
+  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -104,7 +114,9 @@ export function LegCompleteBeat({
     .filter((part): part is string => part !== null && part.length > 0)
     .join(' · ');
 
-  const nextWorld = PRISM_WORLD_BY_KEY[nextDomainTone ?? 'memory'];
+  const nextDomainKey: DomainName = nextDomainTone ?? 'memory';
+  const nextWorld = getBrioWorldByKey(nextDomainKey);
+  const nextSwatch = t.domains[nextDomainKey];
 
   return (
     <Animated.View
@@ -126,64 +138,104 @@ export function LegCompleteBeat({
       <View
         accessibilityLiveRegion="polite"
         style={[
-          styles.stage,
+          styles.card,
           {
-            backgroundColor: '#000000',
-            borderColor: p.dark ? 'transparent' : 'rgba(12, 13, 17, 0.08)',
-            borderWidth: p.dark ? 0 : 1,
+            backgroundColor: t.surface,
+            borderColor: t.border,
+            borderBottomColor: t.cardLip,
           },
         ]}>
-        {/* Quiet Completed Beat Summary */}
-        <View style={styles.completedBlock}>
-          <View
-            testID={`${testID}-check`}
-            style={[
-              styles.completedBadge,
-              {
-                backgroundColor: 'rgba(52, 211, 153, 0.14)',
-                borderColor: 'rgba(52, 211, 153, 0.34)',
-              },
-            ]}>
-            <Check size={12} color="#34D399" strokeWidth={3} />
-            <Text
+        {/* Joyful Celebration Hero */}
+        <View style={styles.heroBlock}>
+          <View style={styles.artStage}>
+            <ConfettiBurst trigger={burstTick} count={18} radius={96} />
+            <FloatingBob amplitude={5} duration={2600}>
+              <View
+                style={[
+                  styles.artFrame,
+                  {
+                    backgroundColor: t.dark ? '#2B2014' : '#FFF7E6',
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.35),
+                    borderBottomColor: t.dark ? t.amberLip : hexAlpha(t.amber, 0.45),
+                  },
+                ]}>
+                <Image
+                  source={BRIO_ART.pipCelebrate}
+                  style={styles.artImage}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+            </FloatingBob>
+
+            <View
+              testID={`${testID}-check`}
               style={[
-                styles.completedBadgeText,
-                { fontFamily: PrismFonts.sans },
+                styles.checkSeal,
+                {
+                  backgroundColor: t.mint,
+                  borderColor: t.surface,
+                },
               ]}>
-              Completed
-            </Text>
+              <Check size={16} color="#FFFFFF" strokeWidth={3.2} />
+            </View>
           </View>
+
+          <Text
+            style={[
+              styles.headline,
+              { color: t.ink, fontFamily: BrioFonts.display },
+            ]}>
+            Nice work!
+          </Text>
 
           <Text
             testID="workout-beat-game-name"
             numberOfLines={1}
             style={[
               styles.completedName,
-              { fontFamily: PrismFonts.sans },
+              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
             ]}>
             {completedGameName}
           </Text>
 
+          {/* Reward Pills */}
           <View style={styles.rewardRow}>
             {statSummary.length > 0 ? (
-              <Text
-                testID="workout-beat-score"
+              <View
                 style={[
-                  styles.scoreText,
-                  { fontFamily: PrismFonts.mono },
+                  styles.rewardPill,
+                  {
+                    backgroundColor: t.primarySoft,
+                    borderColor: hexAlpha(t.primary, t.dark ? 0.38 : 0.22),
+                  },
                 ]}>
-                {statSummary}
-              </Text>
+                <Target size={13} color={t.primary} strokeWidth={2.5} />
+                <Text
+                  testID="workout-beat-score"
+                  style={[
+                    styles.rewardPillText,
+                    { color: t.primarySoftText, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {statSummary}
+                </Text>
+              </View>
             ) : null}
 
             <View
               testID="workout-beat-xp"
-              style={styles.rewardChip}>
-              <Sparkles size={12} color="#34D399" strokeWidth={2.2} />
+              style={[
+                styles.rewardPill,
+                {
+                  backgroundColor: t.mintSoft,
+                  borderColor: hexAlpha(t.mint, t.dark ? 0.4 : 0.26),
+                },
+              ]}>
+              <Sparkles size={13} color={t.mint} strokeWidth={2.5} />
               <Text
                 style={[
-                  styles.rewardChipText,
-                  { color: '#F7F8FA', fontFamily: PrismFonts.mono },
+                  styles.rewardPillText,
+                  { color: t.mintText, fontFamily: BrioFonts.mono },
                 ]}>
                 +{xp} XP
               </Text>
@@ -192,59 +244,78 @@ export function LegCompleteBeat({
             {currency > 0 ? (
               <View
                 testID="workout-beat-coins"
-                style={styles.rewardChip}>
-                <Coins size={12} color="#FBBF24" strokeWidth={2.2} />
+                style={[
+                  styles.rewardPill,
+                  {
+                    backgroundColor: t.amberSoft,
+                    borderColor: hexAlpha(t.amber, t.dark ? 0.42 : 0.28),
+                  },
+                ]}>
+                <Gem size={13} color={t.amber} strokeWidth={2.4} />
                 <Text
                   style={[
-                    styles.rewardChipText,
-                    { color: '#FBBF24', fontFamily: PrismFonts.mono },
+                    styles.rewardPillText,
+                    { color: t.amberText, fontFamily: BrioFonts.mono },
                   ]}>
-                  +{currency}
+                  +{currency} Gems
                 </Text>
               </View>
             ) : null}
           </View>
         </View>
 
-        {/* Floating Next Game 3D Sculpture Centerpiece */}
-        <View testID="workout-beat-up-next" style={styles.centerpiece}>
-          <View style={styles.sculptureWrap}>
-            <AuraHalo
-              color={nextWorld.glow}
-              secondaryColor={nextWorld.secondaryGlow}
-              size={250}
-              intensity={0.44}
-              style={StyleSheet.absoluteFill}
+        {/* Next Game Preview Card */}
+        <View
+          testID="workout-beat-up-next"
+          style={[
+            styles.nextCard,
+            {
+              backgroundColor: t.dark ? t.surfaceAlt : nextSwatch.soft,
+              borderColor: nextSwatch.softBorder,
+              borderBottomColor: t.dark
+                ? hexAlpha(nextSwatch.accent, 0.36)
+                : nextSwatch.softBorder,
+            },
+          ]}>
+          <View
+            style={[
+              styles.nextWorldFrame,
+              {
+                backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
+                borderColor: nextSwatch.softBorder,
+              },
+            ]}>
+            <Image
+              source={nextWorld.art}
+              style={styles.nextWorldArt}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
             />
-            <LevitatingFloat amplitude={6} duration={3400}>
-              <Image
-                source={nextWorld.artwork}
-                style={styles.sculptureImage}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
-            </LevitatingFloat>
           </View>
 
-          <View style={styles.nextMeta}>
+          <View style={styles.nextInfo}>
             <View style={styles.nextMetaRow}>
-              <QuietLabel color="rgba(247, 248, 250, 0.54)" size={11}>
-                Up next
-              </QuietLabel>
+              <Text
+                style={[
+                  styles.upNextLabel,
+                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                ]}>
+                UP NEXT
+              </Text>
               {nextDomainLabel ? (
                 <View
                   testID="workout-beat-next-domain"
                   style={[
                     styles.domainPill,
                     {
-                      backgroundColor: hexAlpha(nextWorld.glow, 0.16),
-                      borderColor: hexAlpha(nextWorld.glow, 0.36),
+                      backgroundColor: t.dark ? nextSwatch.soft : '#FFFFFF',
+                      borderColor: nextSwatch.softBorder,
                     },
                   ]}>
                   <Text
                     style={[
                       styles.domainPillText,
-                      { color: nextWorld.glow, fontFamily: PrismFonts.sans },
+                      { color: nextSwatch.softText, fontFamily: BrioFonts.sans },
                     ]}>
                     {nextDomainLabel}
                   </Text>
@@ -252,21 +323,27 @@ export function LegCompleteBeat({
               ) : null}
             </View>
 
-            <SerifHeading size={36} color="#F7F8FA" align="center">
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.nextGameName,
+                { color: t.ink, fontFamily: BrioFonts.display },
+              ]}>
               {nextGameName}
-            </SerifHeading>
+            </Text>
           </View>
         </View>
 
         {/* Actions */}
         <View style={styles.actions}>
-          <LuminousButton
+          <TactileButton
             testID="workout-continue-next-leg"
             label="Continue"
-            variant="accent"
-            accentColor="#FFFFFF"
+            tone="primary"
             disabled={busy}
-            trailing={<ArrowRight size={18} color="#050608" strokeWidth={2.2} />}
+            rightIcon={
+              <ArrowRight size={19} color={t.primaryOn} strokeWidth={2.6} />
+            }
             onPress={onContinue}
           />
 
@@ -277,20 +354,19 @@ export function LegCompleteBeat({
                 disabled={busy}
                 onPress={onSkipNext}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: busy }}
                 accessibilityHint={`Skip ${nextGameName} and move to the following leg`}
                 style={({ pressed }) => [
                   styles.subtleButton,
                   {
-                    backgroundColor: pressed
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'transparent',
+                    backgroundColor: pressed ? t.surfaceAlt : 'transparent',
                     opacity: busy ? 0.45 : 1,
                   },
                 ]}>
                 <Text
                   style={[
                     styles.subtleButtonText,
-                    { color: 'rgba(247, 248, 250, 0.72)', fontFamily: PrismFonts.sans },
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
                   Skip next
                 </Text>
@@ -305,15 +381,13 @@ export function LegCompleteBeat({
               style={({ pressed }) => [
                 styles.subtleButton,
                 {
-                  backgroundColor: pressed
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'transparent',
+                  backgroundColor: pressed ? t.surfaceAlt : 'transparent',
                 },
               ]}>
               <Text
                 style={[
                   styles.subtleButtonText,
-                  { color: 'rgba(247, 248, 250, 0.5)', fontFamily: PrismFonts.sans },
+                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
                 ]}>
                 Take a break
               </Text>
@@ -329,122 +403,153 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
-  stage: {
-    flex: 1,
-    borderRadius: 32,
-    paddingHorizontal: 24,
-    paddingTop: 26,
-    paddingBottom: 22,
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  card: {
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
+    paddingHorizontal: 22,
+    paddingTop: 28,
+    paddingBottom: 20,
+    gap: 22,
     overflow: 'hidden',
   },
-  completedBlock: {
+  heroBlock: {
     alignItems: 'center',
     gap: 8,
     width: '100%',
   },
-  completedBadge: {
-    flexDirection: 'row',
+  artStage: {
+    width: 124,
+    height: 120,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
+    justifyContent: 'center',
+    marginBottom: 4,
+    position: 'relative',
   },
-  completedBadgeText: {
-    color: '#34D399',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+  artFrame: {
+    width: 108,
+    height: 108,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    overflow: 'hidden',
+  },
+  artImage: {
+    width: '100%',
+    height: '100%',
+  },
+  checkSeal: {
+    position: 'absolute',
+    right: 4,
+    bottom: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headline: {
+    fontSize: 30,
+    lineHeight: 35,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+    textAlign: 'center',
   },
   completedName: {
-    color: 'rgba(247, 248, 250, 0.85)',
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     letterSpacing: -0.2,
+    textAlign: 'center',
   },
   rewardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 2,
+    gap: 8,
+    marginTop: 6,
   },
-  scoreText: {
-    color: '#F7F8FA',
-    fontSize: 16,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  rewardChip: {
+  rewardPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1.5,
   },
-  rewardChipText: {
-    fontSize: 12,
+  rewardPillText: {
+    fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  centerpiece: {
+  nextCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 14,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     width: '100%',
-    paddingVertical: 12,
   },
-  sculptureWrap: {
-    width: 220,
-    height: 220,
-    alignItems: 'center',
-    justifyContent: 'center',
+  nextWorldFrame: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    overflow: 'hidden',
   },
-  sculptureImage: {
-    width: 196,
-    height: 196,
-  },
-  nextMeta: {
-    alignItems: 'center',
-    gap: 10,
+  nextWorldArt: {
     width: '100%',
+    height: '100%',
+  },
+  nextInfo: {
+    flex: 1,
+    gap: 5,
   },
   nextMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
+  upNextLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
   domainPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
     borderRadius: 999,
     borderWidth: 1,
   },
   domainPillText: {
     fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  nextGameName: {
+    fontSize: 19,
+    lineHeight: 23,
+    fontWeight: '800',
+    letterSpacing: -0.35,
   },
   actions: {
     width: '100%',
-    gap: 12,
+    gap: 10,
   },
   secondaryActions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: 12,
   },
   subtleButton: {
     minHeight: MIN_TOUCH_TARGET,
@@ -455,6 +560,6 @@ const styles = StyleSheet.create({
   },
   subtleButtonText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

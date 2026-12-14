@@ -12,9 +12,9 @@ import { ThemedText } from "@/components/themed-text";
 import { CollectibleTile, type CollectibleState } from "@/components/rewards/collectible-tile";
 import { Radii, Spacing, type ThemeColor } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { CORTEX_HERO_ART } from "@/reboot/artwork";
-import { DisplayHead, LiveSparkPulse, MonoLabel } from "@/reboot/primitives";
-import { useCortexTheme } from "@/reboot/theme";
+import { BRIO_ART } from "@/brio/artwork";
+import { FloatingBob } from "@/brio/components";
+import { BrioFonts, useBrioTheme } from "@/brio/theme";
 import { Fonts } from "@/theme/tokens";
 import {
   AppIcon,
@@ -264,7 +264,7 @@ type PurchaseArmTimer = ReturnType<typeof setTimeout>;
 
 export default function RewardsScreen() {
   const theme = useTheme();
-  const p = useCortexTheme();
+  const b = useBrioTheme();
   const goBack = useSafeBack("/(tabs)/profile");
   const { width, fontScale } = useWindowDimensions();
   const availableWidth = useContentMaxWidth() - 2 * useScreenGutter();
@@ -529,53 +529,71 @@ export default function RewardsScreen() {
     <ScreenShell>
       <BackLink testID="rewards-back" onPress={goBack} />
 
-      {/* CORTEX Trophy Vault Hero Header */}
+      {/* BRIO Rewards & Streak Shop Hero */}
       <Entrance index={0}>
         <View
           style={[
             styles.vaultBanner,
             {
-              backgroundColor: p.stage,
-              borderColor: p.stageBorder,
+              backgroundColor: b.dark ? '#261F14' : '#FFF8E7',
+              borderColor: b.dark ? '#54411E' : '#FDE68A',
+              borderBottomWidth: 4,
+              borderBottomColor: b.dark ? '#090C18' : '#F5D06B',
             },
           ]}>
           <View style={styles.vaultTopRow}>
             <View style={styles.vaultPlate}>
-              <LiveSparkPulse color={p.phosphor} size={6} />
-              <MonoLabel color={p.phosphor} size={10}>
-                CORTEX / TROPHY VAULT
-              </MonoLabel>
+              <Text
+                style={{
+                  color: b.amberText,
+                  fontFamily: BrioFonts.sans,
+                  fontSize: 11,
+                  fontWeight: '800',
+                  letterSpacing: 0.8,
+                }}>
+                BRIO REWARDS & SHOP
+              </Text>
             </View>
-            <Crown size={16} color={p.brass} strokeWidth={2.2} />
+            <Crown size={18} color={b.amber} strokeWidth={2.4} />
           </View>
 
           <View style={styles.vaultMainRow}>
-            <View
-              style={[
-                styles.crownMedallion,
-                {
-                  borderColor: p.brass,
-                  backgroundColor: p.stageRaised,
-                },
-              ]}>
-              <Image
-                source={CORTEX_HERO_ART.achievementCrown}
-                style={styles.crownImage}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
+            <FloatingBob amplitude={3} duration={2800}>
+              <View
+                style={[
+                  styles.crownMedallion,
+                  {
+                    borderColor: b.amber,
+                    backgroundColor: '#FFF8E7',
+                  },
+                ]}>
+                <Image
+                  source={BRIO_ART.heroVictoryChest}
+                  style={styles.crownImage}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+            </FloatingBob>
 
             <View style={styles.vaultTitleCol}>
-              <DisplayHead size={34} color={p.stageInk}>
-                <Text testID="rewards-title">Rewards</Text>
-              </DisplayHead>
+              <Text
+                testID="rewards-title"
+                style={{
+                  color: b.ink,
+                  fontFamily: BrioFonts.display,
+                  fontSize: 30,
+                  fontWeight: '900',
+                  letterSpacing: -0.7,
+                }}>
+                Rewards
+              </Text>
               <Text
                 style={[
                   styles.vaultSubtitle,
-                  { color: p.stageMuted, fontFamily: Fonts.sans },
+                  { color: b.inkSecondary, fontFamily: BrioFonts.sans },
                 ]}>
-                Earned honors, streak shields & observatory cosmetics
+                Claim quests, streak shields & collectibles
               </Text>
             </View>
           </View>
@@ -595,8 +613,10 @@ export default function RewardsScreen() {
             style={[
               styles.treasuryCard,
               {
-                backgroundColor: p.vellum,
-                borderColor: p.rule,
+                backgroundColor: b.surface,
+                borderColor: b.border,
+                borderBottomWidth: 4,
+                borderBottomColor: b.cardLip,
               },
             ]}>
             <View style={[styles.summaryRow, rowCollection && styles.stack]}>
@@ -604,20 +624,27 @@ export default function RewardsScreen() {
                 style={[
                   styles.treasuryBadge,
                   {
-                    backgroundColor: p.brassSoft,
-                    borderColor: p.brass,
+                    backgroundColor: b.amberSoft,
+                    borderColor: b.amber,
                   },
                 ]}>
-                <Coins size={18} color={p.brass} strokeWidth={2.3} />
+                <Coins size={18} color={b.amber} strokeWidth={2.4} />
                 <View style={styles.flexText}>
-                  <MonoLabel color={p.brassInk} size={9}>
-                    TREASURY
-                  </MonoLabel>
+                  <Text
+                    style={{
+                      color: b.amberText,
+                      fontFamily: BrioFonts.sans,
+                      fontSize: 10,
+                      fontWeight: '800',
+                      letterSpacing: 0.7,
+                    }}>
+                    BALANCE
+                  </Text>
                   <Text
                     testID="rewards-balance"
                     style={[
                       styles.balanceReadout,
-                      { color: p.brassInk, fontFamily: Fonts.mono },
+                      { color: b.ink, fontFamily: BrioFonts.mono },
                     ]}>
                     {data.balance + " coins"}
                   </Text>

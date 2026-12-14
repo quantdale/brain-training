@@ -1,26 +1,25 @@
 /**
- * ColorPicker — PRISM Machined Luminous Crystal Orb Tray for Code Cracker.
+ * ColorPicker — BRIO 3D Tabletop Code-Breaker Marble Tray for Code Cracker.
  *
- * Each token is a precision-machined circular crystal orb with an inner
- * refractive glass rim, bright specular highlight dot, crisp high-contrast
- * geometric `PegSymbol`, and spring scale compression on tap. Memoized so
- * unchanged swatches skip re-renders.
+ * Each swatch is a glossy spherical/beveled color marble with a top specular
+ * shine dot, physical 3D keycap bottom lip, crisp high-contrast geometric
+ * `PegSymbol`, and spring depression on tap inside a tactile 3D tray
+ * (`borderBottomWidth: 4`). Memoized so unchanged swatches skip re-renders.
  */
 import { memo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BrioFonts, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { Colors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
+import { Spacing } from '@/constants/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 
-/** Color palette — 8 distinct luminous crystal colors for the game. Stimulus
- * hues are the mechanic itself (Mastermind-style color identity), so they stay
- * literal here by design — verdict language never re-hues them. */
+/** Color palette — 8 distinct glossy tabletop marble colors for the game.
+ * Stimulus hues are the mechanic itself (Mastermind-style color identity), so
+ * they stay literal here by design — verdict language never re-hues them. */
 export const COLOR_PALETTE = [
   '#E74C3C', // Red
   '#3498DB', // Blue
@@ -30,6 +29,18 @@ export const COLOR_PALETTE = [
   '#E67E22', // Orange
   '#1ABC9C', // Teal
   '#E91E63', // Pink
+] as const;
+
+/** Shaded 3D physical bottom lips paired 1-to-1 with `COLOR_PALETTE`. */
+export const COLOR_LIP_PALETTE = [
+  '#B62F22', // Red lip
+  '#1D6FA5', // Blue lip
+  '#1D9B52', // Green lip
+  '#BF7408', // Yellow lip
+  '#71398A', // Purple lip
+  '#B35C11', // Orange lip
+  '#11876F', // Teal lip
+  '#B01148', // Pink lip
 ] as const;
 
 /** Human-readable names for each color (used in accessibility labels). */
@@ -46,9 +57,7 @@ export interface ColorPickerProps {
   disabled?: boolean;
 }
 
-const OBSIDIAN_CYAN = '#22D3EE';
-
-/** One tappable luminous crystal orb. Memoized so only it re-renders when its props change. */
+/** One tappable glossy 3D marble. Memoized so only it re-renders when its props change. */
 const ColorSwatch = memo(function ColorSwatch({
   index,
   disabled,
@@ -60,23 +69,32 @@ const ColorSwatch = memo(function ColorSwatch({
   testID: string;
   onSelectColor?: (colorIndex: number) => void;
 }) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const pressAnim = useRef(new Animated.Value(0)).current;
 
   const animatePress = (toValue: number) => {
     if (reducedMotion) {
-      scaleAnim.setValue(1);
+      pressAnim.setValue(0);
       return;
     }
-    Animated.spring(scaleAnim, {
+    Animated.spring(pressAnim, {
       toValue,
-      speed: toValue < 1 ? 52 : 28,
-      bounciness: toValue < 1 ? 1 : 7,
+      stiffness: toValue > 0 ? 480 : 340,
+      damping: toValue > 0 ? 24 : 18,
       useNativeDriver: true,
     }).start();
   };
+
+  const scale = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.92],
+  });
+
+  const translateY = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 2.5],
+  });
 
   return (
     <View style={styles.cell}>
@@ -86,30 +104,33 @@ const ColorSwatch = memo(function ColorSwatch({
         accessibilityLabel={`${COLOR_NAMES[index]} ${PEG_SHAPE_NAMES[index]}`}
         accessibilityState={{ disabled }}
         disabled={disabled}
-        onPressIn={() => animatePress(0.9)}
-        onPressOut={() => animatePress(1)}
+        onPressIn={() => animatePress(1)}
+        onPressOut={() => animatePress(0)}
         onPress={onSelectColor ? () => onSelectColor(index) : undefined}
         style={[styles.orbTarget, disabled && styles.disabled]}>
         <Animated.View
           style={[
-            styles.crystalOrb,
+            styles.marble,
             {
               backgroundColor: COLOR_PALETTE[index],
-              transform: [{ scale: scaleAnim }],
+              borderBottomColor: COLOR_LIP_PALETTE[index],
+              transform: [{ translateY }, { scale }],
             },
           ]}>
-          {/* Inner refractive crystal rim */}
-          <View style={styles.refractiveRim} pointerEvents="none" />
-          {/* Precision top-left specular highlight dot */}
+          {/* Soft upper dome gloss sheen */}
+          <View style={styles.domeSheen} pointerEvents="none" />
+          {/* Crisp top-left specular shine dot */}
           <View style={styles.specularDot} pointerEvents="none" />
+          {/* Subtle lower spherical rim shade */}
+          <View style={styles.lowerShade} pointerEvents="none" />
           <PegSymbol
             colorIndex={index}
-            size={22}
+            size={21}
             testID={testId(GAME_ID, 'color-symbol', String(index))}
           />
         </Animated.View>
       </Pressable>
-      <Text style={[styles.label, { color: p.inkSecondary }]}>
+      <Text style={[styles.label, { color: t.inkSecondary }]}>
         {COLOR_NAMES[index]}
       </Text>
     </View>
@@ -121,18 +142,28 @@ export const ColorPicker = memo(function ColorPicker({
   onSelectColor,
   disabled = false,
 }: ColorPickerProps) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
+
   return (
     <View
       style={[
         styles.tray,
         {
-          backgroundColor: p.surface,
-          borderColor: p.dark ? hexAlpha(OBSIDIAN_CYAN, 0.2) : p.hairline,
+          backgroundColor: t.surface,
+          borderColor: t.border,
+          borderBottomColor: t.cardLip,
         },
       ]}
       testID={testId(GAME_ID, 'color-picker')}>
+      {/* Crisp tabletop inner top highlight */}
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.trayTopSheen,
+          { backgroundColor: t.dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.9)' },
+        ]}
+      />
       <View style={styles.grid}>
         {Array.from({ length: colorCount }, (_, i) => (
           <ColorSwatch
@@ -150,11 +181,22 @@ export const ColorPicker = memo(function ColorPicker({
 
 const styles = StyleSheet.create({
   tray: {
+    position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     paddingVertical: 14,
     paddingHorizontal: Spacing.two,
+    overflow: 'hidden',
+  },
+  trayTopSheen: {
+    position: 'absolute',
+    top: 1,
+    left: 20,
+    right: 20,
+    height: 2,
+    borderRadius: 99,
   },
   grid: {
     flexDirection: 'row',
@@ -174,44 +216,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  crystalOrb: {
+  marble: {
     width: 48,
     height: 48,
     borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.36)',
+    borderColor: 'rgba(255, 255, 255, 0.42)',
+    borderBottomWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  refractiveRim: {
+  domeSheen: {
     position: 'absolute',
     top: 2,
-    right: 2,
-    bottom: 2,
-    left: 2,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    left: 7,
+    right: 7,
+    height: 15,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   specularDot: {
     position: 'absolute',
     top: 6,
     left: 10,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    width: 8,
+    height: 6,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    transform: [{ rotate: '-22deg' }],
+  },
+  lowerShade: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 10,
+    backgroundColor: 'rgba(0, 0, 0, 0.14)',
   },
   disabled: {
-    opacity: 0.42,
+    opacity: 0.44,
   },
   label: {
-    fontFamily: PrismFonts.sans,
-    fontSize: 10,
-    lineHeight: 13,
+    fontFamily: BrioFonts.sans,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.1,
     textAlign: 'center',
   },
 });

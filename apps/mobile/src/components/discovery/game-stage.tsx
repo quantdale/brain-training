@@ -1,47 +1,33 @@
 /**
- * `GameStage` — the shared game-world hero (campaign 055).
+ * `GameStage` — BRIO shared game-world intro hero.
  *
- * Campaign 052: "the hero art behaves more like a mechanic diagram than a
- * compelling game world" and the same framed banner was reused across Games,
- * Game Detail and the GameHost intro. `GameStage` composes the existing
- * code-native world art with a compact identity plinth — kicker (motif +
- * category/verb), game title and an action slot — so a game is presented the
- * same way everywhere it is introduced, with its world visible before any
- * metadata sentence.
- *
- * It is presentation only: same registry data, same testIDs supplied by the
- * caller, same decorative-art a11y hiding inherited from `GameWorldArt`.
+ * Showcases each game's bespoke 3D Domain World artwork on a bright pastel
+ * (Daylight) or jewel-tinted (Midnight) tactile stage banner, paired with
+ * crisp Manrope typography, domain pill, and action slot.
  */
-
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { GameWorldArt, getGameIdentity, IdentityMark } from '@/components/discovery/game-identity';
-import { useDomainHue } from '@/components/discovery/game-card';
-import { ThemedText } from '@/components/themed-text';
+import { getBrioWorldByCategory } from '@/brio/artwork';
+import { FloatingBob } from '@/brio/components';
+import { BrioFonts, domainKeyForCategory, useBrioTheme } from '@/brio/theme';
+import { getGameIdentity, IdentityMark } from '@/components/discovery/game-identity';
 import { Card } from '@/components/ui/card';
-import { useTheme } from '@/hooks/use-theme';
 import type { GameDefinition } from '@/registry/registry';
 import { Spacing, type TypographyName } from '@/theme/tokens';
 
 export interface GameStageProps {
   game: Pick<GameDefinition, 'id' | 'name' | 'primaryCategory' | 'description'>;
-  /** Kicker text above the title; defaults to the identity verb + category. */
   kicker?: string;
-  /** Trailing slot on the kicker row (mastery badge, favourite state). */
   meta?: ReactNode;
-  /** Art size: `hero` for in-flow heroes, `stage` for the detail hero. */
   size?: 'hero' | 'stage';
-  /** Title typography; callers may drop to `headline` inside dense cards. */
   titleType?: TypographyName;
-  /** Action slot under the title (Play key, Start key). */
   children?: ReactNode;
   testID?: string;
   artTestID?: string;
   titleTestID?: string;
   identityTestID?: string;
   describeTestID?: string;
-  /** Optional one-line interaction sentence under the title. */
   showInteraction?: boolean;
   style?: object;
 }
@@ -51,7 +37,6 @@ export function GameStage({
   kicker,
   meta,
   size = 'hero',
-  titleType = 'gameTitle',
   children,
   testID,
   artTestID,
@@ -61,40 +46,88 @@ export function GameStage({
   showInteraction = false,
   style,
 }: GameStageProps) {
-  const theme = useTheme();
-  const hue = useDomainHue(game.primaryCategory);
+  const t = useBrioTheme();
+  const world = getBrioWorldByCategory(game.primaryCategory);
+  const swatch = t.domains[domainKeyForCategory(game.primaryCategory)];
   const identity = getGameIdentity(game);
-  const kickerText = kicker ?? `${identity.verb} · ${game.primaryCategory}`;
+  const kickerText = kicker ?? `${identity.verb} · ${world.name}`;
+  const bannerHeight = size === 'stage' ? 168 : 144;
 
   return (
-    <Card variant="outlined" padding="none" testID={testID} style={style}>
-      <GameWorldArt game={game} size={size} testID={artTestID} />
+    <Card variant="hero" padding="none" testID={testID} style={style}>
+      <View
+        testID={artTestID}
+        style={[
+          styles.artBanner,
+          {
+            height: bannerHeight,
+            backgroundColor: t.dark ? world.darkBg : world.pastelBg,
+            borderBottomColor: swatch.softBorder,
+          },
+        ]}>
+        <FloatingBob amplitude={4} duration={2900}>
+          <View
+            style={[
+              styles.artFrame,
+              {
+                width: size === 'stage' ? 124 : 108,
+                height: size === 'stage' ? 124 : 108,
+                borderColor: swatch.softBorder,
+              },
+            ]}>
+            <Image source={world.art} style={styles.artImg} resizeMode="cover" />
+          </View>
+        </FloatingBob>
+      </View>
+
       <View style={styles.body}>
         <View style={styles.kickerRow}>
-          <View style={styles.kickerGroup}>
+          <View
+            style={[
+              styles.kickerPill,
+              {
+                backgroundColor: swatch.soft,
+                borderColor: swatch.softBorder,
+              },
+            ]}>
             <IdentityMark
               family={identity.family}
-              size={26}
-              color={hue?.softText ?? theme.textSecondary}
+              size={18}
+              color={swatch.softText}
               testID={identityTestID}
             />
-            <ThemedText
-              type="eyebrow"
-              themeColor="textSecondary"
-              style={styles.kicker}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.kickerText,
+                { color: swatch.softText, fontFamily: BrioFonts.sans },
+              ]}>
               {kickerText}
-            </ThemedText>
+            </Text>
           </View>
           {meta ? <View style={styles.metadata}>{meta}</View> : null}
         </View>
-        <ThemedText type={titleType} testID={titleTestID}>
+
+        <Text
+          testID={titleTestID}
+          style={[
+            styles.title,
+            { color: t.ink, fontFamily: BrioFonts.display },
+          ]}>
           {game.name}
-        </ThemedText>
+        </Text>
+
         {showInteraction && identity.interaction ? (
-          <ThemedText type="bodyRead" themeColor="textSecondary" testID={describeTestID}>
+          <Text
+            testID={describeTestID}
+            style={[
+              styles.interaction,
+              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+            ]}>
             {identity.interaction}
-          </ThemedText>
+          </Text>
         ) : null}
+
         {children}
       </View>
     </Card>
@@ -102,9 +135,23 @@ export function GameStage({
 }
 
 const styles = StyleSheet.create({
+  artBanner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 1.5,
+  },
+  artFrame: {
+    borderRadius: 28,
+    overflow: 'hidden',
+    borderWidth: 2,
+  },
+  artImg: {
+    width: '100%',
+    height: '100%',
+  },
   body: {
-    padding: Spacing.three,
-    gap: Spacing.two,
+    padding: Spacing.threeHalf,
+    gap: Spacing.twoHalf,
   },
   kickerRow: {
     flexDirection: 'row',
@@ -113,21 +160,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.two,
   },
-  // Measure the identity and metadata as separate intrinsic groups. A long
-  // enlarged category must wrap below the identity, not reduce its text to
-  // zero width (and a tall, invisible column) through a flex:1 basis.
-  kickerGroup: {
+  kickerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 1,
-    maxWidth: '100%',
-    gap: Spacing.two,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  kicker: {
-    flexShrink: 1,
+  kickerText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   metadata: {
     flexShrink: 1,
     maxWidth: '100%',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+    lineHeight: 30,
+  },
+  interaction: {
+    fontSize: 15,
+    fontWeight: '500',
+    lineHeight: 22,
   },
 });

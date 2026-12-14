@@ -1,1 +1,1 @@
-export { default } from '@/prism/screens/flow-screen';
+export { default } from '@/brio/screens/blitz-screen';

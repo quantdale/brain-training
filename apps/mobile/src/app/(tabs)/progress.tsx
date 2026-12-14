@@ -1,1 +1,1 @@
-export { default } from '@/prism/screens/mind-screen';
+export { default } from '@/brio/screens/stats-screen';

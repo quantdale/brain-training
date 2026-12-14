@@ -1,14 +1,19 @@
 /**
- * Cell — sculpted frosted obsidian crystal tile for Memory Grid Recall.
+ * Cell — BRIO Physical 3D Beveled Keycap Tile for Memory Grid Recall.
  *
- * PRISM Rose-Quartz optical language:
- * - `idle`: dark frosted obsidian tile with crisp hairline border and subtle micro-pip.
- * - `target` (study): luminous rose-quartz crystal (#FF7EA8) with crisp inner specular
- *   highlight, translucent crystal core, and smooth spring scale pop.
- * - `selected` (input): ignited rose-quartz lock-in crystal with luminous pearl nucleus.
- * - `found` (verified hit): gleaming emerald crystal (#34D399 / #10B981) with ✓ seal.
- * - `extra` (wrong pick): coral crystal pulse (#FB7185 / #F43F5E) with ✕ seal & shake.
- * - `missed`: amber dashed ghost glass outline + hollow ring ○ (NEVER green ✓, AT-07).
+ * Tactile 3D keycap language in both Daylight Studio (Light) and Midnight
+ * Arcade (Dark):
+ * - `idle`: crisp raised 3D keycap tile (`borderBottomWidth: 5`) that
+ *   physically depresses into its switch well on press.
+ * - `target` (study): glowing vibrant berry-coral (`#FF4D6D`) illumination
+ *   with crisp white jewel core, glossy top highlight, and spring bounce pop.
+ * - `selected` (input): locked-in berry-coral keycap with bright pearl nucleus.
+ * - `found` (verified hit): vivid emerald mint (`#10B981`) keycap with ✓ seal
+ *   and celebratory spring bounce.
+ * - `extra` (wrong pick): crisp coral-red miss keycap with ✕ seal & horizontal
+ *   shake animation.
+ * - `missed`: warm amber dashed recessed ghost socket + hollow ring ○
+ *   (NEVER green ✓, AT-07).
  *
  * Verdicts remain multi-channel and all animations respect `usePrefersReducedMotion()`.
  */
@@ -21,11 +26,10 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 
+import { hexAlpha, useBrioTheme } from "@/brio/theme";
 import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from "@/components/a11y";
 import { AppIcon } from "@/components/ui/app-icon";
-import { Colors, Radii } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
-import { PRISM_DARK, PRISM_LIGHT, hexAlpha } from "@/prism/theme";
+import { Radii } from "@/constants/theme";
 import { testId } from "@/sdk";
 
 import { GAME_ID } from "../types";
@@ -47,14 +51,18 @@ export interface CellProps {
   onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 
-const ROSE_QUARTZ = "#FF7EA8";
-const ROSE_BRIGHT = "#FFC4D8";
-const ROSE_SELECTED = "#F472B6";
-const EMERALD_CRYSTAL = "#10B981";
-const EMERALD_GLOW = "#6EE7B7";
-const CORAL_PULSE = "#F43F5E";
-const CORAL_GLOW = "#FDA4AF";
-const AMBER_GHOST = "#FBBF24";
+const BERRY_FLASH = "#FF4D6D";
+const BERRY_FLASH_LIP = "#C9184A";
+const BERRY_SELECTED = "#F43F6E";
+const BERRY_SELECTED_LIP = "#B81442";
+const EMERALD_HIT = "#10B981";
+const EMERALD_HIT_LIP = "#047857";
+const CORAL_MISS = "#F43F5E";
+const CORAL_MISS_LIP = "#BE123C";
+const AMBER_GHOST = "#F59E0B";
+
+const KEYCAP_LIP_DEPTH = 5;
+const KEYCAP_PRESSED_LIP = 1;
 
 export const Cell = memo(function Cell({
   index,
@@ -62,14 +70,19 @@ export const Cell = memo(function Cell({
   disabled = false,
   onPressCell,
 }: CellProps) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
 
+  const [isPressed, setIsPressed] = useState(false);
   const [scaleAnim] = useState(() => new Animated.Value(1));
-  const [pressScale] = useState(() => new Animated.Value(1));
   const [shakeAnim] = useState(() => new Animated.Value(0));
   const prevVisualRef = useRef<CellVisualState>(visual);
+
+  useEffect(() => {
+    if (disabled) {
+      setIsPressed(false);
+    }
+  }, [disabled]);
 
   useEffect(() => {
     const prev = prevVisualRef.current;
@@ -83,38 +96,45 @@ export const Cell = memo(function Cell({
     }
 
     if (visual === "extra") {
-      scaleAnim.setValue(0.9);
+      scaleAnim.setValue(0.92);
       shakeAnim.setValue(0);
       const anim = Animated.parallel([
         Animated.spring(scaleAnim, {
           toValue: 1,
           friction: 5,
-          tension: 230,
+          tension: 240,
           useNativeDriver: true,
         }),
         Animated.sequence([
-          Animated.timing(shakeAnim, { toValue: -5.5, duration: 38, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: 5.5, duration: 38, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: -3.5, duration: 34, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: 3.5, duration: 34, useNativeDriver: true }),
-          Animated.timing(shakeAnim, { toValue: 0, duration: 34, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: -6, duration: 36, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 6, duration: 36, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: -4, duration: 32, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 4, duration: 32, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 0, duration: 30, useNativeDriver: true }),
         ]),
       ]);
       anim.start();
       return () => anim.stop();
     }
 
-    if (
-      visual === "target" ||
-      visual === "selected" ||
-      visual === "found" ||
-      visual === "missed"
-    ) {
-      scaleAnim.setValue(visual === "found" ? 0.82 : 0.88);
+    if (visual === "target" || visual === "found") {
+      scaleAnim.setValue(0.8);
       const pop = Animated.spring(scaleAnim, {
         toValue: 1,
-        friction: visual === "found" ? 4.8 : 5.5,
-        tension: visual === "found" ? 230 : 210,
+        friction: 4.2,
+        tension: 240,
+        useNativeDriver: true,
+      });
+      pop.start();
+      return () => pop.stop();
+    }
+
+    if (visual === "selected" || visual === "missed") {
+      scaleAnim.setValue(0.88);
+      const pop = Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 5.2,
+        tension: 220,
         useNativeDriver: true,
       });
       pop.start();
@@ -123,64 +143,70 @@ export const Cell = memo(function Cell({
   }, [visual, reducedMotion, scaleAnim, shakeAnim]);
 
   const handlePressIn = () => {
-    if (disabled || reducedMotion) return;
-    Animated.spring(pressScale, {
-      toValue: 0.93,
-      speed: 48,
-      bounciness: 2,
-      useNativeDriver: true,
-    }).start();
+    if (disabled) return;
+    setIsPressed(true);
   };
 
   const handlePressOut = () => {
-    if (reducedMotion) return;
-    Animated.spring(pressScale, {
-      toValue: 1,
-      speed: 28,
-      bounciness: 7,
-      useNativeDriver: true,
-    }).start();
+    setIsPressed(false);
   };
 
   const isMissed = visual === "missed";
   const isLit = visual === "target" || visual === "selected";
+  const depressed = isPressed && !disabled && !isMissed;
 
-  const backgroundColor =
+  const faceBg =
     visual === "target"
-      ? ROSE_QUARTZ
+      ? BERRY_FLASH
       : visual === "selected"
-        ? ROSE_SELECTED
+        ? BERRY_SELECTED
         : visual === "found"
-          ? EMERALD_CRYSTAL
+          ? EMERALD_HIT
           : visual === "extra"
-            ? CORAL_PULSE
+            ? CORAL_MISS
             : visual === "missed"
-              ? hexAlpha(AMBER_GHOST, 0.12)
-              : "#14161F";
+              ? t.dark
+                ? "#2A2011"
+                : "#FEF3C7"
+              : t.dark
+                ? "#222B49"
+                : "#FFFFFF";
 
   const borderColor =
     visual === "target"
-      ? ROSE_BRIGHT
+      ? "#FF8FA3"
       : visual === "selected"
-        ? "rgba(255, 228, 240, 0.65)"
+        ? "#FF9BB0"
         : visual === "found"
-          ? EMERALD_GLOW
+          ? "#34D399"
           : visual === "extra"
-            ? CORAL_GLOW
+            ? "#FDA4AF"
             : visual === "missed"
               ? AMBER_GHOST
-              : "rgba(255, 255, 255, 0.09)";
+              : t.dark
+                ? "#364370"
+                : "#D9E1F2";
 
-  const borderWidth = isMissed ? 2 : isLit || visual === "found" || visual === "extra" ? 1.5 : 1;
-  const borderStyle = isMissed ? "dashed" : "solid";
+  const lipColor =
+    visual === "target"
+      ? BERRY_FLASH_LIP
+      : visual === "selected"
+        ? BERRY_SELECTED_LIP
+        : visual === "found"
+          ? EMERALD_HIT_LIP
+          : visual === "extra"
+            ? CORAL_MISS_LIP
+            : t.dark
+              ? "#0D1226"
+              : "#C5CFE6";
 
   const verdictIcon =
     visual === "found" ? "check" : visual === "extra" ? "close" : null;
   const verdictFill =
     visual === "found"
-      ? "rgba(4, 34, 24, 0.42)"
+      ? "rgba(4, 92, 62, 0.36)"
       : visual === "extra"
-        ? "rgba(56, 8, 18, 0.42)"
+        ? "rgba(136, 19, 55, 0.38)"
         : null;
   const verdictOn = "#FFFFFF";
 
@@ -195,13 +221,33 @@ export const Cell = memo(function Cell({
             ? `Cell ${index + 1}, highlighted`
             : `Cell ${index + 1}`;
 
-  const combinedScale = Animated.multiply(scaleAnim, pressScale);
+  const glowStyle =
+    visual === "target"
+      ? {
+          shadowColor: BERRY_FLASH,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: t.dark ? 0.55 : 0.38,
+          shadowRadius: 8,
+          elevation: 5,
+        }
+      : visual === "found"
+        ? {
+            shadowColor: EMERALD_HIT,
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: t.dark ? 0.45 : 0.3,
+            shadowRadius: 6,
+            elevation: 4,
+          }
+        : null;
 
   return (
     <Animated.View
-      style={{
-        transform: [{ translateX: shakeAnim }, { scale: combinedScale }],
-      }}
+      style={[
+        styles.slot,
+        {
+          transform: [{ translateX: shakeAnim }, { scale: scaleAnim }],
+        },
+      ]}
     >
       <Pressable
         testID={testId(GAME_ID, "cell", String(index))}
@@ -213,65 +259,72 @@ export const Cell = memo(function Cell({
         onPressOut={handlePressOut}
         onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
         style={[
-          styles.cell,
-          {
-            backgroundColor,
-            borderColor,
-            borderWidth,
-            borderStyle,
-          },
+          styles.keycap,
+          glowStyle,
+          isMissed
+            ? {
+                backgroundColor: faceBg,
+                borderColor,
+                borderWidth: 2,
+                borderStyle: "dashed",
+              }
+            : {
+                backgroundColor: faceBg,
+                borderColor,
+                borderWidth: 1.5,
+                borderBottomColor: lipColor,
+                borderBottomWidth: depressed ? KEYCAP_PRESSED_LIP : KEYCAP_LIP_DEPTH,
+                marginTop: depressed ? KEYCAP_LIP_DEPTH - KEYCAP_PRESSED_LIP : 0,
+              },
         ]}
       >
-        {/* Inner optical crystal facet bevel & top specular glint */}
+        {/* Top glossy candy highlight across physical keycap crown */}
         {!isMissed ? (
-          <>
-            <View
-              pointerEvents="none"
-              importantForAccessibility="no-hide-descendants"
-              style={[
-                styles.innerFacet,
-                {
-                  borderColor:
-                    visual === "idle"
-                      ? "rgba(255, 255, 255, 0.04)"
-                      : "rgba(255, 255, 255, 0.28)",
-                },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              importantForAccessibility="no-hide-descendants"
-              style={[
-                styles.topSpecular,
-                {
-                  opacity: visual === "idle" ? 0.12 : 0.65,
-                },
-              ]}
-            />
-          </>
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.topGloss,
+              {
+                backgroundColor:
+                  visual === "idle"
+                    ? t.dark
+                      ? "rgba(255, 255, 255, 0.12)"
+                      : "rgba(255, 255, 255, 0.95)"
+                    : "rgba(255, 255, 255, 0.42)",
+              },
+            ]}
+          />
         ) : null}
 
-        {/* Frosted obsidian idle micro-registration dot */}
+        {/* Subtle tactile dimple on idle keycaps */}
         {visual === "idle" ? (
           <View
             pointerEvents="none"
             importantForAccessibility="no-hide-descendants"
-            style={styles.idlePip}
+            style={[
+              styles.idleDimple,
+              {
+                backgroundColor: t.dark
+                  ? "rgba(165, 180, 252, 0.18)"
+                  : "#DCE3F2",
+              },
+            ]}
           />
         ) : null}
 
-        {/* Study / target rose-quartz luminous crystal prism facet */}
+        {/* Glowing berry-coral target illumination diamond jewel */}
         {visual === "target" ? (
           <View
             pointerEvents="none"
             importantForAccessibility="no-hide-descendants"
-            style={styles.crystalOuter}
+            style={styles.flashBadge}
           >
-            <View style={styles.crystalCore} />
+            <View style={styles.flashCore} />
           </View>
         ) : null}
 
-        {/* Selected recall lock-in luminous pearl nucleus */}
+        {/* Selected recall lock-in pearl pip */}
         {visual === "selected" ? (
           <View
             pointerEvents="none"
@@ -290,10 +343,7 @@ export const Cell = memo(function Cell({
               styles.verdictSeal,
               {
                 backgroundColor: verdictFill,
-                borderColor:
-                  visual === "found"
-                    ? hexAlpha(EMERALD_GLOW, 0.65)
-                    : hexAlpha(CORAL_GLOW, 0.65),
+                borderColor: "rgba(255, 255, 255, 0.55)",
               },
             ]}
             importantForAccessibility="no-hide-descendants"
@@ -302,7 +352,7 @@ export const Cell = memo(function Cell({
           </View>
         ) : null}
 
-        {/* Missed target ghost ring (NEVER green ✓) */}
+        {/* Missed target ghost ring (NEVER green ✓, AT-07) */}
         {isMissed ? (
           <View
             testID={testId(GAME_ID, "cell-verdict", String(index))}
@@ -310,7 +360,9 @@ export const Cell = memo(function Cell({
               styles.verdictSeal,
               styles.missedBadge,
               {
-                backgroundColor: p.dark ? "#090B10" : "#0D0F16",
+                backgroundColor: t.dark
+                  ? hexAlpha(AMBER_GHOST, 0.14)
+                  : "#FFFFFF",
                 borderColor: AMBER_GHOST,
               },
             ]}
@@ -322,22 +374,42 @@ export const Cell = memo(function Cell({
             />
           </View>
         ) : null}
+
+        {/* Subtle inner radiant ring for lit berry states */}
+        {isLit ? (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={styles.litInnerRim}
+          />
+        ) : null}
       </Pressable>
     </Animated.View>
   );
 });
 
 const styles = StyleSheet.create({
-  cell: {
+  slot: {
     aspectRatio: 1,
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
-    borderRadius: 14,
+  },
+  keycap: {
+    flex: 1,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  innerFacet: {
+  topGloss: {
+    position: "absolute",
+    top: 3,
+    left: 10,
+    right: 10,
+    height: 3,
+    borderRadius: 99,
+  },
+  litInnerRim: {
     position: "absolute",
     top: 2,
     right: 2,
@@ -345,51 +417,42 @@ const styles = StyleSheet.create({
     left: 2,
     borderRadius: 11,
     borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
   },
-  topSpecular: {
-    position: "absolute",
-    top: 3,
-    left: 10,
-    right: 10,
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: "#FFFFFF",
+  idleDimple: {
+    width: 7,
+    height: 7,
+    borderRadius: 99,
   },
-  idlePip: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
-  },
-  crystalOuter: {
+  flashBadge: {
     width: 22,
     height: 22,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.85)",
-    backgroundColor: "rgba(255, 255, 255, 0.22)",
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.92)",
+    backgroundColor: "rgba(255, 255, 255, 0.24)",
     alignItems: "center",
     justifyContent: "center",
     transform: [{ rotate: "45deg" }],
   },
-  crystalCore: {
+  flashCore: {
     width: 7,
     height: 7,
     borderRadius: 2,
     backgroundColor: "#FFFFFF",
   },
   selectedHalo: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(255, 255, 255, 0.24)",
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.26)",
     alignItems: "center",
     justifyContent: "center",
   },
   selectedNucleus: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 11,
+    height: 11,
+    borderRadius: 99,
     backgroundColor: "#FFFFFF",
   },
   verdictSeal: {
@@ -407,6 +470,6 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    borderWidth: 2.2,
+    borderWidth: 2.4,
   },
 });

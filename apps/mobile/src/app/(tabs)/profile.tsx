@@ -1,1 +1,1 @@
-export { default } from '@/prism/screens/vault-screen';
+export { default } from '@/brio/screens/you-screen';

@@ -1,6 +1,6 @@
 /**
- * PRISM — Floating Translucent Pill Navigation Dock (Web).
- * Matches the native sculptural floating obsidian/alabaster pill 1:1.
+ * BRIO — Consumer Bottom Navigation Bar (Web).
+ * Matches the native grounded tactile tab bar 1:1.
  * Note: `<TabList asChild>` must be a direct child of `<Tabs>` for expo-router/ui.
  */
 import type { Href } from 'expo-router';
@@ -12,27 +12,30 @@ import {
   type TabListProps,
   type TabTriggerSlotProps,
 } from 'expo-router/ui';
-import { Activity, Compass, Gem, Sparkles, Zap } from 'lucide-react-native';
+import { BarChart3, Gamepad2, Home, User, Zap } from 'lucide-react-native';
 import { forwardRef, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { PrismFonts, usePrismTheme } from '@/prism/theme';
+import { BrioFonts, useBrioTheme } from '@/brio/theme';
 
 const DESTINATIONS = [
-  { name: 'index', href: '/' as const, label: 'Today', id: 'tab-home', Icon: Sparkles },
-  { name: 'flow', href: '/flow' as const, label: 'Flow', id: 'tab-flow', Icon: Zap },
-  { name: 'games', href: '/games' as const, label: 'Worlds', id: 'tab-games', Icon: Compass },
-  { name: 'progress', href: '/progress' as const, label: 'Mind', id: 'tab-progress', Icon: Activity },
-  { name: 'profile', href: '/profile' as const, label: 'Vault', id: 'tab-profile', Icon: Gem },
+  { name: 'index', href: '/' as const, label: 'Today', id: 'tab-home', Icon: Home },
+  { name: 'flow', href: '/flow' as const, label: 'Blitz', id: 'tab-flow', Icon: Zap },
+  { name: 'games', href: '/games' as const, label: 'Games', id: 'tab-games', Icon: Gamepad2 },
+  { name: 'progress', href: '/progress' as const, label: 'Stats', id: 'tab-progress', Icon: BarChart3 },
+  { name: 'profile', href: '/profile' as const, label: 'You', id: 'tab-profile', Icon: User },
 ] as const;
 
 type IconComp = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>;
 
-const DockTrigger = forwardRef<
+const NavTrigger = forwardRef<
   View,
-  TabTriggerSlotProps & { label: string; Icon: IconComp; testID: string }
->(function DockTrigger({ isFocused, label, Icon, testID, ...rest }, ref) {
-  const p = usePrismTheme();
+  TabTriggerSlotProps & { label: string; Icon: IconComp; testID: string; isBlitz: boolean }
+>(function NavTrigger({ isFocused, label, Icon, testID, isBlitz, ...rest }, ref) {
+  const t = useBrioTheme();
+  const activeColor = isBlitz ? t.amber : t.navActiveInk;
+  const activeBg = isBlitz ? t.amberSoft : t.navActiveBg;
+
   return (
     <Pressable
       ref={ref}
@@ -41,107 +44,103 @@ const DockTrigger = forwardRef<
       accessibilityRole="tab"
       accessibilityState={{ selected: !!isFocused }}
       accessibilityLabel={label}
-      style={({ pressed }) => [
-        styles.dockItem,
-        isFocused
-          ? [styles.dockItemActive, { backgroundColor: p.dockActivePill }]
-          : null,
-        pressed && !isFocused ? { opacity: 0.7 } : null,
-      ]}>
-      <Icon
-        size={18}
-        strokeWidth={isFocused ? 2.4 : 1.9}
-        color={isFocused ? p.dockActiveInk : p.dockIdleInk}
-      />
-      {isFocused ? (
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.dockActiveLabel,
-            { color: p.dockActiveInk, fontFamily: PrismFonts.sans },
-          ]}>
-          {label}
-        </Text>
-      ) : null}
+      style={({ pressed }) => [styles.tabItem, pressed ? { opacity: 0.72 } : null]}>
+      <View
+        style={[
+          styles.iconPill,
+          isFocused ? { backgroundColor: activeBg } : null,
+        ]}>
+        <Icon
+          size={21}
+          strokeWidth={isFocused ? 2.5 : 2}
+          color={isFocused ? activeColor : t.navIdleInk}
+        />
+      </View>
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.tabLabel,
+          {
+            color: isFocused ? activeColor : t.navIdleInk,
+            fontWeight: isFocused ? '800' : '600',
+            fontFamily: BrioFonts.sans,
+          },
+        ]}>
+        {label}
+      </Text>
     </Pressable>
   );
 });
 
-function PrismWebDock({ children }: TabListProps) {
-  const p = usePrismTheme();
+function BrioWebTabBar({ children }: TabListProps) {
+  const t = useBrioTheme();
   return (
-    <View pointerEvents="box-none" style={styles.dockOuter}>
-      <View
-        style={[
-          styles.dockPill,
-          {
-            backgroundColor: p.dockBg,
-            borderColor: p.dockBorder,
-            boxShadow: p.dark
-              ? '0 16px 40px rgba(0, 0, 0, 0.72)'
-              : '0 14px 36px rgba(12, 13, 17, 0.14)',
-          },
-        ]}>
-        {children}
-      </View>
+    <View
+      style={[
+        styles.barOuter,
+        {
+          backgroundColor: t.navBg,
+          borderTopColor: t.navBorder,
+        },
+      ]}>
+      <View style={styles.barInner}>{children}</View>
     </View>
   );
 }
 
 export default function AppTabsWeb() {
   return (
-    <Tabs>
-      <TabSlot style={{ height: '100%' }} />
+    <Tabs style={{ flex: 1 }}>
+      <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
-        <PrismWebDock>
+        <BrioWebTabBar>
           {DESTINATIONS.map((dest) => (
             <TabTrigger key={dest.name} name={dest.name} href={dest.href as Href} asChild>
-              <DockTrigger label={dest.label} Icon={dest.Icon} testID={dest.id} />
+              <NavTrigger
+                label={dest.label}
+                Icon={dest.Icon}
+                testID={dest.id}
+                isBlitz={dest.name === 'flow'}
+              />
             </TabTrigger>
           ))}
-        </PrismWebDock>
+        </BrioWebTabBar>
       </TabList>
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  dockOuter: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 18,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    zIndex: 50,
+  barOuter: {
+    borderTopWidth: 1.5,
+    paddingTop: 8,
+    paddingBottom: 12,
+    paddingHorizontal: 8,
   },
-  dockPill: {
+  barInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4,
-    padding: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    maxWidth: 380,
+    justifyContent: 'space-around',
+    maxWidth: 460,
     width: '100%',
+    alignSelf: 'center',
   },
-  dockItem: {
-    minHeight: 46,
-    minWidth: 48,
-    flexDirection: 'row',
+  tabItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 999,
+    gap: 3,
+    minHeight: 48,
   },
-  dockItemActive: {
-    paddingHorizontal: 16,
+  iconPill: {
+    width: 48,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  dockActiveLabel: {
-    fontSize: 13,
-    fontWeight: '700',
+  tabLabel: {
+    fontSize: 11,
     letterSpacing: -0.1,
   },
 });

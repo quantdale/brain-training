@@ -1,11 +1,14 @@
 /**
- * DifficultySelector — PRISM sleek segmented pill selector for difficulty levels.
+ * DifficultySelector — BRIO chunky tactile 3D pill selector for difficulty levels.
+ *
+ * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` with physical 3D
+ * keycap border/lip depth on the active pill and clean contrast in both
+ * Daylight Studio and Midnight Arcade.
  */
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DEFAULT_SETTINGS, useOptionalSettings } from '@/components/settings/settings-provider';
-import { PrismFonts, usePrismTheme } from '@/prism/theme';
+import { BrioFonts, useBrioHapticsEnabled, useBrioTheme } from '@/brio/theme';
 import { DIFFICULTY_LABELS, testId } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
 
@@ -16,16 +19,16 @@ export interface DifficultySelectorProps {
 }
 
 export function DifficultySelector({ gameId, selected, onSelect }: DifficultySelectorProps) {
-  const p = usePrismTheme();
-  const settings = useOptionalSettings()?.settings ?? DEFAULT_SETTINGS;
+  const t = useBrioTheme();
+  const hapticsEnabled = useBrioHapticsEnabled();
 
   return (
     <View
       style={[
         styles.track,
         {
-          backgroundColor: p.dark ? 'rgba(255,255,255,0.06)' : 'rgba(12,13,17,0.05)',
-          borderColor: p.hairline,
+          backgroundColor: t.surfaceAlt,
+          borderColor: t.border,
         },
       ]}
       accessibilityRole="radiogroup"
@@ -42,7 +45,7 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
               isSelected ? `Selected difficulty: ${label}` : `Set difficulty to ${label}`
             }
             onPress={() => {
-              if (settings.haptics && Platform.OS !== 'web') {
+              if (hapticsEnabled && Platform.OS !== 'web') {
                 void Haptics.selectionAsync().catch(() => {});
               }
               onSelect(level as DifficultyLevel);
@@ -50,18 +53,28 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
             style={({ pressed }) => [
               styles.pill,
               isSelected
-                ? { backgroundColor: p.ctaFill }
-                : { backgroundColor: 'transparent' },
-              pressed && !isSelected ? { opacity: 0.7 } : null,
+                ? {
+                    backgroundColor: t.primary,
+                    borderColor: t.primary,
+                    borderBottomColor: t.primaryLip,
+                  }
+                : {
+                    backgroundColor: pressed ? t.surface : 'transparent',
+                    borderColor: pressed ? t.border : 'transparent',
+                    borderBottomColor: pressed ? t.cardLip : 'transparent',
+                  },
+              pressed && isSelected ? { transform: [{ translateY: 1.5 }] } : null,
             ]}>
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               style={[
                 styles.label,
                 {
-                  color: isSelected ? p.ctaInk : p.inkSecondary,
-                  fontWeight: isSelected ? '700' : '600',
-                  fontFamily: PrismFonts.sans,
+                  color: isSelected ? t.primaryOn : t.inkSecondary,
+                  fontWeight: isSelected ? '800' : '700',
+                  fontFamily: BrioFonts.display,
                 },
               ]}>
               {label}
@@ -78,20 +91,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    gap: 2,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    gap: 4,
   },
   pill: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: 999,
+    minHeight: 42,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 5,
   },
   label: {
-    fontSize: 13,
-    letterSpacing: -0.1,
+    fontSize: 12.5,
+    letterSpacing: -0.15,
   },
 });

@@ -1,1 +1,1 @@
-export { default } from '@/prism/screens/worlds-screen';
+export { default } from '@/brio/screens/games-screen';

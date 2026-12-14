@@ -1,16 +1,15 @@
 /**
- * Board — PRISM Rose-Quartz Optical Matrix for Memory Grid Recall.
+ * Board — BRIO 3D Physical Memory Pad Board for Memory Grid Recall.
  *
- * Dark glass recessed stage with subtle hairline rim and a whisper-thin rose
- * quartz optical sheen along the upper lip. The grid is always square
+ * Crisp rounded tactile tray in Daylight Studio (luminous pastel-slate well)
+ * and Midnight Arcade (velvety twilight-indigo deck) with a sturdy 3D bottom
+ * bevel and berry-coral Memory domain accent notch. The grid is always square
  * (`gridSize` cells, side = sqrt(gridSize)).
  */
 import { memo } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
-import { Colors } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
-import { PRISM_DARK, PRISM_LIGHT, hexAlpha } from "@/prism/theme";
+import { hexAlpha, useBrioTheme } from "@/brio/theme";
 
 import { Cell } from "./cell";
 import type { CellVisualState } from "./cell";
@@ -24,7 +23,7 @@ export interface BoardProps {
   onPressCell: (index: number, event?: GestureResponderEvent) => void;
 }
 
-const ROSE_QUARTZ = "#FF7EA8";
+const BERRY_CORAL = "#FF4D6D";
 
 export const Board = memo(function Board({
   gridSize,
@@ -33,43 +32,74 @@ export const Board = memo(function Board({
   disabled = false,
   onPressCell,
 }: BoardProps) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const side = Math.round(Math.sqrt(gridSize));
+
+  const trayBg = t.dark ? "#161C33" : "#EAEFF9";
+  const trayBorder = t.dark ? "#2E3A64" : "#D5DFF2";
+  const trayLip = t.dark ? "#0A0E1E" : "#C1CEE6";
+  const innerWellBg = t.dark ? "#11162A" : "#E1E8F6";
+  const innerWellBorder = t.dark ? "rgba(165, 180, 252, 0.12)" : "rgba(255, 255, 255, 0.85)";
+  const accentColor = t.dark ? t.domains.memory.accent : BERRY_CORAL;
 
   return (
     <View
       style={[
         styles.boardFrame,
         {
-          backgroundColor: p.dark ? "#07080D" : "#0B0C11",
-          borderColor: p.dark ? "rgba(255, 255, 255, 0.10)" : "rgba(12, 13, 17, 0.16)",
+          backgroundColor: trayBg,
+          borderColor: trayBorder,
+          borderBottomColor: trayLip,
         },
       ]}
       testID={testID}
       accessibilityLabel="Grid Recall board"
     >
-      {/* Whisper-subtle rose-quartz optical glass glint along the top edge */}
+      {/* Tactile Berry-Coral Memory Pad Accent Notch */}
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.topGlint,
-          { backgroundColor: hexAlpha(ROSE_QUARTZ, 0.42) },
-        ]}
-      />
+        style={styles.accentRow}
+      >
+        <View
+          style={[
+            styles.accentPill,
+            {
+              backgroundColor: accentColor,
+              shadowColor: accentColor,
+            },
+          ]}
+        />
+        <View
+          style={[
+            styles.accentDot,
+            { backgroundColor: hexAlpha(accentColor, t.dark ? 0.55 : 0.45) },
+          ]}
+        />
+      </View>
 
-      <View style={styles.grid}>
-        {Array.from({ length: gridSize }, (_, index) => (
-          <View key={index} style={[styles.cellWrap, { width: `${100 / side}%` }]}>
-            <Cell
-              index={index}
-              visual={visualFor(index)}
-              disabled={disabled}
-              onPressCell={onPressCell}
-            />
-          </View>
-        ))}
+      {/* Recessed matte pad well holding the 3D keycap tiles */}
+      <View
+        style={[
+          styles.padWell,
+          {
+            backgroundColor: innerWellBg,
+            borderColor: innerWellBorder,
+          },
+        ]}
+      >
+        <View style={styles.grid}>
+          {Array.from({ length: gridSize }, (_, index) => (
+            <View key={index} style={[styles.cellWrap, { width: `${100 / side}%` }]}>
+              <Cell
+                index={index}
+                visual={visualFor(index)}
+                disabled={disabled}
+                onPressCell={onPressCell}
+              />
+            </View>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -79,20 +109,40 @@ const styles = StyleSheet.create({
   boardFrame: {
     position: "relative",
     width: "100%",
-    maxWidth: 320,
+    maxWidth: 332,
     alignSelf: "center",
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 10,
-    overflow: "hidden",
+    borderRadius: 28,
+    borderWidth: 2,
+    borderBottomWidth: 6,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 8,
   },
-  topGlint: {
-    position: "absolute",
-    top: 0,
-    left: 36,
-    right: 36,
-    height: 1.5,
-    borderRadius: 1,
+  accentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  accentPill: {
+    width: 34,
+    height: 5,
+    borderRadius: 99,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.4,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  accentDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 99,
+  },
+  padWell: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 6,
   },
   grid: {
     flexDirection: "row",

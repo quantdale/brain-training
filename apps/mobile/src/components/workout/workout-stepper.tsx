@@ -1,18 +1,18 @@
 /**
- * WorkoutStepper — PRISM ultra-thin segmented luminous progress bar for the
- * Continuous Workout Runner.
+ * WorkoutStepper — BRIO tactile top progress header for the Continuous Workout
+ * Runner.
  *
- * Clean floating exit orb, razor-thin glowing segment track across the top of
- * the workout (`completed`, luminous `current`, quiet `upcoming`, recessed
- * `skipped`), and a whisper-quiet `1 of 4` tabular indicator. Purely
- * presentational; preserves all props and testIDs.
+ * Crisp Duolingo × Brilliant chrome: tactile circular Pause/Exit keycap button,
+ * segmented glossy rounded progress bars for legs 1..N (completed = emerald
+ * `t.mint`, active = electric indigo `t.primary` with inner gloss, skipped =
+ * muted coral, upcoming = `t.track`), and a clean tabular `1 / 4` pill.
+ * Purely presentational; preserves all props, accessibility labels, and testIDs.
  */
 import { X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { PRISM_WORLD_BY_KEY } from '@/prism/artwork';
-import { PrismFonts, hexAlpha, usePrismTheme } from '@/prism/theme';
 import { type DomainName } from '@/theme/tokens';
 
 export type WorkoutStepperSegmentStatus =
@@ -45,7 +45,7 @@ export function WorkoutStepper({
   exitDisabled = false,
   testID = 'workout-stepper',
 }: WorkoutStepperProps) {
-  const p = usePrismTheme();
+  const t = useBrioTheme();
   const safeTotal = Math.max(1, totalLegs);
   const clampedLeg = Math.min(Math.max(1, currentLegNumber), safeTotal);
 
@@ -54,8 +54,8 @@ export function WorkoutStepper({
       style={[
         styles.container,
         {
-          backgroundColor: p.canvas,
-          borderBottomColor: p.hairline,
+          backgroundColor: t.canvas,
+          borderBottomColor: t.border,
         },
       ]}
       testID={testID}
@@ -71,16 +71,15 @@ export function WorkoutStepper({
         style={({ pressed }) => [
           styles.exitButton,
           {
-            backgroundColor: pressed
-              ? p.surfaceRaised
-              : p.dark
-                ? 'rgba(255, 255, 255, 0.07)'
-                : 'rgba(12, 13, 17, 0.06)',
-            borderColor: p.hairline,
+            backgroundColor: pressed ? t.surfaceAlt : t.surface,
+            borderColor: t.border,
+            borderBottomColor: t.cardLip,
+            borderBottomWidth: pressed ? 1.5 : 3,
             opacity: exitDisabled ? 0.45 : 1,
+            transform: [{ translateY: pressed ? 1.5 : 0 }],
           },
         ]}>
-        <X size={17} color={p.ink} strokeWidth={2.2} />
+        <X size={18} color={t.ink} strokeWidth={2.5} />
       </Pressable>
 
       <View style={styles.trackWrap} accessible={false}>
@@ -88,23 +87,14 @@ export function WorkoutStepper({
           const isCompleted = segment.status === 'completed';
           const isCurrent = segment.status === 'current';
           const isSkipped = segment.status === 'skipped';
-          const worldGlow = segment.domain
-            ? PRISM_WORLD_BY_KEY[segment.domain].glow
-            : p.prismGlow;
 
           const segmentBg = isCompleted
-            ? p.emerald
+            ? t.mint
             : isCurrent
-              ? p.dark
-                ? '#FFFFFF'
-                : p.ink
+              ? t.primary
               : isSkipped
-                ? p.dark
-                  ? 'rgba(255, 255, 255, 0.14)'
-                  : 'rgba(12, 13, 17, 0.14)'
-                : p.dark
-                  ? 'rgba(255, 255, 255, 0.10)'
-                  : 'rgba(12, 13, 17, 0.08)';
+                ? hexAlpha(t.coral, t.dark ? 0.28 : 0.18)
+                : t.track;
 
           return (
             <View
@@ -115,22 +105,36 @@ export function WorkoutStepper({
                 styles.segment,
                 {
                   backgroundColor: segmentBg,
-                  height: isCurrent ? 5 : 3.5,
-                  shadowColor: isCurrent ? worldGlow : 'transparent',
-                  shadowOpacity: isCurrent && p.dark ? 0.65 : 0,
-                  shadowRadius: isCurrent ? 6 : 0,
-                  shadowOffset: { width: 0, height: 0 },
+                  borderColor: isSkipped
+                    ? hexAlpha(t.coral, t.dark ? 0.48 : 0.34)
+                    : 'transparent',
+                  borderWidth: isSkipped ? 1 : 0,
+                  shadowColor: isCurrent ? t.primary : 'transparent',
+                  shadowOpacity: isCurrent ? (t.dark ? 0.5 : 0.24) : 0,
+                  shadowRadius: isCurrent ? 5 : 0,
+                  shadowOffset: { width: 0, height: 1 },
                 },
-                isCurrent && !p.dark
-                  ? { backgroundColor: hexAlpha(worldGlow, 1) }
-                  : null,
               ]}>
+              {isCompleted || isCurrent ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.segmentGloss,
+                    {
+                      backgroundColor: isCurrent
+                        ? 'rgba(255, 255, 255, 0.42)'
+                        : 'rgba(255, 255, 255, 0.34)',
+                    },
+                  ]}
+                />
+              ) : null}
+
               {isSkipped ? (
                 <View
                   testID={`${testID}-segment-${index}-skipped`}
                   style={[
                     styles.skippedDash,
-                    { backgroundColor: p.inkMuted },
+                    { backgroundColor: t.coral },
                   ]}
                 />
               ) : null}
@@ -139,18 +143,28 @@ export function WorkoutStepper({
         })}
       </View>
 
-      <Text
-        testID="workout-leg-label"
-        numberOfLines={1}
+      <View
         style={[
-          styles.legLabel,
+          styles.legPill,
           {
-            color: p.inkSecondary,
-            fontFamily: PrismFonts.sans,
+            backgroundColor: t.surface,
+            borderColor: t.border,
+            borderBottomColor: t.cardLip,
           },
         ]}>
-        {clampedLeg} of {safeTotal}
-      </Text>
+        <Text
+          testID="workout-leg-label"
+          numberOfLines={1}
+          style={[
+            styles.legLabel,
+            {
+              color: t.ink,
+              fontFamily: BrioFonts.mono,
+            },
+          ]}>
+          {clampedLeg} / {safeTotal}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -159,16 +173,16 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 18,
+    gap: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
   exitButton: {
     width: MIN_TOUCH_TARGET - 4,
     height: MIN_TOUCH_TARGET - 4,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -180,23 +194,41 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
+    height: 11,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    position: 'relative',
+  },
+  segmentGloss: {
+    position: 'absolute',
+    top: 2,
+    left: 4,
+    right: 4,
+    height: 3,
+    borderRadius: 999,
   },
   skippedDash: {
-    width: '40%',
-    height: 1.5,
+    width: '44%',
+    height: 2.5,
     borderRadius: 999,
-    opacity: 0.7,
+    opacity: 0.78,
+  },
+  legPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderBottomWidth: 2.5,
+    minWidth: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   legLabel: {
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    letterSpacing: 0.1,
     fontVariant: ['tabular-nums'],
-    minWidth: 38,
-    textAlign: 'right',
   },
 });

@@ -1,19 +1,19 @@
 /**
- * SessionHeader — PRISM minimal floating HUD strip shared by every game.
+ * SessionHeader — BRIO floating Duolingo × Brilliant game HUD strip.
  *
- * Zero heavy borders: whisper-quiet Manrope round readout (or custom leading
- * node), razor-thin smooth luminous progress track (`height: 4`), bold tabular
- * JetBrainsMono score readout, and a pinned trailing pause control that never
- * wraps away from its edge. Preserves all props, layout invariants, and testIDs.
+ * Crisp Manrope round counter (or custom leading node), glossy 10px
+ * `<ShinyProgressBar>` in electric indigo, bold tabular JetBrainsMono score
+ * pill, and a pinned trailing pause control that never wraps away from its
+ * edge. Preserves all props, layout invariants, and testIDs.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
 
-import { ProgressBar } from '@/components/ui/progress-bar';
-import { PrismFonts, usePrismTheme } from '@/prism/theme';
+import { ShinyProgressBar } from '@/brio/components';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/theme/tokens';
 
-/** Round progress shown as a razor-thin bar in the HUD centre. */
+/** Round progress shown as a glossy progress bar in the HUD centre. */
 export interface SessionProgress {
   /** Completed units (rounds answered). */
   value: number;
@@ -22,7 +22,7 @@ export interface SessionProgress {
 }
 
 export interface SessionHeaderProps {
-  /** Render the strip in stage (obsidian studio) presentation. */
+  /** Render the strip in stage (dark arena) presentation. */
   onStage?: boolean;
   /** Custom leading content (round chip, exit control). Wins over `round`. */
   children?: React.ReactNode;
@@ -42,8 +42,7 @@ export interface SessionHeaderProps {
 }
 
 /**
- * Minimal floating HUD strip. Score carries the tabular numeric emphasis;
- * round readout and razor-thin progress track stay whisper-quiet.
+ * Floating game HUD strip with glossy progress bar and tactile score pill.
  */
 export function SessionHeader({
   onStage = false,
@@ -54,18 +53,27 @@ export function SessionHeader({
   scoreTestID,
   trailing,
 }: SessionHeaderProps) {
-  const p = usePrismTheme();
-  const isDarkStage = onStage || p.dark;
+  const t = useBrioTheme();
+  const isDarkStage = onStage || t.dark;
+
   const stripBg = onStage
-    ? 'rgba(255, 255, 255, 0.04)'
+    ? 'rgba(24, 30, 52, 0.72)'
     : 'transparent';
-  const roundInk = isDarkStage ? 'rgba(247, 248, 250, 0.62)' : p.inkSecondary;
-  const scoreInk = isDarkStage ? '#F7F8FA' : p.ink;
+  const stripBorder = onStage
+    ? 'rgba(255, 255, 255, 0.12)'
+    : 'transparent';
+  const roundInk = isDarkStage ? 'rgba(245, 247, 255, 0.82)' : t.inkSecondary;
   const trackBg = onStage
-    ? 'rgba(255, 255, 255, 0.22)'
-    : p.dark
-      ? 'rgba(255, 255, 255, 0.14)'
-      : 'rgba(17, 24, 39, 0.14)';
+    ? 'rgba(255, 255, 255, 0.18)'
+    : t.track;
+  const barColor = isDarkStage ? '#818CF8' : t.primary;
+  const scorePillBg = onStage
+    ? 'rgba(99, 102, 241, 0.24)'
+    : t.primarySoft;
+  const scorePillBorder = onStage
+    ? 'rgba(129, 140, 248, 0.42)'
+    : hexAlpha(t.primary, t.dark ? 0.42 : 0.2);
+  const scoreInk = isDarkStage ? '#EEF2FF' : t.primarySoftText;
 
   return (
     <View
@@ -73,6 +81,8 @@ export function SessionHeader({
         styles.strip,
         {
           backgroundColor: stripBg,
+          borderColor: stripBorder,
+          borderWidth: onStage ? 1 : 0,
         },
       ]}>
       <View style={styles.info}>
@@ -83,35 +93,51 @@ export function SessionHeader({
             numberOfLines={1}
             style={[
               styles.roundText,
-              { color: roundInk, fontFamily: PrismFonts.sans },
+              { color: roundInk, fontFamily: BrioFonts.display },
             ]}>
             {round}
           </Text>
         ) : null}
 
         {progress !== undefined && progress.total > 0 ? (
-          <View style={styles.progress}>
-            <ProgressBar
-              value={Math.min(progress.value / progress.total, 1)}
-              height={4}
-              tone="accent"
+          <View
+            style={styles.progress}
+            testID="session-progress"
+            accessibilityRole="progressbar"
+            accessibilityLabel={`Round progress, ${progress.value} of ${progress.total}`}
+            accessibilityValue={{
+              min: 0,
+              max: progress.total,
+              now: Math.min(progress.value, progress.total),
+            }}>
+            <ShinyProgressBar
+              progress={Math.min(progress.value / progress.total, 1)}
+              height={10}
+              color={barColor}
               trackColor={trackBg}
-              testID="session-progress"
-              accessibilityLabel={`Round progress, ${progress.value} of ${progress.total}`}
             />
           </View>
         ) : null}
 
         {score !== undefined ? (
-          <Text
-            numberOfLines={1}
-            testID={scoreTestID}
+          <View
             style={[
-              styles.scoreText,
-              { color: scoreInk, fontFamily: PrismFonts.mono },
+              styles.scorePill,
+              {
+                backgroundColor: scorePillBg,
+                borderColor: scorePillBorder,
+              },
             ]}>
-            {score}
-          </Text>
+            <Text
+              numberOfLines={1}
+              testID={scoreTestID}
+              style={[
+                styles.scoreText,
+                { color: scoreInk, fontFamily: BrioFonts.mono },
+              ]}>
+              {score}
+            </Text>
+          </View>
         ) : null}
       </View>
 
@@ -132,33 +158,42 @@ const styles = StyleSheet.create({
     gap: Spacing.twoHalf,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 18,
   },
   info: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   trailing: {
     flexShrink: 0,
     flexGrow: 0,
   },
   roundText: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
   progress: {
     flex: 1,
     minWidth: 64,
+    justifyContent: 'center',
+  },
+  scorePill: {
+    borderRadius: 999,
+    borderWidth: 1.5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scoreText: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },

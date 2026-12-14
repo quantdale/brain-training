@@ -1,25 +1,24 @@
 /**
- * NumberPad — PRISM Machined Physical Tactile Keypad for Fast Math.
+ * NumberPad — BRIO Physical 3D Mechanical Calculator Keycaps for Fast Math.
  *
- * A 3×4 Teenage-Engineering-inspired anodized glass keypad (digits 1–9,
- * backspace/0/submit) with crisp spring press compression, subtle hairline
- * glass rim, top specular reflection, coral backspace key, and a luminous
- * Cobalt Glass submit key (`#60A5FA`).
+ * A 3×4 tactile mechanical keypad (digits 1–9, backspace/0/submit) where every
+ * keycap carries a physical 4px bottom bevel (`borderBottomWidth: 4`) that
+ * depresses cleanly into its switch housing on tap, paired with crisp
+ * JetBrainsMono digits, a warm coral backspace keycap, and an electric cobalt
+ * (`#3B82F6`) submit keycap.
  *
  * Preserves semantic testIDs (`math-fast-math.digit.<d>`,
  * `math-fast-math.backspace`, `math-fast-math.submit`), memoization, and the
  * PR-17 `onPressIn` haptic deduplication contract.
  */
-import { memo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { usePrefersReducedMotion } from '@/components/game-ui';
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
-import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 import { liveAudioHaptics, testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
@@ -37,13 +36,32 @@ const ROWS: readonly (readonly (number | 'backspace' | 'submit')[])[] = [
   ['backspace', 0, 'submit'],
 ];
 
-const COBALT_DARK = '#60A5FA';
-const COBALT_LIGHT = '#2563EB';
+const ELECTRIC_COBALT = '#3B82F6';
+const ELECTRIC_COBALT_LIP = '#1D5ED4';
+const ELECTRIC_COBALT_DARK_LIP = '#1E40AF';
 
-export const NumberPad = memo(function NumberPad({ onDigit, onBackspace, onSubmit }: NumberPadProps) {
+const KEYCAP_LIP_DEPTH = 4;
+const KEYCAP_PRESSED_LIP = 1;
+
+export const NumberPad = memo(function NumberPad({
+  onDigit,
+  onBackspace,
+  onSubmit,
+}: NumberPadProps) {
   const theme = useTheme();
+  const t = useBrioTheme();
+
   return (
-    <View style={styles.pad} testID={testId(GAME_ID, 'number-pad')} accessible={false}>
+    <View
+      style={[
+        styles.padTray,
+        {
+          backgroundColor: t.dark ? '#141A2E' : '#EAEFF9',
+          borderColor: t.dark ? '#283359' : '#D9E1F2',
+        },
+      ]}
+      testID={testId(GAME_ID, 'number-pad')}
+      accessible={false}>
       {ROWS.map((row, rowIndex) => (
         <View key={rowIndex} style={styles.row}>
           {row.map((key) => {
@@ -100,7 +118,7 @@ export interface KeyProps {
   /** Provided for digit keys (carries the digit value). */
   onPressDigit?: (digit: number, event?: GestureResponderEvent) => void;
   digit?: number;
-  theme: ReturnType<typeof useTheme>;
+  theme?: ReturnType<typeof useTheme>;
   accent?: boolean;
 }
 
@@ -112,12 +130,10 @@ export const Key = memo(function Key({
   onPress,
   onPressDigit,
   digit,
-  theme,
   accent = false,
 }: KeyProps) {
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
-  const reducedMotion = usePrefersReducedMotion();
-  const pressAnim = useRef(new Animated.Value(0)).current;
+  const t = useBrioTheme();
+  const [isPressed, setIsPressed] = useState(false);
   const isBackspace = icon === 'backspace';
 
   // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
@@ -126,21 +142,8 @@ export const Key = memo(function Key({
   // keeps authoritative verdict haptics in `handleSubmit`.
   const pressInHapticFired = useRef(false);
 
-  const animatePress = (toValue: number) => {
-    if (reducedMotion) {
-      pressAnim.setValue(toValue);
-      return;
-    }
-    Animated.spring(pressAnim, {
-      toValue,
-      speed: toValue === 1 ? 52 : 30,
-      bounciness: toValue === 1 ? 1 : 6,
-      useNativeDriver: true,
-    }).start();
-  };
-
   const handlePressIn = () => {
-    animatePress(1);
+    setIsPressed(true);
     if (!accent) {
       pressInHapticFired.current = true;
       liveAudioHaptics.haptic('light');
@@ -148,7 +151,7 @@ export const Key = memo(function Key({
   };
 
   const handlePressOut = () => {
-    animatePress(0);
+    setIsPressed(false);
     if (!accent) {
       pressInHapticFired.current = false;
     }
@@ -166,47 +169,51 @@ export const Key = memo(function Key({
     }
   };
 
-  const cobalt = p.dark ? COBALT_DARK : COBALT_LIGHT;
   const faceBg = accent
-    ? cobalt
+    ? ELECTRIC_COBALT
     : isBackspace
-      ? p.coralSoft
-      : p.dark
-        ? '#12141D'
+      ? t.coralSoft
+      : t.dark
+        ? '#212A48'
         : '#FFFFFF';
 
   const borderColor = accent
-    ? p.dark
-      ? '#93C5FD'
-      : '#1D4ED8'
+    ? t.dark
+      ? '#60A5FA'
+      : '#2563EB'
     : isBackspace
-      ? hexAlpha(p.coral, 0.34)
-      : p.dark
-        ? 'rgba(255, 255, 255, 0.11)'
-        : 'rgba(12, 13, 17, 0.12)';
+      ? hexAlpha(t.coral, t.dark ? 0.5 : 0.36)
+      : t.dark
+        ? '#34416E'
+        : '#D8E0F0';
+
+  const lipColor = accent
+    ? t.dark
+      ? ELECTRIC_COBALT_DARK_LIP
+      : ELECTRIC_COBALT_LIP
+    : isBackspace
+      ? t.dark
+        ? '#6B1830'
+        : '#F4A9BC'
+      : t.dark
+        ? '#0D1224'
+        : '#C3CEE6';
 
   const glyphColor = accent
-    ? p.dark
-      ? '#051226'
-      : '#FFFFFF'
+    ? '#FFFFFF'
     : isBackspace
-      ? p.coral
-      : p.ink;
+      ? t.coral
+      : t.ink;
 
-  const specularColor = accent
-    ? 'rgba(255, 255, 255, 0.52)'
-    : p.dark
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(255, 255, 255, 0.9)';
-
-  const scale = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.945],
-  });
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1.5],
-  });
+  const glossColor = accent
+    ? 'rgba(255, 255, 255, 0.34)'
+    : isBackspace
+      ? t.dark
+        ? 'rgba(255, 255, 255, 0.10)'
+        : 'rgba(255, 255, 255, 0.72)'
+      : t.dark
+        ? 'rgba(255, 255, 255, 0.12)'
+        : 'rgba(255, 255, 255, 0.95)';
 
   return (
     <Pressable
@@ -218,24 +225,26 @@ export const Key = memo(function Key({
       onPressOut={handlePressOut}
       onPress={handlePress}
       style={styles.keyWrap}>
-      <Animated.View
+      <View
         style={[
           styles.keyFace,
           {
             backgroundColor: faceBg,
             borderColor,
-            transform: [{ scale }, { translateY }],
+            borderBottomColor: lipColor,
+            borderBottomWidth: isPressed ? KEYCAP_PRESSED_LIP : KEYCAP_LIP_DEPTH,
+            marginTop: isPressed ? KEYCAP_LIP_DEPTH - KEYCAP_PRESSED_LIP : 0,
           },
         ]}>
-        {/* Precision glass rim top specular highlight */}
+        {/* Tactile top specular keycap rim */}
         <View
-          style={[styles.specular, { backgroundColor: specularColor }]}
+          style={[styles.specular, { backgroundColor: glossColor }]}
           pointerEvents="none"
         />
         {icon ? (
           <AppIcon
             name={icon}
-            size={23}
+            size={24}
             color={glyphColor}
             testID={`control-icon-${icon}`}
           />
@@ -244,15 +253,18 @@ export const Key = memo(function Key({
             {label}
           </Text>
         )}
-      </Animated.View>
+      </View>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  pad: {
+  padTray: {
     gap: 9,
     alignSelf: 'stretch',
+    padding: 10,
+    borderRadius: 24,
+    borderWidth: 1.5,
   },
   row: {
     flexDirection: 'row',
@@ -260,30 +272,30 @@ const styles = StyleSheet.create({
   },
   keyWrap: {
     flex: 1,
-    height: 56,
-    minHeight: MIN_TOUCH_TARGET + 8,
+    height: 60,
+    minHeight: MIN_TOUCH_TARGET + 12,
   },
   keyFace: {
     flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 17,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   specular: {
     position: 'absolute',
-    top: 1,
+    top: 3,
     left: 14,
     right: 14,
-    height: 1.5,
-    borderRadius: 1,
+    height: 2.5,
+    borderRadius: 99,
   },
   digitLabel: {
-    fontFamily: PrismFonts.sans,
-    fontSize: 24,
-    lineHeight: 28,
-    fontWeight: '700',
+    fontFamily: BrioFonts.mono,
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
 });

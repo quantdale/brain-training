@@ -1,1 +1,1 @@
-export { default } from '@/prism/screens/today-screen';
+export { default } from '@/brio/screens/today-screen';

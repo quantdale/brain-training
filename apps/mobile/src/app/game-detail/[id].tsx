@@ -1,19 +1,28 @@
 /**
- * Game detail — `/game-detail/[id]` (PRISM Opal-style Showcase).
+ * Game detail — `/game-detail/[id]` (BRIO Consumer Hero Page).
  *
- * Pure obsidian top hero vitrine floating the domain's 3D optical glass
- * sculpture with radial AuraHalo, clean floating back arrow & favorite heart
- * orbs, monumental Instrument Serif title, crisp 1-line mechanic description,
- * sleek DifficultySelector, and LuminousButton ("Begin Session" -> single-step
- * launch with `skipIntro=1`). Below the fold: airy, quiet hairline rows for
- * Mastery, Records, and Recent Sessions.
+ * Pastel / jewel framed 3D Domain World artwork (`world.art`), floating back &
+ * favorite tactile controls, bold Manrope game title & domain badge, 3-tile
+ * Personal Best / Sessions / Accuracy bento strip, chunky tactile
+ * `<DifficultySelector>`, and full-width 3D `<TactileButton label="Play Now" />`
+ * (single-step launch with `skipIntro=1`). Below the fold: Mastery, Detailed
+ * Trends, and Recent Sessions inside crisp tactile cards.
  *
  * Preserves all DB queries, favorite reconciliation, hooks above the
  * unknown-game early return, accessibility contracts, and `game-detail-*`
  * testIDs.
  */
 
-import { ArrowLeft, ArrowRight, Heart } from "lucide-react-native";
+import {
+  ArrowLeft,
+  ChevronRight,
+  Flame,
+  Heart,
+  Play,
+  Target,
+  TrendingUp,
+  Trophy,
+} from "lucide-react-native";
 import {
   Link,
   router,
@@ -24,11 +33,16 @@ import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
+import { getBrioWorldByCategory } from "@/brio/artwork";
+import { FloatingBob, TactileButton, TactileCard } from "@/brio/components";
 import {
-  masteryTierLabel,
-  useDomainHue,
-} from "@/components/discovery/game-card";
+  BrioFonts,
+  domainKeyForCategory,
+  hexAlpha,
+  useBrioTheme,
+} from "@/brio/theme";
+import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
+import { masteryTierLabel } from "@/components/discovery/game-card";
 import {
   IdentityMark,
   getGameIdentity,
@@ -54,10 +68,6 @@ import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
-import { getPrismWorldByCategory } from "@/prism/artwork";
-import { AuraHalo, LevitatingFloat } from "@/prism/juice";
-import { LuminousButton, PrismRule, QuietLabel, SerifHeading } from "@/prism/primitives";
-import { PrismFonts, hexAlpha, usePrismTheme } from "@/prism/theme";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
 import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
@@ -100,7 +110,7 @@ const EMPTY_DETAIL: DetailData = {
 
 export default function GameDetailScreen() {
   const theme = useTheme();
-  const p = usePrismTheme();
+  const t = useBrioTheme();
   const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
     id: string;
     difficulty?: string | string[];
@@ -114,7 +124,6 @@ export default function GameDetailScreen() {
   const routeGameId = parseCanonicalGameId(id);
   const game =
     routeGameId === null ? undefined : getGameDefinition(routeGameId);
-  const hue = useDomainHue(game?.primaryCategory ?? "");
 
   // Reload persisted data whenever the screen regains focus (e.g. after a
   // played session pops back from the game route).
@@ -239,25 +248,36 @@ export default function GameDetailScreen() {
   const tierName = masteryTierLabel(summary.tier);
   const tierMax = MASTERY_TIERS.length - 1;
   const identity = getGameIdentity(game);
-  const world = getPrismWorldByCategory(game.primaryCategory);
+  const world = getBrioWorldByCategory(game.primaryCategory);
+  const domainSwatch = t.domains[domainKeyForCategory(game.primaryCategory)];
   const unplayed = !data.aggregate && data.recent.length === 0 && (data.masteryInput?.sessions ?? 0) === 0;
+  const showPlayedRecords = loaded && !error && !unplayed;
+  const hasAggregateStats = showPlayedRecords && data.aggregate !== null;
+
+  const bestLabel = data.aggregate
+    ? `${Math.round(data.aggregate.bestNormalized * 100)}%`
+    : "—";
+  const sessionsLabel = data.aggregate ? String(data.aggregate.count) : "0";
+  const accuracyLabel = data.aggregate
+    ? `${Math.round(data.aggregate.avgNormalized * 100)}%`
+    : "—";
 
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: p.canvas }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: t.canvas }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.column}>
-          {/* PRISM Opal-style Obsidian Hero Vitrine */}
+          {/* BRIO Pastel / Jewel Framed 3D Domain World Hero */}
           <View
             testID="game-detail-mastery"
             style={[
-              styles.heroVitrine,
+              styles.heroFrame,
               {
-                backgroundColor: "#000000",
-                borderColor: p.dark ? "transparent" : "rgba(12, 13, 17, 0.08)",
-                borderWidth: p.dark ? 0 : 1,
+                backgroundColor: t.dark ? world.darkBg : world.pastelBg,
+                borderColor: domainSwatch.softBorder,
+                borderBottomColor: hexAlpha(domainSwatch.lip, t.dark ? 0.55 : 0.34),
               },
             ]}>
             <View style={styles.heroTopBar}>
@@ -269,13 +289,13 @@ export default function GameDetailScreen() {
                 style={({ pressed }) => [
                   styles.floatingOrb,
                   {
-                    backgroundColor: pressed
-                      ? "rgba(255, 255, 255, 0.16)"
-                      : "rgba(255, 255, 255, 0.08)",
-                    borderColor: "rgba(255, 255, 255, 0.14)",
+                    backgroundColor: pressed ? t.surfaceAlt : t.surface,
+                    borderColor: t.border,
+                    borderBottomColor: t.cardLip,
                   },
+                  pressed ? { transform: [{ translateY: 1.5 }] } : null,
                 ]}>
-                <ArrowLeft size={18} color="#F7F8FA" strokeWidth={2.2} />
+                <ArrowLeft size={19} color={t.ink} strokeWidth={2.4} />
               </Pressable>
 
               <Pressable
@@ -291,111 +311,227 @@ export default function GameDetailScreen() {
                   styles.floatingOrb,
                   {
                     backgroundColor: currentFavorite
-                      ? hexAlpha(p.coral, 0.92)
+                      ? t.coral
                       : pressed
-                        ? "rgba(255, 255, 255, 0.16)"
-                        : "rgba(255, 255, 255, 0.08)",
-                    borderColor: currentFavorite
-                      ? p.coral
-                      : "rgba(255, 255, 255, 0.14)",
+                        ? t.surfaceAlt
+                        : t.surface,
+                    borderColor: currentFavorite ? t.coral : t.border,
+                    borderBottomColor: currentFavorite ? t.coralLip : t.cardLip,
                     opacity:
                       !loaded || favoriteOverride?.gameId === routeGameId
                         ? 0.45
                         : 1,
                   },
+                  pressed ? { transform: [{ translateY: 1.5 }] } : null,
                 ]}>
                 <Heart
                   size={18}
-                  color="#FFFFFF"
+                  color={currentFavorite ? "#FFFFFF" : t.inkSecondary}
                   fill={currentFavorite ? "#FFFFFF" : "transparent"}
-                  strokeWidth={2.1}
+                  strokeWidth={2.3}
                 />
               </Pressable>
             </View>
 
-            <View style={styles.sculptureStage}>
-              <AuraHalo
-                color={world.glow}
-                secondaryColor={world.secondaryGlow}
-                size={270}
-                intensity={0.44}
-                style={StyleSheet.absoluteFill}
-              />
-              <LevitatingFloat amplitude={6} duration={3600}>
-                <Image
-                  source={world.artwork}
-                  style={styles.sculptureImage}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                  testID="game-detail-world"
-                />
-              </LevitatingFloat>
+            <View style={styles.worldArtStage}>
+              <FloatingBob amplitude={5} duration={3000}>
+                <View
+                  style={[
+                    styles.worldArtTile,
+                    {
+                      backgroundColor: t.surface,
+                      borderColor: domainSwatch.softBorder,
+                      borderBottomColor: domainSwatch.lip,
+                    },
+                  ]}>
+                  <Image
+                    source={world.art}
+                    style={styles.worldArtImage}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                    testID="game-detail-world"
+                  />
+                </View>
+              </FloatingBob>
             </View>
           </View>
 
-          {/* Editorial Title, Mechanic, Difficulty & Luminous Launch CTA */}
-          <View style={styles.editorialBody}>
+          {/* Bold Manrope Game Title, Domain Badge, 3-Tile Bento, Difficulty & Play CTA */}
+          <View style={styles.heroBody}>
             <View style={styles.identityRow} testID="game-detail-identity">
-              <IdentityMark
-                family={identity.family}
-                size={20}
-                color={world.glow ?? hue?.softText ?? p.ink}
-                testID="game-detail-identity-mark"
-              />
-              <Text
-                testID="game-detail-identity-verb"
-                style={[
-                  styles.identityVerbText,
-                  { color: p.inkSecondary, fontFamily: PrismFonts.sans },
-                ]}>
-                {identity.verb}
-              </Text>
               {game.primaryCategory !== game.name ? (
                 <View
                   style={[
-                    styles.domainPill,
+                    styles.domainBadge,
                     {
-                      backgroundColor: p.dark
-                        ? hexAlpha(world.glow, 0.14)
-                        : hexAlpha(world.secondaryGlow, 0.12),
+                      backgroundColor: domainSwatch.soft,
+                      borderColor: domainSwatch.softBorder,
                     },
                   ]}
                   testID="game-detail-category">
+                  <View
+                    style={[
+                      styles.domainDot,
+                      { backgroundColor: domainSwatch.accent },
+                    ]}
+                  />
                   <Text
                     style={[
-                      styles.domainPillText,
+                      styles.domainBadgeText,
                       {
-                        color: p.dark ? world.glow : world.secondaryGlow,
-                        fontFamily: PrismFonts.sans,
+                        color: domainSwatch.softText,
+                        fontFamily: BrioFonts.display,
                       },
                     ]}>
                     {game.primaryCategory}
                   </Text>
                 </View>
               ) : null}
+
+              <View style={styles.verbChip}>
+                <IdentityMark
+                  family={identity.family}
+                  size={17}
+                  color={domainSwatch.accent}
+                  testID="game-detail-identity-mark"
+                />
+                <Text
+                  testID="game-detail-identity-verb"
+                  numberOfLines={1}
+                  style={[
+                    styles.identityVerbText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  {identity.verb}
+                </Text>
+              </View>
             </View>
 
-            <SerifHeading size={36} color={p.ink}>
-              <Text testID="game-detail-title">{game.name}</Text>
-            </SerifHeading>
+            <Text
+              testID="game-detail-title"
+              style={[
+                styles.gameTitle,
+                { color: t.ink, fontFamily: BrioFonts.display },
+              ]}>
+              {game.name}
+            </Text>
 
             {identity.interaction ? (
               <Text
                 testID="game-detail-mechanic"
                 style={[
                   styles.mechanicCopy,
-                  { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                 ]}>
                 {identity.interaction}
               </Text>
             ) : null}
 
+            {/* 3-Tile Personal Best / Sessions / Accuracy Bento Strip */}
+            <View
+              style={styles.bentoStrip}
+              testID={showPlayedRecords ? "game-detail-records" : undefined}>
+              <TactileCard
+                padding={13}
+                radius={18}
+                style={styles.bentoTile}
+                testID={hasAggregateStats ? "game-detail-stat-best" : undefined}>
+                <View
+                  style={[
+                    styles.bentoIconWrap,
+                    { backgroundColor: t.amberSoft },
+                  ]}>
+                  <Trophy size={15} color={t.amber} strokeWidth={2.4} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {bestLabel}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.display },
+                  ]}>
+                  Personal Best
+                </Text>
+              </TactileCard>
+
+              <TactileCard
+                padding={13}
+                radius={18}
+                style={styles.bentoTile}
+                testID={hasAggregateStats ? "game-detail-stat-sessions" : undefined}>
+                <View
+                  style={[
+                    styles.bentoIconWrap,
+                    { backgroundColor: t.primarySoft },
+                  ]}>
+                  <Flame size={15} color={t.primary} strokeWidth={2.4} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {sessionsLabel}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.display },
+                  ]}>
+                  Sessions
+                </Text>
+              </TactileCard>
+
+              <TactileCard
+                padding={13}
+                radius={18}
+                style={styles.bentoTile}
+                testID={hasAggregateStats ? "game-detail-stat-average" : undefined}>
+                <View
+                  style={[
+                    styles.bentoIconWrap,
+                    { backgroundColor: t.mintSoft },
+                  ]}>
+                  <Target size={15} color={t.mint} strokeWidth={2.4} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoValue,
+                    { color: t.ink, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {accuracyLabel}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoLabel,
+                    { color: t.inkMuted, fontFamily: BrioFonts.display },
+                  ]}>
+                  Accuracy
+                </Text>
+              </TactileCard>
+            </View>
+
             {/* Single-step standalone launch: difficulty chosen once here and
                 forwarded via ?difficulty=&skipIntro=1 */}
             <View style={styles.difficultyBlock} testID="game-detail-difficulty">
-              <QuietLabel color={p.inkMuted} size={11}>
-                Difficulty
-              </QuietLabel>
+              <Text
+                style={[
+                  styles.sectionEyebrow,
+                  { color: t.inkMuted, fontFamily: BrioFonts.display },
+                ]}>
+                DIFFICULTY
+              </Text>
               <DifficultySelector
                 gameId={game.id}
                 selected={selectedDifficulty}
@@ -403,10 +539,17 @@ export default function GameDetailScreen() {
               />
             </View>
 
-            <LuminousButton
-              label="Begin Session"
-              variant="luminous"
-              trailing={<ArrowRight size={18} color={p.ctaInk} strokeWidth={2.2} />}
+            <TactileButton
+              label="Play Now"
+              tone="primary"
+              leftIcon={
+                <Play
+                  size={18}
+                  color={t.primaryOn}
+                  fill={t.primaryOn}
+                  strokeWidth={2.2}
+                />
+              }
               testID="game-detail-play"
               onPress={() =>
                 router.push(
@@ -428,129 +571,142 @@ export default function GameDetailScreen() {
             </ThemedText>
           ) : null}
 
-          <PrismRule vertical={24} />
-
-          {!loaded ? (
-            <StateCard
-              variant="loading"
-              title="Loading…"
-              message="Fetching your records for this game."
-              testID="game-detail-loading"
-            />
-          ) : error ? (
-            <StateCard
-              variant="error"
-              title="Couldn't load records"
-              message="Your history for this game is unavailable right now."
-              testID="game-detail-error"
-              action={{ label: "Try again", onPress: retryLoad }}
-            />
-          ) : unplayed ? (
-            <View testID="game-detail-first-play">
+          <View style={styles.belowFoldWrap}>
+            {!loaded ? (
               <StateCard
-                variant="empty"
-                title="Make your first run"
-                message="Complete a game to start your records and mastery. Your results stay saved on this device."
-                testID="game-detail-records"
+                variant="loading"
+                title="Loading…"
+                message="Fetching your records for this game."
+                testID="game-detail-loading"
               />
-            </View>
-          ) : (
-            <View style={styles.belowFold}>
-              <QuietSection title="Mastery">
-                <View style={styles.masteryRow}>
-                  <ProgressRing
-                    value={tierMax > 0 ? summary.rank / tierMax : 0}
-                    size={62}
-                    tone="xp"
-                    label={`Mastery ${summary.rank} of ${tierMax}, ${tierName}`}
-                    testID="game-detail-mastery-ring">
-                    <Text
-                      style={[
-                        styles.ringNumber,
-                        { color: p.ink, fontFamily: PrismFonts.mono },
-                      ]}>
-                      {String(summary.rank)}
-                    </Text>
-                  </ProgressRing>
-                  <View style={styles.masteryTexts}>
-                    <Text
-                      style={[
-                        styles.masteryTitle,
-                        { color: p.ink, fontFamily: PrismFonts.sans },
-                      ]}>
-                      {tierName}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.masteryHint,
-                        { color: p.inkSecondary, fontFamily: PrismFonts.sans },
-                      ]}>
-                      {summary.nextMilestone ?? "Mastered — the top tier."}
-                    </Text>
+            ) : error ? (
+              <StateCard
+                variant="error"
+                title="Couldn't load records"
+                message="Your history for this game is unavailable right now."
+                testID="game-detail-error"
+                action={{ label: "Try again", onPress: retryLoad }}
+              />
+            ) : unplayed ? (
+              <View testID="game-detail-first-play">
+                <StateCard
+                  variant="empty"
+                  title="Make your first run"
+                  message="Complete a game to start your records and mastery. Your results stay saved on this device."
+                  testID="game-detail-records"
+                />
+              </View>
+            ) : (
+              <View style={styles.belowFold}>
+                <TactileCard padding={18} radius={22}>
+                  <Text
+                    style={[
+                      styles.sectionEyebrow,
+                      styles.sectionHeading,
+                      { color: t.inkMuted, fontFamily: BrioFonts.display },
+                    ]}>
+                    MASTERY
+                  </Text>
+                  <View style={styles.masteryRow}>
+                    <ProgressRing
+                      value={tierMax > 0 ? summary.rank / tierMax : 0}
+                      size={62}
+                      tone="xp"
+                      label={`Mastery ${summary.rank} of ${tierMax}, ${tierName}`}
+                      testID="game-detail-mastery-ring">
+                      <Text
+                        style={[
+                          styles.ringNumber,
+                          { color: t.ink, fontFamily: BrioFonts.mono },
+                        ]}>
+                        {String(summary.rank)}
+                      </Text>
+                    </ProgressRing>
+                    <View style={styles.masteryTexts}>
+                      <Text
+                        style={[
+                          styles.masteryTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        {tierName}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.masteryHint,
+                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                        ]}>
+                        {summary.nextMilestone ?? "Mastered — the top tier."}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              </QuietSection>
+                </TactileCard>
 
-              <QuietSection title="Records" testID="game-detail-records">
                 {data.aggregate ? (
-                  <>
-                    <FactRow
-                      label="Sessions"
-                      value={String(data.aggregate.count)}
-                      hint={`Last played ${formatRelativeDay(data.aggregate.lastCompletedAt, nowMs)}`}
-                      testID="game-detail-stat-sessions"
-                    />
-                    <FactRow
-                      label="Best"
-                      value={`${Math.round(data.aggregate.bestNormalized * 100)}%`}
-                      testID="game-detail-stat-best"
-                    />
-                    <FactRow
-                      label="Average"
-                      value={`${Math.round(data.aggregate.avgNormalized * 100)}%`}
-                      testID="game-detail-stat-average"
-                    />
-                    <FactRow
-                      label="View detailed trends"
-                      testID="game-detail-stats-link"
-                      accessibilityLabel="View detailed trends for this game"
-                      onPress={() => router.push(`/progress-game?gameId=${game.id}`)}
-                      divider={false}
-                    />
-                  </>
-                ) : (
-                  <Text
-                    style={[
-                      styles.emptyNote,
-                      { color: p.inkSecondary, fontFamily: PrismFonts.sans },
-                    ]}>
-                    No sessions yet — play once to see records.
-                  </Text>
-                )}
-              </QuietSection>
+                  <TactileCard
+                    padding={16}
+                    radius={20}
+                    testID="game-detail-stats-link"
+                    accessibilityLabel="View detailed trends for this game"
+                    onPress={() => router.push(`/progress-game?gameId=${game.id}`)}
+                    style={styles.trendsLinkCard}>
+                    <View
+                      style={[
+                        styles.trendsIconWrap,
+                        { backgroundColor: t.primarySoft },
+                      ]}>
+                      <TrendingUp size={18} color={t.primary} strokeWidth={2.4} />
+                    </View>
+                    <View style={styles.trendsCopy}>
+                      <Text
+                        style={[
+                          styles.trendsTitle,
+                          { color: t.ink, fontFamily: BrioFonts.display },
+                        ]}>
+                        View detailed trends
+                      </Text>
+                      <Text
+                        style={[
+                          styles.trendsHint,
+                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                        ]}>
+                        Last played {formatRelativeDay(data.aggregate.lastCompletedAt, nowMs)}
+                      </Text>
+                    </View>
+                    <ChevronRight size={19} color={t.inkMuted} strokeWidth={2.4} />
+                  </TactileCard>
+                ) : null}
 
-              <QuietSection title="Recent sessions" testID="game-detail-recent">
-                {data.recent.length > 0 ? (
-                  data.recent.map((session, index) => (
-                    <SessionRow
-                      key={(session as { id: string }).id}
-                      session={session}
-                      nowMs={nowMs}
-                      divider={index < data.recent.length - 1}
-                    />
-                  ))
-                ) : (
+                <TactileCard padding={18} radius={22} testID="game-detail-recent">
                   <Text
                     style={[
-                      styles.emptyNote,
-                      { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                      styles.sectionEyebrow,
+                      styles.sectionHeading,
+                      { color: t.inkMuted, fontFamily: BrioFonts.display },
                     ]}>
-                    Nothing here yet.
+                    RECENT SESSIONS
                   </Text>
-                )}
-              </QuietSection>
-            </View>
-          )}
+                  {data.recent.length > 0 ? (
+                    data.recent.map((session, index) => (
+                      <SessionRow
+                        key={(session as { id: string }).id}
+                        session={session}
+                        nowMs={nowMs}
+                        divider={index < data.recent.length - 1}
+                      />
+                    ))
+                  ) : (
+                    <Text
+                      style={[
+                        styles.emptyNote,
+                        { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                      ]}>
+                      Nothing here yet.
+                    </Text>
+                  )}
+                </TactileCard>
+              </View>
+            )}
+          </View>
 
           <View style={styles.infoFooter}>
             <Button
@@ -581,28 +737,7 @@ export default function GameDetailScreen() {
   );
 }
 
-/** Airy, quiet secondary section with clean sans caption and hairline rows. */
-function QuietSection({
-  title,
-  testID,
-  children,
-}: {
-  title: string;
-  testID?: string;
-  children: React.ReactNode;
-}) {
-  const p = usePrismTheme();
-  return (
-    <View testID={testID} style={styles.sectionBlock}>
-      <QuietLabel color={p.inkMuted} size={11} style={styles.sectionHeading}>
-        {title}
-      </QuietLabel>
-      <View>{children}</View>
-    </View>
-  );
-}
-
-/** One quiet hairline row with tabular numeral right value. */
+/** One clean tactile list row with tabular numeral right value. */
 function FactRow({
   label,
   value,
@@ -620,10 +755,10 @@ function FactRow({
   accessibilityLabel?: string;
   divider?: boolean;
 }) {
-  const p = usePrismTheme();
+  const t = useBrioTheme();
   const rowStyle = [
     styles.factRow,
-    divider ? { borderBottomWidth: HAIRLINE, borderBottomColor: p.hairline } : null,
+    divider ? { borderBottomWidth: HAIRLINE, borderBottomColor: t.border } : null,
   ];
   const content = (
     <>
@@ -631,7 +766,7 @@ function FactRow({
         <Text
           style={[
             styles.factLabel,
-            { color: p.ink, fontFamily: PrismFonts.sans },
+            { color: t.ink, fontFamily: BrioFonts.sans },
           ]}>
           {label}
         </Text>
@@ -640,7 +775,7 @@ function FactRow({
             numberOfLines={2}
             style={[
               styles.factHint,
-              { color: p.inkMuted, fontFamily: PrismFonts.sans },
+              { color: t.inkMuted, fontFamily: BrioFonts.sans },
             ]}>
             {hint}
           </Text>
@@ -651,20 +786,13 @@ function FactRow({
           numberOfLines={1}
           style={[
             styles.factValue,
-            { color: p.ink, fontFamily: PrismFonts.mono },
+            { color: t.ink, fontFamily: BrioFonts.mono },
           ]}>
           {value}
         </Text>
       ) : null}
       {onPress ? (
-        <Text
-          aria-hidden
-          style={[
-            styles.factChevron,
-            { color: p.inkMuted },
-          ]}>
-          ›
-        </Text>
+        <ChevronRight size={17} color={t.inkMuted} strokeWidth={2.4} />
       ) : null}
     </>
   );
@@ -676,7 +804,7 @@ function FactRow({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         style={rowStyle}
-        pressedStyle={{ backgroundColor: p.surfaceRaised }}>
+        pressedStyle={{ backgroundColor: t.surfaceAlt }}>
         {content}
       </Tappable>
     );
@@ -729,11 +857,13 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: "center",
   },
-  heroVitrine: {
-    borderRadius: 34,
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 20,
+  heroFrame: {
+    borderRadius: 30,
+    borderWidth: 1.5,
+    borderBottomWidth: 5,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 22,
     alignItems: "center",
     overflow: "hidden",
   },
@@ -747,24 +877,33 @@ const styles = StyleSheet.create({
   floatingOrb: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     alignItems: "center",
     justifyContent: "center",
   },
-  sculptureStage: {
-    width: 224,
-    height: 224,
+  worldArtStage: {
+    width: 196,
+    height: 196,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: -6,
+    marginTop: -4,
   },
-  sculptureImage: {
-    width: 200,
-    height: 200,
+  worldArtTile: {
+    width: 176,
+    height: 176,
+    borderRadius: 38,
+    borderWidth: 2.5,
+    borderBottomWidth: 6,
+    overflow: "hidden",
   },
-  editorialBody: {
-    paddingTop: 22,
+  worldArtImage: {
+    width: "100%",
+    height: "100%",
+  },
+  heroBody: {
+    paddingTop: 20,
     gap: 14,
   },
   identityRow: {
@@ -773,42 +912,121 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
+  domainBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  domainDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+  },
+  domainBadgeText: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  verbChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+  },
   identityVerbText: {
-    flex: 1,
     fontSize: 13,
     fontWeight: "600",
     letterSpacing: 0.1,
   },
-  domainPill: {
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-  },
-  domainPillText: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+  gameTitle: {
+    fontSize: 32,
+    lineHeight: 37,
+    fontWeight: "800",
+    letterSpacing: -0.8,
   },
   mechanicCopy: {
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: "400",
+    fontWeight: "500",
+  },
+  bentoStrip: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 2,
+  },
+  bentoTile: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+  },
+  bentoIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bentoValue: {
+    fontSize: 19,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    fontVariant: ["tabular-nums"],
+  },
+  bentoLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.1,
+    textAlign: "center",
   },
   difficultyBlock: {
-    gap: 10,
-    paddingTop: 4,
+    gap: 9,
+    paddingTop: 2,
+  },
+  sectionEyebrow: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.9,
   },
   playButton: {
-    marginTop: 6,
+    marginTop: 4,
+  },
+  belowFoldWrap: {
+    marginTop: 22,
   },
   belowFold: {
-    gap: 28,
-  },
-  sectionBlock: {
-    gap: 8,
+    gap: 16,
   },
   sectionHeading: {
-    marginBottom: 4,
+    marginBottom: 8,
+  },
+  trendsLinkCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  trendsIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trendsCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  trendsTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  trendsHint: {
+    fontSize: 12.5,
+    fontWeight: "500",
   },
   factRow: {
     minHeight: MIN_TOUCH_TARGET,
@@ -822,8 +1040,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   factLabel: {
-    fontSize: 15,
-    fontWeight: "500",
+    fontSize: 14.5,
+    fontWeight: "600",
   },
   factHint: {
     fontSize: 12,
@@ -832,23 +1050,18 @@ const styles = StyleSheet.create({
   factValue: {
     flexShrink: 0,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
-  },
-  factChevron: {
-    fontSize: 20,
-    lineHeight: 20,
-    marginLeft: 2,
   },
   masteryRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   ringNumber: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
   masteryTexts: {
@@ -858,19 +1071,20 @@ const styles = StyleSheet.create({
   },
   masteryTitle: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: -0.2,
   },
   masteryHint: {
     fontSize: 13,
     lineHeight: 19,
+    fontWeight: "500",
   },
   emptyNote: {
     fontSize: 14,
     lineHeight: 20,
   },
   infoFooter: {
-    marginTop: 28,
+    marginTop: 24,
     alignItems: "flex-start",
     gap: 8,
   },

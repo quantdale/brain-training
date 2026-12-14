@@ -1,17 +1,16 @@
 /**
- * ProblemDisplay — PRISM Cobalt Glass Monumental Equation Stage for Fast Math.
+ * ProblemDisplay — BRIO Brilliant × Elevate Mental Math Studio Card.
  *
- * Renders `left op right =` centered inside a sleek obsidian/alabaster vitrine
- * with a subtle cobalt glass top sheen (`#60A5FA`), crisp high-contrast tabular
- * numerals, and a luminous cobalt glass answer slot that springs on digit entry.
+ * Big clean Daylight Studio white / Midnight Arcade card with a crisp electric
+ * cobalt (`#3B82F6`) accent badge, bold giant tabular JetBrainsMono digits
+ * (`44px`), and a tactile cobalt answer keywell that pops on every digit tap.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { Colors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
+import { Spacing } from '@/constants/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
@@ -23,12 +22,12 @@ export interface ProblemDisplayProps {
   input: string;
 }
 
-const COBALT_GLASS = '#60A5FA';
-const COBALT_LIGHT = '#2563EB';
+const ELECTRIC_COBALT = '#3B82F6';
+const ELECTRIC_COBALT_DARK = '#60A5FA';
+const ELECTRIC_COBALT_LIP = '#1D5ED4';
 
 export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const popScale = useRef(new Animated.Value(1)).current;
   const hasInput = input.length > 0;
@@ -38,11 +37,11 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
       popScale.setValue(1);
       return;
     }
-    popScale.setValue(hasInput ? 1.07 : 0.96);
+    popScale.setValue(hasInput ? 1.08 : 0.95);
     const anim = Animated.spring(popScale, {
       toValue: 1,
-      friction: 6,
-      tension: 260,
+      friction: 5.5,
+      tension: 270,
       useNativeDriver: true,
     });
     anim.start();
@@ -51,72 +50,96 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
     };
   }, [input, hasInput, reducedMotion, popScale]);
 
-  const cobalt = p.dark ? COBALT_GLASS : COBALT_LIGHT;
+  const cobalt = t.dark ? ELECTRIC_COBALT_DARK : ELECTRIC_COBALT;
+  const cobaltBadgeBg = ELECTRIC_COBALT;
   const slotBg = hasInput
-    ? hexAlpha(cobalt, p.dark ? 0.16 : 0.10)
-    : p.dark
-      ? 'rgba(255, 255, 255, 0.04)'
-      : p.surfaceRaised;
-  const slotBorder = hasInput ? cobalt : p.rim;
+    ? t.dark
+      ? hexAlpha(ELECTRIC_COBALT, 0.22)
+      : '#EFF6FF'
+    : t.surfaceAlt;
+  const slotBorder = hasInput ? cobalt : t.border;
+  const slotLip = hasInput
+    ? t.dark
+      ? '#1E40AF'
+      : '#93C5FD'
+    : t.cardLip;
 
   return (
     <View
       style={[
         styles.stage,
         {
-          backgroundColor: p.surface,
-          borderColor: p.hairline,
+          backgroundColor: t.surface,
+          borderColor: t.border,
+          borderBottomColor: t.cardLip,
         },
       ]}>
-      {/* Subtle cobalt glass top optical sheen */}
+      {/* Electric cobalt top studio accent badge */}
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.cobaltSheen,
-          { backgroundColor: hexAlpha(COBALT_GLASS, p.dark ? 0.65 : 0.5) },
-        ]}
-      />
+        style={styles.badgeHeader}>
+        <View
+          style={[
+            styles.cobaltBadge,
+            {
+              backgroundColor: cobaltBadgeBg,
+              borderBottomColor: ELECTRIC_COBALT_LIP,
+            },
+          ]}>
+          <View style={styles.badgeDot} />
+          <Text style={styles.badgeGlyph}>
+            {problem.secondOperator !== undefined
+              ? `${problem.operator} ${problem.secondOperator}`
+              : problem.operator}
+          </Text>
+        </View>
+      </View>
 
-      {/* Monumental centered equation readout */}
+      {/* Bold giant tabular JetBrainsMono equation readout */}
       <View style={styles.row} testID={testId(GAME_ID, 'problem-text')} accessible>
-        <Text style={[styles.operand, { color: p.ink }]} testID={testId(GAME_ID, 'problem-left')}>
+        <Text
+          style={[styles.operand, { color: t.ink }]}
+          testID={testId(GAME_ID, 'problem-left')}>
           {problem.left}
         </Text>
-        <Text style={[styles.operator, { color: p.inkSecondary }]}>
+        <Text style={[styles.operator, { color: cobalt }]}>
           {problem.operator}
         </Text>
-        <Text style={[styles.operand, { color: p.ink }]} testID={testId(GAME_ID, 'problem-right')}>
+        <Text
+          style={[styles.operand, { color: t.ink }]}
+          testID={testId(GAME_ID, 'problem-right')}>
           {problem.right}
         </Text>
         {problem.secondOperator !== undefined ? (
           <>
             <Text
-              style={[styles.operator, { color: p.inkSecondary }]}
+              style={[styles.operator, { color: cobalt }]}
               testID={testId(GAME_ID, 'problem-second-op')}>
               {problem.secondOperator}
             </Text>
             <Text
-              style={[styles.operand, { color: p.ink }]}
+              style={[styles.operand, { color: t.ink }]}
               testID={testId(GAME_ID, 'problem-second-operand')}>
               {problem.secondOperand}
             </Text>
           </>
         ) : null}
-        <Text style={[styles.equals, { color: cobalt }]}>=</Text>
+        <Text style={[styles.equals, { color: t.inkSecondary }]}>=</Text>
         <Animated.View
           style={[
             styles.answerSlot,
             {
               backgroundColor: slotBg,
               borderColor: slotBorder,
+              borderBottomColor: slotLip,
               transform: [{ scale: popScale }],
             },
           ]}>
           <Text
             style={[
               styles.answerText,
-              { color: hasInput ? cobalt : p.inkMuted },
+              { color: hasInput ? cobalt : t.inkMuted },
             ]}
             testID={testId(GAME_ID, 'answer-input')}
             accessibilityLabel={`Your answer: ${hasInput ? input : 'empty'}`}>
@@ -132,64 +155,86 @@ const styles = StyleSheet.create({
   stage: {
     position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: 24,
-    borderWidth: 1,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderBottomWidth: 5,
     paddingHorizontal: Spacing.three,
-    paddingVertical: 26,
+    paddingTop: 14,
+    paddingBottom: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    gap: 14,
   },
-  cobaltSheen: {
-    position: 'absolute',
-    top: 0,
-    left: 36,
-    right: 36,
-    height: 2,
-    borderRadius: 1,
+  badgeHeader: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cobaltBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 99,
+    borderBottomWidth: 2.5,
+  },
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: '#BFDBFE',
+  },
+  badgeGlyph: {
+    fontFamily: BrioFonts.mono,
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     flexWrap: 'wrap',
   },
   operand: {
-    fontFamily: PrismFonts.sans,
+    fontFamily: BrioFonts.mono,
     fontSize: 44,
-    lineHeight: 50,
-    fontWeight: '700',
-    letterSpacing: -1.2,
+    lineHeight: 52,
+    fontWeight: '800',
+    letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
   operator: {
-    fontFamily: PrismFonts.mono,
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: '600',
+    fontFamily: BrioFonts.mono,
+    fontSize: 34,
+    lineHeight: 42,
+    fontWeight: '800',
   },
   equals: {
-    fontFamily: PrismFonts.mono,
+    fontFamily: BrioFonts.mono,
     fontSize: 34,
-    lineHeight: 40,
+    lineHeight: 42,
     fontWeight: '700',
   },
   answerSlot: {
-    minWidth: 80,
+    minWidth: 88,
     paddingHorizontal: 16,
     paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderBottomWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   answerText: {
-    fontFamily: PrismFonts.mono,
-    fontSize: 40,
-    lineHeight: 46,
-    fontWeight: '700',
-    letterSpacing: -0.6,
+    fontFamily: BrioFonts.mono,
+    fontSize: 42,
+    lineHeight: 48,
+    fontWeight: '800',
+    letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
 });

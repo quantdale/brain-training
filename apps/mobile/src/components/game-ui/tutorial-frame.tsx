@@ -1,12 +1,11 @@
 /**
- * TutorialFrame — PRISM spacious Brilliant-style guided tutorial sheet.
+ * TutorialFrame — BRIO welcoming Brilliant-style interactive tutorial stage.
  *
- * Pure obsidian / alabaster gallery sheet with an Instrument Serif title,
- * whisper-quiet skip pill, clean interactive stage, and a tactile emerald/amber
- * inline feedback drawer with LuminousButton actions. Preserves all props and
- * testIDs.
+ * Tactile 3D-edged card with a bright header bar, chunky Skip pill, clean
+ * interactive stage, and a crisp emerald / coral instant feedback banner with
+ * physical 3D `<TactileButton>` actions. Preserves all props and testIDs.
  */
-import { AlertCircle, ArrowRight, Check } from 'lucide-react-native';
+import { AlertCircle, ArrowRight, Check, Sparkles } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
 import {
   Pressable,
@@ -18,9 +17,9 @@ import {
 } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { TactileButton } from '@/brio/components';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/constants/theme';
-import { LuminousButton, SerifHeading } from '@/prism/primitives';
-import { PrismFonts, hexAlpha, usePrismTheme } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 /** Inline Brilliant-style feedback drawer model for interactive tutorials. */
@@ -39,7 +38,7 @@ export interface TutorialFrameProps extends PropsWithChildren {
   scrollable?: boolean;
   /**
    * Optional Brilliant-style inline feedback drawer rendered below the
-   * interactive tutorial body in high-contrast emerald (`correct`) or amber
+   * interactive tutorial body in high-contrast emerald (`correct`) or coral
    * (`wrong`) surface.
    */
   feedback?: TutorialFeedback | null;
@@ -60,11 +59,12 @@ export function TutorialFrame({
   onSkip,
   skipLabel = 'Skip',
 }: TutorialFrameProps) {
-  const p = usePrismTheme();
+  const t = useBrioTheme();
   const { height } = useWindowDimensions();
   const isCorrect = feedback?.status === 'correct';
-  const feedbackAccent = isCorrect ? p.emerald : p.amber;
-  const feedbackBg = isCorrect ? p.emeraldSoft : p.amberSoft;
+  const feedbackAccent = isCorrect ? t.mint : t.coral;
+  const feedbackBg = isCorrect ? t.mintSoft : t.coralSoft;
+  const feedbackText = isCorrect ? t.mintText : t.coralText;
 
   return (
     <View
@@ -72,18 +72,41 @@ export function TutorialFrame({
       style={[
         styles.sheet,
         {
-          backgroundColor: p.surface,
-          borderColor: p.hairline,
+          backgroundColor: t.surface,
+          borderColor: t.border,
+          borderBottomColor: t.cardLip,
         },
       ]}>
       <View
         style={[
           styles.headerBar,
-          { borderBottomColor: p.hairline },
+          {
+            backgroundColor: t.dark ? t.surfaceAlt : t.primarySoft,
+            borderBottomColor: t.border,
+          },
         ]}>
-        <SerifHeading size={24} color={p.ink}>
-          Guided practice
-        </SerifHeading>
+        <View style={styles.headerLeading}>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={[
+              styles.headerIconChip,
+              {
+                backgroundColor: t.primary,
+                borderBottomColor: t.primaryLip,
+              },
+            ]}>
+            <Sparkles size={15} color={t.primaryOn} strokeWidth={2.4} />
+          </View>
+          <Text
+            style={[
+              styles.headerTitle,
+              { color: t.ink, fontFamily: BrioFonts.display },
+            ]}>
+            Guided practice
+          </Text>
+        </View>
+
         {onSkip ? (
           <Pressable
             onPress={onSkip}
@@ -93,18 +116,16 @@ export function TutorialFrame({
             style={({ pressed }) => [
               styles.skipButton,
               {
-                backgroundColor: pressed
-                  ? p.surfaceRaised
-                  : p.dark
-                    ? 'rgba(255, 255, 255, 0.06)'
-                    : 'rgba(12, 13, 17, 0.05)',
-                borderColor: p.hairline,
+                backgroundColor: pressed ? t.surfaceAlt : t.surface,
+                borderColor: t.border,
+                borderBottomColor: t.cardLip,
               },
+              pressed ? { transform: [{ translateY: 1 }] } : null,
             ]}>
             <Text
               style={[
                 styles.skipLabel,
-                { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                { color: t.inkSecondary, fontFamily: BrioFonts.display },
               ]}>
               {skipLabel}
             </Text>
@@ -133,7 +154,7 @@ export function TutorialFrame({
             styles.feedbackDrawer,
             {
               backgroundColor: feedbackBg,
-              borderTopColor: hexAlpha(feedbackAccent, 0.3),
+              borderTopColor: hexAlpha(feedbackAccent, t.dark ? 0.42 : 0.32),
             },
           ]}>
           <View style={styles.feedbackHeader}>
@@ -142,12 +163,15 @@ export function TutorialFrame({
               importantForAccessibility="no"
               style={[
                 styles.feedbackBadge,
-                { backgroundColor: feedbackAccent },
+                {
+                  backgroundColor: feedbackAccent,
+                  borderBottomColor: isCorrect ? t.mintLip : t.coralLip,
+                },
               ]}>
               {isCorrect ? (
-                <Check size={14} color="#050608" strokeWidth={3} />
+                <Check size={15} color="#FFFFFF" strokeWidth={3} />
               ) : (
-                <AlertCircle size={14} color="#050608" strokeWidth={2.6} />
+                <AlertCircle size={15} color="#FFFFFF" strokeWidth={2.6} />
               )}
             </View>
             <Text
@@ -156,21 +180,21 @@ export function TutorialFrame({
               style={[
                 styles.feedbackMessage,
                 {
-                  color: p.ink,
-                  fontFamily: PrismFonts.sans,
+                  color: feedbackText,
+                  fontFamily: BrioFonts.sans,
                 },
               ]}>
               {feedback.message}
             </Text>
           </View>
           {feedback.actionLabel && feedback.onAction ? (
-            <LuminousButton
+            <TactileButton
               label={feedback.actionLabel}
               onPress={feedback.onAction}
-              variant={isCorrect ? 'luminous' : 'glass'}
-              trailing={
+              tone={isCorrect ? 'mint' : 'coral'}
+              rightIcon={
                 isCorrect ? (
-                  <ArrowRight size={17} color={p.ctaInk} strokeWidth={2.2} />
+                  <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                 ) : undefined
               }
               testID={testId(gameId, 'tutorial-feedback-action')}
@@ -184,17 +208,38 @@ export function TutorialFrame({
 
 const styles = StyleSheet.create({
   sheet: {
-    borderRadius: 28,
-    borderWidth: 1,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     overflow: 'hidden',
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 22,
+    gap: 12,
+    paddingHorizontal: 20,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1.5,
+  },
+  headerLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
+  headerIconChip: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderBottomWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   skipButton: {
     minHeight: MIN_TOUCH_TARGET - 8,
@@ -203,20 +248,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 2.5,
   },
   skipLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: -0.1,
   },
   body: {
-    padding: 24,
+    padding: 22,
     gap: Spacing.three,
   },
   feedbackDrawer: {
-    borderTopWidth: 1,
-    paddingHorizontal: 22,
+    borderTopWidth: 1.5,
+    paddingHorizontal: 20,
     paddingVertical: 18,
     gap: 16,
   },
@@ -226,9 +272,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   feedbackBadge: {
-    width: 26,
-    height: 26,
+    width: 28,
+    height: 28,
     borderRadius: 999,
+    borderBottomWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -236,6 +283,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

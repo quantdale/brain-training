@@ -1,20 +1,19 @@
 /**
- * CurrentGuess — PRISM Obsidian-Cyan Deduction Strip for Code Cracker.
+ * CurrentGuess — BRIO 3D Tabletop Active Guess Row for Code Cracker.
  *
- * Recessed circular glass wells with a luminous Optical Cyan (`#22D3EE`)
- * active-slot ring, spring-popped luminous crystal orbs (with specular
- * highlight dot + `PegSymbol`), and a clean clear action when tokens are queued.
+ * Clean recessed circular peg wells on a tactile keycap tray (`borderBottomWidth: 4`)
+ * with an inviting active-slot highlight, spring-popped glossy 3D color marbles
+ * (specular shine dot + beveled bottom lip + `PegSymbol`), and a clean clear action.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { Colors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
+import { Spacing } from '@/constants/theme';
 import { testId } from '@/sdk';
 
-import { COLOR_NAMES, COLOR_PALETTE } from './color-picker';
+import { COLOR_LIP_PALETTE, COLOR_NAMES, COLOR_PALETTE } from './color-picker';
 import { GameButton } from './button';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 import { useCodePegSize } from './use-code-peg-size';
@@ -31,9 +30,6 @@ export interface CurrentGuessProps {
   onClear?: () => void;
 }
 
-const OBSIDIAN_CYAN = '#22D3EE';
-const CYAN_LIGHT = '#0891B2';
-
 function CipherSlot({
   index,
   colorIndex,
@@ -45,8 +41,7 @@ function CipherSlot({
   isActiveNext: boolean;
   pegSize: number;
 }) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const popAnim = useRef(new Animated.Value(1)).current;
 
@@ -55,11 +50,11 @@ function CipherSlot({
       popAnim.setValue(1);
       return;
     }
-    popAnim.setValue(0.76);
+    popAnim.setValue(0.74);
     const anim = Animated.spring(popAnim, {
       toValue: 1,
-      friction: 5.8,
-      tension: 280,
+      stiffness: 340,
+      damping: 16,
       useNativeDriver: true,
     });
     anim.start();
@@ -68,66 +63,78 @@ function CipherSlot({
     };
   }, [colorIndex, reducedMotion, popAnim]);
 
-  const cyan = p.dark ? OBSIDIAN_CYAN : CYAN_LIGHT;
+  const logicAccent = t.domains.logic;
   const radius = Math.round(pegSize / 2);
-  const specSize = Math.max(5, Math.round(pegSize * 0.15));
+  const specW = Math.max(6, Math.round(pegSize * 0.18));
+  const specH = Math.max(4, Math.round(pegSize * 0.13));
+
+  const isFilled = colorIndex !== null;
 
   return (
     <Animated.View
       testID={testId(GAME_ID, 'guess-peg', String(index))}
       accessibilityLabel={
-        colorIndex !== null
+        isFilled
           ? `Slot ${index + 1}: ${COLOR_NAMES[colorIndex]} ${PEG_SHAPE_NAMES[colorIndex]}`
           : `Slot ${index + 1}: empty`
       }
       style={[
         styles.peg,
-        {
-          width: pegSize,
-          height: pegSize,
-          borderRadius: radius,
-          backgroundColor:
-            colorIndex !== null
-              ? COLOR_PALETTE[colorIndex]
-              : isActiveNext
-                ? hexAlpha(cyan, p.dark ? 0.12 : 0.08)
-                : p.dark
-                  ? '#12151E'
-                  : p.surfaceRaised,
-          borderColor:
-            colorIndex !== null
-              ? 'rgba(255, 255, 255, 0.42)'
-              : isActiveNext
-                ? cyan
-                : p.hairline,
-          borderWidth: colorIndex !== null || isActiveNext ? 1.5 : 1,
-          transform: [{ scale: popAnim }],
-        },
+        isFilled
+          ? {
+              width: pegSize,
+              height: pegSize,
+              borderRadius: radius,
+              backgroundColor: COLOR_PALETTE[colorIndex],
+              borderWidth: 1.5,
+              borderColor: 'rgba(255, 255, 255, 0.42)',
+              borderBottomWidth: 3.5,
+              borderBottomColor: COLOR_LIP_PALETTE[colorIndex],
+              transform: [{ scale: popAnim }],
+            }
+          : {
+              width: pegSize,
+              height: pegSize,
+              borderRadius: radius,
+              backgroundColor: isActiveNext ? logicAccent.soft : t.surfaceAlt,
+              borderWidth: isActiveNext ? 2 : 1.5,
+              borderTopWidth: isActiveNext ? 2 : 3,
+              borderColor: isActiveNext ? logicAccent.accent : t.border,
+              borderTopColor: isActiveNext ? logicAccent.accent : t.cardLip,
+              transform: [{ scale: popAnim }],
+            },
       ]}>
-      {colorIndex !== null ? (
+      {isFilled ? (
         <>
           <View
-            style={[styles.refractiveRim, { borderRadius: Math.max(0, radius - 2) }]}
+            style={[
+              styles.domeSheen,
+              {
+                height: Math.max(8, Math.round(pegSize * 0.3)),
+                borderRadius: radius,
+              },
+            ]}
             pointerEvents="none"
           />
           <View
             style={[
               styles.specularDot,
               {
-                width: specSize,
-                height: specSize,
-                borderRadius: specSize / 2,
+                width: specW,
+                height: specH,
+                borderRadius: specH / 2,
               },
             ]}
             pointerEvents="none"
           />
-          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.52)} />
+          <View style={styles.lowerShade} pointerEvents="none" />
+          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.5)} />
         </>
       ) : (
         <View
           style={[
             styles.emptyDot,
-            { backgroundColor: isActiveNext ? cyan : p.inkMuted },
+            { backgroundColor: isActiveNext ? logicAccent.accent : t.inkMuted },
             !isActiveNext && styles.emptyDotQuiet,
           ]}
           pointerEvents="none"
@@ -143,37 +150,61 @@ export function CurrentGuess({
   showClear = false,
   onClear,
 }: CurrentGuessProps) {
-  const theme = useTheme();
-  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
+  const t = useBrioTheme();
   const { pegSize, onLayout } = useCodePegSize(codeLength);
-  const cyan = p.dark ? OBSIDIAN_CYAN : CYAN_LIGHT;
+  const logicAccent = t.domains.logic;
   const isFull = currentGuess.length === codeLength;
 
   return (
     <View style={styles.container} testID={testId(GAME_ID, 'current-guess')}>
       <View
         style={[
-          styles.deductionStrip,
+          styles.deductionTray,
           {
-            backgroundColor: p.surface,
-            borderColor: isFull ? hexAlpha(cyan, 0.55) : p.hairline,
+            backgroundColor: t.surface,
+            borderColor: isFull ? hexAlpha(t.mint, 0.72) : t.border,
+            borderBottomColor: isFull ? t.mintLip : t.cardLip,
           },
         ]}>
-        {/* Whisper-thin optical cyan top glint */}
+        {/* Crisp top inner edge highlight */}
         <View
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants"
           style={[
-            styles.topGlint,
-            { backgroundColor: hexAlpha(cyan, isFull ? 0.72 : 0.28) },
+            styles.topHighlight,
+            {
+              backgroundColor: isFull
+                ? hexAlpha(t.mint, 0.55)
+                : t.dark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(255, 255, 255, 0.9)',
+            },
           ]}
         />
 
         <View style={styles.stripMeta} importantForAccessibility="no-hide-descendants">
-          <View style={[styles.statusDot, { backgroundColor: isFull ? p.emerald : cyan }]} />
-          <Text style={[styles.stripCount, { color: p.inkSecondary }]}>
-            {currentGuess.length}/{codeLength}
-          </Text>
+          <View
+            style={[
+              styles.countPill,
+              {
+                backgroundColor: isFull ? t.mintSoft : logicAccent.soft,
+                borderColor: isFull ? hexAlpha(t.mint, 0.4) : logicAccent.softBorder,
+              },
+            ]}>
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: isFull ? t.mint : logicAccent.accent },
+              ]}
+            />
+            <Text
+              style={[
+                styles.stripCount,
+                { color: isFull ? t.mintText : logicAccent.softText },
+              ]}>
+              {currentGuess.length}/{codeLength}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.pegs} onLayout={onLayout} testID={testId(GAME_ID, 'guess-pegs')}>
@@ -211,30 +242,39 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     width: '100%',
   },
-  deductionStrip: {
+  deductionTray: {
     position: 'relative',
     width: '100%',
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     paddingHorizontal: Spacing.three,
     paddingTop: 12,
     paddingBottom: 16,
-    gap: 10,
+    gap: 12,
     overflow: 'hidden',
   },
-  topGlint: {
+  topHighlight: {
     position: 'absolute',
-    top: 0,
-    left: 32,
-    right: 32,
-    height: 1.5,
-    borderRadius: 1,
+    top: 1,
+    left: 24,
+    right: 24,
+    height: 2,
+    borderRadius: 99,
   },
   stripMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
+  },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 99,
+    borderWidth: 1,
   },
   statusDot: {
     width: 6,
@@ -242,9 +282,9 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   stripCount: {
-    fontFamily: PrismFonts.mono,
+    fontFamily: BrioFonts.mono,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   pegs: {
@@ -259,27 +299,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  refractiveRim: {
+  domeSheen: {
     position: 'absolute',
     top: 2,
-    right: 2,
-    bottom: 2,
-    left: 2,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    left: 5,
+    right: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   specularDot: {
     position: 'absolute',
     top: 5,
     left: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    transform: [{ rotate: '-20deg' }],
+  },
+  lowerShade: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.14)',
   },
   emptyDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   emptyDotQuiet: {
-    opacity: 0.32,
+    opacity: 0.34,
   },
 });

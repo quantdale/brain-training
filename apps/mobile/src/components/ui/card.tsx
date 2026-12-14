@@ -1,51 +1,29 @@
 /**
- * `Card` — the app's single surface primitive.
+ * `Card` — BRIO tactile consumer surface primitive.
  *
- * The campaign-024 recon found every screen stacking identical white cards, so
- * hierarchy was flat everywhere. Campaign 051 adds a second axis: surfaces
- * declare a shape language as well as a role. A poster card can be graphic and
- * flat while an analytics group stays quiet; no screen has to hand-roll the
- * radius/elevation/border combination.
- *
- * `tone` paints a family's soft fill (success/warning/danger/xp/streak/domain)
- * for state, so a callout never invents its own colour.
+ * Crisp rounded 18–22px corners with physical 3D bottom lip depth (`borderBottomWidth`)
+ * so every screen and game across the entire 35-game catalog shares one unified,
+ * tactile Daylight Studio / Midnight Arcade craft language.
  */
 
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
-import { Elevation, Radii, Spacing, type ElevationName, type ThemeColor } from '@/theme/tokens';
+import { Elevation, Spacing, type ElevationName, type ThemeColor } from '@/theme/tokens';
 import { Tappable } from './tappable';
-import { HAIRLINE } from './radius';
 import type { FeedbackEvent } from '@/sdk';
 
-/** Visual role of a card.
- *  Change 076 adds `stage`: the immersive charcoal panel of the Training-Studio
- *  lock (REFERENCE_LOCK.md) — white reading type, borders instead of shadows,
- *  the surface that hosts a mechanic or a result artifact. */
 export type CardVariant = 'plain' | 'outlined' | 'raised' | 'hero' | 'stage';
-
-/** Geometry language for the surface. `poster` is reserved for game worlds. */
 export type CardShape = 'block' | 'soft' | 'poster';
-
-/** Internal padding steps. */
 export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
 
-/**
- * Props accepted by {@link Card}. Remaining View props (live regions,
- * `pointerEvents`, layout callbacks) pass straight through, because a card is
- * often the element that carries an announcement or an interaction boundary.
- */
 export interface CardProps extends Omit<ViewProps, 'style' | 'children' | 'hitSlop'> {
   children: ReactNode;
   variant?: CardVariant;
-  /** Signal Arcade geometry; defaults to soft for heroes and block elsewhere. */
   shape?: CardShape;
-  /** Family soft-fill token (e.g. `successSoft`, `xpSoft`) used as background. */
   tone?: ThemeColor | null;
   padding?: CardPadding;
-  /** Makes the whole card pressable while keeping the card's own presentation. */
   onPress?: () => void;
   feedback?: FeedbackEvent | false;
   testID?: string;
@@ -69,10 +47,6 @@ const ELEVATION_BY_VARIANT: Record<CardVariant, ElevationName> = {
   stage: 'raised',
 };
 
-/**
- * Surface primitive. Renders a pressable variant when `onPress` is supplied so
- * a tappable card shares the same interaction contract as every other control.
- */
 export function Card({
   children,
   variant = 'plain',
@@ -98,17 +72,16 @@ export function Card({
           : theme.surface,
     borderRadius:
       shape === 'poster'
-        ? Radii.small
-        : shape === 'soft' || variant === 'hero'
-          ? Radii.large
-          : Radii.medium,
+        ? 18
+        : shape === 'soft' || variant === 'hero' || variant === 'stage'
+          ? 22
+          : 18,
     padding: PADDING[padding],
     ...Elevation[ELEVATION_BY_VARIANT[variant]],
-    ...(variant === 'outlined' || shape === 'poster'
-      ? { borderWidth: shape === 'poster' ? 2 : HAIRLINE, borderColor: theme.border }
-      : variant === 'stage'
-        ? { borderWidth: 1.5, borderColor: theme.border }
-        : null),
+    borderWidth: 1.5,
+    borderColor: theme.border,
+    borderBottomWidth: variant === 'stage' || variant === 'hero' || variant === 'raised' ? 4 : 3,
+    borderBottomColor: theme.borderStrong,
   };
 
   if (onPress) {
@@ -120,7 +93,14 @@ export function Card({
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}
         style={[styles.card, surface, style]}
-        pressedStyle={{ backgroundColor: tone ? theme[tone] : variant === 'stage' ? theme.surfaceRaised : theme.backgroundSelected, opacity: 0.94 }}
+        pressedStyle={{
+          backgroundColor: tone
+            ? theme[tone]
+            : variant === 'stage'
+              ? theme.surfaceRaised
+              : theme.backgroundSelected,
+          opacity: 0.94,
+        }}
         {...rest}>
         {children}
       </Tappable>
@@ -130,9 +110,6 @@ export function Card({
   return (
     <View
       testID={testID}
-      // A non-pressable card can still be the element a screen reader lands
-      // on (a streak summary, a reward block), so the label is applied here
-      // too rather than only on the pressable variant.
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       style={[styles.card, surface, style]}

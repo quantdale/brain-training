@@ -1,19 +1,18 @@
 /**
- * Results — `/results` (PRISM Opal-style Crystal Reveal Ceremony).
+ * Results — `/results` (BRIO Joyful Victory Ceremony).
  *
- * Centered floating 3D sculpture (`PRISM_HERO_ART.apexRelic` on strong / PB
- * outcomes, domain 3D sculpture otherwise) with radial AuraHalo and
- * `<ParticleBurst />`, monumental Instrument Serif outcome headline, huge
- * tabular JetBrainsMono score `%`, clean hairline-separated Session details,
- * Rating movement, and Recent sessions rows, and luminous white/obsidian pill
- * action buttons.
+ * Floating `BRIO_ART.pipCelebrate` (on personal-best or strong outcomes >= 0.72)
+ * or bespoke 3D domain world artwork (`getBrioWorldByCategory(...).art`), radial
+ * `<ConfettiBurst />`, bold Manrope outcome headline, big tabular JetBrainsMono
+ * `%` score, XP reward pill, tactile stat cards for Session details, Rating
+ * movement, and Recent sessions, and chunky 3D `<TactileButton>` CTAs.
  *
  * Preserves ALL DB queries, personal-best COUNT pushdown, workout-advance CAS
  * hook, once-per-session celebration guard, retired-game handling, accessibility
  * contracts, and every `results-*` testID.
  */
 
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react-native";
 import {
   Link,
   router,
@@ -25,6 +24,19 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { formatDayLabel } from "@/analytics/format";
+import { BRIO_ART, getBrioWorldByCategory } from "@/brio/artwork";
+import {
+  ConfettiBurst,
+  FloatingBob,
+  TactileButton,
+  TactileCard,
+} from "@/brio/components";
+import {
+  BrioFonts,
+  domainKeyForCategory,
+  hexAlpha,
+  useBrioTheme,
+} from "@/brio/theme";
 import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import {
   SessionResultRewardCard,
@@ -45,10 +57,6 @@ import {
 import { Radii, Spacing } from "@/constants/theme";
 import type { AppDatabase, GameSessionRecord } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
-import { PRISM_HERO_ART, getPrismWorldByCategory } from "@/prism/artwork";
-import { AuraHalo, LevitatingFloat, ParticleBurst } from "@/prism/juice";
-import { LuminousButton, PrismRule, QuietLabel, SerifHeading } from "@/prism/primitives";
-import { PrismFonts, hexAlpha, usePrismTheme } from "@/prism/theme";
 import { getGameDefinition, resolveGameMetadata } from "@/registry/registry";
 import { finishWorkout } from "@/routing/finish-workout";
 import { parseCanonicalSessionId } from "@/routing/route-params";
@@ -145,7 +153,7 @@ export default function ResultsScreen() {
   const parsedSessionId = hasExplicitId ? parseCanonicalSessionId(rawId) : null;
   const isMalformedId = hasExplicitId && parsedSessionId === null;
   const sessionId = hasExplicitId ? (parsedSessionId ?? undefined) : undefined;
-  const p = usePrismTheme();
+  const t = useBrioTheme();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [mountedAt] = useState(() => Date.now());
@@ -235,17 +243,31 @@ export default function ResultsScreen() {
         ] ?? difficultyValue.level)
       : "—";
   const nextGame = nextGameId ? getGameDefinition(nextGameId) : undefined;
-  const world = getPrismWorldByCategory(game?.primaryCategory);
-  const nextWorld = nextGame ? getPrismWorldByCategory(nextGame.primaryCategory) : null;
+  const world = getBrioWorldByCategory(game?.primaryCategory);
+  const domainSwatch = t.domains[domainKeyForCategory(game?.primaryCategory)];
+  const nextWorld = nextGame ? getBrioWorldByCategory(nextGame.primaryCategory) : null;
   const band = performanceBand(session?.normalizedResult ?? Number.NaN);
   const isStrongOrPb =
     session !== null &&
     (showPersonalBest ||
       band.label === "Outstanding" ||
       band.label === "Strong run");
-  const heroArt = isStrongOrPb ? PRISM_HERO_ART.apexRelic : world.artwork;
-  const heroGlow = isStrongOrPb ? "#F5C953" : world.glow;
-  const heroSecondaryGlow = isStrongOrPb ? "#A5B4FC" : world.secondaryGlow;
+  const isCelebrate =
+    session !== null && (showPersonalBest || session.normalizedResult >= 0.72);
+  const heroArt = isCelebrate ? BRIO_ART.pipCelebrate : world.art;
+  const heroBg = isCelebrate
+    ? t.dark
+      ? "#241D14"
+      : "#FFF8EB"
+    : t.dark
+      ? world.darkBg
+      : world.pastelBg;
+  const heroBorder = isCelebrate
+    ? hexAlpha(t.amber, t.dark ? 0.44 : 0.36)
+    : domainSwatch.softBorder;
+  const heroLip = isCelebrate
+    ? hexAlpha(t.amberLip, t.dark ? 0.58 : 0.34)
+    : hexAlpha(domainSwatch.lip, t.dark ? 0.52 : 0.32);
 
   const summaryMetrics = useMemo<readonly SessionResultMetric[]>(() => {
     if (!session) return [];
@@ -291,7 +313,7 @@ export default function ResultsScreen() {
   );
 
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: p.canvas }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: t.canvas }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -304,23 +326,21 @@ export default function ResultsScreen() {
               accessibilityLabel="Back"
               onPress={goBack}
               style={({ pressed }) => [
-                styles.backOrb,
+                styles.backBtn,
                 {
-                  backgroundColor: pressed
-                    ? p.surfaceRaised
-                    : p.dark
-                      ? "rgba(255, 255, 255, 0.07)"
-                      : "rgba(12, 13, 17, 0.06)",
-                  borderColor: p.hairline,
+                  backgroundColor: pressed ? t.surfaceAlt : t.surface,
+                  borderColor: t.border,
+                  borderBottomColor: t.cardLip,
                 },
+                pressed ? { transform: [{ translateY: 1.5 }] } : null,
               ]}>
-              <ArrowLeft size={18} color={p.ink} strokeWidth={2.2} />
+              <ArrowLeft size={19} color={t.ink} strokeWidth={2.4} />
             </Pressable>
             <Text
               testID="results-title"
               style={[
                 styles.screenTitle,
-                { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
               Results
             </Text>
@@ -358,61 +378,83 @@ export default function ResultsScreen() {
             <>
               <Entrance index={0}>
                 <View style={styles.summaryRoot}>
-                  {/* PRISM Opal-style Crystal Reveal Ceremony */}
+                  {/* BRIO Joyful Victory Ceremony Card */}
                   <View
                     testID="results-summary"
                     accessibilityLiveRegion="polite"
                     style={[
-                      styles.ceremonyStage,
+                      styles.ceremonyCard,
                       {
-                        backgroundColor: "#000000",
-                        borderColor: p.dark ? "transparent" : "rgba(12, 13, 17, 0.08)",
-                        borderWidth: p.dark ? 0 : 1,
+                        backgroundColor: heroBg,
+                        borderColor: heroBorder,
+                        borderBottomColor: heroLip,
                       },
                     ]}>
-                    <ParticleBurst
-                      trigger={isStrongOrPb ? 1 : 0}
-                      color={heroGlow}
-                      radius={136}
+                    <ConfettiBurst
+                      trigger={isCelebrate ? 1 : 0}
+                      count={18}
+                      radius={122}
                     />
 
                     <View style={styles.metaHeader}>
-                      <Text
-                        testID="results-game"
-                        numberOfLines={1}
+                      <View
                         style={[
-                          styles.gameNameLabel,
-                          { fontFamily: PrismFonts.sans },
+                          styles.gameTagPill,
+                          {
+                            backgroundColor: t.surface,
+                            borderColor: domainSwatch.softBorder,
+                          },
                         ]}>
-                        {gameMeta?.name ?? session.gameId}
-                      </Text>
+                        <View
+                          style={[
+                            styles.gameTagDot,
+                            { backgroundColor: domainSwatch.accent },
+                          ]}
+                        />
+                        <Text
+                          testID="results-game"
+                          numberOfLines={1}
+                          style={[
+                            styles.gameNameLabel,
+                            { color: domainSwatch.softText, fontFamily: BrioFonts.display },
+                          ]}>
+                          {gameMeta?.name ?? session.gameId}
+                        </Text>
+                      </View>
                       <Text
                         testID="results-timestamp"
                         style={[
                           styles.timestampText,
-                          { fontFamily: PrismFonts.sans },
+                          { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                         ]}>
                         Played {formatRelativeDay(session.completedAt, mountedAt)}
                       </Text>
                     </View>
 
-                    <View style={styles.sculptureWrap}>
-                      <AuraHalo
-                        color={heroGlow}
-                        secondaryColor={heroSecondaryGlow}
-                        size={250}
-                        intensity={isStrongOrPb ? 0.48 : 0.36}
-                        style={StyleSheet.absoluteFill}
-                      />
-                      <LevitatingFloat amplitude={5.5} duration={3400}>
-                        <Image
-                          source={heroArt}
-                          style={styles.sculptureImage}
-                          resizeMode="contain"
-                          accessibilityIgnoresInvertColors
-                          testID="results-world"
-                        />
-                      </LevitatingFloat>
+                    <View style={styles.artStage}>
+                      <FloatingBob amplitude={5} duration={2800}>
+                        <View
+                          style={[
+                            styles.artFrame,
+                            {
+                              backgroundColor: t.surface,
+                              borderColor: isCelebrate
+                                ? hexAlpha(t.amber, 0.5)
+                                : domainSwatch.softBorder,
+                              borderBottomColor: isCelebrate
+                                ? t.amberLip
+                                : domainSwatch.lip,
+                            },
+                          ]}>
+                          <Image
+                            source={heroArt}
+                            style={styles.artImage}
+                            resizeMode="cover"
+                            accessibilityIgnoresInvertColors
+                            testID="results-world"
+                          />
+                        </View>
+                      </FloatingBob>
                     </View>
 
                     {showPersonalBest ? (
@@ -421,34 +463,59 @@ export default function ResultsScreen() {
                         style={[
                           styles.pbPill,
                           {
-                            backgroundColor: "rgba(245, 201, 83, 0.14)",
-                            borderColor: "rgba(245, 201, 83, 0.38)",
+                            backgroundColor: t.amberSoft,
+                            borderColor: hexAlpha(t.amber, t.dark ? 0.5 : 0.42),
                           },
                         ]}>
-                        <Sparkles size={13} color="#F5C953" strokeWidth={2.2} />
+                        <Sparkles size={14} color={t.amber} strokeWidth={2.4} />
                         <Text
                           style={[
                             styles.pbPillText,
-                            { color: "#F5C953", fontFamily: PrismFonts.sans },
+                            { color: t.amberText, fontFamily: BrioFonts.display },
                           ]}>
                           New personal best
                         </Text>
                       </View>
                     ) : null}
 
-                    <SerifHeading size={38} color="#F7F8FA" align="center">
-                      <Text testID="results-band">{band.label}</Text>
-                    </SerifHeading>
+                    <Text
+                      testID="results-band"
+                      style={[
+                        styles.headline,
+                        { color: t.ink, fontFamily: BrioFonts.display },
+                      ]}>
+                      {band.label}
+                    </Text>
 
                     <View testID="results-ring" style={styles.scoreBlock}>
                       <AnimatedNumber
                         value={Math.round(session.normalizedResult * 100)}
                         format={(n) => `${Math.round(n)}%`}
                         type="numeralXl"
-                        themeColor="stageInk"
+                        themeColor="text"
                         testID="results-score"
                       />
                     </View>
+
+                    {session.xp > 0 ? (
+                      <View
+                        style={[
+                          styles.rewardPill,
+                          {
+                            backgroundColor: t.amberSoft,
+                            borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.35),
+                          },
+                        ]}>
+                        <Zap size={14} color={t.amber} fill={t.amber} strokeWidth={2.2} />
+                        <Text
+                          style={[
+                            styles.rewardPillText,
+                            { color: t.amberText, fontFamily: BrioFonts.mono },
+                          ]}>
+                          +{Math.round(session.xp)} XP
+                        </Text>
+                      </View>
+                    ) : null}
 
                     {gameMeta?.retired ? (
                       <Badge
@@ -481,24 +548,25 @@ export default function ResultsScreen() {
                       style={[
                         styles.workoutCompleteCard,
                         {
-                          backgroundColor: p.emeraldSoft,
-                          borderColor: hexAlpha(p.emerald, 0.34),
+                          backgroundColor: t.mintSoft,
+                          borderColor: hexAlpha(t.mint, t.dark ? 0.45 : 0.35),
+                          borderBottomColor: hexAlpha(t.mintLip, t.dark ? 0.55 : 0.32),
                         },
                       ]}>
                       <View style={styles.completeRow}>
-                        <Sparkles size={19} color={p.emerald} strokeWidth={2.2} />
+                        <Sparkles size={20} color={t.mint} strokeWidth={2.4} />
                         <View style={styles.completeText}>
                           <Text
                             style={[
                               styles.completeHeadline,
-                              { color: p.emerald, fontFamily: PrismFonts.sans },
+                              { color: t.mintText, fontFamily: BrioFonts.display },
                             ]}>
                             Workout complete
                           </Text>
                           <Text
                             style={[
                               styles.subtleBody,
-                              { color: p.ink, fontFamily: PrismFonts.sans },
+                              { color: t.ink, fontFamily: BrioFonts.sans },
                             ]}>
                             {workoutInstance?.gameIds.length
                               ? (workoutInstance.skippedIndices?.length ?? 0) > 0
@@ -510,7 +578,7 @@ export default function ResultsScreen() {
                             <Text
                               style={[
                                 styles.subtleMeta,
-                                { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                                { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                               ]}>
                               {(workoutInstance.skippedIndices?.length ?? 0) > 0
                                 ? "Your played games and workout progress are saved."
@@ -523,54 +591,55 @@ export default function ResultsScreen() {
                   ) : null}
 
                   {nextGameId && !workoutCompleted ? (
-                    <View
+                    <TactileCard
                       testID="results-next-context"
-                      style={[
-                        styles.upNextCard,
-                        {
-                          backgroundColor: p.surface,
-                          borderColor: p.hairline,
-                        },
-                      ]}>
+                      padding={14}
+                      radius={22}
+                      style={styles.upNextCard}>
                       {nextWorld ? (
-                        <View style={styles.upNextThumb}>
-                          <AuraHalo
-                            color={nextWorld.glow}
-                            size={76}
-                            intensity={0.38}
-                            style={StyleSheet.absoluteFill}
-                          />
+                        <View
+                          style={[
+                            styles.upNextThumb,
+                            {
+                              backgroundColor: t.dark ? nextWorld.darkBg : nextWorld.pastelBg,
+                              borderColor: hexAlpha(nextWorld.accent, 0.3),
+                            },
+                          ]}>
                           <Image
-                            source={nextWorld.artwork}
+                            source={nextWorld.art}
                             style={styles.upNextArt}
-                            resizeMode="contain"
+                            resizeMode="cover"
                             accessibilityIgnoresInvertColors
                           />
                         </View>
                       ) : null}
                       <View style={styles.upNextCopy}>
-                        <QuietLabel color={p.inkMuted} size={10}>
-                          Up next
-                        </QuietLabel>
+                        <Text
+                          style={[
+                            styles.eyebrowText,
+                            { color: t.inkMuted, fontFamily: BrioFonts.display },
+                          ]}>
+                          UP NEXT
+                        </Text>
                         <Text
                           testID="results-next-title"
                           style={[
                             styles.upNextTitle,
-                            { color: p.ink, fontFamily: PrismFonts.sans },
+                            { color: t.ink, fontFamily: BrioFonts.display },
                           ]}>
                           {nextGame?.name ?? nextGameId}
                         </Text>
                         <Text
                           style={[
                             styles.subtleMeta,
-                            { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                            { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                           ]}>
                           {workoutInstance?.gameIds.length && nextProvenance
                             ? `Game ${nextProvenance.legIndex + 1} of ${workoutInstance.gameIds.length} · progress saved`
                             : "Your workout progress is saved."}
                         </Text>
                       </View>
-                    </View>
+                    </TactileCard>
                   ) : null}
 
                   {workoutAdvanceError ? (
@@ -590,47 +659,47 @@ export default function ResultsScreen() {
 
                   <View style={styles.ctaBlock}>
                     {!workoutCompleted && nextGameId ? (
-                      <LuminousButton
-                        variant="luminous"
-                        label="Next game"
+                      <TactileButton
+                        tone="primary"
+                        label="Next Game"
                         sublabel={nextGame?.name ?? nextGameId}
-                        trailing={<ArrowRight size={18} color={p.ctaInk} strokeWidth={2.2} />}
+                        rightIcon={<ArrowRight size={18} color={t.primaryOn} strokeWidth={2.5} />}
                         testID="results-next-game"
                         onPress={() => router.push(gameHref(nextGameId, nextProvenance))}
                       />
                     ) : null}
                     {workoutCompleted ? (
-                      <LuminousButton
-                        variant="luminous"
+                      <TactileButton
+                        tone="mint"
                         label="Finish workout"
                         sublabel="Back to Today"
-                        trailing={<ArrowRight size={18} color={p.ctaInk} strokeWidth={2.2} />}
+                        rightIcon={<ArrowRight size={18} color="#FFFFFF" strokeWidth={2.5} />}
                         testID="results-finish-workout"
                         onPress={finishWorkout}
                       />
                     ) : null}
                     {!gameMeta?.retired ? (
-                      <LuminousButton
-                        variant={
+                      <TactileButton
+                        tone={
                           !workoutCompleted && nextGameId
-                            ? "glass"
+                            ? "surface"
                             : workoutCompleted
-                              ? "glass"
-                              : "luminous"
+                              ? "surface"
+                              : "primary"
                         }
-                        label="Play again"
+                        label="Play Again"
                         sublabel={gameMeta?.name ?? session.gameId}
                         testID="results-play-again"
                         onPress={() => router.push(gameHref(session.gameId))}
                       />
                     ) : successorGame ? (
-                      <LuminousButton
-                        variant={
+                      <TactileButton
+                        tone={
                           !workoutCompleted && nextGameId
-                            ? "glass"
+                            ? "surface"
                             : workoutCompleted
-                              ? "glass"
-                              : "luminous"
+                              ? "surface"
+                              : "primary"
                         }
                         label={`Play ${successorGame.name}`}
                         sublabel={`Succeeded ${gameMeta.name}`}
@@ -640,13 +709,15 @@ export default function ResultsScreen() {
                     ) : null}
                   </View>
 
-                  <PrismRule vertical={6} />
-
                   {summaryMetrics.length > 0 ? (
-                    <View style={styles.hairlineSection}>
-                      <QuietLabel color={p.inkMuted} size={11} style={styles.sectionHeader}>
-                        Session details
-                      </QuietLabel>
+                    <TactileCard padding={18} radius={22} style={styles.sectionCard}>
+                      <Text
+                        style={[
+                          styles.sectionEyebrow,
+                          { color: t.inkMuted, fontFamily: BrioFonts.display },
+                        ]}>
+                        SESSION DETAILS
+                      </Text>
                       {summaryMetrics.map((metric, index) => (
                         <View
                           key={metric.label}
@@ -656,14 +727,14 @@ export default function ResultsScreen() {
                             index < summaryMetrics.length - 1
                               ? {
                                   borderBottomWidth: StyleSheet.hairlineWidth,
-                                  borderBottomColor: p.hairline,
+                                  borderBottomColor: t.border,
                                 }
                               : null,
                           ]}>
                           <Text
                             style={[
                               styles.statRowLabel,
-                              { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                             ]}>
                             {metric.label}
                           </Text>
@@ -671,19 +742,27 @@ export default function ResultsScreen() {
                             testID={metric.valueTestID}
                             style={[
                               styles.statRowValue,
-                              { color: p.ink, fontFamily: PrismFonts.mono },
+                              { color: t.ink, fontFamily: BrioFonts.mono },
                             ]}>
                             {metric.value}
                           </Text>
                         </View>
                       ))}
-                    </View>
+                    </TactileCard>
                   ) : null}
 
-                  <View style={styles.hairlineSection} testID="results-rating">
-                    <QuietLabel color={p.inkMuted} size={11} style={styles.sectionHeader}>
-                      Rating movement
-                    </QuietLabel>
+                  <TactileCard
+                    padding={18}
+                    radius={22}
+                    style={styles.sectionCard}
+                    testID="results-rating">
+                    <Text
+                      style={[
+                        styles.sectionEyebrow,
+                        { color: t.inkMuted, fontFamily: BrioFonts.display },
+                      ]}>
+                      RATING MOVEMENT
+                    </Text>
                     {summaryRatingDeltas.length > 0 ? (
                       summaryRatingDeltas.map((entry, index) => (
                         <View
@@ -694,14 +773,14 @@ export default function ResultsScreen() {
                             index < summaryRatingDeltas.length - 1
                               ? {
                                   borderBottomWidth: StyleSheet.hairlineWidth,
-                                  borderBottomColor: p.hairline,
+                                  borderBottomColor: t.border,
                                 }
                               : null,
                           ]}>
                           <Text
                             style={[
                               styles.statRowLabel,
-                              { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                              { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                             ]}>
                             {entry.domain}
                           </Text>
@@ -711,11 +790,11 @@ export default function ResultsScreen() {
                               {
                                 color:
                                   entry.delta > 0
-                                    ? p.emerald
+                                    ? t.mint
                                     : entry.delta < 0
-                                      ? p.coral
-                                      : p.inkSecondary,
-                                fontFamily: PrismFonts.mono,
+                                      ? t.coral
+                                      : t.inkSecondary,
+                                fontFamily: BrioFonts.mono,
                               },
                             ]}>
                             {`${entry.delta >= 0 ? "+" : ""}${entry.delta} → ${entry.ratingAfter}`}
@@ -727,28 +806,36 @@ export default function ResultsScreen() {
                         <Text
                           style={[
                             styles.statRowLabel,
-                            { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                            { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                           ]}>
                           No rating movement recorded for this session
                         </Text>
                         <Text
                           style={[
                             styles.subtleMeta,
-                            { color: p.inkMuted, fontFamily: PrismFonts.sans },
+                            { color: t.inkMuted, fontFamily: BrioFonts.sans },
                           ]}>
                           Ratings update as you play more sessions
                         </Text>
                       </View>
                     )}
-                  </View>
+                  </TactileCard>
                 </View>
               </Entrance>
 
               <Entrance index={1}>
-                <View style={[styles.hairlineSection, styles.recentSection]} testID="results-recent-sessions">
-                  <QuietLabel color={p.inkMuted} size={11} style={styles.sectionHeader}>
-                    Recent sessions
-                  </QuietLabel>
+                <TactileCard
+                  padding={18}
+                  radius={22}
+                  style={styles.sectionCard}
+                  testID="results-recent-sessions">
+                  <Text
+                    style={[
+                      styles.sectionEyebrow,
+                      { color: t.inkMuted, fontFamily: BrioFonts.display },
+                    ]}>
+                    RECENT SESSIONS
+                  </Text>
                   {recent.slice(0, 10).map((s, index) => {
                     const active = s.id === session.id;
                     return (
@@ -765,23 +852,23 @@ export default function ResultsScreen() {
                             styles.recentRow,
                             index < recent.slice(0, 10).length - 1 && {
                               borderBottomWidth: StyleSheet.hairlineWidth,
-                              borderBottomColor: p.hairline,
+                              borderBottomColor: t.border,
                             },
-                            active && { backgroundColor: p.surfaceRaised },
+                            active && { backgroundColor: t.primarySoft },
                           ])}
                         >
                           <View style={styles.recentText}>
                             <Text
                               style={[
                                 styles.recentGameName,
-                                { color: p.ink, fontFamily: PrismFonts.sans },
+                                { color: t.ink, fontFamily: BrioFonts.display },
                               ]}>
                               {resolveGameMetadata(s.gameId)?.name ?? s.gameId}
                             </Text>
                             <Text
                               style={[
                                 styles.subtleMeta,
-                                { color: p.inkMuted, fontFamily: PrismFonts.sans },
+                                { color: t.inkMuted, fontFamily: BrioFonts.sans },
                               ]}>
                               {formatDayLabel(s.completedAt)}
                             </Text>
@@ -789,7 +876,10 @@ export default function ResultsScreen() {
                           <Text
                             style={[
                               styles.recentPercent,
-                              { color: p.ink, fontFamily: PrismFonts.mono },
+                              {
+                                color: active ? t.primary : t.ink,
+                                fontFamily: BrioFonts.mono,
+                              },
                             ]}>
                             {Math.round(s.normalizedResult * 100)}%
                           </Text>
@@ -797,7 +887,7 @@ export default function ResultsScreen() {
                       </Link>
                     );
                   })}
-                </View>
+                </TactileCard>
               </Entrance>
             </>
           ) : hasExplicitId ? (
@@ -848,82 +938,128 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  backOrb: {
+  backBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     alignItems: "center",
     justifyContent: "center",
   },
   screenTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    letterSpacing: 0.1,
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   navSpacer: {
     width: MIN_TOUCH_TARGET,
   },
   summaryRoot: {
-    gap: 18,
+    gap: 16,
   },
-  ceremonyStage: {
-    borderRadius: 34,
-    paddingHorizontal: 24,
-    paddingTop: 26,
-    paddingBottom: 28,
+  ceremonyCard: {
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderBottomWidth: 5,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 24,
     alignItems: "center",
     gap: 8,
     overflow: "hidden",
   },
   metaHeader: {
     alignItems: "center",
-    gap: 3,
+    gap: 6,
+  },
+  gameTagPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  gameTagDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 999,
   },
   gameNameLabel: {
-    color: "rgba(247, 248, 250, 0.88)",
-    fontSize: 15,
-    fontWeight: "600",
-    letterSpacing: -0.1,
+    fontSize: 12.5,
+    fontWeight: "800",
+    letterSpacing: 0.15,
   },
   timestampText: {
-    color: "rgba(247, 248, 250, 0.48)",
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "600",
   },
-  sculptureWrap: {
-    width: 204,
-    height: 204,
+  artStage: {
+    width: 164,
+    height: 164,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 4,
   },
-  sculptureImage: {
-    width: 180,
-    height: 180,
+  artFrame: {
+    width: 148,
+    height: 148,
+    borderRadius: 34,
+    borderWidth: 2.5,
+    borderBottomWidth: 5,
+    overflow: "hidden",
+  },
+  artImage: {
+    width: "100%",
+    height: "100%",
   },
   pbPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 1.5,
     marginBottom: 2,
   },
   pbPillText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 12.5,
+    fontWeight: "800",
     letterSpacing: 0.2,
+  },
+  headline: {
+    fontSize: 30,
+    lineHeight: 35,
+    fontWeight: "800",
+    letterSpacing: -0.7,
+    textAlign: "center",
   },
   scoreBlock: {
     alignItems: "center",
     marginTop: 2,
   },
+  rewardPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    marginTop: 4,
+  },
+  rewardPillText: {
+    fontSize: 13,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
   workoutCompleteCard: {
     borderRadius: 22,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     padding: 18,
   },
   completeRow: {
@@ -937,15 +1073,15 @@ const styles = StyleSheet.create({
   },
   completeHeadline: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: -0.2,
   },
   subtleBody: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   subtleMeta: {
-    fontSize: 12,
+    fontSize: 12.5,
     lineHeight: 17,
     fontWeight: "500",
   },
@@ -953,43 +1089,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    padding: 14,
-    borderRadius: 22,
-    borderWidth: 1,
   },
   upNextThumb: {
     width: 58,
     height: 58,
     borderRadius: 16,
-    backgroundColor: "#050608",
-    alignItems: "center",
-    justifyContent: "center",
+    borderWidth: 1.5,
     overflow: "hidden",
   },
   upNextArt: {
-    width: 50,
-    height: 50,
+    width: "100%",
+    height: "100%",
   },
   upNextCopy: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 2,
+  },
+  eyebrowText: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.9,
   },
   upNextTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: -0.2,
   },
   ctaBlock: {
     gap: 10,
   },
-  hairlineSection: {
+  sectionCard: {
     gap: 2,
   },
-  recentSection: {
-    marginTop: 8,
-  },
-  sectionHeader: {
+  sectionEyebrow: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.9,
     marginBottom: 8,
   },
   statRow: {
@@ -1002,11 +1138,11 @@ const styles = StyleSheet.create({
   },
   statRowLabel: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   statRowValue: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
   emptyRatingRow: {
@@ -1020,7 +1156,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     minHeight: MIN_TOUCH_TARGET,
     paddingVertical: 11,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: Radii.small,
   },
   recentText: {
@@ -1030,11 +1166,11 @@ const styles = StyleSheet.create({
   },
   recentGameName: {
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   recentPercent: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
 });
