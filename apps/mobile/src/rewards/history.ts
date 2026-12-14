@@ -40,6 +40,16 @@ export function describeXpSource(source: string): { label: string; detail?: stri
     case 'streak-milestone':
     case 'milestone':
       return { label: 'Streak milestone', detail: id || undefined };
+    case 'brio-blitz':
+    case 'brio_blitz_run':
+    case 'prism-flow':
+    case 'prism_flow_run': {
+      const mode = rest[0];
+      if (mode === 'sprint') return { label: 'Timed Sprint', detail: '60s Sprint' };
+      if (mode === 'endless') return { label: 'Timed Sprint', detail: 'Endless' };
+      if (mode === 'zen') return { label: 'Timed Sprint', detail: 'Untimed' };
+      return { label: 'Timed Sprint' };
+    }
     default:
       return { label: 'XP award', detail: source || undefined };
   }
@@ -68,6 +78,11 @@ export function describeLedgerReason(reason: string): { label: string; detail?: 
     case 'reroll':
     case 'workout-reroll':
       return { label: 'Workout reroll' };
+    case 'brio-blitz':
+    case 'brio_blitz_run':
+    case 'prism-flow':
+    case 'prism_flow_run':
+      return { label: 'Sprint reward' };
     default:
       return { label: 'Coin update', detail: reason || undefined };
   }

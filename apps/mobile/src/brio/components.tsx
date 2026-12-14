@@ -23,6 +23,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -34,6 +35,7 @@ import {
   preferenceChangesBlocked,
 } from '@/components/settings/profile-preferences';
 import { useOptionalSettings } from '@/components/settings/settings-provider';
+import { showToast } from '@/components/ui/toast';
 import { getDb } from '@/db';
 import { THEME_SETTINGS_KEY } from '@/theme/registry';
 import { BRIO_ART } from './artwork';
@@ -133,11 +135,11 @@ export function TactileButton({
     }
     switch (tone) {
       case 'mint':
-        return { fill: t.mint, ink: '#FFFFFF', border: 'transparent' };
+        return { fill: t.mint, ink: t.mintOn, border: 'transparent' };
       case 'amber':
-        return { fill: t.amber, ink: '#FFFFFF', border: 'transparent' };
+        return { fill: t.amber, ink: t.amberOn, border: 'transparent' };
       case 'coral':
-        return { fill: t.coral, ink: '#FFFFFF', border: 'transparent' };
+        return { fill: t.coral, ink: t.coralOn, border: 'transparent' };
       case 'surface':
         return { fill: t.surface, ink: t.ink, border: t.border };
       case 'primary':
@@ -302,6 +304,7 @@ export function BrioPressable({
   onPress,
   haptic = 'selection',
   disabled = false,
+  hitSlop,
   style,
   testID,
   accessibilityLabel,
@@ -310,6 +313,7 @@ export function BrioPressable({
   onPress?: () => void;
   haptic?: 'light' | 'medium' | 'selection' | 'success' | 'none';
   disabled?: boolean;
+  hitSlop?: PressableProps['hitSlop'];
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
@@ -321,6 +325,7 @@ export function BrioPressable({
     <Pressable
       testID={testID}
       disabled={disabled}
+      hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={() => {
@@ -648,13 +653,17 @@ export function ThemeSwitchPill() {
     ctx.setThemeId(next);
     void enqueuePreferenceWrite(() =>
       getDb().profile.update({ settings: { [THEME_SETTINGS_KEY]: next } }),
-    ).catch(() => {});
+    ).catch((error: unknown) => {
+      console.error('[brio] failed to persist appearance', error);
+      showToast({ title: "Couldn't save appearance", tone: 'danger' });
+    });
   };
 
   return (
     <BrioPressable
       onPress={toggle}
       haptic="selection"
+      hitSlop={6}
       accessibilityLabel={t.dark ? 'Switch to Light mode' : 'Switch to Dark mode'}
       style={[
         styles.themePill,
@@ -702,12 +711,12 @@ const styles = StyleSheet.create({
   },
   btnLabel: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: Platform.OS === 'web' ? '400' : '700',
     letterSpacing: -0.15,
   },
   btnLabelCompact: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: Platform.OS === 'web' ? '400' : '700',
     letterSpacing: -0.1,
   },
   btnSublabel: {

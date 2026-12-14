@@ -278,12 +278,14 @@ const PURCHASE_CONFIRM_MS = 4000;
 /** Handle for the purchase-arm expiry timer owned by this screen. */
 type PurchaseArmTimer = ReturnType<typeof setTimeout>;
 
+const REWARDS_MAX_WIDTH = 560;
+
 export default function RewardsScreen() {
   const theme = useTheme();
   const b = useBrioTheme();
   const goBack = useSafeBack("/(tabs)/profile");
   const { width, fontScale } = useWindowDimensions();
-  const availableWidth = useContentMaxWidth() - 2 * useScreenGutter();
+  const availableWidth = Math.min(useContentMaxWidth() - 2 * useScreenGutter(), REWARDS_MAX_WIDTH);
   const rowCollection = width < 360 || fontScale >= 1.5;
   const columns = rowCollection ? 1 : Math.max(1, Math.min(4,
     Math.floor((availableWidth + Spacing.two) / (164 + Spacing.two))));
@@ -624,7 +626,8 @@ export default function RewardsScreen() {
 
   return (
     <ScreenShell>
-      <BackLink testID="rewards-back" onPress={goBack} />
+      <View style={styles.column}>
+        <BackLink testID="rewards-back" onPress={goBack} />
 
       {/* BRIO Calm Editorial Rewards Hero */}
       <Entrance index={0}>
@@ -748,8 +751,23 @@ export default function RewardsScreen() {
 
           <Section title="Ready to claim" testID="rewards-inbox">
             {data.inbox.length === 0 ? (
-              <EmptyState icon={<AppIcon name="target" size={22} />} title="All caught up"
-                message="Play, complete quests and keep your streak alive." testID="rewards-inbox-empty" />
+              <View
+                testID="rewards-inbox-empty"
+                style={[
+                  styles.compactEmptyCard,
+                  {
+                    backgroundColor: b.surface,
+                    borderColor: b.border,
+                  },
+                ]}>
+                <AppIcon name="target" size={20} tone="textSecondary" />
+                <View style={styles.flexText}>
+                  <ThemedText type="bodyLarge">All caught up</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    Play, complete quests and keep your streak alive.
+                  </ThemedText>
+                </View>
+              </View>
             ) : shownInbox.map((item, index) => (
               <View key={item.key}
                 style={[styles.itemRow, rowCollection && styles.stack,
@@ -900,6 +918,7 @@ export default function RewardsScreen() {
                 {formatGoalProgress(collection.ownedTotal, collection.total) + " owned"}
               </ThemedText>
               <ProgressBar value={collection.total > 0 ? collection.ownedTotal / collection.total : 0}
+                tone="accent"
                 accessibilityLabel={"Collection, " + formatGoalProgress(collection.ownedTotal, collection.total) + " owned"} />
             </View>
             <View style={styles.collectionFilters}>
@@ -941,7 +960,7 @@ export default function RewardsScreen() {
               <Section key={slot} title={SLOT_LABELS[slot]} testID={"rewards-slot-" + slot}>
                 <View testID={"rewards-collection-slot-" + slot}>
                   <ProgressBar value={allDefs.length > 0 ? ownedCount / allDefs.length : 0}
-                    valueLabel={readout + " owned"} tone="success"
+                    valueLabel={readout + " owned"} tone="accent"
                     accessibilityLabel={SLOT_LABELS[slot] + ", " + readout + " owned"} />
                 </View>
                 <View style={styles.tileGrid} testID={"rewards-grid-" + slot}>
@@ -1008,6 +1027,7 @@ export default function RewardsScreen() {
             style={styles.doneButton} />
         </>
       )}
+      </View>
     </ScreenShell>
   );
 }
@@ -1041,6 +1061,21 @@ function formatHistoryAmount(entry: RewardHistoryEntry): string {
 }
 
 const styles = StyleSheet.create({
+  column: {
+    maxWidth: REWARDS_MAX_WIDTH,
+    width: "100%",
+    alignSelf: "center",
+    gap: Spacing.three,
+  },
+  compactEmptyCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
   vaultBanner: {
     borderRadius: 20,
     borderWidth: 1,

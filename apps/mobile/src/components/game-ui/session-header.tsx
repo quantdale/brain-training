@@ -54,23 +54,27 @@ export function SessionHeader({
   trailing,
 }: SessionHeaderProps) {
   const t = useBrioTheme();
-  const isDarkStage = onStage || t.dark;
+  const isDarkStage = onStage && t.dark;
 
   const stripBg = onStage
-    ? 'rgba(24, 27, 34, 0.84)'
+    ? isDarkStage
+      ? 'rgba(24, 27, 34, 0.84)'
+      : t.surface
     : 'transparent';
   const stripBorder = onStage
-    ? 'rgba(255, 255, 255, 0.10)'
+    ? isDarkStage
+      ? 'rgba(255, 255, 255, 0.10)'
+      : t.border
     : 'transparent';
   const roundInk = isDarkStage ? 'rgba(241, 243, 247, 0.84)' : t.inkSecondary;
-  const trackBg = onStage
+  const trackBg = isDarkStage
     ? 'rgba(255, 255, 255, 0.14)'
     : t.track;
-  const barColor = onStage ? '#5C8AF0' : t.primary;
-  const scorePillBg = onStage
+  const barColor = isDarkStage ? '#5C8AF0' : t.primary;
+  const scorePillBg = isDarkStage
     ? 'rgba(255, 255, 255, 0.08)'
     : t.surfaceAlt;
-  const scorePillBorder = onStage
+  const scorePillBorder = isDarkStage
     ? 'rgba(255, 255, 255, 0.14)'
     : t.border;
   const scoreInk = isDarkStage ? '#F1F3F7' : t.ink;

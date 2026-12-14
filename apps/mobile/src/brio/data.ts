@@ -20,6 +20,8 @@ import { collectClaimableRewards } from '@/rewards/inbox';
 import { readCoveredDates, type StreakInventory } from '@/streaks';
 import { readInventory } from '@/streaks/inventory';
 
+const DAILY_COUNTS_WINDOW_MS = 91 * 24 * 60 * 60 * 1000;
+
 export interface BrioJournalData {
   readonly ratings: DomainRating[];
   readonly recentGameIds: string[];
@@ -35,8 +37,12 @@ export interface BrioJournalData {
     xp?: number;
   }[];
   readonly totalSessions: number;
+  readonly gameCounts: Record<string, number>;
+  readonly dailyCounts: Record<string, number>;
+  readonly loadedAt: number;
   readonly blitzBest: number;
   readonly blitzBestStreak: number;
+  readonly blitzEndlessBest: number;
   readonly claimableCount: number;
   readonly streakInventory: StreakInventory;
 }
@@ -50,8 +56,12 @@ const EMPTY_JOURNAL: BrioJournalData = {
   covered: [],
   recent: [],
   totalSessions: 0,
+  gameCounts: {},
+  dailyCounts: {},
+  loadedAt: 0,
   blitzBest: 0,
   blitzBestStreak: 0,
+  blitzEndlessBest: 0,
   claimableCount: 0,
   streakInventory: { freeze: 0, shield: 0, recovery: 0 },
 };
@@ -64,20 +74,45 @@ function readNumberSetting(settings: Record<string, unknown> | undefined, key: s
 async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
   const now = Date.now();
   const nowDate = new Date(now);
-  const [ratings, recent, balance, xp, awards, dates, profile, inbox] = await Promise.all([
+  const [
+    ratings,
+    recent,
+    totalSessions,
+    gameCounts,
+    dailyRows,
+    balance,
+    xp,
+    awards,
+    dates,
+    profile,
+  ] = await Promise.all([
     db.ratings.getRatings(),
     db.sessions.listRecent(60, now),
+    db.sessions.getCount(now),
+    db.sessions.getGameIdCounts(now),
+    db.sessions.getDailySessionCounts({
+      fromMs: now - DAILY_COUNTS_WINDOW_MS,
+      toMs: now,
+      dayBoundary: 'local',
+    }),
     db.ledger.getBalance(),
     db.sessions.getTotalXp(now),
     db.xpAwards.getTotalAwardedXp(now),
     db.sessions.getDistinctActivityDates(now),
     db.profile.get(),
-    collectClaimableRewards(db, nowDate).catch(() => []),
   ]);
 
   const fingerprint = progressionInputFingerprint(recent[0] ?? null);
   if (progressionFocusSyncDue(now, fingerprint)) {
-    void runProgressionSync((d) => refreshProgression(db, d), nowDate, fingerprint).catch(() => {});
+    await runProgressionSync((d) => refreshProgression(db, d), nowDate, fingerprint).catch(() => {});
+  }
+  const inbox = await collectClaimableRewards(db, nowDate).catch(() => []);
+
+  const dailyCounts: Record<string, number> = {};
+  for (const row of dailyRows) {
+    if (row.day) {
+      dailyCounts[row.day] = row.count;
+    }
   }
 
   const profileSettings = (profile?.settings ?? {}) as Record<string, unknown>;
@@ -89,8 +124,7 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     readNumberSetting(profileSettings, 'brioBlitzBestStreak'),
     readNumberSetting(profileSettings, 'prismFlowBestStreak'),
   );
-
-  const totalFromRatings = ratings.reduce((sum, r) => sum + (r.sessions ?? 0), 0);
+  const blitzEndlessBest = readNumberSetting(profileSettings, 'brioEndlessBestScore');
 
   return {
     ratings,
@@ -100,9 +134,13 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     dates,
     covered: readCoveredDates(profileSettings),
     recent,
-    totalSessions: Math.max(recent.length, totalFromRatings),
+    totalSessions,
+    gameCounts,
+    dailyCounts,
+    loadedAt: now,
     blitzBest,
     blitzBestStreak,
+    blitzEndlessBest,
     claimableCount: inbox.length,
     streakInventory: readInventory(profileSettings),
   };
@@ -110,13 +148,13 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
 
 export function useBrioJournal() {
   const [revision, setRevision] = useState(0);
-  useFocusEffect(
-    useCallback(() => {
-      setRevision((x) => x + 1);
-    }, []),
-  );
-  return useDbData(loadBrioJournal, [revision], EMPTY_JOURNAL, {
+  const refresh = useCallback(() => {
+    setRevision((x) => x + 1);
+  }, []);
+  useFocusEffect(refresh);
+  const result = useDbData(loadBrioJournal, [revision], EMPTY_JOURNAL, {
     label: 'brio-journal',
     keepPreviousData: true,
   });
+  return { ...result, refresh };
 }

@@ -3,12 +3,12 @@
  *
  * Principles:
  *  - 90% serene neutral canvas & crisp hairline-bordered cards, never garish or neon.
- *  - One poised brand accent (Slate Cobalt #2B5CE6 light / #5C8AF0 dark).
+ *  - One poised brand accent (Slate Cobalt #2B5CE6 light / #3B6BE8 dark).
  *  - Muted, museum-grade editorial domain pigments (~40% lower saturation) paired
  *    with matte ceramic & architectural stone artwork.
  *  - Refined dark mode in deep neutral charcoal-slate (#101217 / #181B22).
  */
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { DEFAULT_SETTINGS, useOptionalSettings } from '@/components/settings/settings-provider';
 import { DEFAULT_THEME_ID, resolveThemeMode } from '@/theme/registry';
@@ -54,14 +54,17 @@ export interface BrioTheme {
   readonly mintLip: string;
   readonly mintSoft: string;
   readonly mintText: string;
+  readonly mintOn: string;
   readonly amber: string;
   readonly amberLip: string;
   readonly amberSoft: string;
   readonly amberText: string;
+  readonly amberOn: string;
   readonly coral: string;
   readonly coralLip: string;
   readonly coralSoft: string;
   readonly coralText: string;
+  readonly coralOn: string;
   readonly violet: string;
   readonly violetLip: string;
   readonly violetSoft: string;
@@ -234,14 +237,17 @@ export const BRIO_LIGHT: BrioTheme = {
   mintLip: '#216145',
   mintSoft: '#ECF6F1',
   mintText: '#205E43',
+  mintOn: '#FFFFFF',
   amber: '#B8732F',
   amberLip: '#945920',
   amberSoft: '#FBF4EC',
   amberText: '#8C531C',
+  amberOn: '#FFFFFF',
   coral: '#C43E4B',
   coralLip: '#9E2E39',
   coralSoft: '#FCEFF1',
   coralText: '#9A2B36',
+  coralOn: '#FFFFFF',
   violet: '#6A5A9E',
   violetLip: '#534580',
   violetSoft: '#F4F2F9',
@@ -269,23 +275,26 @@ export const BRIO_DARK: BrioTheme = {
   ink: '#F1F3F7',
   inkSecondary: '#9AA2B2',
   inkMuted: '#6B7384',
-  primary: '#5C8AF0',
-  primaryLip: '#426CCB',
+  primary: '#3B6BE8',
+  primaryLip: '#2B52BA',
   primarySoft: '#1B253D',
   primarySoftText: '#A5C0FA',
   primaryOn: '#FFFFFF',
-  mint: '#52A882',
-  mintLip: '#3B8464',
+  mint: '#2B7A58',
+  mintLip: '#1F5E43',
   mintSoft: '#172821',
   mintText: '#8ED0B2',
-  amber: '#D49A62',
-  amberLip: '#A87544',
+  mintOn: '#FFFFFF',
+  amber: '#A36222',
+  amberLip: '#824C18',
   amberSoft: '#292118',
   amberText: '#E6BE95',
-  coral: '#D96A75',
-  coralLip: '#AD4C56',
+  amberOn: '#FFFFFF',
+  coral: '#BA3A48',
+  coralLip: '#942B37',
   coralSoft: '#2C1B1E',
   coralText: '#F0A3AB',
+  coralOn: '#FFFFFF',
   violet: '#9A8AD0',
   violetLip: '#7464AB',
   violetSoft: '#211E2D',
@@ -303,9 +312,11 @@ export const BRIO_DARK: BrioTheme = {
 };
 
 export const BrioFonts = {
-  display: Fonts?.sans ?? 'Manrope',
+  display: Platform.OS === 'web' ? 'Manrope-Bold' : (Fonts?.sans ?? 'Manrope'),
+  semibold: Platform.OS === 'web' ? 'Manrope-SemiBold' : (Fonts?.sans ?? 'Manrope'),
   sans: Fonts?.sans ?? 'Manrope',
   mono: Fonts?.mono ?? 'JetBrainsMono',
+  monoBold: Platform.OS === 'web' ? 'JetBrainsMono-Bold' : (Fonts?.mono ?? 'JetBrainsMono'),
 } as const;
 
 export function useBrioTheme(): BrioTheme {

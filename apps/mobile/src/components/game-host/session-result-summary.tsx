@@ -230,7 +230,7 @@ export function SessionResultSummary({
         ) : null}
         <View style={styles.summaryRow}>
           {game && showArtwork ? (
-            <View style={styles.summaryArt} pointerEvents="none">
+            <View style={styles.summaryArt}>
               <GameWorldArt
                 game={game}
                 size="thumbnail"
@@ -359,6 +359,7 @@ const styles = StyleSheet.create({
     height: 64,
     overflow: 'hidden',
     borderRadius: Radii.medium,
+    pointerEvents: 'none',
   },
   scoreMeta: {
     flex: 1,

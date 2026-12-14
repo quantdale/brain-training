@@ -10,7 +10,7 @@
  */
 
 import { domainKeyFor } from '@/components/shell/domain';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useBrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MasteryTier } from '@/mastery';
 import { DomainColors } from '@/theme/tokens';
@@ -48,7 +48,7 @@ export interface DomainHue {
  */
 export function useDomainHue(category: string): DomainHue | null {
   const theme = useTheme() as unknown as Record<string, string | undefined>;
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useBrioTheme().dark ? 'dark' : 'light';
   const domain = domainKeyFor(category);
   if (!domain) {
     return null;

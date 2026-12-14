@@ -11,7 +11,7 @@
  * SessionResultRewardCard display, perf instrumentation, and testIDs.
  */
 import { router } from 'expo-router';
-import { ArrowRight, Gem, Sparkles, Zap } from 'lucide-react-native';
+import { ArrowRight, Coins, Sparkles, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -123,6 +123,7 @@ export function GameResults({
   children,
 }: GameResultsProps) {
   const t = useBrioTheme();
+  const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
   const definition = getGameDefinition(gameId);
   const world = getBrioWorldByCategory(definition?.primaryCategory);
   const domainSwatch = t.domains[domainKeyForCategory(definition?.primaryCategory)];
@@ -417,13 +418,13 @@ export function GameResults({
                     borderColor: t.border,
                   },
                 ]}>
-                <Gem size={13} color={t.sky} strokeWidth={2.2} />
+                <Coins size={13} color={t.amber} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.rewardPillText,
                     { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
-                  +{Math.round(rewardCoins)}
+                  +{Math.round(rewardCoins)} coins
                 </Text>
               </View>
             ) : null}
@@ -609,7 +610,7 @@ export function GameResults({
             label="Finish workout"
             sublabel="Back to Today"
             tone="mint"
-            rightIcon={<ArrowRight size={18} color="#FFFFFF" strokeWidth={2.5} />}
+            rightIcon={<ArrowRight size={18} color={mintOn} strokeWidth={2.5} />}
             // Next Game uses push, so the navigation stack contains the prior
             // legs. Finish must clear that stack and return to Today rather
             // than using the generic game-level back action.

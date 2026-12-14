@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import {
   Animated,
+  Platform,
   StyleSheet,
   View,
   type DimensionValue,
@@ -55,12 +56,12 @@ export function Skeleton({
         Animated.timing(opacity, {
           toValue: SKELETON_DIM,
           duration: Motion.base,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.timing(opacity, {
           toValue: SKELETON_FULL,
           duration: Motion.base,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       ]),
     );

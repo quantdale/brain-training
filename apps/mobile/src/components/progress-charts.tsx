@@ -19,7 +19,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { plural, type CalendarDay } from '@/analytics';
 import { DomainColors, Families, Radii, Spacing, type DomainName, type ThemeColor } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useBrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Button } from '@/components/ui/button';
 
@@ -218,7 +218,7 @@ export function StackedShareBar({
   testID?: string;
 }) {
   const theme = useTheme();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useBrioTheme().dark ? 'dark' : 'light';
   const visible = segments.filter((s) => s.fraction > 0);
   if (visible.length === 0) {
     return (

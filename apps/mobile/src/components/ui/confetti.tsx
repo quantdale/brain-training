@@ -11,7 +11,7 @@
  * renders its settled end state (nothing falling) instead of animating.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Dimensions, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Dimensions, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { DomainColors, Families, Motion, Radii } from '@/theme/tokens';
@@ -103,7 +103,6 @@ export function Confetti({ count = 18, seed = 'spark', height = 240, enabled = t
 
   return (
     <View
-      pointerEvents="none"
       style={[styles.root, { height }, style]}
       importantForAccessibility="no-hide-descendants">
       {pieces.map((piece, index) => (
@@ -124,7 +123,7 @@ function Piece({ piece, height }: { piece: ConfettiPieceLayout; height: number }
       duration: piece.duration,
       delay: piece.delay,
       easing: Easing.in(Easing.quad),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
@@ -159,6 +158,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     overflow: 'hidden',
+    pointerEvents: 'none',
   },
   piece: {
     position: 'absolute',

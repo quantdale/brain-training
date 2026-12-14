@@ -812,7 +812,6 @@ export function GameHost({
           testID={`${gameId}.session-token.${encodeURIComponent(sessionId)}`}
           nativeID={`${gameId}.host-phase.${view}.tutorial-phase.${tutorialOpen ? 'open' : 'closed'}`}
           collapsable={false}
-          pointerEvents="none"
           accessible={false}
           style={styles.sessionMetadata}
         />
@@ -834,6 +833,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 1,
     height: 1,
+    pointerEvents: 'none',
     // Empty/transparent draws nothing. Alpha zero made Android omit this
     // node from real hierarchy captures, defeating session correlation.
   },

@@ -33,7 +33,7 @@ import {
 } from '@/components/ui';
 import { DomainColors, Radii, Spacing } from '@/constants/theme';
 import type { AppDatabase, GameAggregate, GameSessionRecord, RatingHistoryEntry } from '@/db';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useBrioTheme } from '@/brio/theme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 import { resolveGameMetadata } from '@/registry/registry';
@@ -263,7 +263,7 @@ function DomainHistory({
   entries: readonly RatingHistoryEntry[];
 }) {
   const theme = useTheme();
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useBrioTheme().dark ? 'dark' : 'light';
   const key = domainKeyFor(domain);
   const family = key ? DomainColors[scheme][key] : null;
   const slug = domainSlug(domain);

@@ -13,8 +13,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Coins,
   Flame,
-  Gem,
   SkipForward,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -60,7 +60,7 @@ export interface WorkoutCompletionCardProps {
   readonly resolveGameDomain?: (gameId: string) => WorkoutCompletionDomainInfo | null;
   /** `'compact'` (default, Home card) or `'unified'` (continuous runner finish). */
   readonly mode?: 'compact' | 'unified';
-  /** Total coins/gems earned during this workout (unified summary). */
+  /** Total coins earned during this workout (unified summary). */
   readonly totalCoins?: number;
   /** Current active streak length in days, when known (unified summary). */
   readonly streakDays?: number | null;
@@ -88,6 +88,8 @@ export function WorkoutCompletionCard({
   testID = 'workout-completion-card',
 }: WorkoutCompletionCardProps) {
   const t = useBrioTheme();
+  const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
+  const coralOn = (t as { coralOn?: string }).coralOn ?? '#FFFFFF';
   const isUnified = mode === 'unified';
   const [breakdownExpanded, setBreakdownExpanded] = useState(false);
 
@@ -305,13 +307,13 @@ export function WorkoutCompletionCard({
                       borderColor: hexAlpha(t.amber, t.dark ? 0.45 : 0.32),
                     },
                   ]}>
-                  <Gem size={13} color={t.amber} strokeWidth={2.4} />
+                  <Coins size={13} color={t.amber} strokeWidth={2.4} />
                   <Text
                     style={[
                       styles.heroBadgeMono,
                       { color: t.amberText, fontFamily: BrioFonts.mono },
                     ]}>
-                    +{totalCoins} Gems
+                    +{totalCoins} coins
                   </Text>
                 </View>
               ) : null}
@@ -563,7 +565,7 @@ export function WorkoutCompletionCard({
                                   borderColor: t.surfaceAlt,
                                 },
                               ]}>
-                              <Check size={9} color="#FFFFFF" strokeWidth={3.4} />
+                              <Check size={9} color={mintOn} strokeWidth={3.4} />
                             </View>
                           ) : outcome.skipped ? (
                             <View
@@ -574,7 +576,7 @@ export function WorkoutCompletionCard({
                                   borderColor: t.surfaceAlt,
                                 },
                               ]}>
-                              <SkipForward size={8} color="#FFFFFF" strokeWidth={3} />
+                              <SkipForward size={8} color={coralOn} strokeWidth={3} />
                             </View>
                           ) : null}
                         </View>
@@ -714,7 +716,7 @@ export function WorkoutCompletionCard({
                 label="Back to Today"
                 tone="mint"
                 rightIcon={
-                  <ArrowRight size={19} color="#FFFFFF" strokeWidth={2.6} />
+                  <ArrowRight size={19} color={mintOn} strokeWidth={2.6} />
                 }
                 onPress={onDone}
               />

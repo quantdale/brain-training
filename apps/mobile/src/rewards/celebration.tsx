@@ -15,6 +15,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -126,7 +127,7 @@ export function RewardCelebrationHost({
         toValue: 1,
         duration: 220,
         easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     );
   }, [current, opacity, prefersReducedMotion]);
@@ -150,7 +151,6 @@ export function RewardCelebrationHost({
   return (
     <Animated.View
       style={[styles.overlay, { opacity }]}
-      pointerEvents="none"
       testID="reward-celebration"
     >
       <View
@@ -196,6 +196,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: Spacing.three,
     paddingHorizontal: Spacing.four,
+    pointerEvents: "none",
   },
   // Campaign 026 colour sweep: the celebration banner is a fixed dark
   // overlay (like the pause overlay) by design — it floats above either

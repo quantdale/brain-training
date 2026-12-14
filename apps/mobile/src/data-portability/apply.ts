@@ -99,7 +99,8 @@ function xpAwardIdentity(
   const stable =
     source.startsWith("achievement:") ||
     source.startsWith("milestone:") ||
-    /^quest:[^:]+:.+$/.test(source);
+    /^quest:[^:]+:.+$/.test(source) ||
+    source.startsWith("brio-blitz:");
   return stable ? composite(source, award.reason) : null;
 }
 
@@ -139,6 +140,13 @@ function nonNegativeCount(value: unknown): number | undefined {
 }
 
 const STREAK_ITEM_KEYS = ["freeze", "shield", "recovery"] as const;
+
+const PERSONAL_BEST_SETTING_KEYS = [
+  "brioBlitzBestScore",
+  "brioBlitzBestStreak",
+  "brioEndlessBestScore",
+  "brioEndlessBestStreak",
+] as const;
 
 /**
  * Inspect per-kind streak item count conflicts between device and incoming
@@ -285,6 +293,14 @@ export function mergeProfileSettings(
     }
 
     merged.cosmetics = out;
+  }
+  for (const key of PERSONAL_BEST_SETTING_KEYS) {
+    const values = [nonNegativeCount(target[key]), nonNegativeCount(incoming[key])].filter(
+      (value): value is number => value !== undefined,
+    );
+    if (values.length > 0) {
+      merged[key] = Math.max(...values);
+    }
   }
   return merged;
 }

@@ -54,7 +54,7 @@ import {
 } from '@/components/ui';
 import { DomainColors, Radii, Spacing, type ThemeColor } from '@/constants/theme';
 import type { AppDatabase, GameSessionRecord } from '@/db';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useBrioTheme } from '@/brio/theme';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 import { getGameDefinition, resolveGameMetadata } from '@/registry/registry';
@@ -70,7 +70,7 @@ export default function ProgressGameScreen() {
   const { width, fontScale } = useWindowDimensions();
   const stackedRecords = width < 360 || fontScale >= 1.5;
   const goBack = useSafeBack('/progress');
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useBrioTheme().dark ? 'dark' : 'light';
   const params = useLocalSearchParams<{ gameId?: string }>();
   const gameId = parseCanonicalGameId(params.gameId) ?? '';
 

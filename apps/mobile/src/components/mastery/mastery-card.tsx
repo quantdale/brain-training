@@ -13,14 +13,14 @@ import {
   Radii,
   Spacing,
 } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useBrioTheme } from "@/brio/theme";
 import { getGameDefinition } from "@/registry/registry";
 import { MASTERY_TIERS, type MasterySummary } from "@/mastery";
 import { router } from "expo-router";
 
 /** Domain identity dot for a game row; renders nothing for unknown categories. */
 function DomainDot({ domain }: { domain: string }) {
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const scheme = useBrioTheme().dark ? "dark" : "light";
   const key = domainKeyFor(domain);
   if (!key) return null;
   return <View style={[styles.dot, { backgroundColor: DomainColors[scheme][key].base }]} />;

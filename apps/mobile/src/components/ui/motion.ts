@@ -8,22 +8,14 @@
  *      `Date.now()` / committed-onset stamps only.
  *   2. Motion never delays input — presses fire immediately; animation only
  *      draws what already happened.
- *   3. Reduced-motion parity — every Reanimated and RN `Animated` helper reads
+ *   3. Reduced-motion parity — every RN `Animated` helper reads
  *      `useReducedMotionSetting()` (persisted `reduceAnimations` toggle
  *      defaulting to OS Reduce Motion) and collapses springs/slides to instant
  *      or `<= 100ms` crossfades without altering gameplay timing or fairness.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, type ViewStyle } from 'react-native';
-import {
-  cancelAnimation,
-  Easing as ReanimatedEasing,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, type ViewStyle } from 'react-native';
 
 import {
   useReducedMotionSetting,
@@ -123,7 +115,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}): PressFeedb
           toValue: pressedScale,
           duration: Motion.press,
           easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       );
     }
@@ -137,7 +129,7 @@ export function usePressFeedback(options: PressFeedbackOptions = {}): PressFeedb
         Animated.spring(scale, {
           toValue: 1,
           ...Springs.press,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       );
     }
@@ -180,7 +172,7 @@ export function useEntranceTransition(options: EntranceOptions = {}): Animated.W
       duration: Motion.entrance,
       delay: Math.min(index, 6) * Motion.stagger,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
@@ -265,209 +257,4 @@ export function useAnimatedProgress(
 export function launchAnimation(animation: Animated.CompositeAnimation): () => void {
   animation.start();
   return () => animation.stop();
-}
-
-// ---------------------------------------------------------------------------
-// ADR-0008 Reanimated 4 UI-thread motion helpers (purely visual; zero clock coupling)
-// ---------------------------------------------------------------------------
-
-/** Options for {@link useSpringPress}. */
-export interface SpringPressOptions {
-  /** Target scale while pressed. Defaults to `PRESS_SCALE.surface` (0.97). */
-  scaleTo?: number;
-  /** When true, scale animation is disabled. */
-  disabled?: boolean;
-  /** Optional immediate callback invoked on press-in. */
-  onPressIn?: () => void;
-  /** Optional immediate callback invoked on press-out. */
-  onPressOut?: () => void;
-}
-
-/** Reanimated animated style + press handlers returned by {@link useSpringPress}. */
-export interface SpringPressResult {
-  animatedStyle: ReturnType<typeof useAnimatedStyle>;
-  onPressIn: () => void;
-  onPressOut: () => void;
-}
-
-/**
- * Tactile UI-thread press spring (ADR-0008).
- *
- * Scales down quickly on press-in (`ATELIER_DURATION.press`) and settles back
- * with `ATELIER_SPRING` on press-out. When `reduceAnimations` or `disabled` is
- * active, skips all timing/spring work and holds scale at `1` immediately.
- * Purely visual — never delays callbacks or couples to gameplay clocks.
- */
-export function useSpringPress(options: SpringPressOptions = {}): SpringPressResult {
-  const { scaleTo = PRESS_SCALE.surface, disabled = false, onPressIn, onPressOut } = options;
-  const { reduceAnimations } = useReducedMotionSetting();
-  const scale = useSharedValue(1);
-  const animate = !disabled && !reduceAnimations;
-
-  const handlePressIn = useCallback(() => {
-    if (animate) {
-      scale.set(
-        withTiming(scaleTo, {
-          duration: ATELIER_DURATION.press,
-          easing: ReanimatedEasing.out(ReanimatedEasing.quad),
-        }),
-      );
-    } else {
-      scale.set(1);
-    }
-    onPressIn?.();
-  }, [animate, onPressIn, scale, scaleTo]);
-
-  const handlePressOut = useCallback(() => {
-    if (animate) {
-      scale.set(withSpring(1, ATELIER_SPRING));
-    } else {
-      scale.set(1);
-    }
-    onPressOut?.();
-  }, [animate, onPressOut, scale]);
-
-  useEffect(() => {
-    if (!animate) {
-      cancelAnimation(scale);
-      scale.set(1);
-    }
-    return () => {
-      cancelAnimation(scale);
-      scale.set(1);
-    };
-  }, [animate, scale]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-  }));
-
-  return {
-    animatedStyle,
-    onPressIn: handlePressIn,
-    onPressOut: handlePressOut,
-  };
-}
-
-/** Reanimated animated style returned by {@link useFadeSlideIn} and {@link useLegTransition}. */
-export interface ReanimatedViewStyleResult {
-  animatedStyle: ReturnType<typeof useAnimatedStyle>;
-}
-
-/**
- * UI-thread fade + vertical slide helper (ADR-0008).
- *
- * Under `reduceAnimations`, vertical travel collapses immediately to `0` and
- * opacity transitions with `ATELIER_DURATION.reducedCrossfade` (`80ms`, `<= 100ms`).
- * Purely visual — never drives gameplay clocks or state readiness.
- */
-export function useFadeSlideIn(
-  visible: boolean,
-  offsetY = 12,
-): ReanimatedViewStyleResult {
-  const { reduceAnimations } = useReducedMotionSetting();
-  const opacity = useSharedValue(visible ? 1 : 0);
-  const translateY = useSharedValue(visible || reduceAnimations ? 0 : offsetY);
-
-  useEffect(() => {
-    if (reduceAnimations) {
-      cancelAnimation(translateY);
-      translateY.set(0);
-      opacity.set(
-        withTiming(visible ? 1 : 0, {
-          duration: ATELIER_DURATION.reducedCrossfade,
-          easing: ReanimatedEasing.out(ReanimatedEasing.quad),
-        }),
-      );
-    } else {
-      opacity.set(
-        withTiming(visible ? 1 : 0, {
-          duration: ATELIER_DURATION.micro,
-          easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
-        }),
-      );
-      translateY.set(
-        withTiming(visible ? 0 : offsetY, {
-          duration: ATELIER_DURATION.micro,
-          easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
-        }),
-      );
-    }
-    return () => {
-      cancelAnimation(opacity);
-      cancelAnimation(translateY);
-    };
-  }, [offsetY, opacity, reduceAnimations, translateY, visible]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.get(),
-    transform: [{ translateY: translateY.get() }],
-  }));
-
-  return { animatedStyle };
-}
-
-/**
- * UI-thread workout leg-to-leg horizontal slide + fade transition (ADR-0008).
- *
- * Animates whenever `activeIndex` changes (`ATELIER_DURATION.legTransition` = 280ms).
- * Under `reduceAnimations`, horizontal slide collapses to `0` and fades in over
- * `ATELIER_DURATION.reducedCrossfade` (`80ms`, `<= 100ms`). Purely visual —
- * never gates leg timers or input handling.
- */
-export function useLegTransition(
-  activeIndex: number,
-  slideDistance = 24,
-): ReanimatedViewStyleResult {
-  const { reduceAnimations } = useReducedMotionSetting();
-  const prevIndexRef = useRef(activeIndex);
-  const opacity = useSharedValue(1);
-  const translateX = useSharedValue(0);
-
-  useEffect(() => {
-    if (prevIndexRef.current === activeIndex) {
-      return;
-    }
-    const direction = activeIndex >= prevIndexRef.current ? 1 : -1;
-    prevIndexRef.current = activeIndex;
-
-    if (reduceAnimations) {
-      cancelAnimation(translateX);
-      translateX.set(0);
-      opacity.set(0);
-      opacity.set(
-        withTiming(1, {
-          duration: ATELIER_DURATION.reducedCrossfade,
-          easing: ReanimatedEasing.out(ReanimatedEasing.quad),
-        }),
-      );
-    } else {
-      opacity.set(0);
-      translateX.set(direction * slideDistance);
-      opacity.set(
-        withTiming(1, {
-          duration: ATELIER_DURATION.legTransition,
-          easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
-        }),
-      );
-      translateX.set(
-        withTiming(0, {
-          duration: ATELIER_DURATION.legTransition,
-          easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
-        }),
-      );
-    }
-
-    return () => {
-      cancelAnimation(opacity);
-      cancelAnimation(translateX);
-    };
-  }, [activeIndex, opacity, reduceAnimations, slideDistance, translateX]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.get(),
-    transform: [{ translateX: translateX.get() }],
-  }));
-
-  return { animatedStyle };
 }

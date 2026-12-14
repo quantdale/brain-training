@@ -108,7 +108,6 @@ export function ToastHost({ testID }: { testID?: string }) {
   return (
     <View
       testID={testID}
-      pointerEvents="none"
       style={[styles.host, { bottom: (insets?.bottom ?? 0) + Spacing.three }]}>
       <View
         testID={active.testID ?? 'toast'}
@@ -140,6 +139,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.four,
     right: Spacing.four,
+    pointerEvents: 'none',
   },
   card: {
     flexDirection: 'row',

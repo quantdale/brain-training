@@ -147,8 +147,9 @@ export default function BrioStatsScreen() {
 
   const nowMs = useMemo(() => {
     const latest = d.recent[0]?.completedAt ?? 0;
-    return Math.max(Date.now(), latest, d.dates.length >= 0 ? 0 : 0);
-  }, [d.recent, d.dates.length]);
+    const base = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : Date.now();
+    return Math.max(base, latest);
+  }, [d.loadedAt, d.recent]);
   const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
 
   const level = levelForXp(d.xp);
@@ -244,6 +245,7 @@ export default function BrioStatsScreen() {
   const { weekBars, weekTotal, weekMax, heatmapWeeks, heatmapCells, practiced12w } = useMemo(() => {
     const activeSet = new Set(d.dates);
     const coveredSet = new Set(d.covered);
+    const dailyCounts = d.dailyCounts ?? {};
     const countsByDate = new Map<string, number>();
 
     for (const item of d.recent) {
@@ -257,8 +259,16 @@ export default function BrioStatsScreen() {
     weekCursor.setHours(12, 0, 0, 0);
     for (let offset = 0; offset < 7; offset += 1) {
       const key = localDateString(weekCursor);
+      const fromDaily = dailyCounts[key];
       const fromRecent = countsByDate.get(key) ?? 0;
-      const count = fromRecent > 0 ? fromRecent : activeSet.has(key) ? 1 : 0;
+      const count =
+        typeof fromDaily === 'number' && fromDaily > 0
+          ? fromDaily
+          : fromRecent > 0
+            ? fromRecent
+            : activeSet.has(key)
+              ? 1
+              : 0;
       totalThisWeek += count;
       bars.unshift({
         key,
@@ -276,9 +286,13 @@ export default function BrioStatsScreen() {
     mapCursor.setHours(12, 0, 0, 0);
     for (let i = 0; i < 84; i += 1) {
       const key = localDateString(mapCursor);
-      const practiced = activeSet.has(key);
+      const fromDaily = dailyCounts[key];
+      const hasDaily = typeof fromDaily === 'number' && fromDaily > 0;
+      const practiced = activeSet.has(key) || hasDaily;
       const covered = !practiced && coveredSet.has(key);
-      const count = countsByDate.get(key) ?? (practiced ? 1 : 0);
+      const count = hasDaily
+        ? fromDaily
+        : (countsByDate.get(key) ?? (practiced ? 1 : 0));
       cells.unshift({
         key,
         dateLabel: i === 0 ? 'Today' : formatShortCalendarDate(mapCursor),
@@ -304,7 +318,7 @@ export default function BrioStatsScreen() {
       heatmapCells: cells,
       practiced12w: practicedDays,
     };
-  }, [d.dates, d.covered, d.recent, nowMs]);
+  }, [d.dates, d.covered, d.dailyCounts, d.recent, nowMs]);
 
   const activeCell = useMemo(() => {
     if (!selectedCellKey) {
@@ -533,7 +547,7 @@ export default function BrioStatsScreen() {
                     styles.metricValue,
                     { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
-                  {d.totalSessions}
+                  {d.totalSessions.toLocaleString()}
                 </Text>
                 <Text
                   style={[
@@ -678,7 +692,7 @@ export default function BrioStatsScreen() {
                         styles.radarLabelBox,
                         {
                           pointerEvents: 'none',
-                          left: v.labelPos.x - 28,
+                          left: v.labelPos.x - 34,
                           top: v.labelPos.y - 9,
                         },
                       ]}>
@@ -698,10 +712,10 @@ export default function BrioStatsScreen() {
                   );
                 })}
 
-                {/* Tappable Hit Zones on Vertices & Perimeter Labels */}
+                {/* Tappable Hit Zones on Spacious Perimeter Labels Only */}
                 {radarVertices.map((v) => (
                   <Pressable
-                    key={`hit-v-${v.world.key}`}
+                    key={`hit-l-${v.world.key}`}
                     onPress={() => handleSelectDomain(v.world)}
                     accessibilityRole="button"
                     accessibilityLabel={`Select ${v.world.name}`}
@@ -709,19 +723,7 @@ export default function BrioStatsScreen() {
                     testID={`brio-radar-vertex-${v.world.key}`}
                     style={[
                       styles.radarHitZone,
-                      { left: v.point.x - 22, top: v.point.y - 22 },
-                    ]}
-                  />
-                ))}
-                {radarVertices.map((v) => (
-                  <Pressable
-                    key={`hit-l-${v.world.key}`}
-                    onPress={() => handleSelectDomain(v.world)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Focus ${v.world.name}`}
-                    style={[
-                      styles.radarHitZone,
-                      { left: v.labelPos.x - 24, top: v.labelPos.y - 18 },
+                      { left: v.labelPos.x - 34, top: v.labelPos.y - 22 },
                     ]}
                   />
                 ))}
@@ -734,18 +736,21 @@ export default function BrioStatsScreen() {
                 const active = world.key === selectedVertex.world.key;
                 const swatch = t.domains[world.key];
                 return (
-                  <BrioPressable
+                  <Pressable
                     key={world.key}
                     onPress={() => handleSelectDomain(world)}
-                    haptic="none"
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     accessibilityLabel={`${world.name} domain`}
                     testID={`brio-domain-chip-${world.key}`}
-                    style={[
+                    style={({ pressed }) => [
                       styles.domainChip,
                       {
                         backgroundColor: active ? t.primarySoft : t.surfaceAlt,
                         borderColor: active ? t.primary : t.border,
                       },
+                      pressed && styles.pressedFade,
                     ]}>
                     <View
                       style={[
@@ -765,7 +770,7 @@ export default function BrioStatsScreen() {
                       ]}>
                       {world.shortName}
                     </Text>
-                  </BrioPressable>
+                  </Pressable>
                 );
               })}
             </View>
@@ -1316,7 +1321,7 @@ const styles = StyleSheet.create({
   },
   radarLabelBox: {
     position: 'absolute',
-    width: 56,
+    width: 68,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1327,7 +1332,7 @@ const styles = StyleSheet.create({
   },
   radarHitZone: {
     position: 'absolute',
-    width: 44,
+    width: 68,
     height: 44,
     borderRadius: 22,
   },
@@ -1335,17 +1340,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     marginTop: 6,
   },
   domainChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    minHeight: 36,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  pressedFade: {
+    opacity: 0.76,
   },
   domainChipDot: {
     width: 6,

@@ -120,7 +120,7 @@ function logBootstrapDiagnostic(diagnostic: BootstrapDiagnostic): void {
 }
 
 export default function RootLayout() {
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Manrope: require("../../assets/fonts/Manrope-Regular.ttf"),
     "Manrope-SemiBold": require("../../assets/fonts/Manrope-SemiBold.ttf"),
     "Manrope-Bold": require("../../assets/fonts/Manrope-Bold.ttf"),
@@ -301,10 +301,12 @@ export default function RootLayout() {
     };
   }, [bootstrap]);
 
-  // Dismiss the held native splash screen as soon as bootstrap settles into
-  // either the normal ready shell or a recovery-safe screen.
+  const fontsReady = fontsLoaded || Boolean(fontError);
+
+  // Dismiss the held native splash screen as soon as bootstrap and custom
+  // fonts settle into either the normal ready shell or a recovery-safe screen.
   useEffect(() => {
-    if (shellState.kind === "loading") {
+    if (shellState.kind === "loading" || !fontsReady) {
       return;
     }
     try {
@@ -312,7 +314,7 @@ export default function RootLayout() {
     } catch {
       // No-op on platforms or test runtimes without a native splash controller.
     }
-  }, [shellState.kind]);
+  }, [fontsReady, shellState.kind]);
 
   if (shellState.kind === "recovery") {
     // The storage stage keeps its dedicated copy/testIDs; every other
@@ -329,7 +331,7 @@ export default function RootLayout() {
       />
     );
   }
-  if (shellState.kind === "loading") {
+  if (shellState.kind === "loading" || !fontsReady) {
     return null;
   }
 

@@ -38,6 +38,7 @@ import {
   DEFAULT_SETTINGS,
   useOptionalSettings,
 } from '@/components/settings/settings-provider';
+import { showToast } from '@/components/ui/toast';
 import { getDb } from '@/db';
 import { levelForXp, levelProgress, xpForNextLevel, xpIntoLevel } from '@/rating';
 import { liveAudioHaptics } from '@/sdk';
@@ -123,7 +124,7 @@ function BrioToggle({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value }}
       testID={testID}
-      hitSlop={8}
+      hitSlop={10}
       style={[
         styles.toggleTrack,
         {
@@ -155,7 +156,8 @@ export default function BrioYouScreen() {
 
   const [inspectedId, setInspectedId] = useState<string | null>(null);
 
-  const todayKey = useMemo(() => localDateString(new Date()), []);
+  const nowMs = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : Date.now();
+  const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
   const level = levelForXp(d.xp);
   const rank = playerRankForLevel(level);
   const progress = Math.max(0, Math.min(1, levelProgress(d.xp)));
@@ -242,7 +244,9 @@ export default function BrioYouScreen() {
     settingsCtx.setThemeId(next);
     void enqueuePreferenceWrite(() =>
       getDb().profile.update({ settings: { [THEME_SETTINGS_KEY]: next } }),
-    ).catch(() => {});
+    ).catch(() => {
+      showToast({ title: "Couldn't save appearance", tone: 'danger' });
+    });
   };
 
   const toggleSound = (next: boolean) => {
@@ -315,7 +319,7 @@ export default function BrioYouScreen() {
                   },
                 ]}>
                 <Image
-                  source={BRIO_ART.heroVictoryChest}
+                  source={BRIO_ART.appIcon}
                   style={styles.emblemImage}
                   resizeMode="cover"
                   accessibilityIgnoresInvertColors
@@ -1254,8 +1258,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCloseBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',

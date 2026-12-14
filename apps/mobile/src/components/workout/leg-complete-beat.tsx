@@ -3,12 +3,12 @@
  *
  * Serene ceramic `BRIO_ART.heroVictoryChest` emblem (1px hairline border),
  * subtle `<ConfettiBurst />`, crisp Manrope "Nice work!" headline, quiet
- * tabular score % / +XP / +Gems pills, hairline Next Game preview card, poised
+ * tabular score % / +XP / +coins pills, hairline Next Game preview card, poised
  * `<TactileButton>` "Continue" CTA, and quiet "Skip next" / "Take a break"
  * actions. Preserves all exported props, busy disabling, accessibility labels,
  * and testIDs.
  */
-import { ArrowRight, Check, Gem, Sparkles, Target } from 'lucide-react-native';
+import { ArrowRight, Check, Coins, Sparkles, Target } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
@@ -42,7 +42,7 @@ export interface LegCompleteBeatProps {
   readonly accuracyPercent?: number | null;
   /** XP earned for the completed leg. */
   readonly xp: number;
-  /** Coins/gems earned for the completed leg, when > 0. */
+  /** Coins earned for the completed leg, when > 0. */
   readonly currency?: number;
   /** Next leg game display name. */
   readonly nextGameName: string;
@@ -80,6 +80,7 @@ export function LegCompleteBeat({
   testID = 'workout-leg-complete-beat',
 }: LegCompleteBeatProps) {
   const t = useBrioTheme();
+  const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
   const prefersReducedMotion = usePrefersReducedMotion();
   const [burstTick, setBurstTick] = useState(0);
   const entrance = useMemo(
@@ -176,7 +177,7 @@ export function LegCompleteBeat({
                   borderColor: t.surface,
                 },
               ]}>
-              <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
+              <Check size={14} color={mintOn} strokeWidth={2.8} />
             </View>
           </View>
 
@@ -250,13 +251,13 @@ export function LegCompleteBeat({
                     borderColor: t.border,
                   },
                 ]}>
-                <Gem size={13} color={t.amber} strokeWidth={2.2} />
+                <Coins size={13} color={t.amber} strokeWidth={2.2} />
                 <Text
                   style={[
                     styles.rewardPillText,
                     { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
-                  +{currency} Gems
+                  +{currency} coins
                 </Text>
               </View>
             ) : null}
@@ -304,7 +305,7 @@ export function LegCompleteBeat({
                   style={[
                     styles.domainPill,
                     {
-                      backgroundColor: t.dark ? nextSwatch.soft : '#FFFFFF',
+                      backgroundColor: t.dark ? nextSwatch.soft : t.surface,
                       borderColor: nextSwatch.softBorder,
                     },
                   ]}>

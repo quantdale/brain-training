@@ -8,6 +8,7 @@
  *  - Honest rewards banner rendered only when SQLite reports claimable rewards
  *  - Quick Practice 2-column pair (60s Timed Sprint + Daily Pick) & quiet Recent row
  */
+import * as Haptics from 'expo-haptics';
 import { router, type Href } from 'expo-router';
 import {
   Check,
@@ -19,9 +20,11 @@ import {
   Shield,
   Shuffle,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -41,8 +44,10 @@ import { useBrioJournal } from '@/brio/data';
 import {
   BrioFonts,
   hexAlpha,
+  useBrioHapticsEnabled,
   useBrioTheme,
 } from '@/brio/theme';
+import { showToast } from '@/components/ui/toast';
 import { getAllGameDefinitions, getPlayableGames } from '@/registry/registry';
 import type { GameDefinition } from '@/sdk';
 import { effectiveCurrent, reconstructStreak } from '@/streaks';
@@ -68,11 +73,12 @@ function buildSevenDayStrip(
   practicedDates: readonly string[],
   coveredDates: readonly string[],
   todayStr: string,
+  nowMs: number,
 ): StreakDayCell[] {
   const practicedSet = new Set(practicedDates);
   const coveredSet = new Set(coveredDates);
   const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const now = new Date();
+  const now = new Date(nowMs);
   const out: StreakDayCell[] = [];
   for (let offset = 6; offset >= 0; offset -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
@@ -99,10 +105,12 @@ function hashDateString(dateStr: string): number {
 
 export default function BrioTodayScreen() {
   const t = useBrioTheme();
-  const today = useMemo(() => localDateString(), []);
-  const greeting = useMemo(() => timeOfDayGreeting(), []);
-
+  const hapticsEnabled = useBrioHapticsEnabled();
   const j = useBrioJournal();
+  const nowMs = j.data.loadedAt && j.data.loadedAt > 0 ? j.data.loadedAt : Date.now();
+  const today = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
+  const greeting = useMemo(() => timeOfDayGreeting(new Date(nowMs)), [nowMs]);
+
   const w = useWorkout({
     domainRatings: j.data.ratings,
     recentGameIds: j.data.recentGameIds,
@@ -140,9 +148,14 @@ export default function BrioTodayScreen() {
   );
   const isCompleted = w.status === 'completed';
 
-  const completedCount = isCompleted
-    ? stops.length
-    : Math.max(0, Math.min(currentIndex, stops.length));
+  const completedCount = useMemo(() => {
+    const limit = isCompleted ? stops.length : Math.min(currentIndex, stops.length);
+    let count = 0;
+    for (let idx = 0; idx < limit; idx += 1) {
+      if (!skippedSet.has(idx)) count += 1;
+    }
+    return count;
+  }, [currentIndex, isCompleted, skippedSet, stops.length]);
   const totalStops = Math.max(1, stops.length);
   const workoutProgress = completedCount / totalStops;
 
@@ -152,8 +165,8 @@ export default function BrioTodayScreen() {
   }, [j.data.dates, j.data.covered, today]);
 
   const weekDays = useMemo(
-    () => buildSevenDayStrip(j.data.dates, j.data.covered, today),
-    [j.data.dates, j.data.covered, today],
+    () => buildSevenDayStrip(j.data.dates, j.data.covered, today, nowMs),
+    [j.data.dates, j.data.covered, today, nowMs],
   );
 
   const handleLaunchWorkout = useCallback(() => {
@@ -162,17 +175,54 @@ export default function BrioTodayScreen() {
   }, [inst]);
 
   const [rerolling, setRerolling] = useState(false);
+  const [rerollArmed, setRerollArmed] = useState(false);
+  const rerollArmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearRerollArmTimer = useCallback(() => {
+    if (rerollArmTimerRef.current !== null) {
+      clearTimeout(rerollArmTimerRef.current);
+      rerollArmTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearRerollArmTimer();
+  }, [clearRerollArmTimer]);
+
+  useEffect(() => {
+    if (w.rerollCostNow <= 0 || !w.canReroll || isCompleted) {
+      clearRerollArmTimer();
+      setRerollArmed(false);
+    }
+  }, [clearRerollArmTimer, isCompleted, w.canReroll, w.rerollCostNow]);
+
   const handleReroll = useCallback(async () => {
     if (rerolling || !w.canReroll || isCompleted) return;
+    if (hapticsEnabled && Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+    if (w.rerollCostNow > 0 && !rerollArmed) {
+      setRerollArmed(true);
+      clearRerollArmTimer();
+      rerollArmTimerRef.current = setTimeout(() => {
+        rerollArmTimerRef.current = null;
+        setRerollArmed(false);
+      }, 4000);
+      return;
+    }
+    clearRerollArmTimer();
+    setRerollArmed(false);
     setRerolling(true);
     try {
       await w.reroll();
+      j.refresh?.();
     } catch {
-      // useWorkout handles rollback safely.
+      j.refresh?.();
+      showToast({ title: "Couldn't shuffle workout", tone: 'danger' });
     } finally {
       setRerolling(false);
     }
-  }, [isCompleted, rerolling, w]);
+  }, [clearRerollArmTimer, hapticsEnabled, isCompleted, j, rerollArmed, rerolling, w]);
 
   const ctaLabel = isCompleted
     ? 'Review Workout'
@@ -416,24 +466,40 @@ export default function BrioTodayScreen() {
               </View>
 
               {w.canReroll && !isCompleted ? (
-                <BrioPressable
+                <Pressable
                   testID="home-reroll-button"
                   disabled={rerolling}
-                  haptic="selection"
+                  hitSlop={8}
+                  accessibilityRole="button"
                   onPress={handleReroll}
-                  accessibilityLabel="Shuffle today's workout"
-                  style={styles.rerollPill}>
-                  <Shuffle size={12} color="#14171F" strokeWidth={2.2} />
+                  accessibilityLabel={
+                    rerollArmed && w.rerollCostNow > 0
+                      ? `Tap to spend ${w.rerollCostNow} coins and shuffle workout`
+                      : "Shuffle today's workout"
+                  }
+                  style={({ pressed }) => [
+                    styles.rerollPill,
+                    rerollArmed && w.rerollCostNow > 0 && styles.rerollPillArmed,
+                    pressed && styles.pressedFade,
+                  ]}>
+                  <Shuffle
+                    size={12}
+                    color={rerollArmed && w.rerollCostNow > 0 ? '#8C531C' : '#14171F'}
+                    strokeWidth={2.2}
+                  />
                   <Text
                     style={[
                       styles.rerollText,
+                      rerollArmed && w.rerollCostNow > 0 && styles.rerollTextArmed,
                       { fontFamily: BrioFonts.sans },
                     ]}>
                     {w.rerollCostNow === 0
                       ? 'Shuffle'
-                      : `Shuffle · ${w.rerollCostNow}`}
+                      : rerollArmed
+                        ? `Tap to spend ${w.rerollCostNow}`
+                        : `Shuffle · ${w.rerollCostNow}`}
                   </Text>
-                </BrioPressable>
+                </Pressable>
               ) : null}
             </View>
           </View>
@@ -471,9 +537,9 @@ export default function BrioTodayScreen() {
                 {stops.map((stop, idx) => {
                   const world = getBrioWorldByCategory(stop.primaryCategory);
                   const done =
-                    isCompleted || (idx < currentIndex && !skippedSet.has(idx));
+                    (isCompleted || idx < currentIndex) && !skippedSet.has(idx);
                   const skipped =
-                    !isCompleted && idx < currentIndex && skippedSet.has(idx);
+                    (isCompleted || idx < currentIndex) && skippedSet.has(idx);
                   const isCurrent = !isCompleted && idx === currentIndex;
 
                   return (
@@ -676,20 +742,37 @@ export default function BrioTodayScreen() {
             <View style={styles.quickPairCol}>
               <TactileCard
                 testID="brio-blitz-card"
-                padding={0}
+                padding={12}
                 radius={16}
                 onPress={() => router.push('/(tabs)/flow' as Href)}
                 accessibilityLabel="Launch 60 second Timed Sprint"
-                style={styles.sprintCard}>
-                <View style={styles.sprintPreviewWrap}>
-                  <Image
-                    source={BRIO_ART.heroBlitzArena}
-                    style={styles.artCover}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
+                style={styles.dailyPickCard}>
+                <View style={styles.dailyPickTop}>
+                  <View
+                    style={[
+                      styles.worldArtFrame,
+                      {
+                        backgroundColor: t.surfaceAlt,
+                        borderColor: t.border,
+                      },
+                    ]}>
+                    <Image
+                      source={BRIO_ART.worlds.speed}
+                      style={styles.artCover}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.dailyPickEyebrow,
+                      { color: t.inkMuted, fontFamily: BrioFonts.mono },
+                    ]}>
+                    60S SPRINT
+                  </Text>
                 </View>
-                <View style={styles.sprintBody}>
+
+                <View style={styles.dailyPickBottom}>
                   <Text
                     numberOfLines={1}
                     style={[
@@ -985,10 +1068,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(20, 23, 31, 0.12)',
   },
+  rerollPillArmed: {
+    backgroundColor: '#FAF4EC',
+    borderColor: '#B8732F',
+  },
   rerollText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#14171F',
+  },
+  rerollTextArmed: {
+    color: '#8C531C',
+    fontWeight: '700',
+  },
+  pressedFade: {
+    opacity: 0.76,
   },
   workoutBody: {
     padding: 16,
@@ -1093,25 +1187,6 @@ const styles = StyleSheet.create({
   },
   quickPairCol: {
     flex: 1,
-  },
-  sprintCard: {
-    height: 152,
-    overflow: 'hidden',
-  },
-  sprintPreviewWrap: {
-    height: 88,
-    width: '100%',
-    overflow: 'hidden',
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-    backgroundColor: '#1E232B',
-  },
-  sprintBody: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    gap: 2,
   },
   dailyPickCard: {
     height: 152,

@@ -81,7 +81,7 @@ export default function BrioGamesScreen() {
     return map;
   }, [allGames]);
 
-  const sessionCountByGame = useMemo(() => {
+  const recentCountByGame = useMemo(() => {
     const map = new Map<string, number>();
     for (const session of journal.data.recent) {
       map.set(session.gameId, (map.get(session.gameId) ?? 0) + 1);
@@ -436,6 +436,7 @@ export default function BrioGamesScreen() {
 
                   <Pressable
                     testID="games-surprise-me-btn"
+                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={`Play random ${selectedWorld.name} exercise`}
                     onPress={handleRandomInDomain}
@@ -476,58 +477,70 @@ export default function BrioGamesScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.collectionsScroll}>
-              {BRIO_COLLECTIONS.map((collection) => (
-                <TactileCard
-                  key={collection.id}
-                  testID={`collection-card-${collection.id}`}
-                  accessibilityLabel={`Play ${collection.title}, ${collection.duration}`}
-                  padding={11}
-                  radius={14}
-                  backgroundColor={t.surface}
-                  borderColor={t.border}
-                  onPress={() => handleLaunchCollection(collection)}
-                  style={styles.collectionCard}>
-                  <View style={styles.collectionRow}>
-                    <View
-                      style={[
-                        styles.collectionArtFrame,
-                        {
-                          backgroundColor: t.surfaceAlt,
-                          borderColor: t.border,
-                        },
-                      ]}>
-                      <Image
-                        source={collection.art}
-                        style={styles.coverImg}
-                        resizeMode="cover"
+              {BRIO_COLLECTIONS.map((collection) => {
+                const firstGame =
+                  collection.gameIds
+                    .map((id) => getGameDefinition(id))
+                    .find((g): g is GameDefinition => Boolean(g)) ?? allGames[0];
+                const collectionSubtitle = firstGame
+                  ? `Quick start · ${firstGame.name}`
+                  : collection.duration;
+
+                return (
+                  <TactileCard
+                    key={collection.id}
+                    testID={`collection-card-${collection.id}`}
+                    accessibilityLabel={`${collection.title}, ${collectionSubtitle}`}
+                    padding={11}
+                    radius={14}
+                    backgroundColor={t.surface}
+                    borderColor={t.border}
+                    onPress={() => handleLaunchCollection(collection)}
+                    style={styles.collectionCard}>
+                    <View style={styles.collectionRow}>
+                      <View
+                        style={[
+                          styles.collectionArtFrame,
+                          {
+                            backgroundColor: t.surfaceAlt,
+                            borderColor: t.border,
+                          },
+                        ]}>
+                        <Image
+                          source={collection.art}
+                          style={styles.coverImg}
+                          resizeMode="cover"
+                        />
+                      </View>
+
+                      <View style={styles.collectionInfo}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.collectionTitle,
+                            { color: t.ink, fontFamily: BrioFonts.display },
+                          ]}>
+                          {collection.title}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.collectionDuration,
+                            { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                          ]}>
+                          {collectionSubtitle}
+                        </Text>
+                      </View>
+
+                      <ChevronRight
+                        size={15}
+                        color={t.inkMuted}
+                        strokeWidth={2}
                       />
                     </View>
-
-                    <View style={styles.collectionInfo}>
-                      <Text
-                        style={[
-                          styles.collectionTitle,
-                          { color: t.ink, fontFamily: BrioFonts.display },
-                        ]}>
-                        {collection.title}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.collectionDuration,
-                          { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                        ]}>
-                        {collection.duration}
-                      </Text>
-                    </View>
-
-                    <ChevronRight
-                      size={15}
-                      color={t.inkMuted}
-                      strokeWidth={2}
-                    />
-                  </View>
-                </TactileCard>
-              ))}
+                  </TactileCard>
+                );
+              })}
             </ScrollView>
           </View>
         ) : null}
@@ -599,7 +612,11 @@ export default function BrioGamesScreen() {
               const domainKey = domainKeyForCategory(game.primaryCategory);
               const swatch = t.domains[domainKey];
               const identity = getGameIdentity(game);
-              const playedSessions = sessionCountByGame.get(game.id) ?? 0;
+              const lifetimeCount = journal.data.gameCounts?.[game.id];
+              const playedSessions =
+                typeof lifetimeCount === 'number'
+                  ? lifetimeCount
+                  : (recentCountByGame.get(game.id) ?? 0);
               const filledDots = Math.min(MASTERY_DOT_COUNT, playedSessions);
 
               return (
@@ -681,6 +698,7 @@ export default function BrioGamesScreen() {
 
                   <Pressable
                     testID={`game-play-${game.id}`}
+                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={`Play ${game.name}`}
                     onPress={() => launchGame(game.id)}
@@ -887,9 +905,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 6,
     marginTop: 10,
-    paddingHorizontal: 11,
-    minHeight: 32,
-    borderRadius: 9,
+    paddingHorizontal: 12,
+    minHeight: 40,
+    borderRadius: 10,
     borderWidth: 1,
   },
   randomBtnText: {
@@ -906,7 +924,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   collectionCard: {
-    width: 232,
+    width: 248,
   },
   collectionRow: {
     flexDirection: 'row',
@@ -996,7 +1014,7 @@ const styles = StyleSheet.create({
   gamePlayBtn: {
     borderRadius: 10,
     paddingHorizontal: 14,
-    minHeight: 36,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
