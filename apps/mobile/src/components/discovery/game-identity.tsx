@@ -290,6 +290,54 @@ export const GAME_IDENTITIES = {
     verb: 'Rotate',
     interaction: 'Rotate the candidate mentally and decide whether it matches.',
   },
+  'spatial-mirror-mosaic': {
+    family: 'spatial-transformation',
+    motif: 'transformation',
+    verb: 'Mirror',
+    interaction: 'Reflect the illuminated pattern across the golden mirror axis to complete the mosaic.',
+  },
+  'flexibility-must-sort': {
+    family: 'flexibility-rule-switching',
+    motif: 'switching',
+    verb: 'Sort',
+    interaction: 'Sort each incoming prism relic left or right as the Aurora Rule shifts.',
+  },
+  'language-brevity-trim': {
+    family: 'language-association-context',
+    motif: 'association',
+    verb: 'Trim',
+    interaction: 'Tap redundant filler words out of each sentence to sharpen the prose.',
+  },
+  'math-deal-hunter': {
+    family: 'math-structured-input',
+    motif: 'input',
+    verb: 'Compare',
+    interaction: 'Compare discounts, bundles, and price tags at a glance to pick the better deal.',
+  },
+  'memory-nback-pulse': {
+    family: 'memory-recall',
+    motif: 'recall',
+    verb: 'Echo',
+    interaction: 'Track the lantern sequence and decide if each pulse matches N steps back.',
+  },
+  'logic-word-connections': {
+    family: 'logic-deduction',
+    motif: 'deduction',
+    verb: 'Connect',
+    interaction: 'Group the tiles into hidden sets of four linked concepts while dodging red herrings.',
+  },
+  'speed-symbol-match': {
+    family: 'speed-reaction',
+    motif: 'reaction',
+    verb: 'Match',
+    interaction: 'Judge at lightning speed whether each reef emblem matches the previous one.',
+  },
+  'attention-flanker-arrows': {
+    family: 'attention-visual-search',
+    motif: 'search',
+    verb: 'Aim',
+    interaction: 'Tap the direction of the center sky-glider while ignoring distracting flankers.',
+  },
 } as const satisfies Readonly<Record<string, GameIdentity>>;
 
 const FALLBACK_BY_CATEGORY: Readonly<Record<string, GameIdentity>> = {

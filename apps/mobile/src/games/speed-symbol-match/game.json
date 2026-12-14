@@ -1,0 +1,15 @@
+{
+  "id": "speed-symbol-match",
+  "name": "Current Match",
+  "primaryCategory": "Speed",
+  "secondaryDomains": [
+    "Memory",
+    "Attention"
+  ],
+  "description": "Judge at lightning speed whether each carved reef emblem matches the one shown right before it to build huge streaks.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}
