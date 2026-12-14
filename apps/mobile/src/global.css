@@ -12,7 +12,9 @@
 }
 
 html, body {
-  background-color: #F5F6F8;
+  background-color: #0A1026;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

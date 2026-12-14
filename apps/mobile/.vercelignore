@@ -1,0 +1,16 @@
+node_modules
+android
+ios
+.expo
+.jest-cache
+qa-artifacts
+build-logs
+dist
+coverage
+.vercel
+.vscode
+src/**/__tests__
+*.db
+*.sqlite
+*.sqlite3
+*.log

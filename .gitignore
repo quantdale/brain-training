@@ -1,6 +1,7 @@
 # Dependencies / builds
 node_modules/
 .expo/
+.vercel/
 dist/
 build/
 coverage/
@@ -96,3 +97,5 @@ tmp-*.out
 .ruff_cache/
 __pycache__/
 *.pyc
+
+.vercel
