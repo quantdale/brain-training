@@ -1,18 +1,19 @@
 /**
- * Persistent CORTEX Expedition Progress Rail for the Continuous Workout Runner.
+ * WorkoutStepper — PRISM ultra-thin segmented luminous progress bar for the
+ * Continuous Workout Runner.
  *
- * Architectural single-row chrome: circular exit button, connected milestone
- * nodes (`completed` emerald check tick, `current` glowing active domain node,
- * `upcoming` hollow node, `skipped` recessed dash), and a crisp monospaced
- * `STOP X / N` plate. Purely presentational; preserves all testIDs.
+ * Clean floating exit orb, razor-thin glowing segment track across the top of
+ * the workout (`completed`, luminous `current`, quiet `upcoming`, recessed
+ * `skipped`), and a whisper-quiet `1 of 4` tabular indicator. Purely
+ * presentational; preserves all props and testIDs.
  */
-import { Check, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { LiveSparkPulse } from '@/reboot/primitives';
-import { useCortexTheme } from '@/reboot/theme';
-import { Fonts, Radii, Spacing, type DomainName } from '@/theme/tokens';
+import { PRISM_WORLD_BY_KEY } from '@/prism/artwork';
+import { PrismFonts, hexAlpha, usePrismTheme } from '@/prism/theme';
+import { type DomainName } from '@/theme/tokens';
 
 export type WorkoutStepperSegmentStatus =
   | 'completed'
@@ -44,7 +45,7 @@ export function WorkoutStepper({
   exitDisabled = false,
   testID = 'workout-stepper',
 }: WorkoutStepperProps) {
-  const p = useCortexTheme();
+  const p = usePrismTheme();
   const safeTotal = Math.max(1, totalLegs);
   const clampedLeg = Math.min(Math.max(1, currentLegNumber), safeTotal);
 
@@ -53,8 +54,8 @@ export function WorkoutStepper({
       style={[
         styles.container,
         {
-          backgroundColor: p.paper,
-          borderBottomColor: p.rule,
+          backgroundColor: p.canvas,
+          borderBottomColor: p.hairline,
         },
       ]}
       testID={testID}
@@ -70,102 +71,86 @@ export function WorkoutStepper({
         style={({ pressed }) => [
           styles.exitButton,
           {
-            backgroundColor: pressed ? p.field : p.vellum,
-            borderColor: p.rule,
-            opacity: exitDisabled ? 0.5 : 1,
+            backgroundColor: pressed
+              ? p.surfaceRaised
+              : p.dark
+                ? 'rgba(255, 255, 255, 0.07)'
+                : 'rgba(12, 13, 17, 0.06)',
+            borderColor: p.hairline,
+            opacity: exitDisabled ? 0.45 : 1,
           },
         ]}>
-        <X size={18} color={p.ink} strokeWidth={2.3} />
+        <X size={17} color={p.ink} strokeWidth={2.2} />
       </Pressable>
 
-      <View style={styles.railWrap} accessible={false}>
+      <View style={styles.trackWrap} accessible={false}>
         {segments.map((segment, index) => {
           const isCompleted = segment.status === 'completed';
           const isCurrent = segment.status === 'current';
           const isSkipped = segment.status === 'skipped';
-          const domainColor = segment.domain ? p.domains[segment.domain].base : p.phosphor;
-          const prevSegment = index > 0 ? segments[index - 1] : null;
-          const connectorLit = prevSegment?.status === 'completed';
+          const worldGlow = segment.domain
+            ? PRISM_WORLD_BY_KEY[segment.domain].glow
+            : p.prismGlow;
+
+          const segmentBg = isCompleted
+            ? p.emerald
+            : isCurrent
+              ? p.dark
+                ? '#FFFFFF'
+                : p.ink
+              : isSkipped
+                ? p.dark
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'rgba(12, 13, 17, 0.14)'
+                : p.dark
+                  ? 'rgba(255, 255, 255, 0.10)'
+                  : 'rgba(12, 13, 17, 0.08)';
 
           return (
-            <View key={index} style={[styles.stepSlot, index === 0 && styles.firstStepSlot]}>
-              {index > 0 ? (
+            <View
+              key={index}
+              testID={`${testID}-segment-${index}`}
+              accessibilityLabel={`Leg ${index + 1}${segment.label ? `, ${segment.label}` : ''}, ${segment.status}`}
+              style={[
+                styles.segment,
+                {
+                  backgroundColor: segmentBg,
+                  height: isCurrent ? 5 : 3.5,
+                  shadowColor: isCurrent ? worldGlow : 'transparent',
+                  shadowOpacity: isCurrent && p.dark ? 0.65 : 0,
+                  shadowRadius: isCurrent ? 6 : 0,
+                  shadowOffset: { width: 0, height: 0 },
+                },
+                isCurrent && !p.dark
+                  ? { backgroundColor: hexAlpha(worldGlow, 1) }
+                  : null,
+              ]}>
+              {isSkipped ? (
                 <View
+                  testID={`${testID}-segment-${index}-skipped`}
                   style={[
-                    styles.connector,
-                    {
-                      backgroundColor: connectorLit ? p.emerald : p.rule,
-                    },
+                    styles.skippedDash,
+                    { backgroundColor: p.inkMuted },
                   ]}
                 />
               ) : null}
-
-              <View
-                testID={`${testID}-segment-${index}`}
-                accessibilityLabel={`Leg ${index + 1}${segment.label ? `, ${segment.label}` : ''}, ${segment.status}`}
-                style={[
-                  styles.node,
-                  isCompleted && {
-                    backgroundColor: p.emerald,
-                    borderColor: p.emerald,
-                  },
-                  isCurrent && {
-                    backgroundColor: p.dark ? p.stageRaised : p.vellum,
-                    borderColor: domainColor,
-                    borderWidth: 2,
-                    width: 28,
-                    height: 28,
-                  },
-                  isSkipped && {
-                    backgroundColor: p.field,
-                    borderColor: p.ruleStrong,
-                  },
-                  !isCompleted &&
-                    !isCurrent &&
-                    !isSkipped && {
-                      backgroundColor: p.vellum,
-                      borderColor: p.rule,
-                    },
-                ]}>
-                {isCompleted ? (
-                  <Check size={13} color="#FFFFFF" strokeWidth={3} />
-                ) : isCurrent ? (
-                  <LiveSparkPulse color={domainColor} size={7} />
-                ) : isSkipped ? (
-                  <View
-                    testID={`${testID}-segment-${index}-skipped`}
-                    style={[styles.skippedDash, { backgroundColor: p.ruleStrong }]}
-                  />
-                ) : (
-                  <View style={[styles.upcomingDot, { backgroundColor: p.ruleStrong }]} />
-                )}
-              </View>
             </View>
           );
         })}
       </View>
 
-      <View
+      <Text
+        testID="workout-leg-label"
+        numberOfLines={1}
         style={[
-          styles.plate,
+          styles.legLabel,
           {
-            backgroundColor: p.field,
-            borderColor: p.rule,
+            color: p.inkSecondary,
+            fontFamily: PrismFonts.sans,
           },
         ]}>
-        <Text
-          testID="workout-leg-label"
-          numberOfLines={1}
-          style={[
-            styles.legLabel,
-            {
-              color: p.ink,
-              fontFamily: Fonts.mono,
-            },
-          ]}>
-          STOP {clampedLeg} / {safeTotal}
-        </Text>
-      </View>
+        {clampedLeg} of {safeTotal}
+      </Text>
     </View>
   );
 }
@@ -174,66 +159,44 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.twoHalf,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   exitButton: {
-    width: MIN_TOUCH_TARGET,
-    height: MIN_TOUCH_TARGET,
-    borderRadius: Radii.pill,
+    width: MIN_TOUCH_TARGET - 4,
+    height: MIN_TOUCH_TARGET - 4,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  railWrap: {
+  trackWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
-  stepSlot: {
+  segment: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  firstStepSlot: {
-    flex: 0,
-  },
-  connector: {
-    flex: 1,
-    height: 2,
-    borderRadius: 1,
-  },
-  node: {
-    width: 22,
-    height: 22,
     borderRadius: 999,
-    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   skippedDash: {
-    width: 8,
-    height: 2,
-    borderRadius: Radii.pill,
-  },
-  upcomingDot: {
-    width: 5,
-    height: 5,
+    width: '40%',
+    height: 1.5,
     borderRadius: 999,
-    opacity: 0.55,
-  },
-  plate: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
+    opacity: 0.7,
   },
   legLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
+    minWidth: 38,
+    textAlign: 'right',
   },
 });

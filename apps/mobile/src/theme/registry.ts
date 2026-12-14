@@ -19,19 +19,19 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   { id: 'dark', label: 'Dark', mode: 'dark' },
 ] as const satisfies readonly ThemeOption[];
 
-export const DEFAULT_THEME_ID = 'system';
+export const DEFAULT_THEME_ID = 'dark';
 
 /** Profile settings key holding the selected theme id. */
 export const THEME_SETTINGS_KEY = 'theme';
 
 export function getThemeOption(id: string | null | undefined): ThemeOption {
   const match = THEME_OPTIONS.find((option) => option.id === id);
-  return match ?? THEME_OPTIONS[0];
+  return match ?? THEME_OPTIONS[2];
 }
 
 /**
  * Resolve a theme id to a concrete 'light' | 'dark' mode. 'system' follows
- * the OS scheme (defaulting to light when the scheme is unknown).
+ * the OS scheme (defaulting to dark for PRISM's obsidian studio identity).
  */
 export function resolveThemeMode(
   themeId: string | null | undefined,
@@ -39,7 +39,7 @@ export function resolveThemeMode(
 ): 'light' | 'dark' {
   const mode = getThemeOption(themeId).mode;
   if (mode === 'system') {
-    return systemScheme ?? 'light';
+    return systemScheme ?? 'dark';
   }
   return mode;
 }

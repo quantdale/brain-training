@@ -1,1 +1,1 @@
-export { default } from '@/reboot/screens/today-screen';
+export { default } from '@/prism/screens/today-screen';

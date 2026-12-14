@@ -1,11 +1,12 @@
 /**
- * TutorialFrame — CORTEX architectural tutorial step wrapper.
+ * TutorialFrame — PRISM spacious Brilliant-style guided tutorial sheet.
  *
- * Brilliant.org-inspired interactive frame with a bold top accent bar,
- * monospaced GUIDED PRACTICE header, spacious body, and a high-contrast
- * emerald/amber inline feedback drawer. Preserves all props and testIDs.
+ * Pure obsidian / alabaster gallery sheet with an Instrument Serif title,
+ * whisper-quiet skip pill, clean interactive stage, and a tactile emerald/amber
+ * inline feedback drawer with LuminousButton actions. Preserves all props and
+ * testIDs.
  */
-import { AlertCircle, Check } from 'lucide-react-native';
+import { AlertCircle, ArrowRight, Check } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
 import {
   Pressable,
@@ -18,11 +19,9 @@ import {
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { Spacing } from '@/constants/theme';
-import { MonoLabel } from '@/reboot/primitives';
-import { useCortexTheme } from '@/reboot/theme';
+import { LuminousButton, SerifHeading } from '@/prism/primitives';
+import { PrismFonts, hexAlpha, usePrismTheme } from '@/prism/theme';
 import { testId } from '@/sdk';
-import { Fonts } from '@/theme/tokens';
-import { GameButton } from './game-button';
 
 /** Inline Brilliant-style feedback drawer model for interactive tutorials. */
 export interface TutorialFeedback {
@@ -61,31 +60,30 @@ export function TutorialFrame({
   onSkip,
   skipLabel = 'Skip',
 }: TutorialFrameProps) {
-  const p = useCortexTheme();
+  const p = usePrismTheme();
   const { height } = useWindowDimensions();
   const isCorrect = feedback?.status === 'correct';
-  const accentBarColor = p.dark ? p.phosphor : p.ctaBg;
+  const feedbackAccent = isCorrect ? p.emerald : p.amber;
+  const feedbackBg = isCorrect ? p.emeraldSoft : p.amberSoft;
 
   return (
     <View
       testID={testId(gameId, 'tutorial')}
       style={[
-        styles.card,
+        styles.sheet,
         {
-          backgroundColor: p.vellum,
-          borderColor: p.rule,
+          backgroundColor: p.surface,
+          borderColor: p.hairline,
         },
       ]}>
-      <View style={[styles.rail, { backgroundColor: accentBarColor }]} />
-
       <View
         style={[
           styles.headerBar,
-          { borderBottomColor: p.rule },
+          { borderBottomColor: p.hairline },
         ]}>
-        <MonoLabel color={p.muted} size={10}>
-          GUIDED PRACTICE
-        </MonoLabel>
+        <SerifHeading size={24} color={p.ink}>
+          Guided practice
+        </SerifHeading>
         {onSkip ? (
           <Pressable
             onPress={onSkip}
@@ -95,14 +93,18 @@ export function TutorialFrame({
             style={({ pressed }) => [
               styles.skipButton,
               {
-                backgroundColor: pressed ? p.field : 'transparent',
-                borderColor: p.rule,
+                backgroundColor: pressed
+                  ? p.surfaceRaised
+                  : p.dark
+                    ? 'rgba(255, 255, 255, 0.06)'
+                    : 'rgba(12, 13, 17, 0.05)',
+                borderColor: p.hairline,
               },
             ]}>
             <Text
               style={[
                 styles.skipLabel,
-                { color: p.inkSecondary, fontFamily: Fonts.mono },
+                { color: p.inkSecondary, fontFamily: PrismFonts.sans },
               ]}>
               {skipLabel}
             </Text>
@@ -130,8 +132,8 @@ export function TutorialFrame({
           style={[
             styles.feedbackDrawer,
             {
-              backgroundColor: isCorrect ? p.emeraldSoft : p.brassSoft,
-              borderTopColor: isCorrect ? p.emerald : p.brass,
+              backgroundColor: feedbackBg,
+              borderTopColor: hexAlpha(feedbackAccent, 0.3),
             },
           ]}>
           <View style={styles.feedbackHeader}>
@@ -140,12 +142,12 @@ export function TutorialFrame({
               importantForAccessibility="no"
               style={[
                 styles.feedbackBadge,
-                { backgroundColor: isCorrect ? p.emerald : p.brass },
+                { backgroundColor: feedbackAccent },
               ]}>
               {isCorrect ? (
-                <Check size={14} color="#FFFFFF" strokeWidth={3} />
+                <Check size={14} color="#050608" strokeWidth={3} />
               ) : (
-                <AlertCircle size={14} color="#FFFFFF" strokeWidth={2.6} />
+                <AlertCircle size={14} color="#050608" strokeWidth={2.6} />
               )}
             </View>
             <Text
@@ -154,22 +156,25 @@ export function TutorialFrame({
               style={[
                 styles.feedbackMessage,
                 {
-                  color: isCorrect ? p.emerald : p.brassInk,
-                  fontFamily: Fonts.sans,
+                  color: p.ink,
+                  fontFamily: PrismFonts.sans,
                 },
               ]}>
               {feedback.message}
             </Text>
           </View>
           {feedback.actionLabel && feedback.onAction ? (
-            <View style={styles.feedbackActionRow}>
-              <GameButton
-                label={feedback.actionLabel}
-                onPress={feedback.onAction}
-                variant={isCorrect ? 'primary' : 'secondary'}
-                testID={testId(gameId, 'tutorial-feedback-action')}
-              />
-            </View>
+            <LuminousButton
+              label={feedback.actionLabel}
+              onPress={feedback.onAction}
+              variant={isCorrect ? 'luminous' : 'glass'}
+              trailing={
+                isCorrect ? (
+                  <ArrowRight size={17} color={p.ctaInk} strokeWidth={2.2} />
+                ) : undefined
+              }
+              testID={testId(gameId, 'tutorial-feedback-action')}
+            />
           ) : null}
         </View>
       ) : null}
@@ -178,46 +183,42 @@ export function TutorialFrame({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 18,
-    borderWidth: 1.5,
+  sheet: {
+    borderRadius: 28,
+    borderWidth: 1,
     overflow: 'hidden',
-  },
-  rail: {
-    height: 5,
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   skipButton: {
     minHeight: MIN_TOUCH_TARGET - 8,
     minWidth: MIN_TOUCH_TARGET,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
   },
   skipLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.1,
   },
   body: {
-    padding: 22,
+    padding: 24,
     gap: Spacing.three,
   },
   feedbackDrawer: {
-    borderTopWidth: 2,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 14,
+    borderTopWidth: 1,
+    paddingHorizontal: 22,
+    paddingVertical: 18,
+    gap: 16,
   },
   feedbackHeader: {
     flexDirection: 'row',
@@ -234,11 +235,7 @@ const styles = StyleSheet.create({
   feedbackMessage: {
     flex: 1,
     fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '700',
-  },
-  feedbackActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    lineHeight: 22,
+    fontWeight: '600',
   },
 });

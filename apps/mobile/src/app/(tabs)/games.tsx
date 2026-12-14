@@ -1,1 +1,1 @@
-export { default } from '@/reboot/screens/explore-screen';
+export { default } from '@/prism/screens/worlds-screen';

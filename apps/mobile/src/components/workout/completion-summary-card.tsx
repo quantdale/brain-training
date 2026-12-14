@@ -1,32 +1,31 @@
 /**
- * WorkoutCompletionCard — CORTEX Expedition Complete summary.
+ * WorkoutCompletionCard — PRISM Ritual Complete ceremony.
  *
- * Replaces the legacy flat clipart emblem with the bespoke Nano Banana
- * `CORTEX_HERO_ART.workoutVictory` framed inside a nocturnal observatory
- * medallion, oversized editorial "Expedition Complete" headline, live streak
- * flame badge, crisp stat triptych, and sleek collapsible leg breakdown.
- * All existing props, celebration semantics, and testIDs are preserved.
+ * Floating `PRISM_HERO_ART.apexRelic` inside a golden-prismatic AuraHalo with
+ * radial ParticleBurst, Instrument Serif "Ritual Complete" headline, live
+ * streak pill, open-style monumental tabular stats (Games, XP, Coins, Avg %),
+ * clean hairline per-leg summary rows, and a LuminousButton "Return to Today".
+ * Preserves all props, celebration guard semantics, and testIDs.
  */
-import { ChevronDown, ChevronRight, Flame } from 'lucide-react-native';
+import { ArrowRight, ChevronDown, ChevronRight, Flame } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { performanceBand } from '@/components/shell';
 import { ThemedText } from '@/components/themed-text';
-import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
-import { useTheme } from '@/hooks/use-theme';
-import { AppIcon, Badge, ListRow, ProgressBar } from '@/components/ui';
+import { ProgressBar } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
-import { Motion, Radii, Spacing, type DomainName } from '@/constants/theme';
-import { CORTEX_HERO_ART } from '@/reboot/artwork';
-import { DisplayHead, LiveSparkPulse, MonoLabel, TactileKey } from '@/reboot/primitives';
-import { useCortexTheme } from '@/reboot/theme';
+import { Motion, type DomainName } from '@/constants/theme';
+import { PRISM_HERO_ART } from '@/prism/artwork';
+import { AuraHalo, LevitatingFloat, ParticleBurst } from '@/prism/juice';
+import { LuminousButton, QuietLabel, SerifHeading } from '@/prism/primitives';
+import { PrismFonts, usePrismTheme } from '@/prism/theme';
+import { celebrateReward } from '@/rewards/celebration';
 import { liveAudioHaptics } from '@/sdk';
-import { Fonts } from '@/theme/tokens';
 import { parseInstanceKey } from '@/workout/metadata';
 import type { WorkoutCompletionSummary } from '@/workout/summary';
 import { getWorkoutTemplate } from '@/workout/templates';
-import { celebrateReward } from '@/rewards/celebration';
 import { formatDurationMs } from './format';
 
 export interface WorkoutCompletionDomainInfo {
@@ -69,8 +68,7 @@ export function WorkoutCompletionCard({
   onDone,
   testID = 'workout-completion-card',
 }: WorkoutCompletionCardProps) {
-  const theme = useTheme();
-  const p = useCortexTheme();
+  const p = usePrismTheme();
   const isUnified = mode === 'unified';
   const [breakdownExpanded, setBreakdownExpanded] = useState(false);
   // Performance band over matched sessions; null average (no matched
@@ -79,17 +77,23 @@ export function WorkoutCompletionCard({
   const parsed = parseInstanceKey(summary.key);
   const workoutName =
     (parsed.templateId ? getWorkoutTemplate(parsed.templateId)?.name : null) ??
-    "Today's Workout";
+    "Today's Ritual";
   const playedOutcomes = summary.outcomes.flatMap((outcome) =>
     outcome.played && outcome.session
       ? [{ gameId: outcome.gameId, session: outcome.session }]
       : [],
   );
+  const avgPercent =
+    summary.avgNormalized !== null
+      ? `${Math.round(summary.avgNormalized * 100)}%`
+      : '—';
 
   // ---- Campaign 023 celebration (once per workout instance key).
   const prefersReducedMotion = usePrefersReducedMotion();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const firedRef = useRef(false);
+  const [burstTick, setBurstTick] = useState(0);
+
   useEffect(() => {
     if (firedRef.current) {
       return;
@@ -100,10 +104,11 @@ export function WorkoutCompletionCard({
       celebratedKeys.add(summary.key);
       liveAudioHaptics.feedback('success');
       celebrateReward({
-        title: 'Workout complete!',
+        title: 'Ritual complete!',
         xp: summary.totalXp,
-        emoji: '🏆',
+        emoji: '✦',
       });
+      setBurstTick(1);
     }
     if (prefersReducedMotion || !firstTime) {
       entrance.setValue(1);
@@ -113,7 +118,7 @@ export function WorkoutCompletionCard({
       Animated.timing(entrance, {
         toValue: 1,
         duration: Motion.entrance,
-        easing: Easing.out(Easing.back(1.4)),
+        easing: Easing.out(Easing.back(1.3)),
         useNativeDriver: true,
       }),
     );
@@ -138,49 +143,45 @@ export function WorkoutCompletionCard({
         style={[
           styles.card,
           {
-            backgroundColor: p.vellum,
-            borderColor: p.rule,
+            backgroundColor: isUnified ? '#000000' : p.surface,
+            borderColor: isUnified
+              ? p.dark
+                ? 'transparent'
+                : 'rgba(12, 13, 17, 0.08)'
+              : p.hairline,
+            borderWidth: isUnified && p.dark ? 0 : 1,
           },
         ]}>
         {isUnified ? (
-          <View
-            style={[
-              styles.unifiedHero,
-              {
-                backgroundColor: p.stage,
-                borderBottomColor: p.stageBorder,
-              },
-            ]}>
-            <View style={styles.heroPlateRow}>
-              <LiveSparkPulse color={p.phosphor} size={6} />
-              <MonoLabel color={p.phosphor} size={10}>
-                {workoutName}
-              </MonoLabel>
-            </View>
+          <View style={styles.unifiedHero}>
+            <ParticleBurst trigger={burstTick} color="#F5C953" radius={142} />
 
-            <View
-              style={[
-                styles.medallionRing,
-                {
-                  borderColor: p.brass,
-                  backgroundColor: p.stageRaised,
-                },
-              ]}>
-              <Image
-                source={CORTEX_HERO_ART.workoutVictory}
-                style={styles.medallionImage}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-                testID={`${testID}-emblem`}
+            <QuietLabel color="rgba(247, 248, 250, 0.56)" size={11}>
+              {workoutName}
+            </QuietLabel>
+
+            <View style={styles.relicStage}>
+              <AuraHalo
+                color="#F5C953"
+                secondaryColor="#A5B4FC"
+                size={270}
+                intensity={0.46}
+                style={StyleSheet.absoluteFill}
               />
+              <LevitatingFloat amplitude={6} duration={3600}>
+                <Image
+                  source={PRISM_HERO_ART.apexRelic}
+                  style={styles.relicImage}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                  testID={`${testID}-emblem`}
+                />
+              </LevitatingFloat>
             </View>
 
-            <DisplayHead
-              size={32}
-              color={p.stageInk}
-              style={styles.centeredText}>
-              <Text testID={`${testID}-headline`}>Expedition Complete</Text>
-            </DisplayHead>
+            <SerifHeading size={40} color="#F7F8FA" align="center">
+              <Text testID={`${testID}-headline`}>Ritual Complete</Text>
+            </SerifHeading>
 
             {streakDays !== null && streakDays !== undefined && streakDays > 0 ? (
               <View
@@ -188,53 +189,45 @@ export function WorkoutCompletionCard({
                 style={[
                   styles.streakPill,
                   {
-                    backgroundColor: 'rgba(255, 138, 84, 0.16)',
-                    borderColor: 'rgba(255, 138, 84, 0.4)',
+                    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+                    borderColor: 'rgba(251, 191, 36, 0.34)',
                   },
                 ]}>
-                <Flame size={14} color={p.coral} strokeWidth={2.4} />
+                <Flame size={14} color="#FBBF24" strokeWidth={2.3} />
                 <Text
                   style={[
                     styles.streakText,
-                    { color: p.stageInk, fontFamily: Fonts.mono },
+                    { color: '#F7F8FA', fontFamily: PrismFonts.mono },
                   ]}>
-                  {streakDays} DAY STREAK
+                  {streakDays}-day streak
                 </Text>
               </View>
             ) : null}
           </View>
         ) : (
-          <View
-            style={[
-              styles.compactHero,
-              {
-                backgroundColor: p.stage,
-                borderBottomColor: p.stageBorder,
-              },
-            ]}>
-            <View
-              style={[
-                styles.compactMedallion,
-                { borderColor: p.brass },
-              ]}>
+          <View style={styles.compactHero}>
+            <View style={styles.compactRelicStage}>
+              <AuraHalo
+                color="#F5C953"
+                secondaryColor="#A5B4FC"
+                size={88}
+                intensity={0.4}
+                style={StyleSheet.absoluteFill}
+              />
               <Image
-                source={CORTEX_HERO_ART.workoutVictory}
-                style={styles.medallionImage}
-                resizeMode="cover"
+                source={PRISM_HERO_ART.apexRelic}
+                style={styles.compactRelicImage}
+                resizeMode="contain"
                 accessibilityIgnoresInvertColors
               />
             </View>
             <View style={styles.titleText}>
-              <MonoLabel color={p.phosphor} size={10}>
+              <QuietLabel color={p.inkMuted} size={10}>
                 {workoutName}
-              </MonoLabel>
-              <Text
-                style={[
-                  styles.compactHeadline,
-                  { color: p.stageInk, fontFamily: Fonts.sans },
-                ]}>
-                Expedition Complete
-              </Text>
+              </QuietLabel>
+              <SerifHeading size={26} color={p.ink}>
+                Ritual Complete
+              </SerifHeading>
             </View>
           </View>
         )}
@@ -247,6 +240,7 @@ export function WorkoutCompletionCard({
             style={[
               styles.bandLabel,
               isUnified ? styles.centeredText : undefined,
+              isUnified ? { color: 'rgba(247, 248, 250, 0.7)' } : null,
             ]}>
             {band.label}
             {summary.avgNormalized !== null
@@ -256,82 +250,134 @@ export function WorkoutCompletionCard({
 
           <ProgressBar
             value={summary.completionRatio}
+            height={4}
             tone="success"
+            trackColor={
+              isUnified
+                ? 'rgba(255, 255, 255, 0.14)'
+                : p.dark
+                  ? 'rgba(255, 255, 255, 0.12)'
+                  : 'rgba(12, 13, 17, 0.08)'
+            }
             accessibilityLabel={`Workout progress, ${summary.completedGames} of ${summary.totalGames} games`}
             testID={`${testID}-bar`}
           />
 
-          <View style={styles.triptych} testID={`${testID}-stats`}>
-            <View
-              style={[
-                styles.statTile,
-                { backgroundColor: p.field, borderColor: p.rule },
-              ]}>
-              <MonoLabel color={p.muted} size={9}>
-                GAMES
-              </MonoLabel>
+          {/* Open-style Monumental Stats Strip */}
+          <View
+            style={[
+              styles.statStrip,
+              {
+                borderTopColor: isUnified ? 'rgba(255, 255, 255, 0.1)' : p.hairline,
+                borderBottomColor: isUnified ? 'rgba(255, 255, 255, 0.1)' : p.hairline,
+              },
+            ]}
+            testID={`${testID}-stats`}>
+            <View style={styles.statColumn}>
               <Text
                 style={[
                   styles.statNumeral,
-                  { color: p.ink, fontFamily: Fonts.sans },
+                  {
+                    color: isUnified ? '#F7F8FA' : p.ink,
+                    fontFamily: PrismFonts.mono,
+                  },
                 ]}>
                 {summary.completedGames}/{summary.totalGames}
               </Text>
+              <QuietLabel
+                color={isUnified ? 'rgba(247, 248, 250, 0.5)' : p.inkMuted}
+                size={10}>
+                Games
+              </QuietLabel>
             </View>
 
             <View
               style={[
-                styles.statTile,
-                { backgroundColor: p.field, borderColor: p.rule },
-              ]}>
-              <MonoLabel color={p.muted} size={9}>
-                XP
-              </MonoLabel>
+                styles.statDivider,
+                { backgroundColor: isUnified ? 'rgba(255, 255, 255, 0.1)' : p.hairline },
+              ]}
+            />
+
+            <View style={styles.statColumn}>
               <Text
                 style={[
                   styles.statNumeral,
-                  { color: p.emerald, fontFamily: Fonts.sans },
+                  {
+                    color: isUnified ? '#34D399' : p.emerald,
+                    fontFamily: PrismFonts.mono,
+                  },
                 ]}>
                 +{summary.totalXp}
               </Text>
+              <QuietLabel
+                color={isUnified ? 'rgba(247, 248, 250, 0.5)' : p.inkMuted}
+                size={10}>
+                XP
+              </QuietLabel>
             </View>
 
+            <View
+              style={[
+                styles.statDivider,
+                { backgroundColor: isUnified ? 'rgba(255, 255, 255, 0.1)' : p.hairline },
+              ]}
+            />
+
             {isUnified && totalCoins !== undefined ? (
-              <View
-                testID={`${testID}-coins`}
-                style={[
-                  styles.statTile,
-                  { backgroundColor: p.field, borderColor: p.rule },
-                ]}>
-                <MonoLabel color={p.muted} size={9}>
-                  COINS
-                </MonoLabel>
+              <View testID={`${testID}-coins`} style={styles.statColumn}>
                 <Text
                   style={[
                     styles.statNumeral,
-                    { color: p.brass, fontFamily: Fonts.sans },
+                    { color: '#FBBF24', fontFamily: PrismFonts.mono },
                   ]}>
                   +{totalCoins}
                 </Text>
+                <QuietLabel color="rgba(247, 248, 250, 0.5)" size={10}>
+                  Coins
+                </QuietLabel>
               </View>
             ) : (
-              <View
-                style={[
-                  styles.statTile,
-                  { backgroundColor: p.field, borderColor: p.rule },
-                ]}>
-                <MonoLabel color={p.muted} size={9}>
-                  TIME
-                </MonoLabel>
+              <View style={styles.statColumn}>
                 <Text
                   style={[
                     styles.statNumeral,
-                    { color: p.ink, fontFamily: Fonts.sans },
+                    {
+                      color: isUnified ? '#F7F8FA' : p.ink,
+                      fontFamily: PrismFonts.mono,
+                    },
                   ]}>
                   {formatDurationMs(summary.totalDurationMs)}
                 </Text>
+                <QuietLabel
+                  color={isUnified ? 'rgba(247, 248, 250, 0.5)' : p.inkMuted}
+                  size={10}>
+                  Time
+                </QuietLabel>
               </View>
             )}
+
+            {isUnified ? (
+              <>
+                <View
+                  style={[
+                    styles.statDivider,
+                    { backgroundColor: 'rgba(255, 255, 255, 0.1)' },
+                  ]}
+                />
+                <View style={styles.statColumn}>
+                  <Text
+                    style={[
+                      styles.statNumeral,
+                      { color: '#F7F8FA', fontFamily: PrismFonts.mono },
+                    ]}>
+                    {avgPercent}
+                  </Text>
+                  <QuietLabel color="rgba(247, 248, 250, 0.5)" size={10}>
+                    Avg
+                  </QuietLabel>
+                </View>
+              </>
+            ) : null}
           </View>
 
           {isUnified && summary.outcomes.length > 0 ? (
@@ -342,26 +388,32 @@ export function WorkoutCompletionCard({
                 accessibilityRole="button"
                 accessibilityState={{ expanded: breakdownExpanded }}
                 accessibilityLabel={`Leg breakdown, ${summary.outcomes.length} legs`}
-                style={[
+                style={({ pressed }) => [
                   styles.breakdownToggle,
                   {
-                    backgroundColor: p.field,
-                    borderColor: p.rule,
+                    backgroundColor: pressed
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(255, 255, 255, 0.04)',
+                    borderColor: 'rgba(255, 255, 255, 0.1)',
                   },
                 ]}>
-                <MonoLabel color={p.ink} size={10}>
-                  LEG BREAKDOWN ({summary.completedGames}/{summary.totalGames})
-                </MonoLabel>
+                <Text
+                  style={[
+                    styles.breakdownLabel,
+                    { color: '#F7F8FA', fontFamily: PrismFonts.sans },
+                  ]}>
+                  Session breakdown ({summary.completedGames}/{summary.totalGames})
+                </Text>
                 {breakdownExpanded ? (
-                  <ChevronDown size={16} color={p.inkSecondary} strokeWidth={2.2} />
+                  <ChevronDown size={16} color="rgba(247, 248, 250, 0.65)" strokeWidth={2} />
                 ) : (
-                  <ChevronRight size={16} color={p.inkSecondary} strokeWidth={2.2} />
+                  <ChevronRight size={16} color="rgba(247, 248, 250, 0.65)" strokeWidth={2} />
                 )}
               </Pressable>
 
               {breakdownExpanded ? (
                 <View testID={`${testID}-outcomes`} style={styles.outcomes}>
-                  {summary.outcomes.map((outcome) => {
+                  {summary.outcomes.map((outcome, idx) => {
                     const name = resolveGameName?.(outcome.gameId) ?? outcome.gameId;
                     const domain = resolveGameDomain?.(outcome.gameId) ?? null;
                     const detail = outcome.skipped
@@ -374,26 +426,33 @@ export function WorkoutCompletionCard({
                         key={`${outcome.position}-${outcome.gameId}`}
                         testID={`${testID}-outcome-${outcome.gameId}`}
                         style={[
-                          styles.unifiedOutcomeRow,
-                          {
-                            backgroundColor: p.vellum,
-                            borderColor: p.rule,
-                          },
+                          styles.outcomeRow,
+                          idx < summary.outcomes.length - 1
+                            ? {
+                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+                              }
+                            : null,
                         ]}>
-                        <View style={styles.unifiedOutcomeLeft}>
+                        <View style={styles.outcomeLeft}>
                           <Text
                             style={[
                               styles.outcomeName,
-                              { color: p.ink, fontFamily: Fonts.sans },
+                              { color: '#F7F8FA', fontFamily: PrismFonts.sans },
                             ]}>
                             {name}
                           </Text>
                           {domain ? (
-                            <Badge
-                              label={domain.label}
-                              tone={domain.tone ?? 'accent'}
-                              size="sm"
-                            />
+                            <Text
+                              style={[
+                                styles.outcomeDomain,
+                                {
+                                  color: 'rgba(247, 248, 250, 0.5)',
+                                  fontFamily: PrismFonts.sans,
+                                },
+                              ]}>
+                              {domain.label}
+                            </Text>
                           ) : null}
                         </View>
                         <Text
@@ -401,8 +460,10 @@ export function WorkoutCompletionCard({
                           style={[
                             styles.outcomeDetail,
                             {
-                              color: outcome.skipped ? p.muted : p.emerald,
-                              fontFamily: Fonts.mono,
+                              color: outcome.skipped
+                                ? 'rgba(247, 248, 250, 0.45)'
+                                : '#34D399',
+                              fontFamily: PrismFonts.mono,
                             },
                           ]}>
                           {detail}
@@ -414,19 +475,38 @@ export function WorkoutCompletionCard({
               ) : null}
             </View>
           ) : resolveGameName && playedOutcomes.length > 0 ? (
-            <View testID={`${testID}-outcomes`} style={styles.outcomes}>
-              {playedOutcomes.map(({ gameId, session }) => {
+            <View testID={`${testID}-outcomes`} style={styles.compactOutcomes}>
+              {playedOutcomes.map(({ gameId, session }, idx) => {
                 const name = resolveGameName(gameId) ?? gameId;
                 return (
-                  <ListRow
+                  <View
                     key={gameId}
                     testID={`${testID}-outcome-${gameId}`}
-                    title={name}
-                    meta={`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
-                    metaTestID={`${testID}-outcome-result-${gameId}`}
-                    icon={<AppIcon name="sparkles" size={12} color={theme.successSoftText} />}
-                    tone="successSoft"
-                  />
+                    style={[
+                      styles.outcomeRow,
+                      idx < playedOutcomes.length - 1
+                        ? {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: p.hairline,
+                          }
+                        : null,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.outcomeName,
+                        { color: p.ink, fontFamily: PrismFonts.sans },
+                      ]}>
+                      {name}
+                    </Text>
+                    <Text
+                      testID={`${testID}-outcome-result-${gameId}`}
+                      style={[
+                        styles.outcomeDetail,
+                        { color: p.emerald, fontFamily: PrismFonts.mono },
+                      ]}>
+                      {`${Math.round(session.normalizedResult * 100)}% · +${session.xp} XP`}
+                    </Text>
+                  </View>
                 );
               })}
             </View>
@@ -434,11 +514,18 @@ export function WorkoutCompletionCard({
 
           {onDone ? (
             <View style={styles.doneRow}>
-              <TactileKey
+              <LuminousButton
                 testID="workout-summary-done"
-                label="Done"
-                trailing="→"
-                variant="primary"
+                label="Return to Today"
+                variant={isUnified ? 'accent' : 'luminous'}
+                accentColor={isUnified ? '#FFFFFF' : undefined}
+                trailing={
+                  <ArrowRight
+                    size={18}
+                    color={isUnified ? '#050608' : p.ctaInk}
+                    strokeWidth={2.2}
+                  />
+                }
                 onPress={onDone}
               />
             </View>
@@ -451,82 +538,73 @@ export function WorkoutCompletionCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: 32,
     overflow: 'hidden',
   },
   unifiedHero: {
     alignItems: 'center',
-    paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 22,
-    borderBottomWidth: 1,
-    gap: 12,
+    paddingHorizontal: 24,
+    paddingTop: 32,
+    paddingBottom: 14,
+    gap: 10,
   },
-  heroPlateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  medallionRing: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 2.5,
-    padding: 4,
-    overflow: 'hidden',
+  relicStage: {
+    width: 210,
+    height: 210,
     alignItems: 'center',
     justifyContent: 'center',
+    marginVertical: 4,
   },
-  medallionImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 999,
+  relicImage: {
+    width: 186,
+    height: 186,
   },
   streakPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
+    marginTop: 4,
   },
   streakText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 0.3,
     fontVariant: ['tabular-nums'],
   },
   compactHero: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 10,
   },
-  compactMedallion: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 2,
-    padding: 2,
+  compactRelicStage: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: '#050608',
+    alignItems: 'center',
+    justifyContent: 'center',
     overflow: 'hidden',
   },
-  compactHeadline: {
-    fontSize: 21,
-    lineHeight: 24,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+  compactRelicImage: {
+    width: 52,
+    height: 52,
   },
   titleText: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
   body: {
-    padding: 20,
-    gap: 14,
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 16,
   },
   bandLabel: {
     fontWeight: '600',
@@ -534,66 +612,76 @@ const styles = StyleSheet.create({
   centeredText: {
     textAlign: 'center',
   },
-  triptych: {
+  statStrip: {
     flexDirection: 'row',
-    gap: 10,
-  },
-  statTile: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  statColumn: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
   },
   statNumeral: {
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   breakdownSection: {
     gap: 8,
-    marginTop: 2,
   },
   breakdownToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: Radii.medium,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  unifiedOutcomeRow: {
+  breakdownLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+  outcomes: {
+    paddingHorizontal: 6,
+  },
+  compactOutcomes: {
+    paddingHorizontal: 2,
+  },
+  outcomeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.two,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radii.medium,
-    borderWidth: 1,
+    gap: 12,
+    paddingVertical: 12,
   },
-  unifiedOutcomeLeft: {
+  outcomeLeft: {
     flex: 1,
-    gap: 4,
-    alignItems: 'flex-start',
+    gap: 2,
   },
   outcomeName: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
+  },
+  outcomeDomain: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   outcomeDetail: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-  },
-  outcomes: {
-    gap: 8,
-    marginTop: 4,
   },
   doneRow: {
     marginTop: 6,

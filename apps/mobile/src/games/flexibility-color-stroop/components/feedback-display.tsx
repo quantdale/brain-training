@@ -1,20 +1,19 @@
 /**
- * FeedbackDisplay — crisp animated hit/miss verdict pill for Color Stroop.
+ * FeedbackDisplay — PRISM Sleek Optical Verdict Pill for Color Stroop.
  *
  * The verdict is multi-channel and deliberately NOT any of the 4 Stroop
- * stimulus hues: soft verdict surface + crisp verdict border + opaque circular
- * glyph badge (✓ / ✕ / ⏱) + verbal headline + tabular response-time tag.
+ * stimulus hues: hairline glass surface + semantic status border + circular
+ * vector badge (`AppIcon size={20}`) + verbal headline + tabular ms tag.
  * Spring pop-in animation respects `usePrefersReducedMotion()`.
  */
 import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
-import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
-import { Radii, Spacing } from '@/constants/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 
 interface FeedbackDisplayProps {
   correct: boolean;
@@ -33,7 +32,7 @@ export function FeedbackDisplay({
   testID,
 }: FeedbackDisplayProps) {
   const theme = useTheme();
-  const p = useCortexTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
 
@@ -42,11 +41,11 @@ export function FeedbackDisplay({
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.86);
+    scale.setValue(0.9);
     const pop = Animated.spring(scale, {
       toValue: 1,
-      friction: 5,
-      tension: 230,
+      friction: 6,
+      tension: 240,
       useNativeDriver: true,
     });
     pop.start();
@@ -62,7 +61,7 @@ export function FeedbackDisplay({
           edge: theme.success,
           badge: theme.success,
           glyphColor: theme.successOn,
-          text: 'successText' as const,
+          titleColor: theme.successText,
         }
       : timedOut
         ? {
@@ -72,7 +71,7 @@ export function FeedbackDisplay({
             edge: theme.warning,
             badge: theme.warning,
             glyphColor: theme.warningOn,
-            text: 'warningText' as const,
+            titleColor: theme.warningText,
           }
         : {
             title: 'Wrong!',
@@ -81,7 +80,7 @@ export function FeedbackDisplay({
             edge: theme.danger,
             badge: theme.danger,
             glyphColor: theme.dangerOn,
-            text: 'dangerText' as const,
+            titleColor: theme.dangerText,
           };
 
   return (
@@ -89,8 +88,8 @@ export function FeedbackDisplay({
       style={[
         styles.pill,
         {
-          backgroundColor: verdict.soft,
-          borderColor: verdict.edge,
+          backgroundColor: p.dark ? p.surface : verdict.soft,
+          borderColor: hexAlpha(verdict.edge, p.dark ? 0.55 : 0.45),
           transform: [{ scale }],
         },
       ]}
@@ -98,17 +97,17 @@ export function FeedbackDisplay({
       <View
         style={[styles.badge, { backgroundColor: verdict.badge }]}
         importantForAccessibility="no-hide-descendants">
-        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={18} />
+        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={20} />
       </View>
 
       <View style={styles.copy}>
-        <ThemedText type="headline" themeColor={verdict.text} style={styles.title}>
+        <Text style={[styles.title, { color: verdict.titleColor }]}>
           {verdict.title}
-        </ThemedText>
+        </Text>
         {!correct && (
-          <ThemedText type="smallBold" themeColor="text" style={styles.correction}>
+          <Text style={[styles.correction, { color: p.inkSecondary }]}>
             It was {correctAnswer}
-          </ThemedText>
+          </Text>
         )}
       </View>
 
@@ -116,13 +115,13 @@ export function FeedbackDisplay({
         style={[
           styles.msChip,
           {
-            backgroundColor: p.stage,
-            borderColor: p.stageBorder,
+            backgroundColor: p.surfaceRaised,
+            borderColor: p.hairline,
           },
         ]}>
-        <ThemedText type="caption" style={[styles.msText, { color: p.stageInk }]}>
+        <Text style={[styles.msText, { color: p.ink }]}>
           {Math.round(responseTimeMs)}ms
-        </ThemedText>
+        </Text>
       </View>
     </Animated.View>
   );
@@ -137,13 +136,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 4,
+    borderWidth: 1,
     marginVertical: Spacing.two,
   },
   badge: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -153,10 +151,17 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontWeight: '800',
+    fontFamily: PrismFonts.sans,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   correction: {
-    fontWeight: '700',
+    fontFamily: PrismFonts.sans,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '600',
   },
   msChip: {
     paddingHorizontal: 10,
@@ -165,8 +170,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   msText: {
-    fontWeight: '800',
+    fontFamily: PrismFonts.mono,
+    fontSize: 12,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
 });

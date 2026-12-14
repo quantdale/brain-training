@@ -1,22 +1,13 @@
 /**
- * DifficultySelector — shared difficulty picker for game intro screens (task 10.2).
- *
- * Renders `DIFFICULTY_LABELS` as `GameButton` chips. Callers provide the
- * current selection and the dispatch callback; no reducer or game mechanics
- * live here.
- *
- * Accessibility: the row is announced as a difficulty radio group and each
- * chip carries the `radio` role with a truthful `selected` state, so screen
- * readers announce the group/choice relationship instead of four unrelated
- * buttons. Every chip inherits GameButton's 44pt touch-target contract.
+ * DifficultySelector — PRISM sleek segmented pill selector for difficulty levels.
  */
-import { View, StyleSheet } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DEFAULT_SETTINGS, useOptionalSettings } from '@/components/settings/settings-provider';
+import { PrismFonts, usePrismTheme } from '@/prism/theme';
 import { DIFFICULTY_LABELS, testId } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
-import { Spacing } from '@/constants/theme';
-
-import { GameButton } from './game-button';
 
 export interface DifficultySelectorProps {
   gameId: string;
@@ -25,22 +16,57 @@ export interface DifficultySelectorProps {
 }
 
 export function DifficultySelector({ gameId, selected, onSelect }: DifficultySelectorProps) {
+  const p = usePrismTheme();
+  const settings = useOptionalSettings()?.settings ?? DEFAULT_SETTINGS;
+
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Difficulty">
+    <View
+      style={[
+        styles.track,
+        {
+          backgroundColor: p.dark ? 'rgba(255,255,255,0.06)' : 'rgba(12,13,17,0.05)',
+          borderColor: p.hairline,
+        },
+      ]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Difficulty">
       {Object.entries(DIFFICULTY_LABELS).map(([level, label]) => {
         const isSelected = selected === level;
         return (
-          <GameButton
+          <Pressable
             key={level}
-            small
             testID={testId(gameId, 'difficulty', level)}
-            label={label}
-            variant={isSelected ? 'primary' : 'secondary'}
-            selected={isSelected}
             accessibilityRole="radio"
-            hint={isSelected ? `Selected difficulty: ${label}` : `Set difficulty to ${label}`}
-            onPress={() => onSelect(level as DifficultyLevel)}
-          />
+            accessibilityState={{ selected: isSelected }}
+            accessibilityHint={
+              isSelected ? `Selected difficulty: ${label}` : `Set difficulty to ${label}`
+            }
+            onPress={() => {
+              if (settings.haptics && Platform.OS !== 'web') {
+                void Haptics.selectionAsync().catch(() => {});
+              }
+              onSelect(level as DifficultyLevel);
+            }}
+            style={({ pressed }) => [
+              styles.pill,
+              isSelected
+                ? { backgroundColor: p.ctaFill }
+                : { backgroundColor: 'transparent' },
+              pressed && !isSelected ? { opacity: 0.7 } : null,
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.label,
+                {
+                  color: isSelected ? p.ctaInk : p.inkSecondary,
+                  fontWeight: isSelected ? '700' : '600',
+                  fontFamily: PrismFonts.sans,
+                },
+              ]}>
+              {label}
+            </Text>
+          </Pressable>
         );
       })}
     </View>
@@ -48,9 +74,24 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
 }
 
 const styles = StyleSheet.create({
-  row: {
+  track: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
+    alignItems: 'center',
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 2,
+  },
+  pill: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  label: {
+    fontSize: 13,
+    letterSpacing: -0.1,
   },
 });

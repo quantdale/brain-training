@@ -19,13 +19,50 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: 'InstrumentSerif';
+  src: url('../assets/fonts/InstrumentSerif-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'InstrumentSerifItalic';
+  src: url('../assets/fonts/InstrumentSerif-Italic.ttf') format('truetype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrainsMono';
+  src: url('../assets/fonts/JetBrainsMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrainsMono';
+  src: url('../assets/fonts/JetBrainsMono-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --font-display:
-    Manrope, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
+    'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif:
+    'InstrumentSerif', Georgia, 'Times New Roman', serif;
+  --font-serif-italic:
+    'InstrumentSerifItalic', Georgia, 'Times New Roman', serif;
   --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: Manrope, ui-sans-serif, system-ui, sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+    'JetBrainsMono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-rounded:
+    'Manrope', ui-sans-serif, system-ui, sans-serif;
+}
+
+html, body {
+  background-color: #000000;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }

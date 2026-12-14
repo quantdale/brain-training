@@ -1,1 +1,1 @@
-export { default } from '@/reboot/screens/studio-screen';
+export { default } from '@/prism/screens/vault-screen';

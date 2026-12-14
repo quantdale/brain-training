@@ -1,15 +1,17 @@
 /**
- * FeedbackPegs — glowing Brass-Gold (exact) and Ivory-Ring (misplaced) LED
- * indicators for Code Cracker guesses.
+ * FeedbackPegs — PRISM Luminous Emerald (exact) & Amber-Ring (color-only)
+ * feedback pips for Code Cracker deduction rows.
  *
- * Dual-coded via filled vs hollow ring geometry AND explicit numeric caption
- * (`N exact · M color only`) so zero-match rows and color-vision-deficient
- * players get unambiguous feedback.
+ * Dual-coded via filled emerald crystal orb (with specular dot) vs hollow
+ * amber precision ring AND explicit numeric caption (`N exact · M color only`)
+ * so zero-match rows and color-vision-deficient players get unmistakable
+ * feedback with ≥3:1 surface contrast in both Light and Dark themes.
  */
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radii, Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import type { GuessFeedback } from '../types';
@@ -20,14 +22,18 @@ export interface FeedbackPegsProps {
 }
 
 export function FeedbackPegs({ feedback, testID }: FeedbackPegsProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const total = feedback.exact + feedback.colorOnly;
 
   return (
     <View
       style={[
         styles.panel,
-        { backgroundColor: p.stage, borderColor: p.stageBorder },
+        {
+          backgroundColor: p.surfaceRaised,
+          borderColor: p.hairline,
+        },
       ]}
       testID={testID}
       accessible
@@ -42,28 +48,26 @@ export function FeedbackPegs({ feedback, testID }: FeedbackPegsProps) {
                 key={`match-${i}`}
                 testID={isExact ? testId(testID ?? '', 'exact') : testId(testID ?? '', 'color-only')}
                 style={[
-                  styles.peg,
+                  styles.pip,
                   isExact
                     ? {
-                        backgroundColor: p.brass,
-                        borderColor: p.dark ? '#FDE8A6' : '#F5C842',
-                        borderWidth: 1.5,
+                        backgroundColor: theme.success,
+                        borderColor: 'rgba(255, 255, 255, 0.42)',
+                        borderWidth: 1,
                       }
                     : {
                         backgroundColor: 'transparent',
-                        borderColor: p.stageInk,
+                        borderColor: theme.warning,
                         borderWidth: 2.2,
                       },
                 ]}>
-                {isExact ? (
-                  <View style={styles.ledSpec} pointerEvents="none" />
-                ) : null}
+                {isExact ? <View style={styles.pipSpecular} pointerEvents="none" /> : null}
               </View>
             );
           })}
         </View>
       ) : null}
-      <Text style={[styles.caption, { color: p.stageMuted }]}>
+      <Text style={[styles.caption, { color: p.inkSecondary }]}>
         {feedback.exact} exact · {feedback.colorOnly} color only
       </Text>
     </View>
@@ -75,10 +79,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    borderRadius: Radii.small,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
     borderWidth: 1,
   },
   row: {
@@ -86,22 +90,22 @@ const styles = StyleSheet.create({
     gap: Spacing.oneHalf,
     alignItems: 'center',
   },
-  peg: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+  pip: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ledSpec: {
+  pipSpecular: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: 'rgba(255, 255, 255, 0.82)',
     transform: [{ translateX: -1.5 }, { translateY: -1.5 }],
   },
   caption: {
-    fontFamily: Fonts.mono,
+    fontFamily: PrismFonts.mono,
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '700',

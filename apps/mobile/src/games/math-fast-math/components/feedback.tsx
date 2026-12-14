@@ -1,17 +1,18 @@
 /**
- * FeedbackPanel — sleek high-contrast verdict bar shown after each Fast Math answer.
+ * FeedbackPanel — PRISM Optical Verdict Card shown after each Fast Math answer.
  *
- * Uses emerald hit / coral miss / brass timeout emphasis with dual-coded icon
- * badges and a recessed equation summary strip, then advances to the next
- * problem or results.
+ * Uses emerald hit / coral miss / amber timeout emphasis with dual-coded vector
+ * glyph badges, a crisp centered equation strip, and cobalt expected-answer
+ * highlight, then advances to the next problem or results.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/game-ui';
 import { AppIcon } from '@/components/ui/app-icon';
-import { Fonts, Radii, Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
@@ -28,6 +29,9 @@ export interface FeedbackPanelProps {
   onNext: () => void;
 }
 
+const COBALT_DARK = '#60A5FA';
+const COBALT_LIGHT = '#2563EB';
+
 export function FeedbackPanel({
   outcome,
   problem,
@@ -35,7 +39,8 @@ export function FeedbackPanel({
   isLastProblem,
   onNext,
 }: FeedbackPanelProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const enterScale = useRef(new Animated.Value(reducedMotion ? 1 : 0.95)).current;
   const enterOpacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
@@ -52,12 +57,12 @@ export function FeedbackPanel({
       Animated.spring(enterScale, {
         toValue: 1,
         friction: 7,
-        tension: 220,
+        tension: 240,
         useNativeDriver: true,
       }),
       Animated.timing(enterOpacity, {
         toValue: 1,
-        duration: 160,
+        duration: 150,
         useNativeDriver: true,
       }),
     ]);
@@ -72,33 +77,31 @@ export function FeedbackPanel({
     outcome === 'correct'
       ? {
           title: 'Correct!',
-          code: 'HIT',
           icon: 'check' as const,
           accent: p.emerald,
           soft: p.emeraldSoft,
-          glyphColor: p.dark ? '#062016' : '#FFFFFF',
+          glyphColor: p.dark ? '#041C14' : '#FFFFFF',
           testID: 'feedback-correct',
         }
       : outcome === 'incorrect'
         ? {
             title: 'Not quite',
-            code: 'MISS',
             icon: 'close' as const,
             accent: p.coral,
             soft: p.coralSoft,
-            glyphColor: p.dark ? '#2B0908' : '#FFFFFF',
+            glyphColor: '#FFFFFF',
             testID: 'feedback-incorrect',
           }
         : {
             title: "Time's up",
-            code: 'TIME',
             icon: 'time' as const,
-            accent: p.brass,
-            soft: p.brassSoft,
-            glyphColor: p.dark ? '#241A04' : '#FFFFFF',
+            accent: p.amber,
+            soft: p.amberSoft,
+            glyphColor: p.dark ? '#1C1404' : '#FFFFFF',
             testID: 'feedback-timeout',
           };
 
+  const cobalt = p.dark ? COBALT_DARK : COBALT_LIGHT;
   const expected =
     outcome === 'correct' ? null : `The answer was ${problem.answer}`;
 
@@ -107,47 +110,47 @@ export function FeedbackPanel({
       style={[
         styles.card,
         {
-          backgroundColor: p.vellum,
-          borderColor: verdict.accent,
+          backgroundColor: p.surface,
+          borderColor: hexAlpha(verdict.accent, p.dark ? 0.5 : 0.38),
           opacity: enterOpacity,
           transform: [{ scale: enterScale }],
         },
       ]}
       testID={testId(GAME_ID, 'feedback')}>
-      {/* High-contrast verdict header bar */}
+      {/* Top optical accent hairline */}
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.topBar, { backgroundColor: verdict.accent }]}
+      />
+
+      {/* Verdict header */}
       <View style={[styles.verdictBar, { backgroundColor: verdict.soft }]}>
-        <View style={styles.verdictLeft}>
-          <View
-            style={[styles.badge, { backgroundColor: verdict.accent }]}
-            importantForAccessibility="no-hide-descendants">
-            <AppIcon
-              name={verdict.icon}
-              size={18}
-              color={verdict.glyphColor}
-              testID={`status-icon-${verdict.icon}`}
-            />
-          </View>
-          <Text
-            style={[styles.verdictTitle, { color: p.ink }]}
-            testID={testId(GAME_ID, verdict.testID)}>
-            {verdict.title}
-          </Text>
+        <View
+          style={[styles.badge, { backgroundColor: verdict.accent }]}
+          importantForAccessibility="no-hide-descendants">
+          <AppIcon
+            name={verdict.icon}
+            size={18}
+            color={verdict.glyphColor}
+            testID={`status-icon-${verdict.icon}`}
+          />
         </View>
-        <View style={[styles.codePill, { borderColor: verdict.accent }]}>
-          <Text style={[styles.codeText, { color: verdict.accent }]}>
-            {verdict.code}
-          </Text>
-        </View>
+        <Text
+          style={[styles.verdictTitle, { color: p.ink }]}
+          testID={testId(GAME_ID, verdict.testID)}>
+          {verdict.title}
+        </Text>
       </View>
 
-      {/* Recessed equation readout */}
+      {/* Clean equation summary strip */}
       <View
         style={[
           styles.equationStrip,
-          { backgroundColor: p.stage, borderColor: p.stageBorder },
+          { backgroundColor: p.surfaceRaised, borderColor: p.hairline },
         ]}>
         <Text
-          style={[styles.equationText, { color: p.stageInk }]}
+          style={[styles.equationText, { color: p.ink }]}
           testID={testId(GAME_ID, 'feedback-problem')}>
           {problem.left} {problem.operator} {problem.right}
           {problem.secondOperator !== undefined
@@ -162,7 +165,7 @@ export function FeedbackPanel({
         </Text>
         {expected !== null ? (
           <Text
-            style={[styles.expectedText, { color: p.phosphor }]}
+            style={[styles.expectedText, { color: cobalt }]}
             testID={testId(GAME_ID, 'feedback-expected-answer')}>
             {expected}
           </Text>
@@ -182,73 +185,60 @@ export function FeedbackPanel({
 
 const styles = StyleSheet.create({
   card: {
+    position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: Radii.large,
-    borderWidth: 2,
+    borderRadius: 24,
+    borderWidth: 1,
     overflow: 'hidden',
     gap: Spacing.twoHalf,
     paddingBottom: Spacing.three,
   },
+  topBar: {
+    height: 2,
+    width: '100%',
+  },
   verdictBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.twoHalf,
-  },
-  verdictLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+    paddingVertical: 14,
   },
   badge: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   verdictTitle: {
-    fontFamily: Fonts.sans,
+    fontFamily: PrismFonts.sans,
     fontSize: 20,
     lineHeight: 24,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.3,
-  },
-  codePill: {
-    borderWidth: 1.5,
-    borderRadius: Radii.pill,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-  },
-  codeText: {
-    fontFamily: Fonts.mono,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.4,
   },
   equationStrip: {
     marginHorizontal: Spacing.three,
-    borderRadius: Radii.medium,
+    borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.twoHalf,
+    paddingVertical: 14,
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: 6,
   },
   equationText: {
-    fontFamily: Fonts.mono,
-    fontSize: 20,
-    lineHeight: 26,
+    fontFamily: PrismFonts.mono,
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   expectedText: {
-    fontFamily: Fonts.mono,
-    fontSize: 13,
-    lineHeight: 18,
+    fontFamily: PrismFonts.sans,
+    fontSize: 14,
+    lineHeight: 19,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   actionRow: {
     paddingHorizontal: Spacing.three,

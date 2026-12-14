@@ -1,17 +1,17 @@
 /**
- * ProblemDisplay — Braun / Teenage-Engineering-inspired Recessed Tactical Display.
+ * ProblemDisplay — PRISM Cobalt Glass Monumental Equation Stage for Fast Math.
  *
- * Renders `left op right =` inside a nocturnal instrument bezel with crisp
- * tabular numerals and a glowing phosphor-lime answer slot that pops with a
- * spring scale animation as digits are typed. Semantic testIDs and accessible
- * labels are preserved for autonomous QA.
+ * Renders `left op right =` centered inside a sleek obsidian/alabaster vitrine
+ * with a subtle cobalt glass top sheen (`#60A5FA`), crisp high-contrast tabular
+ * numerals, and a luminous cobalt glass answer slot that springs on digit entry.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { Fonts, Radii, Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
@@ -23,8 +23,12 @@ export interface ProblemDisplayProps {
   input: string;
 }
 
+const COBALT_GLASS = '#60A5FA';
+const COBALT_LIGHT = '#2563EB';
+
 export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const popScale = useRef(new Animated.Value(1)).current;
   const hasInput = input.length > 0;
@@ -34,7 +38,7 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
       popScale.setValue(1);
       return;
     }
-    popScale.setValue(hasInput ? 1.09 : 0.96);
+    popScale.setValue(hasInput ? 1.07 : 0.96);
     const anim = Animated.spring(popScale, {
       toValue: 1,
       friction: 6,
@@ -47,70 +51,72 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
     };
   }, [input, hasInput, reducedMotion, popScale]);
 
-  const phosphorFill = p.dark ? 'rgba(216, 255, 90, 0.14)' : 'rgba(199, 235, 72, 0.16)';
+  const cobalt = p.dark ? COBALT_GLASS : COBALT_LIGHT;
+  const slotBg = hasInput
+    ? hexAlpha(cobalt, p.dark ? 0.16 : 0.10)
+    : p.dark
+      ? 'rgba(255, 255, 255, 0.04)'
+      : p.surfaceRaised;
+  const slotBorder = hasInput ? cobalt : p.rim;
 
   return (
     <View
       style={[
-        styles.housing,
+        styles.stage,
         {
-          backgroundColor: p.stage,
-          borderColor: p.stageBorder,
+          backgroundColor: p.surface,
+          borderColor: p.hairline,
         },
       ]}>
-      {/* Recessed top instrument plate */}
-      <View style={styles.plateRow} importantForAccessibility="no-hide-descendants">
-        <View style={styles.plateLeft}>
-          <View style={[styles.led, { backgroundColor: hasInput ? p.phosphor : p.stageMuted }]} />
-          <Text style={[styles.plateLabel, { color: p.stageMuted }]}>EQUATION</Text>
-        </View>
-        <Text style={[styles.plateCode, { color: p.stageMuted }]}>
-          {hasInput ? 'INPUT LIVE' : 'AWAITING'}
-        </Text>
-      </View>
+      {/* Subtle cobalt glass top optical sheen */}
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.cobaltSheen,
+          { backgroundColor: hexAlpha(COBALT_GLASS, p.dark ? 0.65 : 0.5) },
+        ]}
+      />
 
-      {/* Hairline divider */}
-      <View style={[styles.divider, { backgroundColor: p.stageBorder }]} />
-
-      {/* Equation readout */}
+      {/* Monumental centered equation readout */}
       <View style={styles.row} testID={testId(GAME_ID, 'problem-text')} accessible>
-        <Text style={[styles.operand, { color: p.stageInk }]} testID={testId(GAME_ID, 'problem-left')}>
+        <Text style={[styles.operand, { color: p.ink }]} testID={testId(GAME_ID, 'problem-left')}>
           {problem.left}
         </Text>
-        <Text style={[styles.operator, { color: p.stageMuted }]}>
+        <Text style={[styles.operator, { color: p.inkSecondary }]}>
           {problem.operator}
         </Text>
-        <Text style={[styles.operand, { color: p.stageInk }]} testID={testId(GAME_ID, 'problem-right')}>
+        <Text style={[styles.operand, { color: p.ink }]} testID={testId(GAME_ID, 'problem-right')}>
           {problem.right}
         </Text>
         {problem.secondOperator !== undefined ? (
           <>
             <Text
-              style={[styles.operator, { color: p.stageMuted }]}
+              style={[styles.operator, { color: p.inkSecondary }]}
               testID={testId(GAME_ID, 'problem-second-op')}>
               {problem.secondOperator}
             </Text>
             <Text
-              style={[styles.operand, { color: p.stageInk }]}
+              style={[styles.operand, { color: p.ink }]}
               testID={testId(GAME_ID, 'problem-second-operand')}>
               {problem.secondOperand}
             </Text>
           </>
         ) : null}
-        <Text style={[styles.operator, { color: p.brass }]}>=</Text>
+        <Text style={[styles.equals, { color: cobalt }]}>=</Text>
         <Animated.View
           style={[
             styles.answerSlot,
             {
-              backgroundColor: hasInput ? phosphorFill : p.stageRaised,
-              borderColor: hasInput ? p.phosphor : p.stageBorder,
+              backgroundColor: slotBg,
+              borderColor: slotBorder,
               transform: [{ scale: popScale }],
             },
           ]}>
           <Text
             style={[
               styles.answerText,
-              { color: hasInput ? p.phosphor : p.stageMuted },
+              { color: hasInput ? cobalt : p.inkMuted },
             ]}
             testID={testId(GAME_ID, 'answer-input')}
             accessibilityLabel={`Your answer: ${hasInput ? input : 'empty'}`}>
@@ -123,83 +129,67 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
 }
 
 const styles = StyleSheet.create({
-  housing: {
+  stage: {
+    position: 'relative',
     alignSelf: 'stretch',
-    borderRadius: Radii.large,
-    borderWidth: 1.5,
+    borderRadius: 24,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.oneHalf,
-    paddingBottom: Spacing.twoHalf,
-    gap: Spacing.oneHalf,
-  },
-  plateRow: {
-    flexDirection: 'row',
+    paddingVertical: 26,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  plateLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.oneHalf,
-  },
-  led: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  plateLabel: {
-    fontFamily: Fonts.mono,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.8,
-  },
-  plateCode: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 1.2,
-  },
-  divider: {
-    height: 1,
-    width: '100%',
+  cobaltSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 36,
+    right: 36,
+    height: 2,
+    borderRadius: 1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.twoHalf,
+    gap: 12,
     flexWrap: 'wrap',
-    paddingVertical: Spacing.one,
   },
   operand: {
-    fontFamily: Fonts.sans,
-    fontSize: 40,
-    lineHeight: 46,
-    fontWeight: '800',
-    letterSpacing: -1,
+    fontFamily: PrismFonts.sans,
+    fontSize: 44,
+    lineHeight: 50,
+    fontWeight: '700',
+    letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
   },
   operator: {
-    fontFamily: Fonts.mono,
+    fontFamily: PrismFonts.mono,
     fontSize: 32,
     lineHeight: 38,
+    fontWeight: '600',
+  },
+  equals: {
+    fontFamily: PrismFonts.mono,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '700',
   },
   answerSlot: {
-    minWidth: 74,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: Radii.medium,
-    borderWidth: 2,
+    minWidth: 80,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   answerText: {
-    fontFamily: Fonts.mono,
-    fontSize: 38,
-    lineHeight: 44,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontFamily: PrismFonts.mono,
+    fontSize: 40,
+    lineHeight: 46,
+    fontWeight: '700',
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
 });

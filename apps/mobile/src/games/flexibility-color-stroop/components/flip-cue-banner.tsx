@@ -1,17 +1,16 @@
 /**
- * FlipCueBanner — dramatic "Rule Shift Alert Plate" for Color Stroop.
+ * FlipCueBanner — PRISM Dichroic Violet Rule Shift Pill for Color Stroop.
  *
- * Uses high-contrast nocturnal framing (`p.stage`) with electric phosphor-lime
- * (INK COLOR) or luminous amethyst (WORD) accents and a spring entrance pop so
- * mid-game rule inversions feel unmistakable and electric.
+ * Sleek minimal rule card with luminous Dichroic Violet (`#C084FC`) glow on
+ * rule inversions so mid-game switches feel immediate and refined.
  */
 import { useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { usePrefersReducedMotion } from "@/components/a11y/reduced-motion";
-import { ThemedText } from "@/components/themed-text";
-import { Radii, Spacing } from "@/constants/theme";
-import { useCortexTheme } from "@/reboot/theme";
+import { Colors, Radii, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from "@/prism/theme";
 
 import type { AnswerRule } from "../types";
 
@@ -20,11 +19,12 @@ interface FlipCueBannerProps {
   testID?: string;
 }
 
-const AMETHYST_ACCENT = "#C084FC";
-const AMETHYST_INK = "#160D24";
+const DICHROIC_VIOLET = "#C084FC";
+const VIOLET_LIGHT = "#7C3AED";
 
 export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
 
@@ -33,11 +33,11 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.86);
+    scale.setValue(0.88);
     const pop = Animated.spring(scale, {
       toValue: 1,
-      friction: 5,
-      tension: 220,
+      friction: 5.5,
+      tension: 230,
       useNativeDriver: true,
     });
     pop.start();
@@ -45,8 +45,7 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
   }, [newRule, reducedMotion, scale]);
 
   const isInk = newRule === "ink";
-  const accent = isInk ? p.phosphor : AMETHYST_ACCENT;
-  const accentInk = isInk ? p.phosphorInk : AMETHYST_INK;
+  const violet = p.dark ? DICHROIC_VIOLET : VIOLET_LIGHT;
   const ruleLabel = isInk ? "INK COLOR" : "WORD";
   const description = isInk
     ? "Tap the color the word is written in"
@@ -55,128 +54,105 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
   return (
     <Animated.View
       style={[
-        styles.plate,
+        styles.banner,
         {
-          backgroundColor: p.stage,
-          borderColor: accent,
+          backgroundColor: p.surface,
+          borderColor: hexAlpha(violet, p.dark ? 0.65 : 0.45),
           transform: [{ scale }],
         },
       ]}
       testID={testID}
       accessibilityLabel={`Rule changed. Now answer the ${ruleLabel}.`}
     >
-      {/* Corner accent registration ticks */}
+      {/* Subtle violet optical edge shimmer */}
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickTL, { borderColor: accent }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickTR, { borderColor: accent }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickBL, { borderColor: accent }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickBR, { borderColor: accent }]}
+        style={[styles.topGlow, { backgroundColor: violet }]}
       />
 
-      <View style={[styles.alertPill, { backgroundColor: accent }]}>
-        <ThemedText type="caption" style={[styles.title, { color: accentInk }]}>
-          RULE CHANGE!
-        </ThemedText>
+      <View
+        style={[
+          styles.rulePill,
+          {
+            backgroundColor: hexAlpha(violet, p.dark ? 0.18 : 0.12),
+            borderColor: hexAlpha(violet, 0.45),
+          },
+        ]}
+      >
+        <View style={[styles.dot, { backgroundColor: violet }]} />
+        <Text style={[styles.pillText, { color: violet }]}>RULE FLIP</Text>
       </View>
 
-      <ThemedText type="title" style={[styles.rule, { color: p.stageInk }]}>
+      <Text style={[styles.ruleHeadline, { color: p.ink }]}>
         Answer the{" "}
-        <ThemedText type="title" style={[styles.ruleAccent, { color: accent }]}>
-          {ruleLabel}
-        </ThemedText>
-      </ThemedText>
+        <Text style={[styles.ruleAccent, { color: violet }]}>{ruleLabel}</Text>
+      </Text>
 
-      <ThemedText type="small" style={[styles.description, { color: p.stageMuted }]}>
+      <Text style={[styles.description, { color: p.inkSecondary }]}>
         {description}
-      </ThemedText>
+      </Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  plate: {
+  banner: {
     position: "relative",
     alignSelf: "stretch",
     paddingHorizontal: 20,
-    paddingVertical: 22,
+    paddingVertical: 20,
     borderRadius: 24,
-    borderWidth: 2.5,
-    borderBottomWidth: 6,
+    borderWidth: 1.5,
     alignItems: "center",
     marginVertical: Spacing.two,
     gap: 10,
+    overflow: "hidden",
   },
-  alertPill: {
-    paddingHorizontal: 14,
+  topGlow: {
+    position: "absolute",
+    top: 0,
+    left: 36,
+    right: 36,
+    height: 2,
+    borderRadius: 1,
+  },
+  rulePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: Radii.pill,
+    borderWidth: 1,
   },
-  title: {
-    fontWeight: "900",
-    fontSize: 12,
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  pillText: {
+    fontFamily: PrismFonts.mono,
+    fontWeight: "700",
+    fontSize: 11,
     letterSpacing: 1.8,
   },
-  rule: {
-    fontWeight: "900",
-    fontSize: 24,
-    lineHeight: 30,
+  ruleHeadline: {
+    fontFamily: PrismFonts.serif,
+    fontSize: 30,
+    lineHeight: 36,
     textAlign: "center",
   },
   ruleAccent: {
-    fontWeight: "900",
-    fontSize: 24,
-    lineHeight: 30,
+    fontFamily: PrismFonts.serif,
+    fontSize: 30,
+    lineHeight: 36,
   },
   description: {
+    fontFamily: PrismFonts.sans,
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: "center",
     fontWeight: "600",
-  },
-  tick: {
-    position: "absolute",
-    width: 11,
-    height: 11,
-    opacity: 0.75,
-  },
-  tickTL: {
-    top: 10,
-    left: 10,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    borderTopLeftRadius: 3,
-  },
-  tickTR: {
-    top: 10,
-    right: 10,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-    borderTopRightRadius: 3,
-  },
-  tickBL: {
-    bottom: 10,
-    left: 10,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-    borderBottomLeftRadius: 3,
-  },
-  tickBR: {
-    bottom: 10,
-    right: 10,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-    borderBottomRightRadius: 3,
   },
 });

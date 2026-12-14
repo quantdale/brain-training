@@ -1,13 +1,15 @@
 /**
- * GuessHistory — recessed architectural cipher log for Code Cracker.
+ * GuessHistory — PRISM Obsidian Deduction Board with crisp hairline row dividers.
  *
- * Each row frames a previous attempt inside a vellum/slate vault strip with
- * indexed row plates, gleaming beveled enamel tokens, and glowing feedback LEDs.
+ * Displays previous guesses as luminous crystal orbs (specular highlight dot +
+ * `PegSymbol`) paired with emerald/amber feedback pips inside a unified sleek
+ * deduction board.
  */
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radii, Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import { COLOR_NAMES, COLOR_PALETTE } from './color-picker';
@@ -26,149 +28,143 @@ export interface GuessHistoryProps {
 }
 
 export function GuessHistory({ guesses, guessesUsed, guessBudget }: GuessHistoryProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
 
   return (
     <View style={styles.container} testID={testId(GAME_ID, 'guess-history')}>
       <View style={styles.headerRow}>
-        <Text style={[styles.headerPlate, { color: p.muted }]}>CIPHER LOG</Text>
         <Text style={[styles.budgetLabel, { color: p.inkSecondary }]}>
           Guess {guessesUsed}/{guessBudget}
         </Text>
       </View>
 
-      {guesses.map((entry, index) => (
+      {guesses.length > 0 ? (
         <View
-          key={index}
           style={[
-            styles.row,
+            styles.board,
             {
-              borderColor: p.rule,
-              backgroundColor: p.vellum,
+              backgroundColor: p.surface,
+              borderColor: p.hairline,
             },
-          ]}
-          testID={testId(GAME_ID, 'history-row', String(index))}>
-          <View style={styles.topLine}>
+          ]}>
+          {guesses.map((entry, index) => (
             <View
+              key={index}
               style={[
-                styles.indexBadge,
-                { backgroundColor: p.field, borderColor: p.rule },
+                styles.row,
+                index > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: p.hairline,
+                },
               ]}
-              importantForAccessibility="no-hide-descendants">
-              <Text style={[styles.indexText, { color: p.muted }]}>
-                {String(index + 1).padStart(2, '0')}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.guessPegs,
-                { backgroundColor: p.field, borderColor: p.rule },
-              ]}
-              accessibilityLabel={entry.guess
-                .map((colorIndex) => `${COLOR_NAMES[colorIndex]} ${PEG_SHAPE_NAMES[colorIndex]}`)
-                .join(', ')}>
-              {entry.guess.map((colorIndex, pegIndex) => (
-                <View
-                  key={pegIndex}
-                  testID={testId(GAME_ID, 'history-peg', `${index}-${pegIndex}`)}
-                  style={[
-                    styles.guessPeg,
-                    { backgroundColor: COLOR_PALETTE[colorIndex] },
-                  ]}>
-                  <View style={styles.glossArc} pointerEvents="none" />
-                  <PegSymbol
-                    colorIndex={colorIndex}
-                    size={16}
-                    testID={testId(GAME_ID, 'history-symbol', `${index}-${pegIndex}`)}
-                  />
-                </View>
-              ))}
-            </View>
-          </View>
+              testID={testId(GAME_ID, 'history-row', String(index))}>
+              <View style={styles.topLine}>
+                <Text
+                  style={[styles.indexText, { color: p.inkMuted }]}
+                  importantForAccessibility="no-hide-descendants">
+                  {String(index + 1).padStart(2, '0')}
+                </Text>
 
-          <FeedbackPegs
-            feedback={entry.feedback}
-            testID={testId(GAME_ID, 'history-feedback', String(index))}
-          />
+                <View
+                  style={styles.guessPegs}
+                  accessibilityLabel={entry.guess
+                    .map((colorIndex) => `${COLOR_NAMES[colorIndex]} ${PEG_SHAPE_NAMES[colorIndex]}`)
+                    .join(', ')}>
+                  {entry.guess.map((colorIndex, pegIndex) => (
+                    <View
+                      key={pegIndex}
+                      testID={testId(GAME_ID, 'history-peg', `${index}-${pegIndex}`)}
+                      style={[
+                        styles.guessOrb,
+                        { backgroundColor: COLOR_PALETTE[colorIndex] },
+                      ]}>
+                      <View style={styles.orbSpecular} pointerEvents="none" />
+                      <PegSymbol
+                        colorIndex={colorIndex}
+                        size={15}
+                        testID={testId(GAME_ID, 'history-symbol', `${index}-${pegIndex}`)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <FeedbackPegs
+                feedback={entry.feedback}
+                testID={testId(GAME_ID, 'history-feedback', String(index))}
+              />
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.two,
+    gap: 8,
     width: '100%',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     paddingHorizontal: Spacing.one,
   },
-  headerPlate: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.6,
-  },
   budgetLabel: {
-    fontFamily: Fonts.mono,
+    fontFamily: PrismFonts.mono,
     fontSize: 12,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  board: {
+    width: '100%',
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   row: {
     alignItems: 'flex-start',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.twoHalf,
-    borderRadius: Radii.medium,
-    borderWidth: 1,
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   topLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-  },
-  indexBadge: {
-    paddingHorizontal: Spacing.oneHalf,
-    paddingVertical: 3,
-    borderRadius: Radii.extraSmall,
-    borderWidth: 1,
+    gap: 10,
   },
   indexText: {
-    fontFamily: Fonts.mono,
+    fontFamily: PrismFonts.mono,
     fontSize: 11,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    minWidth: 20,
   },
   guessPegs: {
     flexDirection: 'row',
-    gap: Spacing.oneHalf,
-    paddingHorizontal: Spacing.oneHalf,
-    paddingVertical: Spacing.one,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
+    gap: 7,
+    alignItems: 'center',
   },
-  guessPeg: {
+  guessOrb: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.38)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  glossArc: {
+  orbSpecular: {
     position: 'absolute',
-    top: 2,
-    left: 6,
-    right: 6,
-    height: 4,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    top: 3,
+    left: 5,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
   },
 });

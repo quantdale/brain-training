@@ -1,21 +1,19 @@
 /**
- * AnswerButtons — chunky 3D-lipped tactile swatch keys (2×2 grid) for Color
- * Stroop's "Chromatic Clash Arena".
+ * AnswerButtons — PRISM Tactile Chromatic Swatch Keys (2×2 grid) for Color Stroop.
  *
- * Each key pairs the literal `STROOP_COLOR_HEX` mechanic hue with a deeper
- * physical 3D bottom lip, a bright swatch bar + dot, crisp high-contrast bold
- * label, and spring press compression (`Animated` with `useNativeDriver: true`).
- * Memoized to avoid unnecessary re-renders on unrelated parent updates.
+ * Each key pairs a crisp obsidian/alabaster machined frame with a luminous
+ * chromatic jewel orb, tinted hairline glass rim, subtle top specular line,
+ * and smooth spring press compression (`Animated` with `useNativeDriver: true`).
  */
 import { memo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 
-import { STROOP_COLOR_HEX, STROOP_COLORS } from '../types';
+import { STROOP_COLORS } from '../types';
 import type { StroopColor } from '../types';
 
 interface AnswerButtonsProps {
@@ -24,20 +22,19 @@ interface AnswerButtonsProps {
   testID?: string;
 }
 
-/** Darker 3D lip companion for each literal Stroop mechanic hue. */
-const STROOP_LIP_HEX: Readonly<Record<StroopColor, string>> = {
-  red: '#9E1F1C',
-  blue: '#125699',
-  green: '#27692B',
-  yellow: '#B5920A',
+/** Luminous chromatic gallery swatches matching StimulusDisplay inks. */
+const SWATCH_HEX: Readonly<Record<StroopColor, string>> = {
+  red: '#FF4D6D',
+  blue: '#3B82F6',
+  green: '#22C55E',
+  yellow: '#FACC15',
 };
 
-/** High-contrast label ink on each literal Stroop hue. */
-const STROOP_INK_HEX: Readonly<Record<StroopColor, string>> = {
-  red: '#FFFFFF',
-  blue: '#FFFFFF',
-  green: '#FFFFFF',
-  yellow: '#14211D',
+const SWATCH_LIGHT_TEXT: Readonly<Record<StroopColor, string>> = {
+  red: '#D42648',
+  blue: '#1D4ED8',
+  green: '#15803D',
+  yellow: '#A16207',
 };
 
 interface SwatchKeyProps {
@@ -53,20 +50,22 @@ const SwatchKey = memo(function SwatchKey({
   testID,
   onPress,
 }: SwatchKeyProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const [pressAnim] = useState(() => new Animated.Value(0));
 
-  const swatchHex = STROOP_COLOR_HEX[color];
-  const lipHex = STROOP_LIP_HEX[color];
-  const labelInk = STROOP_INK_HEX[color];
+  const swatchHex = SWATCH_HEX[color];
+  const labelColor = p.dark ? '#F7F8FA' : SWATCH_LIGHT_TEXT[color];
+  const keyBg = p.dark ? hexAlpha(swatchHex, 0.14) : '#FFFFFF';
+  const keyBorder = hexAlpha(swatchHex, p.dark ? 0.48 : 0.45);
 
   const handlePressIn = () => {
     if (reducedMotion || disabled) return;
     Animated.spring(pressAnim, {
       toValue: 1,
-      friction: 7,
-      tension: 320,
+      speed: 52,
+      bounciness: 1,
       useNativeDriver: true,
     }).start();
   };
@@ -78,19 +77,15 @@ const SwatchKey = memo(function SwatchKey({
     }
     Animated.spring(pressAnim, {
       toValue: 0,
-      friction: 6,
-      tension: 260,
+      speed: 28,
+      bounciness: 6,
       useNativeDriver: true,
     }).start();
   };
 
   const scale = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.96],
-  });
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 3],
+    outputRange: [1, 0.95],
   });
 
   return (
@@ -98,8 +93,8 @@ const SwatchKey = memo(function SwatchKey({
       style={[
         styles.keyWrap,
         {
-          opacity: disabled ? 0.48 : 1,
-          transform: [{ scale }, { translateY }],
+          opacity: disabled ? 0.45 : 1,
+          transform: [{ scale }],
         },
       ]}>
       <Pressable
@@ -111,36 +106,31 @@ const SwatchKey = memo(function SwatchKey({
         style={[
           styles.key,
           {
-            backgroundColor: swatchHex,
-            borderColor: p.dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(20, 33, 29, 0.14)',
-            borderBottomColor: lipHex,
+            backgroundColor: keyBg,
+            borderColor: keyBorder,
           },
         ]}
         accessibilityLabel={`Answer ${color}`}
         accessibilityRole="button"
         accessibilityState={{ disabled }}>
-        {/* Top tactile bevel highlight */}
+        {/* Crisp chromatic optical top glint */}
         <View
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants"
-          style={styles.sheen}
+          style={[styles.sheen, { backgroundColor: hexAlpha(swatchHex, 0.72) }]}
         />
+
         <View style={styles.keyBody}>
+          {/* Luminous chromatic jewel swatch orb with specular dot */}
           <View
             pointerEvents="none"
             importantForAccessibility="no-hide-descendants"
-            style={[
-              styles.swatchDot,
-              {
-                borderColor: labelInk,
-                backgroundColor:
-                  color === 'yellow' ? 'rgba(20, 33, 29, 0.14)' : 'rgba(255, 255, 255, 0.22)',
-              },
-            ]}
-          />
-          <ThemedText type="headline" style={[styles.label, { color: labelInk }]}>
+            style={[styles.swatchOrb, { backgroundColor: swatchHex }]}>
+            <View style={styles.orbSpecular} />
+          </View>
+          <Text style={[styles.label, { color: labelColor }]}>
             {color}
-          </ThemedText>
+          </Text>
         </View>
       </Pressable>
     </Animated.View>
@@ -198,24 +188,22 @@ const styles = StyleSheet.create({
   },
   key: {
     position: 'relative',
-    minHeight: 74,
-    borderRadius: 18,
+    minHeight: 72,
+    borderRadius: 20,
     borderWidth: 1.5,
-    borderBottomWidth: 6,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 14,
     overflow: 'hidden',
   },
   sheen: {
     position: 'absolute',
-    top: 3,
-    left: 12,
-    right: 12,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 2,
+    borderRadius: 1,
   },
   keyBody: {
     flexDirection: 'row',
@@ -223,15 +211,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  swatchDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
+  swatchOrb: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    overflow: 'hidden',
+  },
+  orbSpecular: {
+    position: 'absolute',
+    top: 3,
+    left: 4,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
   },
   label: {
-    fontWeight: '900',
-    fontSize: 18,
+    fontFamily: PrismFonts.sans,
+    fontWeight: '800',
+    fontSize: 16,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
   },

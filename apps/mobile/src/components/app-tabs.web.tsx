@@ -1,161 +1,147 @@
 /**
- * CORTEX — Sculpted Floating Web Navigation Dock.
+ * PRISM — Floating Translucent Pill Navigation Dock (Web).
+ * Matches the native sculptural floating obsidian/alabaster pill 1:1.
+ * Note: `<TabList asChild>` must be a direct child of `<Tabs>` for expo-router/ui.
  */
+import type { Href } from 'expo-router';
 import {
-  Tabs,
   TabList,
-  TabTrigger,
+  Tabs,
   TabSlot,
-  type TabTriggerSlotProps,
+  TabTrigger,
   type TabListProps,
+  type TabTriggerSlotProps,
 } from 'expo-router/ui';
-import { Compass, Flame, Radar, Sliders, type LucideIcon } from 'lucide-react-native';
+import { Activity, Compass, Gem, Sparkles, Zap } from 'lucide-react-native';
+import { forwardRef, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useCortexTheme } from '@/reboot/theme';
-import { Fonts } from '@/theme/tokens';
+import { PrismFonts, usePrismTheme } from '@/prism/theme';
 
-const CHAPTERS = [
-  { name: 'index', href: '/' as const, label: 'Today', testID: 'tab-home', number: '01', Icon: Flame },
-  { name: 'games', href: '/games' as const, label: 'Explore', testID: 'tab-games', number: '02', Icon: Compass },
-  { name: 'progress', href: '/progress' as const, label: 'Atlas', testID: 'tab-progress', number: '03', Icon: Radar },
-  { name: 'profile', href: '/profile' as const, label: 'Studio', testID: 'tab-profile', number: '04', Icon: Sliders },
+const DESTINATIONS = [
+  { name: 'index', href: '/' as const, label: 'Today', id: 'tab-home', Icon: Sparkles },
+  { name: 'flow', href: '/flow' as const, label: 'Flow', id: 'tab-flow', Icon: Zap },
+  { name: 'games', href: '/games' as const, label: 'Worlds', id: 'tab-games', Icon: Compass },
+  { name: 'progress', href: '/progress' as const, label: 'Mind', id: 'tab-progress', Icon: Activity },
+  { name: 'profile', href: '/profile' as const, label: 'Vault', id: 'tab-profile', Icon: Gem },
 ] as const;
 
-export default function AppTabs() {
-  return (
-    <Tabs>
-      <TabSlot style={{ height: '100%' }} />
-      <TabList asChild>
-        <CortexWebDock>
-          {CHAPTERS.map((tab) => (
-            <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-              <DockButton
-                testID={tab.testID}
-                label={tab.label}
-                number={tab.number}
-                Icon={tab.Icon}
-              />
-            </TabTrigger>
-          ))}
-        </CortexWebDock>
-      </TabList>
-    </Tabs>
-  );
-}
+type IconComp = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>;
 
-type DockButtonProps = TabTriggerSlotProps & {
-  testID: string;
-  label: string;
-  number: string;
-  Icon: LucideIcon;
-};
-
-export function DockButton({
-  testID,
-  label,
-  number,
-  Icon,
-  isFocused,
-  ...props
-}: DockButtonProps) {
-  const p = useCortexTheme();
+const DockTrigger = forwardRef<
+  View,
+  TabTriggerSlotProps & { label: string; Icon: IconComp; testID: string }
+>(function DockTrigger({ isFocused, label, Icon, testID, ...rest }, ref) {
+  const p = usePrismTheme();
   return (
     <Pressable
-      {...props}
+      ref={ref}
+      {...rest}
       testID={testID}
       accessibilityRole="tab"
-      accessibilityState={{ selected: isFocused }}
+      accessibilityState={{ selected: !!isFocused }}
+      accessibilityLabel={label}
       style={({ pressed }) => [
-        styles.item,
-        {
-          backgroundColor: isFocused ? p.phosphor : 'transparent',
-          opacity: pressed ? 0.8 : 1,
-        },
+        styles.dockItem,
+        isFocused
+          ? [styles.dockItemActive, { backgroundColor: p.dockActivePill }]
+          : null,
+        pressed && !isFocused ? { opacity: 0.7 } : null,
       ]}>
       <Icon
-        size={16}
-        strokeWidth={2.3}
-        color={isFocused ? p.phosphorInk : p.stageMuted}
+        size={18}
+        strokeWidth={isFocused ? 2.4 : 1.9}
+        color={isFocused ? p.dockActiveInk : p.dockIdleInk}
       />
-      <View style={styles.textGroup}>
+      {isFocused ? (
         <Text
-          style={{
-            fontFamily: Fonts.mono,
-            fontSize: 9,
-            fontWeight: '800',
-            letterSpacing: 1,
-            color: isFocused ? p.phosphorInk : p.stageMuted,
-            opacity: isFocused ? 0.85 : 0.7,
-          }}>
-          {number}
-        </Text>
-        <Text
-          style={{
-            fontFamily: Fonts.sans,
-            fontSize: 12,
-            fontWeight: isFocused ? '800' : '600',
-            color: isFocused ? p.phosphorInk : p.stageInk,
-          }}>
+          numberOfLines={1}
+          style={[
+            styles.dockActiveLabel,
+            { color: p.dockActiveInk, fontFamily: PrismFonts.sans },
+          ]}>
           {label}
         </Text>
-      </View>
+      ) : null}
     </Pressable>
   );
-}
+});
 
-export function CortexWebDock(props: TabListProps) {
-  const p = useCortexTheme();
+function PrismWebDock({ children }: TabListProps) {
+  const p = usePrismTheme();
   return (
-    <View {...props} style={styles.outer}>
+    <View pointerEvents="box-none" style={styles.dockOuter}>
       <View
         style={[
-          styles.dock,
+          styles.dockPill,
           {
-            backgroundColor: p.stage,
-            borderColor: p.dark ? p.ruleStrong : 'rgba(216,255,90,0.28)',
+            backgroundColor: p.dockBg,
+            borderColor: p.dockBorder,
+            boxShadow: p.dark
+              ? '0 16px 40px rgba(0, 0, 0, 0.72)'
+              : '0 14px 36px rgba(12, 13, 17, 0.14)',
           },
         ]}>
-        {props.children}
+        {children}
       </View>
     </View>
   );
 }
 
+export default function AppTabsWeb() {
+  return (
+    <Tabs>
+      <TabSlot style={{ height: '100%' }} />
+      <TabList asChild>
+        <PrismWebDock>
+          {DESTINATIONS.map((dest) => (
+            <TabTrigger key={dest.name} name={dest.name} href={dest.href as Href} asChild>
+              <DockTrigger label={dest.label} Icon={dest.Icon} testID={dest.id} />
+            </TabTrigger>
+          ))}
+        </PrismWebDock>
+      </TabList>
+    </Tabs>
+  );
+}
+
 const styles = StyleSheet.create({
-  outer: {
+  dockOuter: {
     position: 'absolute',
-    bottom: 14,
     left: 0,
     right: 0,
+    bottom: 18,
     alignItems: 'center',
-    paddingHorizontal: 14,
-    pointerEvents: 'box-none',
+    paddingHorizontal: 16,
+    zIndex: 50,
   },
-  dock: {
+  dockPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 6,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    width: '100%',
-    maxWidth: 420,
     gap: 4,
-    boxShadow: '0 10px 28px rgba(10, 15, 18, 0.34)',
+    padding: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: 380,
+    width: '100%',
   },
-  item: {
-    flex: 1,
+  dockItem: {
     minHeight: 46,
-    borderRadius: 12,
+    minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 999,
   },
-  textGroup: {
-    alignItems: 'flex-start',
+  dockItemActive: {
+    paddingHorizontal: 16,
+  },
+  dockActiveLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
 });

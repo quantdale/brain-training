@@ -17,6 +17,7 @@
  *   navigator — see docs/RECOVERY_DRILL.md wave-2 convergence note).
  */
 
+import { useFonts } from "expo-font";
 import {
   DarkTheme,
   DefaultTheme,
@@ -119,6 +120,12 @@ function logBootstrapDiagnostic(diagnostic: BootstrapDiagnostic): void {
 }
 
 export default function RootLayout() {
+  useFonts({
+    Manrope: require("../../assets/fonts/Manrope-Regular.ttf"),
+    InstrumentSerif: require("../../assets/fonts/InstrumentSerif-Regular.ttf"),
+    InstrumentSerifItalic: require("../../assets/fonts/InstrumentSerif-Italic.ttf"),
+    JetBrainsMono: require("../../assets/fonts/JetBrainsMono-Medium.ttf"),
+  });
   const [shellState, setShellState] = useState<ShellState>({ kind: "loading" });
   const [initialThemeId, setInitialThemeId] = useState<string | undefined>(
     undefined,

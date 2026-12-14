@@ -1,23 +1,19 @@
 /**
- * Game detail — `/game-detail/[id]` (change 076 UI/UX reboot, task 4.4).
+ * Game detail — `/game-detail/[id]` (PRISM Opal-style Showcase).
  *
- * Play Lab introduction: bounded original domain media, native title/rule,
- * clear Play action and a neutral readable surface in either theme.
- * Mastery, records and recent sessions render BELOW the fold as numbered
- * hairline fact rows (lock §8): quiet evidence, never competing with the
- * identity artifact.
+ * Pure obsidian top hero vitrine floating the domain's 3D optical glass
+ * sculpture with radial AuraHalo, clean floating back arrow & favorite heart
+ * orbs, monumental Instrument Serif title, crisp 1-line mechanic description,
+ * sleek DifficultySelector, and LuminousButton ("Begin Session" -> single-step
+ * launch with `skipIntro=1`). Below the fold: airy, quiet hairline rows for
+ * Mastery, Records, and Recent Sessions.
  *
- * Accepted deviation (orchestrator decision (a)): NO difficulty selector on
- * this screen — difficulty remains an in-game intro choice.
- *
- * The favourite toggle is unchanged (same control, labels and semantics);
- * records and recent sessions drill into `/results`. Reloads persisted data
- * on focus, keeps hooks above the unknown-game early return, and never
- * invents records for an unplayed game. Every `game-detail-*` testID is
- * preserved.
+ * Preserves all DB queries, favorite reconciliation, hooks above the
+ * unknown-game early return, accessibility contracts, and `game-detail-*`
+ * testIDs.
  */
 
-import { Heart } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, Heart } from "lucide-react-native";
 import {
   Link,
   router,
@@ -25,7 +21,8 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
 import {
@@ -36,13 +33,14 @@ import {
   IdentityMark,
   getGameIdentity,
 } from "@/components/discovery/game-identity";
+import { DifficultySelector } from "@/components/game-ui";
 import { ScreenShell } from "@/components/screen-shell";
 import { StateCard } from "@/components/shell";
 import { formatRelativeDay } from "@/components/shell/format";
 import { ThemedText } from "@/components/themed-text";
 import {
-  BackLink,
   AppIcon,
+  BackLink,
   Button,
   Card,
   EmptyState,
@@ -52,18 +50,17 @@ import {
   useSafeBackAffordance,
 } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
-import { DifficultySelector } from "@/components/game-ui";
 import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
-import { getCortexDomainByCategory } from "@/reboot/artwork";
-import { DisplayHead, MonoLabel, TactileKey } from "@/reboot/primitives";
-import { useCortexTheme } from "@/reboot/theme";
+import { getPrismWorldByCategory } from "@/prism/artwork";
+import { AuraHalo, LevitatingFloat } from "@/prism/juice";
+import { LuminousButton, PrismRule, QuietLabel, SerifHeading } from "@/prism/primitives";
+import { PrismFonts, hexAlpha, usePrismTheme } from "@/prism/theme";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
 import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
-import { Fonts } from "@/theme/tokens";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -103,7 +100,7 @@ const EMPTY_DETAIL: DetailData = {
 
 export default function GameDetailScreen() {
   const theme = useTheme();
-  const p = useCortexTheme();
+  const p = usePrismTheme();
   const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
     id: string;
     difficulty?: string | string[];
@@ -160,15 +157,10 @@ export default function GameDetailScreen() {
   const currentFavorite = favoriteOverride?.gameId === routeGameId
     ? favoriteOverride.value
     : (loaded ? data.favorite : false);
-  // Recovery action for the error state: bumping the key reruns the load.
   const retryLoad = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   // Hooks stay above the unknown-game early return so the hook count cannot
   // change across navigations between valid and invalid ids.
-  // 058: cold deep links land with an empty stack — fall back to /games.
-  // 072 §4.4: this screen is reached from Games, Progress and Home, so a
-  // fixed "Back to Games" label is wrong on two of the three. The affordance
-  // names the fallback only when there IS no history to go back through.
   const backAffordance = useSafeBackAffordance('/games', {
     back: 'Back',
     fallback: 'Games',
@@ -186,8 +178,6 @@ export default function GameDetailScreen() {
         await db.favorites.removeFavorite(game.id);
       }
       if (generation !== favoriteGeneration.current) return;
-      // Optimism belongs only to the in-flight write. The ensuing read (and
-      // every future focus/restore read) is authoritative, never shadowed.
       setFavoriteOverride(null);
       setToggleError(null);
       setRefreshKey((k) => k + 1);
@@ -217,9 +207,6 @@ export default function GameDetailScreen() {
                 accessibilityLabel="Browse the game library"
                 testID="game-detail-unknown-browse"
               >
-                {/* 058: Link-asChild hides the Pressable's own style, so the
-                    44dp floor lives on the visible child (game-not-ready
-                    pattern). */}
                 <ThemedText type="label" themeColor="accentText" style={MinTouchTarget}>
                   Browse games ›
                 </ThemedText>
@@ -238,8 +225,6 @@ export default function GameDetailScreen() {
   }
 
   const nowMs = data.nowMs;
-  // Unplayed evidence reads as the bottom tier, so the page is honest before
-  // the first session and before the load settles.
   const summary = computeMastery(
     data.masteryInput ?? {
       gameId: game.id,
@@ -254,340 +239,370 @@ export default function GameDetailScreen() {
   const tierName = masteryTierLabel(summary.tier);
   const tierMax = MASTERY_TIERS.length - 1;
   const identity = getGameIdentity(game);
-  const domainMeta = getCortexDomainByCategory(game.primaryCategory);
+  const world = getPrismWorldByCategory(game.primaryCategory);
   const unplayed = !data.aggregate && data.recent.length === 0 && (data.masteryInput?.sessions ?? 0) === 0;
 
   return (
-    <ScreenShell>
-      <BackLink
-        testID="game-detail-back"
-        onPress={backAffordance.onPress}
-        label={backAffordance.label}
-        accessibilityLabel={backAffordance.accessibilityLabel}
-      />
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: p.canvas }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}>
+        <View style={styles.column}>
+          {/* PRISM Opal-style Obsidian Hero Vitrine */}
+          <View
+            testID="game-detail-mastery"
+            style={[
+              styles.heroVitrine,
+              {
+                backgroundColor: "#000000",
+                borderColor: p.dark ? "transparent" : "rgba(12, 13, 17, 0.08)",
+                borderWidth: p.dark ? 0 : 1,
+              },
+            ]}>
+            <View style={styles.heroTopBar}>
+              <Pressable
+                testID="game-detail-back"
+                accessibilityRole="button"
+                accessibilityLabel={backAffordance.accessibilityLabel}
+                onPress={backAffordance.onPress}
+                style={({ pressed }) => [
+                  styles.floatingOrb,
+                  {
+                    backgroundColor: pressed
+                      ? "rgba(255, 255, 255, 0.16)"
+                      : "rgba(255, 255, 255, 0.08)",
+                    borderColor: "rgba(255, 255, 255, 0.14)",
+                  },
+                ]}>
+                <ArrowLeft size={18} color="#F7F8FA" strokeWidth={2.2} />
+              </Pressable>
 
-      {/* CORTEX Full-Bleed Illustrated Domain Hero */}
-      <View
-        testID="game-detail-mastery"
-        style={[
-          styles.heroCard,
-          {
-            backgroundColor: p.vellum,
-            borderColor: p.rule,
-          },
-        ]}>
-        <View style={[styles.heroMediaWrap, { backgroundColor: p.stage }]}>
-          <Image
-            source={domainMeta.artwork}
-            style={styles.heroArtwork}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-            testID="game-detail-world"
-          />
-          <View style={styles.heroScrim} pointerEvents="none" />
-
-          <View style={styles.heroOverlayTop}>
-            <View
-              style={[
-                styles.chapterPlate,
-                {
-                  backgroundColor: "rgba(14, 23, 20, 0.78)",
-                  borderColor: "rgba(216, 255, 90, 0.28)",
-                },
-              ]}>
-              <MonoLabel color={p.phosphor} size={10}>
-                {domainMeta.chapter} / {domainMeta.category}
-              </MonoLabel>
+              <Pressable
+                testID="game-detail-favorite"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  currentFavorite ? "Remove from favorites" : "Add to favorites"
+                }
+                accessibilityState={{ selected: currentFavorite }}
+                disabled={!loaded || favoriteOverride?.gameId === routeGameId}
+                onPress={onToggleFavorite}
+                style={({ pressed }) => [
+                  styles.floatingOrb,
+                  {
+                    backgroundColor: currentFavorite
+                      ? hexAlpha(p.coral, 0.92)
+                      : pressed
+                        ? "rgba(255, 255, 255, 0.16)"
+                        : "rgba(255, 255, 255, 0.08)",
+                    borderColor: currentFavorite
+                      ? p.coral
+                      : "rgba(255, 255, 255, 0.14)",
+                    opacity:
+                      !loaded || favoriteOverride?.gameId === routeGameId
+                        ? 0.45
+                        : 1,
+                  },
+                ]}>
+                <Heart
+                  size={18}
+                  color="#FFFFFF"
+                  fill={currentFavorite ? "#FFFFFF" : "transparent"}
+                  strokeWidth={2.1}
+                />
+              </Pressable>
             </View>
 
-            <Pressable
-              testID="game-detail-favorite"
-              accessibilityRole="button"
-              accessibilityLabel={
-                currentFavorite ? "Remove from favorites" : "Add to favorites"
-              }
-              accessibilityState={{ selected: currentFavorite }}
-              disabled={!loaded || favoriteOverride?.gameId === routeGameId}
-              onPress={onToggleFavorite}
-              style={({ pressed }) => [
-                styles.favCircle,
-                {
-                  backgroundColor: currentFavorite
-                    ? p.coral
-                    : "rgba(14, 23, 20, 0.78)",
-                  borderColor: currentFavorite
-                    ? p.coral
-                    : "rgba(244, 237, 224, 0.28)",
-                  opacity:
-                    !loaded || favoriteOverride?.gameId === routeGameId
-                      ? 0.45
-                      : pressed
-                        ? 0.8
-                        : 1,
-                },
-              ]}>
-              <Heart
-                size={18}
-                color="#FFFFFF"
-                fill={currentFavorite ? "#FFFFFF" : "transparent"}
-                strokeWidth={2.2}
+            <View style={styles.sculptureStage}>
+              <AuraHalo
+                color={world.glow}
+                secondaryColor={world.secondaryGlow}
+                size={270}
+                intensity={0.44}
+                style={StyleSheet.absoluteFill}
               />
-            </Pressable>
+              <LevitatingFloat amplitude={6} duration={3600}>
+                <Image
+                  source={world.artwork}
+                  style={styles.sculptureImage}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                  testID="game-detail-world"
+                />
+              </LevitatingFloat>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.stageBody}>
-          <View style={styles.identityRow} testID="game-detail-identity">
-            <IdentityMark
-              family={identity.family}
-              size={24}
-              color={hue?.softText ?? p.ink}
-              testID="game-detail-identity-mark"
-            />
-            <MonoLabel
-              color={p.muted}
-              size={10}
-              style={styles.identityVerb}>
-              <Text testID="game-detail-identity-verb">{identity.verb}</Text>
-            </MonoLabel>
-            {game.primaryCategory !== game.name ? (
-              <View
+          {/* Editorial Title, Mechanic, Difficulty & Luminous Launch CTA */}
+          <View style={styles.editorialBody}>
+            <View style={styles.identityRow} testID="game-detail-identity">
+              <IdentityMark
+                family={identity.family}
+                size={20}
+                color={world.glow ?? hue?.softText ?? p.ink}
+                testID="game-detail-identity-mark"
+              />
+              <Text
+                testID="game-detail-identity-verb"
                 style={[
-                  styles.domainTag,
-                  {
-                    backgroundColor: p.field,
-                    borderColor: p.rule,
-                  },
-                ]}
-                testID="game-detail-category">
-                <Text
+                  styles.identityVerbText,
+                  { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                ]}>
+                {identity.verb}
+              </Text>
+              {game.primaryCategory !== game.name ? (
+                <View
                   style={[
-                    styles.domainTagText,
-                    { color: p.inkSecondary, fontFamily: Fonts.mono },
-                  ]}>
-                  {game.primaryCategory}
-                </Text>
-              </View>
+                    styles.domainPill,
+                    {
+                      backgroundColor: p.dark
+                        ? hexAlpha(world.glow, 0.14)
+                        : hexAlpha(world.secondaryGlow, 0.12),
+                    },
+                  ]}
+                  testID="game-detail-category">
+                  <Text
+                    style={[
+                      styles.domainPillText,
+                      {
+                        color: p.dark ? world.glow : world.secondaryGlow,
+                        fontFamily: PrismFonts.sans,
+                      },
+                    ]}>
+                    {game.primaryCategory}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            <SerifHeading size={36} color={p.ink}>
+              <Text testID="game-detail-title">{game.name}</Text>
+            </SerifHeading>
+
+            {identity.interaction ? (
+              <Text
+                testID="game-detail-mechanic"
+                style={[
+                  styles.mechanicCopy,
+                  { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                ]}>
+                {identity.interaction}
+              </Text>
+            ) : null}
+
+            {/* Single-step standalone launch: difficulty chosen once here and
+                forwarded via ?difficulty=&skipIntro=1 */}
+            <View style={styles.difficultyBlock} testID="game-detail-difficulty">
+              <QuietLabel color={p.inkMuted} size={11}>
+                Difficulty
+              </QuietLabel>
+              <DifficultySelector
+                gameId={game.id}
+                selected={selectedDifficulty}
+                onSelect={setSelectedDifficulty}
+              />
+            </View>
+
+            <LuminousButton
+              label="Begin Session"
+              variant="luminous"
+              trailing={<ArrowRight size={18} color={p.ctaInk} strokeWidth={2.2} />}
+              testID="game-detail-play"
+              onPress={() =>
+                router.push(
+                  `/game/${encodeURIComponent(game.id)}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
+                )
+              }
+              style={styles.playButton}
+            />
+          </View>
+
+          {toggleError === routeGameId ? (
+            <ThemedText
+              type="caption"
+              themeColor="dangerText"
+              testID="game-detail-fav-error"
+              accessibilityLiveRegion="polite"
+            >
+              Could not update favorites.
+            </ThemedText>
+          ) : null}
+
+          <PrismRule vertical={24} />
+
+          {!loaded ? (
+            <StateCard
+              variant="loading"
+              title="Loading…"
+              message="Fetching your records for this game."
+              testID="game-detail-loading"
+            />
+          ) : error ? (
+            <StateCard
+              variant="error"
+              title="Couldn't load records"
+              message="Your history for this game is unavailable right now."
+              testID="game-detail-error"
+              action={{ label: "Try again", onPress: retryLoad }}
+            />
+          ) : unplayed ? (
+            <View testID="game-detail-first-play">
+              <StateCard
+                variant="empty"
+                title="Make your first run"
+                message="Complete a game to start your records and mastery. Your results stay saved on this device."
+                testID="game-detail-records"
+              />
+            </View>
+          ) : (
+            <View style={styles.belowFold}>
+              <QuietSection title="Mastery">
+                <View style={styles.masteryRow}>
+                  <ProgressRing
+                    value={tierMax > 0 ? summary.rank / tierMax : 0}
+                    size={62}
+                    tone="xp"
+                    label={`Mastery ${summary.rank} of ${tierMax}, ${tierName}`}
+                    testID="game-detail-mastery-ring">
+                    <Text
+                      style={[
+                        styles.ringNumber,
+                        { color: p.ink, fontFamily: PrismFonts.mono },
+                      ]}>
+                      {String(summary.rank)}
+                    </Text>
+                  </ProgressRing>
+                  <View style={styles.masteryTexts}>
+                    <Text
+                      style={[
+                        styles.masteryTitle,
+                        { color: p.ink, fontFamily: PrismFonts.sans },
+                      ]}>
+                      {tierName}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.masteryHint,
+                        { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                      ]}>
+                      {summary.nextMilestone ?? "Mastered — the top tier."}
+                    </Text>
+                  </View>
+                </View>
+              </QuietSection>
+
+              <QuietSection title="Records" testID="game-detail-records">
+                {data.aggregate ? (
+                  <>
+                    <FactRow
+                      label="Sessions"
+                      value={String(data.aggregate.count)}
+                      hint={`Last played ${formatRelativeDay(data.aggregate.lastCompletedAt, nowMs)}`}
+                      testID="game-detail-stat-sessions"
+                    />
+                    <FactRow
+                      label="Best"
+                      value={`${Math.round(data.aggregate.bestNormalized * 100)}%`}
+                      testID="game-detail-stat-best"
+                    />
+                    <FactRow
+                      label="Average"
+                      value={`${Math.round(data.aggregate.avgNormalized * 100)}%`}
+                      testID="game-detail-stat-average"
+                    />
+                    <FactRow
+                      label="View detailed trends"
+                      testID="game-detail-stats-link"
+                      accessibilityLabel="View detailed trends for this game"
+                      onPress={() => router.push(`/progress-game?gameId=${game.id}`)}
+                      divider={false}
+                    />
+                  </>
+                ) : (
+                  <Text
+                    style={[
+                      styles.emptyNote,
+                      { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                    ]}>
+                    No sessions yet — play once to see records.
+                  </Text>
+                )}
+              </QuietSection>
+
+              <QuietSection title="Recent sessions" testID="game-detail-recent">
+                {data.recent.length > 0 ? (
+                  data.recent.map((session, index) => (
+                    <SessionRow
+                      key={(session as { id: string }).id}
+                      session={session}
+                      nowMs={nowMs}
+                      divider={index < data.recent.length - 1}
+                    />
+                  ))
+                ) : (
+                  <Text
+                    style={[
+                      styles.emptyNote,
+                      { color: p.inkSecondary, fontFamily: PrismFonts.sans },
+                    ]}>
+                    Nothing here yet.
+                  </Text>
+                )}
+              </QuietSection>
+            </View>
+          )}
+
+          <View style={styles.infoFooter}>
+            <Button
+              testID="game-detail-information-toggle"
+              label={showInformation ? "Hide game information" : "Game information"}
+              variant="ghost"
+              size="sm"
+              fullWidth={false}
+              accessibilityState={{ expanded: showInformation }}
+              onPress={() => setShowInformation((value) => !value)}
+            />
+            {showInformation ? (
+              <ThemedText
+                type="caption"
+                themeColor="textSecondary"
+                testID="game-detail-versions"
+              >
+                game v{game.gameVersion} · sdk {game.sdkVersion}
+                {game.generatorVersion
+                  ? ` · generator v${game.generatorVersion}`
+                  : " · curated content"}
+              </ThemedText>
             ) : null}
           </View>
-
-          <DisplayHead size={32} color={p.ink}>
-            <Text testID="game-detail-title">{game.name}</Text>
-          </DisplayHead>
-
-          {identity.interaction ? (
-            <ThemedText
-              type="bodyRead"
-              themeColor="textSecondary"
-              testID="game-detail-mechanic">
-              {identity.interaction}
-            </ThemedText>
-          ) : null}
-
-          {game.hasTutorial ? (
-            <ThemedText type="caption" themeColor="textSecondary">
-              Includes a short guided tutorial on first play.
-            </ThemedText>
-          ) : null}
-
-          {/* Single-step standalone launch: difficulty chosen once here and
-              forwarded via ?difficulty=&skipIntro=1 */}
-          <View style={styles.difficultyBlock} testID="game-detail-difficulty">
-            <MonoLabel color={p.muted} size={10}>
-              DIFFICULTY
-            </MonoLabel>
-            <DifficultySelector
-              gameId={game.id}
-              selected={selectedDifficulty}
-              onSelect={setSelectedDifficulty}
-            />
-          </View>
-
-          <TactileKey
-            label="Play Now"
-            trailing="→"
-            variant="primary"
-            testID="game-detail-play"
-            onPress={() =>
-              router.push(
-                `/game/${encodeURIComponent(game.id)}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
-              )
-            }
-          />
         </View>
-      </View>
-
-      {toggleError === routeGameId ? (
-        <ThemedText
-          type="caption"
-          themeColor="dangerText"
-          testID="game-detail-fav-error"
-          accessibilityLiveRegion="polite"
-        >
-          Could not update favorites.
-        </ThemedText>
-      ) : null}
-
-      {!loaded ? (
-        <StateCard
-          variant="loading"
-          title="Loading…"
-          message="Fetching your records for this game."
-          testID="game-detail-loading"
-        />
-      ) : error ? (
-        <StateCard
-          variant="error"
-          title="Couldn't load records"
-          message="Your history for this game is unavailable right now."
-          testID="game-detail-error"
-          action={{ label: "Try again", onPress: retryLoad }}
-        />
-      ) : unplayed ? (
-        <View testID="game-detail-first-play">
-          <StateCard variant="empty" title="Make your first run"
-            message="Complete a game to start your records and mastery. Your results stay saved on this device."
-            testID="game-detail-records" />
-        </View>
-      ) : (
-        <>
-          {/* Below the fold, evidence speaks in numbered hairline fact rows
-              (REFERENCE_LOCK §8) — quiet, credible, never competing with the
-              identity artifact above. */}
-          <FactSection marker="01" title="Mastery">
-            <View style={styles.masteryRow}>
-              <ProgressRing
-                value={tierMax > 0 ? summary.rank / tierMax : 0}
-                size={64}
-                tone="xp"
-                label={`Mastery ${summary.rank} of ${tierMax}, ${tierName}`}
-                testID="game-detail-mastery-ring">
-                <ThemedText type="numeral">{String(summary.rank)}</ThemedText>
-              </ProgressRing>
-              <View style={styles.masteryTexts}>
-                <ThemedText type="bodyLarge">{tierName}</ThemedText>
-                <ThemedText type="bodySmall" themeColor="textSecondary">
-                  {summary.nextMilestone ?? "Mastered — the top tier."}
-                </ThemedText>
-              </View>
-            </View>
-          </FactSection>
-
-          <FactSection marker="02" title="Records" testID="game-detail-records">
-            {data.aggregate ? (
-              <>
-                <FactRow
-                  label="Sessions"
-                  value={String(data.aggregate.count)}
-                  hint={`Last played ${formatRelativeDay(data.aggregate.lastCompletedAt, nowMs)}`}
-                  testID="game-detail-stat-sessions"
-                />
-                <FactRow
-                  label="Best"
-                  value={`${Math.round(data.aggregate.bestNormalized * 100)}%`}
-                  testID="game-detail-stat-best"
-                />
-                <FactRow
-                  label="Average"
-                  value={`${Math.round(data.aggregate.avgNormalized * 100)}%`}
-                  testID="game-detail-stat-average"
-                />
-                {/* Drill-down: per-game trends live on the analytics screen. */}
-                <FactRow
-                  label="View detailed trends"
-                  testID="game-detail-stats-link"
-                  accessibilityLabel="View detailed trends for this game"
-                  onPress={() => router.push(`/progress-game?gameId=${game.id}`)}
-                  divider={false}
-                />
-              </>
-            ) : (
-              <ThemedText type="bodySmall" themeColor="textSecondary">
-                No sessions yet — play once to see records.
-              </ThemedText>
-            )}
-          </FactSection>
-
-          <FactSection
-            marker="03"
-            title="Recent sessions"
-            testID="game-detail-recent">
-            {data.recent.length > 0 ? (
-              data.recent.map((session, index) => (
-                <SessionRow
-                  key={(session as { id: string }).id}
-                  session={session}
-                  nowMs={nowMs}
-                  divider={index < data.recent.length - 1}
-                />
-              ))
-            ) : (
-              <ThemedText type="bodySmall" themeColor="textSecondary">
-                Nothing here yet.
-              </ThemedText>
-            )}
-          </FactSection>
-        </>
-      )}
-
-      <Button
-        testID="game-detail-information-toggle"
-        label={showInformation ? "Hide game information" : "Game information"}
-        variant="ghost"
-        size="sm"
-        fullWidth={false}
-        accessibilityState={{ expanded: showInformation }}
-        onPress={() => setShowInformation((value) => !value)}
-      />
-      {showInformation ? <ThemedText
-        type="caption"
-        themeColor="textSecondary"
-        testID="game-detail-versions"
-      >
-        game v{game.gameVersion} · sdk {game.sdkVersion}
-        {game.generatorVersion
-          ? ` · generator v${game.generatorVersion}`
-          : " · curated content"}
-      </ThemedText> : null}
-    </ScreenShell>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-/**
- * Numbered secondary section (REFERENCE_LOCK §8): a quiet `01`-style marker
- * beside an uppercase tracked title, with hairline fact rows underneath.
- */
-function FactSection({
-  marker,
+/** Airy, quiet secondary section with clean sans caption and hairline rows. */
+function QuietSection({
   title,
   testID,
   children,
 }: {
-  marker: string;
   title: string;
   testID?: string;
   children: React.ReactNode;
 }) {
+  const p = usePrismTheme();
   return (
-    <View testID={testID}>
-      <View style={styles.sectionTitleRow}>
-        <ThemedText type="label" themeColor="textMuted" style={styles.sectionMarker}>
-          {marker}
-        </ThemedText>
-        <ThemedText type="eyebrow" themeColor="textSecondary">
-          {title}
-        </ThemedText>
-      </View>
+    <View testID={testID} style={styles.sectionBlock}>
+      <QuietLabel color={p.inkMuted} size={11} style={styles.sectionHeading}>
+        {title}
+      </QuietLabel>
       <View>{children}</View>
     </View>
   );
 }
 
-/**
- * One hairline fact row (REFERENCE_LOCK §8): tracked uppercase muted label
- * left, medium value right. Interactive rows are Tappables that keep the
- * 44 dp touch floor through the row style itself.
- */
+/** One quiet hairline row with tabular numeral right value. */
 function FactRow({
   label,
   value,
@@ -605,32 +620,51 @@ function FactRow({
   accessibilityLabel?: string;
   divider?: boolean;
 }) {
-  const theme = useTheme();
+  const p = usePrismTheme();
   const rowStyle = [
     styles.factRow,
-    divider ? { borderBottomWidth: HAIRLINE, borderBottomColor: theme.border } : null,
+    divider ? { borderBottomWidth: HAIRLINE, borderBottomColor: p.hairline } : null,
   ];
   const content = (
     <>
       <View style={styles.factLabels}>
-        <ThemedText type="eyebrow" themeColor="textMuted" style={styles.factLabel}>
-          {label.toUpperCase()}
-        </ThemedText>
+        <Text
+          style={[
+            styles.factLabel,
+            { color: p.ink, fontFamily: PrismFonts.sans },
+          ]}>
+          {label}
+        </Text>
         {hint ? (
-          <ThemedText type="caption" themeColor="textMuted" numberOfLines={2}>
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.factHint,
+              { color: p.inkMuted, fontFamily: PrismFonts.sans },
+            ]}>
             {hint}
-          </ThemedText>
+          </Text>
         ) : null}
       </View>
       {value !== undefined ? (
-        <ThemedText type="bodySmall" style={styles.factValue} numberOfLines={1}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.factValue,
+            { color: p.ink, fontFamily: PrismFonts.mono },
+          ]}>
           {value}
-        </ThemedText>
+        </Text>
       ) : null}
       {onPress ? (
-        <ThemedText type="body" themeColor="textMuted" aria-hidden>
-          {'›'}
-        </ThemedText>
+        <Text
+          aria-hidden
+          style={[
+            styles.factChevron,
+            { color: p.inkMuted },
+          ]}>
+          ›
+        </Text>
       ) : null}
     </>
   );
@@ -642,7 +676,7 @@ function FactRow({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         style={rowStyle}
-        pressedStyle={{ backgroundColor: theme.backgroundSelected }}>
+        pressedStyle={{ backgroundColor: p.surfaceRaised }}>
         {content}
       </Tappable>
     );
@@ -685,46 +719,32 @@ const SessionRow = memo(function SessionRow({
 });
 
 const styles = StyleSheet.create({
-  heroCard: {
-    borderRadius: 22,
-    borderWidth: 1,
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 64,
+  },
+  column: {
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+  },
+  heroVitrine: {
+    borderRadius: 34,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 20,
+    alignItems: "center",
     overflow: "hidden",
   },
-  heroMediaWrap: {
-    height: 210,
+  heroTopBar: {
     width: "100%",
-    position: "relative",
-    overflow: "hidden",
-  },
-  heroArtwork: {
-    width: "100%",
-    height: "100%",
-  },
-  heroScrim: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: "rgba(10, 15, 18, 0.24)",
-  },
-  heroOverlayTop: {
-    position: "absolute",
-    top: 14,
-    left: 14,
-    right: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    zIndex: 4,
   },
-  chapterPlate: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  favCircle: {
+  floatingOrb: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
     borderRadius: 999,
@@ -732,75 +752,127 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stageBody: {
-    padding: 20,
-    gap: 14,
+  sculptureStage: {
+    width: 224,
+    height: 224,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: -6,
   },
-  difficultyBlock: {
-    gap: Spacing.oneHalf,
-    paddingTop: 4,
+  sculptureImage: {
+    width: 200,
+    height: 200,
+  },
+  editorialBody: {
+    paddingTop: 22,
+    gap: 14,
   },
   identityRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: Spacing.two,
+    gap: 10,
   },
-  identityVerb: {
+  identityVerbText: {
     flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 0.1,
   },
-  domainTag: {
-    borderWidth: 1,
+  domainPill: {
     borderRadius: 999,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 4,
   },
-  domainTagText: {
-    fontSize: 10,
+  domainPillText: {
+    fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
+    letterSpacing: 0.3,
   },
-  sectionTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-    marginBottom: Spacing.one,
+  mechanicCopy: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "400",
   },
-  sectionMarker: {
-    minWidth: Spacing.three,
-    fontVariant: ["tabular-nums"],
+  difficultyBlock: {
+    gap: 10,
+    paddingTop: 4,
+  },
+  playButton: {
+    marginTop: 6,
+  },
+  belowFold: {
+    gap: 28,
+  },
+  sectionBlock: {
+    gap: 8,
+  },
+  sectionHeading: {
+    marginBottom: 4,
   },
   factRow: {
     minHeight: MIN_TOUCH_TARGET,
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.two,
-    paddingVertical: Spacing.one,
+    gap: 12,
+    paddingVertical: 11,
   },
   factLabels: {
     flex: 1,
-    gap: Spacing.half,
+    gap: 2,
   },
-  // Fact labels use the tracked uppercase eyebrow at emphasis weight — a
-  // label, not a shout (lock §2 reserves 800 for headers/CTA).
   factLabel: {
-    fontWeight: "600",
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  factHint: {
+    fontSize: 12,
+    fontWeight: "500",
   },
   factValue: {
     flexShrink: 0,
-    fontWeight: "600",
+    fontSize: 14,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  factChevron: {
+    fontSize: 20,
+    lineHeight: 20,
+    marginLeft: 2,
   },
   masteryRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.three,
-    paddingVertical: Spacing.one,
+    gap: 16,
+    paddingVertical: 6,
+  },
+  ringNumber: {
+    fontSize: 18,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
   masteryTexts: {
     flex: 1,
     flexShrink: 1,
-    gap: Spacing.one,
+    gap: 4,
+  },
+  masteryTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+  },
+  masteryHint: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  emptyNote: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  infoFooter: {
+    marginTop: 28,
+    alignItems: "flex-start",
+    gap: 8,
   },
   unknownAction: {
     alignItems: "center",

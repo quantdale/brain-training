@@ -1,19 +1,19 @@
 /**
- * SessionHeader — CORTEX observatory instrument strip shared by every game.
+ * SessionHeader — PRISM minimal floating HUD strip shared by every game.
  *
- * One compact architectural strip: monospaced round indicator (or custom
- * game-supplied leading node), phosphor/emerald progress rail, bold tabular
- * score readout, and a pinned trailing pause control that never wraps away
- * from its edge. Preserves all props and testIDs.
+ * Zero heavy borders: whisper-quiet Manrope round readout (or custom leading
+ * node), razor-thin smooth luminous progress track (`height: 4`), bold tabular
+ * JetBrainsMono score readout, and a pinned trailing pause control that never
+ * wraps away from its edge. Preserves all props, layout invariants, and testIDs.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { useCortexTheme } from '@/reboot/theme';
-import { Fonts, Spacing } from '@/theme/tokens';
+import { PrismFonts, usePrismTheme } from '@/prism/theme';
+import { Spacing } from '@/theme/tokens';
 
-/** Round progress shown as a segmented bar in the HUD centre. */
+/** Round progress shown as a razor-thin bar in the HUD centre. */
 export interface SessionProgress {
   /** Completed units (rounds answered). */
   value: number;
@@ -22,7 +22,7 @@ export interface SessionProgress {
 }
 
 export interface SessionHeaderProps {
-  /** Render the strip in stage (nocturnal observatory) presentation. */
+  /** Render the strip in stage (obsidian studio) presentation. */
   onStage?: boolean;
   /** Custom leading content (round chip, exit control). Wins over `round`. */
   children?: React.ReactNode;
@@ -42,8 +42,8 @@ export interface SessionHeaderProps {
 }
 
 /**
- * Observatory instrument bar. Score carries the numeric emphasis; round label
- * and progress rail stay quiet and architectural.
+ * Minimal floating HUD strip. Score carries the tabular numeric emphasis;
+ * round readout and razor-thin progress track stay whisper-quiet.
  */
 export function SessionHeader({
   onStage = false,
@@ -54,51 +54,47 @@ export function SessionHeader({
   scoreTestID,
   trailing,
 }: SessionHeaderProps) {
-  const p = useCortexTheme();
-  const barBg = onStage ? p.stageRaised : p.vellum;
-  const barBorder = onStage ? p.stageBorder : p.rule;
-  const roundInk = onStage ? p.stageMuted : p.muted;
-  const scoreInk = onStage ? p.phosphor : p.ink;
-  const trackBg = onStage ? 'rgba(216, 255, 90, 0.14)' : p.field;
+  const p = usePrismTheme();
+  const isDarkStage = onStage || p.dark;
+  const stripBg = onStage
+    ? 'rgba(255, 255, 255, 0.04)'
+    : 'transparent';
+  const roundInk = isDarkStage ? 'rgba(247, 248, 250, 0.62)' : p.inkSecondary;
+  const scoreInk = isDarkStage ? '#F7F8FA' : p.ink;
+  const trackBg = onStage
+    ? 'rgba(255, 255, 255, 0.22)'
+    : p.dark
+      ? 'rgba(255, 255, 255, 0.14)'
+      : 'rgba(17, 24, 39, 0.14)';
 
   return (
     <View
       style={[
         styles.strip,
         {
-          backgroundColor: barBg,
-          borderColor: barBorder,
+          backgroundColor: stripBg,
         },
       ]}>
       <View style={styles.info}>
         {children !== undefined ? (
           children
         ) : round !== undefined ? (
-          <View
+          <Text
+            numberOfLines={1}
             style={[
-              styles.roundPlate,
-              {
-                backgroundColor: onStage ? p.stage : p.field,
-                borderColor: barBorder,
-              },
+              styles.roundText,
+              { color: roundInk, fontFamily: PrismFonts.sans },
             ]}>
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.roundText,
-                { color: roundInk, fontFamily: Fonts.mono },
-              ]}>
-              {round}
-            </Text>
-          </View>
+            {round}
+          </Text>
         ) : null}
 
         {progress !== undefined && progress.total > 0 ? (
           <View style={styles.progress}>
             <ProgressBar
               value={Math.min(progress.value / progress.total, 1)}
-              height={7}
-              tone="success"
+              height={4}
+              tone="accent"
               trackColor={trackBg}
               testID="session-progress"
               accessibilityLabel={`Round progress, ${progress.value} of ${progress.total}`}
@@ -112,7 +108,7 @@ export function SessionHeader({
             testID={scoreTestID}
             style={[
               styles.scoreText,
-              { color: scoreInk, fontFamily: Fonts.mono },
+              { color: scoreInk, fontFamily: PrismFonts.mono },
             ]}>
             {score}
           </Text>
@@ -134,44 +130,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.twoHalf,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 16,
   },
   info: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: 12,
   },
   trailing: {
     flexShrink: 0,
     flexGrow: 0,
   },
-  roundPlate: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    flexShrink: 1,
-  },
   roundText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
   progress: {
     flex: 1,
     minWidth: 64,
   },
   scoreText: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
 });

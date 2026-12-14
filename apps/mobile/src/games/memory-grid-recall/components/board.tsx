@@ -1,15 +1,16 @@
 /**
- * Board — "Luminous Vault Matrix" responsive square grid hosting `Cell`s.
+ * Board — PRISM Rose-Quartz Optical Matrix for Memory Grid Recall.
  *
- * Framed inside a recessed nocturnal architectural vault plate (`p.stage`)
- * with corner registration ticks and crisp padding. The grid is always square
- * (`gridSize` cells, side = sqrt(gridSize)); cell padding keeps the
- * aspect-ratio 3D tiles flush without overflowing the row.
+ * Dark glass recessed stage with subtle hairline rim and a whisper-thin rose
+ * quartz optical sheen along the upper lip. The grid is always square
+ * (`gridSize` cells, side = sqrt(gridSize)).
  */
 import { memo } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
-import { useCortexTheme } from "@/reboot/theme";
+import { Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { PRISM_DARK, PRISM_LIGHT, hexAlpha } from "@/prism/theme";
 
 import { Cell } from "./cell";
 import type { CellVisualState } from "./cell";
@@ -23,6 +24,8 @@ export interface BoardProps {
   onPressCell: (index: number, event?: GestureResponderEvent) => void;
 }
 
+const ROSE_QUARTZ = "#FF7EA8";
+
 export const Board = memo(function Board({
   gridSize,
   testID,
@@ -30,47 +33,35 @@ export const Board = memo(function Board({
   disabled = false,
   onPressCell,
 }: BoardProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const side = Math.round(Math.sqrt(gridSize));
-  const tickColor = p.phosphor;
 
   return (
     <View
       style={[
-        styles.vaultPlate,
+        styles.boardFrame,
         {
-          backgroundColor: p.stage,
-          borderColor: p.stageBorder,
+          backgroundColor: p.dark ? "#07080D" : "#0B0C11",
+          borderColor: p.dark ? "rgba(255, 255, 255, 0.10)" : "rgba(12, 13, 17, 0.16)",
         },
       ]}
       testID={testID}
       accessibilityLabel="Grid Recall board"
     >
-      {/* Architectural corner registration ticks */}
+      {/* Whisper-subtle rose-quartz optical glass glint along the top edge */}
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickTL, { borderColor: tickColor }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickTR, { borderColor: tickColor }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickBL, { borderColor: tickColor }]}
-      />
-      <View
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.tick, styles.tickBR, { borderColor: tickColor }]}
+        style={[
+          styles.topGlint,
+          { backgroundColor: hexAlpha(ROSE_QUARTZ, 0.42) },
+        ]}
       />
 
       <View style={styles.grid}>
         {Array.from({ length: gridSize }, (_, index) => (
-          <View key={index} style={[styles.cell, { width: `${100 / side}%` }]}>
+          <View key={index} style={[styles.cellWrap, { width: `${100 / side}%` }]}>
             <Cell
               index={index}
               visual={visualFor(index)}
@@ -84,60 +75,31 @@ export const Board = memo(function Board({
   );
 });
 
-const TICK_SIZE = 10;
-const TICK_INSET = 7;
-
 const styles = StyleSheet.create({
-  vaultPlate: {
+  boardFrame: {
     position: "relative",
     width: "100%",
-    maxWidth: 316,
+    maxWidth: 320,
     alignSelf: "center",
-    borderRadius: 22,
-    borderWidth: 1.5,
+    borderRadius: 26,
+    borderWidth: 1,
     padding: 10,
-    borderBottomWidth: 4,
+    overflow: "hidden",
+  },
+  topGlint: {
+    position: "absolute",
+    top: 0,
+    left: 36,
+    right: 36,
+    height: 1.5,
+    borderRadius: 1,
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignSelf: "stretch",
   },
-  cell: {
-    padding: 3.5,
-  },
-  tick: {
-    position: "absolute",
-    width: TICK_SIZE,
-    height: TICK_SIZE,
-    opacity: 0.5,
-  },
-  tickTL: {
-    top: TICK_INSET,
-    left: TICK_INSET,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    borderTopLeftRadius: 3,
-  },
-  tickTR: {
-    top: TICK_INSET,
-    right: TICK_INSET,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-    borderTopRightRadius: 3,
-  },
-  tickBL: {
-    bottom: TICK_INSET,
-    left: TICK_INSET,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-    borderBottomLeftRadius: 3,
-  },
-  tickBR: {
-    bottom: TICK_INSET,
-    right: TICK_INSET,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-    borderBottomRightRadius: 3,
+  cellWrap: {
+    padding: 4,
   },
 });

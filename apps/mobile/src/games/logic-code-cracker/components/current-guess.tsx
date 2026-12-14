@@ -1,16 +1,17 @@
 /**
- * CurrentGuess — recessed architectural cipher slots inside an obsidian vault strip.
+ * CurrentGuess — PRISM Obsidian-Cyan Deduction Strip for Code Cracker.
  *
- * Shows deep recessed empty wells with a phosphor-lime active-slot indicator,
- * gleaming beveled enamel tokens with spring pop-in when filled, and a clear
- * action when digits/tokens are queued.
+ * Recessed circular glass wells with a luminous Optical Cyan (`#22D3EE`)
+ * active-slot ring, spring-popped luminous crystal orbs (with specular
+ * highlight dot + `PegSymbol`), and a clean clear action when tokens are queued.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { Fonts, Radii, Spacing } from '@/constants/theme';
-import { useCortexTheme } from '@/reboot/theme';
+import { Colors, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { PRISM_DARK, PRISM_LIGHT, PrismFonts, hexAlpha } from '@/prism/theme';
 import { testId } from '@/sdk';
 
 import { COLOR_NAMES, COLOR_PALETTE } from './color-picker';
@@ -30,6 +31,9 @@ export interface CurrentGuessProps {
   onClear?: () => void;
 }
 
+const OBSIDIAN_CYAN = '#22D3EE';
+const CYAN_LIGHT = '#0891B2';
+
 function CipherSlot({
   index,
   colorIndex,
@@ -41,7 +45,8 @@ function CipherSlot({
   isActiveNext: boolean;
   pegSize: number;
 }) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const reducedMotion = usePrefersReducedMotion();
   const popAnim = useRef(new Animated.Value(1)).current;
 
@@ -53,7 +58,7 @@ function CipherSlot({
     popAnim.setValue(0.76);
     const anim = Animated.spring(popAnim, {
       toValue: 1,
-      friction: 6,
+      friction: 5.8,
       tension: 280,
       useNativeDriver: true,
     });
@@ -63,7 +68,9 @@ function CipherSlot({
     };
   }, [colorIndex, reducedMotion, popAnim]);
 
+  const cyan = p.dark ? OBSIDIAN_CYAN : CYAN_LIGHT;
   const radius = Math.round(pegSize / 2);
+  const specSize = Math.max(5, Math.round(pegSize * 0.15));
 
   return (
     <Animated.View
@@ -80,31 +87,48 @@ function CipherSlot({
           height: pegSize,
           borderRadius: radius,
           backgroundColor:
-            colorIndex !== null ? COLOR_PALETTE[colorIndex] : p.stageRaised,
+            colorIndex !== null
+              ? COLOR_PALETTE[colorIndex]
+              : isActiveNext
+                ? hexAlpha(cyan, p.dark ? 0.12 : 0.08)
+                : p.dark
+                  ? '#12151E'
+                  : p.surfaceRaised,
           borderColor:
             colorIndex !== null
               ? 'rgba(255, 255, 255, 0.42)'
               : isActiveNext
-                ? p.phosphor
-                : p.stageBorder,
-          borderWidth: colorIndex !== null || isActiveNext ? 2 : 1.5,
+                ? cyan
+                : p.hairline,
+          borderWidth: colorIndex !== null || isActiveNext ? 1.5 : 1,
           transform: [{ scale: popAnim }],
         },
       ]}>
       {colorIndex !== null ? (
         <>
           <View
-            style={[styles.specularRing, { borderRadius: Math.max(0, radius - 2) }]}
+            style={[styles.refractiveRim, { borderRadius: Math.max(0, radius - 2) }]}
             pointerEvents="none"
           />
-          <View style={styles.glossArc} pointerEvents="none" />
-          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.55)} />
+          <View
+            style={[
+              styles.specularDot,
+              {
+                width: specSize,
+                height: specSize,
+                borderRadius: specSize / 2,
+              },
+            ]}
+            pointerEvents="none"
+          />
+          <PegSymbol colorIndex={colorIndex} size={Math.round(pegSize * 0.52)} />
         </>
       ) : (
         <View
           style={[
             styles.emptyDot,
-            { backgroundColor: isActiveNext ? p.phosphor : p.stageBorder },
+            { backgroundColor: isActiveNext ? cyan : p.inkMuted },
+            !isActiveNext && styles.emptyDotQuiet,
           ]}
           pointerEvents="none"
         />
@@ -119,32 +143,35 @@ export function CurrentGuess({
   showClear = false,
   onClear,
 }: CurrentGuessProps) {
-  const p = useCortexTheme();
+  const theme = useTheme();
+  const p = theme.background === Colors.dark.background ? PRISM_DARK : PRISM_LIGHT;
   const { pegSize, onLayout } = useCodePegSize(codeLength);
+  const cyan = p.dark ? OBSIDIAN_CYAN : CYAN_LIGHT;
+  const isFull = currentGuess.length === codeLength;
 
   return (
     <View style={styles.container} testID={testId(GAME_ID, 'current-guess')}>
       <View
         style={[
-          styles.vaultStrip,
-          { backgroundColor: p.stage, borderColor: p.stageBorder },
+          styles.deductionStrip,
+          {
+            backgroundColor: p.surface,
+            borderColor: isFull ? hexAlpha(cyan, 0.55) : p.hairline,
+          },
         ]}>
-        <View style={styles.stripHeader} importantForAccessibility="no-hide-descendants">
-          <View style={styles.headerLeft}>
-            <View
-              style={[
-                styles.statusDot,
-                {
-                  backgroundColor:
-                    currentGuess.length === codeLength ? p.phosphor : p.brass,
-                },
-              ]}
-            />
-            <Text style={[styles.stripLabel, { color: p.stageMuted }]}>
-              ACTIVE CIPHER
-            </Text>
-          </View>
-          <Text style={[styles.stripCount, { color: p.stageMuted }]}>
+        {/* Whisper-thin optical cyan top glint */}
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.topGlint,
+            { backgroundColor: hexAlpha(cyan, isFull ? 0.72 : 0.28) },
+          ]}
+        />
+
+        <View style={styles.stripMeta} importantForAccessibility="no-hide-descendants">
+          <View style={[styles.statusDot, { backgroundColor: isFull ? p.emerald : cyan }]} />
+          <Text style={[styles.stripCount, { color: p.inkSecondary }]}>
             {currentGuess.length}/{codeLength}
           </Text>
         </View>
@@ -184,38 +211,38 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     width: '100%',
   },
-  vaultStrip: {
+  deductionStrip: {
+    position: 'relative',
     width: '100%',
-    borderRadius: Radii.large,
-    borderWidth: 1.5,
+    borderRadius: 22,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.three,
-    gap: Spacing.two,
+    paddingTop: 12,
+    paddingBottom: 16,
+    gap: 10,
+    overflow: 'hidden',
   },
-  stripHeader: {
+  topGlint: {
+    position: 'absolute',
+    top: 0,
+    left: 32,
+    right: 32,
+    height: 1.5,
+    borderRadius: 1,
+  },
+  stripMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.oneHalf,
+    justifyContent: 'flex-end',
+    gap: 6,
   },
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  stripLabel: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.6,
-  },
   stripCount: {
-    fontFamily: Fonts.mono,
+    fontFamily: PrismFonts.mono,
     fontSize: 11,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -232,7 +259,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  specularRing: {
+  refractiveRim: {
     position: 'absolute',
     top: 2,
     right: 2,
@@ -241,18 +268,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.24)',
   },
-  glossArc: {
+  specularDot: {
     position: 'absolute',
-    top: 3,
+    top: 5,
     left: 8,
-    right: 8,
-    height: 5,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.26)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
   },
   emptyDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
+  },
+  emptyDotQuiet: {
+    opacity: 0.32,
   },
 });
