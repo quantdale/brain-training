@@ -1,22 +1,17 @@
 /**
- * ColorPicker — grid of color buttons for building guesses in Code Cracker.
+ * ColorPicker — gleaming beveled enamel/jewel vault token tray for Code Cracker.
  *
- * Each color is a circle that can be tapped to add it to the current guess.
- * Colors are mapped to visual representations (colored circles) with
- * accessibility labels.
- *
- * The grid is memoized, and each swatch is its own memoized leaf that invokes
- * the stable `onSelectColor(index)` handler internally, so unchanged swatches
- * skip re-renders. Each swatch also carries a visible color-name label so the
- * control is not color-only (a minimal non-color cue; the color signal is kept).
+ * Each token is a 3D-lipped enamel button with an inner specular highlight
+ * ring, crisp high-contrast geometric PegSymbol, and physical spring depression
+ * on tap. Memoized so unchanged swatches skip re-renders.
  */
-import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
+import { usePrefersReducedMotion } from '@/components/game-ui';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
+import { useCortexTheme } from '@/reboot/theme';
 import { testId } from '@/sdk';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID } from '../types';
 import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
@@ -49,7 +44,9 @@ export interface ColorPickerProps {
   disabled?: boolean;
 }
 
-/** One tappable color swatch. Memoized so only it re-renders when its props change. */
+const TOKEN_LIP = 3;
+
+/** One tappable enamel vault token. Memoized so only it re-renders when its props change. */
 const ColorSwatch = memo(function ColorSwatch({
   index,
   disabled,
@@ -61,7 +58,28 @@ const ColorSwatch = memo(function ColorSwatch({
   testID: string;
   onSelectColor?: (colorIndex: number) => void;
 }) {
-  const theme = useTheme();
+  const p = useCortexTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const pressAnim = useRef(new Animated.Value(0)).current;
+
+  const animatePress = (toValue: number) => {
+    if (reducedMotion) {
+      pressAnim.setValue(toValue);
+      return;
+    }
+    Animated.spring(pressAnim, {
+      toValue,
+      friction: 7,
+      tension: 300,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const translateY = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, TOKEN_LIP - 0.5],
+  });
+
   return (
     <View style={styles.cell}>
       <Pressable
@@ -70,21 +88,36 @@ const ColorSwatch = memo(function ColorSwatch({
         accessibilityLabel={`${COLOR_NAMES[index]} ${PEG_SHAPE_NAMES[index]}`}
         accessibilityState={{ disabled }}
         disabled={disabled}
+        onPressIn={() => animatePress(1)}
+        onPressOut={() => animatePress(0)}
         onPress={onSelectColor ? () => onSelectColor(index) : undefined}
         style={[
-          styles.colorCircle,
-          { backgroundColor: COLOR_PALETTE[index], borderColor: theme.border },
+          styles.tokenShell,
+          { backgroundColor: p.dark ? '#05080A' : 'rgba(20, 33, 29, 0.34)' },
           disabled && styles.disabled,
         ]}>
-        <PegSymbol
-          colorIndex={index}
-          size={24}
-          testID={testId(GAME_ID, 'color-symbol', String(index))}
-        />
+        <Animated.View
+          style={[
+            styles.colorCircle,
+            {
+              backgroundColor: COLOR_PALETTE[index],
+              transform: [{ translateY }],
+            },
+          ]}>
+          {/* Specular enamel highlight ring */}
+          <View style={styles.specularRing} pointerEvents="none" />
+          {/* Top-left jewel gloss */}
+          <View style={styles.glossArc} pointerEvents="none" />
+          <PegSymbol
+            colorIndex={index}
+            size={24}
+            testID={testId(GAME_ID, 'color-symbol', String(index))}
+          />
+        </Animated.View>
       </Pressable>
-      <ThemedText type="caption" style={styles.label}>
+      <Text style={[styles.label, { color: p.muted }]}>
         {COLOR_NAMES[index]}
-      </ThemedText>
+      </Text>
     </View>
   );
 });
@@ -94,46 +127,92 @@ export const ColorPicker = memo(function ColorPicker({
   onSelectColor,
   disabled = false,
 }: ColorPickerProps) {
+  const p = useCortexTheme();
   return (
-    <View style={styles.grid} testID={testId(GAME_ID, 'color-picker')}>
-      {Array.from({ length: colorCount }, (_, i) => (
-        <ColorSwatch
-          key={i}
-          index={i}
-          disabled={disabled}
-          testID={testId(GAME_ID, 'color', String(i))}
-          onSelectColor={onSelectColor}
-        />
-      ))}
+    <View
+      style={[
+        styles.tray,
+        { backgroundColor: p.field, borderColor: p.rule },
+      ]}
+      testID={testId(GAME_ID, 'color-picker')}>
+      <View style={styles.grid}>
+        {Array.from({ length: colorCount }, (_, i) => (
+          <ColorSwatch
+            key={i}
+            index={i}
+            disabled={disabled}
+            testID={testId(GAME_ID, 'color', String(i))}
+            onSelectColor={onSelectColor}
+          />
+        ))}
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  tray: {
+    alignSelf: 'stretch',
+    borderRadius: Radii.large,
+    borderWidth: 1,
+    paddingVertical: Spacing.twoHalf,
+    paddingHorizontal: Spacing.two,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
+    gap: Spacing.twoHalf,
     justifyContent: 'center',
   },
   cell: {
     alignItems: 'center',
     gap: Spacing.one,
   },
+  tokenShell: {
+    // Real 48 dp interaction area (≥44 dp floor) with physical 3D lip.
+    width: 48,
+    height: 48 + TOKEN_LIP,
+    borderRadius: 24,
+    paddingBottom: TOKEN_LIP,
+  },
   colorCircle: {
-    // Real 48 dp interaction area (≥44 dp floor) with no hitSlop: adjacent
-    // swatches would overlap slop, so size carries the target instead.
     width: 48,
     height: 48,
     borderRadius: 24,
     borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  specularRing: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    bottom: 2,
+    left: 2,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+  },
+  glossArc: {
+    position: 'absolute',
+    top: 3,
+    left: 10,
+    right: 10,
+    height: 6,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   label: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    lineHeight: 13,
+    fontWeight: '700',
+    letterSpacing: 0.5,
     textAlign: 'center',
   },
 });

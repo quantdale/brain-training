@@ -1,25 +1,26 @@
 /**
- * NumberPad — the Fast Math answer entry surface.
+ * NumberPad — chunky 3D-lipped mechanical keycaps for Fast Math.
  *
- * A 3×4 keypad (digits 1–9, then backspace/0/submit). Every key is a semantic
- * testID target: `math-fast-math.digit.<d>`, `math-fast-math.backspace`,
- * `math-fast-math.submit`. The parent renders it only while a problem is
- * active and enabled, so no disabled state is needed here.
+ * A 3×4 tactile keypad (digits 1–9, then backspace/0/submit) with physical
+ * bottom lips and crisp spring depression on press. Warm vellum/slate numeric
+ * keys, coral Clear/Backspace key, and an unmistakable electric phosphor-lime
+ * Submit key.
  *
- * The pad and each `Key` are `memo`ized; the screen keeps `onDigit`,
- * `onBackspace`, `onSubmit` stable across the 100 ms budget ticks, so the
- * keypad does not re-render on every tick (only when the problem changes).
+ * Every key preserves its semantic testID (`math-fast-math.digit.<d>`,
+ * `math-fast-math.backspace`, `math-fast-math.submit`) and memoization so the
+ * keypad does not re-render on 100 ms budget ticks.
  */
 import { memo, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
-import { liveAudioHaptics, testId } from '@/sdk';
-import { ThemedText } from '@/components/themed-text';
-import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
-import { Radii, Spacing } from '@/constants/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { usePrefersReducedMotion } from '@/components/game-ui';
+import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useCortexTheme } from '@/reboot/theme';
+import { liveAudioHaptics, testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
 
@@ -35,6 +36,8 @@ const ROWS: readonly (readonly (number | 'backspace' | 'submit')[])[] = [
   [7, 8, 9],
   ['backspace', 0, 'submit'],
 ];
+
+const KEY_LIP_DEPTH = 4;
 
 export const NumberPad = memo(function NumberPad({ onDigit, onBackspace, onSubmit }: NumberPadProps) {
   const theme = useTheme();
@@ -108,25 +111,47 @@ export const Key = memo(function Key({
   onPress,
   onPressDigit,
   digit,
-  theme,
   accent = false,
 }: KeyProps) {
+  const p = useCortexTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const pressAnim = useRef(new Animated.Value(0)).current;
+  const isBackspace = icon === 'backspace';
+
   // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
   // and backspace keys, with an `onPress` fallback when `onPressIn` was not
   // delivered (e.g. programmatic/accessibility activation). Submit (`accent`)
   // keeps authoritative verdict haptics in `handleSubmit`.
   const pressInHapticFired = useRef(false);
-  const handlePressIn = accent
-    ? undefined
-    : () => {
-        pressInHapticFired.current = true;
-        liveAudioHaptics.haptic('light');
-      };
-  const handlePressOut = accent
-    ? undefined
-    : () => {
-        pressInHapticFired.current = false;
-      };
+
+  const animateDepth = (toValue: number) => {
+    if (reducedMotion) {
+      pressAnim.setValue(toValue);
+      return;
+    }
+    Animated.spring(pressAnim, {
+      toValue,
+      friction: 7,
+      tension: 320,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressIn = () => {
+    animateDepth(1);
+    if (!accent) {
+      pressInHapticFired.current = true;
+      liveAudioHaptics.haptic('light');
+    }
+  };
+
+  const handlePressOut = () => {
+    animateDepth(0);
+    if (!accent) {
+      pressInHapticFired.current = false;
+    }
+  };
+
   const handlePress = (event: GestureResponderEvent) => {
     if (!accent && !pressInHapticFired.current) {
       liveAudioHaptics.haptic('light');
@@ -138,6 +163,39 @@ export const Key = memo(function Key({
       onPress?.(event);
     }
   };
+
+  // Three tactile mechanical keycap palettes: electric phosphor submit, coral backspace, vellum/slate digits.
+  const faceBg = accent ? p.phosphor : isBackspace ? p.coralSoft : p.vellum;
+  const lipBg = accent
+    ? p.dark
+      ? '#6F8F18'
+      : '#87A61F'
+    : isBackspace
+      ? p.dark
+        ? '#6E2B14'
+        : '#D48A6A'
+      : p.dark
+        ? '#070B0D'
+        : '#C5BBA6';
+  const borderColor = accent
+    ? p.dark
+      ? '#E5FF8C'
+      : '#A6C732'
+    : isBackspace
+      ? p.coral
+      : p.rule;
+  const glyphColor = accent ? p.phosphorInk : isBackspace ? p.coral : p.ink;
+  const specularColor = accent
+    ? 'rgba(255, 255, 255, 0.45)'
+    : p.dark
+      ? 'rgba(255, 255, 255, 0.08)'
+      : 'rgba(255, 255, 255, 0.72)';
+
+  const translateY = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, KEY_LIP_DEPTH - 1],
+  });
+
   return (
     <Pressable
       testID={testID}
@@ -147,43 +205,92 @@ export const Key = memo(function Key({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      style={({ pressed }) => [
-        styles.key,
-        { backgroundColor: accent ? theme.math : theme.surface, borderColor: theme.border },
-        pressed && styles.pressed,
-      ]}>
-      {icon ? (
-        <AppIcon name={icon} size={24} color={accent ? theme.mathOn : theme.text} testID={`control-icon-${icon}`} />
-      ) : (
-        <ThemedText type="headline" style={{ color: accent ? theme.mathOn : theme.text }}>
-          {label}
-        </ThemedText>
-      )}
+      style={[styles.keyShell, { backgroundColor: lipBg }]}>
+      <Animated.View
+        style={[
+          styles.keyFace,
+          {
+            backgroundColor: faceBg,
+            borderColor,
+            transform: [{ translateY }],
+          },
+        ]}>
+        {/* Top-edge mechanical bevel gleam */}
+        <View
+          style={[styles.specular, { backgroundColor: specularColor }]}
+          pointerEvents="none"
+        />
+        {icon ? (
+          <View style={styles.iconRow}>
+            <AppIcon
+              name={icon}
+              size={22}
+              color={glyphColor}
+              testID={`control-icon-${icon}`}
+            />
+            {accent ? (
+              <Text style={[styles.submitTag, { color: glyphColor }]}>GO</Text>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={[styles.digitLabel, { color: glyphColor }]}>
+            {label}
+          </Text>
+        )}
+      </Animated.View>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   pad: {
-    gap: Spacing.two,
+    gap: Spacing.oneHalf,
     alignSelf: 'stretch',
   },
   row: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    gap: Spacing.oneHalf,
   },
-  key: {
+  keyShell: {
     flex: 1,
-    aspectRatio: 1.6,
-    // Campaign 065 touch-target guard: aspect-ratio keys declare the shared
-    // vertical floor so a narrow pad can never shrink a key below 44 dp.
-    minHeight: MIN_TOUCH_TARGET,
+    height: 52,
+    minHeight: MIN_TOUCH_TARGET + KEY_LIP_DEPTH,
+    borderRadius: Radii.medium + 1,
+    paddingBottom: KEY_LIP_DEPTH,
+  },
+  keyFace: {
+    flex: 1,
     borderRadius: Radii.medium,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  pressed: {
-    opacity: 0.7,
+  specular: {
+    position: 'absolute',
+    top: 0,
+    left: 6,
+    right: 6,
+    height: 2,
+    borderRadius: 1,
+  },
+  digitLabel: {
+    fontFamily: Fonts.sans,
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+  },
+  submitTag: {
+    fontFamily: Fonts.mono,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
 });

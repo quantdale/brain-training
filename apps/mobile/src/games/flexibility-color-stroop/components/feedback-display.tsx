@@ -1,21 +1,20 @@
 /**
- * Feedback display — shows correct/incorrect/timeout after a response.
+ * FeedbackDisplay — crisp animated hit/miss verdict pill for Color Stroop.
  *
- * The verdict is multi-channel and deliberately NOT the stimulus hue: the
- * panel takes the verdict family's soft fill plus a verdict border (weight
- * change) plus a ✓/✕/⏱ badge, so the verdict can never be confused with the
- * red/blue/green/yellow stimulus colours that are the game's mechanic. The
- * badge is decorative for assistive tech — the headline carries the verdict
- * in words ("Correct!" / "Wrong!" / "Time's up!"). All colours are theme
- * slots; the only literals in this game are the stimulus hues themselves
- * (see `STROOP_COLOR_HEX` in `../types`, documented there as the mechanic).
+ * The verdict is multi-channel and deliberately NOT any of the 4 Stroop
+ * stimulus hues: soft verdict surface + crisp verdict border + opaque circular
+ * glyph badge (✓ / ✕ / ⏱) + verbal headline + tabular response-time tag.
+ * Spring pop-in animation respects `usePrefersReducedMotion()`.
  */
-import { AppIcon } from '@/components/ui/app-icon';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
+import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { ThemedText } from '@/components/themed-text';
+import { AppIcon } from '@/components/ui/app-icon';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useCortexTheme } from '@/reboot/theme';
 
 interface FeedbackDisplayProps {
   correct: boolean;
@@ -34,13 +33,26 @@ export function FeedbackDisplay({
   testID,
 }: FeedbackDisplayProps) {
   const theme = useTheme();
+  const p = useCortexTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
 
-  // Verdicts change fill AND border AND glyph, never colour alone: the panel
-  // takes the verdict family's soft fill with a verdict-family border, and
-  // pairs the headline with an opaque glyph badge (✓ correct / ✕ incorrect /
-  // ⏱ timeout) in the family's `*On` glyph colour so the icon reads on any
-  // board behind it. Timeouts resolve to `warning`, matching the shared
-  // verdict vocabulary.
+  useEffect(() => {
+    if (reducedMotion) {
+      scale.setValue(1);
+      return;
+    }
+    scale.setValue(0.86);
+    const pop = Animated.spring(scale, {
+      toValue: 1,
+      friction: 5,
+      tension: 230,
+      useNativeDriver: true,
+    });
+    pop.start();
+    return () => pop.stop();
+  }, [correct, correctAnswer, responseTimeMs, timedOut, reducedMotion, scale]);
+
   const verdict =
     correct && !timedOut
       ? {
@@ -73,44 +85,88 @@ export function FeedbackDisplay({
           };
 
   return (
-    <View
+    <Animated.View
       style={[
-        styles.container,
-        { backgroundColor: verdict.soft, borderColor: verdict.edge },
+        styles.pill,
+        {
+          backgroundColor: verdict.soft,
+          borderColor: verdict.edge,
+          transform: [{ scale }],
+        },
       ]}
       testID={testID}>
       <View
         style={[styles.badge, { backgroundColor: verdict.badge }]}
         importantForAccessibility="no-hide-descendants">
-        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={20} />
+        <AppIcon name={verdict.icon} color={verdict.glyphColor} size={18} />
       </View>
-      <ThemedText type="headline" themeColor={verdict.text}>
-        {verdict.title}
-      </ThemedText>
-      {!correct && (
-        <ThemedText type="bodyLarge" themeColor="text">
-          It was {correctAnswer}
+
+      <View style={styles.copy}>
+        <ThemedText type="headline" themeColor={verdict.text} style={styles.title}>
+          {verdict.title}
         </ThemedText>
-      )}
-      <ThemedText type="caption" themeColor="textSecondary">
-        {Math.round(responseTimeMs)}ms
-      </ThemedText>
-    </View>
+        {!correct && (
+          <ThemedText type="smallBold" themeColor="text" style={styles.correction}>
+            It was {correctAnswer}
+          </ThemedText>
+        )}
+      </View>
+
+      <View
+        style={[
+          styles.msChip,
+          {
+            backgroundColor: p.stage,
+            borderColor: p.stageBorder,
+          },
+        ]}>
+        <ThemedText type="caption" style={[styles.msText, { color: p.stageInk }]}>
+          {Math.round(responseTimeMs)}ms
+        </ThemedText>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: Spacing.three,
-    borderRadius: Radii.large,
-    borderWidth: 2,
+  pill: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderBottomWidth: 4,
     marginVertical: Spacing.two,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
+    width: 36,
+    height: 36,
     borderRadius: Radii.pill,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copy: {
+    flex: 1,
+    gap: 2,
+  },
+  title: {
+    fontWeight: '800',
+  },
+  correction: {
+    fontWeight: '700',
+  },
+  msChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+  },
+  msText: {
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.6,
   },
 });

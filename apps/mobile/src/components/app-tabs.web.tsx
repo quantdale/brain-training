@@ -1,150 +1,161 @@
 /**
- * Web tab bar — floating pill bottom nav built on expo-router/ui Tabs.
- *
- * Mirrors the native tab bar: same four tabs from `TAB_DEFINITIONS`, same
- * testIDs, plus a provisional brand slot. Icons render via expo-symbols
- * (Material symbol names on web).
+ * CORTEX — Sculpted Floating Web Navigation Dock.
  */
-
 import {
   Tabs,
   TabList,
   TabTrigger,
   TabSlot,
-  TabTriggerSlotProps,
-  TabListProps,
+  type TabTriggerSlotProps,
+  type TabListProps,
 } from 'expo-router/ui';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Compass, Flame, Radar, Sliders, type LucideIcon } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
-import { AppIcon, type AppIconName } from './ui/app-icon';
+import { useCortexTheme } from '@/reboot/theme';
+import { Fonts } from '@/theme/tokens';
 
-import { TAB_DEFINITIONS } from '@/constants/tabs';
-import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { MaxContentWidth, Radii, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+const CHAPTERS = [
+  { name: 'index', href: '/' as const, label: 'Today', testID: 'tab-home', number: '01', Icon: Flame },
+  { name: 'games', href: '/games' as const, label: 'Explore', testID: 'tab-games', number: '02', Icon: Compass },
+  { name: 'progress', href: '/progress' as const, label: 'Atlas', testID: 'tab-progress', number: '03', Icon: Radar },
+  { name: 'profile', href: '/profile' as const, label: 'Studio', testID: 'tab-profile', number: '04', Icon: Sliders },
+] as const;
 
 export default function AppTabs() {
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
-        <CustomTabList>
-          {TAB_DEFINITIONS.map((tab) => (
+        <CortexWebDock>
+          {CHAPTERS.map((tab) => (
             <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-              <TabButton testID={tab.testID} label={tab.label} icon={tab.icon} />
+              <DockButton
+                testID={tab.testID}
+                label={tab.label}
+                number={tab.number}
+                Icon={tab.Icon}
+              />
             </TabTrigger>
           ))}
-        </CustomTabList>
+        </CortexWebDock>
       </TabList>
     </Tabs>
   );
 }
 
-type TabButtonProps = TabTriggerSlotProps & {
+type DockButtonProps = TabTriggerSlotProps & {
   testID: string;
   label: string;
-  icon: AppIconName;
+  number: string;
+  Icon: LucideIcon;
 };
 
-export function TabButton({
-  children,
+export function DockButton({
   testID,
   label,
-  icon,
+  number,
+  Icon,
   isFocused,
   ...props
-}: TabButtonProps) {
-  const theme = useTheme();
-
+}: DockButtonProps) {
+  const p = useCortexTheme();
   return (
     <Pressable
       {...props}
       testID={testID}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}>
-      <ThemedView
-        type={isFocused ? 'accent' : 'background'}
-        style={[styles.tabButtonView, !isFocused && styles.inactiveTab]}>
-        <AppIcon
-          color={isFocused ? theme.accentOn : theme.textSecondary}
-          name={icon}
-          size={18}
-        />
-        <ThemedText
-          type="caption"
-          themeColor={isFocused ? 'accentOn' : 'textSecondary'}
-          style={styles.tabLabel}>
+      style={({ pressed }) => [
+        styles.item,
+        {
+          backgroundColor: isFocused ? p.phosphor : 'transparent',
+          opacity: pressed ? 0.8 : 1,
+        },
+      ]}>
+      <Icon
+        size={16}
+        strokeWidth={2.3}
+        color={isFocused ? p.phosphorInk : p.stageMuted}
+      />
+      <View style={styles.textGroup}>
+        <Text
+          style={{
+            fontFamily: Fonts.mono,
+            fontSize: 9,
+            fontWeight: '800',
+            letterSpacing: 1,
+            color: isFocused ? p.phosphorInk : p.stageMuted,
+            opacity: isFocused ? 0.85 : 0.7,
+          }}>
+          {number}
+        </Text>
+        <Text
+          style={{
+            fontFamily: Fonts.sans,
+            fontSize: 12,
+            fontWeight: isFocused ? '800' : '600',
+            color: isFocused ? p.phosphorInk : p.stageInk,
+          }}>
           {label}
-        </ThemedText>
-      </ThemedView>
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
-export function CustomTabList(props: TabListProps) {
-  const theme = useTheme();
+export function CortexWebDock(props: TabListProps) {
+  const p = useCortexTheme();
   return (
-    <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={[styles.innerContainer, { borderColor: theme.borderStrong }]}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          Brain Training
-        </ThemedText>
-
+    <View {...props} style={styles.outer}>
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: p.stage,
+            borderColor: p.dark ? p.ruleStrong : 'rgba(216,255,90,0.28)',
+          },
+        ]}>
         {props.children}
-      </ThemedView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tabListContainer: {
+  outer: {
     position: 'absolute',
-    bottom: Spacing.two,
+    bottom: 14,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    pointerEvents: 'box-none',
+  },
+  dock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 6,
+    borderRadius: 18,
+    borderWidth: 1.5,
     width: '100%',
-    paddingHorizontal: Spacing.three,
+    maxWidth: 420,
+    gap: 4,
+    boxShadow: '0 10px 28px rgba(10, 15, 18, 0.34)',
+  },
+  item: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    borderRadius: Radii.medium,
-    borderWidth: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-  },
-  brandText: {
-    marginRight: 'auto',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  // Touch-target contract: the Pressable (not just the pill) meets the 44pt
-  // minimum so the full tab is reliably tappable and switch-accessible.
-  tabButton: {
-    minHeight: MIN_TOUCH_TARGET,
-    justifyContent: 'center',
-  },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.twoHalf,
-    borderRadius: Radii.medium,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  inactiveTab: {
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  tabLabel: {
-    lineHeight: 18,
+  textGroup: {
+    alignItems: 'flex-start',
   },
 });

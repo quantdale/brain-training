@@ -1,22 +1,27 @@
 /**
- * TutorialFrame — shared tutorial step wrapper (task 10.2).
+ * TutorialFrame — CORTEX architectural tutorial step wrapper.
  *
- * Games keep their own tutorial content/mechanics; this component just
- * provides the consistent shell so per-game copies do not each reinvent the
- * same surface + testID wrapper. Campaign 055 restyles it as a game reveal:
- * the panel radius drops to `Radii.medium` (shape role: overlay/sheet scale
- * without the giant-rounded-card feel) and a top accent rail marks the
- * surface as the game's own voice.
+ * Brilliant.org-inspired interactive frame with a bold top accent bar,
+ * monospaced GUIDED PRACTICE header, spacious body, and a high-contrast
+ * emerald/amber inline feedback drawer. Preserves all props and testIDs.
  */
+import { AlertCircle, Check } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
-import { testId } from '@/sdk';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { useTheme } from '@/hooks/use-theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { Radii, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { MonoLabel } from '@/reboot/primitives';
+import { useCortexTheme } from '@/reboot/theme';
+import { testId } from '@/sdk';
+import { Fonts } from '@/theme/tokens';
 import { GameButton } from './game-button';
 
 /** Inline Brilliant-style feedback drawer model for interactive tutorials. */
@@ -35,8 +40,8 @@ export interface TutorialFrameProps extends PropsWithChildren {
   scrollable?: boolean;
   /**
    * Optional Brilliant-style inline feedback drawer rendered below the
-   * interactive tutorial body in Atelier emerald (`correct`) or amber (`wrong`)
-   * soft surface.
+   * interactive tutorial body in high-contrast emerald (`correct`) or amber
+   * (`wrong`) surface.
    */
   feedback?: TutorialFeedback | null;
   /**
@@ -56,48 +61,68 @@ export function TutorialFrame({
   onSkip,
   skipLabel = 'Skip',
 }: TutorialFrameProps) {
-  const theme = useTheme();
+  const p = useCortexTheme();
   const { height } = useWindowDimensions();
   const isCorrect = feedback?.status === 'correct';
+  const accentBarColor = p.dark ? p.phosphor : p.ctaBg;
 
   return (
-    <ThemedView type="surface" style={styles.card} testID={testId(gameId, 'tutorial')}>
-      <View style={[styles.rail, { backgroundColor: theme.accent }]} />
-      {onSkip ? (
-        <View style={styles.skipRow}>
+    <View
+      testID={testId(gameId, 'tutorial')}
+      style={[
+        styles.card,
+        {
+          backgroundColor: p.vellum,
+          borderColor: p.rule,
+        },
+      ]}>
+      <View style={[styles.rail, { backgroundColor: accentBarColor }]} />
+
+      <View
+        style={[
+          styles.headerBar,
+          { borderBottomColor: p.rule },
+        ]}>
+        <MonoLabel color={p.muted} size={10}>
+          GUIDED PRACTICE
+        </MonoLabel>
+        {onSkip ? (
           <Pressable
             onPress={onSkip}
             accessibilityRole="button"
             accessibilityLabel={skipLabel}
             testID={testId(gameId, 'tutorial-skip')}
-            style={({ pressed }) => [styles.skipButton, pressed ? styles.skipButtonPressed : null]}
-          >
-            <ThemedText type="label" themeColor="textSecondary">
+            style={({ pressed }) => [
+              styles.skipButton,
+              {
+                backgroundColor: pressed ? p.field : 'transparent',
+                borderColor: p.rule,
+              },
+            ]}>
+            <Text
+              style={[
+                styles.skipLabel,
+                { color: p.inkSecondary, fontFamily: Fonts.mono },
+              ]}>
               {skipLabel}
-            </ThemedText>
+            </Text>
           </Pressable>
-        </View>
-      ) : null}
-      {/* An explicit height avoids the old auto-height ScrollView measuring
-          cycle. Short tutorials keep intrinsic sizing; long steps can scroll
-          independently inside the scrolling route, including at 2× text. */}
+        ) : null}
+      </View>
+
       {scrollable ? (
         <ScrollView
           testID={testId(gameId, 'tutorial-scroll')}
           style={{ height: Math.min(600, Math.max(120, height - 112)) }}
-          // Game routes already scroll through ScreenShell. On Android the
-          // inner demo must claim nested vertical drags, including when the
-          // route is at its bottom edge, or that ancestor consumes
-          // the swipe and leaves the demo's answer boards unreachable.
           nestedScrollEnabled
           contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
-        >
+          keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
         <View style={styles.body}>{children}</View>
       )}
+
       {feedback ? (
         <View
           testID={testId(gameId, 'tutorial-feedback')}
@@ -105,38 +130,36 @@ export function TutorialFrame({
           style={[
             styles.feedbackDrawer,
             {
-              backgroundColor: isCorrect ? theme.successSoft : theme.warningSoft,
-              borderTopColor: isCorrect ? theme.success : theme.warning,
+              backgroundColor: isCorrect ? p.emeraldSoft : p.brassSoft,
+              borderTopColor: isCorrect ? p.emerald : p.brass,
             },
-          ]}
-        >
+          ]}>
           <View style={styles.feedbackHeader}>
             <View
               accessibilityElementsHidden
               importantForAccessibility="no"
               style={[
                 styles.feedbackBadge,
-                { backgroundColor: isCorrect ? theme.success : theme.warning },
-              ]}
-            >
-              <ThemedText
-                type="label"
-                style={{ color: isCorrect ? theme.successOn : theme.warningOn }}
-              >
-                {isCorrect ? '✓' : '!'}
-              </ThemedText>
+                { backgroundColor: isCorrect ? p.emerald : p.brass },
+              ]}>
+              {isCorrect ? (
+                <Check size={14} color="#FFFFFF" strokeWidth={3} />
+              ) : (
+                <AlertCircle size={14} color="#FFFFFF" strokeWidth={2.6} />
+              )}
             </View>
-            <ThemedText
-              type="body"
+            <Text
               testID={testId(gameId, 'tutorial-feedback-message')}
               accessibilityLabel={`${isCorrect ? 'Correct' : 'Try again'}. ${feedback.message}`}
               style={[
                 styles.feedbackMessage,
-                { color: isCorrect ? theme.successSoftText : theme.warningSoftText },
-              ]}
-            >
+                {
+                  color: isCorrect ? p.emerald : p.brassInk,
+                  fontFamily: Fonts.sans,
+                },
+              ]}>
               {feedback.message}
-            </ThemedText>
+            </Text>
           </View>
           {feedback.actionLabel && feedback.onAction ? (
             <View style={styles.feedbackActionRow}>
@@ -150,65 +173,69 @@ export function TutorialFrame({
           ) : null}
         </View>
       ) : null}
-    </ThemedView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radii.medium,
-    // Keeps the full-bleed rail clipped to the card's corners.
+    borderRadius: 18,
+    borderWidth: 1.5,
     overflow: 'hidden',
-    // Intrinsic steps must contribute their full height to ScreenShell's
-    // scroll range. A percent height cap plus overflow:hidden clips the last
-    // controls at large font scales. Long interactive demos retain their
-    // bounded, nested ScrollView above (Campaign 077).
   },
   rail: {
-    height: 3,
+    height: 5,
   },
-  skipRow: {
+  headerBar: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.one,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   skipButton: {
-    minHeight: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET - 8,
     minWidth: MIN_TOUCH_TARGET,
-    paddingHorizontal: Spacing.two,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radii.small,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  skipButtonPressed: {
-    opacity: 0.65,
+  skipLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   body: {
-    padding: Spacing.four,
+    padding: 22,
     gap: Spacing.three,
   },
   feedbackDrawer: {
     borderTopWidth: 2,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    gap: Spacing.three,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 14,
   },
   feedbackHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: 12,
   },
   feedbackBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: Radii.pill,
+    width: 26,
+    height: 26,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   feedbackMessage: {
     flex: 1,
-    fontWeight: '600',
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '700',
   },
   feedbackActionRow: {
     flexDirection: 'row',

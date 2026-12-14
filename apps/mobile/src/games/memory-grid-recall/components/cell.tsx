@@ -1,16 +1,18 @@
 /**
- * Cell — one grid cell of the Grid Recall board.
+ * Cell — one 3D beveled tactile ceramic/phosphor tile of the Grid Recall
+ * "Luminous Vault Matrix".
  *
- * Visual states: `idle`, `target` (shown during study), `selected` (the
- * player's own input-phase tap), `found` (target tapped by player, emerald ✓),
- * `missed` (target not tapped by player, amber dashed border + outline ring ○ —
- * NEVER green ✓, fixing AT-07), `extra` (wrong tap on non-target, crimson ✕).
+ * Visual states:
+ * - `idle`: recessed nocturnal ceramic slate with subtle registration pip.
+ * - `target` (study): luminous phosphor-lime glow with rotated inner diamond core.
+ * - `selected` (input): warm brass-gold ceramic lock-in with glowing pip.
+ * - `found` (correct): gleaming emerald-gold tile with crisp ✓ seal & spring bounce.
+ * - `extra` (wrong): coral-red flash with ✕ seal & horizontal micro-shake.
+ * - `missed`: dashed golden ghost outline + hollow ring ○ (NEVER green ✓, AT-07).
  *
- * Verdicts are multi-channel: fill + border style/weight + corner glyph/ring
- * + explicit accessibility label so color is never the sole channel.
- *
- * Flip/reveal animation uses React Native's `Animated` (`rotateY`) and snaps
- * immediately when `usePrefersReducedMotion()` is enabled.
+ * Verdicts remain multi-channel (fill + border style/weight + glyph/ring +
+ * explicit accessibility label) and all animations respect
+ * `usePrefersReducedMotion()`.
  */
 import { memo, useEffect, useRef, useState } from "react";
 import {
@@ -25,7 +27,7 @@ import { testId } from "@/sdk";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Radii } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { Spacing } from "@/theme/tokens";
+import { useCortexTheme } from "@/reboot/theme";
 import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from "@/components/a11y";
 
 import { GAME_ID } from "../types";
@@ -47,8 +49,6 @@ export interface CellProps {
   onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 
-const FLIP_DURATION_MS = 180;
-
 export const Cell = memo(function Cell({
   index,
   visual,
@@ -56,72 +56,117 @@ export const Cell = memo(function Cell({
   onPressCell,
 }: CellProps) {
   const theme = useTheme();
+  const p = useCortexTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const [flipAnim] = useState(() => new Animated.Value(0));
+
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [shakeAnim] = useState(() => new Animated.Value(0));
   const prevVisualRef = useRef<CellVisualState>(visual);
 
   useEffect(() => {
     const prev = prevVisualRef.current;
     prevVisualRef.current = visual;
     if (prev === visual) return;
+
     if (reducedMotion) {
-      flipAnim.setValue(0);
+      scaleAnim.setValue(1);
+      shakeAnim.setValue(0);
       return;
     }
-    flipAnim.setValue(1);
-    const anim = Animated.timing(flipAnim, {
-      toValue: 0,
-      duration: FLIP_DURATION_MS,
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [visual, reducedMotion, flipAnim]);
 
-  const rotateY = flipAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "90deg"],
-  });
+    if (visual === "extra") {
+      scaleAnim.setValue(0.92);
+      shakeAnim.setValue(0);
+      const anim = Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 5,
+          tension: 220,
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.timing(shakeAnim, { toValue: -6, duration: 40, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 6, duration: 40, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: -4, duration: 36, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 4, duration: 36, useNativeDriver: true }),
+          Animated.timing(shakeAnim, { toValue: 0, duration: 36, useNativeDriver: true }),
+        ]),
+      ]);
+      anim.start();
+      return () => anim.stop();
+    }
 
+    if (
+      visual === "target" ||
+      visual === "selected" ||
+      visual === "found" ||
+      visual === "missed"
+    ) {
+      scaleAnim.setValue(visual === "found" ? 0.8 : 0.86);
+      const pop = Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: visual === "found" ? 4.5 : 5.5,
+        tension: visual === "found" ? 210 : 190,
+        useNativeDriver: true,
+      });
+      pop.start();
+      return () => pop.stop();
+    }
+  }, [visual, reducedMotion, scaleAnim, shakeAnim]);
+
+  // Tactile ceramic/phosphor tile palette per state
+  const isMissed = visual === "missed";
   const backgroundColor =
     visual === "target"
-      ? theme.memory
-      : visual === "extra"
-        ? theme.dangerSoft
+      ? p.phosphor
+      : visual === "selected"
+        ? p.brass
         : visual === "found"
-          ? theme.successSoft
-          : visual === "missed"
-            ? theme.warningSoft
-            : visual === "selected"
-              ? theme.memorySoft
-              : theme.stage;
+          ? p.emerald
+          : visual === "extra"
+            ? p.coral
+            : visual === "missed"
+              ? "rgba(245, 200, 66, 0.14)"
+              : p.stageRaised;
+
   const borderColor =
-    visual === "extra"
-      ? theme.danger
-      : visual === "found"
-        ? theme.success
-        : visual === "missed"
-          ? theme.warning
-          : visual === "selected"
-            ? theme.memory
-            : theme.stageBorder;
-  const borderWidth =
-    visual === "extra" || visual === "found"
-      ? 3
-      : visual === "missed"
-        ? 2.5
-        : visual === "selected"
-          ? 2
-          : 1.5;
-  const borderStyle = visual === "missed" ? "dashed" : "solid";
+    visual === "target"
+      ? "rgba(255, 255, 255, 0.45)"
+      : visual === "selected"
+        ? "rgba(255, 245, 214, 0.45)"
+        : visual === "found"
+          ? p.brass
+          : visual === "extra"
+            ? "rgba(255, 224, 210, 0.45)"
+            : visual === "missed"
+              ? p.brass
+              : "rgba(244, 237, 224, 0.12)";
+
+  const lipColor =
+    visual === "target"
+      ? p.dark
+        ? "#84A322"
+        : "#7C9B1E"
+      : visual === "selected"
+        ? "#7D5404"
+        : visual === "found"
+          ? "#0B4D31"
+          : visual === "extra"
+            ? "#872A0B"
+            : visual === "missed"
+              ? p.brass
+              : "#070D0B";
+
+  const borderWidth = isMissed ? 2.5 : visual === "found" ? 2 : 1.5;
+  const borderStyle = isMissed ? "dashed" : "solid";
 
   const verdictIcon =
     visual === "found" ? "check" : visual === "extra" ? "close" : null;
   const verdictFill =
     visual === "found"
-      ? theme.success
+      ? "rgba(11, 46, 31, 0.45)"
       : visual === "extra"
-        ? theme.danger
+        ? "rgba(74, 18, 5, 0.45)"
         : null;
   const verdictOn =
     visual === "found"
@@ -142,7 +187,11 @@ export const Cell = memo(function Cell({
             : `Cell ${index + 1}`;
 
   return (
-    <Animated.View style={{ transform: [{ perspective: 600 }, { rotateY }] }}>
+    <Animated.View
+      style={{
+        transform: [{ translateX: shakeAnim }, { scale: scaleAnim }],
+      }}
+    >
       <Pressable
         testID={testId(GAME_ID, "cell", String(index))}
         accessibilityRole="button"
@@ -150,34 +199,99 @@ export const Cell = memo(function Cell({
         accessibilityState={{ disabled, selected: visual === "selected" }}
         disabled={disabled}
         onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
-        style={({ pressed }) => [
-          styles.cell,
-          { backgroundColor, borderColor, borderWidth, borderStyle },
-          (pressed || visual === "target") && styles.dim,
-        ]}>
+        style={({ pressed }) => {
+          const depressed = pressed && !disabled;
+          return [
+            styles.cell,
+            {
+              backgroundColor,
+              borderColor,
+              borderWidth,
+              borderStyle,
+              borderBottomColor: lipColor,
+              borderBottomWidth: isMissed ? 2.5 : depressed ? 2 : 5,
+              transform: depressed ? [{ translateY: 2 }] : undefined,
+            },
+          ];
+        }}
+      >
+        {/* Subtle top ceramic highlight edge for raised tiles */}
+        {!isMissed ? (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.topSheen,
+              {
+                opacity: visual === "idle" ? 0.08 : 0.28,
+              },
+            ]}
+          />
+        ) : null}
+
+        {/* Idle registration pip */}
+        {visual === "idle" ? (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={styles.idlePip}
+          />
+        ) : null}
+
+        {/* Study / target inner diamond core */}
+        {visual === "target" ? (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.diamondOuter, { borderColor: p.phosphorInk }]}
+          >
+            <View style={[styles.diamondInner, { backgroundColor: p.phosphorInk }]} />
+          </View>
+        ) : null}
+
+        {/* Selected input lock-in pip */}
+        {visual === "selected" ? (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.selectedPip, { backgroundColor: p.stage }]}
+          />
+        ) : null}
+
+        {/* Verdict seal for found (✓) and extra (✕) */}
         {verdictIcon !== null && verdictFill !== null && verdictOn !== null ? (
           <View
             testID={testId(GAME_ID, "cell-verdict", String(index))}
-            style={[styles.verdict, { backgroundColor: verdictFill }]}
-            importantForAccessibility="no-hide-descendants">
-            <AppIcon name={verdictIcon} color={verdictOn} size={12} />
+            style={[
+              styles.verdictSeal,
+              {
+                backgroundColor: verdictFill,
+                borderColor: visual === "found" ? p.brass : "rgba(255,255,255,0.4)",
+              },
+            ]}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <AppIcon name={verdictIcon} color={verdictOn} size={18} />
           </View>
         ) : null}
-        {visual === "missed" ? (
+
+        {/* Missed target ghost ring (NEVER green ✓) */}
+        {isMissed ? (
           <View
             testID={testId(GAME_ID, "cell-verdict", String(index))}
             style={[
-              styles.verdict,
+              styles.verdictSeal,
               styles.missedBadge,
               {
-                backgroundColor: theme.surface,
-                borderColor: theme.warning,
+                backgroundColor: p.stage,
+                borderColor: p.brass,
               },
             ]}
-            importantForAccessibility="no-hide-descendants">
+            importantForAccessibility="no-hide-descendants"
+          >
             <View
               testID={testId(GAME_ID, "cell-verdict-missed", String(index))}
-              style={[styles.missedRing, { borderColor: theme.warning }]}
+              style={[styles.missedRing, { borderColor: p.brass }]}
             />
           </View>
         ) : null}
@@ -189,35 +303,63 @@ export const Cell = memo(function Cell({
 const styles = StyleSheet.create({
   cell: {
     aspectRatio: 1,
-    // Explicit touch-target floor; the grid layout sizes cells well above it
-    // on every tier, so this only guards degenerate widths.
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
     borderRadius: Radii.medium,
-    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
-  dim: {
-    opacity: 0.85,
-  },
-  // Verdict badge: content-sized disc pinned to the cell corner. The fill +
-  // glyph/ring pair is the non-colour-alone verdict channel.
-  verdict: {
+  topSheen: {
     position: "absolute",
-    top: Spacing.one,
-    right: Spacing.one,
-    width: Spacing.four,
-    height: Spacing.four,
+    top: 2,
+    left: 6,
+    right: 6,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#FFFFFF",
+  },
+  idlePip: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(244, 237, 224, 0.16)",
+  },
+  diamondOuter: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "45deg" }],
+  },
+  diamondInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+  },
+  selectedPip: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    opacity: 0.78,
+  },
+  verdictSeal: {
+    width: 30,
+    height: 30,
     borderRadius: Radii.pill,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
   },
   missedBadge: {
-    borderWidth: 1.5,
+    borderWidth: 2,
   },
   missedRing: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2.5,
   },
 });

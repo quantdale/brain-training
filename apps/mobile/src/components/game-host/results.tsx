@@ -16,25 +16,26 @@
  */
 import { router } from 'expo-router';
 import { finishWorkout } from '@/routing/finish-workout';
+import { Crown, Sparkles } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 
 import { liveAudioHaptics, testId } from '@/sdk';
 import { trackSessionPersist } from '@/sdk/perf';
 import type { PerfMeasure } from '@/sdk/perf';
 import { ThemedText } from '@/components/themed-text';
 import { performanceBand } from '@/components/shell/format';
-import { AppIcon, Card } from '@/components/ui';
+import { AnimatedNumber } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
 import { GameButton } from '@/components/game-ui';
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { Motion, Spacing } from '@/constants/theme';
+import { CORTEX_HERO_ART, getCortexDomainByCategory } from '@/reboot/artwork';
+import { DisplayHead, LiveSparkPulse, MonoLabel } from '@/reboot/primitives';
+import { useCortexTheme } from '@/reboot/theme';
 import { getGameDefinition } from '@/registry/registry';
-import { useTheme } from '@/hooks/use-theme';
-import {
-  SessionResultRewardCard,
-  SessionResultSummary,
-} from './session-result-summary';
+import { Fonts } from '@/theme/tokens';
+import { SessionResultRewardCard } from './session-result-summary';
 import {
   advanceWorkoutForSession,
   type WorkoutSessionAdvanceResult,
@@ -117,8 +118,9 @@ export function GameResults({
   onQuit,
   children,
 }: GameResultsProps) {
-  const theme = useTheme();
+  const p = useCortexTheme();
   const definition = getGameDefinition(gameId);
+  const domainMeta = getCortexDomainByCategory(definition?.primaryCategory);
   // Dev-only perf seam (campaign 010, debt D4): bracket the session-completion
   // DB write as observed through the persistence lifecycle — from the first
   // render showing 'started' to the terminal 'succeeded'/'failed', or back to
@@ -291,7 +293,12 @@ export function GameResults({
   const showWorkoutComplete = succeeded && workoutCompleted && !showNextGame;
   const showAdvanceError =
     succeeded && advanceError !== null && !showNextGame && !showWorkoutComplete;
-  const nextGameName = nextGameId ? (getGameDefinition(nextGameId)?.name ?? nextGameId) : null;
+  const nextGameDef = nextGameId ? getGameDefinition(nextGameId) : undefined;
+  const nextGameName = nextGameId ? (nextGameDef?.name ?? nextGameId) : null;
+  const nextDomainMeta = nextGameDef ? getCortexDomainByCategory(nextGameDef.primaryCategory) : null;
+  const hasScore = normalizedResult !== undefined && Number.isFinite(normalizedResult);
+  const scorePercent = hasScore ? Math.round(normalizedResult * 100) : 0;
+  const heroArt = strongOutcome ? CORTEX_HERO_ART.achievementCrown : domainMeta.artwork;
   const nextPosition = nextProvenance ? nextProvenance.legIndex + 1 : null;
   const workoutTotalGames =
     workout?.totalGames ??
@@ -321,21 +328,80 @@ export function GameResults({
 
   return (
     <View style={styles.section} testID={testId(gameId, 'results')}>
-      <SessionResultSummary
-        game={definition}
-        headline={headline}
-        normalizedResult={normalizedResult}
-        badges={badge}
-        testIDs={{
-          container: testId(gameId, 'result-artifact'),
-          world: testId(gameId, 'result-world'),
-          headline: testId(gameId, 'result-headline'),
-          score: testId(gameId, 'result-performance'),
-        }}
-      />
+      {/* CORTEX Observatory Result Hero */}
+      <View
+        testID={testId(gameId, 'result-artifact')}
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.heroCard,
+          {
+            backgroundColor: p.stage,
+            borderColor: strongOutcome ? p.brass : p.stageBorder,
+          },
+        ]}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroPlate}>
+            {strongOutcome ? (
+              <Crown size={13} color={p.brass} strokeWidth={2.4} />
+            ) : (
+              <LiveSparkPulse color={p.phosphor} size={6} />
+            )}
+            <MonoLabel color={strongOutcome ? p.brass : p.phosphor} size={10}>
+              {strongOutcome
+                ? 'HONOR RUN'
+                : `${domainMeta.chapter} / ${domainMeta.category}`}
+            </MonoLabel>
+          </View>
+          {definition?.name ? (
+            <MonoLabel color={p.stageMuted} size={10}>
+              {definition.name}
+            </MonoLabel>
+          ) : null}
+        </View>
+
+        <View style={styles.heroMainRow}>
+          <View
+            style={[
+              styles.heroArtFrame,
+              {
+                borderColor: strongOutcome ? p.brass : p.stageBorder,
+                backgroundColor: p.stageRaised,
+              },
+            ]}>
+            <Image
+              source={heroArt}
+              style={styles.heroArtImage}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+              testID={testId(gameId, 'result-world')}
+            />
+          </View>
+
+          <View style={styles.heroCopy}>
+            <DisplayHead size={28} color={p.stageInk}>
+              <Text testID={testId(gameId, 'result-headline')}>{headline}</Text>
+            </DisplayHead>
+            {hasScore ? (
+              <View style={styles.scoreRow}>
+                <AnimatedNumber
+                  value={scorePercent}
+                  format={(n) => `${Math.round(n)}%`}
+                  type="numeralLg"
+                  themeColor="stageInk"
+                  testID={testId(gameId, 'result-performance')}
+                />
+                <MonoLabel color={p.stageMuted} size={10}>
+                  PERFORMANCE
+                </MonoLabel>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {badge ? <View style={styles.badgeSlot}>{badge}</View> : null}
+      </View>
+
       {persistState === 'failed' ? (
-        // Review fix: the save-failure notice precedes the facts so an XP
-        // row can never read as persisted above its own failure message.
         <ThemedText
           type="small"
           themeColor="dangerText"
@@ -350,25 +416,38 @@ export function GameResults({
         </ThemedText>
       ) : null}
       {showWorkoutComplete ? (
-        <Card
-          variant="outlined"
-          tone="successSoft"
-          padding="md"
+        <View
           testID={testId(gameId, 'workout-complete')}
-          accessibilityLiveRegion="polite">
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.workoutCompleteCard,
+            {
+              backgroundColor: p.emeraldSoft,
+              borderColor: p.emerald,
+            },
+          ]}>
           <View style={styles.completionHeader}>
-            <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
-            <ThemedText type="headline" themeColor="successSoftText">
+            <Sparkles size={18} color={p.emerald} strokeWidth={2.4} />
+            <Text
+              style={[
+                styles.completionTitle,
+                { color: p.emerald, fontFamily: Fonts.sans },
+              ]}>
               Workout complete
-            </ThemedText>
+            </Text>
           </View>
-          <ThemedText type="numeral" themeColor="successSoftText" testID={testId(gameId, 'workout-progress')}>
+          <Text
+            testID={testId(gameId, 'workout-progress')}
+            style={[
+              styles.completionProgressText,
+              { color: p.ink, fontFamily: Fonts.mono },
+            ]}>
             {completionProgress}
-          </ThemedText>
-          <ThemedText type="bodySmall" themeColor="successSoftText">
+          </Text>
+          <ThemedText type="bodySmall" themeColor="textSecondary">
             This workout is saved. Nice work.
           </ThemedText>
-        </Card>
+        </View>
       ) : null}
       {showReward ? (
         <SessionResultRewardCard
@@ -386,19 +465,44 @@ export function GameResults({
         />
       ) : null}
       {showNextGame ? (
-        <Card variant="outlined" padding="sm" testID={testId(gameId, 'next-context')}>
-          <ThemedText type="eyebrow" themeColor="textMuted">
-            UP NEXT
-          </ThemedText>
-          <ThemedText type="label" testID={testId(gameId, 'next-title')}>
-            {nextGameName}
-          </ThemedText>
-          {nextPosition !== null ? (
-            <ThemedText type="caption" themeColor="textSecondary">
-              Game {nextPosition}{workoutTotalGames ? ` of ${workoutTotalGames}` : ''} · progress saved
-            </ThemedText>
+        <View
+          testID={testId(gameId, 'next-context')}
+          style={[
+            styles.upNextCard,
+            {
+              backgroundColor: p.vellum,
+              borderColor: p.rule,
+            },
+          ]}>
+          {nextDomainMeta ? (
+            <View style={[styles.upNextThumb, { borderColor: p.rule }]}>
+              <Image
+                source={nextDomainMeta.artwork}
+                style={styles.heroArtImage}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
           ) : null}
-        </Card>
+          <View style={styles.upNextCopy}>
+            <MonoLabel color={p.muted} size={10}>
+              UP NEXT
+            </MonoLabel>
+            <Text
+              testID={testId(gameId, 'next-title')}
+              style={[
+                styles.upNextTitle,
+                { color: p.ink, fontFamily: Fonts.sans },
+              ]}>
+              {nextGameName}
+            </Text>
+            {nextPosition !== null ? (
+              <ThemedText type="caption" themeColor="textSecondary">
+                Game {nextPosition}{workoutTotalGames ? ` of ${workoutTotalGames}` : ''} · progress saved
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>
       ) : null}
       {showAdvanceError ? (
         <ThemedText
@@ -467,6 +571,94 @@ export function GameResults({
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
+  },
+  heroCard: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 18,
+    gap: 14,
+    overflow: 'hidden',
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  heroPlate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  heroArtFrame: {
+    width: 78,
+    height: 78,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  heroArtImage: {
+    width: '100%',
+    height: '100%',
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+  },
+  badgeSlot: {
+    marginTop: 2,
+  },
+  workoutCompleteCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 6,
+  },
+  completionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  completionProgressText: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  upNextCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  upNextThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  upNextCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  upNextTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
   facts: {
     gap: Spacing.half,

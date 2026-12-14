@@ -1,7 +1,8 @@
 /** Rewards separates earned claims, owned cosmetics, streak protection, and
  * locked collection goals while retaining transactional handlers. */
+import { Coins, Crown } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from "react-native";
 
 import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { ScreenShell } from "@/components/screen-shell";
@@ -11,6 +12,10 @@ import { ThemedText } from "@/components/themed-text";
 import { CollectibleTile, type CollectibleState } from "@/components/rewards/collectible-tile";
 import { Radii, Spacing, type ThemeColor } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { CORTEX_HERO_ART } from "@/reboot/artwork";
+import { DisplayHead, LiveSparkPulse, MonoLabel } from "@/reboot/primitives";
+import { useCortexTheme } from "@/reboot/theme";
+import { Fonts } from "@/theme/tokens";
 import {
   AppIcon,
   BackLink,
@@ -259,6 +264,7 @@ type PurchaseArmTimer = ReturnType<typeof setTimeout>;
 
 export default function RewardsScreen() {
   const theme = useTheme();
+  const p = useCortexTheme();
   const goBack = useSafeBack("/(tabs)/profile");
   const { width, fontScale } = useWindowDimensions();
   const availableWidth = useContentMaxWidth() - 2 * useScreenGutter();
@@ -522,8 +528,58 @@ export default function RewardsScreen() {
   return (
     <ScreenShell>
       <BackLink testID="rewards-back" onPress={goBack} />
+
+      {/* CORTEX Trophy Vault Hero Header */}
       <Entrance index={0}>
-        <ThemedText type="title" testID="rewards-title">Rewards</ThemedText>
+        <View
+          style={[
+            styles.vaultBanner,
+            {
+              backgroundColor: p.stage,
+              borderColor: p.stageBorder,
+            },
+          ]}>
+          <View style={styles.vaultTopRow}>
+            <View style={styles.vaultPlate}>
+              <LiveSparkPulse color={p.phosphor} size={6} />
+              <MonoLabel color={p.phosphor} size={10}>
+                CORTEX / TROPHY VAULT
+              </MonoLabel>
+            </View>
+            <Crown size={16} color={p.brass} strokeWidth={2.2} />
+          </View>
+
+          <View style={styles.vaultMainRow}>
+            <View
+              style={[
+                styles.crownMedallion,
+                {
+                  borderColor: p.brass,
+                  backgroundColor: p.stageRaised,
+                },
+              ]}>
+              <Image
+                source={CORTEX_HERO_ART.achievementCrown}
+                style={styles.crownImage}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
+
+            <View style={styles.vaultTitleCol}>
+              <DisplayHead size={34} color={p.stageInk}>
+                <Text testID="rewards-title">Rewards</Text>
+              </DisplayHead>
+              <Text
+                style={[
+                  styles.vaultSubtitle,
+                  { color: p.stageMuted, fontFamily: Fonts.sans },
+                ]}>
+                Earned honors, streak shields & observatory cosmetics
+              </Text>
+            </View>
+          </View>
+        </View>
       </Entrance>
 
       {!loaded ? (
@@ -534,14 +590,37 @@ export default function RewardsScreen() {
           action={{ label: "Try again", onPress: refresh }} />
       ) : (
         <>
-          <Card padding="md" testID="rewards-hero" style={styles.summary}>
+          <View
+            testID="rewards-hero"
+            style={[
+              styles.treasuryCard,
+              {
+                backgroundColor: p.vellum,
+                borderColor: p.rule,
+              },
+            ]}>
             <View style={[styles.summaryRow, rowCollection && styles.stack]}>
-              <View style={styles.summaryText}>
-                <AppIcon name="coins" tone="currencyText" />
+              <View
+                style={[
+                  styles.treasuryBadge,
+                  {
+                    backgroundColor: p.brassSoft,
+                    borderColor: p.brass,
+                  },
+                ]}>
+                <Coins size={18} color={p.brass} strokeWidth={2.3} />
                 <View style={styles.flexText}>
-                  <ThemedText type="bodyLarge" themeColor="currencyText" testID="rewards-balance">
+                  <MonoLabel color={p.brassInk} size={9}>
+                    TREASURY
+                  </MonoLabel>
+                  <Text
+                    testID="rewards-balance"
+                    style={[
+                      styles.balanceReadout,
+                      { color: p.brassInk, fontFamily: Fonts.mono },
+                    ]}>
                     {data.balance + " coins"}
-                  </ThemedText>
+                  </Text>
                 </View>
               </View>
               {hasInbox ? (
@@ -563,7 +642,7 @@ export default function RewardsScreen() {
             {equippedNames.length > 0 ? (
               <ThemedText type="caption" themeColor="textSecondary">{"Equipped · " + equippedNames.join(" · ")}</ThemedText>
             ) : null}
-          </Card>
+          </View>
 
           <Section title="Ready to claim" testID="rewards-inbox">
             {data.inbox.length === 0 ? (
@@ -795,6 +874,71 @@ function formatHistoryAmount(entry: RewardHistoryEntry): string {
 }
 
 const styles = StyleSheet.create({
+  vaultBanner: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
+    overflow: "hidden",
+  },
+  vaultTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  vaultPlate: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  vaultMainRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  crownMedallion: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    borderWidth: 2,
+    padding: 3,
+    overflow: "hidden",
+  },
+  crownImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 999,
+  },
+  vaultTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  vaultSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  treasuryCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: Spacing.two,
+  },
+  treasuryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    flex: 1,
+  },
+  balanceReadout: {
+    fontSize: 18,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
   flexText: { flex: 1, minWidth: 0, gap: Spacing.half },
   summary: { gap: Spacing.two },
   summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.two },

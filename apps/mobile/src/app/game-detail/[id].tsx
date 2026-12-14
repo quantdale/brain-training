@@ -17,6 +17,7 @@
  * preserved.
  */
 
+import { Heart } from "lucide-react-native";
 import {
   Link,
   router,
@@ -24,7 +25,7 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MinTouchTarget, MIN_TOUCH_TARGET } from "@/components/a11y";
 import {
@@ -32,7 +33,6 @@ import {
   useDomainHue,
 } from "@/components/discovery/game-card";
 import {
-  GameWorldArt,
   IdentityMark,
   getGameIdentity,
 } from "@/components/discovery/game-identity";
@@ -57,9 +57,13 @@ import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
+import { getCortexDomainByCategory } from "@/reboot/artwork";
+import { DisplayHead, MonoLabel, TactileKey } from "@/reboot/primitives";
+import { useCortexTheme } from "@/reboot/theme";
 import { getGameDefinition } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
 import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
+import { Fonts } from "@/theme/tokens";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -99,6 +103,7 @@ const EMPTY_DETAIL: DetailData = {
 
 export default function GameDetailScreen() {
   const theme = useTheme();
+  const p = useCortexTheme();
   const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
     id: string;
     difficulty?: string | string[];
@@ -249,6 +254,7 @@ export default function GameDetailScreen() {
   const tierName = masteryTierLabel(summary.tier);
   const tierMax = MASTERY_TIERS.length - 1;
   const identity = getGameIdentity(game);
+  const domainMeta = getCortexDomainByCategory(game.primaryCategory);
   const unplayed = !data.aggregate && data.recent.length === 0 && (data.masteryInput?.sessions ?? 0) === 0;
 
   return (
@@ -260,45 +266,115 @@ export default function GameDetailScreen() {
         accessibilityLabel={backAffordance.accessibilityLabel}
       />
 
-      {/* Identity-first stage artifact (REFERENCE_LOCK §1/§4): the board still
-          and the title are the event; the Play CTA completes the first
-          viewport. Historical testID note: `game-detail-mastery` predates the
-          reboot and names this hero card. */}
-      <Card variant="outlined" padding="none" testID="game-detail-mastery">
-        <GameWorldArt game={game} size="hero" testID="game-detail-world" />
+      {/* CORTEX Full-Bleed Illustrated Domain Hero */}
+      <View
+        testID="game-detail-mastery"
+        style={[
+          styles.heroCard,
+          {
+            backgroundColor: p.vellum,
+            borderColor: p.rule,
+          },
+        ]}>
+        <View style={[styles.heroMediaWrap, { backgroundColor: p.stage }]}>
+          <Image
+            source={domainMeta.artwork}
+            style={styles.heroArtwork}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+            testID="game-detail-world"
+          />
+          <View style={styles.heroScrim} pointerEvents="none" />
+
+          <View style={styles.heroOverlayTop}>
+            <View
+              style={[
+                styles.chapterPlate,
+                {
+                  backgroundColor: "rgba(14, 23, 20, 0.78)",
+                  borderColor: "rgba(216, 255, 90, 0.28)",
+                },
+              ]}>
+              <MonoLabel color={p.phosphor} size={10}>
+                {domainMeta.chapter} / {domainMeta.category}
+              </MonoLabel>
+            </View>
+
+            <Pressable
+              testID="game-detail-favorite"
+              accessibilityRole="button"
+              accessibilityLabel={
+                currentFavorite ? "Remove from favorites" : "Add to favorites"
+              }
+              accessibilityState={{ selected: currentFavorite }}
+              disabled={!loaded || favoriteOverride?.gameId === routeGameId}
+              onPress={onToggleFavorite}
+              style={({ pressed }) => [
+                styles.favCircle,
+                {
+                  backgroundColor: currentFavorite
+                    ? p.coral
+                    : "rgba(14, 23, 20, 0.78)",
+                  borderColor: currentFavorite
+                    ? p.coral
+                    : "rgba(244, 237, 224, 0.28)",
+                  opacity:
+                    !loaded || favoriteOverride?.gameId === routeGameId
+                      ? 0.45
+                      : pressed
+                        ? 0.8
+                        : 1,
+                },
+              ]}>
+              <Heart
+                size={18}
+                color="#FFFFFF"
+                fill={currentFavorite ? "#FFFFFF" : "transparent"}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+          </View>
+        </View>
+
         <View style={styles.stageBody}>
           <View style={styles.identityRow} testID="game-detail-identity">
             <IdentityMark
               family={identity.family}
-              size={26}
-              color={hue?.softText ?? theme.text}
+              size={24}
+              color={hue?.softText ?? p.ink}
               testID="game-detail-identity-mark"
             />
-            <ThemedText
-              type="eyebrow"
-              themeColor="textSecondary"
-              style={styles.identityVerb}
-              testID="game-detail-identity-verb">
-              {identity.verb}
-            </ThemedText>
-            {/* The trailing tag names the category — unless the game IS the
-                category (e.g. "Memory"/Memory), where it would parrot the
-                title (Campaign 026 visual-QA edge case). */}
+            <MonoLabel
+              color={p.muted}
+              size={10}
+              style={styles.identityVerb}>
+              <Text testID="game-detail-identity-verb">{identity.verb}</Text>
+            </MonoLabel>
             {game.primaryCategory !== game.name ? (
-              <View style={[styles.domainTag, { borderColor: theme.border }]} testID="game-detail-category">
-                <ThemedText type="caption" themeColor="textSecondary">
+              <View
+                style={[
+                  styles.domainTag,
+                  {
+                    backgroundColor: p.field,
+                    borderColor: p.rule,
+                  },
+                ]}
+                testID="game-detail-category">
+                <Text
+                  style={[
+                    styles.domainTagText,
+                    { color: p.inkSecondary, fontFamily: Fonts.mono },
+                  ]}>
                   {game.primaryCategory}
-                </ThemedText>
+                </Text>
               </View>
             ) : null}
           </View>
-          <ThemedText
-            type="gameTitle"
-            themeColor="text"
-            testID="game-detail-title"
-            >
-            {game.name}
-          </ThemedText>
+
+          <DisplayHead size={32} color={p.ink}>
+            <Text testID="game-detail-title">{game.name}</Text>
+          </DisplayHead>
+
           {identity.interaction ? (
             <ThemedText
               type="bodyRead"
@@ -307,19 +383,19 @@ export default function GameDetailScreen() {
               {identity.interaction}
             </ThemedText>
           ) : null}
+
           {game.hasTutorial ? (
             <ThemedText type="caption" themeColor="textSecondary">
               Includes a short guided tutorial on first play.
             </ThemedText>
           ) : null}
 
-          {/* Single-step standalone launch (change 083 task 1.5): difficulty
-              is chosen once here and forwarded via `?difficulty=&skipIntro=1`
-              so Play enters gameplay directly without a second intro wall. */}
+          {/* Single-step standalone launch: difficulty chosen once here and
+              forwarded via ?difficulty=&skipIntro=1 */}
           <View style={styles.difficultyBlock} testID="game-detail-difficulty">
-            <ThemedText type="eyebrow" themeColor="textMuted">
+            <MonoLabel color={p.muted} size={10}>
               DIFFICULTY
-            </ThemedText>
+            </MonoLabel>
             <DifficultySelector
               gameId={game.id}
               selected={selectedDifficulty}
@@ -327,35 +403,20 @@ export default function GameDetailScreen() {
             />
           </View>
 
-          <Button
-            label={`Play ${game.name}`}
-            size="lg"
+          <TactileKey
+            label="Play Now"
+            trailing="→"
+            variant="primary"
             testID="game-detail-play"
             onPress={() =>
               router.push(
-                `/game/${game.id}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
+                `/game/${encodeURIComponent(game.id)}?difficulty=${encodeURIComponent(selectedDifficulty)}&skipIntro=1`,
               )
             }
           />
         </View>
-      </Card>
+      </View>
 
-      {/* Quiet secondary action: favourite toggle (unchanged semantics). */}
-      <Button
-        variant="secondary"
-        fullWidth={false}
-        label={currentFavorite ? "Favorited" : "Add to favorites"}
-        icon={<AppIcon name="favorite" tone={currentFavorite ? 'accentText' : 'textSecondary'} />}
-        testID="game-detail-favorite"
-        accessibilityLabel={
-          currentFavorite ? "Remove from favorites" : "Add to favorites"
-        }
-        // `selected` (not `checked`): with role=button, screen readers announce
-        // selected/unselected; `checked` is only spoken for toggle/checkbox roles.
-        accessibilityState={{ selected: currentFavorite }}
-        disabled={!loaded || favoriteOverride?.gameId === routeGameId}
-        onPress={onToggleFavorite}
-      />
       {toggleError === routeGameId ? (
         <ThemedText
           type="caption"
@@ -624,17 +685,64 @@ const SessionRow = memo(function SessionRow({
 });
 
 const styles = StyleSheet.create({
+  heroCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  heroMediaWrap: {
+    height: 210,
+    width: "100%",
+    position: "relative",
+    overflow: "hidden",
+  },
+  heroArtwork: {
+    width: "100%",
+    height: "100%",
+  },
+  heroScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: "rgba(10, 15, 18, 0.24)",
+  },
+  heroOverlayTop: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+    right: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  chapterPlate: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  favCircle: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   stageBody: {
-    padding: Spacing.three,
-    gap: Spacing.two,
+    padding: 20,
+    gap: 14,
   },
   difficultyBlock: {
     gap: Spacing.oneHalf,
-    paddingTop: Spacing.one,
+    paddingTop: 4,
   },
   identityRow: {
     flexDirection: "row",
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
     alignItems: "center",
     gap: Spacing.two,
   },
@@ -643,9 +751,15 @@ const styles = StyleSheet.create({
   },
   domainTag: {
     borderWidth: 1,
-    borderRadius: Spacing.one,
-    paddingHorizontal: Spacing.oneHalf,
-    paddingVertical: Spacing.half,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  domainTagText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
   },
   sectionTitleRow: {
     flexDirection: "row",

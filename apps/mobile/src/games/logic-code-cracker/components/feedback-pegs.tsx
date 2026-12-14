@@ -1,15 +1,16 @@
 /**
- * FeedbackPegs — displays the feedback for a guess in Code Cracker.
+ * FeedbackPegs — glowing Brass-Gold (exact) and Ivory-Ring (misplaced) LED
+ * indicators for Code Cracker guesses.
  *
- * Shows exact matches (filled pegs) and color-only matches (outline pegs).
- * The feedback is displayed in a compact row next to or below the guess.
+ * Dual-coded via filled vs hollow ring geometry AND explicit numeric caption
+ * (`N exact · M color only`) so zero-match rows and color-vision-deficient
+ * players get unambiguous feedback.
  */
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Fonts, Radii, Spacing } from '@/constants/theme';
+import { useCortexTheme } from '@/reboot/theme';
 import { testId } from '@/sdk';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { ThemedText } from '@/components/themed-text';
 
 import type { GuessFeedback } from '../types';
 
@@ -18,52 +19,67 @@ export interface FeedbackPegsProps {
   testID?: string;
 }
 
-/**
- * Small peg indicators:
- * Filled = exact match; outline = correct color in the wrong position.
- * Both use semantic ink on the surface, so dark-mode exact pegs stay visible.
- * Visible counts and the accessible summary also describe zero matches.
- */
 export function FeedbackPegs({ feedback, testID }: FeedbackPegsProps) {
-  const theme = useTheme();
+  const p = useCortexTheme();
   const total = feedback.exact + feedback.colorOnly;
 
   return (
     <View
-      style={[styles.panel, { backgroundColor: theme.surface }]}
+      style={[
+        styles.panel,
+        { backgroundColor: p.stage, borderColor: p.stageBorder },
+      ]}
       testID={testID}
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${feedback.exact} exact, ${feedback.colorOnly} color only`}>
       {total > 0 ? (
         <View style={styles.row}>
-          {Array.from({ length: total }, (_, i) => (
-            <View
-              key={`match-${i}`}
-              testID={i < feedback.exact ? testId(testID ?? '', 'exact') : testId(testID ?? '', 'color-only')}
-              style={[
-                styles.peg,
-                {
-                  backgroundColor: i < feedback.exact ? theme.text : theme.surface,
-                  borderColor: theme.text,
-                  borderWidth: i < feedback.exact ? 0 : 2,
-                },
-              ]}
-            />
-          ))}
+          {Array.from({ length: total }, (_, i) => {
+            const isExact = i < feedback.exact;
+            return (
+              <View
+                key={`match-${i}`}
+                testID={isExact ? testId(testID ?? '', 'exact') : testId(testID ?? '', 'color-only')}
+                style={[
+                  styles.peg,
+                  isExact
+                    ? {
+                        backgroundColor: p.brass,
+                        borderColor: p.dark ? '#FDE8A6' : '#F5C842',
+                        borderWidth: 1.5,
+                      }
+                    : {
+                        backgroundColor: 'transparent',
+                        borderColor: p.stageInk,
+                        borderWidth: 2.2,
+                      },
+                ]}>
+                {isExact ? (
+                  <View style={styles.ledSpec} pointerEvents="none" />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       ) : null}
-      <ThemedText type="caption" themeColor="text">
+      <Text style={[styles.caption, { color: p.stageMuted }]}>
         {feedback.exact} exact · {feedback.colorOnly} color only
-      </ThemedText>
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: {
-    gap: Spacing.one,
-    padding: Spacing.one,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Radii.small,
+    borderWidth: 1,
   },
   row: {
     flexDirection: 'row',
@@ -74,5 +90,21 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ledSpec: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    transform: [{ translateX: -1.5 }, { translateY: -1.5 }],
+  },
+  caption: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

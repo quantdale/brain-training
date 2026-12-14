@@ -1,29 +1,17 @@
 /**
- * SessionHeader — the in-session instrument strip shared by every game screen.
+ * SessionHeader — CORTEX observatory instrument strip shared by every game.
  *
- * Reference pattern (Brilliant/Moises, `PATTERNS-PLAY` 3–4): one compact strip —
- * the game's own round/exit affordance on the leading side, progress in the
- * middle, score at the trailing end, and the pause control at the edge. Never
- * a second HUD line competing with the board.
- *
- * Campaign 055: the row is framed as a paper instrument strip (surface +
- * hairline + `Radii.medium`) so gameplay chrome reads as hardware under the
- * mechanic stage rather than another card. Semantics are unchanged.
- *
- * One implementation, no "legacy vs structured" split: a game-supplied
- * `children` node takes the leading slot (so a custom round chip keeps its own
- * testID), and every other slot renders whenever it is provided. A game that
- * passes nothing but children still gets the host's pause control, because
- * dropping it would strand the player mid-session.
+ * One compact architectural strip: monospaced round indicator (or custom
+ * game-supplied leading node), phosphor/emerald progress rail, bold tabular
+ * score readout, and a pinned trailing pause control that never wraps away
+ * from its edge. Preserves all props and testIDs.
  */
 
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { HAIRLINE } from '@/components/ui/radius';
-import { useTheme } from '@/hooks/use-theme';
-import { Radii, Spacing } from '@/theme/tokens';
+import { useCortexTheme } from '@/reboot/theme';
+import { Fonts, Spacing } from '@/theme/tokens';
 
 /** Round progress shown as a segmented bar in the HUD centre. */
 export interface SessionProgress {
@@ -33,11 +21,8 @@ export interface SessionProgress {
   total: number;
 }
 
-/** Change 076 (lock section 1): when the strip sits on the immersive stage
- *  panel it reads in `stageInk` with translucent white separators instead of
- *  the paper instrument styling. */
 export interface SessionHeaderProps {
-  /** Render the strip in stage (charcoal) presentation. */
+  /** Render the strip in stage (nocturnal observatory) presentation. */
   onStage?: boolean;
   /** Custom leading content (round chip, exit control). Wins over `round`. */
   children?: React.ReactNode;
@@ -57,8 +42,8 @@ export interface SessionHeaderProps {
 }
 
 /**
- * HUD strip. The score is the only numeric emphasis; the round label and the
- * progress bar carry position without shouting.
+ * Observatory instrument bar. Score carries the numeric emphasis; round label
+ * and progress rail stay quiet and architectural.
  */
 export function SessionHeader({
   onStage = false,
@@ -69,46 +54,52 @@ export function SessionHeader({
   scoreTestID,
   trailing,
 }: SessionHeaderProps) {
-  const theme = useTheme();
+  const p = useCortexTheme();
+  const barBg = onStage ? p.stageRaised : p.vellum;
+  const barBorder = onStage ? p.stageBorder : p.rule;
+  const roundInk = onStage ? p.stageMuted : p.muted;
+  const scoreInk = onStage ? p.phosphor : p.ink;
+  const trackBg = onStage ? 'rgba(216, 255, 90, 0.14)' : p.field;
+
   return (
     <View
       style={[
         styles.strip,
         {
-          backgroundColor: onStage ? theme.stageFill : theme.surface,
-          borderColor: onStage ? theme.stageBorder : theme.border,
+          backgroundColor: barBg,
+          borderColor: barBorder,
         },
       ]}>
-      {/* 076-f defect repair (reproduced on device): the single wrapping row put
-          the pause control wherever the wrap happened to land it - trailing when
-          the slots fit, and at the START of the next instrument line when they
-          did not. The controller observed it "moves between top-left and
-          top-right" across trials of the same game. Splitting the strip into a
-          wrapping INFO zone plus a pinned TRAILING zone keeps Campaign 055P's
-          anti-clipping wrap (the info slots still wrap instead of overflowing)
-          while the pause control stays anchored at one edge for the whole
-          session. */}
       <View style={styles.info}>
         {children !== undefined ? (
           children
         ) : round !== undefined ? (
-          <ThemedText
-            type="label"
-            themeColor={onStage ? 'stageInk' : 'textSecondary'}
-            numberOfLines={1}
-            style={styles.round}>
-            {round}
-          </ThemedText>
+          <View
+            style={[
+              styles.roundPlate,
+              {
+                backgroundColor: onStage ? p.stage : p.field,
+                borderColor: barBorder,
+              },
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.roundText,
+                { color: roundInk, fontFamily: Fonts.mono },
+              ]}>
+              {round}
+            </Text>
+          </View>
         ) : null}
 
         {progress !== undefined && progress.total > 0 ? (
           <View style={styles.progress}>
             <ProgressBar
               value={Math.min(progress.value / progress.total, 1)}
-              height={8}
+              height={7}
               tone="success"
-              // The sunken page token nearly matches the stage in dark mode.
-              trackColor={onStage ? theme.stageBorder : undefined}
+              trackColor={trackBg}
               testID="session-progress"
               accessibilityLabel={`Round progress, ${progress.value} of ${progress.total}`}
             />
@@ -116,13 +107,15 @@ export function SessionHeader({
         ) : null}
 
         {score !== undefined ? (
-          <ThemedText
-            type="numeral"
-            themeColor={onStage ? 'stageInk' : 'text'}
+          <Text
             numberOfLines={1}
-            testID={scoreTestID}>
+            testID={scoreTestID}
+            style={[
+              styles.scoreText,
+              { color: scoreInk, fontFamily: Fonts.mono },
+            ]}>
             {score}
-          </ThemedText>
+          </Text>
         ) : null}
       </View>
 
@@ -141,34 +134,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.twoHalf,
-    paddingHorizontal: Spacing.twoHalf,
-    paddingVertical: Spacing.oneHalf,
-    borderRadius: Radii.medium,
-    borderWidth: HAIRLINE,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  // Campaign 055P's anti-clipping wrap lives here now, on the INFO slots only:
-  // at compact widths or a 2x system font scale the four HUD slots exceed the
-  // strip, and wrapping moves the overflow to a second instrument line instead
-  // of pushing a control off-screen.
   info: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.twoHalf,
+    gap: Spacing.two,
   },
-  // The pause control must never wrap away from its edge and never compress:
-  // a control whose position shifts mid-session is unfindable by muscle memory
-  // and was reported as a defect on device.
   trailing: {
     flexShrink: 0,
     flexGrow: 0,
   },
-  round: {
+  roundPlate: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
     flexShrink: 1,
+  },
+  roundText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    fontVariant: ['tabular-nums'],
   },
   progress: {
     flex: 1,
     minWidth: 64,
+  },
+  scoreText: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
   },
 });

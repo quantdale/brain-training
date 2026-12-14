@@ -364,6 +364,8 @@ function RootNavigator() {
       />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="cortex-lab" />
+        <Stack.Screen name="workout/[key]" />
         <Stack.Screen name="game/[id]" />
         <Stack.Screen name="game-detail/[id]" />
         <Stack.Screen name="results" />

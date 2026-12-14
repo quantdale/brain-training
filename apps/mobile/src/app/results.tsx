@@ -14,6 +14,7 @@
  */
 
 import { finishWorkout } from '@/routing/finish-workout';
+import { Crown, Sparkles } from 'lucide-react-native';
 import {
   Link,
   router,
@@ -21,7 +22,7 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScreenShell } from "@/components/screen-shell";
 import { parseCanonicalSessionId } from "@/routing/route-params";
 import { StateCard } from "@/components/shell";
@@ -29,18 +30,20 @@ import { formatRelativeDay, performanceBand } from "@/components/shell/format";
 import { formatDayLabel } from "@/analytics/format";
 import { ThemedText } from "@/components/themed-text";
 import {
-  SessionResultSummary,
+  SessionResultRewardCard,
   type SessionResultMetric,
   type SessionResultRatingDelta,
 } from "@/components/game-host/session-result-summary";
 import {
+  AnimatedNumber,
   BackLink,
-  AppIcon,
   Badge,
   Button,
   Card,
+  Confetti,
   Entrance,
   Report,
+  ReportRow,
   showToast,
   useSafeBack,
 } from '@/components/ui';
@@ -48,8 +51,12 @@ import { Radii, Spacing } from '@/constants/theme';
 import type { AppDatabase, GameSessionRecord } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
+import { CORTEX_HERO_ART, getCortexDomainByCategory } from '@/reboot/artwork';
+import { DisplayHead, LiveSparkPulse, MonoLabel } from '@/reboot/primitives';
+import { useCortexTheme } from '@/reboot/theme';
 import { getGameDefinition, resolveGameMetadata } from "@/registry/registry";
 import { DIFFICULTY_LABELS, liveAudioHaptics } from "@/sdk";
+import { Fonts } from '@/theme/tokens';
 import { useWorkoutResultAdvance } from "@/workout/use-workout-result-advance";
 import { gameHref } from "@/workout/routing";
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
@@ -171,6 +178,7 @@ export default function ResultsScreen() {
   const isMalformedId = hasExplicitId && parsedSessionId === null;
   const sessionId = hasExplicitId ? (parsedSessionId ?? undefined) : undefined;
   const theme = useTheme();
+  const p = useCortexTheme();
   // Reload whenever the screen regains focus (a session may have just landed).
   const [refreshKey, setRefreshKey] = useState(0);
   // Captured once at mount: the relative-day label must not drift between
@@ -278,12 +286,22 @@ export default function ResultsScreen() {
         ] ?? difficultyValue.level)
       : "—";
   const nextGame = nextGameId ? getGameDefinition(nextGameId) : undefined;
+  const domainMeta = getCortexDomainByCategory(game?.primaryCategory);
+  const nextDomainMeta = nextGame ? getCortexDomainByCategory(nextGame.primaryCategory) : null;
   // NaN maps to the neutral "Session complete" band; only rendered with a session.
   const band = performanceBand(session?.normalizedResult ?? Number.NaN);
   // Celebration beat: a perfect score or a real personal best earns the
   // confetti margins; routine completions stay quiet. `Confetti` collapses to
   // nothing under reduced motion and is non-interactive (`pointerEvents="none"`).
   const celebrate = session !== null && (showPersonalBest || session.normalizedResult >= 1);
+  const isStrongOrPb =
+    session !== null &&
+    (showPersonalBest ||
+      band.label === "Outstanding" ||
+      band.label === "Strong run");
+  const heroArt = isStrongOrPb
+    ? CORTEX_HERO_ART.achievementCrown
+    : domainMeta.artwork;
 
   const summaryMetrics = useMemo<readonly SessionResultMetric[]>(() => {
     if (!session) return [];
@@ -366,18 +384,117 @@ export default function ResultsScreen() {
       ) : session ? (
         <>
           <Entrance index={0}>
-            <SessionResultSummary
-              game={game}
-              gameName={gameMeta?.name ?? session.gameId}
-              headline={band.label}
-              normalizedResult={session.normalizedResult}
-              isPersonalBest={showPersonalBest}
-              celebrate={celebrate}
-              confettiSeed={`results-${session.id}`}
-              confettiCount={isPersonalBest ? 22 : 16}
-              timestampLabel={`Played ${formatRelativeDay(session.completedAt, mountedAt)}`}
-              badges={
-                gameMeta?.retired ? (
+            <View style={styles.summaryRoot}>
+              {/* CORTEX Observatory Result Hero */}
+              <View
+                testID="results-summary"
+                accessibilityLiveRegion="polite"
+                style={[
+                  styles.heroCard,
+                  {
+                    backgroundColor: p.stage,
+                    borderColor: isStrongOrPb ? p.brass : p.stageBorder,
+                  },
+                ]}>
+                {celebrate ? (
+                  <Confetti
+                    seed={`results-${session.id}`}
+                    count={isPersonalBest ? 22 : 16}
+                    height={180}
+                  />
+                ) : null}
+
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroPlate}>
+                    {isStrongOrPb ? (
+                      <Crown size={13} color={p.brass} strokeWidth={2.4} />
+                    ) : (
+                      <LiveSparkPulse color={p.phosphor} size={6} />
+                    )}
+                    <MonoLabel color={isStrongOrPb ? p.brass : p.phosphor} size={10}>
+                      {showPersonalBest
+                        ? "PERSONAL BEST"
+                        : `${domainMeta.chapter} / ${domainMeta.category}`}
+                    </MonoLabel>
+                  </View>
+                  <Text
+                    testID="results-timestamp"
+                    style={[
+                      styles.timestampText,
+                      { color: p.stageMuted, fontFamily: Fonts.mono },
+                    ]}>
+                    Played {formatRelativeDay(session.completedAt, mountedAt)}
+                  </Text>
+                </View>
+
+                <View style={styles.heroMainRow}>
+                  <View
+                    style={[
+                      styles.heroArtFrame,
+                      {
+                        borderColor: isStrongOrPb ? p.brass : p.stageBorder,
+                        backgroundColor: p.stageRaised,
+                      },
+                    ]}>
+                    <Image
+                      source={heroArt}
+                      style={styles.heroArtImage}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                      testID="results-world"
+                    />
+                  </View>
+
+                  <View style={styles.heroCopy}>
+                    <Text
+                      testID="results-game"
+                      numberOfLines={1}
+                      style={[
+                        styles.gameNameLabel,
+                        { color: p.stageMuted, fontFamily: Fonts.sans },
+                      ]}>
+                      {gameMeta?.name ?? session.gameId}
+                    </Text>
+                    <DisplayHead size={28} color={p.stageInk}>
+                      <Text testID="results-band">{band.label}</Text>
+                    </DisplayHead>
+                    <View testID="results-ring" style={styles.scoreRow}>
+                      <AnimatedNumber
+                        value={Math.round(session.normalizedResult * 100)}
+                        format={(n) => `${Math.round(n)}%`}
+                        type="numeralLg"
+                        themeColor="stageInk"
+                        testID="results-score"
+                      />
+                      <MonoLabel color={p.stageMuted} size={10}>
+                        PERFORMANCE
+                      </MonoLabel>
+                    </View>
+                  </View>
+                </View>
+
+                {showPersonalBest ? (
+                  <View
+                    testID="results-personal-best"
+                    style={[
+                      styles.pbPill,
+                      {
+                        backgroundColor: "rgba(245, 200, 66, 0.16)",
+                        borderColor: "rgba(245, 200, 66, 0.42)",
+                      },
+                    ]}>
+                    <Sparkles size={13} color={p.brass} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.pbPillText,
+                        { color: p.brass, fontFamily: Fonts.mono },
+                      ]}>
+                      NEW PERSONAL BEST
+                    </Text>
+                  </View>
+                ) : null}
+
+                {gameMeta?.retired ? (
                   <Badge
                     label={
                       successorGame
@@ -388,152 +505,209 @@ export default function ResultsScreen() {
                     size="sm"
                     testID="results-retired-badge"
                   />
-                ) : null
-              }
-              reward={{
-                xp: session.xp,
-                caption: "Saved on this device",
-              }}
-              between={
-                <>
-                  {/* Workout progress (006R hardening): completion is explicit and the
-                      next leg is a single, clear handoff. */}
-                  {workoutCompleted ? (
-                    <Card
-                      variant="outlined"
-                      tone="successSoft"
-                      testID="results-workout-complete"
-                      accessibilityLiveRegion="polite">
-                      <View style={styles.completeRow}>
-                        <AppIcon name="sparkles" size={20} color={theme.successSoftText} />
-                        <View style={styles.completeText}>
-                          <ThemedText type="label" themeColor="successSoftText">
-                            Workout complete
-                          </ThemedText>
-                          <ThemedText type="bodySmall" themeColor="successSoftText">
-                            {workoutInstance?.gameIds.length
-                              ? (workoutInstance.skippedIndices?.length ?? 0) > 0
-                                ? `${workoutInstance.gameIds.length - workoutInstance.skippedIndices.length} games played · ${workoutInstance.skippedIndices.length} skipped`
-                                : `${workoutInstance.gameIds.length}/${workoutInstance.gameIds.length} games complete`
-                              : "You finished today's workout. Nice work!"}
-                          </ThemedText>
-                          {workoutInstance?.gameIds.length ? (
-                            <ThemedText type="caption" themeColor="successSoftText">
-                              {(workoutInstance.skippedIndices?.length ?? 0) > 0
-                                ? "Your played games and workout progress are saved."
-                                : `You finished all ${workoutInstance.gameIds.length} games today. Nice work!`}
-                            </ThemedText>
-                          ) : null}
-                        </View>
-                      </View>
-                    </Card>
-                  ) : null}
+                ) : null}
+              </View>
 
-                  {nextGameId && !workoutCompleted ? (
-                    <Card variant="outlined" testID="results-next-context">
-                      <ThemedText type="eyebrow" themeColor="textMuted">
-                        UP NEXT
-                      </ThemedText>
-                      <ThemedText type="headline" testID="results-next-title">
-                        {nextGame?.name ?? nextGameId}
-                      </ThemedText>
-                      <ThemedText type="bodySmall" themeColor="textSecondary">
-                        {workoutInstance?.gameIds.length && nextProvenance
-                          ? `Game ${nextProvenance.legIndex + 1} of ${workoutInstance.gameIds.length} · progress saved`
-                          : "Your workout progress is saved."}
-                      </ThemedText>
-                    </Card>
-                  ) : null}
+              <SessionResultRewardCard
+                reward={{
+                  xp: session.xp,
+                  caption: "Saved on this device",
+                  tone: isStrongOrPb ? "success" : "neutral",
+                }}
+                testID="results-reward"
+                xpTestID="results-xp"
+              />
 
-                  {workoutAdvanceError ? (
-                    <Card
-                      variant="outlined"
-                      tone="dangerSoft"
-                      testID="results-persist-error"
-                      accessibilityLiveRegion="polite">
-                      <ThemedText type="label" themeColor="dangerSoftText">
-                        {workoutAdvanceError}
+              {/* Workout progress: completion is explicit and next leg is a clear handoff. */}
+              {workoutCompleted ? (
+                <View
+                  testID="results-workout-complete"
+                  accessibilityLiveRegion="polite"
+                  style={[
+                    styles.workoutCompleteCard,
+                    {
+                      backgroundColor: p.emeraldSoft,
+                      borderColor: p.emerald,
+                    },
+                  ]}>
+                  <View style={styles.completeRow}>
+                    <Sparkles size={20} color={p.emerald} strokeWidth={2.4} />
+                    <View style={styles.completeText}>
+                      <Text
+                        style={[
+                          styles.completeHeadline,
+                          { color: p.emerald, fontFamily: Fonts.sans },
+                        ]}>
+                        Workout complete
+                      </Text>
+                      <ThemedText type="bodySmall" themeColor="text">
+                        {workoutInstance?.gameIds.length
+                          ? (workoutInstance.skippedIndices?.length ?? 0) > 0
+                            ? `${workoutInstance.gameIds.length - workoutInstance.skippedIndices.length} games played · ${workoutInstance.skippedIndices.length} skipped`
+                            : `${workoutInstance.gameIds.length}/${workoutInstance.gameIds.length} games complete`
+                          : "You finished today's workout. Nice work!"}
                       </ThemedText>
-                      <ThemedText type="caption" themeColor="dangerSoftText">
-                        Your session is safe — reopen the workout to continue.
-                      </ThemedText>
-                    </Card>
-                  ) : null}
-
-                  <View style={styles.ctaBlock}>
-                    {!workoutCompleted && nextGameId ? (
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        label="Next game"
-                        sublabel={nextGame?.name ?? nextGameId}
-                        testID="results-next-game"
-                        accessibilityHint={`Continue the workout with ${nextGame?.name ?? nextGameId}`}
-                        onPress={() => router.push(gameHref(nextGameId, nextProvenance))}
-                      />
-                    ) : null}
-                    {workoutCompleted ? (
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        label="Finish workout"
-                        sublabel="Back to Today"
-                        testID="results-finish-workout"
-                        accessibilityHint="Return to Today after finishing the workout"
-                        onPress={finishWorkout}
-                      />
-                    ) : null}
-                    {!gameMeta?.retired ? (
-                      <Button
-                        variant={
-                          !workoutCompleted && nextGameId
-                            ? "secondary"
-                            : workoutCompleted
-                              ? "secondary"
-                              : "primary"
-                        }
-                        label="Play again"
-                        sublabel={gameMeta?.name ?? session.gameId}
-                        testID="results-play-again"
-                        accessibilityHint={`Start a new session of ${gameMeta?.name ?? session.gameId}`}
-                        onPress={() => router.push(gameHref(session.gameId))}
-                      />
-                    ) : successorGame ? (
-                      <Button
-                        variant={
-                          !workoutCompleted && nextGameId
-                            ? "secondary"
-                            : workoutCompleted
-                              ? "secondary"
-                              : "primary"
-                        }
-                        label={`Play ${successorGame.name}`}
-                        sublabel={`Succeeded ${gameMeta.name}`}
-                        testID="results-play-successor"
-                        accessibilityHint={`Start a new session of ${successorGame.name}`}
-                        onPress={() => router.push(gameHref(successorGame.id))}
-                      />
-                    ) : null}
+                      {workoutInstance?.gameIds.length ? (
+                        <ThemedText type="caption" themeColor="textSecondary">
+                          {(workoutInstance.skippedIndices?.length ?? 0) > 0
+                            ? "Your played games and workout progress are saved."
+                            : `You finished all ${workoutInstance.gameIds.length} games today. Nice work!`}
+                        </ThemedText>
+                      ) : null}
+                    </View>
                   </View>
-                </>
-              }
-              metrics={summaryMetrics}
-              ratingDeltas={summaryRatingDeltas}
-              showEmptyRatingNotice
-              testIDs={{
-                container: "results-summary",
-                world: "results-world",
-                gameName: "results-game",
-                headline: "results-band",
-                ring: "results-ring",
-                score: "results-score",
-                personalBest: "results-personal-best",
-                timestamp: "results-timestamp",
-                reward: "results-reward",
-                xp: "results-xp",
-                rating: "results-rating",
-              }}
-            />
+                </View>
+              ) : null}
+
+              {nextGameId && !workoutCompleted ? (
+                <View
+                  testID="results-next-context"
+                  style={[
+                    styles.upNextCard,
+                    {
+                      backgroundColor: p.vellum,
+                      borderColor: p.rule,
+                    },
+                  ]}>
+                  {nextDomainMeta ? (
+                    <View style={[styles.upNextThumb, { borderColor: p.rule }]}>
+                      <Image
+                        source={nextDomainMeta.artwork}
+                        style={styles.heroArtImage}
+                        resizeMode="cover"
+                        accessibilityIgnoresInvertColors
+                      />
+                    </View>
+                  ) : null}
+                  <View style={styles.upNextCopy}>
+                    <MonoLabel color={p.muted} size={10}>
+                      UP NEXT
+                    </MonoLabel>
+                    <ThemedText type="headline" testID="results-next-title">
+                      {nextGame?.name ?? nextGameId}
+                    </ThemedText>
+                    <ThemedText type="bodySmall" themeColor="textSecondary">
+                      {workoutInstance?.gameIds.length && nextProvenance
+                        ? `Game ${nextProvenance.legIndex + 1} of ${workoutInstance.gameIds.length} · progress saved`
+                        : "Your workout progress is saved."}
+                    </ThemedText>
+                  </View>
+                </View>
+              ) : null}
+
+              {workoutAdvanceError ? (
+                <Card
+                  variant="outlined"
+                  tone="dangerSoft"
+                  testID="results-persist-error"
+                  accessibilityLiveRegion="polite">
+                  <ThemedText type="label" themeColor="dangerSoftText">
+                    {workoutAdvanceError}
+                  </ThemedText>
+                  <ThemedText type="caption" themeColor="dangerSoftText">
+                    Your session is safe — reopen the workout to continue.
+                  </ThemedText>
+                </Card>
+              ) : null}
+
+              <View style={styles.ctaBlock}>
+                {!workoutCompleted && nextGameId ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    label="Next game"
+                    sublabel={nextGame?.name ?? nextGameId}
+                    testID="results-next-game"
+                    accessibilityHint={`Continue the workout with ${nextGame?.name ?? nextGameId}`}
+                    onPress={() => router.push(gameHref(nextGameId, nextProvenance))}
+                  />
+                ) : null}
+                {workoutCompleted ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    label="Finish workout"
+                    sublabel="Back to Today"
+                    testID="results-finish-workout"
+                    accessibilityHint="Return to Today after finishing the workout"
+                    onPress={finishWorkout}
+                  />
+                ) : null}
+                {!gameMeta?.retired ? (
+                  <Button
+                    variant={
+                      !workoutCompleted && nextGameId
+                        ? "secondary"
+                        : workoutCompleted
+                          ? "secondary"
+                          : "primary"
+                    }
+                    label="Play again"
+                    sublabel={gameMeta?.name ?? session.gameId}
+                    testID="results-play-again"
+                    accessibilityHint={`Start a new session of ${gameMeta?.name ?? session.gameId}`}
+                    onPress={() => router.push(gameHref(session.gameId))}
+                  />
+                ) : successorGame ? (
+                  <Button
+                    variant={
+                      !workoutCompleted && nextGameId
+                        ? "secondary"
+                        : workoutCompleted
+                          ? "secondary"
+                          : "primary"
+                    }
+                    label={`Play ${successorGame.name}`}
+                    sublabel={`Succeeded ${gameMeta.name}`}
+                    testID="results-play-successor"
+                    accessibilityHint={`Start a new session of ${successorGame.name}`}
+                    onPress={() => router.push(gameHref(successorGame.id))}
+                  />
+                ) : null}
+              </View>
+
+              {summaryMetrics.length > 0 ? (
+                <Report title="Session details">
+                  {summaryMetrics.map((metric, index) => (
+                    <ReportRow
+                      key={metric.label}
+                      label={metric.label}
+                      value={metric.value}
+                      testID={metric.testID}
+                      valueTestID={metric.valueTestID}
+                      divider={index < summaryMetrics.length - 1}
+                    />
+                  ))}
+                </Report>
+              ) : null}
+
+              <Report title="Rating movement" testID="results-rating">
+                {summaryRatingDeltas.length > 0 ? (
+                  summaryRatingDeltas.map((entry, index) => (
+                    <ReportRow
+                      key={entry.domain}
+                      label={entry.domain}
+                      value={`${entry.delta >= 0 ? "+" : ""}${entry.delta} → ${entry.ratingAfter}`}
+                      valueTone={
+                        entry.delta > 0
+                          ? "success"
+                          : entry.delta < 0
+                            ? "danger"
+                            : "textSecondary"
+                      }
+                      divider={index < summaryRatingDeltas.length - 1}
+                      testID={entry.testID}
+                    />
+                  ))
+                ) : (
+                  <ReportRow
+                    label="No rating movement recorded for this session"
+                    hint="Ratings update as you play more sessions"
+                    divider={false}
+                  />
+                )}
+              </Report>
+            </View>
           </Entrance>
 
           <Entrance index={1}>
@@ -609,6 +783,107 @@ export default function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
+  summaryRoot: {
+    gap: Spacing.three,
+  },
+  heroCard: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 18,
+    gap: 14,
+    overflow: "hidden",
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  heroPlate: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  timestampText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  heroMainRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  heroArtFrame: {
+    width: 82,
+    height: 82,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    overflow: "hidden",
+  },
+  heroArtImage: {
+    width: "100%",
+    height: "100%",
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  gameNameLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 10,
+    marginTop: 2,
+  },
+  pbPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  pbPillText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  workoutCompleteCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+  },
+  completeHeadline: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  upNextCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  upNextThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  upNextCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
   completeRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,25 +1,29 @@
 /**
- * BlockShape — renders a Mental Rotation polyomino as crisp CVD-safe 2.5D
- * bevelled SVG blocks with distinct inner geometric motifs.
+ * BlockShape — Precision Architectural Drafting Polyominoes for Mental Rotation.
+ *
+ * Renders each polyomino on a nocturnal drafting plate with a subtle coordinate
+ * blueprint grid and corner registration crosshairs. Each block is drawn as a
+ * sculpted 3D isometric-lit beveled tile (base fill + sunlit top-left bevel
+ * highlight + deep bottom-right shadow edge + subtle inner stud medallion)
+ * paired with a CVD-safe geometric motif.
  *
  * Colors resolve from the theme palette at render time; generation only
  * records `colorIndex` (see `BLOCK_COLOR_COUNT`), so light/dark mode changes
- * never affect puzzle determinism. Each color group also carries a distinct
- * geometric inner motif (dot, diamond, bars, cross) so players with color
- * vision deficiency can distinguish blocks without relying on hue alone.
+ * never affect puzzle determinism.
  *
- * On verdict reveal (`animateSpinBack`), the candidate can smoothly spin back
- * to align with the target using React Native's `Animated` API, respecting
- * `useReducedMotion()`.
+ * On verdict reveal (`animateSpinBack`), the candidate smoothly spins back to
+ * align with the target using React Native's `Animated` API, respecting
+ * `usePrefersReducedMotion()`.
  */
 import { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Polygon, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import { usePrefersReducedMotion } from '@/components/game-ui';
-import { testId } from '@/sdk';
 import { Radii, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useCortexTheme } from '@/reboot/theme';
+import { testId } from '@/sdk';
 
 import { GAME_ID } from '../types';
 import type { Block } from '../types';
@@ -37,7 +41,7 @@ export const SHAPE_CANVAS = 200;
 const MAX_CELL = 44;
 
 /** Canvas padding in px. */
-const PAD = 10;
+const PAD = 14;
 
 /** Gap between adjacent block cells in px. */
 const CELL_GAP = 3;
@@ -61,7 +65,7 @@ export interface BlockShapeProps {
 }
 
 function renderMotif(colorIndex: number, cx: number, cy: number, tileSize: number, ink: string) {
-  const r = Math.max(3, tileSize * 0.19);
+  const r = Math.max(3, tileSize * 0.17);
   const strokeW = Math.max(1.8, tileSize * 0.08);
   switch (colorIndex % 4) {
     case 0:
@@ -133,6 +137,7 @@ export const BlockShape = memo(function BlockShape({
   animateSpinBack = false,
 }: BlockShapeProps) {
   const theme = useTheme();
+  const p = useCortexTheme();
   const reducedMotion = usePrefersReducedMotion();
   const spinAnim = useRef(new Animated.Value(0)).current;
 
@@ -174,8 +179,8 @@ export const BlockShape = memo(function BlockShape({
   const tile = Math.max(12, cell - CELL_GAP);
   const offsetX = (size - spanX * cell) / 2 + CELL_GAP / 2;
   const offsetY = (size - spanY * cell) / 2 + CELL_GAP / 2;
-  const rx = Math.min(6, Math.round(tile * 0.18));
-  const bevel = Math.max(2.5, Math.round(tile * 0.1));
+  const rx = Math.min(6, Math.round(tile * 0.16));
+  const bevel = Math.max(3, Math.round(tile * 0.12));
 
   // Coordinates follow this rendered orientation. Color groups + motifs preserve
   // the matching task without relying on hue alone or revealing the answer.
@@ -191,6 +196,14 @@ export const BlockShape = memo(function BlockShape({
   });
 
   const motifInk = '#FFFFFF';
+  const gridLineColor = 'rgba(216, 255, 90, 0.08)';
+  const axisLineColor = 'rgba(216, 255, 90, 0.16)';
+  const reticleColor = kind === 'target' ? p.phosphor : p.brass;
+  const gridDivisions = 6;
+  const gridStep = size / gridDivisions;
+  const cornerInset = 8;
+  const cornerArm = 10;
+  const half = size / 2;
 
   return (
     <View
@@ -199,14 +212,49 @@ export const BlockShape = memo(function BlockShape({
         {
           width: size,
           height: size,
-          borderColor: theme.border,
-          backgroundColor: theme.surface,
+          borderColor: p.stageBorder,
+          backgroundColor: p.stage,
         },
       ]}
       testID={testId(GAME_ID, kind, 'shape')}
       accessible
       accessibilityRole="image"
       accessibilityLabel={description}>
+      {/* Static architectural blueprint grid + registration crosshairs */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          {Array.from({ length: gridDivisions - 1 }, (_, i) => {
+            const pos = Math.round((i + 1) * gridStep);
+            const isCenter = i + 1 === gridDivisions / 2;
+            const stroke = isCenter ? axisLineColor : gridLineColor;
+            return (
+              <G key={`grid-${i}`}>
+                <Line x1={pos} y1={0} x2={pos} y2={size} stroke={stroke} strokeWidth={1} />
+                <Line x1={0} y1={pos} x2={size} y2={pos} stroke={stroke} strokeWidth={1} />
+              </G>
+            );
+          })}
+          {/* Origin crosshair */}
+          <Line x1={half - 5} y1={half} x2={half + 5} y2={half} stroke={reticleColor} strokeWidth={1} opacity={0.45} />
+          <Line x1={half} y1={half - 5} x2={half} y2={half + 5} stroke={reticleColor} strokeWidth={1} opacity={0.45} />
+          {/* Precision corner drafting brackets */}
+          <Path
+            d={[
+              `M ${cornerInset} ${cornerInset + cornerArm} V ${cornerInset} H ${cornerInset + cornerArm}`,
+              `M ${size - cornerInset - cornerArm} ${cornerInset} H ${size - cornerInset} V ${cornerInset + cornerArm}`,
+              `M ${cornerInset} ${size - cornerInset - cornerArm} V ${size - cornerInset} H ${cornerInset + cornerArm}`,
+              `M ${size - cornerInset - cornerArm} ${size - cornerInset} H ${size - cornerInset} V ${size - cornerInset - cornerArm}`,
+            ].join(' ')}
+            fill="none"
+            stroke={reticleColor}
+            strokeWidth={1.5}
+            strokeLinecap="square"
+            opacity={0.65}
+          />
+        </Svg>
+      </View>
+
+      {/* Kinetic polyomino layer */}
       <Animated.View
         style={[
           styles.svgWrap,
@@ -219,37 +267,60 @@ export const BlockShape = memo(function BlockShape({
             const fill = theme[BLOCK_PALETTE[block.colorIndex % BLOCK_PALETTE.length]];
             const cx = x + tile / 2;
             const cy = y + tile / 2;
+            const studRadius = Math.max(4, (tile - bevel * 2) * 0.36);
 
             return (
               <G key={index} testID={testId(GAME_ID, kind, 'block', String(index))}>
-                {/* 2.5D drop shadow rim */}
+                {/* Deep isometric drop shadow */}
                 <Rect
-                  x={x + 1}
-                  y={y + 2}
+                  x={x + 2}
+                  y={y + 3}
                   width={tile}
                   height={tile}
                   rx={rx}
-                  fill="rgba(0,0,0,0.22)"
+                  fill="rgba(0,0,0,0.42)"
                 />
-                {/* Main tile face */}
+                {/* Main sculptural tile body */}
                 <Rect x={x} y={y} width={tile} height={tile} rx={rx} fill={fill} />
-                {/* Top/left highlight bevel */}
+                {/* Sunlit top-left isometric bevel facets */}
                 <Polygon
-                  points={`${x + rx},${y} ${x + tile - rx},${y} ${x + tile - bevel},${y + bevel} ${x + bevel},${y + bevel}`}
-                  fill="rgba(255,255,255,0.34)"
+                  points={`${x + rx * 0.6},${y} ${x + tile - rx * 0.6},${y} ${x + tile - bevel},${y + bevel} ${x + bevel},${y + bevel}`}
+                  fill="rgba(255,255,255,0.44)"
                 />
                 <Polygon
-                  points={`${x},${y + rx} ${x + bevel},${y + bevel} ${x + bevel},${y + tile - bevel} ${x},${y + tile - rx}`}
-                  fill="rgba(255,255,255,0.2)"
+                  points={`${x},${y + rx * 0.6} ${x + bevel},${y + bevel} ${x + bevel},${y + tile - bevel} ${x},${y + tile - rx * 0.6}`}
+                  fill="rgba(255,255,255,0.26)"
                 />
-                {/* Bottom/right shadow bevel */}
+                {/* Deep bottom-right sculptural shadow facets */}
                 <Polygon
-                  points={`${x + bevel},${y + tile - bevel} ${x + tile - bevel},${y + tile - bevel} ${x + tile - rx},${y + tile} ${x + rx},${y + tile}`}
+                  points={`${x + bevel},${y + tile - bevel} ${x + tile - bevel},${y + tile - bevel} ${x + tile - rx * 0.6},${y + tile} ${x + rx * 0.6},${y + tile}`}
+                  fill="rgba(0,0,0,0.36)"
+                />
+                <Polygon
+                  points={`${x + tile - bevel},${y + bevel} ${x + tile},${y + rx * 0.6} ${x + tile},${y + tile - rx * 0.6} ${x + tile - bevel},${y + tile - bevel}`}
                   fill="rgba(0,0,0,0.24)"
                 />
-                <Polygon
-                  points={`${x + tile - bevel},${y + bevel} ${x + tile},${y + rx} ${x + tile},${y + tile - rx} ${x + tile - bevel},${y + tile - bevel}`}
+                {/* Crisp sunlit specular top-left rim */}
+                <Path
+                  d={`M ${x + bevel} ${y + tile - bevel} V ${y + bevel} H ${x + tile - bevel}`}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.32)"
+                  strokeWidth={1}
+                />
+                {/* Subtle tactile inner stud medallion */}
+                <Circle
+                  cx={cx}
+                  cy={cy + 0.6}
+                  r={studRadius}
                   fill="rgba(0,0,0,0.16)"
+                />
+                <Circle
+                  cx={cx}
+                  cy={cy}
+                  r={studRadius}
+                  fill="rgba(255,255,255,0.12)"
+                  stroke="rgba(255,255,255,0.22)"
+                  strokeWidth={0.8}
                 />
                 {/* CVD-safe geometric inner motif */}
                 {renderMotif(block.colorIndex, cx, cy, tile, motifInk)}
@@ -265,7 +336,7 @@ export const BlockShape = memo(function BlockShape({
 const styles = StyleSheet.create({
   canvas: {
     borderWidth: 1.5,
-    borderRadius: Radii.medium,
+    borderRadius: Radii.large,
     overflow: 'hidden',
   },
   svgWrap: {
