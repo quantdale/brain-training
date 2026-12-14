@@ -1,5 +1,5 @@
 /**
- * Brain Training — Mind Atlas & 35-Game World Library.
+ * Brain Training — Mind Atlas & 43-Game World Library.
  *
  * Monument Valley × Two Dots (Owen Davey) craft:
  *  - Living painted world backdrop subtly tinted by the selected realm's
@@ -7,9 +7,11 @@
  *  - 8 full-bleed Illustrated Realm Portal Cards + tactile "All Realms" pill.
  *  - Curated Quest Pack travel-poster tickets with honest "Starts with <Game>"
  *    subtitles and duration gems.
- *  - All 35 playable games as sculpted translucent frosted cartridges with
- *    58×58 painted biome dioramas, gleaming star/gem mastery pips, and
- *    non-nested sibling physical 3D Play keys.
+ *  - Responsive multi-column visual Game Cartridge Tile Grid:
+ *      • Hover animates a live mini gameplay preview right inside the tile.
+ *      • Short press immediately launches the game.
+ *      • Long press (~1s) expands an animated Preview Modal directly out of
+ *        the tapped tile into center screen, staying open until dismissed.
  */
 import { router, type Href } from 'expo-router';
 import {
@@ -30,8 +32,8 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import {
@@ -55,9 +57,10 @@ import {
   ThemeSwitchPill,
 } from '../components';
 import { useBrioJournal } from '../data';
+import { GameCartridgeTile } from '../game-cartridge-tile';
+import { GamePreviewModal, type TileOriginRect } from '../game-preview-modal';
 import {
   BrioFonts,
-  domainKeyForCategory,
   hexAlpha,
   useBrioTheme,
 } from '../theme';
@@ -68,45 +71,33 @@ const REALM_CARD_GAP = 12;
 const REALM_SNAP_INTERVAL = REALM_CARD_WIDTH + REALM_CARD_GAP;
 const QUEST_TICKET_WIDTH = 276;
 const QUEST_TICKET_GAP = 12;
-const MASTERY_PIP_COUNT = 5;
 
 const DISPLAY_WEIGHT = Platform.OS === 'web' ? '400' : '700';
 const SEMIBOLD_WEIGHT = Platform.OS === 'web' ? '400' : '600';
 
-function MasteryStarPip({
-  filled,
-  fillColor,
-  emptyColor,
-}: {
-  filled: boolean;
-  fillColor: string;
-  emptyColor: string;
-}) {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 16 16">
-      <Path
-        d="M8 1.2 L9.9 6.1 L14.8 8 L9.9 9.9 L8 14.8 L6.1 9.9 L1.2 8 L6.1 6.1 Z"
-        fill={filled ? fillColor : emptyColor}
-      />
-      {filled ? (
-        <Path
-          d="M8 4.4 L8.9 7.1 L11.6 8 L8.9 8.9 L8 11.6 L7.1 8.9 L4.4 8 L7.1 7.1 Z"
-          fill="rgba(255, 255, 255, 0.58)"
-        />
-      ) : null}
-    </Svg>
-  );
-}
-
 export default function BrioGamesScreen() {
   const t = useBrioTheme();
   const journal = useBrioJournal();
+  const { width: windowWidth } = useWindowDimensions();
   const searchInputRef = useRef<TextInput>(null);
 
   const allGames = useMemo(() => getPlayableGames(), []);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [previewState, setPreviewState] = useState<{
+    game: GameDefinition;
+    originRect: TileOriginRect | null;
+  } | null>(null);
+
+  // Responsive multi-column cartridge tile grid math
+  const gridColumns = windowWidth >= 860 ? 4 : windowWidth >= 560 ? 3 : 2;
+  const contentMaxWidth = gridColumns === 4 ? 980 : gridColumns === 3 ? 760 : 560;
+  const gridGap = gridColumns >= 4 ? 14 : 11;
+  const gridInnerWidth = Math.max(260, Math.min(windowWidth, contentMaxWidth) - 40);
+  const tileWidth = Math.floor(
+    (gridInnerWidth - gridGap * (gridColumns - 1)) / gridColumns,
+  );
 
   const normalizedQuery = query.trim().toLowerCase();
   const hasQuery = normalizedQuery.length > 0;
@@ -210,6 +201,44 @@ export default function BrioGamesScreen() {
     searchInputRef.current?.blur();
   }, []);
 
+  const handleOpenPreview = useCallback(
+    (game: GameDefinition, originRect: TileOriginRect | null) => {
+      setPreviewState({ game, originRect });
+    },
+    [],
+  );
+
+  const handleClosePreview = useCallback(() => {
+    setPreviewState(null);
+  }, []);
+
+  const handlePlayFromPreview = useCallback(
+    (gameId: string) => {
+      setPreviewState(null);
+      launchGame(gameId);
+    },
+    [launchGame],
+  );
+
+  const handleDetailsFromPreview = useCallback(
+    (gameId: string) => {
+      setPreviewState(null);
+      openGameDetail(gameId);
+    },
+    [openGameDetail],
+  );
+
+  const previewPlayedSessions = useMemo(() => {
+    if (!previewState) return 0;
+    const lifetime = journal.data.gameCounts?.[previewState.game.id];
+    if (typeof lifetime === 'number') return lifetime;
+    return recentCountByGame.get(previewState.game.id) ?? 0;
+  }, [journal.data.gameCounts, previewState, recentCountByGame]);
+
+  const previewRealmRating = previewState
+    ? ratingByCategory.get(previewState.game.primaryCategory)
+    : undefined;
+
   const selectedSwatch = selectedWorld ? t.domains[selectedWorld.key] : null;
   const selectedRating = selectedWorld
     ? ratingByCategory.get(selectedWorld.category)
@@ -222,7 +251,7 @@ export default function BrioGamesScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
-        <View style={styles.contentColumn}>
+        <View style={[styles.contentColumn, { maxWidth: contentMaxWidth }]}>
           {/* 1. Worlds Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleCol}>
@@ -766,38 +795,49 @@ export default function BrioGamesScreen() {
             </View>
           ) : null}
 
-          {/* 5. Sculpted Game Cartridges (All 35 Games) */}
+          {/* 5. Responsive Visual Game Cartridge Tile Grid */}
           <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: t.inkSecondary, fontFamily: BrioFonts.display },
-              ]}>
-              {selectedWorld
-                ? `${selectedWorld.realmTitle.toUpperCase()} GAMES`
-                : hasQuery
-                  ? 'MATCHING GAMES'
-                  : 'GAME CARTRIDGES'}
-            </Text>
-            <View
-              style={[
-                styles.listCountPill,
-                {
-                  backgroundColor: t.cardGlassStrong,
-                  borderColor: t.border,
-                },
-              ]}>
+            <View style={styles.gamesHeaderLeft}>
               <Text
                 style={[
-                  styles.listCountLabel,
-                  { color: t.inkSecondary, fontFamily: BrioFonts.monoBold },
+                  styles.sectionLabel,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.display },
                 ]}>
-                {filteredGames.length}
+                {selectedWorld
+                  ? `${selectedWorld.realmTitle.toUpperCase()} GAMES`
+                  : hasQuery
+                    ? 'MATCHING GAMES'
+                    : 'GAME CARTRIDGES'}
               </Text>
+              <View
+                style={[
+                  styles.listCountPill,
+                  {
+                    backgroundColor: t.cardGlassStrong,
+                    borderColor: t.border,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.listCountLabel,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.monoBold },
+                  ]}>
+                  {filteredGames.length}
+                </Text>
+              </View>
             </View>
+
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.gestureHintText,
+                { color: t.inkMuted, fontFamily: BrioFonts.sans },
+              ]}>
+              Tap to play · Hold 1s to preview
+            </Text>
           </View>
 
-          <View style={styles.gamesList}>
+          <View style={styles.gamesGridWrap}>
             {filteredGames.length === 0 ? (
               /* 6. Clean Empty State */
               <TactileCard
@@ -838,143 +878,44 @@ export default function BrioGamesScreen() {
                 </View>
               </TactileCard>
             ) : (
-              filteredGames.map((game) => {
-                const world = getBrioWorldByCategory(game.primaryCategory);
-                const domainKey = domainKeyForCategory(game.primaryCategory);
-                const swatch = t.domains[domainKey];
-                const identity = getGameIdentity(game);
-                const lifetimeCount = journal.data.gameCounts?.[game.id];
-                const playedSessions =
-                  typeof lifetimeCount === 'number'
-                    ? lifetimeCount
-                    : (recentCountByGame.get(game.id) ?? 0);
-                const filledPips = Math.min(MASTERY_PIP_COUNT, playedSessions);
+              <View
+                testID="games-tile-grid"
+                style={[styles.gamesTileGrid, { gap: gridGap }]}>
+                {filteredGames.map((game) => {
+                  const lifetimeCount = journal.data.gameCounts?.[game.id];
+                  const playedSessions =
+                    typeof lifetimeCount === 'number'
+                      ? lifetimeCount
+                      : (recentCountByGame.get(game.id) ?? 0);
 
-                return (
-                  <View
-                    key={game.id}
-                    testID={`game-card-${game.id}`}
-                    style={[
-                      styles.gameCartridge,
-                      {
-                        backgroundColor: t.cardGlass,
-                        borderColor: t.border,
-                        borderBottomColor: t.cardLip,
-                        boxShadow: t.dark
-                          ? '0 8px 22px rgba(4, 7, 22, 0.34)'
-                          : '0 6px 18px rgba(56, 40, 24, 0.08)',
-                      },
-                    ]}>
-                    {/* Sibling Pressable 1: Opens /game-detail/[id] */}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${game.name}, ${world.realmTitle} (${world.name}) · ${identity.verb}`}
-                      onPress={() => openGameDetail(game.id)}
-                      style={({ pressed }) => [
-                        styles.gameDetailPressable,
-                        pressed && styles.pressedFade,
-                      ]}>
-                      {/* 58×58 Rounded Painted Realm Biome Diorama Emblem */}
-                      <View
-                        style={[
-                          styles.gameDioramaFrame,
-                          {
-                            backgroundColor: swatch.soft,
-                            borderColor: t.dark
-                              ? hexAlpha(world.glowHex, 0.68)
-                              : hexAlpha(world.accent, 0.58),
-                            boxShadow: `0 4px 12px ${hexAlpha(world.accent, t.dark ? 0.34 : 0.2)}`,
-                          },
-                        ]}>
-                        <Image
-                          source={world.art}
-                          style={styles.coverImg}
-                          resizeMode="cover"
-                        />
-                        <View style={styles.dioramaGleam} />
-                      </View>
-
-                      <View style={styles.gameTextCol}>
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.gameName,
-                            { color: t.ink, fontFamily: BrioFonts.display },
-                          ]}>
-                          {game.name}
-                        </Text>
-
-                        {/* Realm Tag Pill */}
-                        <View
-                          style={[
-                            styles.realmTagPill,
-                            {
-                              backgroundColor: swatch.soft,
-                              borderColor: swatch.softBorder,
-                            },
-                          ]}>
-                          <View
-                            style={[
-                              styles.realmTagDot,
-                              {
-                                backgroundColor: t.dark
-                                  ? world.glowHex
-                                  : world.accent,
-                              },
-                            ]}
-                          />
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.realmTagText,
-                              {
-                                color: swatch.softText,
-                                fontFamily: BrioFonts.semibold,
-                              },
-                            ]}>
-                            {world.realmTitle}
-                          </Text>
-                        </View>
-
-                        {/* Gleaming Mastery Star/Gem Pips */}
-                        <View style={styles.masteryRow}>
-                          {Array.from(
-                            { length: MASTERY_PIP_COUNT },
-                            (_, idx) => (
-                              <MasteryStarPip
-                                key={idx}
-                                filled={idx < filledPips}
-                                fillColor={
-                                  t.dark ? world.glowHex : world.accent
-                                }
-                                emptyColor={t.track}
-                              />
-                            ),
-                          )}
-                        </View>
-                      </View>
-                    </Pressable>
-
-                    {/* Sibling Pressable 2: Physical 3D Play Key -> /game/[id] */}
-                    <TactileButton
-                      testID={`game-play-${game.id}`}
-                      compact
-                      tone="custom"
-                      fillColor={world.accent}
-                      lipColor={world.lip}
-                      inkColor="#FFFFFF"
-                      label="Play"
-                      accessibilityLabel={`Play ${game.name}`}
-                      onPress={() => launchGame(game.id)}
-                      style={styles.gamePlayBtn}
+                  return (
+                    <GameCartridgeTile
+                      key={game.id}
+                      game={game}
+                      playedSessions={playedSessions}
+                      width={tileWidth}
+                      isPreviewOpen={previewState?.game.id === game.id}
+                      onLaunch={launchGame}
+                      onLongPressPreview={handleOpenPreview}
                     />
-                  </View>
-                );
-              })
+                  );
+                })}
+              </View>
             )}
           </View>
         </View>
       </ScrollView>
+
+      {/* Expanding Tile-to-Center Live Gameplay Preview Overlay */}
+      <GamePreviewModal
+        game={previewState?.game ?? null}
+        originRect={previewState?.originRect ?? null}
+        playedSessions={previewPlayedSessions}
+        realmRating={previewRealmRating}
+        onClose={handleClosePreview}
+        onPlay={handlePlayFromPreview}
+        onDetails={handleDetailsFromPreview}
+      />
     </BrioScreen>
   );
 }
@@ -1295,6 +1236,18 @@ const styles = StyleSheet.create({
   },
   gamesListHeader: {
     marginTop: 18,
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  gamesHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  gestureHintText: {
+    fontSize: 11,
+    fontWeight: '500',
+    letterSpacing: 0.05,
   },
   listCountPill: {
     paddingHorizontal: 9,
@@ -1307,84 +1260,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  gamesList: {
+  gamesGridWrap: {
     paddingHorizontal: 20,
-    gap: 11,
   },
-  gameCartridge: {
-    borderWidth: 1,
-    borderBottomWidth: 3,
-    borderRadius: 20,
+  gamesTileGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 11,
-    paddingLeft: 11,
-    paddingRight: 12,
-    gap: 12,
-  },
-  gameDetailPressable: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  gameDioramaFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 15,
-    borderWidth: 2,
-    overflow: 'hidden',
-  },
-  dioramaGleam: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.34)',
-    pointerEvents: 'none',
-  },
-  gameTextCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  gameName: {
-    fontSize: 15.5,
-    fontWeight: DISPLAY_WEIGHT,
-    letterSpacing: -0.25,
-  },
-  realmTagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    maxWidth: '100%',
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  realmTagDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 999,
-  },
-  realmTagText: {
-    fontSize: 11,
-    fontWeight: SEMIBOLD_WEIGHT,
-    flexShrink: 1,
-  },
-  masteryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginTop: 1,
-  },
-  gamePlayBtn: {
-    minWidth: 68,
-    flexShrink: 0,
+    flexWrap: 'wrap',
+    alignItems: 'stretch',
   },
   emptyCard: {
     alignItems: 'center',
