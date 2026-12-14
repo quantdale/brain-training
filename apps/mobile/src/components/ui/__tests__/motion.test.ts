@@ -1,14 +1,14 @@
 /**
- * Unit tests for ADR-0008 Atelier Reanimated motion helpers (`motion.ts`).
+ * Unit tests for ADR-0008 React Native Animated motion helpers (`motion.ts`).
  *
- * Verifies canonical spring/duration tokens and reduced-motion collapse across
- * `useSpringPress`, `useFadeSlideIn`, and `useLegTransition`.
+ * Verifies canonical spring/duration tokens, reduced-motion collapse in
+ * `usePressFeedback`, `useEntranceTransition`, `useAnimatedProgress`, and
+ * unmount cleanup in `launchAnimation`.
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
 import React, { type ReactNode } from 'react';
-import { AccessibilityInfo } from 'react-native';
-import { withSpring, withTiming } from 'react-native-reanimated';
+import { AccessibilityInfo, Animated } from 'react-native';
 
 import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motion';
 import { SettingsProvider } from '@/components/settings/settings-provider';
@@ -16,9 +16,10 @@ import {
   ATELIER_DURATION,
   ATELIER_SPRING,
   PRESS_SCALE,
-  useFadeSlideIn,
-  useLegTransition,
-  useSpringPress,
+  launchAnimation,
+  useAnimatedProgress,
+  useEntranceTransition,
+  usePressFeedback,
 } from '@/components/ui/motion';
 
 function withSettings(initialReduceAnimations?: boolean) {
@@ -41,61 +42,73 @@ describe('Atelier motion constants (ADR-0008)', () => {
       reducedCrossfade: 80,
     });
     expect(ATELIER_DURATION.reducedCrossfade).toBeLessThanOrEqual(100);
+    expect(PRESS_SCALE).toEqual({ surface: 0.97, cell: 0.94, cta: 0.98 });
   });
 });
 
-describe('Reanimated motion helpers', () => {
+describe('RN Animated motion helpers', () => {
   let addSpy: ReturnType<typeof jest.spyOn>;
   let seedSpy: ReturnType<typeof jest.spyOn>;
-  const mockWithTiming = withTiming as unknown as jest.Mock;
-  const mockWithSpring = withSpring as unknown as jest.Mock;
+  let timingSpy: ReturnType<typeof jest.spyOn>;
+  let springSpy: ReturnType<typeof jest.spyOn>;
 
   beforeEach(() => {
     resetReducedMotionStoreForTests();
-    mockWithTiming.mockClear();
-    mockWithSpring.mockClear();
     addSpy = jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(
       (() => ({ remove: jest.fn() })) as never,
     );
     seedSpy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    timingSpy = jest.spyOn(Animated, 'timing').mockImplementation(
+      (() => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() })) as never,
+    );
+    springSpy = jest.spyOn(Animated, 'spring').mockImplementation(
+      (() => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() })) as never,
+    );
   });
 
   afterEach(() => {
     resetReducedMotionStoreForTests();
     addSpy.mockRestore();
     seedSpy.mockRestore();
+    timingSpy.mockRestore();
+    springSpy.mockRestore();
   });
 
-  describe('useSpringPress', () => {
-    it('drives press-in timing and press-out Atelier spring under normal motion', async () => {
+  describe('usePressFeedback', () => {
+    it('drives press-in timing and press-out spring under normal motion', async () => {
       const onPressIn = jest.fn();
       const onPressOut = jest.fn();
       const { result } = await renderHook(
-        () => useSpringPress({ scaleTo: PRESS_SCALE.cell, onPressIn, onPressOut }),
+        () => usePressFeedback({ pressedScale: PRESS_SCALE.cell, onPressIn, onPressOut }),
         { wrapper: withSettings(false) },
       );
 
       await act(async () => {
         result.current.onPressIn();
       });
+      expect(result.current.pressed).toBe(true);
       expect(onPressIn).toHaveBeenCalledTimes(1);
-      expect(mockWithTiming).toHaveBeenCalledWith(
-        PRESS_SCALE.cell,
-        expect.objectContaining({ duration: ATELIER_DURATION.press }),
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ toValue: PRESS_SCALE.cell }),
       );
 
       await act(async () => {
         result.current.onPressOut();
       });
+      expect(result.current.pressed).toBe(false);
       expect(onPressOut).toHaveBeenCalledTimes(1);
-      expect(mockWithSpring).toHaveBeenCalledWith(1, ATELIER_SPRING);
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ toValue: 1 }),
+      );
     });
 
-    it('collapses press spring and timing completely when reduceAnimations is enabled', async () => {
+    it('skips spring and timing when reduceAnimations is enabled', async () => {
       const onPressIn = jest.fn();
       const onPressOut = jest.fn();
       const { result } = await renderHook(
-        () => useSpringPress({ scaleTo: PRESS_SCALE.cell, onPressIn, onPressOut }),
+        () => usePressFeedback({ pressedScale: PRESS_SCALE.cell, onPressIn, onPressOut }),
         { wrapper: withSettings(true) },
       );
 
@@ -106,14 +119,13 @@ describe('Reanimated motion helpers', () => {
 
       expect(onPressIn).toHaveBeenCalledTimes(1);
       expect(onPressOut).toHaveBeenCalledTimes(1);
-      expect(mockWithTiming).not.toHaveBeenCalled();
-      expect(mockWithSpring).not.toHaveBeenCalled();
-      expect(result.current.animatedStyle).toEqual({ transform: [{ scale: 1 }] });
+      expect(timingSpy).not.toHaveBeenCalled();
+      expect(springSpy).not.toHaveBeenCalled();
     });
 
-    it('skips spring and timing when disabled is true', async () => {
+    it('skips spring and timing when enabled is false', async () => {
       const { result } = await renderHook(
-        () => useSpringPress({ disabled: true }),
+        () => usePressFeedback({ enabled: false }),
         { wrapper: withSettings(false) },
       );
 
@@ -122,83 +134,53 @@ describe('Reanimated motion helpers', () => {
         result.current.onPressOut();
       });
 
-      expect(mockWithTiming).not.toHaveBeenCalled();
-      expect(mockWithSpring).not.toHaveBeenCalled();
-      expect(result.current.animatedStyle).toEqual({ transform: [{ scale: 1 }] });
+      expect(timingSpy).not.toHaveBeenCalled();
+      expect(springSpy).not.toHaveBeenCalled();
     });
   });
 
-  describe('useFadeSlideIn', () => {
-    it('animates opacity and translateY with micro duration under normal motion', async () => {
-      await renderHook(
-        () => useFadeSlideIn(true, 16),
-        { wrapper: withSettings(false) },
-      );
-
-      expect(mockWithTiming).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ duration: ATELIER_DURATION.micro }),
-      );
-      expect(mockWithTiming).toHaveBeenCalledWith(
-        0,
-        expect.objectContaining({ duration: ATELIER_DURATION.micro }),
-      );
-    });
-
-    it('collapses vertical slide and uses <=100ms crossfade when reduceAnimations is enabled', async () => {
-      const { result } = await renderHook(
-        () => useFadeSlideIn(true, 16),
-        { wrapper: withSettings(true) },
-      );
-
-      expect(mockWithTiming).toHaveBeenCalledTimes(1);
-      const [, config] = mockWithTiming.mock.calls[0] as [number, { duration: number }];
-      expect(config.duration).toBe(ATELIER_DURATION.reducedCrossfade);
-      expect(config.duration).toBeLessThanOrEqual(100);
-      expect(result.current.animatedStyle).toEqual({
-        opacity: 1,
-        transform: [{ translateY: 0 }],
+  describe('useEntranceTransition', () => {
+    it('starts entrance timing under normal motion and skips under reduced motion', async () => {
+      await renderHook(() => useEntranceTransition({ index: 1, enabled: true }), {
+        wrapper: withSettings(false),
       });
+      expect(timingSpy).toHaveBeenCalledTimes(1);
+
+      timingSpy.mockClear();
+      await renderHook(() => useEntranceTransition({ index: 1, enabled: true }), {
+        wrapper: withSettings(true),
+      });
+      expect(timingSpy).not.toHaveBeenCalled();
     });
   });
 
-  describe('useLegTransition', () => {
-    it('slides horizontally and fades with legTransition duration on leg change', async () => {
-      const { rerender } = await renderHook(
-        ({ index }: { index: number }) => useLegTransition(index, 24),
-        { initialProps: { index: 0 }, wrapper: withSettings(false) },
-      );
-      expect(mockWithTiming).not.toHaveBeenCalled();
-
-      await rerender({ index: 1 });
-
-      expect(mockWithTiming).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ duration: ATELIER_DURATION.legTransition }),
-      );
-      expect(mockWithTiming).toHaveBeenCalledWith(
-        0,
-        expect.objectContaining({ duration: ATELIER_DURATION.legTransition }),
-      );
-    });
-
-    it('collapses horizontal slide to <=100ms fade when reduceAnimations is enabled', async () => {
+  describe('useAnimatedProgress', () => {
+    it('returns mirrored numeric target directly under reduced motion', async () => {
       const { result, rerender } = await renderHook(
-        ({ index }: { index: number }) => useLegTransition(index, 24),
-        { initialProps: { index: 0 }, wrapper: withSettings(true) },
+        ({ target }: { target: number }) => useAnimatedProgress(target, { withNumericValue: true }),
+        { initialProps: { target: 0.2 }, wrapper: withSettings(true) },
       );
-      expect(mockWithTiming).not.toHaveBeenCalled();
+      expect(result.current.numericValue).toBe(0.2);
 
-      await rerender({ index: 1 });
+      await rerender({ target: 0.8 });
+      expect(result.current.numericValue).toBe(0.8);
+      expect(timingSpy).not.toHaveBeenCalled();
+    });
+  });
 
-      expect(mockWithTiming).toHaveBeenCalledTimes(1);
-      const [, config] = mockWithTiming.mock.calls[0] as [number, { duration: number }];
-      expect(config.duration).toBe(ATELIER_DURATION.reducedCrossfade);
-      expect(config.duration).toBeLessThanOrEqual(100);
-      expect(result.current.animatedStyle).toEqual({
-        opacity: 1,
-        transform: [{ translateX: 0 }],
-      });
+  describe('launchAnimation', () => {
+    it('starts the animation and stops it on cleanup', () => {
+      const start = jest.fn();
+      const stop = jest.fn();
+      const cleanup = launchAnimation({
+        start,
+        stop,
+        reset: jest.fn(),
+      } as unknown as Animated.CompositeAnimation);
+
+      expect(start).toHaveBeenCalledTimes(1);
+      cleanup();
+      expect(stop).toHaveBeenCalledTimes(1);
     });
   });
 });

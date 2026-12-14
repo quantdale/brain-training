@@ -769,9 +769,9 @@ export default function ResultsScreen() {
                               {
                                 color:
                                   entry.delta > 0
-                                    ? t.mint
+                                    ? t.mintText
                                     : entry.delta < 0
-                                      ? t.coral
+                                      ? t.coralText
                                       : t.inkSecondary,
                                 fontFamily: BrioFonts.mono,
                               },
@@ -856,7 +856,7 @@ export default function ResultsScreen() {
                             style={[
                               styles.recentPercent,
                               {
-                                color: active ? t.primary : t.ink,
+                                color: active ? t.primarySoftText : t.ink,
                                 fontFamily: BrioFonts.mono,
                               },
                             ]}>

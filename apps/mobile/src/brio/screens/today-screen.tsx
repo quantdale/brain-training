@@ -409,7 +409,7 @@ export default function BrioTodayScreen() {
                       styles.streakLetter,
                       {
                         color: day.isToday
-                          ? t.primary
+                          ? t.primarySoftText
                           : day.practiced
                             ? t.inkSecondary
                             : day.covered
@@ -655,7 +655,7 @@ export default function BrioTodayScreen() {
                           <Text
                             style={[
                               styles.rowStatusText,
-                              { color: t.primary, fontFamily: BrioFonts.sans },
+                              { color: t.primarySoftText, fontFamily: BrioFonts.sans },
                             ]}>
                             Up next
                           </Text>

@@ -924,7 +924,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   collectionCard: {
-    width: 248,
+    width: 268,
   },
   collectionRow: {
     flexDirection: 'row',

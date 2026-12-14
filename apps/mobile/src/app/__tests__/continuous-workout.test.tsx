@@ -66,20 +66,6 @@ const GAME_CATALOG: Record<
   },
 };
 
-// `expo-router/testing-library` overrides `react-native-reanimated` with a
-// minimal stub that omits Reanimated 4's `useSharedValue`. Mock `useFadeSlideIn`
-// here so router-level tests stay deterministic; real `useFadeSlideIn` is
-// exercised directly in `src/components/workout/__tests__/workout-ui.test.tsx`.
-jest.mock('@/components/ui/motion', () => {
-  const actual = jest.requireActual<typeof import('@/components/ui/motion')>(
-    '@/components/ui/motion',
-  );
-  return {
-    ...actual,
-    useFadeSlideIn: () => ({ animatedStyle: { opacity: 1 } }),
-  };
-});
-
 jest.mock('@/registry/registry.generated', () => ({
   registry: [],
   gameScreenLoaders: {

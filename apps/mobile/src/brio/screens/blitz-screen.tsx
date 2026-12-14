@@ -1211,7 +1211,7 @@ export default function BrioBlitzScreen() {
       triggerComboPop();
 
       const popupText = customLabel ? `${customLabel} · +${earned}` : `+${earned}`;
-      showFloatingPopup(popupText, mult >= 4 ? t.primary : t.mintText);
+      showFloatingPopup(popupText, mult >= 4 ? t.primarySoftText : t.mintText);
 
       if (nextStreak > 0 && nextStreak % 5 === 0) {
         liveAudioHaptics.feedback('success');
@@ -1232,7 +1232,7 @@ export default function BrioBlitzScreen() {
       scheduleTimeout,
       showFloatingPopup,
       t.mintText,
-      t.primary,
+      t.primarySoftText,
       triggerComboPop,
       triggerHaptic,
     ],

@@ -911,7 +911,7 @@ export default function BrioStatsScreen() {
                       style={[
                         styles.weekDayLetter,
                         {
-                          color: day.isToday ? t.primary : t.inkMuted,
+                          color: day.isToday ? t.primarySoftText : t.inkMuted,
                           fontWeight: day.isToday ? '700' : '500',
                           fontFamily: BrioFonts.sans,
                         },
@@ -1030,7 +1030,7 @@ export default function BrioStatsScreen() {
                 <Text
                   style={[
                     styles.seeAllText,
-                    { color: t.primary, fontFamily: BrioFonts.sans },
+                    { color: t.primarySoftText, fontFamily: BrioFonts.sans },
                   ]}>
                   See all
                 </Text>

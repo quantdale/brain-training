@@ -580,7 +580,7 @@ export default function BrioYouScreen() {
                   style={[
                     styles.rewardsSubtitle,
                     {
-                      color: d.claimableCount > 0 ? t.primary : t.inkSecondary,
+                      color: d.claimableCount > 0 ? t.primarySoftText : t.inkSecondary,
                       fontFamily: BrioFonts.sans,
                     },
                   ]}>
