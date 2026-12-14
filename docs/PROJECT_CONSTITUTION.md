@@ -1,10 +1,10 @@
 # Product & Autonomous Development Constitution v1.0
 
-**Status:** LOCKED / DECISION FREEZE  
+**Status:** LIVING PRODUCT BASELINE (see `AGENTS.md` for **Product First, Engineering Second**)  
 **Implementation status:** not a campaign ledger. Read `.agent/GOVERNANCE.json`, `.agent/STATE.md`, and `.agent/CURRENT_CAMPAIGN.md` for what is active. The 42-game catalog is shipped. The old header line "Campaign 032 is not activated" is obsolete and must not be followed.
 **Repository:** `quantdale/brain-training` (product branding intentionally deferred)
 
-This document is the authoritative set of locked product and development decisions. Agents must not casually reopen these decisions. Intentionally deferred items are listed near the end.
+This document captures baseline product direction and enduring safeguards (offline-first SQLite persistence, privacy, no unsupported medical claims, append-only currency ledger, no host-input hijacking, truthful validation). Product design, visual identity, game mechanics, navigation, and internal architecture are **not frozen**: under `AGENTS.md`, agents may boldly rethink, simplify, or radically transform existing implementations during product discovery to achieve an exceptional player experience. Intentionally deferred items are listed near the end.
 
 ## 1. Mission and audience
 

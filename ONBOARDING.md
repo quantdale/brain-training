@@ -2,16 +2,14 @@
 
 This is the canonical bootstrap entry point for a new workstation or a fresh coding-agent environment. Complete this document before implementation work. The objective is a reproducible machine that can build, test, inspect, and operate this repository without rediscovering tooling mid-campaign.
 
-## 1. Preflight rule
+## 1. Practical setup rule
 
-1. Clone the repository and enter its root.
-2. Confirm the intended repository/branch and fetch current `origin/main`.
-3. Read the repository control-plane documents before changing code: `AGENTS.md`, `README.md`, `docs/PROJECT_CONSTITUTION.md`, `.agent/STATE.md`, `.agent/CURRENT_CAMPAIGN.md`.
-4. Install/verify the machine prerequisites below.
-5. Enable the committed agent integrations and repository-local skills.
-6. Restore dependencies from lockfiles/pins; do not casually upgrade them during bootstrap.
-7. Run the baseline validation commands.
-8. Only then begin a development campaign. If a prerequisite cannot be satisfied, record it as an environment blocker rather than weakening a gate.
+Set up only the tools needed for your current task:
+
+1. Confirm the repository/branch and fetch `origin/main` when starting fresh.
+2. Read `AGENTS.md` (canonical philosophy and safeguards) and `README.md`. For formal campaign/hardening work, also check `.agent/STATE.md` and `.agent/CURRENT_CAMPAIGN.md`.
+3. Install/verify the machine prerequisites needed for your scope and restore pinned dependencies from lockfiles.
+4. During isolated product discovery, iterate directly on the app without running exhaustive baseline suites first; before integrating into `main` or hardening, run the relevant §6 validation commands. If a prerequisite is missing, record it as an environment blocker rather than faking green.
 
 Credentials, API keys, signing material, account logins, licensed models/assets, and other secrets are machine/user responsibilities. Never commit them.
 
@@ -120,6 +118,6 @@ A fresh machine is considered **development-ready** only when the applicable non
 
 ## 7. Fresh-agent instruction
 
-Use this exact operating rule when handing the repository to a new agent:
+Use this operating rule when handing the repository to a new agent:
 
-> Read `ONBOARDING.md` first. Set up every applicable prerequisite, repository-local skill, MCP/plugin, dependency, browser/device/runtime tool, and validation gate described there. Then read the repository's durable agent state and only start implementation after preflight is green or a genuine environment blocker is recorded. Do not replace pinned tooling, skip gates, or invent work to compensate for a missing machine capability.
+> Read `AGENTS.md` first for the **Product First, Engineering Second** philosophy and essential safeguards, and use `ONBOARDING.md` to set up the prerequisites needed for your task. Move rapidly during isolated product discovery; run the applicable validation gates before integrating into `main` or claiming hardening pass, and report any genuine environment blockers honestly.

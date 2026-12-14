@@ -1,275 +1,44 @@
-# Autonomous Agent Instructions
+# Brain Training — Agent Instructions
 
-These instructions apply to every coding agent operating in this repository. They are intentionally vendor-neutral; Kimi-specific behavior is layered on top where useful.
+Canonical, vendor-neutral guide for coding agents working on `quantdale/brain-training` (offline-first React Native + Expo + TypeScript brain-training app for Android and iOS).
 
-## Mission
+## Development Philosophy: Product First, Engineering Second
 
-Build the closed-source, offline-first Android+iOS brain-training product defined by `docs/PROJECT_CONSTITUTION.md` using an autonomous, campaign-based development model. Android is the primary implementation and autonomous-QA target. Do not reopen locked product decisions unless a concrete contradiction or blocker makes it necessary.
+1. **Vision over prescription** — Deeply understand the desired player experience (fun, tactile, replayable, clear, and engaging) and exercise independent judgment rather than mechanically following exhaustive specs or checklists.
+2. **Creative autonomy** — Think ambitiously, explore unconventional game mechanics and visual directions, and make bold creative and implementation decisions without waiting for routine approval.
+3. **Exceptional design** — Reject generic, cookie-cutter, vibe-coded mobile UI. Research outstanding real-world references, establish a cohesive, distinctive visual identity for the app and individual games, and generate original assets wherever they elevate the experience. Cut taglines, helper text, and secondary labels—if a screen needs them to make sense, fix the layout.
+4. **Experience over metrics** — Judge success by how genuinely fun, responsive, and polished the app feels to play, not by commit, test, game, component, or doc counts.
+5. **Radical transformation** — Nothing in the existing implementation is sacred. Freely rewrite, replace, simplify, or remove inadequate games, screens, navigation, or SDK layers. Preserve valuable player outcomes and data safety, not legacy code.
+6. **Product discovery before engineering hardening** — Build, play, critique, and refine the actual product rapidly. During isolated creative exploration, skip exhaustive planning docs, premature ADRs, OpenSpec ceremony, and full regression campaigns. Once an exceptional product direction is established, harden and qualify it without compromising its identity.
+7. **Deep independent thinking** — Be relentlessly self-critical. Challenge your own design and gameplay decisions; never settle for technically passing but aesthetically or experientially mediocre results.
+8. **Efficient autonomy** — Use available tools, reference libraries, image generators, skills, and parallel subagents opportunistically. Keep durable context lightweight to avoid context rot.
+9. **Quality over quota conservation** — Do not compromise meaningful product quality to conserve available subscription usage.
 
-## Mandatory startup protocol
+*Scope judgment:* Apply bold transformation when designing or reimagining games and screens; keep routine bug fixes focused and proportionate. Elevate UX, DX, and AX together without breaking user data.
 
-At the beginning of every fresh session or after context compaction:
+## Exploration vs. Production Hardening
 
-1. Read this file completely.
-2. Read `docs/PROJECT_CONSTITUTION.md`.
-3. Read `.agent/GOVERNANCE.json`.
-4. Read `.agent/GOAL.md`.
-5. Read `.agent/STATE.md`.
-6. Read `.agent/CURRENT_CAMPAIGN.md`.
-7. Read `.agent/KNOWN_ISSUES.md` and `.agent/VALIDATION.md`.
-8. Inspect `git status`, current branch, recent history, and remote state.
-9. Run `node scripts/validate-repo-state.mjs`.
-10. Reconcile documentation/state with actual code before making changes.
+- **Product discovery (isolated branches/worktrees):** Prototype, redesign, and iterate directly on gameplay, art direction, motion, and architecture. No mandatory 10-step startup ceremony, OpenSpec proposal, or ADR is required to explore or radically improve the product. Keep lightweight notes only where useful to prevent context rot.
+- **Production integration & hardening (`main` / release):** Before integrating into `main` or running a user-requested hardening pass, reconcile durable state (`.agent/STATE.md`, `.agent/VALIDATION.md`), run `node scripts/validate-repo-state.mjs` and risk-based checks (`.agent/IMPACT_MAP.md`), repair any Critical/High regressions, and verify on-device/emulator behavior with ARTEMIS where relevant.
 
-The repository, code, and Git history outrank remembered chat context.
+Only pause for user approval when genuinely required: credentials/payment, legal/store publication, destructive external actions, or an unresolved product/privacy trade-off.
 
-## Meaning of "continue development"
+## Essential Safeguards
 
-When the user starts a goal such as:
+- **Offline-first & data integrity:** Core gameplay, workouts, scoring, XP, ratings, currency (append-only ledger), and progress must work offline with SQLite as canonical local persistence. Version persistent formats and scoring/generator rules; do not silently corrupt existing user data or backups.
+- **No unsupported medical claims:** Never claim to increase IQ, prevent dementia, or treat medical/cognitive conditions.
+- **Host-interaction prohibition:** Routine automation must never hijack the user's desktop—no host mouse movement, global keyboard/mouse injection, foreground focus stealing, or desktop-coordinate clicking. Use ADB, emulator-local input, accessibility hierarchy, semantic IDs, and emulator screenshots.
+- **Emulator & ARTEMIS QA:** Default to one dedicated Android emulator/AVD. Google ARTEMIS (external at `D:\Tools\artemis` — never clone/vendor into this repo) is the authoritative Android runtime QA controller; keep `scripts/android/` for provisioning and diagnostics only. Disable/strip dangerous QA fixture controls in production builds.
+- **Truthful validation:** Never fake green. Record unavailable checks as `NOT VALIDATED` or `BLOCKED`, never `PASS`. Do not hide flaky tests with blind retries, arbitrary sleeps, or disabling.
+- **Secrets hygiene:** Never commit secrets, provider keys, signing credentials, Supabase keys, or tokens, and never print them in logs, traces, or messages.
+- **Git & branch protection:** `main` is protected (required CI checks, no force-push, no deletion). Do not autonomously force-push `main`; clean up temporary worktrees/branches when done.
 
-`/goal Continue development using day mode...`
+## Architecture & Tooling Reference
 
-or
-
-`/goal Continue development using night mode...`
-
-interpret it as authorization to autonomously execute the active campaign in `.agent/CURRENT_CAMPAIGN.md` until its exit criteria are satisfied or a genuine blocker is reached.
-
-Do not ask the user routine implementation questions. For low-risk unspecified choices: investigate, choose the most reasonable option, document consequential decisions, and continue.
-
-Only stop for a user decision when genuinely required, such as credentials/payment, legal acceptance, destructive external actions, irreversible publication, or an unresolved product/architecture choice that cannot be safely inferred from the constitution.
-
-## Campaign model
-
-- Exactly one top-level campaign is active at a time.
-- A campaign may contain many parallel swarm work packets and many commits.
-- Normal development uses bulk implementation + light convergence validation.
-- A full hardening campaign is never started automatically. Only the user explicitly starts hardening.
-- Critical/High regressions found during normal work must still be repaired before continuing feature expansion.
-
-## Parallel/swarm policy
-
-Use parallel agents aggressively when work can be partitioned safely.
-
-Default coding concurrency ceiling: **7 coder agents**.
-
-Before spawning parallel coders, the orchestrator must define task packets with:
-
-- objective
-- dependencies
-- allowed write surfaces
-- prohibited/shared write surfaces
-- completion criteria
-- cheap validation
-- integration requirements
-
-Subagents may read the whole repository but should edit only their assigned ownership surfaces.
-
-Do not let multiple agents concurrently edit shared hotspots such as package manifests, lockfiles, navigation registries, schemas, shared SDK contracts, generated indexes, or global config. Subagents should report shared-file needs; the orchestrator performs convergence edits once.
-
-Temporary branches/worktrees are allowed only when they materially improve isolation. They must be automatically integrated and removed. Successful convergence must leave a clean `main` with no abandoned temporary branches/worktrees.
-
-## Git policy
-
-- `main` is the canonical branch locally and remotely.
-- Commit coherent progress regularly.
-- Push successful swarm waves and useful blocked checkpoints to `origin/main`.
-- Pushed `main` may contain incomplete product work but should normally remain buildable/startable.
-- Never autonomously force-push `main`.
-- `--force-with-lease` is allowed only when the user explicitly authorizes a specific history-rewrite/recovery operation.
-- Prefer corrective commits or `git revert` for ordinary repair.
-
-### Branch protection (configured and API-verified 2026-10-21)
-
-`main` is protected: required status checks (the four workflow jobs —
-Mobile app build/typecheck/tests, Android clean native build, iOS Simulator
-compile smoke, durable-state) with strict up-to-date enforcement for pull
-requests, no force pushes, no branch deletion. A repository ruleset
-("protect main", id 25523614) blocks force-push and deletion **for everyone,
-including administrators** — recovery requires an explicit, owner-authorized
-ruleset change that is restored afterward. Administrators may still push
-commits directly (classic rule runs with enforce_admins off) so the
-autonomous direct-push integration model keeps working; that bypass never
-excuses skipping the local required checks above. Human/normal changes should
-arrive as pull requests; the required checks run on PRs already.
-
-On a genuine blocker: preserve safe work, restore buildable/startable state where practical, document the blocker, update durable state, commit, push, then stop.
-
-## Host-interaction prohibition
-
-Routine autonomous work must not hijack the user's desktop.
-
-Forbidden for routine automation:
-
-- moving the host/physical mouse
-- global mouse injection
-- global keyboard injection
-- stealing foreground focus
-- constraining host cursor movement
-- relying on absolute desktop coordinates
-- manipulating unrelated desktop windows
-
-Preferred mechanisms:
-
-- Android emulator-local input
-- ADB
-- accessibility/UI hierarchy
-- semantic test IDs
-- emulator screenshots/framebuffer
-- app instrumentation
-- deterministic fixtures
-
-The user must remain able to work normally while development runs.
-
-## Emulator policy
-
-- Default to one dedicated Android emulator/AVD.
-- Coder subagents should not each launch an emulator.
-- The orchestrator owns expensive runtime/integration QA.
-- Headless/background execution is preferred.
-- A visible emulator is acceptable if automation remains emulator-local and does not steal host input.
-
-## Android runtime QA (ARTEMIS)
-
-- Google ARTEMIS is the authoritative Android runtime/device-QA controller. Its
-  checkout is external at `D:\Tools\artemis`; do not clone, vendor, or copy it
-  into this repository.
-- Use ARTEMIS `doctor`, the supported Codex MCP server, and
-  `mobile_run_task`/`mobile_manage_task`/`mobile_inspect_trace` for natural-
-  language device journeys. Use Flash for short smoke coverage and Pro for
-  stateful workout, resume, diagnostic, and checkpointed journeys.
-- Configure provider credentials only in the external ARTEMIS environment
-  file. Never print, commit, place in repository configuration, or expose a
-  credential in logs, traces, screenshots, or agent messages. Do not run
-  ARTEMIS's broad `mcp --install all` bootstrap in this repository.
-- Keep one dedicated AVD and verify it through ADB/ARTEMIS. Runtime automation
-  must remain emulator-local and must not move the host cursor, inject host
-  keyboard input, or steal desktop focus.
-- `scripts/android/` is limited to AVD provisioning, APK install/reset,
-  hierarchy/screenshot/logcat capture, and diagnostics. It is not a gameplay
-  driver and must not grow a second runtime controller.
-- Preserve semantic IDs/accessibility labels, deep links, deterministic seeds,
-  versioned game/scoring metadata, structured diagnostics, and safe
-  development-only fixture controls so ARTEMIS can drive observable app state.
-- The offline runtime-QA contract validator remains a deterministic repository
-  gate; external ARTEMIS traces are evidence but are not copied into Git.
-
-## Day and night modes
-
-### Day mode
-
-Prioritize workstation coexistence:
-
-- up to 7 coder agents when useful
-- one emulator
-- restrained expensive build/test concurrency
-- light risk-based validation after waves
-- no host-input interference
-
-### Night mode
-
-May use more CPU/RAM and heavier validation. Still default to one emulator until evidence proves multiple emulators are beneficial.
-
-The user explicitly selects the mode; never infer it from the clock.
-
-## Validation model
-
-Normal post-wave validation is risk-based, not exhaustive.
-
-Use `.agent/IMPACT_MAP.md` to map changed areas to required checks. Shared Game SDK changes should exercise representative canary games rather than the entire eventual catalog.
-
-Critical/High regressions block the next feature wave, including:
-
-- app does not build/start
-- major normal workflow crash
-- data loss/corruption
-- progression/currency corruption
-- backup/restore corruption
-- major existing feature unusable
-- serious sync-integrity failure
-- meaningful security issue
-
-Medium/Low findings may be documented into durable debt/backlog without derailing the active campaign.
-
-Never fake green. If a required check cannot run, record `NOT VALIDATED` or `BLOCKED`, not `PASS`.
-
-Do not hide flaky tests with blind retries, arbitrary sleeps, or disabling. Quarantine only understood non-blocking flakes with documented closure criteria.
-
-## QA instrumentation requirements
-
-Design for autonomous observability and reproducibility:
-
-- stable semantic IDs/test IDs
-- deterministic RNG seeds
-- injectable/test clock where date/time matters
-- fixture/state injection
-- fast force-win/force-loss/timeout paths where safe
-- structured logs/diagnostics
-- failure screenshots
-- game/scoring/generator version metadata
-- recent automation action trace when practical
-
-Dangerous QA controls must be disabled/unavailable in production builds.
-
-## Architecture rules
-
-- React Native + Expo + TypeScript is the preferred stack unless a documented ADR demonstrates a serious blocker.
-- SQLite is canonical local persistence.
-- Core app is offline-first.
-- Motion uses React Native's `Animated` through the shared `usePressFeedback`
-  hook. `react-native-reanimated` is present in the tree only as a required
-  `expo-router` peer dependency (Change 071 measured this; it is not a first-party
-  dependency and has zero imports). Skia is allowed where a game benefits from
-  richer rendering.
-- Do not introduce Swift/Kotlin native modules without demonstrated need and an ADR for substantial native architecture.
-- Each game is a self-contained module plugging into a shared mandatory Game SDK.
-- Maximize independently editable modules and minimize shared-file hotspots to support swarm development.
-- Generated registries/indexes/types must be deterministic and generated, not hand-maintained.
-- Persistent formats and scoring/generator rules must be versioned.
-
-## Major architecture changes
-
-A subagent must not independently launch a major architectural rewrite outside its packet. Escalate to the orchestrator, write an ADR under `docs/adr/`, then proceed only if the change is consistent with the constitution.
-
-## Dependencies
-
-Agents may install/update dependencies autonomously when needed. Prefer stable/current compatible releases, not upgrade churn. Foundational dependency replacement requires an ADR.
-
-Never commit secrets, provider keys, signing credentials, Supabase secrets, or tokens.
-
-## Documentation/state discipline
-
-After each meaningful swarm wave or major milestone:
-
-- update `.agent/STATE.md`
-- update `.agent/VALIDATION.md`
-- update `.agent/CURRENT_CAMPAIGN.md` progress
-- update `.agent/BACKLOG.md` / `.agent/KNOWN_ISSUES.md` if necessary
-- add an ADR for consequential architecture changes
-- commit and push coherent progress
-
-Do not update durable state after every trivial edit; checkpoint at meaningful recovery boundaries.
-
-## Comments
-
-Preserve and add useful inline comments for invariants, algorithms, synchronization assumptions, QA hooks, and non-obvious intent. Do not add noise comments that merely restate obvious code.
-
-## Success contract for a normal goal session
-
-A successful continuation should normally leave:
-
-- active campaign materially advanced or completed
-- parallel work safely converged
-- Critical/High regressions repaired
-- appropriate light validation passed
-- durable state synchronized
-- `main` buildable/startable
-- meaningful work committed and pushed
-- no temporary worktrees/branches left behind
-- blockers/remaining work explicitly recorded
-
-## Cross-project UX, DX, and AX principles
-
-Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout.
-
-Make the best decision that will elevate all three: the user experience (UX), developer experience (DX), and agent experience (AX) always, without breaking anything.
+- **Stack:** React Native + Expo + TypeScript (`apps/mobile/AGENTS.md` links exact Expo v57 docs), SQLite local persistence, Skia where richer 2D rendering helps. Each game is a self-contained module plugging into the shared Game SDK.
+- **Parallel work:** Partition write ownership cleanly across subagents (up to 7 concurrent coders); converge shared hotspots (package manifests, registries, schemas, global config) in one place.
+- **Key validation commands:**
+  - `node scripts/validate-repo-state.mjs`
+  - `cd apps/mobile && npm run typecheck && npm run test:ci && npm run lint`
+  - `node scripts/generate-game-registry.mjs --check`
+- **Living docs:** `ONBOARDING.md` (machine/iOS/Android setup), `docs/PROJECT_CONSTITUTION.md` (product baseline & safeguards), `docs/ARCHITECTURE.md`, `docs/GAME_SDK.md`, and `.agent/` (for active campaign/hardening state when applicable). Code and Git history always outrank chat memory.
