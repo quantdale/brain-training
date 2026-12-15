@@ -36,7 +36,7 @@ remediation → `743c75ae` game-world overhaul → `c668ba76` Vercel deploy →
 | Source audit of `743c75ae`…`33bbd387` | **NOT DONE** |
 | Expo web export + live browser checks (393×852, 1100×820, light/dark) | Done on the experimental commits, browser only |
 | Automated tests / lint / typecheck during the experiment | **NOT RUN** (owner directive). Jest suites written for the Atelier UI are expected to be stale or failing |
-| Hosted CI (4 required workflows) at the final SHA | See the final GitHub Actions run. Not stabilized; a red result is a known limitation, not a regression to chase |
+| Hosted CI (4 required workflows) at the parking SHA | **FAIL** at `40af8eaa`. The provenance validator rejects the 8 new games (8 errors across 43), which stops App CI and both native build smokes before they compile. Repository Integrity `cli-contracts` also fails, as it already did at `9bbcb53e`. Left unrepaired by owner directive (no stabilization). The push used the documented admin bypass |
 | Native Android (emulator or physical) of the new UI | **NOT VALIDATED** |
 | iOS (simulator or physical) | **NOT VALIDATED** |
 | TalkBack / VoiceOver, 60/120 FPS hardware, real haptics/SFX | **NOT VALIDATED** |
@@ -46,7 +46,7 @@ remediation → `743c75ae` game-world overhaul → `c668ba76` Vercel deploy →
 
 1. Codex review incomplete. Do not cite it as qualification.
 2. No source audit after `8b83c087`.
-3. Test suite, lint and typecheck have not been reconciled with the new UI. Expect red CI.
+3. Test suite, lint and typecheck have not been reconciled with the new UI. Hosted CI is **red**; the first blocker is missing provenance metadata for the 8 new games.
 4. Native-device qualification of the game-world UI is outstanding on both platforms.
 5. World artwork JPGs are 0.5–0.9 MB each; the web entry bundle is ~4.8 MB. Not optimized.
 6. External ARTEMIS LLM journeys are still blocked by the `401` provider key in `D:\Tools\artemis\.env` (outside the repo; untouched).
@@ -86,7 +86,7 @@ These paths are listed in `.git/info/exclude` so the working tree reads clean.
 4. `node scripts/validate-repo-state.mjs`.
 5. Read this file, then `.agent/STATE.md` (top section) and `.agent/KNOWN_ISSUES.md`.
 6. Decide the first campaign with the owner. Natural candidates, in order:
-   - a. Reconcile Jest/lint/typecheck with the game-world UI and get the 4 required CI workflows green.
+   - a. Add provenance records for the 8 new games, then reconcile Jest/lint/typecheck with the game-world UI and get the 4 required CI workflows green.
    - b. Native Android qualification of the new UI (Release build on the dedicated AVD, then physical ARM64), then iOS.
    - c. Rerun the Codex review once credits exist (owner decision; do not buy credits autonomously):
      `"<prompt>" | & "C:\Program Files\WindowsApps\OpenAI.Codex_<ver>\app\resources\codex.exe" exec --ephemeral -s read-only -m gpt-6.3-astra -c 'model_reasoning_effort="high"' -`

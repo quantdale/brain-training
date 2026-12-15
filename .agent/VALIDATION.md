@@ -8,7 +8,8 @@
 | Independent read-only source audits | Approve, **only through `8b83c087`** |
 | Expo web export + browser checks (393×852, 1100×820, light/dark) | Done for `743c75ae`…`33bbd387`; web only |
 | Jest / ESLint / `tsc` | **NOT RUN** during the experiment (owner directive) |
-| Hosted CI (4 required workflows) at parking SHA | Not stabilized. See GitHub Actions for the actual result |
+| Hosted CI (4 required workflows) at parking SHA `40af8eaa` | **FAIL**, all 4. Provenance validator: 8 errors across 43 games (new games lack provenance), which blocks App CI, Android and iOS smokes before compile. Repository Integrity `cli-contracts` fails (also failed at `9bbcb53e`). Not repaired (owner: no stabilization) |
+| Vercel web build of `40af8eaa` | READY (`dpl_DyiKM5AauWznxADbpEpqzaJfPNfn`); unauthenticated request → 302 to Vercel SSO |
 | Native Android / iOS runtime of the new UI | **NOT VALIDATED** |
 
 The 2026-12-08 entries below qualify the **Atelier** build (`91f1d5e3`), not the current `main`.
