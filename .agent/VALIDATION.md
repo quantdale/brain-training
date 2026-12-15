@@ -1,3 +1,18 @@
+# Parking closeout — 2026-12-15 (game-world implementation on `main`)
+
+| Check | Result |
+| --- | --- |
+| `node scripts/validate-repo-state.mjs` | PASS (at parking commit) |
+| `node scripts/validate-secrets.mjs` | CLEAN, 4058 tracked text files (before parking docs commit) |
+| Codex `gpt-6.3-astra` / high / read-only | **BLOCKED / INCOMPLETE** (OpenAI credits exhausted) |
+| Independent read-only source audits | Approve, **only through `8b83c087`** |
+| Expo web export + browser checks (393×852, 1100×820, light/dark) | Done for `743c75ae`…`33bbd387`; web only |
+| Jest / ESLint / `tsc` | **NOT RUN** during the experiment (owner directive) |
+| Hosted CI (4 required workflows) at parking SHA | Not stabilized. See GitHub Actions for the actual result |
+| Native Android / iOS runtime of the new UI | **NOT VALIDATED** |
+
+The 2026-12-08 entries below qualify the **Atelier** build (`91f1d5e3`), not the current `main`.
+
 # Final Closeout & Maintenance Freeze Verification — 2026-12-08 (`91f1d5e3`+)
 
 - **Workout async race remediation (`91f1d5e3`):** `apps/mobile/src/app/__tests__/continuous-workout.test.tsx` **11/11 passed** (adding rapid `Skip next` → `Continue →`, duplicate `Skip next`, `Take a break` exit during pending skip, and `skipToLeg` rejection recovery); `workout-ui.test.tsx` **16/16 passed**; `tsc --noEmit` exit 0.

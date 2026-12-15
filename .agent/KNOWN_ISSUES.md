@@ -1,4 +1,15 @@
-# Atelier Redesign (`081`–`087`) reconciliation — 2026-12-08
+# Parking state — game-world implementation on `main` (2026-12-15)
+
+Open issues. Full list in [`docs/PARKED.md`](../docs/PARKED.md) § Known limitations.
+
+- **Codex review incomplete.** `gpt-6.3-astra` round 1 stopped when the OpenAI workspace ran out of credits. No complete Codex review exists for any commit.
+- **No source audit after `8b83c087`.** The game-world overhaul, Vercel web deploy, 8 new games and Worlds tile grid were checked in the Expo web build only.
+- **Test, lint and typecheck have not been reconciled** with the new UI. Atelier-era Jest suites are expected to be stale. Hosted CI at the parking SHA may be red.
+- **Native qualification outstanding.** Android emulator, physical ARM64, iOS Simulator, physical iOS, TalkBack/VoiceOver and frame-rate checks were not run for the new UI.
+- **Assets not optimized.** World JPGs are 0.5–0.9 MB each; the web entry bundle is about 4.8 MB.
+- **ARTEMIS LLM journeys** are still blocked by the external `401` provider key (untouched).
+
+# Atelier Redesign (`081`–`087`) reconciliation — 2026-12-08 (historical; Atelier no longer canonical)
 
 - **Resolved in `081`–`087` + `fix/087-qualification-remediation` (`91f1d5e3`):** 3D domain emblem/cover visual clash (replaced with flat-2D Atelier emblems -88.5% and 35 unified flat-2D covers); dark answer border contrast & 4-tier WCAG AA surface contrast; unindexed workout provenance `LIMIT 500` & equal-timestamp rating tie-breaking; non-atomic session+workout writes; uncleaned backup picker cache & undisclosed Merge streak-inventory conflict; raw touch-target literals & `<44dp` pencil-grid controls; timer epoch leaks & tutorial interaction gaps; catalog redundancy (`42 → 35` active games with 7 append-only tombstones preserving history); inter-game workout double-tap friction (`Continue →` now launches Legs 2..N directly into gameplay while deferring for first-play tutorials); async race between `handleSkipLeg`, `handleContinueNextLeg`, `handleLegComplete`, and `handleDirectExit` (`91f1d5e3`); Progress 12-week Activity heatmap 5-column stretched layout bug; Profile sensory card visible helper subtitles.
 - **Explicitly deferred under owner Maintenance Freeze (2026-12-08):**

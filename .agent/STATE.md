@@ -1,5 +1,33 @@
 # Durable Project State
 
+> **PARKED INDEFINITELY (2026-12-15) — owner directive.** Canonical entry point: [`docs/PARKED.md`](../docs/PARKED.md).
+> No active development, no successor campaign, no automatic resumption.
+
+## Parking closeout — 2026-12-15
+
+- **Canonical implementation changed:** `experiment/brio-reboot` was fast-forwarded into `main`, with explicit owner authorization to merge and push. `main` is now the Brain Training game-world implementation, replacing the Atelier `081`–`087` UI:
+  - 43 games
+  - Quest/Blitz/Worlds/Atlas/Camp dock
+  - Worlds cartridge grid with tile previews
+  - New UI in `apps/mobile/src/brio/`, artwork in `apps/mobile/assets/world/`
+- **Verification is incomplete; do not misread it:**
+  - Codex `gpt-6.3-astra` review: BLOCKED (OpenAI credits exhausted).
+  - Independent source audits: cover only up to `8b83c087`.
+  - `743c75ae`…`33bbd387`: checked in the Expo web build only.
+  - Tests/lint/typecheck: not run during the experiment.
+  - Native Android and iOS: NOT VALIDATED.
+  - Review records: [`docs/reviews/2026-12-14-codex-review/`](../docs/reviews/2026-12-14-codex-review/README.md).
+- **Web preview:** `https://brain-training-mu.vercel.app`. Vercel project `quantdales-projects/brain-training`, Vercel Authentication protected. Redeploy with `node scripts/deploy-web-preview.mjs`.
+- **Branches:**
+  - Experimental and abandoned branches were deleted locally and on `origin` after being archived as `archive/*` tags (see `docs/PARKED.md`).
+  - `docs/product-first-philosophy` (an unmerged AGENTS.md rewrite) was archived as a tag, not merged.
+- **Workspace cleanup:**
+  - Deleted about 14 GB of disposable QA runs, caches and native build outputs.
+  - All QA SQLite snapshots, backup JSON files and raw Codex records were archived first to `local-archive/` (local only).
+  - Mistakenly deleted one manifest-listed local file: the Atelier `contact-sheet-light-dark.png`. It can be regenerated from `9bbcb53e`.
+- **Resumption:** follow `docs/PARKED.md` § Resumption procedure.
+- The 2026-12-08 freeze notes below are historical. They describe the Atelier version, which is no longer canonical.
+
 > **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED (2026-12-08)**
 > Owner temporarily shelving `quantdale/brain-training` to focus on other repositories (particularly StudyMaker). Governance keeps `activeCampaign: "080-native-product-quality"` (`ACTIVE`) solely because `scripts/validate-repo-state.mjs` only supports `ACTIVE` or terminal `VALIDATED` and physical-device qualification is explicitly deferred. Do **not** auto-start successor campaigns.
 

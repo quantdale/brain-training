@@ -2,6 +2,8 @@
 
 ## Current status — read this first
 
+> **PARKED INDEFINITELY (2026-12-15):** The owner has parked Brain Training until they explicitly decide to resume. `main` is the game-world implementation (formerly `experiment/brio-reboot`). Do **not** start any campaign, feature, redesign or stabilization work. Read [`docs/PARKED.md`](../docs/PARKED.md) for current state, known limitations and the resumption procedure. The 2026-12-08 freeze block below is historical.
+
 > **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED (2026-12-08):** The owner has temporarily shelved active development on `quantdale/brain-training` to focus on other repositories (particularly StudyMaker). Do **not** auto-start a successor campaign, redesign, or speculative refactor. To resume, follow the short resumption procedure in `.agent/STATE.md`.
 
 **Active campaign:** `080-native-product-quality` (preserved as `ACTIVE` in `.agent/GOVERNANCE.json` only because `validate-repo-state.mjs` requires either `ACTIVE` or hardware-`VALIDATED`; active execution is frozen by owner directive). Live execution state is `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.

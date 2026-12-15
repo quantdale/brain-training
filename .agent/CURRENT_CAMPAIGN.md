@@ -3,7 +3,9 @@
 **Campaign id:** `080-native-product-quality`
 **Status:** ACTIVE
 **Mode:** day
-**Owner Operational State:** **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED** *(2026-12-08: owner temporarily shelving repository to focus on StudyMaker; `Status: ACTIVE` is preserved solely to satisfy `validate-repo-state.mjs` schema without falsifying terminal `VALIDATED` status. Do not auto-activate successor campaigns.)*
+**Owner Operational State (2026-12-15, supersedes below):** **PARKED INDEFINITELY.** `main` now carries the game-world implementation, not the Atelier version this campaign file describes. Campaign 080's native-quality goals are untouched and unmet for the new UI. `Status: ACTIVE` remains only to satisfy `validate-repo-state.mjs`. It is not authorization to work. See [`docs/PARKED.md`](../docs/PARKED.md).
+
+**Previous Owner Operational State:** **DEVELOPMENT FROZEN — PERSONAL-USE CANDIDATE — REMAINING HARDWARE QUALIFICATION DEFERRED** *(2026-12-08: owner temporarily shelving repository to focus on StudyMaker; `Status: ACTIVE` is preserved solely to satisfy `validate-repo-state.mjs` schema without falsifying terminal `VALIDATED` status. Do not auto-activate successor campaigns.)*
 
 **2026-12-08 Final Closeout & Maintenance Freeze (`fix/087-qualification-remediation`, code SHA `91f1d5e3`):**
 - **Workout async race condition resolved (`91f1d5e3`):** Eliminated rapid `Skip next` → `Continue →`, duplicate `Skip next`, exit-during-skip, and rejected-skip races in `apps/mobile/src/app/workout/[key].tsx` and `leg-complete-beat.tsx` via synchronous `skippingRef`/`completingLegRef` mutexes, `mountedRef`/`opEpochRef` lifecycle invalidation, `pendingBeatRef`, and `busy` button disabling (`11/11` tests in `continuous-workout.test.tsx`).

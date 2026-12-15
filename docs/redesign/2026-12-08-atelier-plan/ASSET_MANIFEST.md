@@ -17,7 +17,7 @@
 | `docs/redesign/2026-12-08-atelier-plan/mockups/06-gameplay-domains-5-8.jpg` | 522,937 | `4e348df7286f793e3a01a8ef639e9c2838372bc8c8de90a682000fdf7bc1cf6d` |
 | `docs/redesign/2026-12-08-atelier-plan/mockups/07-tutorial-and-standalone-results.jpg` | 491,626 | `93f7ad55dd072aa34edd7d4e85b0cc10ea8ca8d0357a801eb18ab60426c92daa` |
 | `docs/redesign/2026-12-08-atelier-plan/mockups/08-progress-and-profile-light-dark.jpg` | 573,937 | `a5988d855eca70acecb16f7fc626fd7b42de3443066af0cae0adac3da937df0c` |
-| `qa-artifacts/087-qualification/contact-sheet-light-dark.png` | 621,120 | `004d10c0a9cc9a704b214e2df37b82f52a2bee12ff5e321ec075676d5afb79f8` |
+| `qa-artifacts/087-qualification/contact-sheet-light-dark.png` | 621,120 | `004d10c0a9cc9a704b214e2df37b82f52a2bee12ff5e321ec075676d5afb79f8` — **deleted by mistake in the 2026-12-15 parking cleanup** along with the disposable `087-qualification` QA run. It was a screenshot composite of the superseded Atelier UI. To regenerate, build `9bbcb53e` and capture again. |
 
 ---
 

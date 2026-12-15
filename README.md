@@ -3,7 +3,12 @@
 Closed-source, offline-first brain-training application for Android and iOS
 (React Native + Expo + TypeScript), built autonomously by coding agents.
 
-> **Status:** mature implementation. A 42-game catalog ships on a shared
+> **PARKED (2026-12-15).** `main` is the illustrated game-world version of
+> Brain Training (43 games). Verification is incomplete, and native-device
+> qualification is outstanding. See [docs/PARKED.md](docs/PARKED.md) for current state and
+> how to resume. The status paragraph below describes the earlier Atelier build.
+>
+> **Status (historical):** mature implementation. A 42-game catalog ships on a shared
 > GameHost architecture, with Workout V3 (signal-ranked selection over
 > short/standard/extended/domain-focus templates, truthful per-game reasons,
 > reroll economics), adaptive progression, achievements, quests, rewards/cosmetics, analytics,
