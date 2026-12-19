@@ -1,52 +1,58 @@
-# Evidence ledger and adversarial review
+# Verification & Coverage Matrix + Adversarial Review Log
 
-[Review index](README.md) · [Register](Register.md) · [Directory coverage](Inventory.md)
+[Audit Index](README.md) · [Executive Summary](EXECUTIVE_SUMMARY.md) · [Consolidated Findings Register](Register.md) · [Open Questions](OPEN_QUESTIONS.md)
 
-## Scope of the verdict
+**Audited Code Baseline:** `cad27da31b7fea66f137c30ab07a5200f45deee5` (clean isolated worktree on `audit/parked-forensics-20261219` with exact `npm ci` install of `cad27da3` `package-lock.json`; zero modifications to tracked production, test, config, or workflow files).
 
-VERIFIED means directly checked for the stated property on cad27da3. PARTIALLY VERIFIED marks a demonstrated component with a missing real-world step. NOT VERIFIED marks a missing observation. BLOCKED records a gate that prevented the next check. NOT APPLICABLE excludes actions outside this review. A verified failure is still a failure. Confidence quantifies how strongly evidence supports the finding, separate from impact.
+---
 
-| Boundary | Verdict | Observation and limits |
+## 1. Verification Status Matrix
+
+**Classification Key:** `VERIFIED` = directly checked/executed on `cad27da3` for the stated property; `PARTIALLY VERIFIED` = source/probes verified, live device/browser/real-data boundary missing; `NOT VERIFIED` = no live observation; `BLOCKED` = upstream gate or external dependency prevented check; `NOT APPLICABLE` = outside non-implementation audit charter.
+
+| Dimension / Boundary | Verdict | Exact Observed Evidence & Boundaries |
 |---|---|---|
-| Identity and park | VERIFIED | git status, branch, history, ls-remote and GitHub runs. Only the new review branch contains audit work. [SYS-05](Systems.md) explains the active compatibility flag. |
-| State and OpenSpec | VERIFIED | node scripts/validate-repo-state.mjs passed, reporting 080. openspec list --json still showed 087 in progress with four of six tasks. openspec validate --all --strict --no-interactive passed 221/221. node scripts/generate-spec-store.mjs --check matched 149 specs to deltas. No behavioral assertion follows. |
-| Review-only OpenSpec lifecycle | NOT APPLICABLE | No active change, normative delta, implementation checklist or archive operation. Relative links, finding IDs and file ranges checked independently. |
-| Catalog | VERIFIED | Generator --check matched. 43 manifest directories, entry modules and loader references. All 43 named Jest module-shape cases passed. The encompassing registry-membership suite failed 25/175 tests. |
-| Individual play | PARTIALLY VERIFIED | All 43 covered in [GA](GA.md), [GB](GB.md), [GC](GC.md), [GD](GD.md). Source, differential examples and selected engine probes. No end-to-end play claim. Blitz assessed separately. |
-| Integration | VERIFIED | Two isolated Node SQLite controls in [Integration](Integration.md) reproduced rating divergence and reward reporting. Version packing was compared to the SDK. Native behavior inferred only where code is shared. |
-| History and recovery | PARTIALLY VERIFIED | [DB](DB.md) reports 46 passing targeted tests and browser adapter probes. No old installation or private backup was opened. |
-| Performance | PARTIALLY VERIFIED | [Systems](Systems.md) measures the six session reads. [Assumptions](Assumptions.md) counts calendar-chain work. No production device or energy profile. |
-| Supply chain and privacy | PARTIALLY VERIFIED | Lockfile and installed package spot checks, configuration, picker, disclosure, cache lifecycle and 52 synthetic dependency-validator checks. No comprehensive advisory, credential history, traffic or binary analysis. |
-| Type safety | VERIFIED | Local noEmit failed with 38 diagnostics including two test-only missing exports. See [QA-03](QA.md). |
-| CI and build | BLOCKED | The four [GitHub runs](QA.md) failed. The Android and iOS steps did not establish compiler results. No release signing or publishing. |
-| UX and accessibility | PARTIALLY VERIFIED | Route and semantic inspection. No screenshots, visual regression claims, physical touch, audio playback, real screen reader, user testing or long-term studies. |
-| Runtime qualification | NOT VERIFIED | No ARTEMIS trace, installed matching Android binary, iOS Simulator run or web session assessed. No activation, reset, install or device manipulation. |
-| Scientific claims | NOT VERIFIED | [External research](Assumptions.md) informs interpretation. No product-specific transfer experiment. |
+| Git baseline, branch state & parked status | **VERIFIED** | `git status`, `git show-ref`, `git log`, `git ls-remote origin`, `gh run list`, `gh api .../jobs`. Canonical `origin/main` is `cad27da3`; `audit/parked-forensics-20261219` is `b2e9341d`; local `main` had 85 unrelated uncommitted edits (preserved untouched via isolated worktree). |
+| Hermetic repository validators (17 scripts) | **VERIFIED** | 13/17 PASS; **4/17 FAIL**: `validate-provenance --check` (8 errors/43 games), `validate-provenance --self-test` (FAIL), `validate-cli-contracts` (FAIL via provenance self-test), `generate-covers --check` (throws on 43 vs 35). |
+| OpenSpec strict validation & spec store | **VERIFIED** | `npx --yes @fission-ai/openspec@1.9.0 validate --all --strict --no-interactive`: **221/221 PASS**; `generate-spec-store --check`: **149 specs OK**; `openspec list --json`: `087` remains `in-progress (4/6)`. |
+| TypeScript (`tsc --noEmit`) | **VERIFIED** (FAIL) | Exit `2`, **38 diagnostics** (`31` `TS2551`, `2` `TS2614`, `2` `TS2307`, `2` `TS2322`, `1` `TS2339`). |
+| Whole-package ESLint (`eslint .`) | **VERIFIED** (FAIL) | Exit `1` across `1,652` files: **333 errors (25 files) + 5 warnings (2 files)** (`317` `react-hooks/refs`, `12` `set-state-in-effect`, `4` `purity`, `3` `import/first`, `2` unused disable directives). |
+| Production dependency audit | **VERIFIED** (FAIL) | `node scripts/validate-dependency-audit.mjs` exited `1`: **4 unallowlisted moderate+ advisories** (`css-what` ×3, `semver` ×1). `devDependencies` not audited by script. |
+| Full Jest suite + signal integrity | **VERIFIED** (FAIL) | Parallel `--maxWorkers=3 --json`: **64 failed / 630 passed / 4 skipped (698 suites); 254 failed / 7,574 passed / 5 classified skips (7,833 tests); 4/4 snapshots failed** (`validate-jest-signal.mjs`: exit `0`, 0 unclassified skips). Isolated `--runInBand` on worker-crashing `session-header.layout.test.tsx`: **3 failed / 1 passed / 4 total** (reconciling `b2e9341d`'s 65 failed suites / 7,837 tests). All 64/65 failing suites classified. |
+| Node QA suites (`18` `*.test.mjs` files) | **VERIFIED** (FAIL) | **330 passed / 7 failed (337 tests)**: 2 genuine regressions (`native-game-sweep.test.mjs:182` stale fake SHA; `verify-game-evidence.test.mjs:31` hardcoded 42 games), 5 environmental Windows WSL `/bin/bash` failures in `avd-launch.test.mjs`. |
+| Hosted CI (4 workflows on `cad27da3` & `9bbcb53e`) | **BLOCKED / VERIFIED** | All 4 workflows on `cad27da3` (`49444285673`, `49444285577`, `49444285568`, `49444285547`) FAILED at provenance/cli-contracts before compile/test. Also verified `9bbcb53e` run `49412452218` failed on dependency audit + coverage floors (refuting `docs/PARKED.md:39`). |
+| Expo web export & asset byte audit | **VERIFIED** | `npx expo export --platform web` exited `0` (`17.7 MB`, `4.57 MB` entry JS). Asset audit confirmed `11.05 MB` across `80` files (`8.71 MB` `assets/world/`), `app-icon.png` JPEG magic `ffd8ffe0` = byte-identical to `app-icon-game.jpg`. |
+| Dependency & runtime API probes | **VERIFIED** | Direct inspection of `react-native@0.86.3` (`StyleSheetExports.js`: `absoluteFillObject = false`), `react-native-web@0.21.2` (`true`), `expo@57.0.34` `bundledNativeModules.json` vs `package-lock.json` (**7 locked packages behind**), 43 `game.json` secondary-domain skew, and `theme/contrast.ts` `auditPalette()` (**70/520 WCAG failures**: 35 Light + 35 Dark; yellow `PegSymbol` = `2.43:1`). |
+| Core SQLite & portability suites | **PARTIALLY VERIFIED** | 46/46 targeted tests PASS (`migration-matrix`, `import-integrity-audit`, `atomic-trigger-boundary`, `workout-roundtrip-audit`); Node SQLite replay verified `INT-01`–`03` and `DB-01`/`DB-04`; full 13-table static check clean. No physical-device crash, power-loss, real file picker, or live browser multi-tab test. |
+| Gameplay (all 43 games + Blitz 5-in-1 + SDK) | **PARTIALLY VERIFIED** | All 8 new games (32 files), Blitz (3,687 LOC), SDK (20 files), 6 Flagships, and 29 Atelier games audited in source + Node scoring/generator probes. Zero device playtesting, human feel testing, or ARTEMIS runs on `cad27da3`. |
+| Product UX, accessibility & performance | **PARTIALLY VERIFIED** | Full route/component/contrast/geometry/asset audit + 6-read SQLite scaling benchmark. Zero live screenshots, TalkBack/VoiceOver speech, 60/120 FPS `gfxinfo`, Hermes heap, or longitudinal user studies on `cad27da3`. |
+| Native Android & iOS compilation / runtime | **NOT VERIFIED / BLOCKED** | Blocked in CI by `QA-01`; no clean Gradle/Xcode build, physical ARM64/iOS install, or ARTEMIS journey (`openai` 401 externally) executed for `743c75ae`–`cad27da3`. |
+| Code modification / remediation | **NOT APPLICABLE** | Strictly prohibited by non-implementation audit mandate. |
 
-## Counterchecks that changed the assessment
+---
 
-Eight specialist investigations covered four catalog groups, persistence, UX, release and privacy. The lead traced architecture, progression, history, workouts and shared score persistence. Three separate read-only challenges examined the initial systems findings, game and UX claims, then late integration findings. These are independent source reviews in the same workspace. They are not independent device replications.
+## 2. Adversarial Review & Falsification Log
 
-- **Historic audits.** Compare repository `docs/audits/production-readiness/FINDINGS.md:13` with `apps/mobile/src/db/schema.ts:12–39` and `db/migrate.ts:111–118,232–233` under src. The legacy fractional-row issue now has normalization before v14. It was not reissued from stale text. Likewise the previous additive-rating and reorder-only critiques in ADR-0009 no longer describe the principal path. The new unit mismatch and neutral fallback are different problems.
-- **User impact.** A successful prior read limits SYS-01. A legacy maximum can mask SYS-02. UX-01 and SYS-01 were one failure, counted once. The explicit parked override and consent required for file selection reduced SYS-05 and SP-01 to Low. Neither is evidence of malicious activity.
-- **Gameplay.** One game deliberately tests the zero-switch penalty. The fairness problem is the seed-dependent opportunity to switch. Current Match probes contrast fast indiscriminate taps and slow correct play. They do not rank equally fast strategies. Workout weighting was rechecked with a reachable 3.5 weight and the reroll branch was traced separately.
-- **Production contracts.** The type errors prompted a direct comparison of locally installed native and web exports, not an assumption of a crash. A separate SQLite replay falsified the possibility that the rating repository normalizes the oversized input back to the intended level. The coin ledger contradicts a lost-currency allegation. Raw semantic strings narrow the version finding to inconsistent integer encoding.
-- **Release confidence.** Diagnosis of a stale Tap Rush mock does not classify the other failures in that selection. A stopped workflow says nothing conclusive about later build steps. Current hosted evidence is for cad27da3, distinct from the parking report's parent commit.
+After completing 6 specialist investigations (`Architecture`, `Persistence/Progression`, `Security/Release`, `New Games/Blitz/SDK`, `35 Pre-Existing Games`, `UX/Performance/Research`), **two independent read-only adversarial reviewers** attempted to falsify every major claim before finalizing the register. Below is the complete record of claims refined, downgraded, or invalidated:
 
-## Residual blind spots
+| Initial Specialist Claim | Adversarial Verdict | Exact Evidence & Final Disposition |
+|---|---|---|
+| **`P2-01` (High):** Wipe/Replace leaves Today permanently stuck in skeleton loading until app restart | **INVALIDATED as High → Downgraded to Low fragility** | Reviewer A traced returning from `/data-management` → `useBrioJournal` `useFocusEffect` → `useDbData` synchronously resets `loaded: false` during render (`use-db-data.ts:129-141`) then `true` in `finally` (`173`), toggling `evidenceReady` and re-triggering `useWorkout`'s `getOrCreate`. Retained only as Low architectural fragility (`P2-01`). |
+| **`ARCH-01` (`SYS-06`):** Claimed `WorldBackdrop` pushes `<SafeAreaView>` off-screen and `PauseOverlay` pushes Resume/Quit off-screen | **UPHELD as Critical WITH Yoga Corrections + 2 Worse Native Breakages Found** | Reviewer A proved `Image.{android,ios}.js` overrides intrinsic height with `height: '100%'`, which collapses to **`0px`** inside an auto-height parent (so `WorldBackdrop` vanishes rather than pushing `<SafeAreaView>`, and standard `PauseOverlay` keeps games obscured via explicit root `position: 'absolute'`). Simultaneously proved **two worse definite-height breakages**: `TodayScreen` workout SVG pushes all 4 island nodes down by `trailHeight`, and `GamesScreen` full-bleed images clip all 8 Realm Portal titles/badges — alongside Blitz's broken anti-peek pause overlay, `GameCartridgeTile`, `GamePreviewModal`, and `GameResults`. |
+| **`S4-05` (`SYS-11`, High):** Claimed unmemoized `useGameSession` tears down Echo Pulse's 32ms beat timer every 32ms | **Echo Pulse 32ms thrash FALSIFIED → Downgraded to Medium** | Reviewer B proved Echo Pulse's 32ms interval (`memory-nback-pulse/screen.tsx:700-711`) only mutates `countdownAnim.setValue(ratio)` (zero `setState`). Upheld the **20Hz web `keydown` listener churn** in Beacon Drift & Current Match (`SYS-11`, Medium). |
+| **`F2` (`QA-04`, High):** Claimed 14 orphaned component files (`3,037 LOC`) are dead in production | **Refined count (14 → 6 dead + 9 tutorial-only) — UPHELD High** | Reviewer B proved 9 of those component files are still mounted by `components/tutorial.tsx`, leaving **6 truly dead files (`1,049 LOC`)** and exposing **tutorial-vs-live UI divergence** plus **2 crashing regression suites** (`input-ownership`, `lifecycle-regressions` — independently confirmed in Jest JSON!). |
+| **`F3` (`GAME-04`, High):** Claimed `stoneTray` inner width = `313dp` and 5×5 Hard overflows `360dp` Android | **Refined exact math (`310dp`) — UPHELD High** | Reviewer B verified `stoneTray` inner width is **`310dp`** (6×6 Expert overflows universally on EVERY device including desktop: `336dp` Android / `312dp` iOS-Web-Desktop), while 5×5 Hard fits standard `360dp` Android (overflows `< 354dp` Android / `< 334dp` iOS-Web). |
+| **`F4` (`GAME-07`, High):** 13 pre-existing games accumulate wrong-answer time into speed | **UPHELD factually → Downgraded High → Medium** | Reviewer B spot-checked 6/6 and confirmed, but noted `accuracy` multiplies the formula (`0%` = `0.0`), making this a non-monotonic equal-accuracy scoring flaw rather than a pure-mashing farm. |
+| **`P2-05` (Medium):** `domain-insights.ts` `windowMovement` drops first in-window delta | **Downgraded to Opportunity (`OPP-01`)** | Reviewer A found `analytics/__tests__/analytics.test.ts:186` explicitly pins `last - first = 0` for 1-session windows — a documented product-semantics choice, not an implementation bug. |
+| **`S4-03` (`GAME-02`, High):** Mirror Mosaic double-clear claim | **Refined (completion protected; non-final taps vulnerable)** | Reviewer B verified `roundResolvedRef` prevents double-clearing the round, while non-final tile taps still double-count and multi-touch clobbers `matchedKeys`. Echo Pulse & Brevity Trim upheld as High. |
+| **`P2-10` (Medium):** Rewards concurrent `db.transaction()` | **Refined to Low (native-only UX toast)** | Reviewer A verified `AsyncQueue` serializes Web cleanly; native throws `SQLiteReentrantTransactionError` caught safely with zero ledger corruption. |
+| **`SEC-01` (High):** Vercel web hosting security | **Refined to Medium** | Reviewer A noted impact is bounded today by personal-preview static offline SPA with no backend auth/cookies/secrets (would escalate to High if opened publicly). |
+| **`DB-05` (High on Web):** Web backup export failure | **Rated Medium overall (High on Web)** | Consistent with `DB-01`–`DB-03` severity calibration under personal-preview scope. |
+| **`ARCH-02`/`P2-03` (`SYS-02`, High):** Blitz wipe resurrection | **Refined to Medium (exact OR-guard conditions)** | Reviewer A pinned the exact condition: post-wipe runs either silently drop new legitimate bests (when neither metric beats pre-wipe max) OR resurrect wiped values into SQLite (when one metric beats pre-wipe max). |
 
-The inventory records files at group level and separates static reachability from actual execution. Binary artwork, historical review corpora, command recipes, auxiliary scripts and dormant product seams did not receive line-by-line inspection. Per-game timing and tutorial inspection varies in depth. The separate specialist runs for GA, GB and GC lacked terminal summaries at handoff and are not counted as passes. GD reported 936/941 passing. Overlapping runs must never be summed. No store, cloud deployment or signing account was changed.
+---
 
-## Full Jest run at convergence
+## 3. Residual Unexamined Boundaries
 
-**VERIFIED failure.** On Windows under apps/mobile, `node node_modules/jest/bin/jest.js --ci --runInBand --silent --no-cache --testPathPatterns='(rating/|workout/|registry/|progression/|sdk/|data-portability/|brio/)'` exited 1 after 1901.471 seconds. The plural filter was unintended for installed Jest 29.7.0. An independent --listTests check using the same option returned 698 files, agreeing with the full inventory. The command ran the broad suite. No snapshots were updated.
-
-| Unit | Passed | Failed | Skipped | Total |
-|---|---:|---:|---:|---:|
-| Suites | 629 | 65 | 4 | 698 |
-| Tests | 7,574 | 258 | 5 | 7,837 |
-| Snapshots | 0 | 4 | 0 | 4 |
-
-The command retained only the terminal summary and tail, including `apps/mobile/src/components/__tests__/app-tabs.a11y.test.ts:13`. This establishes aggregate status, not a complete failure taxonomy. Do not add the separate catalog or specialist test counts to these totals. Four snapshot differences in one suite do not establish four visual regressions. CI's blocked Jest step is a different observation. The complete individual failure list, lint and native runs remain unverified.
-
-Final local checks compared the 37 IDs, titles, severities and confidences with the register, matched every manifest ID to the inventory and an individual game report, checked internal Markdown destinations and heading fragments, and screened explicit source ranges for file and line bounds. Context-dependent shorthand still requires reading the enclosing game entry. Line bounds do not by themselves validate the interpretation.
+- Binary artwork visual review on native displays, historical campaign evidence trees (`docs/redesign/evidence/`, `docs/certification/`, `docs/bugfixes/`), historical `.agent/_tasks` / `checkpoints`, and IDE config files were inventoried only.
+- Live Vercel HTTP response headers / SSO behavior, live native Android/iOS compilation and runtime execution, physical-device frame pacing/battery/thermal profiles, and TalkBack/VoiceOver assistive walkthroughs remain outside this read-only audit boundary.

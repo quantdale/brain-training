@@ -1,50 +1,54 @@
-# Brain Training · independent parked-state review
+# Brain Training — Comprehensive Forensic Repository Audit
 
-**19 December 2026 · Review only · [cad27da31b7fea66f137c30ab07a5200f45deee5](https://github.com/quantdale/brain-training/commit/cad27da31b7fea66f137c30ab07a5200f45deee5)**
+**Review-Only OpenSpec Initiative · Resumed & Expanded Audit · 19 December 2026**
+**Audited Code Baseline:** [`cad27da31b7fea66f137c30ab07a5200f45deee5`](https://github.com/quantdale/brain-training/commit/cad27da31b7fea66f137c30ab07a5200f45deee5) (canonical parked `origin/main`)
+**Audit Branch:** `audit/parked-forensics-20261219` (resumed from prior checkpoint `b2e9341d`, zero application/implementation modifications)
 
-## Executive summary
+> **STRICT NON-IMPLEMENTATION BOUNDARY:** This directory is a strictly review-only OpenSpec investigation. The repository remains **parked indefinitely** per [`docs/PARKED.md`](../../../docs/PARKED.md). No application code, tests, schemas, dependencies, CI workflows, assets, active campaigns, or normative OpenSpec deltas were modified.
 
-**Release readiness is unproven.** The most consequential confirmed product defect is a disagreement over the units used for difficulty. All eight games introduced in 1aaf0e8e send oversized values into shared rating calibration. In a controlled SQLite replay a Normal result of 40% lifted Math from 1000 to 1010. With the SDK baseline the same result lowered it to 997. The difference also reached secondary domains. The write was atomic and returned success. The same writer obscured five earned coins in its response and produced inconsistent version metadata. [Replay and caller map](Integration.md)
+---
 
-The second High finding is a qualification failure. All four hosted checks failed before they could supply the intended evidence. Independent typechecking found 38 diagnostics. Local Jest reported 258 failed tests across 65 failing suites, with four snapshot failures. Native compilation and runtime remain unproven. A browser preview cannot resolve the native style mismatch identified in 31 locations. [Workflow evidence](QA.md) · [Native layout](Systems.md)
+## Audit Verdict Snapshot
 
-**37 findings — 0 Critical, 2 High, 22 Medium, 11 Low, 2 Opportunity.** Severity reflects current exposure, including the restricted web preview. No confirmed compromise, catastrophic native data loss or universal launch failure surfaced. There is no security clearance or release endorsement here. [Ranked register](Register.md)
+**Not release-ready on any target platform (Android, iOS, or public Web); native Android/iOS builds have a Critical systemic layout/anti-peek blocker (`SYS-06`), all four hosted CI lanes are red (`QA-01`), and the game-world expansion (`743c75ae`–`33bbd387`) introduced severe scoring, accessibility, cosmetics, and verification regressions that were invisible in the Expo web preview.**
 
-## Reading guide
+- **Total Deduplicated Findings (Post-Adversarial Review):** **86** (`1 Critical · 14 High · 46 Medium · 20 Low · 5 Opportunity`)
+  - *Retained & re-verified from prior `b2e9341d` checkpoint:* 37 findings (1 escalated Medium→Critical [`SYS-06`], several extended with newly proven downstream impacts).
+  - *Newly discovered & adversarially upheld in this resumed audit:* 49 additional findings across all 18 previously unexamined subsystems, full 43-game + Blitz 5-in-1 line-by-line forensics, full Jest JSON taxonomy, ESLint, dependency audit, asset/WCAG probes, and platform/release verification.
+  - *Adversarially falsified / downgraded (kept out of inflated severities):* `P2-01` (Today permanent skeleton after wipe — disproved via `useDbData` `loaded` toggle, downgraded to Low fragility), `S4-05` Echo Pulse 32ms timer-thrash overclaim (falsified; 20Hz web `keydown` churn upheld as Medium), `P2-05` (`windowMovement` endpoint formula — intentionally test-pinned, reclassified to `OPP-01`), `F2` dead-file count corrected from 14 to 6 dead + 9 tutorial-only, and `SYS-06` Yoga math sharpened (`WorldBackdrop` collapses to `0px` while `TodayScreen` SVG & `GamesScreen` Realm Portals break definite-height layouts).
 
-| Review question | Evidence |
-|---|---|
-| What is here, which services connect to routes, and what did reviewers miss? | [Inventory, dependency graph and coverage matrix](Inventory.md) |
-| How do state, navigation, recovery, rendering and history costs interact? | [Architecture, reliability and performance](Systems.md) |
-| Which session results can be wrong despite a successful commit? | [Rating, currency and provenance replay](Integration.md) |
-| What survives upgrade, import, retry and browser reload? | [Persistence and data integrity](DB.md) |
-| Where do data and permissions cross trust boundaries? | [Security, privacy and dependencies](SP.md) |
-| Which games can be reached and how do they play? | [43-game index](Inventory.md) · [Attention and flexibility](GA.md) · [Language and logic](GB.md) · [Math and memory](GC.md) · [Speed and spatial](GD.md) |
-| How does the consumer journey behave? | [Product, feedback and accessibility](UX.md) · [Blitz](Systems.md) |
-| What do scores, streaks and workouts actually measure? | [Research, assumptions and workout experiments](Assumptions.md) |
-| What do tests and delivery workflows establish? | [Testing, CI, Android, iOS and web](QA.md) |
-| How strong is each conclusion? | [Register](Register.md) · [Verification and independent challenges](Evidence.md) |
+---
 
-## OpenSpec review charter
+## Navigation Index (All 16 Logical Deliverables + Per-Realm Game Ledgers)
 
-This is a non-normative sibling of changes and specs. It creates no behavioral requirement, activation, task list or completion state. The generated store remains untouched. The structure follows the investigation behind a change, separating purpose here, current behavior in the specialist papers, scenarios in the evidence records and unresolved questions below. The CLI validates existing changes and specifications. It has no review-paper validator. This directory is checked separately.
+| # | Deliverable | Document | Core Scope |
+|---|---|---|---|
+| 1 | **Executive Summary** | [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) | Overall verdict, top risks, severity breakdown, key conclusions |
+| 2 | **Repository Inventory** | [Inventory.md](Inventory.md) | Complete 5,330-file map, 100% subsystem coverage matrix, 43-game catalog index, asset footprint, route closure |
+| 3 | **Architecture Audit** | [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md) | System boundaries, 3-era design split, ADR-0008/Reanimated contradiction, navigation contracts, dead/dormant modules |
+| 4 | **Correctness & Reliability Audit** | [CORRECTNESS_RELIABILITY_AUDIT.md](CORRECTNESS_RELIABILITY_AUDIT.md) | Native `absoluteFillObject` Yoga failures, Blitz post-wipe resurrection, double-tap/multi-touch races, `studio-persist` contract bugs, lifecycle/reentrancy |
+| 5 | **Persistence & Data Integrity Audit** | [DB.md](DB.md) | SQLite v1–16, native vs `expo.web.ts` IndexedDB risks, Web backup export failure, 13-table portability audit, streaks/economy/quests/achievements/tombstones |
+| 6 | **Security & Privacy Audit** | [SP.md](SP.md) | QA-hook audit across all 43 games, backup security controls, Vercel web hosting gaps, 4 unallowlisted production advisories, secret/offline/CI hygiene |
+| 7 | **Performance Audit** | [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md) | 11.05 MB asset footprint, JPEG-in-PNG duplicate, 17.7 MB web export / 4.57 MB entry bundle, duplicate mount SQLite fetch storms, `ScrollView` 43-tile mount, analytics stack-overflow, workout `O(days)` loop |
+| 8 | **Gameplay Audit** | [GAMEPLAY_AUDIT.md](GAMEPLAY_AUDIT.md) | Master 43-game + Blitz 5-in-1 + Shared Game SDK audit, scoring exploits, fake Adaptive modes, 3-tier fragmentation, catalog redundancy |
+| 8a | *Attention & Flexibility Ledger* | [GA.md](GA.md) | Per-game forensic records for 6 Attention + 4 Flexibility games |
+| 8b | *Language & Logic Ledger* | [GB.md](GB.md) | Per-game forensic records for 5 Language + 6 Logic games |
+| 8c | *Math & Memory Ledger* | [GC.md](GC.md) | Per-game forensic records for 6 Math + 6 Memory games |
+| 8d | *Speed & Spatial Ledger* | [GD.md](GD.md) | Per-game forensic records for 5 Speed + 5 Spatial games |
+| 9 | **Product & UX Audit** | [UX.md](UX.md) | 70/520 WCAG 2.1 contrast failures, dead cosmetics, invisible active quests/achievements, misleading "3 GAMES" packs, fake Mastery, write-only Favorites, a11y lockouts, verified defects vs product hypotheses |
+| 10 | **Testing & QA Audit** | [TESTING_QA_AUDIT.md](TESTING_QA_AUDIT.md) | Complete taxonomy of all 64/65 failing Jest suites & 254/258 failing tests, 333 ESLint errors, 38 `tsc` errors, 17 repo gates, 330/337 Node QA tests, hollow/crashing flagship tests, CI forensics |
+| 11 | **Platform & Release Audit** | [PLATFORM_RELEASE_AUDIT.md](PLATFORM_RELEASE_AUDIT.md) | Android/iOS build & signing readiness, 7 locked Expo packages behind `expo@57.0.34`, `minSdk` 24 vs API 31, `with-deterministic-version`, `certify-clean-checkout`, Vercel web deploy |
+| 12 | **Research & Product Assumptions** | [Assumptions.md](Assumptions.md) | Cognitive transfer literature, Attention 24-secondary-domain skew, `brainIndex` vs `computeComposite`, Workout v4 reroll downgrade, 9 overlapping gamification loops |
+| 13 | **Consolidated Findings Register** | [Register.md](Register.md) | Complete deduplicated, severity-ranked master register of all 86 findings |
+| 14 | **Verification & Coverage Matrix** | [Evidence.md](Evidence.md) | Exact command receipts, `VERIFIED`/`PARTIALLY VERIFIED`/`NOT VERIFIED`/`BLOCKED` matrix, and full adversarial falsification log |
+| 15 | **Open Questions** | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Unresolved engineering, native-runtime, data-history, hosting, and product uncertainties |
+| 16 | **Final Audit Synthesis** | [FINAL_SYNTHESIS.md](FINAL_SYNTHESIS.md) | Cross-system failure patterns, foundational root causes vs symptoms, platform readiness verdict, strategic options |
 
-**Baseline.** Initial local main, tracking main and live origin HEAD agreed. No initial tracked edits or untracked files were reported. Live branch enumeration returned only main. GitHub open PR and issue queries returned empty lists, which say nothing about parked debt. The audit branch is audit/parked-forensics-20261219. The history runs from the earlier 081 integrity work at 9f2efa8a through the game-world overhaul 743c75ae, browser persistence c668ba76, expansion 1aaf0e8e, tile interface 33bbd387 and parking 40af8eaa followed by the evidence correction cad27da3. The project remains indefinitely parked under [the owner record](../../../docs/PARKED.md). Campaign 080 and the unfinished 087 checklist were not resumed.
+*Retained companion deep-dives from `b2e9341d` (updated with cross-references):* [Systems.md](Systems.md) · [Integration.md](Integration.md) · [QA.md](QA.md)
 
-## Final synthesis
+---
 
-1. **The strongest integrity boundary protects atomic writes better than semantic meaning.** Session identity, ledger ownership and transactional workout movement are substantive controls. A rating with the wrong units can still pass them all. Calibration affects domain history, which influences later recommendations. This gives INT-01 wider consequences than an isolated label defect.
-2. **Catalog breadth exceeds the consistency of the evidence players receive.** Task Switch can omit switches, Word Scramble changes the perfect-score ceiling with the draw, and indiscriminate No responses in Current Match averaged about 0.559 in a controlled sample. Echo Pulse offers Adaptive without a responsive schedule. These games test different capabilities. A common numeric range alone does not make their outcomes interchangeable.
-3. **The main trust risk is ambiguous state.** An unavailable history can look empty, a browser save can succeed in memory but fail at storage, and earned coins can disappear from feedback while remaining in the ledger. A consumer seeing any of these cannot infer which records are safe. The three mechanisms require different evidence.
-4. **The strongest positive evidence remains narrow.** Static catalog parity, passing module shapes and selected migration tests have value. They coexist with stale tests, red CI, missing native observations and contradictory session outputs. The central product uncertainty is whether a returning player can trust progress and comfortably complete the next session.
+## OpenSpec Review Charter & Baseline Provenance
 
-## Open questions by consequence
-
-- How many real histories contain incompatible challenge values, and how often did those values alter later domain selection? The synthetic counterexample establishes possibility and direction for one case. No personal histories were examined.
-- Can a fresh native install complete tutorial, play, interruption, result, reboot and workout continuation under both appearance modes? Are preview dismissal and pause usable under large text, TalkBack and VoiceOver? These need observations tied to a binary.
-- During browser quota failure, competing tabs or interrupted hydration, which exact snapshot survives the next launch? The in-memory adapter probes isolate failure paths without measuring field frequency.
-- Can an old Blitz maximum outlive a wipe through a retained tab? Can a stale screen reintroduce it? Persistence and component lifetime are separate here.
-- Do players understand the difference between activity streaks, covered dates, XP, best scores and ability estimates? Does priority weighting support confidence or repeatedly crowd out preferred games? No longitudinal or transfer study was available.
-- Which remaining failing assertions describe consumer regressions versus historical interfaces? Test volume cannot allocate blame. See [verification limits](Evidence.md).
-
-No application implementation, specification deltas, campaign files, dependencies, tests or release artifacts are part of this review.
+- **Isolation from normative OpenSpec store:** `openspec/reviews/parked-forensics/` is a non-normative sibling of `openspec/changes/` and `openspec/specs/`. It adds no behavioral deltas, no implementation checklists, no active change activation, and no completion claims. Both `npx @fission-ai/openspec@1.9.0 validate --all --strict --no-interactive` (`221/221 PASS`) and `node scripts/generate-spec-store.mjs --check` (`149 specs OK`) remain clean and untouched.
+- **How this audit resumed `b2e9341d` safely:** At resumption on 2026-12-19, canonical `origin/main` was `cad27da3`, `audit/parked-forensics-20261219` (local & remote) was `b2e9341d` (identical to `cad27da3` in all code/config/test files, adding only the initial 878-line review in `openspec/reviews/parked-forensics/`), while the local workstation checkout of `main` had unrelated uncommitted modifications (85 modified + 13 untracked files) plus an existing detached worktree `scaling-baseline-b2e9341d`. To guarantee zero contamination and strict preservation of unrelated working-tree changes, all inspection, clean `npm ci`, static gates, Jest JSON runs, Expo web export, and read-only Node probes executed inside a dedicated isolated worktree on `audit/parked-forensics-20261219` (`cad27da3` code tree).

@@ -43,14 +43,21 @@ Each row is PARTIALLY VERIFIED through source. Test anchors identify what the as
 | spatial-mental-rotation | Target comparison (screen.tsx:629), shape description and rounded time announcement (components/block-shape.tsx:236, components/timer-bar.tsx:46). reducer.ts:44–62,155–182 adapts and resolves expiry. scoring.ts:31 gives zero for wrong or late. | __tests__/geometry.property.test.ts:46–56 verifies rotation identities. Rendered silhouette ambiguity and speech timing need observation. |
 | spatial-mirror-mosaic | Reflected stone tutorial (screen.tsx:238–275), row/column labels (1059,1127), mirrored tones (engine.ts:377–384). Correctness is location membership, no color choice (screen.tsx:720–737). Wrong taps lose points (779–780). | GD-01. No local test directory. The two-tone presentation may imply an extra task. Whether players infer one is unknown. |
 
+## Expanded Forensic Findings (Resumed Audit Cross-References)
+
+In addition to `GD-01`–`GD-04` above, line-by-line review of all 10 Speed & Spatial games and full Jest JSON capture confirmed the following findings (registered in [Register.md](Register.md) and detailed in [GAMEPLAY_AUDIT.md](GAMEPLAY_AUDIT.md)):
+
+- **`spatial-mirror-mosaic` (Mirror Mosaic):** `QA-01`, `INT-01`–`03`, `GAME-02` (`roundResolvedRef` protects round completion, but non-final tile taps lack a ref lock → double-tap inflates `correctTaps`/`score` and multi-touch drops keys from `matchedKeys`), `GAME-03` (1 tap + 14 Expert timeouts = `0.3000`; 1 fast clear + 13 timeouts = `0.4818`), `UX-03` (6×6 tiles shrink to `36–43px` `< 44px`), `GC-01` note (`progressionFloor` forces failing tier-0 Adaptive players onto 6×6 tier-3 at round 7+).
+- **`speed-symbol-match` (Current Match):** `SYS-06` (`rimFlash` uses `StyleSheet.absoluteFillObject`, rendering as permanent in-flow `8×8` box above pedestal on native), `QA-01`, `INT-01`–`03`, `SYS-11` (20Hz web `keydown` listener churn via unmemoized `useGameSession`), `GC-01`/`GD-03` (static decoy unlock at index 16 + unchanged `"Same as previous?"` caption), `ARCH-12` (missing `assertExhaustive`).
+- **`speed-order-sweep` (Order Sweep):** `GAME-03` (`normalizeOrderSweepResult` omits `wrongTaps` completely — blind mashing with 50 wrong taps scores **`0.9200`**; additive `0.6*clear + 0.4*speed` lets 1 fast tap [`0.4120`] beat 18/30 steady clears), `OPP-02` (overlaps richer `math-value-ordering`).
+- **`speed-tap-rush` (Tap Rush):** `GAME-03` (additive `0.6*acc + 0.4*speed` over hits only lets 1 fast hit + 29 misses [`0.4160`] beat 15/30 careful hits [`0.32`]), `GD-04` (broken restart callback-ownership mock confirmed in full Jest JSON).
+- **`speed-reaction-time` (Reaction Time — Flagship):** `GAME-03` (failed "Too slow" GO taps `< 2200ms` enter `reactions` → **`0/10` passed, `0` score yields `0.5000` normalized!**), `QA-04` (`trigger.tsx` & `button.tsx` tutorial-only while `lifecycle-regressions.test.tsx` crashes with `TypeError: waitTrigger is not a function` and `stimulus-depth.test.tsx` tests dead/tutorial `trigger.tsx`), `A11Y-01` (`goEyebrow` `~2.6:1`, `holdWord` `4.40:1`).
+- **`spatial-coordinate-turn`, `spatial-fold-match`, `spatial-grid-nav`, `spatial-mental-rotation` (Flagship):** `GAME-07` (all 4 accumulate wrong-answer elapsed/remaining time into speed/efficiency; in `spatial-mental-rotation`, 5/6 correct + 1 instant blind miss scores `+0.068` higher than 5/6 + 1 thoughtful miss), `OPP-02` (`spatial-coordinate-turn` & `spatial-fold-match` mechanically overlap stronger `spatial-grid-nav` & `spatial-mirror-mosaic`).
+- **Clean pre-existing game (modulo shared `A11Y-01` token contrast):** `speed-quick-compare` (AT-08 correct-only speed scoring, unambiguous proximity generator).
+
 ## Evidence limits
 
-No literal ID matches for the two studio games in mobile *.test.* searches. Indirect registry coverage remains possible. SDK launch, timing and completion inspected selectively. Tutorial accuracy sampled, no complete tutorial walkthroughs. No ARTEMIS, screen reader, physical latency, process death, workout replay, battery or live database verification. No independent cognitive transfer claim. Similarity between speed challenges cannot establish boredom without observed use.
-
-
-## Local test evidence
-
-From apps/mobile, Node Jest --runInBand --no-cache with pattern `games/(speed-|spatial-)|mirror-mosaic|symbol-match` exited 1 in 216.903 seconds. 74/76 suites passed, 936/941 tests passed. Only the output tail was retained. Four failures and the other suite remain unattributed. This is a red selection, not evidence that all failures share the cause below.
+No literal ID matches for the two new studio games in mobile `*.test.*` searches; `catalog-persistence-matrix.test.tsx` fails on both (`spatial-mirror-mosaic` missing `FORCE_WIN_TEST_ID`, `speed-symbol-match` `<44dp` target violation). Live device latency, screen reader speech, process death, and cognitive transfer remain NOT VERIFIED. Full Jest JSON taxonomy is recorded in [TESTING_QA_AUDIT.md](TESTING_QA_AUDIT.md) and [Evidence.md](Evidence.md).
 
 ### GD-04 | Low | High | Tap Rush restart ownership test stops before checking replay
 
