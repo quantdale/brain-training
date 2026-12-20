@@ -1,6 +1,6 @@
 # Game SDK Contract — Bootstrap Requirements
 
-**Status:** implemented — see "Concrete TypeScript API" below for the live contracts (`apps/mobile/src/sdk/`), used by all 42 catalog games. The "Phase 1" label is historical; rating/progression shipped outside the SDK hook seam (see "Scoring pipeline"). The requirements in this section remain binding.
+**Status:** implemented — see "Concrete TypeScript API" below for the live contracts (`apps/mobile/src/sdk/`), used by all 43 catalog games (35 classic + 8 studio). The "Phase 1" label is historical; rating/progression shipped outside the SDK hook seam (see "Scoring pipeline"). The requirements in this section remain binding.
 
 Every production game must integrate through the shared SDK rather than reinventing cross-cutting infrastructure.
 
@@ -55,9 +55,9 @@ This section supersedes the bootstrap requirements above with the concrete contr
 | Module | Exports | Notes |
 | --- | --- | --- |
 | `version.ts` | `SDK_VERSION`, `RNG_ALGORITHM_VERSION` | `RNG_ALGORITHM_VERSION = 'mulberry32-v1'`; bump on RNG algorithm change |
-| `version-pack.ts` | `packVersion`, `unpackVersion`, `ABSENT_VERSION_NUMBER` | The ONE definition of how `major.minor.patch` becomes the `INTEGER NOT NULL` version column (constitution §21). Order-preserving; each component clamped to 0–999 so an overflow cannot reorder versions; an ABSENT version packs to `0` (sorts first) rather than throwing, because `GameDefinition.generatorVersion` is `string \| null` for non-procedural games. Replaces 42 per-game copies. |
+| `version-pack.ts` | `packVersion`, `unpackVersion`, `ABSENT_VERSION_NUMBER` | The ONE definition of how `major.minor.patch` becomes the `INTEGER NOT NULL` version column (constitution §21). Order-preserving; each component clamped to 0–999 so an overflow cannot reorder versions; an ABSENT version packs to `0` (sorts first) rather than throwing, because `GameDefinition.generatorVersion` is `string \| null` for non-procedural games. Replaces per-game copies across all 43 games. |
 | `rng.ts` | `createRng(seed)`, `normalizeSeed(seed)`, `Rng` | xmur3 → mulberry32; pure int32 math, cross-engine deterministic |
-| `numeric.ts` | `clamp01`, `meanOf`, `bestOf`, `accuracyOf`, `meanSpeedOf`, … | Canonical math helpers. Single-sourced in Change 066 so 42 games cannot each round differently. |
+| `numeric.ts` | `clamp01`, `meanOf`, `bestOf`, `accuracyOf`, `meanSpeedOf`, … | Canonical math helpers. Single-sourced in Change 066 so catalog games cannot each round differently. |
 | `exhaustive.ts` | `assertExhaustive` | Reducer exhaustiveness: passing the switch's residual action to this call is the compile-time ASSERTION, so an unhandled action stops the build and names the member. At runtime the branch is reachable only for a value outside the declared union, and it throws rather than silently returning state. |
 | `module-surface.ts` | `assertGameModuleSurface`, `inspectGameModuleSurface`, `GameModuleSurfaceError`, `REQUIRED_MODULE_MEMBERS` | The RUNTIME half of a game module's contract. `game.json` is validated by `defineGame`; a module whose `default` export is missing or is not a component is invisible to `tsc` and breaks only when a player opens the game. Requires `default` (a component); `gameDefinition` is checked when present, and only for id agreement. |
 | `perf.ts` | `markGameSessionStart`, `startPerfMeasure`, `PERF_EVENTS` | Dev-only marks/measures that open the latency windows the probes read; no-ops in release. |
@@ -111,7 +111,16 @@ Generated content is reproducible from `(RNG_ALGORITHM_VERSION, gameVersion, gen
 
 **The integer version columns are a SORTABLE INDEX, not the record of record.** `game_sessions.game_version` / `generator_version` / `scoring_version` are `INTEGER NOT NULL` and are produced by `packVersion` (`version-pack.ts`): `major*1e6 + minor*1e3 + patch`, each component clamped to 0–999 so the packing stays order-preserving and an out-of-range component cannot silently reorder versions. The full strings always travel with the raw result and the diagnostic metadata, so packing loses nothing — a version bump is always interpretable. An ABSENT version (`null`, which `GameDefinition` permits for non-procedural games) packs to `0`, which sorts below every real version; it does not throw, because the column is `NOT NULL` and throwing would crash the session-persist path the first time a genuinely non-procedural game shipped.
 
-Games do not write this packing themselves: the per-game `versionToNumber` exports delegate to `packVersion`, so the encoding is defined once rather than 42 times. A malformed version string still throws rather than defaulting, because a silently-defaulted value is indistinguishable from another version.
+Games do not write this packing themselves: the per-game `versionToNumber` exports delegate to `packVersion`, so the encoding is defined once across all 43 games. A malformed version string still throws rather than defaulting, because a silently-defaulted value is indistinguishable from another version.
+
+## Module layouts & provenance enforcement (binding)
+
+Catalog games under `apps/mobile/src/games/<id>/` follow one of two layouts:
+
+- **Classic layout (35 games):** `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, `screen.tsx` (plus optional `content/` and `components/`).
+- **Studio layout (8 games):** `engine.ts` (consolidates generation, difficulty, and scoring), `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed sessions through `src/components/game-host/studio-persist.ts`.
+
+Both layouts require `game.json` (`gameVersion`, `generatorVersion`, `contentVersion`) and `versions.ts` (`SCORING_VERSION`, `versionToNumber`). `node scripts/validate-provenance.mjs --check` validates packed SQLite versions for every game and requires a strictly increasing version bump when any challenge-identity file (classic `generator.ts`, `difficulty.ts`, `scoring.ts`, `content/*`, `content-validation.ts`; studio `engine.ts`; or any local file transitively imported by them) changes.
 
 ## Scoring pipeline (binding)
 

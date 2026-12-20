@@ -10,18 +10,40 @@ Build the closed-source, offline-first Android+iOS brain-training product define
 
 At the beginning of every fresh session or after context compaction:
 
-1. Read this file completely.
-2. Read `docs/PROJECT_CONSTITUTION.md`.
-3. Read `.agent/GOVERNANCE.json`.
-4. Read `.agent/GOAL.md`.
-5. Read `.agent/STATE.md`.
-6. Read `.agent/CURRENT_CAMPAIGN.md`.
-7. Read `.agent/KNOWN_ISSUES.md` and `.agent/VALIDATION.md`.
-8. Inspect `git status`, current branch, recent history, and remote state.
-9. Run `node scripts/validate-repo-state.mjs`.
-10. Reconcile documentation/state with actual code before making changes.
+1. Read `docs/PARKED.md` first for current operational status (whether development is active or parked).
+2. Read this file completely (`AGENTS.md`); read `apps/mobile/AGENTS.md` when touching mobile app code, UI, or games.
+3. Read `docs/PROJECT_CONSTITUTION.md`.
+4. Read `.agent/GOVERNANCE.json`.
+5. Read the compact active durable-state summaries (~13 KB total; full history is archived in `.agent/archive/`):
+   - `.agent/GOAL.md`
+   - `.agent/STATE.md`
+   - `.agent/CURRENT_CAMPAIGN.md`
+   - `.agent/KNOWN_ISSUES.md` and `.agent/VALIDATION.md`
+6. Inspect `git status`, current branch, recent history, and remote state.
+7. Run `node scripts/check-fast.mjs` (or `node scripts/validate-repo-state.mjs` alone for durable-state governance only).
+8. Reconcile documentation/state with actual code before making changes.
 
 The repository, code, and Git history outrank remembered chat context.
+
+## Fast verification workflow
+
+All fast validators are zero-dependency Node scripts that work identically from the repository root or `apps/mobile`:
+
+```bash
+node scripts/check-fast.mjs                         # ~1.2s — 12 hermetic repo validators (CWD-independent)
+node scripts/check-fast.mjs --file <path> [--test]  # ~2.6–4.9s — strict impact-map plan + targeted ESLint from apps/mobile CWD + optional colocated Jest
+node scripts/check-fast.mjs --all                   # ~4.3s — 12 default checks + secret scan + CLI contracts
+node scripts/check-fast.mjs --scripts-tests         # all Node script test suites (scripts/**/*.test.mjs)
+node scripts/validate-affected.mjs --strict <paths...> # strict impact-map coverage check (exit 1 on unmatched)
+npm --prefix apps/mobile run typecheck              # incremental tsconfig.json (~4.9s warm)
+npm --prefix apps/mobile run lint                   # expo lint (app source tree)
+```
+
+For ESLint outside `expo lint` (test infra, config plugins, mobile scripts), run from `apps/mobile` CWD — do **not** run `npx --prefix apps/mobile eslint` from the repository root on Windows (it resolves config from the wrong CWD):
+
+```bash
+cd apps/mobile && npx eslint jest plugins scripts
+```
 
 ## Meaning of "continue development"
 
@@ -216,11 +238,8 @@ Dangerous QA controls must be disabled/unavailable in production builds.
 - React Native + Expo + TypeScript is the preferred stack unless a documented ADR demonstrates a serious blocker.
 - SQLite is canonical local persistence.
 - Core app is offline-first.
-- Motion uses React Native's `Animated` through the shared `usePressFeedback`
-  hook. `react-native-reanimated` is present in the tree only as a required
-  `expo-router` peer dependency (Change 071 measured this; it is not a first-party
-  dependency and has zero imports). Skia is allowed where a game benefits from
-  richer rendering.
+- Motion in `apps/mobile/src/` currently uses React Native's `Animated` through the shared `usePressFeedback` hook (alongside `react-native-svg` for vector graphics). `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` remain installed as required/optional peers of `expo-router`/`react-native-drawer-layout` and are authorized for first-party gameplay/motion by `docs/adr/0008-first-party-reanimated-gesture-svg.md`, currently with 0 direct imports in `apps/mobile/src/`. Skia is allowed only if profiling proves SVG + Reanimated insufficient (ADR-0008).
+- For mobile-specific navigation (5-tab Brio shell), the 43-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
 - Do not introduce Swift/Kotlin native modules without demonstrated need and an ADR for substantial native architecture.
 - Each game is a self-contained module plugging into a shared mandatory Game SDK.
 - Maximize independently editable modules and minimize shared-file hotspots to support swarm development.

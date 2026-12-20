@@ -6,7 +6,7 @@ This is the canonical bootstrap entry point for a new workstation or a fresh cod
 
 1. Clone the repository and enter its root.
 2. Confirm the intended repository/branch and fetch current `origin/main`.
-3. Read the repository control-plane documents before changing code: `AGENTS.md`, `README.md`, `docs/PROJECT_CONSTITUTION.md`, `.agent/STATE.md`, `.agent/CURRENT_CAMPAIGN.md`.
+3. Read the repository control-plane documents before changing code: `docs/PARKED.md`, `AGENTS.md`, `apps/mobile/AGENTS.md`, `README.md`, `docs/PROJECT_CONSTITUTION.md`, `.agent/STATE.md`, `.agent/CURRENT_CAMPAIGN.md`.
 4. Install/verify the machine prerequisites below.
 5. Enable the committed agent integrations and repository-local skills.
 6. Restore dependencies from lockfiles/pins; do not casually upgrade them during bootstrap.
@@ -21,7 +21,7 @@ Credentials, API keys, signing material, account logins, licensed models/assets,
 
 **Required machine tools**
 - Git
-- Node.js compatible with Expo 57 / TypeScript 6 and npm
+- Node.js 22 (pinned in `.nvmrc`), compatible with Expo 57 / TypeScript 6, and npm
 - Android Studio/Android SDK + platform-tools/ADB for Android work
 - JDK required by the installed Expo/Android toolchain
 - Chromium/Playwright only when a campaign needs browser tooling
@@ -88,7 +88,7 @@ cd ../..
 node scripts/validate-repo-state.mjs
 ```
 
-Expo dependencies are pinned under `apps/mobile/package.json` (Expo 57 / React Native 0.86.3). Device journeys are repository-owned and ADB-local.
+Expo dependencies are pinned under `apps/mobile/package.json` (Expo 57 / React Native 0.86.3). Android device journeys run through the external Google ARTEMIS checkout (`D:\Tools\artemis`) using emulator-local ADB input (no host mouse/keyboard), while `scripts/android/` holds repository-owned provisioning and diagnostics helpers only.
 
 
 ## 5. Editor/LSP baseline
@@ -100,21 +100,24 @@ The editor is optional; the language servers are not. Agents should have diagnos
 ## 6. Baseline verification
 
 ```bash
-node scripts/validate-repo-state.mjs
+# Fast hermetic pre-flight (12 default validators, or --all to add secrets + CLI contracts)
+node scripts/check-fast.mjs
+node scripts/check-fast.mjs --all
+node scripts/validate-affected.mjs --strict <changed-paths...>
+
+# App-level gates
+npm --prefix apps/mobile run typecheck
+npm --prefix apps/mobile run test:ci
+npm --prefix apps/mobile run lint
 cd apps/mobile
-npm run typecheck
-npm run test:ci
-npm run lint
-npx eslint .          # whole app package: also covers jest/ and plugins/
-npx expo-doctor       # 20/21 acceptable: known upstream patch drift (advisory,
-                      # weekly gate); the push-path gate is
-                      # scripts/validate-expo-alignment.mjs (hermetic)
+npx eslint jest plugins scripts   # covers test infra, config plugins, mobile scripts (run from apps/mobile CWD)
+npx expo-doctor                   # 20/21 acceptable: known upstream patch drift (advisory,
+                                  # weekly gate); the push-path gate is
+                                  # scripts/validate-expo-alignment.mjs (hermetic)
 cd ../..
-node scripts/generate-game-registry.mjs --check
-node scripts/validate-provenance.mjs --check
-node scripts/validate-task-ownership.cjs
-node scripts/validate-offline.mjs --check
 ```
+
+For targeted file-level iteration (strict impact plan + Windows-safe ESLint + optional colocated Jest), run `node scripts/check-fast.mjs --file <path> [--test]`. To run all Node script tests, run `node scripts/check-fast.mjs --scripts-tests`.
 
 A fresh machine is considered **development-ready** only when the applicable non-external gates above pass. Hardware/device/signing/account gates may remain explicitly blocked if the repository already classifies them that way.
 

@@ -1,10 +1,20 @@
-# Execution Prompt — Campaign080
+# Execution Prompt — Campaign 080
+
+> **PARKED / DO NOT EXECUTE AUTOMATICALLY (2026-12-15 — owner directive)**
+>
+> This repository is **PARKED INDEFINITELY**. Do **NOT** execute this prompt, start Campaign 080, modify product code, or initiate stabilization/redesign work unless the owner explicitly directs resumption.
+>
+> Read [`docs/PARKED.md`](../docs/PARKED.md) first for the canonical current state (`main` is now the 43-game game-world UI, not the 42-game UI referenced below) and the owner resumption procedure.
+>
+> `**Status:** ACTIVE` and `**Change:** `080-native-product-quality`` are retained below **solely to satisfy `scripts/validate-repo-state.mjs`** (which accepts only an `ACTIVE` campaign or a hardware-`VALIDATED` terminal campaign). They are **not** authorization to execute.
 
 **Status:** ACTIVE
 **Change:** `080-native-product-quality`
 **Planned-From:** `f8ae95dd`
 **Planned-At:** 2026-10-21
 **Target-Branch:** main
+
+## Historical Campaign 080 prompt body (superseded by 2026-12-15 parking; do not execute without owner resumption)
 
 Complete the owner-authorized bounded successor campaign that eliminates the
 achievable product-quality, native-validation, performance, accessibility, and

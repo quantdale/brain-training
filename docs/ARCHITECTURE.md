@@ -5,11 +5,12 @@ This document records the current architectural shape. It is intentionally highe
 ## Target shape
 
 ```text
-App shell
-├── Home / Today's Workout
-├── Games library
-├── Progress
-├── Profile / More
+App shell (5-tab Brio shell: src/app/(tabs)/* -> src/brio/screens/* + GameFloatingDock)
+├── Quest    (index.tsx    -> src/brio/screens/today-screen.tsx)
+├── Blitz    (flow.tsx     -> src/brio/screens/blitz-screen.tsx)
+├── Worlds   (games.tsx    -> src/brio/screens/games-screen.tsx)
+├── Atlas    (progress.tsx -> src/brio/screens/stats-screen.tsx)
+├── Camp     (profile.tsx  -> src/brio/screens/you-screen.tsx)
 │
 ├── Core domain
 │   ├── Local profile
@@ -21,16 +22,17 @@ App shell
 │   └── Daily calendar/streak state
 │
 ├── Game Platform
-│   ├── Game SDK
-│   ├── Generated game registry/index
-│   ├── Scoring normalization
+│   ├── Game SDK (src/sdk/)
+│   ├── Generated game registry/index (scripts/generate-game-registry.mjs)
+│   ├── Provenance drift validator (scripts/validate-provenance.mjs --check)
+│   ├── Scoring normalization & Studio persistence adapter (studio-persist.ts)
 │   ├── Difficulty/adaptation
 │   ├── deterministic RNG
 │   ├── timing abstraction
 │   ├── tutorial/help contract
 │   └── QA/diagnostics contract
 │
-├── Game modules
+├── Game modules (43 games across 8 domains: 35 classic + 8 studio)
 │   ├── memory/*
 │   ├── attention/*
 │   ├── speed/*
@@ -53,6 +55,15 @@ App shell
     ├── notifications/widgets (scope stubs exist: src/notifications/**)
     └── public-release services (not implemented)
 ```
+
+## Game module layouts & provenance
+
+The 43-game catalog uses two self-contained layouts under `apps/mobile/src/games/<id>/`:
+
+- **35 classic modules:** split across `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, and `screen.tsx`.
+- **8 studio modules:** consolidate generation, difficulty, and scoring in `engine.ts` alongside `game.json`, `index.ts`, `screen.tsx`, and `versions.ts`, persisting results through `src/components/game-host/studio-persist.ts`.
+
+Every game declares semver provenance in `game.json` (`gameVersion`, `generatorVersion`, `contentVersion`) and `versions.ts` (`SCORING_VERSION`, `versionToNumber` → `@/sdk` `packVersion`). `node scripts/validate-provenance.mjs --check` enforces strictly increasing versions whenever challenge-identity files change (classic `generator.ts`/`difficulty.ts`/`scoring.ts`/`content/*` or studio `engine.ts` and their local transitive imports). See `apps/mobile/AGENTS.md` for the full route map and cover-artwork wiring checklist.
 
 Seam status (reconciled 2026-09-21, Campaign 066): `src/sync`,
 `src/entitlements`, `src/notifications`, and `src/assistant` exist as

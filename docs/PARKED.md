@@ -27,7 +27,16 @@ Key commits: `e4fded37` reboot → `01dabe95`/`a47fa628`/`8b83c087` review
 remediation → `743c75ae` game-world overhaul → `c668ba76` Vercel deploy →
 `1aaf0e8e` 43 games → `33bbd387` Worlds tile grid → parking commit.
 
-## Verification status (honest)
+## 2026-12-21 Engineering Stabilization & Closeout
+
+> **Product development remains PARKED.** No new product features, UI redesigns, or production deployments were added.
+
+All previously blocking engineering regressions recorded at `40af8eaa`/`7113fe7d` have been resolved and verified green locally:
+
+- **Resolved regressions:** added `versions.ts` provenance and cover artwork scenes for all 8 studio games (43/43 covers); repaired CLI contract validators, TypeScript errors, 188 ESLint errors / 7 warnings, and all 39 failing Jest suites (stale Atelier tests reconciled to the 5-tab Brio shell, 35→43 catalog count pins, and Manrope `'500'` `fontWeight` usages).
+- **Local verification (green):** Jest 701 suites (697 passed / 4 allowlisted skip / 0 failed; 7,866 passed / 5 allowlisted skip / 0 failed), `generate-covers --check` 43/43, `typecheck` 0 errors, `lint` & `eslint jest plugins scripts` 0 errors / 0 warnings, `check-fast --all` 14/14, `openspec@1.9.0` 221/221, and 20/20 Node script test suites (354 pass). Hosted GitHub Actions confirmation is pending push.
+
+## Verification status (2026-12-15 parking record — local engineering gates superseded on 2026-12-21)
 
 | Check | Status |
 | --- | --- |
@@ -46,7 +55,7 @@ remediation → `743c75ae` game-world overhaul → `c668ba76` Vercel deploy →
 
 1. Codex review incomplete. Do not cite it as qualification.
 2. No source audit after `8b83c087`.
-3. Test suite, lint and typecheck have not been reconciled with the new UI. Hosted CI is **red**; the first blocker is missing provenance metadata for the 8 new games.
+3. ~~Test suite, lint and typecheck have not been reconciled with the new UI. Hosted CI is **red**; the first blocker is missing provenance metadata for the 8 new games.~~ **Resolved locally (2026-12-21):** provenance, 43/43 covers, Jest (701 suites), ESLint, TypeScript, CLI contracts, and OpenSpec are green locally; hosted GitHub Actions verification is pending push.
 4. Native-device qualification of the game-world UI is outstanding on both platforms.
 5. World artwork JPGs are 0.5–0.9 MB each; the web entry bundle is ~4.8 MB. Not optimized.
 6. External ARTEMIS LLM journeys are still blocked by the `401` provider key in `D:\Tools\artemis\.env` (outside the repo; untouched).
@@ -86,7 +95,7 @@ These paths are listed in `.git/info/exclude` so the working tree reads clean.
 4. `node scripts/validate-repo-state.mjs`.
 5. Read this file, then `.agent/STATE.md` (top section) and `.agent/KNOWN_ISSUES.md`.
 6. Decide the first campaign with the owner. Natural candidates, in order:
-   - a. Add provenance records for the 8 new games, then reconcile Jest/lint/typecheck with the game-world UI and get the 4 required CI workflows green.
+   - a. *(Completed locally 2026-12-21; confirm hosted CI green after push)* Provenance for the 8 studio games, 43/43 covers, Jest/ESLint/typecheck reconciliation, and CLI contracts.
    - b. Native Android qualification of the new UI (Release build on the dedicated AVD, then physical ARM64), then iOS.
    - c. Rerun the Codex review once credits exist (owner decision; do not buy credits autonomously):
      `"<prompt>" | & "C:\Program Files\WindowsApps\OpenAI.Codex_<ver>\app\resources\codex.exe" exec --ephemeral -s read-only -m gpt-6.3-astra -c 'model_reasoning_effort="high"' -`

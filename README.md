@@ -23,15 +23,21 @@ Closed-source, offline-first brain-training application for Android and iOS
 ## Repository layout
 
 ```text
-apps/mobile/          Expo app: src/games/<game>/ modules, shared game-host,
-                      workout engine (src/workout), db layer (SQLite), QA-tested
+.nvmrc                Pinned Node.js major version (Node 22)
+AGENTS.md             Root agent instructions, startup protocol, fast verification workflow
+apps/mobile/          Expo app (43 games across 8 domains):
+                      - AGENTS.md (5-tab Brio navigation map, game layouts, artwork checklist)
+                      - src/brio/ (5-tab game-world UI: Quest, Blitz, Worlds, Atlas, Camp)
+                      - src/games/<game>/ (35 classic + 8 studio game modules)
+                      - src/components/game-host/, src/workout/, src/db/ (SQLite)
 apps/mobile/plugins/  Committed Expo config plugins (backup rules, NDK pin,
                       deterministic version/build metadata)
-scripts/              Repo validators, registry generator, perf probes
+scripts/              Fast runner (check-fast.mjs), repo validators, registry & artwork generators, perf probes
 scripts/qa/           Offline QA contracts and Android evidence utilities;
                       runtime journeys run in external Google ARTEMIS
-docs/                 PROJECT_CONSTITUTION.md, ADRs, audits
-.agent/               Durable autonomous-development state + campaign packets
+docs/                 PARKED.md (current operational status), PROJECT_CONSTITUTION.md,
+                      ARCHITECTURE.md, GAME_SDK.md, ADRs, audits
+.agent/               Compact active durable-state summaries (+ .agent/archive/ history)
 ```
 
 ## Fast start with Kimi Code CLI
@@ -72,30 +78,33 @@ See [durable state](.agent/STATE.md) and the [current campaign](.agent/CURRENT_C
 
 ## Validation
 
-Before doing implementation work, agents should run:
+Node 22 is pinned in `.nvmrc`. Start with the fast zero-dependency verification runner (works from the repository root or `apps/mobile`):
+
+```bash
+node scripts/check-fast.mjs                         # 12 hermetic repo validators (~1.2s)
+node scripts/check-fast.mjs --file <path> [--test]  # impact-map plan + targeted ESLint + optional colocated Jest
+node scripts/check-fast.mjs --all                   # adds secret scan + CLI contract checks (~4.3s)
+node scripts/check-fast.mjs --scripts-tests         # all Node script test suites
+node scripts/validate-affected.mjs --strict <paths...>
+```
+
+App-level gates (from `apps/mobile/`, or via `npm --prefix apps/mobile run <script>` except `npx eslint`):
+
+```bash
+npm run typecheck                  # incremental tsc --noEmit
+npm run test:ci                    # jest full suite (2 workers — matches CI)
+npm run lint                       # expo lint — app source tree only
+npx eslint jest plugins scripts    # test infra, config plugins, mobile scripts (run from apps/mobile)
+npx expo-doctor                    # 20/21 acceptable — known upstream patch drift (advisory,
+                                   # weekly); push-path gate is scripts/validate-expo-alignment.mjs
+```
+
+`npm run lint` is `expo lint`, which covers only the app source tree. Running `npx eslint jest plugins scripts` (or `npx eslint .`) from `apps/mobile/` additionally covers test infrastructure, config plugins, and mobile scripts. On Windows, avoid `npx --prefix apps/mobile eslint` from the repo root; use `node scripts/check-fast.mjs --file <path>` or `cd apps/mobile && npx eslint <path>`.
+
+Individual root validators (all included in `node scripts/check-fast.mjs`):
 
 ```bash
 node scripts/validate-repo-state.mjs
-```
-
-App-level gates (from `apps/mobile/`):
-
-```bash
-npm run typecheck    # tsc --noEmit
-npm run test:ci      # jest full suite (2 workers — matches CI)
-npm run lint         # expo lint — src/app/components only
-npx eslint .         # whole app package, including jest/ and plugins/
-npx expo-doctor      # 20/21 acceptable — known upstream patch drift (advisory,
-                     # weekly); push-path gate is scripts/validate-expo-alignment.mjs
-```
-
-`npm run lint` is `expo lint`, which deliberately covers only the app source
-tree. `npx eslint .` additionally covers `jest/`, `plugins/` and the config
-files; it is the command that catches a problem in test infrastructure.
-
-Repo-level gates from the root:
-
-```bash
 node scripts/generate-game-registry.mjs --check
 node scripts/validate-provenance.mjs --check
 node scripts/validate-task-ownership.cjs
