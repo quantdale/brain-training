@@ -583,7 +583,7 @@ function ObservatoryEquationCard({
 }) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const popScale = useRef(new Animated.Value(1)).current;
+  const [popScale] = useState(() => new Animated.Value(1));
   const hasInput = input.length > 0;
 
   useEffect(() => {
@@ -1080,9 +1080,9 @@ function ClockworkFeedbackCard({
 }) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const enterScale = useRef(new Animated.Value(reducedMotion ? 1 : 0.95)).current;
-  const enterOpacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const shakeX = useRef(new Animated.Value(0)).current;
+  const [enterScale] = useState(() => new Animated.Value(reducedMotion ? 1 : 0.95));
+  const [enterOpacity] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [shakeX] = useState(() => new Animated.Value(0));
   const [nextPressed, setNextPressed] = useState(false);
 
   useEffect(() => {

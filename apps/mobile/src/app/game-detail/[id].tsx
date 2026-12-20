@@ -955,7 +955,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   chapterArt: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: "100%",
     height: "100%",
   },
@@ -1075,7 +1075,7 @@ const styles = StyleSheet.create({
   mechanicCopy: {
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   bentoStrip: {
     flexDirection: "row",
@@ -1150,7 +1150,7 @@ const styles = StyleSheet.create({
   },
   trendsHint: {
     fontSize: 12.5,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   factRow: {
     minHeight: MIN_TOUCH_TARGET,
@@ -1169,7 +1169,7 @@ const styles = StyleSheet.create({
   },
   factHint: {
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   factValue: {
     flexShrink: 0,
@@ -1212,7 +1212,7 @@ const styles = StyleSheet.create({
   masteryHint: {
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   emptyNote: {
     fontSize: 14,
@@ -1231,7 +1231,7 @@ const styles = StyleSheet.create({
   },
   versionsText: {
     fontSize: 11.5,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   unknownAction: {
     alignItems: "center",

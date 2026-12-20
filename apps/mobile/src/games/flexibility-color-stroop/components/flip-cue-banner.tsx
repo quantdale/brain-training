@@ -158,6 +158,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
-    fontWeight: '500',
+    fontWeight: '400',
   },
 });

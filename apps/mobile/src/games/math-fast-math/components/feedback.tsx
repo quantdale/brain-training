@@ -5,7 +5,7 @@
  * feedback pills with dual-coded vector glyph badges, a crisp 1px hairline
  * JetBrainsMono equation strip, and a steel-cobalt expected answer chip.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -41,9 +41,9 @@ export function FeedbackPanel({
 }: FeedbackPanelProps) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const enterScale = useRef(new Animated.Value(reducedMotion ? 1 : 0.96)).current;
-  const enterOpacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const shakeX = useRef(new Animated.Value(0)).current;
+  const [enterScale] = useState(() => new Animated.Value(reducedMotion ? 1 : 0.96));
+  const [enterOpacity] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [shakeX] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reducedMotion) {

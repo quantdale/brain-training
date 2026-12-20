@@ -21,13 +21,11 @@ const IDB_STORE = 'snapshots';
 const PERSIST_DEBOUNCE_MS = 120;
 
 interface WebDbHandle {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sqlite3: any;
   db: number;
   name: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let cachedSqlite3: Promise<any> | null = null;
 let cachedIdb: Promise<IDBDatabase | null> | null = null;
 

@@ -62,7 +62,7 @@ export function PauseOverlay({ gameId, onResume, onQuit }: PauseOverlayProps) {
     >
       {/* Atmospheric realm haze rendered over solid `bt.canvas` so challenge
           content underneath is 100% obscured while keeping the world mood. */}
-      <View style={[StyleSheet.absoluteFillObject, { pointerEvents: "none" }]}>
+      <View style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
         <Image
           source={world.art}
           resizeMode="cover"
@@ -72,7 +72,7 @@ export function PauseOverlay({ gameId, onResume, onQuit }: PauseOverlayProps) {
         />
         <View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             {
               backgroundColor: bt.dark
                 ? "rgba(8, 13, 34, 0.72)"
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   backdropArt: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: "100%",
     height: "100%",
   },
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: "500",
+    fontWeight: "400",
     textAlign: "center",
     maxWidth: 280,
   },

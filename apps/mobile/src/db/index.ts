@@ -76,7 +76,7 @@ export {
 } from './economy';
 export type { SpendInput, PurchaseStreakItemInput, PaidRerollInput } from './economy';
 
-// --- Campaign 010 W11: repository API maturation (additive) -----------------
+// --- Repository query and batch helpers -------------------------------------
 // Pure query-building helpers and the safe batch primitive. Free functions
 // over any SQLiteAdapter — the adapter interface itself is unchanged.
 export {
@@ -107,7 +107,7 @@ export { isValidSessionCursor } from './sessions';
 export type { RatingHistoryQuery } from './rating';
 export type { FavoriteEntry } from './favorites';
 
-// --- Campaign 010 W22: Progress read-projection primitive (additive) --------
+// --- Progress read-projection types -----------------------------------------
 // Row shape of `SessionRepository.listProgressProjection` /
 // `listProgressProjectionByGame` (scalar columns + blob-derived metric
 // scalars extracted in SQLite; consumed by `analytics/projections.ts`).
@@ -122,13 +122,13 @@ export interface AppDatabaseOptions {
   /** Rating service applied by `completeSession` (see `RatingService`). */
   rating?: RatingService;
   /**
-   * Injectable adapter opener (059). Defaults to the Expo native database;
+   * Injectable adapter opener. Defaults to the Expo native database;
    * tests inject a disposable adapter to prove failed passes close up.
    */
   createAdapter?: () => SQLiteAdapter;
 }
 
-/** Typed facade over the seven repositories, bound to one connection. */
+/** Typed facade over the 10 repositories, bound to one connection. */
 export class AppDatabase {
   private readonly adapter: SQLiteAdapter;
   readonly profile: ProfileRepository;
@@ -158,11 +158,11 @@ export class AppDatabase {
   }
 
   /**
-   * Run `fn` inside a single write transaction (task 7.1–7.4). `fn` receives the
+   * Run `fn` inside a single write transaction. `fn` receives the
    * transaction connection, which every economy/claim repository call must use
    * so all steps commit together or roll back as one. Transactions do not nest:
    * calling this while a transaction is open throws a typed
-   * `SQLiteReentrantTransactionError` on BOTH backends (Change 068) rather than
+   * `SQLiteReentrantTransactionError` on BOTH backends rather than
    * hanging the app on device or silently joining the outer transaction in
    * tests. The guard is a precondition on the connection, not on this method.
    */
@@ -171,9 +171,9 @@ export class AppDatabase {
   }
 
   /**
-   * Run `fn` inside a read-fenced transaction (PR-05 / Change 081) where
-   * concurrent root reads wait until the transaction commits or rolls back
-   * instead of observing uncommitted writes (e.g. `previewImport` dry runs).
+   * Run `fn` inside a read-fenced transaction where concurrent root reads wait
+   * until the transaction commits or rolls back instead of observing
+   * uncommitted writes (e.g. `previewImport` dry runs).
    */
   readFencedTransaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
     return runReadFencedTransaction(this.adapter, fn);
@@ -184,13 +184,10 @@ export class AppDatabase {
    * transaction (for example, connection-level diagnostics). Use the supplied
    * transaction adapter for statements inside a transaction, including DDL.
    *
-   * 068 — this is a CONNECTION-level entry point, so reaching it from inside
-   * an open transaction body is precisely the defect class that used to hang
-   * the app on device (the statement waits on the queue slot its own
-   * transaction is holding) and silently join the transaction in tests. It now
-   * inherits the adapters' explicit re-entrancy rejection on both backends, so
-   * the mistake is a typed programming error rather than a freeze or a silent
-   * rollback.
+   * This is a connection-level entry point, so reaching it from inside an open
+   * transaction body inherits the adapters' explicit re-entrancy rejection on
+   * both backends rather than deadlocking the write queue on device or
+   * silently joining the transaction in tests.
    */
   rawExec(sql: string): Promise<void> {
     return this.adapter.exec(sql);
@@ -206,7 +203,7 @@ let initializationPromise: Promise<AppDatabase> | null = null;
  * singleton profile exists. Call once at app startup (e.g. from the root
  * route layout before rendering).
  *
- * Idempotent (065): once a pass has succeeded the live singleton is returned
+ * Idempotent: once a pass has succeeded the live singleton is returned
  * untouched. Concurrent startup calls share one in-flight pass so React
  * runtime remounts cannot initialize the same native file concurrently, and a
  * retry after a later bootstrap stage failed must never open a SECOND native
@@ -244,14 +241,14 @@ async function initializeDatabase(options: AppDatabaseOptions): Promise<AppDatab
     // replace-import/wipe (drop-then-recreate window). No-op on healthy DBs.
     await ensureSchemaGuards(adapter);
     // Purge definitionally-corrupt empty workout rows (any status) so
-    // `countCompleted` can never include them (059; closes the 056-F8
-    // residual). No-op on healthy DBs; healthy rows are never touched.
+    // `countCompleted` can never include them. No-op on healthy DBs; healthy
+    // rows are never touched.
     await deleteEmptyWorkoutInstances(adapter);
-    // 073 §5 — repair a resume position left behind by a process death
-    // between a session commit and its one-shot leg advance. Walk-forward
-    // only over legs a persisted session or an explicit skip proves are
-    // settled, so it can never skip past work the player owes. Idempotent,
-    // reward-free, and a no-op on healthy rows.
+    // Repair a resume position left behind by a process death between a
+    // session commit and its one-shot leg advance. Walk-forward only over legs
+    // a persisted session or an explicit skip proves are settled, so it can
+    // never skip past work the player owes. Idempotent, reward-free, and a
+    // no-op on healthy rows.
     await reconcileWorkoutPositions(adapter);
     const app = new AppDatabase(adapter, options);
     await app.profile.ensureExists(); // create-on-first-launch
@@ -260,7 +257,7 @@ async function initializeDatabase(options: AppDatabaseOptions): Promise<AppDatab
     return app;
   } catch (error) {
     // A failed pass must not leak its native connection: bootstrap retry
-    // would otherwise stack connections against the same file (059).
+    // would otherwise stack connections against the same file.
     // Best-effort — a half-opened handle may already be unusable.
     await adapter.close().catch(() => {});
     throw error;

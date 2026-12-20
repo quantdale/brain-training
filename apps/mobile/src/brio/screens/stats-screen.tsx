@@ -66,6 +66,7 @@ import {
   ThemeSwitchPill,
 } from '../components';
 import { useBrioJournal } from '../data';
+import { BrioJournalReadState } from '../journal-read-state';
 import {
   BrioFonts,
   hexAlpha,
@@ -174,16 +175,18 @@ export default function BrioStatsScreen() {
   const t = useBrioTheme();
   const insets = useSafeAreaInsets();
   const hapticsEnabled = useBrioHapticsEnabled();
-  const { data: d } = useBrioJournal();
+  const journal = useBrioJournal();
+  const d = journal.data;
+  const [mountedAt] = useState(Date.now);
 
   const [selectedDomainKey, setSelectedDomainKey] = useState<DomainName>('memory');
   const [selectedCellKey, setSelectedCellKey] = useState<string | null>(null);
 
   const nowMs = useMemo(() => {
     const latest = d.recent[0]?.completedAt ?? 0;
-    const base = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : Date.now();
+    const base = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : mountedAt;
     return Math.max(base, latest);
-  }, [d.loadedAt, d.recent]);
+  }, [d.loadedAt, d.recent, mountedAt]);
   const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
 
   const level = levelForXp(d.xp);
@@ -410,7 +413,7 @@ export default function BrioStatsScreen() {
       router.push(`/game/${encodeURIComponent(chosen)}`);
       return;
     }
-    router.push('/games');
+    router.replace('/games');
   };
 
   const activeCellStatus = activeCell
@@ -454,6 +457,7 @@ export default function BrioStatsScreen() {
           { paddingBottom: Math.max(insets.bottom + 118, 118) },
         ]}>
         <View style={styles.column}>
+          <BrioJournalReadState state={journal} testIDPrefix="progress">
           {/* 1. Observatory Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerTitleGroup}>
@@ -1346,7 +1350,7 @@ export default function BrioStatsScreen() {
                   label="Start Training"
                   tone="primary"
                   compact
-                  onPress={() => router.push('/games')}
+                  onPress={() => router.replace('/games')}
                   testID="brio-stats-empty-cta"
                 />
               </View>
@@ -1462,6 +1466,7 @@ export default function BrioStatsScreen() {
               })}
             </TactileCard>
           )}
+          </BrioJournalReadState>
         </View>
       </ScrollView>
     </BrioScreen>
@@ -1739,7 +1744,7 @@ const styles = StyleSheet.create({
   },
   inspectorSessions: {
     fontSize: 12.5,
-    fontWeight: '500',
+    fontWeight: '400',
   },
 
   /* 7-Day Energy Towers + 12-Week Jewel Mosaic */
@@ -1867,7 +1872,7 @@ const styles = StyleSheet.create({
   },
   emptyCopy: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '400',
     textAlign: 'center',
     lineHeight: 19,
     maxWidth: 280,
@@ -1907,7 +1912,7 @@ const styles = StyleSheet.create({
   },
   sessionDate: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   sessionScoreCol: {
     alignItems: 'flex-end',

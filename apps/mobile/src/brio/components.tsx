@@ -105,7 +105,7 @@ export function WorldBackdrop({
   const t = useBrioTheme();
   const ctx = useOptionalSettings();
   const reduced = Boolean(ctx?.reduceAnimationsOverride);
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reduced) {
@@ -161,7 +161,7 @@ export function WorldBackdrop({
   const moteDriftB = pulse.interpolate({ inputRange: [0, 1], outputRange: [-6, 2] });
 
   return (
-    <View style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}>
+    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
       <Image
         source={source}
         resizeMode="cover"
@@ -172,7 +172,7 @@ export function WorldBackdrop({
       {/* Soft atmospheric readability veil keeping aurora/clouds & horizon vivid */}
       <View
         style={[
-          StyleSheet.absoluteFillObject,
+          StyleSheet.absoluteFill,
           {
             backgroundColor: isDarkAtmosphere
               ? `rgba(8, 12, 32, ${resolvedVeil})`
@@ -183,7 +183,7 @@ export function WorldBackdrop({
       {tintColor ? (
         <View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             { backgroundColor: tintColor, opacity: isDarkAtmosphere ? 0.14 : 0.08 },
           ]}
         />
@@ -290,7 +290,7 @@ export function TactileButton({
 }) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
-  const pressY = useRef(new Animated.Value(0)).current;
+  const [pressY] = useState(() => new Animated.Value(0));
   const lipDepth = compact ? 3 : 4;
   const radius = compact ? 14 : 18;
 
@@ -411,7 +411,6 @@ export function TactileButton({
           {leftIcon ? <View style={styles.btnIconSlot}>{leftIcon}</View> : null}
           <View style={styles.btnTextCol}>
             <Text
-              numberOfLines={1}
               style={[
                 compact ? styles.btnLabelCompact : styles.btnLabel,
                 { color: colors.ink, fontFamily: BrioFonts.display },
@@ -420,7 +419,6 @@ export function TactileButton({
             </Text>
             {sublabel ? (
               <Text
-                numberOfLines={1}
                 style={[
                   styles.btnSublabel,
                   {
@@ -468,7 +466,7 @@ export function TactileCard({
 }) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   const cardStyle: ViewStyle = {
     backgroundColor: backgroundColor ?? t.cardGlass,
@@ -546,7 +544,7 @@ export function BrioPressable({
   accessibilityLabel?: string;
 }) {
   const haptics = useBrioHapticsEnabled();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   return (
     <Pressable
@@ -654,7 +652,7 @@ export function FloatingBob({
 }) {
   const ctx = useOptionalSettings();
   const reduced = Boolean(ctx?.reduceAnimationsOverride);
-  const y = useRef(new Animated.Value(0)).current;
+  const [y] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reduced) {
@@ -758,8 +756,7 @@ export function ConfettiBurst({
 }) {
   const ctx = useOptionalSettings();
   const reduced = Boolean(ctx?.reduceAnimationsOverride);
-  const anim = useRef(new Animated.Value(0)).current;
-  const [visible, setVisible] = useState(false);
+  const [anim] = useState(() => new Animated.Value(0));
 
   const particles = useMemo(
     () =>
@@ -779,19 +776,20 @@ export function ConfettiBurst({
 
   useEffect(() => {
     if (trigger <= 0 || reduced) return;
-    setVisible(true);
     anim.setValue(0);
-    Animated.timing(anim, {
+    const animation = Animated.timing(anim, {
       toValue: 1,
       duration: 640,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: USE_NATIVE_DRIVER,
-    }).start(({ finished }) => {
-      if (finished) setVisible(false);
     });
+    animation.start();
+    return () => {
+      animation.stop();
+    };
   }, [anim, reduced, trigger]);
 
-  if (!visible || reduced) return null;
+  if (trigger <= 0 || reduced) return null;
 
   return (
     <View style={[styles.confettiHost, { pointerEvents: 'none' }]}>
@@ -928,7 +926,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   backdropImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
@@ -959,7 +957,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   btnFaceCompact: {
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -968,6 +966,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnTextCol: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -975,16 +976,19 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     fontWeight: Platform.OS === 'web' ? '400' : '700',
     letterSpacing: -0.1,
+    textAlign: 'center',
   },
   btnLabelCompact: {
     fontSize: 13,
     fontWeight: Platform.OS === 'web' ? '400' : '700',
     letterSpacing: -0.05,
+    textAlign: 'center',
   },
   btnSublabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '400',
     marginTop: 1,
+    textAlign: 'center',
   },
   progressTrack: {
     width: '100%',
@@ -1009,11 +1013,11 @@ const styles = StyleSheet.create({
   noteText: {
     flex: 1,
     fontSize: 13.5,
-    fontWeight: '500',
+    fontWeight: '400',
     lineHeight: 19,
   },
   confettiHost: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 40,

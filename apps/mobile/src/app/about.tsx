@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   sectionBody: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   versionWrap: {
     alignItems: "center",

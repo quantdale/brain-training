@@ -7,8 +7,9 @@
  * only what is Grid-Recall-specific — the reducer wiring, the study pacing
  * timer, the scoring/persistence pipeline, and the board view.
  *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
+ * The route (`app/game/[id].tsx`) renders this component with `GameScreenProps`
+ * (injecting the hydrated `tutorialStore`); the remaining props are optional
+ * injection seams for deterministic tests.
  *
  * Pause semantics: pausing freezes the lifecycle timer and cancels study
  * pacing; resuming re-shows the pattern for the remaining study window; the
@@ -77,7 +78,7 @@ import type { GridRecallAction, ResultContinuationStamp } from './types';
 export interface GridRecallScreenProps {
   /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
+  /** Persistent tutorial store injected by the game route (or a test double); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
   /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
@@ -877,16 +878,9 @@ const LanternTile = memo(function LanternTile({
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
 
-  const [isPressed, setIsPressed] = useState(false);
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [shakeAnim] = useState(() => new Animated.Value(0));
   const prevVisualRef = useRef<CellVisualState>(visual);
-
-  useEffect(() => {
-    if (disabled) {
-      setIsPressed(false);
-    }
-  }, [disabled]);
 
   useEffect(() => {
     const prev = prevVisualRef.current;
@@ -946,17 +940,7 @@ const LanternTile = memo(function LanternTile({
     }
   }, [visual, reducedMotion, scaleAnim, shakeAnim]);
 
-  const handlePressIn = () => {
-    if (disabled) return;
-    setIsPressed(true);
-  };
-
-  const handlePressOut = () => {
-    setIsPressed(false);
-  };
-
   const isMissed = visual === 'missed';
-  const depressed = isPressed && !disabled && !isMissed;
 
   const faceBg =
     visual === 'target'
@@ -1039,27 +1023,28 @@ const LanternTile = memo(function LanternTile({
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled, selected: visual === 'selected' }}
         disabled={disabled}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
         onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
-        style={[
-          styles.keycap,
-          isMissed
-            ? {
-                backgroundColor: faceBg,
-                borderColor,
-                borderWidth: 2,
-                borderStyle: 'dashed',
-              }
-            : {
-                backgroundColor: faceBg,
-                borderColor,
-                borderWidth: 1.5,
-                borderBottomColor: lipColor,
-                borderBottomWidth: depressed ? TILE_LIP_PRESSED : TILE_LIP_IDLE,
-                marginTop: depressed ? TILE_LIP_IDLE - TILE_LIP_PRESSED : 0,
-              },
-        ]}
+        style={({ pressed }) => {
+          const depressed = pressed && !disabled && !isMissed;
+          return [
+            styles.keycap,
+            isMissed
+              ? {
+                  backgroundColor: faceBg,
+                  borderColor,
+                  borderWidth: 2,
+                  borderStyle: 'dashed',
+                }
+              : {
+                  backgroundColor: faceBg,
+                  borderColor,
+                  borderWidth: 1.5,
+                  borderBottomColor: lipColor,
+                  borderBottomWidth: depressed ? TILE_LIP_PRESSED : TILE_LIP_IDLE,
+                  marginTop: depressed ? TILE_LIP_IDLE - TILE_LIP_PRESSED : 0,
+                },
+          ];
+        }}
       >
         {/* Subtle inner top specular highlight on every physical 3D tile */}
         {!isMissed ? (
@@ -1259,6 +1244,8 @@ const styles = StyleSheet.create({
   },
   keycap: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     position: 'relative',
     borderRadius: 16,
     alignItems: 'center',

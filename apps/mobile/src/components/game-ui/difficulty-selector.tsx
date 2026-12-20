@@ -75,9 +75,6 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
             ]}>
             {isSelected ? <View style={styles.selectedGleam} /> : null}
             <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.78}
               style={[
                 styles.label,
                 {
@@ -98,6 +95,7 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     padding: 4,
     borderRadius: 16,
@@ -105,13 +103,16 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   pill: {
-    flex: 1,
-    minHeight: 42,
+    flexGrow: 1,
+    flexShrink: 1,
+    maxWidth: '100%',
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     overflow: 'hidden',
   },
   selectedGleam: {
@@ -126,5 +127,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     letterSpacing: -0.1,
+    textAlign: 'center',
   },
 });

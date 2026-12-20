@@ -5,7 +5,7 @@
  * operator chip, bold tabular JetBrainsMono digits (`42px`), and a clean
  * hairline answer slot that responds subtly on every digit tap.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -29,7 +29,7 @@ const STEEL_COBALT_DARK = '#6D9AE0';
 export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const popScale = useRef(new Animated.Value(1)).current;
+  const [popScale] = useState(() => new Animated.Value(1));
   const hasInput = input.length > 0;
 
   useEffect(() => {

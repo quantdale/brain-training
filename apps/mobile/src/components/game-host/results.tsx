@@ -712,12 +712,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   realmHeaderImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
   realmHeaderScrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(10, 14, 32, 0.26)',
   },
   realmHeaderBadgeRow: {
@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
   subtleMeta: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   upNextCard: {
     flexDirection: 'row',

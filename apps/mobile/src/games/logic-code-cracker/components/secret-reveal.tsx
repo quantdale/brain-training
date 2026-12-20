@@ -5,7 +5,7 @@
  * ceramic marbles (`PegSymbol`) nestled inside a crisp 1px hairline tabletop
  * tray.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -29,7 +29,7 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const { pegSize, onLayout } = useCodePegSize(secretCode.length);
-  const revealAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const [revealAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
 
   useEffect(() => {
     if (reducedMotion) {

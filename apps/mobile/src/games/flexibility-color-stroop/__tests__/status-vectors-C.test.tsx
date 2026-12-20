@@ -15,8 +15,8 @@ describe('Stroop vector verdicts', () => {
       correctAnswer="RED" responseTimeMs={321} />);
     expect(statusIconNames(screen.root!)[0]).toBe(icon);
     const svg = screen.root!.queryAll((node) => node.type.startsWith('RNSVGSvgView'))[0];
-    expect(Number(svg.props.bbWidth)).toBe(20);
-    expect(Number(svg.props.bbHeight)).toBe(20);
+    expect(Number(svg.props.bbWidth)).toBe(18);
+    expect(Number(svg.props.bbHeight)).toBe(18);
     expect(svg.queryAll((node) => node.type === 'RNSVGGroup').some((group) => Number(group.props.strokeWidth) === 2)).toBe(true);
     expect(svg.props.accessible).toBe(false);
     expect(screen.getByText(title)).toBeOnTheScreen();

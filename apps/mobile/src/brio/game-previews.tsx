@@ -13,7 +13,7 @@
  *  - Zero web DOM warnings: `style={{ pointerEvents: 'none' }}`, `boxShadow`
  *    (no `shadow*` props), and `useNativeDriver: Platform.OS !== 'web'`.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
 
@@ -3060,18 +3060,25 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
   const archetype: PreviewArchetype = GAME_ARCHETYPE_MAP[gameId] ?? 'grid-recall';
 
   // Still frame defaults to step 1 (clear, unmistakable mid-action showcase).
-  const [step, setStep] = useState<number>(1);
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [animStep, setAnimStep] = useState<number>(1);
+  const [prevShouldAnimate, setPrevShouldAnimate] = useState<boolean>(shouldAnimate);
+  if (shouldAnimate !== prevShouldAnimate) {
+    setPrevShouldAnimate(shouldAnimate);
+    if (!shouldAnimate) {
+      setAnimStep(1);
+    }
+  }
+  const step = shouldAnimate ? animStep : 1;
+  const [pulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!shouldAnimate) {
-      setStep(1);
       pulse.setValue(1);
       return;
     }
 
     const id = setInterval(() => {
-      setStep((prev) => (prev + 1) % 4);
+      setAnimStep((prev) => (prev + 1) % 4);
     }, STEP_INTERVAL_MS);
 
     return () => {

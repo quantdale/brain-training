@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
   },
   timestampText: {
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   artStage: {
     width: 108,
@@ -1206,7 +1206,7 @@ const styles = StyleSheet.create({
   subtleMeta: {
     fontSize: 12.5,
     lineHeight: 17,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   upNextCard: {
     flexDirection: "row",
@@ -1289,7 +1289,7 @@ const styles = StyleSheet.create({
   },
   realmSubMeta: {
     fontSize: 11.5,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   deltaPill: {
     paddingHorizontal: 10,

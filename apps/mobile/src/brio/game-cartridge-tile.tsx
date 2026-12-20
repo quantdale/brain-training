@@ -112,8 +112,8 @@ export function GameCartridgeTile({
   const pressOriginRef = useRef<{ x: number; y: number } | null>(null);
   const chargeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const chargeProgress = useRef(new Animated.Value(0)).current;
+  const [pressScale] = useState(() => new Animated.Value(1));
+  const [chargeProgress] = useState(() => new Animated.Value(0));
 
   const clearHoldTimers = useCallback(() => {
     if (graceTimerRef.current !== null) {
@@ -351,7 +351,7 @@ export function GameCartridgeTile({
             />
             <View
               style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 {
                   backgroundColor: t.dark
                     ? 'rgba(10, 14, 34, 0.42)'
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   stageRealmWash: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
   },
   gameTagline: {
     fontSize: 11.5,
-    fontWeight: '500',
+    fontWeight: '400',
     lineHeight: 15,
     minHeight: 30,
   },

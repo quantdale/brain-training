@@ -125,7 +125,6 @@ export function GameStage({
             </View>
             <View style={styles.realmBadgeCopy}>
               <Text
-                numberOfLines={1}
                 style={[
                   styles.realmTitle,
                   { color: bt.ink, fontFamily: BrioFonts.display },
@@ -153,7 +152,6 @@ export function GameStage({
             ]}>
             <View style={[styles.kickerDot, { backgroundColor: world.accent }]} />
             <Text
-              numberOfLines={1}
               style={[
                 styles.kickerText,
                 { color: swatch.softText, fontFamily: BrioFonts.display },
@@ -198,7 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   artImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
@@ -286,6 +284,8 @@ const styles = StyleSheet.create({
   },
   kickerPill: {
     flexDirection: 'row',
+    flexShrink: 1,
+    maxWidth: '100%',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 11,
@@ -299,6 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   kickerText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.15,
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
   },
   interaction: {
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '400',
     lineHeight: 22,
   },
 });

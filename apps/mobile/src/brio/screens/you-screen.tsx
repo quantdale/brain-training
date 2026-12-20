@@ -23,7 +23,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Image,
@@ -70,6 +70,7 @@ import {
   WorldBackdrop,
 } from '../components';
 import { useBrioJournal } from '../data';
+import { BrioJournalReadState } from '../journal-read-state';
 import { BrioFonts, hexAlpha, useBrioTheme } from '../theme';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -99,16 +100,18 @@ function BrioToggle({
   onToggle,
   accessibilityLabel,
   testID,
+  disabled = false,
 }: {
   value: boolean;
   onToggle: (next: boolean) => void;
   accessibilityLabel: string;
   testID?: string;
+  disabled?: boolean;
 }) {
   const t = useBrioTheme();
   const ctx = useOptionalSettings();
   const reduced = Boolean(ctx?.reduceAnimationsOverride);
-  const knob = useRef(new Animated.Value(value ? 1 : 0)).current;
+  const [knob] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
     if (reduced) {
@@ -130,10 +133,11 @@ function BrioToggle({
 
   return (
     <Pressable
+      disabled={disabled}
       onPress={() => onToggle(!value)}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
       testID={testID}
       hitSlop={10}
       style={[
@@ -159,15 +163,20 @@ export default function BrioYouScreen() {
   const t = useBrioTheme();
   const insets = useSafeAreaInsets();
   const settingsCtx = useOptionalSettings();
-  const { data: d } = useBrioJournal();
+  const journal = useBrioJournal();
+  const d = journal.data;
 
   const settings = settingsCtx?.settings ?? DEFAULT_SETTINGS;
   const themeId = settingsCtx?.themeId ?? DEFAULT_THEME_ID;
   const reduceMotionEnabled = Boolean(settingsCtx?.reduceAnimationsOverride);
+  const preferencesUnavailable = Boolean(
+    settingsCtx?.preferenceHydrationError || settingsCtx?.preferenceHydrationBusy,
+  );
 
   const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [mountedAt] = useState(Date.now);
 
-  const nowMs = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : Date.now();
+  const nowMs = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : mountedAt;
   const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
   const level = levelForXp(d.xp);
   const rank = playerRankForLevel(level);
@@ -248,7 +257,7 @@ export default function BrioYouScreen() {
   };
 
   const selectAppearance = (next: AppearanceOptionId) => {
-    if (!settingsCtx || preferenceChangesBlocked()) return;
+    if (!settingsCtx || preferencesUnavailable || preferenceChangesBlocked()) return;
     if (settings.haptics && Platform.OS !== 'web') {
       void Haptics.selectionAsync().catch(() => {});
     }
@@ -261,7 +270,7 @@ export default function BrioYouScreen() {
   };
 
   const toggleSound = (next: boolean) => {
-    if (!settingsCtx || preferenceChangesBlocked()) return;
+    if (!settingsCtx || preferencesUnavailable || preferenceChangesBlocked()) return;
     settingsCtx.setSetting('sfx', next);
     if (next) {
       // Enable synchronously before playing sample feedback so the tap cue is heard immediately.
@@ -271,7 +280,7 @@ export default function BrioYouScreen() {
   };
 
   const toggleHaptics = (next: boolean) => {
-    if (!settingsCtx || preferenceChangesBlocked()) return;
+    if (!settingsCtx || preferencesUnavailable || preferenceChangesBlocked()) return;
     settingsCtx.setSetting('haptics', next);
     if (next && Platform.OS !== 'web') {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -279,7 +288,7 @@ export default function BrioYouScreen() {
   };
 
   const toggleReduceMotion = (next: boolean) => {
-    if (!settingsCtx || preferenceChangesBlocked()) return;
+    if (!settingsCtx || preferencesUnavailable || preferenceChangesBlocked()) return;
     if (settings.haptics && Platform.OS !== 'web') {
       void Haptics.selectionAsync().catch(() => {});
     }
@@ -329,6 +338,7 @@ export default function BrioYouScreen() {
             <ThemeSwitchPill />
           </View>
 
+          <BrioJournalReadState state={journal} testIDPrefix="profile">
           {/* 2. Hero Explorer Pavilion Card */}
           <TactileCard
             padding={22}
@@ -754,6 +764,7 @@ export default function BrioYouScreen() {
             </View>
           </TactileCard>
 
+          </BrioJournalReadState>
           {/* 5. Game World Settings */}
           <View style={styles.sectionHeaderRow}>
             <Text
@@ -764,6 +775,20 @@ export default function BrioYouScreen() {
               Settings
             </Text>
           </View>
+
+          {settingsCtx?.preferenceHydrationError ? (
+            <TactileCard padding={16} testID="profile-preferences-error">
+              <Text style={[styles.preferenceRecoveryCopy, { color: t.ink, fontFamily: BrioFonts.sans }]}>
+                Preferences could not be reloaded. Reload them before making changes.
+              </Text>
+              <TactileButton
+                label="Reload preferences"
+                testID="profile-preferences-retry"
+                disabled={settingsCtx.preferenceHydrationBusy}
+                onPress={() => void settingsCtx.retryPreferenceHydration()}
+              />
+            </TactileCard>
+          ) : null}
 
           <TactileCard
             padding={0}
@@ -806,9 +831,10 @@ export default function BrioYouScreen() {
                   return (
                     <Pressable
                       key={seg.id}
+                      disabled={preferencesUnavailable}
                       onPress={() => selectAppearance(seg.id)}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
+                      accessibilityState={{ selected: active, disabled: preferencesUnavailable }}
                       accessibilityLabel={`${seg.label} appearance`}
                       testID={`brio-appearance-${seg.id}`}
                       style={[
@@ -887,6 +913,7 @@ export default function BrioYouScreen() {
                 onToggle={toggleSound}
                 accessibilityLabel="Sound Effects"
                 testID="settings-sfx"
+                disabled={preferencesUnavailable}
               />
             </View>
 
@@ -919,6 +946,7 @@ export default function BrioYouScreen() {
                 onToggle={toggleHaptics}
                 accessibilityLabel="Haptic Feedback"
                 testID="settings-haptics"
+                disabled={preferencesUnavailable}
               />
             </View>
 
@@ -951,6 +979,7 @@ export default function BrioYouScreen() {
                 onToggle={toggleReduceMotion}
                 accessibilityLabel="Reduce Motion"
                 testID="settings-reduceAnimations"
+                disabled={preferencesUnavailable}
               />
             </View>
 
@@ -1194,6 +1223,7 @@ export default function BrioYouScreen() {
 }
 
 const styles = StyleSheet.create({
+  preferenceRecoveryCopy: { fontSize: 16, lineHeight: 24, marginBottom: 12 },
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 10,
@@ -1620,7 +1650,7 @@ const styles = StyleSheet.create({
   },
   modalCriterion: {
     fontSize: 14.5,
-    fontWeight: '500',
+    fontWeight: '400',
     lineHeight: 21,
     textAlign: 'center',
     marginTop: 6,

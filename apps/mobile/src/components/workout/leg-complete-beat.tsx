@@ -10,7 +10,7 @@
  * and testIDs.
  */
 import { ArrowRight, Check, Coins, Sparkles, Target } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   Animated,
   Easing,
@@ -84,15 +84,10 @@ export function LegCompleteBeat({
   const t = useBrioTheme();
   const mintOn = t.mintOn;
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [burstTick, setBurstTick] = useState(0);
   const entrance = useMemo(
     () => new Animated.Value(prefersReducedMotion ? 1 : 0),
     [prefersReducedMotion],
   );
-
-  useEffect(() => {
-    setBurstTick(1);
-  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -174,7 +169,7 @@ export function LegCompleteBeat({
                   },
                 ]}
               />
-              <ConfettiBurst trigger={burstTick} count={16} radius={86} />
+              <ConfettiBurst trigger={1} count={16} radius={86} />
               <FloatingBob amplitude={3} duration={3400}>
                 <View
                   style={[
@@ -593,7 +588,7 @@ const styles = StyleSheet.create({
   },
   nextRealmTitle: {
     fontSize: 12.5,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   actions: {
     width: '100%',

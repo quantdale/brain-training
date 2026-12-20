@@ -50,6 +50,7 @@ import {
   ThemeSwitchPill,
 } from '@/brio/components';
 import { useBrioJournal } from '@/brio/data';
+import { BrioJournalReadState } from '@/brio/journal-read-state';
 import {
   BrioFonts,
   hexAlpha,
@@ -127,7 +128,7 @@ function hashDateString(dateStr: string): number {
 function TodayPulseRing({ color, size }: { color: string; size: number }) {
   const ctx = useOptionalSettings();
   const reduced = Boolean(ctx?.reduceAnimationsOverride);
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reduced) {
@@ -178,7 +179,8 @@ export default function BrioTodayScreen() {
   const t = useBrioTheme();
   const hapticsEnabled = useBrioHapticsEnabled();
   const j = useBrioJournal();
-  const nowMs = j.data.loadedAt && j.data.loadedAt > 0 ? j.data.loadedAt : Date.now();
+  const [mountedAt] = useState(Date.now);
+  const nowMs = j.data.loadedAt && j.data.loadedAt > 0 ? j.data.loadedAt : mountedAt;
   const today = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
   const greeting = useMemo(() => timeOfDayGreeting(new Date(nowMs)), [nowMs]);
 
@@ -186,7 +188,7 @@ export default function BrioTodayScreen() {
     domainRatings: j.data.ratings,
     recentGameIds: j.data.recentGameIds,
     balance: j.data.balance,
-    evidenceReady: j.loaded,
+    evidenceReady: j.hasData,
   });
 
   const allGames = useMemo(() => getAllGameDefinitions(), []);
@@ -247,6 +249,14 @@ export default function BrioTodayScreen() {
 
   const [rerolling, setRerolling] = useState(false);
   const [rerollArmed, setRerollArmed] = useState(false);
+  const canArmPaidReroll = w.rerollCostNow > 0 && w.canReroll && !isCompleted;
+  const [previousArmable, setPreviousArmable] = useState(canArmPaidReroll);
+  // Reset the confirmation in the render that loses eligibility, before it
+  // can paint as armed; the effect below only owns external timer cleanup.
+  if (previousArmable !== canArmPaidReroll) {
+    setPreviousArmable(canArmPaidReroll);
+    setRerollArmed(false);
+  }
   const rerollArmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearRerollArmTimer = useCallback(() => {
@@ -261,11 +271,10 @@ export default function BrioTodayScreen() {
   }, [clearRerollArmTimer]);
 
   useEffect(() => {
-    if (w.rerollCostNow <= 0 || !w.canReroll || isCompleted) {
+    if (!canArmPaidReroll) {
       clearRerollArmTimer();
-      setRerollArmed(false);
     }
-  }, [clearRerollArmTimer, isCompleted, w.canReroll, w.rerollCostNow]);
+  }, [canArmPaidReroll, clearRerollArmTimer]);
 
   const handleReroll = useCallback(async () => {
     if (rerolling || !w.canReroll || isCompleted) return;
@@ -364,6 +373,7 @@ export default function BrioTodayScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollOuter}>
         <View style={styles.scrollInner}>
+          <BrioJournalReadState state={j} testIDPrefix="home">
           {/* ── 1. Living World Floating Glass HUD Header ──────────────────── */}
           <View style={styles.topBar}>
             <View style={styles.brandCol}>
@@ -723,7 +733,7 @@ export default function BrioTodayScreen() {
                 {/* Winding SVG Curved Dotted/Glowing Trail connecting exact island centers */}
                 <View
                   style={[
-                    StyleSheet.absoluteFillObject,
+                    StyleSheet.absoluteFill,
                     { pointerEvents: 'none' },
                   ]}>
                   <Svg
@@ -1420,6 +1430,7 @@ export default function BrioTodayScreen() {
               </View>
             ) : null}
           </View>
+          </BrioJournalReadState>
         </View>
       </ScrollView>
     </BrioScreen>
@@ -1474,7 +1485,7 @@ const styles = StyleSheet.create({
   },
   greetingText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '400',
     letterSpacing: -0.1,
   },
   statusPills: {
@@ -1748,7 +1759,7 @@ const styles = StyleSheet.create({
   },
   nodeRealmTitle: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   rewardsRow: {
     flexDirection: 'row',
@@ -1841,7 +1852,7 @@ const styles = StyleSheet.create({
   },
   portalSub: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   recentBlock: {
     gap: 8,
@@ -1889,7 +1900,7 @@ const styles = StyleSheet.create({
   },
   recentDomain: {
     fontSize: 11.5,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   artCover: {
     width: '100%',

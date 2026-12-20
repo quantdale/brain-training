@@ -154,18 +154,18 @@ describe('Color Stroop actual deadline', () => {
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, `answer-buttons-${trials[trial].correctAnswer}`)));
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
     }
-    expect(screen.getByText('RULE CHANGE!')).toBeOnTheScreen();
+    expect(screen.getByText('RULE FLIP')).toBeOnTheScreen();
     const oldWakeup = scheduled.mock.calls.filter(([, ms]) => ms === 1500).at(-1)![0] as () => void;
     await act(async () => { clock.advance(100); jest.advanceTimersByTime(100); });
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'pause')));
     clock.advance(10000);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'resume')));
     await act(async () => { oldWakeup(); });
-    expect(screen.getByText('RULE CHANGE!')).toBeOnTheScreen();
+    expect(screen.getByText('RULE FLIP')).toBeOnTheScreen();
     await act(async () => { clock.advance(1399); jest.advanceTimersByTime(1399); });
-    expect(screen.getByText('RULE CHANGE!')).toBeOnTheScreen();
+    expect(screen.getByText('RULE FLIP')).toBeOnTheScreen();
     await act(async () => { clock.advance(1); jest.advanceTimersByTime(1); });
-    expect(screen.queryByText('RULE CHANGE!')).toBeNull();
+    expect(screen.queryByText('RULE FLIP')).toBeNull();
     expect(screen.getByTestId(testId(GAME_ID, 'answer-buttons'))).toBeOnTheScreen();
   });
   it.each([true, false])('persists only correct timing samples through captured native callbacks (correct first=%s)', async (correctFirst) => {

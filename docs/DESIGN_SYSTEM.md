@@ -1,8 +1,7 @@
-# Design System — "Atelier" (change 082)
+# Design System — Daylight Atlas & Starlight Observatory
 
-This document describes the visual language in the current app source. Campaign
-077 implementation and native acceptance landed and are validated (Campaigns
-077 and 078 are closed; see `.agent/STATE.md`). Its
+This document describes the current game-world implementation under `src/brio/`
+and the shared theme/kit used by introductions, games and supporting routes. Its
 concrete values — radii, motion durations, and the palette hexes — are not a
 prose summary: `apps/mobile/src/components/__tests__/design-system-doc.test.ts`
 asserts every value stated below against the token source, so a token change
@@ -10,23 +9,22 @@ fails that suite until this document is updated with it. If a number here and a
 number in `theme/tokens.ts` ever disagree, the tokens win and this file is
 stale.
 
-Lineage: Campaign 026 established the arcade direction; Campaigns 051-055
-shipped "Signal Arcade"; change 076 introduced "Training Studio". Change 077
-selects "Play Lab" after actual Refero research, three generated directions and
-independent critique. The current lock is
-`openspec/changes/077-frontier-product-experience-rebuild/evidence/ART_DIRECTION.md`.
+Lineage: Play Lab (077) and Atelier (082) are historical designs. The owner
+selected the illustrated game-world implementation on 2026-12-15; the product
+record is `docs/PARKED.md`. Its five destinations are Quest, Blitz, Worlds,
+Atlas and Camp. Historical native acceptance does not qualify this newer UI.
 Tokens live in `apps/mobile/src/theme/tokens.ts`; the palette is
 contrast-verified by `theme/__tests__/contrast.test.ts` and the lock values
 are pinned by `theme/__tests__/reference-lock.test.ts`.
 
 ## 1. Visual thesis
 
-**A clear learning space with playful objects.** Cool canvas, humanist Manrope
-type, blue actions and original matte learning-toy illustrations establish the
-shell. Quiet navy stages give each mechanic room. Artwork supports discovery
-and introductions; essential stimuli, rules and answers remain native text and
-geometry. One primary action leads each viewport. Success/error carry text and
-shape beyond color; celebration stays short and bounded.
+**An illustrated living world with clear, readable controls.** Warm parchment
+and midnight-indigo backdrops, humanist Manrope type, coral actions and painted
+realm artwork establish the shell. Tactile controls have a small physical lip.
+Essential stimuli, rules and answers remain native text and geometry. One
+primary action leads each viewport. Success/error carry text and shape beyond
+color; celebration stays short and bounded.
 
 ## 2. Colour
 
@@ -42,23 +40,26 @@ identities are flattened into the theme key space (e.g. `theme.memory`,
 | `softText` | text drawn on `soft` | 4.5:1 |
 | `on` | text/glyph drawn on `base` | 4.5:1 |
 
-- **Light:** warm alabaster canvas `#FAFBF9`, white card & stage surface `#FFFFFF`, borders
-  `#E4E7EC`, ink `#111827`.
-- **Dark:** deep obsidian canvas `#0E1117`, card & stage surface `#161B22`, border `#2A323F`,
-  off-white ink `#F3F5F8`. Luminous family fills use their dark `on` ink.
-- **Primary action:** indigo accent (`#2563EB` light / `#60A5FA` dark), paired with
-  `accentOn` and high-contrast graphite/ivory `ctaPrimary` (`#14181F` / `#F4F6FA`).
-  Success (`#0D7F57`/`#34D399`) and error (`#C81E1E`/`#F87171`) retain
+- **Light:** parchment canvas `#FDF4E7`, ivory card & stage surface `#FFFDF9`, borders
+  `#E2D0BC`, ink `#1F1B2E`.
+- **Dark:** midnight-indigo canvas `#0A1026`, card surface `#141D3D`, stage
+  `#101836`, border `#2B3B6B`, off-white ink `#F6F8FF`.
+- **Primary action:** coral (`#DE543E` light / `#E65E47` dark), paired with
+  near-black `accentOn`/`ctaPrimaryOn` ink `#050408`. Bright fills use the audited
+  dark ink; deeper fills retain white where it meets the text contrast floor.
+  Success (`#19946E`/`#1C9B74`) and error (`#D64257`/`#D6485D`) retain
   separate semantics and carry text/shape on their soft grounds.
 - **Metric identities (fixed, never reassigned):** XP violet, streak orange,
-  currency warm amber-gold in both modes (`#9A6700` light / `#FBBF24` dark), time blue, accuracy green, score accent.
+  currency warm amber-gold in both modes (`#C68715` light / `#D4921D` dark), time blue, accuracy green, score accent.
 - **Domain identities (8):** attention orange, flexibility violet, language
-  sky, logic teal, math blue, memory pink, spatial green, speed yellow. Every
+  green, logic teal, math blue, memory pink, spatial indigo, speed cyan. Every
   category surface (library, charts, mastery, game intro) uses the same hue.
 
 ## 3. Typography
 
-Bundled Manrope 400/600/700 works offline on native and web. Scale: eyebrow
+Bundled Manrope 400/600/700 works offline on native and web. Instrument Serif
+and JetBrainsMono Medium/Bold provide the existing expressive/number roles.
+The shared kit scale is: eyebrow
 12/600 (tracking 0.6), caption 12/400, label 13/600, bodySmall 14/400, body
 16/400, bodyRead 16/26, bodyLarge 17/600, headline 22/700, title 28/700,
 display 36/700, gameTitle 21/700, resultHeadline 28/700, numeral 20/700,
@@ -79,9 +80,9 @@ only the stage card and primary CTA lift (`raised`), overlays stay highest.
 ## 5. Motion
 
 `Motion`: press 90 · quick 140 · base 220 · entrance 280 · hero 340 · celebration 700 · stagger 60 · travel 14. Springs: `press` snappy, `progress`
-settling, `hero` soft. Entrance transitions stagger by index. Every decorative
-animation collapses under reduced motion (`usePrefersReducedMotion`), including
-confetti, which renders no pieces when motion is reduced.
+settling, `hero` soft. Decorative motion must honor the shared reduced-motion
+preference. Current runtime qualification and remaining findings are recorded
+in `.agent/VALIDATION.md`; token checks alone do not certify every animation.
 
 ## 6. Kit (`@/components/ui`)
 

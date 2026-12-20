@@ -33,7 +33,7 @@ interface DockTabBarProps {
   };
   descriptors: Record<string, { options: { tabBarAccessibilityLabel?: string } }>;
   navigation: {
-    emit: (event: { type: 'tabPress'; target: string; canPreventDefault: boolean }) => {
+    emit: (event: { type: 'tabPress'; target: string; canPreventDefault: true }) => {
       defaultPrevented: boolean;
     };
     navigate: (name: string, params?: object) => void;

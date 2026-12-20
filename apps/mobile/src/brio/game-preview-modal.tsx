@@ -29,6 +29,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import { useOptionalSettings } from '@/components/settings/settings-provider';
 import type { GameDefinition } from '@/sdk';
@@ -132,11 +133,39 @@ export function GamePreviewModal({
   const [renderedRect, setRenderedRect] = useState<TileOriginRect | null>(originRect);
   const [renderedSessions, setRenderedSessions] = useState<number>(playedSessions);
   const [renderedRating, setRenderedRating] = useState<number | undefined>(realmRating);
+  const [prevGameProp, setPrevGameProp] = useState<GameDefinition | null>(game);
+  const [prevRectProp, setPrevRectProp] = useState<TileOriginRect | null>(originRect);
+  const [prevSessionsProp, setPrevSessionsProp] = useState<number>(playedSessions);
+  const [prevRatingProp, setPrevRatingProp] = useState<number | undefined>(realmRating);
 
-  const progress = useRef(new Animated.Value(0)).current;
-  const liveDotPulse = useRef(new Animated.Value(0)).current;
+  if (game !== prevGameProp) {
+    setPrevGameProp(game);
+    if (game) {
+      setRenderedGame(game);
+      setRenderedRect(originRect);
+      setRenderedSessions(playedSessions);
+      setRenderedRating(realmRating);
+    }
+  }
+  if (game) {
+    if (originRect !== prevRectProp) {
+      setPrevRectProp(originRect);
+      setRenderedRect(originRect);
+    }
+    if (playedSessions !== prevSessionsProp) {
+      setPrevSessionsProp(playedSessions);
+      setRenderedSessions(playedSessions);
+    }
+    if (realmRating !== prevRatingProp) {
+      setPrevRatingProp(realmRating);
+      setRenderedRating(realmRating);
+    }
+  }
+
+  const [progress] = useState(() => new Animated.Value(0));
+  const [liveDotPulse] = useState(() => new Animated.Value(0));
   const renderedGameIdRef = useRef<string | null>(game?.id ?? null);
-  const openedAtRef = useRef<number>(game ? Date.now() : 0);
+  const openedAtRef = useRef<number>(0);
   const closingRef = useRef<boolean>(false);
   const animTokenRef = useRef<number>(0);
 
@@ -181,6 +210,7 @@ export function GamePreviewModal({
         closingRef.current = false;
         if (finished) {
           renderedGameIdRef.current = null;
+          openedAtRef.current = 0;
           setRenderedGame(null);
           if (notifyParent) {
             onClose();
@@ -191,21 +221,21 @@ export function GamePreviewModal({
     [onClose, progress, reduced],
   );
 
-  // Sync incoming `game` / `originRect` props with local animated lifecycle.
+  // Sync incoming `game` prop with local animated lifecycle.
   useEffect(() => {
     if (game) {
-      setRenderedRect(originRect);
       if (renderedGameIdRef.current !== game.id) {
         renderedGameIdRef.current = game.id;
         openedAtRef.current = Date.now();
         closingRef.current = false;
         progress.stopAnimation();
         progress.setValue(0);
-        setRenderedGame(game);
       } else if (closingRef.current) {
         // Re-opened the same game while a close animation was still in flight.
         openedAtRef.current = Date.now();
         runOpenAnimation();
+      } else if (openedAtRef.current === 0) {
+        openedAtRef.current = Date.now();
       }
       return;
     }
@@ -213,7 +243,7 @@ export function GamePreviewModal({
     if (renderedGameIdRef.current !== null && !closingRef.current) {
       runCloseAnimation(false);
     }
-  }, [game, originRect, progress, runCloseAnimation, runOpenAnimation]);
+  }, [game, progress, runCloseAnimation, runOpenAnimation]);
 
   // Kick off the tile-to-center expansion once the Modal mounts for a game.
   const activeGameId = renderedGame?.id ?? null;
@@ -222,13 +252,6 @@ export function GamePreviewModal({
     fireLightHaptic(haptics);
     runOpenAnimation();
   }, [activeGameId, haptics, runOpenAnimation]);
-
-  // Keep live metadata fresh while open if props change.
-  useEffect(() => {
-    if (!game) return;
-    setRenderedSessions(playedSessions);
-    setRenderedRating(realmRating);
-  }, [game, playedSessions, realmRating]);
 
   // Gentle breathing pulse for the "LIVE PREVIEW" status dot while open.
   useEffect(() => {
@@ -274,6 +297,7 @@ export function GamePreviewModal({
     animTokenRef.current += 1;
     closingRef.current = false;
     renderedGameIdRef.current = null;
+    openedAtRef.current = 0;
     progress.stopAnimation();
     progress.setValue(0);
     setRenderedGame(null);
@@ -288,6 +312,7 @@ export function GamePreviewModal({
     animTokenRef.current += 1;
     closingRef.current = false;
     renderedGameIdRef.current = null;
+    openedAtRef.current = 0;
     progress.stopAnimation();
     progress.setValue(0);
     setRenderedGame(null);
@@ -431,10 +456,10 @@ export function GamePreviewModal({
           accessibilityRole="button"
           accessibilityLabel="Close game preview"
           onPress={handleBackdropPress}
-          style={StyleSheet.absoluteFillObject}>
+          style={StyleSheet.absoluteFill}>
           <Animated.View
             style={[
-              StyleSheet.absoluteFillObject,
+              StyleSheet.absoluteFill,
               WEB_BACKDROP_BLUR,
               {
                 backgroundColor: t.dark
@@ -502,7 +527,7 @@ export function GamePreviewModal({
                 {/* Rich tinted veil keeping live game geometry crisp */}
                 <View
                   style={[
-                    StyleSheet.absoluteFillObject,
+                    StyleSheet.absoluteFill,
                     {
                       pointerEvents: 'none',
                       backgroundColor: t.dark
@@ -513,7 +538,7 @@ export function GamePreviewModal({
                 />
                 <View
                   style={[
-                    StyleSheet.absoluteFillObject,
+                    StyleSheet.absoluteFill,
                     {
                       pointerEvents: 'none',
                       backgroundColor: hexAlpha(
@@ -869,7 +894,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   centerHost: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
@@ -898,12 +923,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stageArtwork: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
   stageCanvas: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 18,
@@ -1068,7 +1093,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   detailsButton: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: 15,
     borderWidth: 1,
     borderBottomWidth: 2.5,

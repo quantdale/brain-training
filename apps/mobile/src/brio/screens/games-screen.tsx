@@ -981,7 +981,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '400',
     paddingVertical: 8,
   },
   clearSearchBtn: {
@@ -1038,7 +1038,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   realmFullBleedImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
@@ -1160,7 +1160,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   questBannerScrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     pointerEvents: 'none',
   },
   questBannerTopRow: {
@@ -1246,7 +1246,7 @@ const styles = StyleSheet.create({
   },
   gestureHintText: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '400',
     letterSpacing: 0.05,
   },
   listCountPill: {

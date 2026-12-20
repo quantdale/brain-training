@@ -11,10 +11,9 @@
  * - Theme + settings providers wrap everything, including the game route.
  *   The selected theme id (profile settings, default 'system') is resolved
  *   against the OS scheme by `RootNavigator` so theme changes apply live.
- * - Navigation structure: `(tabs)` group (Home/Games/Progress/Profile) plus
- *   the `game/[id]` route OUTSIDE the tab navigator (NativeTabs only handles
- *   its declared triggers; the game screen must not live inside the tab
- *   navigator — see docs/RECOVERY_DRILL.md wave-2 convergence note).
+ * - Navigation structure: `(tabs)` group (index/flow/games/progress/profile)
+ *   plus stack routes such as `game/[id]` OUTSIDE the tab navigator so
+ *   full-screen and detail routes push cleanly above the tab bar.
  */
 
 import { useFonts } from "expo-font";
@@ -218,12 +217,11 @@ export default function RootLayout() {
         }
       },
       registerCatalog: () => {
-        // 074: the loader map is passed so the registry can validate each
-        // module's RUNTIME surface (a missing or non-component `default` export
-        // is invisible to `tsc` and breaks only when a player opens the game).
-        // Validation is lazy -- see the note in `registry.ts` for why all 42
-        // modules are not awaited before the shell renders; see the note in
-        // `registry.ts` for the measured reason.
+        // Pass the loader map so the registry can validate each module's
+        // runtime surface (a missing or non-component `default` export is
+        // invisible to `tsc` and breaks only when a player opens the game).
+        // Validation is lazy — see the note in `registry.ts` for why game
+        // modules are not awaited before the shell renders.
         registerGameDefinitions(registry, { loaders: gameScreenLoaders });
       },
       initializeProgression: async (now) => {

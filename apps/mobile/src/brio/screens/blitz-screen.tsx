@@ -673,7 +673,9 @@ export default function BrioBlitzScreen() {
   const insets = useSafeAreaInsets();
   const journal = useBrioJournal();
   const journalRefreshRef = useRef(journal.refresh);
-  journalRefreshRef.current = journal.refresh;
+  useEffect(() => {
+    journalRefreshRef.current = journal.refresh;
+  }, [journal.refresh]);
 
   // Lobby & top-level phase state
   const [phase, setPhase] = useState<BlitzPhase>('lobby');
@@ -713,13 +715,15 @@ export default function BrioBlitzScreen() {
 
   const sprintBestScoreRef = useRef(sprintBestScore);
   const sprintBestStreakRef = useRef(sprintBestStreak);
-  sprintBestScoreRef.current = sprintBestScore;
-  sprintBestStreakRef.current = sprintBestStreak;
 
   const endlessBestScoreRef = useRef(endlessBestScore);
   const endlessBestStreakRef = useRef(endlessBestStreak);
-  endlessBestScoreRef.current = endlessBestScore;
-  endlessBestStreakRef.current = endlessBestStreak;
+  useEffect(() => {
+    sprintBestScoreRef.current = sprintBestScore;
+    sprintBestStreakRef.current = sprintBestStreak;
+    endlessBestScoreRef.current = endlessBestScore;
+    endlessBestStreakRef.current = endlessBestStreak;
+  }, [endlessBestScore, endlessBestStreak, sprintBestScore, sprintBestStreak]);
 
   // Live HUD state
   const [paused, setPaused] = useState(false);
@@ -759,7 +763,9 @@ export default function BrioBlitzScreen() {
   const remainingMsRef = useRef(SPRINT_DURATION_MS);
   const tilePickedRef = useRef<number[]>([]);
   const puzzleRef = useRef<ActivePuzzle>(puzzle);
-  puzzleRef.current = puzzle;
+  useEffect(() => {
+    puzzleRef.current = puzzle;
+  }, [puzzle]);
   const tilePhaseRef = useRef<'watch' | 'input'>('watch');
   const reflexStageRef = useRef<'arming' | 'go' | 'false-start' | 'hit'>('arming');
   const pendingResumeActionRef = useRef<'none' | 'advance-solved' | 'advance-wrong' | 'finish'>(
@@ -790,11 +796,11 @@ export default function BrioBlitzScreen() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Tactile arcade animations
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const popupAnim = useRef(new Animated.Value(0)).current;
-  const stageAnim = useRef(new Animated.Value(1)).current;
-  const comboScaleAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const [shakeAnim] = useState(() => new Animated.Value(0));
+  const [popupAnim] = useState(() => new Animated.Value(0));
+  const [stageAnim] = useState(() => new Animated.Value(1));
+  const [comboScaleAnim] = useState(() => new Animated.Value(1));
+  const [pulseAnim] = useState(() => new Animated.Value(0));
 
   // -------------------------------------------------------------------------
   // Timer Management
@@ -3085,7 +3091,7 @@ const styles = StyleSheet.create({
   },
   telemetrySummary: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '400',
     lineHeight: 18,
   },
   telemetryStatsRow: {
@@ -3329,7 +3335,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pauseOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 50,
     paddingHorizontal: 22,
     alignItems: 'center',

@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     fontFamily: BrioFonts.sans,
     fontSize: 13,
     lineHeight: 17,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   msChip: {
     paddingHorizontal: 10,

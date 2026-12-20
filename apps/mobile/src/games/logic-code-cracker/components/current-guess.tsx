@@ -5,7 +5,7 @@
  * active-slot indicator, matte ceramic marbles (`PegSymbol`), and a clean
  * clear action.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -45,7 +45,7 @@ function CipherSlot({
 }) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const popAnim = useRef(new Animated.Value(1)).current;
+  const [popAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (colorIndex === null || reducedMotion) {

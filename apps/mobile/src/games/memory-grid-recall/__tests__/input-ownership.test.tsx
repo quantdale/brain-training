@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import type { CompleteSessionInput } from '@/db';
 import type { GameHostProps } from '@/components/game-host';
 import { createFakeClock, createInMemoryTutorialStore, createRng, liveAudioHaptics, testId } from '@/sdk';
-import type { BoardProps } from '../components/board';
+import { captureRenderedPress } from '@/test-utils/capture-rendered-press';
 import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
 import { GRID_RECALL_DIFFICULTY_PARAMS } from '../difficulty';
 import { generateTargetCells } from '../generator';
@@ -21,14 +21,6 @@ jest.mock('@/components/game-host', () => {
   return { ...actual, GameHost: (props: GameHostProps) => { mockHost = props; return React.createElement(actual.GameHost, props); } };
 });
 let mockTap: (index: number, event?: GestureResponderEvent) => void;
-jest.mock('../components/board', () => {
-  const actual = jest.requireActual<typeof import('../components/board')>('../components/board');
-  const React = jest.requireActual<typeof import('react')>('react');
-  return { ...actual, Board: (props: BoardProps) => {
-    if (props.testID === 'memory-grid-recall.input-board') mockTap = props.onPressCell;
-    return React.createElement(actual.Board, props);
-  } };
-});
 const NORMAL = GRID_RECALL_DIFFICULTY_PARAMS.normal;
 const SEED = '077-grid-input';
 const TARGETS = generateTargetCells({ rng: createRng(SEED), roundIndex: 0, gridSize: NORMAL.gridSize, targetCount: NORMAL.initialTargetCount, prevTargets: null });
@@ -54,7 +46,13 @@ async function setup(autoStart = true) {
   };
   const advance = async (ms: number) => { await act(async () => { clock.advance(ms); }); };
   const tick = async () => { await act(async () => ticker()()); };
-  const input = async () => { await advance(NORMAL.studyMs); await act(async () => { jest.advanceTimersByTime(NORMAL.studyMs); }); };
+  const input = async () => {
+    await advance(NORMAL.studyMs);
+    await act(async () => { jest.advanceTimersByTime(NORMAL.studyMs); });
+    const callbacks = Array.from({ length: NORMAL.gridSize }, (_, index) =>
+      captureRenderedPress(testId(GAME_ID, 'cell', String(index))));
+    mockTap = (index, deliveredEvent) => callbacks[index](deliveredEvent);
+  };
   return { clock, ticker, advance, tick, input };
 }
 function selected(index: number) { return screen.getByTestId(testId(GAME_ID, 'cell', String(index))).props.accessibilityState.selected; }

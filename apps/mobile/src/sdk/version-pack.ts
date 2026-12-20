@@ -1,39 +1,18 @@
 /**
- * Version packing for the integer version columns (Change 074 §5).
+ * Single shared semantic-version packer for integer DB columns
+ * (`game_sessions.game_version`, `generator_version`, `scoring_version`).
  *
- * The db records versions as `INTEGER NOT NULL` (`game_sessions.game_version`,
- * `generator_version`, `scoring_version`), because sorting and range queries
- * need a number. This module is the ONE definition of how a semantic version
- * string becomes that number.
+ * Per-game `versionToNumber` helpers delegate here so every game uses the
+ * exact same order-preserving encoding in a shared table.
  *
- * WHY IT IS SHARED
- * -----------------
- * There were 42 per-game copies of this function, in three slightly different
- * bodies, and 29 of their doc comments described an algorithm they did not
- * implement. That is not a duplication nit: a reader who trusted the comment
- * ("the numeric major component") would reason about the persisted value
- * wrongly, and a change applied to one copy and not the other would produce
- * two different encodings in one table. The per-game `versionToNumber` exports
- * now delegate here, so the games' public surface is unchanged while the
- * definition exists once.
+ * Absent versions (`null`/`undefined`) are accepted because
+ * `GameDefinition.generatorVersion` is `null` for non-procedural games
+ * (curated packs, validated templates), while the DB column is `NOT NULL`;
+ * absent versions map to {@link ABSENT_VERSION_NUMBER}.
  *
- * WHY `null` IS ACCEPTED
- * ----------------------
- * `GameDefinition.generatorVersion` is `string | null` and is documented as
- * `null` "for non-procedural games (curated packs, validated templates)". The
- * previous implementations all THREW on `null`, so adding the first genuinely
- * non-procedural game would have crashed in the session-persist path. Every
- * game shipped today is procedural, so the bug was latent, not live — which is
- * exactly the kind that a version bump and a new game mode turns into a crash
- * nobody traces back here. The db column is `NOT NULL`, so an absent version
- * maps to a documented sentinel rather than to an error.
- *
- * WHAT IS NOT COMPROMISED
- * -----------------------
- * The full string versions always travel with the raw result and the diagnostic
- * metadata (constitution §21), so packing is a sortable index, not the record
- * of record. Changing the packing could NOT reinterpret an existing row's
- * provenance, because the strings are stored alongside it.
+ * Full version strings always travel with raw results and diagnostic
+ * metadata (constitution §21), so the packed integer is a sortable index,
+ * not the provenance record of record.
  */
 
 import type { GameDefinition } from './types/game-definition';
@@ -72,14 +51,10 @@ export function packVersion(version: GameDefinition['generatorVersion'] | string
   if (version === null || version === undefined || version === '') {
     return ABSENT_VERSION_NUMBER;
   }
-  // Anchored, and deliberately strict about the PARTS while allowing a
-  // semver prerelease/build suffix. Campaign 011 finding #4 is the reason the
-  // suffix is allowed at all: `Number('0-beta')` is NaN, so `1.0.0-beta` used
-  // to pack to NaN and be written straight into a `NOT NULL INTEGER` column.
-  //
-  // What is still rejected is a non-numeric PART (`1.2.x`): that would pack to
-  // something indistinguishable from a real version, which is a different
-  // failure from a suffix and must not be silently absorbed.
+  // Anchored and strict on numeric parts while allowing a semver
+  // prerelease/build suffix so inputs like `1.0.0-beta` parse cleanly instead
+  // of producing NaN for a `NOT NULL INTEGER` column. Non-numeric parts
+  // (e.g. `1.2.x`) are rejected rather than silently coerced.
   const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+].*)?$/.exec(version);
   if (match === null) {
     throw new Error(

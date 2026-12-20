@@ -1426,12 +1426,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   vaultBackdropImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: "100%",
     height: "100%",
   },
   vaultBackdropVeil: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   vaultMainRow: {
     flexDirection: "row",
@@ -1491,7 +1491,7 @@ const styles = StyleSheet.create({
   vaultSubtitle: {
     fontSize: 13.5,
     lineHeight: 18,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   treasuryFooter: {
     padding: 16,
@@ -1532,11 +1532,11 @@ const styles = StyleSheet.create({
   },
   noRewardsText: {
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   equippedReadout: {
     fontSize: 12.5,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   sectionHeadingText: {
     fontSize: 19,
@@ -1564,7 +1564,7 @@ const styles = StyleSheet.create({
   itemCaption: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   inboxToggleWrap: {
     marginTop: 8,

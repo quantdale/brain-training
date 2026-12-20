@@ -148,7 +148,7 @@ export function WorkoutCompletionCard({
   const prefersReducedMotion = usePrefersReducedMotion();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const firedRef = useRef(false);
-  const [burstTick, setBurstTick] = useState(0);
+  const [burstTick] = useState(() => (celebratedKeys.has(summary.key) ? 0 : 1));
 
   useEffect(() => {
     if (firedRef.current) {
@@ -164,7 +164,6 @@ export function WorkoutCompletionCard({
         xp: summary.totalXp,
         emoji: '✦',
       });
-      setBurstTick(1);
     }
     if (prefersReducedMotion || !firstTime) {
       entrance.setValue(1);
@@ -777,12 +776,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroBackdropImg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
   heroBackdropVeil: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   workoutTag: {
     flexDirection: 'row',

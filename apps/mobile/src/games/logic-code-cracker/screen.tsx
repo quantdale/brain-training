@@ -13,7 +13,7 @@
  * `PauseOverlay` and hidden from the accessibility tree while paused.
  */
 import { AppIcon } from '@/components/ui/app-icon';
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -152,7 +152,7 @@ function FoundryCipherSocket({
   const bt = useBrioTheme();
   const foundry = foundrySurfacePalette(bt.dark);
   const reducedMotion = usePrefersReducedMotion();
-  const popAnim = useRef(new Animated.Value(1)).current;
+  const [popAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (colorIndex === null || reducedMotion) {
@@ -361,7 +361,7 @@ const FoundryColorKeycap = memo(function FoundryColorKeycap({
 }) {
   const bt = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const pressAnim = useRef(new Animated.Value(0)).current;
+  const [pressAnim] = useState(() => new Animated.Value(0));
 
   const animatePress = (toValue: number) => {
     if (reducedMotion) {

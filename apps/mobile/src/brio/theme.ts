@@ -15,7 +15,7 @@ import { Platform, useColorScheme } from 'react-native';
 
 import { DEFAULT_SETTINGS, useOptionalSettings } from '@/components/settings/settings-provider';
 import { DEFAULT_THEME_ID, resolveThemeMode } from '@/theme/registry';
-import { Fonts, type DomainName } from '@/theme/tokens';
+import { Colors, DomainColors, Fonts, type DomainName } from '@/theme/tokens';
 
 export interface DomainSwatch {
   readonly accent: string;
@@ -99,7 +99,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(253, 236, 241, 0.92)',
     softBorder: '#F3C7D2',
     softText: '#9E2944',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.memory.on,
   },
   attention: {
     accent: '#DC772A',
@@ -107,7 +107,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(254, 242, 228, 0.92)',
     softBorder: '#F4D4B4',
     softText: '#994A10',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.attention.on,
   },
   speed: {
     accent: '#0E97A8',
@@ -115,7 +115,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(229, 248, 250, 0.92)',
     softBorder: '#B7E5EC',
     softText: '#086673',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.speed.on,
   },
   math: {
     accent: '#345ED4',
@@ -123,7 +123,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(235, 242, 254, 0.92)',
     softBorder: '#C5D6F8',
     softText: '#1F3F99',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.math.on,
   },
   language: {
     accent: '#1B926A',
@@ -131,7 +131,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(231, 248, 241, 0.92)',
     softBorder: '#BCE4D3',
     softText: '#106649',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.language.on,
   },
   logic: {
     accent: '#1C7B8A',
@@ -139,7 +139,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(231, 245, 248, 0.92)',
     softBorder: '#BCE0E6',
     softText: '#105560',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.logic.on,
   },
   flexibility: {
     accent: '#784FD4',
@@ -147,7 +147,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(241, 236, 254, 0.92)',
     softBorder: '#D5C6FA',
     softText: '#4F2E9C',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.flexibility.on,
   },
   spatial: {
     accent: '#4A5ACF',
@@ -155,7 +155,7 @@ const LIGHT_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(237, 240, 254, 0.92)',
     softBorder: '#C7CEF8',
     softText: '#2F3B99',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.light.spatial.on,
   },
 };
 
@@ -166,7 +166,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(66, 26, 48, 0.78)',
     softBorder: 'rgba(245, 130, 158, 0.32)',
     softText: '#FFA8BC',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.memory.on,
   },
   attention: {
     accent: '#DF7F32',
@@ -174,7 +174,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(66, 39, 20, 0.78)',
     softBorder: 'rgba(255, 179, 92, 0.32)',
     softText: '#FFCA8A',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.attention.on,
   },
   speed: {
     accent: '#12A0B2',
@@ -182,7 +182,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(14, 52, 66, 0.80)',
     softBorder: 'rgba(79, 224, 238, 0.32)',
     softText: '#84EEF7',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.speed.on,
   },
   math: {
     accent: '#4571E6',
@@ -190,7 +190,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(24, 42, 88, 0.80)',
     softBorder: 'rgba(130, 172, 255, 0.32)',
     softText: '#ADC9FF',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.math.on,
   },
   language: {
     accent: '#1F9E74',
@@ -198,7 +198,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(16, 56, 48, 0.80)',
     softBorder: 'rgba(84, 227, 174, 0.30)',
     softText: '#8EF0CB',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.language.on,
   },
   logic: {
     accent: '#238B9C',
@@ -206,7 +206,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(16, 48, 62, 0.80)',
     softBorder: 'rgba(92, 212, 228, 0.30)',
     softText: '#8CE2EE',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.logic.on,
   },
   flexibility: {
     accent: '#865CE6',
@@ -214,7 +214,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(46, 30, 86, 0.80)',
     softBorder: 'rgba(182, 148, 255, 0.32)',
     softText: '#CDB8FF',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.flexibility.on,
   },
   spatial: {
     accent: '#596AE0',
@@ -222,7 +222,7 @@ const DARK_DOMAINS: Record<DomainName, DomainSwatch> = {
     soft: 'rgba(30, 38, 86, 0.80)',
     softBorder: 'rgba(148, 162, 255, 0.32)',
     softText: '#B8C2FF',
-    onAccent: '#FFFFFF',
+    onAccent: DomainColors.dark.spatial.on,
   },
 };
 
@@ -239,29 +239,29 @@ export const BRIO_LIGHT: BrioTheme = {
   rimHighlight: 'rgba(255, 255, 255, 0.75)',
   ink: '#1F1B2E',
   inkSecondary: '#57506B',
-  inkMuted: '#7F7794',
+  inkMuted: Colors.light.textMuted,
   // Warm Sunset Terracotta-Coral hero CTA
   primary: '#DE543E',
   primaryLip: '#AC3624',
   primarySoft: 'rgba(254, 236, 232, 0.94)',
   primarySoftText: '#A83220',
-  primaryOn: '#FFFFFF',
+  primaryOn: Colors.light.accentOn,
   // Jewel-Gouache Semantics
   mint: '#19946E',
   mintLip: '#106B4F',
   mintSoft: 'rgba(230, 248, 240, 0.94)',
   mintText: '#0F694D',
-  mintOn: '#FFFFFF',
+  mintOn: Colors.light.successOn,
   amber: '#D47E1E',
   amberLip: '#A15B0F',
   amberSoft: 'rgba(254, 243, 224, 0.94)',
   amberText: '#94520B',
-  amberOn: '#FFFFFF',
+  amberOn: Colors.light.warningOn,
   coral: '#D64257',
   coralLip: '#A3293B',
   coralSoft: 'rgba(254, 235, 239, 0.94)',
   coralText: '#9E2436',
-  coralOn: '#FFFFFF',
+  coralOn: Colors.light.dangerOn,
   violet: '#784FD4',
   violetLip: '#5432A3',
   violetSoft: 'rgba(241, 236, 254, 0.94)',
@@ -292,29 +292,29 @@ export const BRIO_DARK: BrioTheme = {
   rimHighlight: 'rgba(205, 226, 255, 0.22)',
   ink: '#F6F8FF',
   inkSecondary: '#B5C2E3',
-  inkMuted: '#8393BA',
+  inkMuted: Colors.dark.textMuted,
   // Warm Glowing Lantern Coral CTA — shines like temple lanterns against midnight indigo
   primary: '#E65E47',
   primaryLip: '#AD3A27',
   primarySoft: 'rgba(84, 34, 38, 0.80)',
   primarySoftText: '#FFB0A1',
-  primaryOn: '#FFFFFF',
+  primaryOn: Colors.dark.accentOn,
   // Bioluminescent Starlight Semantics
   mint: '#1C9B74',
   mintLip: '#106E51',
   mintSoft: 'rgba(16, 58, 50, 0.80)',
   mintText: '#7CF2CA',
-  mintOn: '#FFFFFF',
+  mintOn: Colors.dark.successOn,
   amber: '#CF8121',
   amberLip: '#995A0E',
   amberSoft: 'rgba(68, 46, 18, 0.80)',
   amberText: '#FFD682',
-  amberOn: '#FFFFFF',
+  amberOn: Colors.dark.warningOn,
   coral: '#D6485D',
   coralLip: '#9E2B3D',
   coralSoft: 'rgba(74, 24, 38, 0.80)',
   coralText: '#FFA6B4',
-  coralOn: '#FFFFFF',
+  coralOn: Colors.dark.dangerOn,
   violet: '#865CE6',
   violetLip: '#5C38B0',
   violetSoft: 'rgba(46, 30, 86, 0.80)',

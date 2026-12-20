@@ -26,6 +26,15 @@ import {
 } from 'react';
 import { Platform } from 'react-native';
 
+import { readCosmeticSettings, setActiveCosmetics } from '@/cosmetics';
+import { DEFAULT_THEME_ID, getThemeOption, THEME_SETTINGS_KEY } from '@/theme/registry';
+import {
+  completePreferenceHydration,
+  preferenceChangesBlocked,
+  requirePreferenceHydration,
+  withAuthoritativePreferences,
+} from './profile-preferences';
+
 const WEB_THEME_STORAGE_KEY = 'brain-training.themeId';
 
 function readWebStoredThemeId(): string | null {
@@ -48,15 +57,6 @@ function writeWebStoredThemeId(id: string): void {
     // Ignore restricted web storage environments.
   }
 }
-
-import { readCosmeticSettings, setActiveCosmetics } from '@/cosmetics';
-import { DEFAULT_THEME_ID, getThemeOption, THEME_SETTINGS_KEY } from '@/theme/registry';
-import {
-  completePreferenceHydration,
-  preferenceChangesBlocked,
-  requirePreferenceHydration,
-  withAuthoritativePreferences,
-} from './profile-preferences';
 
 /** Sensory setting keys exposed as toggles. */
 export type SettingKey = 'sfx' | 'haptics';
