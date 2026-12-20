@@ -9,9 +9,9 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
+import { BRIO_LIGHT } from '@/brio/theme';
 import { TutorialFrame } from '@/components/game-ui';
 import { ScreenShell } from '@/components/screen-shell';
-import { Colors } from '@/constants/theme';
 import { Tutorial as GridTutorial } from '@/games/spatial-grid-nav/components/tutorial';
 
 function flatStyle(style: unknown): Record<string, unknown> {
@@ -46,7 +46,7 @@ describe('TutorialFrame layout', () => {
     expect(style.overflow).toBe('hidden');
   });
 
-  it('renders emerald/amber interactive feedback drawer with accessible action and instant skip bypass', async () => {
+  it('renders emerald/coral interactive feedback drawer with accessible action and instant skip bypass', async () => {
     const onSkip = jest.fn();
     const onAction = jest.fn();
 
@@ -73,7 +73,7 @@ describe('TutorialFrame layout', () => {
 
     const drawer = screen.getByTestId('interactive-demo.tutorial-feedback');
     expect(drawer.props.accessibilityLiveRegion).toBe('polite');
-    expect(flatStyle(drawer.props.style).backgroundColor).toBe(Colors.light.successSoft);
+    expect(flatStyle(drawer.props.style).backgroundColor).toBe(BRIO_LIGHT.mintSoft);
 
     const actionButton = screen.getByTestId('interactive-demo.tutorial-feedback-action');
     await fireEvent.press(actionButton);
@@ -94,7 +94,7 @@ describe('TutorialFrame layout', () => {
     );
 
     const wrongDrawer = screen.getByTestId('interactive-demo.tutorial-feedback');
-    expect(flatStyle(wrongDrawer.props.style).backgroundColor).toBe(Colors.light.warningSoft);
+    expect(flatStyle(wrongDrawer.props.style).backgroundColor).toBe(BRIO_LIGHT.coralSoft);
     expect(screen.queryByTestId('interactive-demo.tutorial-skip')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Profile streak-item purchase failure paths (campaign 027 hardening).
+ * Profile to Vault economy ownership (campaign 027 regression preservation).
  *
  * Pins the profile economy UX when a purchase cannot complete:
  * - below cost: the price button is disabled and the gated handler never
@@ -30,6 +30,7 @@ import {
 } from 'expo-router/testing-library';
 
 import ProfileScreen from '@/app/(tabs)/profile';
+import RewardsScreen from '@/app/rewards';
 import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motion';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import { ToastHost, resetToastQueueForTests } from '@/components/ui';
@@ -45,7 +46,11 @@ import {
 import { createMigratedDb } from '@/db/__tests__/helpers';
 import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { applyOwnedStreakItem } from '@/streaks';
-import { expectConsoleNoise , allowDbDataLoadLogs } from '@/test-utils';
+import { allowDbDataLoadLogs, expectConsoleNoise } from '@/test-utils';
+
+// Economy controls moved to the Vault; retain the same repository failures and
+// intent-key checks on their current owner instead of dropping their coverage.
+jest.mock('@/rewards/history', () => ({ loadRewardHistory: jest.fn(async () => []) }));
 
 const FREEZE_COST = 100;
 const T0 = 1_700_000_000_000;
@@ -129,6 +134,7 @@ const mockedApply = jest.mocked(applyOwnedStreakItem);
 /** Minimal repository surface used by loadProfile. */
 function makeDb(): AppDatabase {
   return {
+    ratings: { getRatings: async () => [] },
     ledger: { getBalance: async () => mockDbState.balance },
     profile: {
       get: async () => ({ settings: mockDbState.settings }),
@@ -147,6 +153,10 @@ function makeDb(): AppDatabase {
         mockDbState.questRows.filter((row) => row.questId === questId),
     },
     sessions: {
+      listRecent: async () => [],
+      getCount: async () => 0,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
       getTotalXp: async () => 0,
       listLightweight: async () => [],
       getDistinctActivityDates: async () => {
@@ -164,6 +174,7 @@ async function renderProfile() {
   mockDbState.db = makeDb();
   await renderRouter(
     {
+      rewards: () => (<SettingsProvider><ToastHost /><RewardCelebrationHost /><RewardsScreen /></SettingsProvider>),
       profile: () => (
         <SettingsProvider>
           <ToastHost />
@@ -175,22 +186,21 @@ async function renderProfile() {
     { initialUrl: '/profile' },
   );
   jest.useRealTimers();
-  await screen.findByTestId('profile-title', {}, { timeout: 10_000 });
+  await screen.findByText(/Adventurer.s Camp/);
 }
 
-/** Exact rendered metric text (value + label) for a coin balance. */
-function coinsMetric(balance: number): RegExp {
-  return new RegExp(`^${balance}Coins$`);
+async function renderVault() {
+  mockDbState.db = makeDb();
+  await renderRouter({ rewards: () => (
+    <SettingsProvider><ToastHost /><RewardCelebrationHost /><RewardsScreen /></SettingsProvider>
+  ) }, { initialUrl: '/rewards' });
+  jest.useRealTimers();
+  await screen.findByTestId('rewards-streak-protection');
 }
 
-/** The freeze buy control once the loaded balance has been applied. */
 async function findLoadedBuyButton(balance: number) {
-  await waitFor(() =>
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(
-      coinsMetric(balance),
-    ),
-  );
-  return screen.getByTestId('streak-buy-freeze');
+  await waitFor(() => expect(screen.getByTestId('rewards-balance')).toHaveTextContent(`${balance} coins`));
+  return screen.getByTestId('rewards-streak-buy-freeze');
 }
 
 beforeEach(() => {
@@ -221,10 +231,10 @@ beforeEach(() => {
   allowDbDataLoadLogs();
 });
 
-describe('profile streak-item purchase failure paths', () => {
+describe('Vault streak-item purchase failure paths', () => {
   it('disables a below-cost purchase and never reaches the economy', async () => {
     mockDbState.balance = 50;
-    await renderProfile();
+    await renderVault();
 
     const buy = await findLoadedBuyButton(50);
     expect(buy.props.accessibilityState?.disabled).toBe(true);
@@ -233,8 +243,8 @@ describe('profile streak-item purchase failure paths', () => {
 
     expect(mockedPurchase).not.toHaveBeenCalled();
     // Balance and owned inventory are unchanged.
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(
-      coinsMetric(50),
+    expect(screen.getByTestId('rewards-balance')).toHaveTextContent(
+      '50 coins',
     );
     expect(screen.getByText('Freeze × 0')).toBeOnTheScreen();
   });
@@ -244,7 +254,7 @@ describe('profile streak-item purchase failure paths', () => {
     mockedPurchase.mockRejectedValue(
       new InsufficientFundsError(FREEZE_COST, 0),
     );
-    await renderProfile();
+    await renderVault();
 
     const buy = await findLoadedBuyButton(FREEZE_COST);
     expect(buy.props.accessibilityState?.disabled).toBe(false);
@@ -253,7 +263,7 @@ describe('profile streak-item purchase failure paths', () => {
 
     // The catch maps InsufficientFundsError onto the user-visible warning beat.
     expect(
-      await screen.findByTestId('reward-celebration', {}, { timeout: 5000 }),
+      await screen.findByTestId('toast', {}, { timeout: 5000 }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Not enough coins')).toBeOnTheScreen();
     expect(mockedPurchase).toHaveBeenCalledTimes(1);
@@ -262,8 +272,8 @@ describe('profile streak-item purchase failure paths', () => {
       expect.objectContaining({ kind: 'freeze', cost: FREEZE_COST }),
     );
     // No spend happened: the loaded balance and inventory are still rendered.
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(
-      coinsMetric(FREEZE_COST),
+    expect(screen.getByTestId('rewards-balance')).toHaveTextContent(
+      `${FREEZE_COST} coins`,
     );
     expect(screen.getByText('Freeze × 0')).toBeOnTheScreen();
   });
@@ -271,11 +281,11 @@ describe('profile streak-item purchase failure paths', () => {
   it('surfaces a generic repository rejection with a danger toast', async () => {
     mockDbState.balance = FREEZE_COST;
     mockedPurchase.mockRejectedValue(new Error('db write boom'));
-    await renderProfile();
+    await renderVault();
 
     const buy = await findLoadedBuyButton(FREEZE_COST);
     await expectConsoleNoise(
-      /\[profile\] streak item purchase failed/,
+      /\[rewards\] streak item purchase failed/,
       async () => {
         await fireEvent.press(buy);
         await waitFor(() => expect(mockedPurchase).toHaveBeenCalledTimes(1));
@@ -293,31 +303,29 @@ describe('profile streak-item purchase failure paths', () => {
   it('celebrates a successful apply without the stale no-item warning', async () => {
     mockDbState.balance = 0;
     mockedApply.mockResolvedValue('applied');
-    await renderProfile();
+    await renderVault();
 
     await fireEvent.press(await screen.findByTestId('streak-apply-shield'));
 
     expect(
       await screen.findByTestId('reward-celebration', {}, { timeout: 5000 }),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Streak protected!')).toBeOnTheScreen();
+    expect(screen.getAllByText('Streak protected').length).toBeGreaterThan(0);
     // Regression (Campaign 027): the applied branch also fired "No item to
     // apply", so every successful protection read as a failure too.
-    expect(screen.queryByText('No item to apply')).toBeNull();
+    expect(screen.queryByText('Buy one first')).toBeNull();
   });
 
   it('reports a no-item apply without claiming protection', async () => {
     mockDbState.balance = 0;
     mockedApply.mockResolvedValue('no-item');
-    await renderProfile();
+    await renderVault();
 
     await fireEvent.press(await screen.findByTestId('streak-apply-shield'));
 
-    expect(
-      await screen.findByTestId('reward-celebration', {}, { timeout: 5000 }),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('No item to apply')).toBeOnTheScreen();
-    expect(screen.queryByText('Streak protected!')).toBeNull();
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Buy one first');
+    expect(screen.queryByTestId('reward-celebration')).toBeNull();
+    expect(screen.queryByText('Streak protected')).toBeNull();
   });
 });
 
@@ -328,31 +336,22 @@ describe('profile ownership grouping (campaign 034)', () => {
     ];
     await renderProfile();
 
-    expect(screen.getByTestId('profile-rewards')).toBeOnTheScreen();
-    expect(screen.getByTestId('profile-rewards-entry')).toBeOnTheScreen();
-    expect(screen.getByTestId('profile-rewards-pending')).toHaveTextContent(
-      '1 ready',
-    );
-    await fireEvent.press(screen.getByTestId('profile-achievements-toggle'));
-    expect(
-      screen.getByText(/Unlocked — available in Rewards/),
-    ).toBeOnTheScreen();
+    const banner = await screen.findByTestId('brio-rewards-banner');
+    expect(banner).toHaveTextContent(/1 ready to claim/);
+    expect(banner.props.accessibilityLabel).toBe('Rewards and Streak Vault, 1 ready to claim');
     expect(screen.queryByTestId('achievement-claim-ach-first')).toBeNull();
     expect(screen.queryByTestId('quest-claim')).toBeNull();
     expect(screen.queryByTestId('milestone-claim-mil-3')).toBeNull();
+    await fireEvent.press(banner);
+    expect(await screen.findByTestId('rewards-inbox')).toBeOnTheScreen();
   });
 
   it('surfaces a theme persist rejection with a danger toast (sweep)', async () => {
     mockDbState.updateError = new Error('theme persist boom');
     await renderProfile();
 
-    await expectConsoleNoise(/\[profile\] theme persist failed/, async () => {
-      await fireEvent.press(
-        await screen.findByTestId('profile-settings-theme-dark'),
-      );
-      const toast = await screen.findByTestId('toast', {}, { timeout: 5000 });
-      expect(toast).toHaveTextContent(/Couldn't save your theme/);
-    });
+    await fireEvent.press(await screen.findByTestId('brio-appearance-dark'));
+    expect(await screen.findByTestId('toast')).toHaveTextContent("Couldn't save appearance");
   });
 });
 
@@ -363,7 +362,7 @@ describe('profile load failure honesty (frontier audit)', () => {
 
     // The failure is not presented as a fresh zeroed identity.
     expect(await screen.findByTestId('profile-error')).toBeOnTheScreen();
-    expect(screen.queryByTestId('profile-identity')).toBeNull();
+    expect(screen.queryByTestId('brio-you-hero')).toBeNull();
 
     // Recovery: the retry control re-runs the load; clearing the injected
     // failure lets the real content render.
@@ -371,7 +370,7 @@ describe('profile load failure honesty (frontier audit)', () => {
     await fireEvent.press(screen.getByTestId('profile-error-action'));
 
     expect(
-      await screen.findByTestId('profile-identity', {}, { timeout: 10_000 }),
+      await screen.findByTestId('brio-you-hero', {}, { timeout: 10_000 }),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId('profile-error')).toBeNull();
   });
@@ -383,11 +382,11 @@ describe('065: stable streak-item purchase intent key', () => {
     mockedPurchase
       .mockRejectedValueOnce(new Error('post-commit bridge failure'))
       .mockResolvedValueOnce(undefined as never);
-    await renderProfile();
+    await renderVault();
 
     const buy = await findLoadedBuyButton(FREEZE_COST);
     await expectConsoleNoise(
-      /\[profile\] streak item purchase failed/,
+      /\[rewards\] streak item purchase failed/,
       async () => {
         await fireEvent.press(buy);
         // The rejection is user-visible before the retry: the intent key must
@@ -414,7 +413,7 @@ describe('065: stable streak-item purchase intent key', () => {
         }) as never,
       )
       .mockResolvedValueOnce(undefined as never);
-    await renderProfile();
+    await renderVault();
 
     const buy = await findLoadedBuyButton(FREEZE_COST);
     await fireEvent.press(buy);
@@ -426,7 +425,7 @@ describe('065: stable streak-item purchase intent key', () => {
     expect(mockedPurchase).toHaveBeenCalledTimes(1);
 
     await expectConsoleNoise(
-      /\[profile\] streak item purchase failed/,
+      /\[rewards\] streak item purchase failed/,
       async () => {
         await act(async () => {
           rejectFirstAttempt?.(new Error('post-commit bridge failure'));

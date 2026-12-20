@@ -52,15 +52,25 @@ describe('catalog structure (parameterized over the generated registry)', () => 
     '%s ships the canonical module file set',
     (gameId) => {
       const dir = path.join(GAMES_DIR, gameId);
-      const missingFiles = CANONICAL_FILES.filter(
+      const engineModule = existsSync(path.join(dir, 'engine.ts'));
+      const files = engineModule
+        ? ['game.json', 'index.ts', 'screen.tsx', 'engine.ts', 'versions.ts']
+        : CANONICAL_FILES;
+      const missingFiles = files.filter(
         (file) => !existsSync(path.join(dir, file)),
       );
       expect(missingFiles).toEqual([]);
 
-      const missingDirs = CANONICAL_DIRS.filter(
+      const missingDirs = (engineModule ? [] : CANONICAL_DIRS).filter(
         (d) => !existsSync(path.join(dir, d)),
       );
       expect(missingDirs).toEqual([]);
+      if (engineModule) {
+        const screen = readFileSync(path.join(dir, 'screen.tsx'), 'utf8');
+        for (const contract of ['useGameSession(', '<GameHost', '<TutorialFrame', '<QaPanelShell', 'persistStudioGameSession(']) {
+          expect(screen).toContain(contract);
+        }
+      }
     },
   );
 

@@ -46,7 +46,7 @@ describe('GameStage identity metadata reflow', () => {
     });
   });
 
-  it('keeps the mark and readable kicker together, with intrinsic rather than zero-basis width', async () => {
+  it('keeps the current kicker pill intrinsically sized and bounded instead of consuming the metadata width', async () => {
     const { kicker, row } = await header();
     const group = kicker.at(-2)!;
     expect(group).not.toBe(row);
@@ -68,7 +68,11 @@ describe('GameStage identity metadata reflow', () => {
     for (const text of ['Place', 'Logic & Problem Solving']) {
       const node = view.getByText(text);
       expect(node.props.allowFontScaling).not.toBe(false);
-      expect(node.props.maxFontSizeMultiplier).toBeGreaterThan(1);
+      // Native Text defaults to unrestricted scaling; ThemedText may instead
+      // carry its explicit accessibility cap. Both preserve enlarged copy.
+      if (node.props.maxFontSizeMultiplier !== undefined) {
+        expect(node.props.maxFontSizeMultiplier).toBeGreaterThan(1);
+      }
       expect(node.props.numberOfLines).toBeUndefined();
     }
   });

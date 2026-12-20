@@ -35,6 +35,13 @@ function read(rel: string): string {
   return fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 }
 
+/** Follow a route's production re-export instead of auditing its dead wrapper. */
+function routeImplementation(rel: string): string {
+  const wrapper = read(rel);
+  const reexport = /export\s*\{\s*default\s*\}\s*from\s*['"]@\/([^'"]+)['"]/.exec(wrapper);
+  return reexport ? read(`apps/mobile/src/${reexport[1]}.tsx`) : wrapper;
+}
+
 /** Archived location for these changes; falls back if a fixture re-activates one. */
 function changeDir(id: string): string {
   const archived = path.join(archiveRoot, `${ARCHIVED_AT}-${id}`);
@@ -101,14 +108,31 @@ describe('frontier-audit OpenSpec proposals (applied + archived)', () => {
       'apps/mobile/src/app/(tabs)/profile.tsx',
       'apps/mobile/src/app/data-management.tsx',
     ]) {
-      expect(read(rel)).toMatch(/refreshProgression/);
+      const implementation = routeImplementation(rel);
+      if (implementation.includes('useBrioJournal')) {
+        expect(read('apps/mobile/src/brio/data.ts')).toMatch(/runProgressionSync\(\(d\) => refreshProgression\(db, d\)/);
+        expect(implementation).toMatch(/useBrioJournal\(\)/);
+      } else {
+        expect(implementation).toMatch(/refreshProgression/);
+      }
     }
   });
 
   it('user failures are surfaced and retryable (residual-user-surface-honesty evidence)', () => {
-    expect(read('apps/mobile/src/app/(tabs)/index.tsx')).toMatch(/workout reroll failed/);
-    expect(read('apps/mobile/src/app/(tabs)/progress.tsx')).toMatch(/progress-error/);
-    expect(read('apps/mobile/src/app/(tabs)/profile.tsx')).toMatch(/profile-error/);
+    const today = routeImplementation('apps/mobile/src/app/(tabs)/index.tsx');
+    expect(today).toMatch(/Couldn't shuffle daily quest/);
+    expect(today).toMatch(/onPress=\{w\.retry\}/);
+    for (const [route, prefix] of [
+      ['index', 'home'], ['progress', 'progress'], ['profile', 'profile'],
+    ]) {
+      const implementation = routeImplementation(`apps/mobile/src/app/(tabs)/${route}.tsx`);
+      expect(implementation).toMatch(/BrioJournalReadState/);
+      expect(implementation).toContain(`testIDPrefix="${prefix}"`);
+    }
+    const readState = read('apps/mobile/src/brio/journal-read-state.tsx');
+    expect(readState).toMatch(/state\.status === 'error'/);
+    expect(readState).toMatch(/onPress=\{state\.retry\}/);
+    expect(readState).toMatch(/state\.hasData/);
     expect(read('apps/mobile/src/app/_layout.tsx')).toMatch(/Couldn't save your settings/);
   });
 

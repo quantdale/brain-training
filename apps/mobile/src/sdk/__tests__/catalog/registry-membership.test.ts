@@ -41,11 +41,11 @@ import { gameScreenLoaders, registry } from '@/registry/registry.generated';
 const GAMES_ROOT = join(__dirname, '..', '..', '..', 'games');
 
 /**
- * Catalog size pinned at the campaign-011 baseline (42 games). Intentional
+ * Catalog size pinned at the intentional game-world expansion (43 games). Intentional
  * catalog growth updates this constant as part of the change; accidental
  * directory loss or a broken scan fails loudly here.
  */
-const EXPECTED_GAME_COUNT = 35;
+const EXPECTED_GAME_COUNT = 43;
 
 /** Files every self-contained game module must ship (constitution §11 layout). */
 const REQUIRED_FILES = [
@@ -64,6 +64,11 @@ const REQUIRED_FILES = [
   'components/tutorial.tsx',
   'components/qa-panel.tsx',
 ] as const;
+
+// Studio modules consolidate pure rules in engine.ts and mount the same
+// host/tutorial/QA primitives inline. The full persistence matrix still
+// exercises their lifecycle instead of requiring empty file shells.
+const ENGINE_FILES = ['game.json', 'index.ts', 'screen.tsx', 'engine.ts', 'versions.ts'] as const;
 
 /**
  * Load a game module through jest's CJS resolver. The default jest VM forbids
@@ -105,7 +110,8 @@ describe('per-game structural contracts', () => {
       const dir = join(GAMES_ROOT, id);
       expect(existsSync(dir)).toBe(true);
 
-      const missing = REQUIRED_FILES.filter((file) => !existsSync(join(dir, file)));
+      const files = existsSync(join(dir, 'engine.ts')) ? ENGINE_FILES : REQUIRED_FILES;
+      const missing = files.filter((file) => !existsSync(join(dir, file)));
       expect(missing).toEqual([]);
 
       // Staleness guard for the generated registry: the embedded metadata must
@@ -189,6 +195,27 @@ describe('adaptive difficulty resolve + decode strictness', () => {
   it.each(registry.map((game) => game.id))(
     '%s: resolves all five levels; decoder round-trips and rejects empty params',
     (id) => {
+      if (existsSync(join(GAMES_ROOT, id, 'engine.ts'))) {
+        const engine = loadModule(`@/games/${id}/engine`);
+        const resolvers = Object.keys(engine).filter((name) =>
+          /^(getDifficultyConfig|difficultyConfigFor|paramsForDifficulty|getEchoPulseConfig|resolveDifficultyConfig)$/.test(name),
+        );
+        expect(resolvers).toHaveLength(1);
+        const resolve = engine[resolvers[0]] as (level: DifficultyLevel) => Record<string, unknown>;
+        for (const level of DIFFICULTY_LEVELS) {
+          const config = resolve(level);
+          expect(config).toBeDefined();
+          expect(Object.keys(config).length).toBeGreaterThan(0);
+          for (const value of Object.values(config)) {
+            if (typeof value === 'number') expect(Number.isFinite(value)).toBe(true);
+          }
+        }
+        // These engines consume named levels directly rather than decoding
+        // serialized DifficultyProfile maps. The common writer is separately
+        // exercised through the full catalog persistence matrix.
+        expect(readFileSync(join(GAMES_ROOT, id, 'screen.tsx'), 'utf8')).toContain('persistStudioGameSession(');
+        return;
+      }
       const mod = loadModule(`@/games/${id}/difficulty`);
 
       const resolvers = Object.keys(mod).filter((key) => /^resolve[A-Za-z0-9]*Difficulty$/.test(key));

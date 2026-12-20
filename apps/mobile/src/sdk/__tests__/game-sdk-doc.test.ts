@@ -91,9 +91,9 @@ describe('the SDK module map matches what ships', () => {
   });
 
   it('states the real catalog size rather than a stale floor', () => {
-    // The document claims 42 catalog games; a stale count here is how a reader
+    // The document claims 43 catalog games; a stale count here is how a reader
     // concludes a module is unused because its game "was removed".
-    expect(DOC).toMatch(/42 catalog games/);
+    expect(DOC).toMatch(/43 catalog games/);
     expect(DOC).not.toMatch(/36 catalog games/);
   });
 

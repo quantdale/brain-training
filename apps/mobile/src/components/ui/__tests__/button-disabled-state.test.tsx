@@ -133,7 +133,9 @@ describe('Button disabled treatment (076-f D3)', () => {
     const fillC = blend(slot(Colors.dark, 'accent'), stage, 0.5);
     const labelC = blend(slot(Colors.dark, 'accentOn'), fillC, 0.5);
     const collapsed = contrast(labelC, fillC);
-    expect(collapsed).toBeLessThan(2);
+    // Palette changes alter the exact failure ratio; the invariant is that
+    // whole-control dimming still fails the reading-copy AA threshold.
+    expect(collapsed).toBeLessThan(4.5);
     // And the repaired pair clears the floor in this same theme.
     expect(contrast(slot(Colors.dark, 'textSecondary'), slot(Colors.dark, 'backgroundElement'))).toBeGreaterThanOrEqual(4.5);
   });

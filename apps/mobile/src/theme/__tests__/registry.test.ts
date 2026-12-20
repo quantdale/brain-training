@@ -12,15 +12,15 @@ import {
 } from '@/theme/registry';
 
 describe('theme registry', () => {
-  it('offers system, light and dark options with system as the default', () => {
+  it('offers system, light and dark options with Daylight as the default', () => {
     expect(THEME_OPTIONS.map((option) => option.id)).toEqual(['system', 'light', 'dark']);
-    expect(DEFAULT_THEME_ID).toBe('system');
+    expect(DEFAULT_THEME_ID).toBe('light');
   });
 
-  it('getThemeOption falls back to the first option for unknown ids', () => {
+  it('getThemeOption falls back to the Daylight default for unknown ids', () => {
     expect(getThemeOption('dark').id).toBe('dark');
-    expect(getThemeOption('neon').id).toBe('system');
-    expect(getThemeOption(undefined).id).toBe('system');
+    expect(getThemeOption('neon').id).toBe('light');
+    expect(getThemeOption(undefined).id).toBe('light');
   });
 
   it('resolves modes: explicit overrides, system follows the OS scheme', () => {
@@ -30,8 +30,9 @@ describe('theme registry', () => {
     expect(resolveThemeMode('system', 'light')).toBe('light');
     // Unknown scheme → light.
     expect(resolveThemeMode('system', undefined)).toBe('light');
-    expect(resolveThemeMode(undefined, 'dark')).toBe('dark');
-    // Unknown id → system behavior.
-    expect(resolveThemeMode('neon', 'dark')).toBe('dark');
+    expect(resolveThemeMode(undefined, 'dark')).toBe('light');
+    // Unknown ids use the same default as a fresh profile; only an explicit
+    // System selection opts into OS appearance changes.
+    expect(resolveThemeMode('neon', 'dark')).toBe('light');
   });
 });

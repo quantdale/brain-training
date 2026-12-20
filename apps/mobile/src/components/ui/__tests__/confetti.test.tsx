@@ -96,7 +96,7 @@ describe('Confetti', () => {
     const json = tree.toJSON() as {
       props: Record<string, unknown>;
     } | null;
-    expect(json?.props.pointerEvents).toBe('none');
+    expect(rootStyle(tree).pointerEvents).toBe('none');
     expect(json?.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 

@@ -1,8 +1,8 @@
 /**
- * Reference-lock contract (change 082, REFERO_AND_DESIGN_SYSTEM.md).
+ * Current Daylight Atlas / Starlight Observatory reference lock.
  *
- * Pins the Atelier Light & Dark warm alabaster / deep obsidian canvas,
- * theme-native game stage, amber-gold currency parity, non-colliding domain
+ * Pins the owner-selected game-world canvas, readable game stage,
+ * coral action and amber currency identities, non-colliding domain
  * palettes, bundled readable type hierarchy, and quiet elevation ramp.
  * Generic WCAG AA contrast guarantees are covered by `contrast.test.ts`.
  */
@@ -13,48 +13,33 @@ import { contrastRatio } from '@/theme/contrast';
 
 import { Colors, DomainColors, Elevation, Families, Fonts, Radii, Typography } from '@/theme/tokens';
 
-describe('reference lock (Atelier Light & Dark, 082 REFERO_AND_DESIGN_SYSTEM.md)', () => {
-  it('uses warm alabaster Light and deep obsidian Dark with theme-native stages', () => {
-    expect(Colors.light.background).toBe('#FAFBF9');
-    expect(Colors.light.surface).toBe('#FFFFFF');
-    expect(Colors.light.surfaceRaised).toBe('#FFFFFF');
-    expect(Colors.light.surfaceSunken).toBe('#F1F3F5');
-    expect(Colors.light.border).toBe('#E4E7EC');
-    expect(Colors.light.borderStrong).toBe('#667085');
-    expect(Colors.light.text).toBe('#111827');
-    expect(Colors.light.textSecondary).toBe('#4B5563');
-    expect(Colors.light.textMuted).toBe('#5F6B7A');
-    expect(Colors.light.stage).toBe('#FFFFFF');
-    expect(Colors.light.stageInk).toBe('#111827');
-    expect(Colors.light.ctaPrimary).toBe('#14181F');
-    expect(Colors.light.ctaPrimaryOn).toBe('#FFFFFF');
-
-    expect(Colors.dark.background).toBe('#0E1117');
-    expect(Colors.dark.surface).toBe('#161B22');
-    expect(Colors.dark.surfaceRaised).toBe('#1F2630');
-    expect(Colors.dark.surfaceSunken).toBe('#0A0D12');
-    expect(Colors.dark.border).toBe('#2A323F');
-    expect(Colors.dark.borderStrong).toBe('#8B949E');
-    expect(Colors.dark.text).toBe('#F3F5F8');
-    expect(Colors.dark.textSecondary).toBe('#A1ACBC');
-    expect(Colors.dark.textMuted).toBe('#8C98A9');
-    expect(Colors.dark.stage).toBe('#161B22');
-    expect(Colors.dark.stageInk).toBe('#F3F5F8');
-    expect(Colors.dark.ctaPrimary).toBe('#F4F6FA');
-    expect(Colors.dark.ctaPrimaryOn).toBe('#0E1117');
+describe('reference lock (Daylight Atlas & Starlight Observatory)', () => {
+  it('preserves the warm parchment and midnight-indigo worlds with readable stage roles', () => {
+    expect(Colors.light).toMatchObject({
+      background: '#FDF4E7', surface: '#FFFDF9', surfaceRaised: '#FFFDF9', surfaceSunken: '#F4EADB',
+      border: '#E2D0BC', borderStrong: '#9A8069',
+      text: '#1F1B2E', textSecondary: '#57506B', textMuted: '#6A627E',
+      stage: '#FFFDF9', stageInk: '#1F1B2E', ctaPrimary: '#DE543E', ctaPrimaryOn: '#050408',
+    });
+    expect(Colors.dark).toMatchObject({
+      background: '#0A1026', surface: '#141D3D', surfaceRaised: '#1B2752', surfaceSunken: '#0E1530',
+      border: '#2B3B6B', borderStrong: '#5B72AF',
+      text: '#F6F8FF', textSecondary: '#B5C2E3', textMuted: '#8393BA',
+      stage: '#101836', stageInk: '#F6F8FF', ctaPrimary: '#E65E47', ctaPrimaryOn: '#050408',
+    });
   });
 
-  it('keeps indigo accent and warm amber-gold currency parity across both modes', () => {
-    expect(Families.light.accent.base).toBe('#2563EB');
-    expect(Families.light.accent.on).toBe('#FFFFFF');
-    expect(Families.dark.accent.base).toBe('#60A5FA');
-    expect(Families.dark.accent.on).toBe('#0B1933');
+  it('keeps coral actions and warm amber-gold currency parity across both modes', () => {
+    expect(Families.light.accent.base).toBe('#DE543E');
+    expect(Families.light.accent.on).toBe('#050408');
+    expect(Families.dark.accent.base).toBe('#E65E47');
+    expect(Families.dark.accent.on).toBe('#050408');
 
     // Currency stays warm amber-gold in both light and dark modes (no teal flip).
-    expect(Families.light.currency.base).toBe('#9A6700');
-    expect(Families.light.currency.soft).toBe('#FEF3C7');
-    expect(Families.dark.currency.base).toBe('#FBBF24');
-    expect(Families.dark.currency.soft).toBe('#332507');
+    expect(Families.light.currency.base).toBe('#C68715');
+    expect(Families.light.currency.soft).toBe('#FEF6DF');
+    expect(Families.dark.currency.base).toBe('#D4921D');
+    expect(Families.dark.currency.soft).toBe('#402F12');
   });
 
   it('keeps success, danger, and 8 domain identities distinct', () => {

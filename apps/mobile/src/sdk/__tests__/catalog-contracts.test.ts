@@ -146,6 +146,13 @@ function requireFile(game: GameSource, file: string): string {
   return content ?? '';
 }
 
+/** Consolidated studio modules own rules in engine.ts and UI wiring inline. */
+function modulePart(game: GameSource, splitFile: string, inlineFile: string): string {
+  if (game.files.has(splitFile)) return requireFile(game, splitFile);
+  expect(game.files.has('engine.ts')).toBe(true);
+  return requireFile(game, inlineFile);
+}
+
 /**
  * Shared GameHost sources (campaign 010, architecture debt D1).
  *
@@ -304,7 +311,7 @@ describe('shared component delegation', () => {
 
   it('QA panel wraps the shared QaPanelShell', () => {
     collectViolations((game) => {
-      const panel = requireFile(game, 'components/qa-panel.tsx');
+      const panel = modulePart(game, 'components/qa-panel.tsx', 'screen.tsx');
       if (!/QaPanelShell/.test(panel)) {
         return ['components/qa-panel.tsx must wrap the shared QaPanelShell'];
       }
@@ -326,7 +333,7 @@ describe('shared component delegation', () => {
 describe('QA hooks + tutorial lifecycle (hooks.ts)', () => {
   it('force-state hooks call assertDevOnly() and tutorials use the SDK lifecycle', () => {
     collectViolations((game) => {
-      const hooks = requireFile(game, 'hooks.ts');
+      const hooks = modulePart(game, 'hooks.ts', 'screen.tsx');
       const problems: string[] = [];
       if (!/assertDevOnly\(\)/.test(hooks)) {
         problems.push('hooks.ts QA force hooks must call assertDevOnly()');
@@ -345,7 +352,7 @@ describe('tutorial surface', () => {
       if (TUTORIAL_FRAME_EXEMPT_IDS.has(game.id)) {
         return [];
       }
-      const tutorial = requireFile(game, 'components/tutorial.tsx');
+      const tutorial = modulePart(game, 'components/tutorial.tsx', 'screen.tsx');
       if (!/<\s*TutorialFrame\b/.test(tutorial)) {
         return [
           'components/tutorial.tsx must render through the shared TutorialFrame; ' +
@@ -371,12 +378,19 @@ describe('tutorial surface', () => {
 describe('persistence + diagnostics', () => {
   it('session.ts builds diagnostic metadata and exposes dbSessionPersister', () => {
     collectViolations((game) => {
-      const session = requireFile(game, 'session.ts');
+      const session = game.files.has('session.ts')
+        ? requireFile(game, 'session.ts')
+        : (() => {
+          const screen = requireFile(game, 'screen.tsx');
+          expect(screen).toContain('persistStudioGameSession(');
+          expect(screen).toContain('props.persistSession');
+          return readFileSync(join(GAMES_ROOT, '..', 'components', 'game-host', 'studio-persist.ts'), 'utf8');
+        })();
       const problems: string[] = [];
       if (!/createDiagnosticMetadata/.test(session)) {
         problems.push('session.ts must persist createDiagnosticMetadata() metadata');
       }
-      if (!/dbSessionPersister/.test(session)) {
+      if (!/dbSessionPersister|persister \?\? getDb\(\)\.sessions/.test(session)) {
         problems.push('session.ts must export the dbSessionPersister seam');
       }
       return problems;
@@ -401,7 +415,7 @@ describe('persistence + diagnostics', () => {
 describe('adaptive difficulty contract', () => {
   it('difficulty.ts handles the adaptive level explicitly', () => {
     collectViolations((game) => {
-      const difficulty = requireFile(game, 'difficulty.ts');
+      const difficulty = modulePart(game, 'difficulty.ts', 'engine.ts');
       if (!/['"]adaptive['"]/.test(difficulty)) {
         return ['difficulty.ts never handles the adaptive level'];
       }

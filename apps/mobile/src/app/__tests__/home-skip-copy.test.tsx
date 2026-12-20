@@ -1,19 +1,21 @@
 /**
- * Change 073 §3/§4 — Home's plan copy and the honest leg launches.
+ * Change 073 §3/§4 — Quest Home stage-status honesty (`BrioTodayScreen`).
  *
- * A skipped leg is its own outcome and must never render as "Done", and a tap
- * on a later leg must record an EXPLICIT jump (the unplayed prefix becomes
- * skipped) before the launch tuple is handed to the game — so the tuple is
- * true against the durable row instead of claiming a leg the row does not own.
+ * A skipped stage is its own outcome and must never render as "Cleared" or
+ * count toward the completed total. Tapping any stage stop on the Quest map
+ * routes cleanly to `/workout/[key]` without silently mutating skipped legs
+ * from Home.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { useLocalSearchParams } from 'expo-router';
+import { Text } from 'react-native';
+import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import HomeScreen from '@/app/(tabs)/index';
 import type { AppDatabase, WorkoutInstance } from '@/db';
+import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { registerGameDefinitions } from '@/registry/registry';
 import { registry as generatedRegistry } from '@/registry/registry.generated';
-import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 
 const mockDbState: {
   db: AppDatabase | null;
@@ -62,6 +64,9 @@ function makeFakeDb(instance: WorkoutInstance): AppDatabase {
     ratings: { getRatings: async () => [] },
     sessions: {
       listRecent: async () => [],
+      getCount: async () => 0,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
       getTotalXp: async () => 0,
       getDistinctActivityDates: async () => [],
       getAggregates: async () => [],
@@ -96,6 +101,25 @@ function makeFakeDb(instance: WorkoutInstance): AppDatabase {
   } as unknown as AppDatabase;
 }
 
+async function renderQuestHome(instance: WorkoutInstance) {
+  mockDbState.db = makeFakeDb(instance);
+
+  function WorkoutRunnerStub() {
+    const { key } = useLocalSearchParams<{ key?: string }>();
+    return <Text testID="workout-runner-route">{String(key ?? '')}</Text>;
+  }
+
+  await renderRouter(
+    {
+      '/(tabs)/': HomeScreen,
+      'workout/[key]': WorkoutRunnerStub,
+    },
+    { initialUrl: '/(tabs)/' },
+  );
+  jest.useRealTimers();
+  await screen.findByTestId('brio-workout-stop-0', {}, { timeout: 10_000 });
+}
+
 beforeEach(() => {
   registerGameDefinitions(generatedRegistry);
   resetProgressionFocusSyncForTests();
@@ -103,49 +127,66 @@ beforeEach(() => {
   mockDbState.skipCalls = [];
 });
 
-describe('Home plan copy and leg launches (073 §3/§4)', () => {
-  it('reports saved games and skipped legs separately on a completed plan', async () => {
-    mockDbState.db = makeFakeDb(makeInstance({ currentIndex: 4, status: 'completed' }));
-    await renderRouter({ '/(tabs)/': HomeScreen }, { initialUrl: '/(tabs)/' });
-    expect(screen.getByTestId('home-workout-complete-panel')).toHaveTextContent(/3 games saved · 1 skipped/);
-    expect(screen.getByTestId('home-workout-complete-panel')).not.toHaveTextContent('4/4 games saved');
-    expect(screen.getByTestId('home-workout-progress-bar').props.accessibilityLabel).toBe('3 of 4 games played, 1 skipped');
+describe('Quest home plan copy and stage launches (073 §3/§4)', () => {
+  it('excludes skipped stages from the completed count on a completed plan', async () => {
+    await renderQuestHome(makeInstance({ currentIndex: 4, status: 'completed' }));
+
+    const card = screen.getByTestId('brio-daily-workout-card');
+    expect(within(card).getByText('3 of 4 complete')).toBeOnTheScreen();
+    expect(within(card).queryByText('4 of 4 complete')).toBeNull();
+
+    const skippedStop = screen.getByTestId('brio-workout-stop-0');
+    expect(within(skippedStop).getByText('Skipped')).toBeOnTheScreen();
+    expect(within(skippedStop).queryByText('Cleared')).toBeNull();
+    expect(skippedStop.props.accessibilityLabel).toContain(', skipped');
+
+    for (const idx of [1, 2, 3]) {
+      const doneStop = screen.getByTestId(`brio-workout-stop-${idx}`);
+      expect(within(doneStop).getByText('Cleared')).toBeOnTheScreen();
+      expect(doneStop.props.accessibilityLabel).toContain(', completed');
+    }
+
+    expect(within(screen.getByTestId('home-hero-cta')).getByText('Play Again')).toBeOnTheScreen();
   });
 
-  it('renders a skipped leg as Skipped, never as Done', async () => {
-    mockDbState.db = makeFakeDb(makeInstance());
-    await renderRouter({ '/(tabs)/': HomeScreen }, { initialUrl: '/(tabs)/' });
+  it('renders a skipped stage as Skipped, never as Cleared, on an active plan', async () => {
+    await renderQuestHome(makeInstance());
 
-    // Leg 0 was skipped: its own outcome, not completed work.
-    expect(screen.getByTestId(`home-workout-game-status-${GAMES[0]}`)).toHaveTextContent(
-      'Skipped',
-    );
-    // Leg 1 is current.
-    expect(screen.getByTestId(`home-workout-game-status-${GAMES[1]}`)).toHaveTextContent(
-      'Now',
-    );
-    expect(screen.getByTestId(`home-workout-game-status-${GAMES[2]}`)).toHaveTextContent(
-      'Up next',
-    );
+    // Skipped stage 0 does not count toward completed stages.
+    expect(within(screen.getByTestId('brio-daily-workout-card')).getByText('0 of 4 complete')).toBeOnTheScreen();
+
+    const stop0 = screen.getByTestId('brio-workout-stop-0');
+    expect(within(stop0).getByText('Skipped')).toBeOnTheScreen();
+    expect(within(stop0).queryByText('Cleared')).toBeNull();
+    expect(stop0.props.accessibilityLabel).toContain(', skipped');
+
+    // Stage 1 is current.
+    const stop1 = screen.getByTestId('brio-workout-stop-1');
+    expect(within(stop1).getByText('NEXT')).toBeOnTheScreen();
+    expect(stop1.props.accessibilityLabel).toContain(', play next');
+
+    // Stage 2 is upcoming.
+    const stop2 = screen.getByTestId('brio-workout-stop-2');
+    expect(within(stop2).queryByText('Cleared')).toBeNull();
+    expect(within(stop2).queryByText('Skipped')).toBeNull();
+    expect(within(stop2).queryByText('NEXT')).toBeNull();
+
+    expect(within(screen.getByTestId('home-hero-cta')).getByText('Play Stage 2')).toBeOnTheScreen();
   });
 
-  it('tapping a later leg records an explicit jump before launching', async () => {
-    mockDbState.db = makeFakeDb(makeInstance({ skippedIndices: [] }));
-    await renderRouter({ '/(tabs)/': HomeScreen }, { initialUrl: '/(tabs)/' });
+  it('counts completed non-skipped stages truthfully alongside the active stage', async () => {
+    await renderQuestHome(makeInstance({ skippedIndices: [] }));
 
-    // Tap leg 2 ("Up next"): the unplayed prefix must be recorded as skipped
-    // BEFORE the launch, so the tuple the game receives is true against the
-    // durable row (previously the row index was sent as if it were current).
-    fireEvent.press(screen.getByTestId(`home-workout-game-${GAMES[2]}`));
-    expect(mockDbState.skipCalls).toEqual([2]);
+    expect(within(screen.getByTestId('brio-daily-workout-card')).getByText('1 of 4 complete')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('brio-workout-stop-0')).getByText('Cleared')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('brio-workout-stop-1')).getByText('NEXT')).toBeOnTheScreen();
   });
 
-  it('tapping the current leg launches without a jump', async () => {
-    mockDbState.db = makeFakeDb(makeInstance({ skippedIndices: [] }));
-    await renderRouter({ '/(tabs)/': HomeScreen }, { initialUrl: '/(tabs)/' });
+  it('routes tapping a stage stop to /workout/[key] without mutating skipped legs from Home', async () => {
+    await renderQuestHome(makeInstance({ skippedIndices: [] }));
 
-    fireEvent.press(screen.getByTestId(`home-workout-game-${GAMES[1]}`));
-    // The current leg is true by construction: no jump write happens.
+    await fireEvent.press(screen.getByTestId('brio-workout-stop-2'));
+    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent('2026-09-30');
     expect(mockDbState.skipCalls).toEqual([]);
   });
 });

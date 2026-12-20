@@ -1,19 +1,11 @@
 /**
- * App-shell smoke test — renders the real route tree (expo-router
- * testing-library) and asserts each screen's stable content testIDs, the
- * Games empty state, tab navigation, and the `game/[id]` NotReady fallbacks.
- *
- * Notes on test strategy:
- * - The native tab bar (NativeTabs) is real native UI: trigger testIDs map to
- *   native view tags/accessibility identifiers and are NOT visible in the JS
- *   render tree, so tab testID presence is asserted two ways instead: the tab
- *   model unit test (`src/constants/__tests__/tabs.test.ts`) and the web tab
- *   bar render test below (web tab buttons are plain Pressables).
- * - The `game/[id]` route has no tab trigger, so it is exercised through an
- *   in-memory router context (no tab host) with an initial URL.
+ * App-shell smoke test — renders the real 5-tab Brio route tree (expo-router
+ * testing-library) and asserts each screen's stable content testIDs, the web
+ * and native floating dock triggers, tab navigation, and the `game/[id]` /
+ * `game-detail/[id]` / `results` fallbacks.
  */
 
-// Jest globals imported explicitly (repo has no @types/jest; see orchestrator report).
+// Jest globals imported explicitly (repo has no @types/jest).
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -43,22 +35,30 @@ describe('app shell', () => {
   // Full-shell renders are CPU-bound: fast in isolation but can exceed the
   // 15s default under a fully parallel jest worker pool, so pin a generous
   // explicit timeout on the heaviest render tests.
-  it('renders the native tab shell with the home dashboard slots', async () => {
+  it('renders the 5-tab Brio shell with the Quest home dashboard slots', async () => {
     await renderShell('/');
 
-    // Tab shell + dashboard slots (testIDs per packet 001-a).
-    expect(screen.getByTestId('home-workout-cta')).toBeOnTheScreen();
-    expect(screen.getByTestId('home-stat-streak')).toBeOnTheScreen();
-    expect(screen.getByTestId('home-stat-xp')).toBeOnTheScreen();
-    expect(screen.getByTestId('home-stat-level')).toBeOnTheScreen();
-    expect(screen.getByTestId('home-recent-games')).toBeOnTheScreen();
+    // Floating dock triggers for all five destinations: Quest · Blitz · Worlds · Atlas · Camp.
+    expect(await screen.findByTestId('tab-home', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('tab-flow')).toBeOnTheScreen();
+    expect(screen.getByTestId('tab-games')).toBeOnTheScreen();
+    expect(screen.getByTestId('tab-progress')).toBeOnTheScreen();
+    expect(screen.getByTestId('tab-profile')).toBeOnTheScreen();
+
+    // Quest home screen slots (`BrioTodayScreen`).
+    expect(await screen.findByTestId('home-hero-cta', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('home-streak-card')).toBeOnTheScreen();
+    expect(screen.getByTestId('home-stat-coins')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-streak-strip')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-daily-workout-card')).toBeOnTheScreen();
   }, 30_000);
 
-  it('renders the web tab bar with the four stable tab testIDs', async () => {
+  it('renders the web tab bar with all five stable tab testIDs', async () => {
     const result = renderRouter(
       {
         _layout: () => <AppTabsWeb />,
         index: () => null,
+        flow: () => null,
         games: () => null,
         progress: () => null,
         profile: () => null,
@@ -68,27 +68,34 @@ describe('app shell', () => {
     await result;
 
     expect(screen.getByTestId('tab-home')).toBeOnTheScreen();
+    expect(screen.getByTestId('tab-flow')).toBeOnTheScreen();
     expect(screen.getByTestId('tab-games')).toBeOnTheScreen();
     expect(screen.getByTestId('tab-progress')).toBeOnTheScreen();
     expect(screen.getByTestId('tab-profile')).toBeOnTheScreen();
   });
 
-  it('renders the registered game library as a grid at startup', async () => {
+  it('renders the Blitz arcade lobby on the flow tab', async () => {
+    await renderShell('/flow');
+
+    expect(await screen.findByTestId('brio-blitz-lobby', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-blitz-start')).toBeOnTheScreen();
+  }, 30_000);
+
+  it('renders the registered game library as a tile grid at startup', async () => {
     await renderShell('/games');
 
     // The root layout registers the generated game registry during bootstrap,
-    // so the library renders as a grid of cards rather than the empty state.
-    expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
+    // so Worlds renders the cartridge tile grid rather than the empty state.
+    expect(await screen.findByTestId('games-tile-grid', {}, { timeout: 10_000 })).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-memory')).toBeOnTheScreen();
   });
 
-  it('renders the full library UI with registered games', async () => {
+  it('renders the full Worlds library UI with registered games', async () => {
     await renderShell('/games');
 
-    // The generated registry is registered at startup, so the library shows the
-    // search/filter controls and game cards (not the empty state).
-    expect(await screen.findByTestId('games-search')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-filter-all')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-search-input', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('games-world-reset-all')).toBeOnTheScreen();
+    expect(screen.getByTestId('world-card-memory')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-attention-odd-one-out')).toBeOnTheScreen();
   });
 
@@ -138,21 +145,24 @@ describe('app shell', () => {
     expect(screen.getByTestId('game-not-ready-back-to-library')).toBeOnTheScreen();
   });
 
-  it('leads with the current rating and opens the preserved detailed summary', async () => {
+  it('leads with the Mind Atlas index and opens the preserved training history', async () => {
     await renderShell('/progress');
 
-    expect(screen.getByTestId('progress-composite')).toBeOnTheScreen();
-    expect(screen.queryByTestId('progress-summary')).toBeNull();
-    await fireEvent.press(screen.getByTestId('progress-insights-toggle'));
-    expect(screen.getByTestId('progress-summary')).toBeOnTheScreen();
+    expect(await screen.findByTestId('brio-hero-index-card', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-index-value')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-mind-map-card')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('brio-stats-details-pill'));
+    expect(await screen.findByTestId('progress-detail-title', {}, { timeout: 10_000 })).toBeOnTheScreen();
   }, 30_000);
 
-  it('renders profile identity and settings toggles', async () => {
+  it('renders Camp explorer pavilion and settings toggles', async () => {
     await renderShell('/profile');
 
-    expect(screen.getByTestId('profile-identity')).toBeOnTheScreen();
+    expect(await screen.findByTestId('brio-you-hero', {}, { timeout: 10_000 })).toBeOnTheScreen();
     expect(screen.getByTestId('settings-sfx')).toBeOnTheScreen();
     expect(screen.getByTestId('settings-haptics')).toBeOnTheScreen();
+    expect(screen.getByTestId('settings-reduceAnimations')).toBeOnTheScreen();
   });
 
   it('navigates between tabs via the router', async () => {
@@ -163,10 +173,15 @@ describe('app shell', () => {
     await act(async () => {
       router.navigate('/games');
     });
-    // The games tab renders the registered library grid (not the empty state).
-    expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-tile-grid', {}, { timeout: 10_000 })).toBeOnTheScreen();
     expect(result.getPathname()).toBe('/games');
-  });
+
+    await act(async () => {
+      router.navigate('/flow');
+    });
+    expect(await screen.findByTestId('brio-blitz-lobby', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(result.getPathname()).toBe('/flow');
+  }, 30_000);
 
   it('returns from Game Detail to the launching Games route', async () => {
     const result = renderShell('/games');
@@ -175,12 +190,12 @@ describe('app shell', () => {
     await act(async () => {
       router.push('/game-detail/memory');
     });
-    expect(await screen.findByTestId('game-detail-title')).toBeOnTheScreen();
+    expect(await screen.findByTestId('game-detail-title', {}, { timeout: 10_000 })).toBeOnTheScreen();
 
     await act(async () => {
       router.back();
     });
-    expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-tile-grid', {}, { timeout: 10_000 })).toBeOnTheScreen();
     expect(result.getPathname()).toBe('/games');
   }, 30_000);
 

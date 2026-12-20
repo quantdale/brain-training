@@ -68,9 +68,9 @@ describe('useTheme follows the persisted player theme', () => {
     expect(result.current).toBe(Colors.dark);
   });
 
-  it('an unknown persisted id behaves as system', async () => {
+  it('an unknown persisted id uses the Daylight default', async () => {
     const { result } = await renderTheme('neon', 'dark');
-    expect(result.current).toBe(Colors.dark);
+    expect(result.current).toBe(Colors.light);
   });
 });
 
@@ -98,10 +98,10 @@ describe('theme picker recolors live', () => {
     expect(result.current.theme).toBe(Colors.light);
   });
 
-  it('falls back to the system palette without a SettingsProvider', async () => {
+  it('falls back to Daylight without a SettingsProvider', async () => {
     schemeMock.mockReturnValue('dark');
     const { result } = await renderHook(() => useTheme());
 
-    expect(result.current).toBe(Colors.dark);
+    expect(result.current).toBe(Colors.light);
   });
 });

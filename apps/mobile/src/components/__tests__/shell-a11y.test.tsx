@@ -9,12 +9,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
 import { ErrorBoundary } from '@/components/error-boundary';
 import { GameNotReady } from '@/components/game-not-ready';
-import { TabButton } from '@/components/app-tabs.web';
+import AppTabsWeb from '@/components/app-tabs.web';
 import { SensorySettingsCard } from '@/components/sensory/sensory-settings-card';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import StorageUnavailable from '@/components/recovery/storage-unavailable';
@@ -108,25 +109,28 @@ describe('ErrorBoundary accessibility', () => {
 
 describe('Web tab bar accessibility', () => {
   it('exposes tab role with a truthful selected state and a 44pt touch target', async () => {
-    await render(
-      <TabButton testID="tab-games" label="Games" icon="games" isFocused />,
-    );
+    await renderRouter({
+      _layout: AppTabsWeb,
+      index: () => null,
+      flow: () => null,
+      games: () => null,
+      progress: () => null,
+      profile: () => null,
+    }, { initialUrl: '/games' });
     const focused = screen.getByTestId('tab-games');
     expect(focused.props.accessibilityRole).toBe('tab');
     expect(focused.props.accessibilityState).toMatchObject({ selected: true });
     expectMinTouchTarget(focused);
 
-    await render(
-      <TabButton
-        testID="tab-games-blurred"
-        label="Games"
-        icon="games"
-        isFocused={false}
-      />,
-    );
-    const blurred = screen.getByTestId('tab-games-blurred');
+    const blurred = screen.getByTestId('tab-home');
     expect(blurred.props.accessibilityRole).toBe('tab');
     expect(blurred.props.accessibilityState).toMatchObject({ selected: false });
+    for (const id of ['tab-home', 'tab-flow', 'tab-games', 'tab-progress', 'tab-profile']) {
+      expectMinTouchTarget(screen.getByTestId(id));
+    }
+    await fireEvent.press(blurred);
+    expect(screen.getByTestId('tab-home').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('tab-games').props.accessibilityState).toMatchObject({ selected: false });
   });
 });
 

@@ -322,8 +322,9 @@ describe("WorkoutCompletionCard extension", () => {
     );
     // Unknown ids degrade to their raw id instead of disappearing.
     expect(getByTestId("card-outcome-unknown-game")).toBeTruthy();
-    // Band carries the average performance.
-    expect(textOf(getByTestId("card-band"))).toContain("86% avg");
+    // Band carries the performance label; summary strip shows the 86% average.
+    expect(textOf(getByTestId("card-band"))).toBe("Strong run");
+    expect(getByTestId("card-stats")).toHaveTextContent(/86%/);
   });
 
   it("omits the outcome feed when no resolver is injected", async () => {
@@ -384,7 +385,10 @@ describe("WorkoutStepper", () => {
     );
 
     expect(getByTestId("workout-stepper")).toBeTruthy();
-    expect(textOf(getByTestId("workout-leg-label"))).toBe("Leg 3 / 4");
+    expect(getByTestId("workout-stepper").props.accessibilityLabel).toBe(
+      "Workout progress, Leg 3 of 4",
+    );
+    expect(textOf(getByTestId("workout-leg-label"))).toBe("3 / 4");
     expect(getByTestId("workout-stepper-segment-1-skipped")).toBeTruthy();
 
     await fireEvent.press(getByTestId("workout-exit-button"));

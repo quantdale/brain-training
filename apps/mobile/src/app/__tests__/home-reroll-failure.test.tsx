@@ -1,17 +1,15 @@
 /**
- * Home reroll failure path (frontier audit `residual-user-surface-honesty`).
+ * Quest Home shuffle (reroll) failure & workout-load recovery (`BrioTodayScreen`).
  *
- * Before this change `onReroll` was the raw `useWorkout().reroll`: a rejected
- * reroll (unexpected db error, apply failure) was an unhandled rejection — the
- * tap looked dead and nothing told the player whether coins were spent. Now the
- * Home wrapper surfaces a danger toast, keeps the control retryable, and the
- * workout instance/balance are untouched because the failure happened before
- * any coin debit or instance mutation.
- *
- * Renders the REAL HomeScreen with `@/db` mocked to a fake repository surface:
- * the daily instance loads with one real catalog game (so the reroll control
- * renders) and the free-reroll apply throws. Mirrors the mocking pattern of
- * home-workout-start.test.tsx.
+ * Verifies:
+ * - A rejected free shuffle surfaces a danger toast (`Couldn't shuffle daily quest`),
+ *   resets the in-flight guard so the control stays retryable, and leaves the
+ *   loaded quest stages intact.
+ * - A paid shuffle arms with a two-step confirmation (`Shuffle · N` -> `Tap to spend N`)
+ *   before reaching the DB transaction, and surfaces a failure toast without
+ *   leaving the button wedged.
+ * - A failed daily workout load surfaces `Retry Daily Quest`, keeps `home-hero-cta`
+ *   disabled, and recovers cleanly when retried.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
@@ -24,18 +22,26 @@ import {
 import HomeScreen from '@/app/(tabs)/index';
 import { ToastHost, resetToastQueueForTests } from '@/components/ui';
 import type { AppDatabase, WorkoutInstance } from '@/db';
+import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { registerGameDefinitions } from '@/registry/registry';
 import { registry as generatedRegistry } from '@/registry/registry.generated';
-import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
-import { expectConsoleNoise , allowDbDataLoadLogs } from '@/test-utils';
+import { allowDbDataLoadLogs, expectConsoleNoise } from '@/test-utils';
 
-/** Test-controlled db surface served by the mocked `@/db` module. */
 const mockDbState: {
   db: AppDatabase | null;
   applyRerollCalls: number;
-  /** When true, the workout load-or-create pass rejects. */
+  paidTransactionCalls: number;
   loadFails: boolean;
-} = { db: null, applyRerollCalls: 0, loadFails: false };
+  rerollAttempt: number;
+  balance: number;
+} = {
+  db: null,
+  applyRerollCalls: 0,
+  paidTransactionCalls: 0,
+  loadFails: false,
+  rerollAttempt: 0,
+  balance: 0,
+};
 
 jest.mock('@/db', () => {
   const actual = jest.requireActual('@/db') as Record<string, unknown>;
@@ -46,9 +52,6 @@ jest.mock('@/db', () => {
   };
 });
 
-// Home's focus-time progression sync is mocked: the partial fake db has no
-// progression catalogs, and the finding-1 gate (not the sync engine) is what
-// these Home tests exercise.
 jest.mock('@/progression', () => {
   const actual = jest.requireActual('@/progression') as Record<string, unknown>;
   return {
@@ -60,27 +63,32 @@ jest.mock('@/progression', () => {
   };
 });
 
-/** One active daily instance with a real catalog game at the current leg. */
 function makeDailyWorkout(): WorkoutInstance {
   return {
     date: '2026-09-14',
     gameIds: ['memory'],
     status: 'active',
     currentIndex: 0,
-    rerollAttempt: 0,
+    rerollAttempt: mockDbState.rerollAttempt,
     seedVersion: 3,
     createdAt: 0,
     updatedAt: 0,
-    // 073: a fresh fixture has played and skipped nothing.
     skippedIndices: [],
   };
 }
 
 function makeFakeDb(): AppDatabase {
   return {
+    transaction: async () => {
+      mockDbState.paidTransactionCalls += 1;
+      throw new Error('paid reroll boom');
+    },
     ratings: { getRatings: async () => [] },
     sessions: {
       listRecent: async () => [],
+      getCount: async () => 0,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
       getTotalXp: async () => 0,
       getDistinctActivityDates: async () => [],
       getAggregates: async () => [],
@@ -88,7 +96,10 @@ function makeFakeDb(): AppDatabase {
       countSessions: async () => 0,
       listLightweight: async () => [],
     },
-    ledger: { getBalance: async () => 0 },
+    ledger: {
+      getBalance: async () => mockDbState.balance,
+      getByOperation: async () => null,
+    },
     xpAwards: { getTotalAwardedXp: async () => 0 },
     profile: { get: async () => ({ settings: {} }) },
     achievements: { listUnlocks: async () => [] },
@@ -98,7 +109,7 @@ function makeFakeDb(): AppDatabase {
         if (mockDbState.loadFails) {
           throw new Error('workout load boom');
         }
-        return null;
+        return makeDailyWorkout();
       },
       getOrCreate: async () => {
         if (mockDbState.loadFails) {
@@ -118,10 +129,14 @@ function makeFakeDb(): AppDatabase {
   } as unknown as AppDatabase;
 }
 
-async function renderHome() {
-  mockDbState.db = makeFakeDb();
+async function renderHome(options?: { rerollAttempt?: number; balance?: number }) {
   mockDbState.applyRerollCalls = 0;
+  mockDbState.paidTransactionCalls = 0;
   mockDbState.loadFails = false;
+  mockDbState.rerollAttempt = options?.rerollAttempt ?? 0;
+  mockDbState.balance = options?.balance ?? 0;
+  mockDbState.db = makeFakeDb();
+
   await renderRouter(
     {
       index: () => (
@@ -134,85 +149,95 @@ async function renderHome() {
     { initialUrl: '/' },
   );
   jest.useRealTimers();
-  const customize = await screen.findByTestId('home-customize-toggle', {}, { timeout: 10_000 });
-  await fireEvent.press(customize);
-  await screen.findByTestId('home-workout-reroll', {}, { timeout: 10_000 });
+  await screen.findByTestId('home-reroll-button', {}, { timeout: 10_000 });
 }
 
 beforeEach(() => {
   registerGameDefinitions(generatedRegistry);
   resetProgressionFocusSyncForTests();
   resetToastQueueForTests();
-});
-
-// 072: this suite deliberately exercises load-failure paths (db-unavailable
-// fallbacks, retries, partial mocks), and `useDbData` logs each one. Declared
-// per test, because the console gate clears its expectations between tests.
-// Anything else logged here still fails the gate.
-beforeEach(() => {
   allowDbDataLoadLogs();
 });
 
 describe('home workout reroll failure path', () => {
-  it('surfaces the rejection, keeps the control retryable, and changes nothing', async () => {
+  it('surfaces a failed free shuffle via toast, keeps the control retryable, and leaves the plan intact', async () => {
     await renderHome();
 
-    // The deliberate reroll-failure diagnostic is scoped to this test.
-    await expectConsoleNoise(/\[home\] workout reroll failed/, async () => {
-      await fireEvent.press(screen.getByTestId('home-workout-reroll'));
-      await waitFor(() => expect(mockDbState.applyRerollCalls).toBe(1));
-      await screen.findByTestId('toast', {}, { timeout: 5000 });
-    });
+    const shuffle = screen.getByTestId('home-reroll-button');
+    expect(shuffle).toHaveTextContent('Shuffle');
 
-    const toast = screen.getByTestId('toast');
-    expect(toast).toHaveTextContent(/Couldn't reroll the workout/);
-    expect(toast).toHaveTextContent(/coins were not spent/);
+    await fireEvent.press(shuffle);
+    await waitFor(() => expect(mockDbState.applyRerollCalls).toBe(1));
+    const toast = await screen.findByTestId('toast', {}, { timeout: 5_000 });
+    expect(toast).toHaveTextContent("Couldn't shuffle daily quest");
 
-    // Retryable: the in-flight guard reset, so a second tap reaches the seam
-    // and re-exercises the same deliberate failure diagnostic.
-    await expectConsoleNoise(/\[home\] workout reroll failed/, async () => {
-      await fireEvent.press(screen.getByTestId('home-workout-reroll'));
-      await waitFor(() => expect(mockDbState.applyRerollCalls).toBe(2));
-    });
+    // Retryable: the `finally` guard cleared `rerolling`, so a second tap
+    // reaches `applyReroll` again.
+    await fireEvent.press(screen.getByTestId('home-reroll-button'));
+    await waitFor(() => expect(mockDbState.applyRerollCalls).toBe(2));
 
-    // The failed reroll never removed the plan legs or spent coins (the free
-    // first reroll would debit nothing even on success).
-    expect(screen.getByTestId('home-workout-continue')).toBeOnTheScreen();
+    // The failed shuffle never cleared the plan stops or disabled the hero CTA.
+    expect(screen.getByTestId('brio-workout-stop-0')).toBeOnTheScreen();
+    expect(screen.getByTestId('home-hero-cta')).toBeEnabled();
   });
 
-  it('does not present a failed workout load as "no games registered", and retry recovers', async () => {
+  it('requires two-step confirmation for paid shuffles and recovers cleanly when the write rejects', async () => {
+    await renderHome({ rerollAttempt: 1, balance: 500 });
+
+    const shuffle = screen.getByTestId('home-reroll-button');
+    expect(shuffle).toHaveTextContent(/Shuffle · \d+/);
+
+    // First tap arms paid confirmation without invoking the transaction.
+    await fireEvent.press(shuffle);
+    expect(mockDbState.paidTransactionCalls).toBe(0);
+    expect(screen.getByTestId('home-reroll-button')).toHaveTextContent(/Tap to spend \d+/);
+
+    // Second tap executes the paid reroll, surfaces the danger toast on failure,
+    // and disarms back to the idle paid label.
+    await fireEvent.press(screen.getByTestId('home-reroll-button'));
+    await waitFor(() => expect(mockDbState.paidTransactionCalls).toBe(1));
+    const toast = await screen.findByTestId('toast', {}, { timeout: 5_000 });
+    expect(toast).toHaveTextContent("Couldn't shuffle daily quest");
+    expect(screen.getByTestId('home-reroll-button')).toHaveTextContent(/Shuffle · \d+/);
+  });
+
+  it('surfaces Retry Daily Quest on a failed workout load and recovers on retry', async () => {
     mockDbState.loadFails = true;
+    mockDbState.rerollAttempt = 0;
+    mockDbState.balance = 0;
     mockDbState.db = makeFakeDb();
-    // The deliberate workout-load-failure diagnostic is scoped to this test.
-    await expectConsoleNoise(/\[workout\] load failed/, async () => {
-      await renderRouter(
-        {
-          index: () => (
-            <>
-              <ToastHost />
-              <HomeScreen />
-            </>
-          ),
-        },
-        { initialUrl: '/' },
-      );
-      jest.useRealTimers();
-      await screen.findByTestId('home-workout-error', {}, { timeout: 10_000 });
-    });
 
-    // A failure must not use the empty-catalog copy.
-    expect(screen.queryByTestId('home-workout-empty')).toBeNull();
-    expect(screen.queryByTestId('home-workout-loading')).toBeNull();
+    await expectConsoleNoise(
+      /\[workout\] load failed/,
+      async () => {
+        await renderRouter(
+          {
+            index: () => (
+              <>
+                <ToastHost />
+                <HomeScreen />
+              </>
+            ),
+          },
+          { initialUrl: '/' },
+        );
+        jest.useRealTimers();
+        await screen.findByText('Retry Daily Quest', {}, { timeout: 10_000 });
+      },
+      { max: 2 },
+    );
 
-    // Recovery: clearing the injected failure and retrying renders the plan.
+    expect(screen.queryByTestId('brio-workout-stop-0')).toBeNull();
+    expect(screen.getByTestId('home-hero-cta')).toBeDisabled();
+
+    // Recovery: clearing the injected failure and pressing Retry Daily Quest
+    // restores the workout stages and re-enables the hero CTA.
     mockDbState.loadFails = false;
-    await fireEvent.press(screen.getByTestId('home-workout-retry'));
+    await fireEvent.press(screen.getByText('Retry Daily Quest'));
 
-    const customizeAfterRetry = await screen.findByTestId('home-customize-toggle', {}, { timeout: 10_000 });
-    await fireEvent.press(customizeAfterRetry);
-    expect(
-      await screen.findByTestId('home-workout-reroll', {}, { timeout: 10_000 }),
-    ).toBeOnTheScreen();
-    expect(screen.queryByTestId('home-workout-error')).toBeNull();
+    expect(await screen.findByTestId('brio-workout-stop-0', {}, { timeout: 10_000 })).toBeOnTheScreen();
+    expect(screen.getByTestId('home-reroll-button')).toBeOnTheScreen();
+    expect(screen.getByTestId('home-hero-cta')).toBeEnabled();
+    expect(screen.queryByText('Retry Daily Quest')).toBeNull();
   });
 });

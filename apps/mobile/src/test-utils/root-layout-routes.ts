@@ -2,7 +2,7 @@
  * Root-layout route-tree fixtures for tests that render the REAL RootLayout
  * (Campaign 053, task 3.4).
  *
- * `RootLayout`'s navigator declares ten `Stack.Screen` names. expo-router warns
+ * `RootLayout`'s navigator declares twelve `Stack.Screen` names. expo-router warns
  * for every declared name that is absent from the rendered route tree
  * (`No route named "..." exists in nested children`), which used to make these
  * tests emit framework noise unrelated to the behavior under test. Providing
@@ -17,6 +17,8 @@ import type { ComponentType } from 'react';
  */
 export const ROOT_LAYOUT_ROUTE_NAMES = [
   '(tabs)/index',
+  'cortex-lab',
+  'workout/[key]',
   'game/[id]',
   'game-detail/[id]',
   'results',

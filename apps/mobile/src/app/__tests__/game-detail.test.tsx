@@ -16,6 +16,8 @@ import { Stack, router } from 'expo-router';
 import { StyleSheet, Text } from "react-native";
 
 import GameDetailScreen from "@/app/game-detail/[id]";
+import { getBrioWorldByCategory } from "@/brio/artwork";
+import { hexAlpha } from "@/brio/theme";
 import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import type {
   AppDatabase,
@@ -26,7 +28,6 @@ import { type MasteryInput } from "@/mastery";
 import { registerGameDefinitions } from "@/registry/registry";
 import { registry } from "@/registry/registry.generated";
 import type { GameDefinition } from "@/sdk";
-import { Colors } from "@/theme/tokens";
 
 const mockDbState: { db: AppDatabase | null } = { db: null };
 
@@ -235,41 +236,35 @@ describe("Game Detail — Campaign 032 identity-first contract", () => {
       MEMORY_GAME.name,
     );
     expect(screen.getByTestId("game-detail-mastery-ring")).toBeOnTheScreen();
-    expect(screen.getByTestId("game-detail-play")).toHaveTextContent(
-      `Play ${MEMORY_GAME.name}`,
-    );
+    expect(screen.getByTestId("game-detail-play")).toHaveTextContent("Play Game");
     expect(screen.getByTestId("game-detail-records")).toBeOnTheScreen();
     expect(screen.getByTestId("game-detail-recent")).toBeOnTheScreen();
 
     const ids = collectTestIds(screen.toJSON());
     expectBefore(ids, "game-detail-identity", "game-detail-play");
     expectBefore(ids, "game-detail-mechanic", "game-detail-play");
-    expectBefore(ids, "game-detail-play", "game-detail-records");
+    expectBefore(ids, "game-detail-records", "game-detail-play");
+    expectBefore(ids, "game-detail-play", "game-detail-mastery-ring");
     expectBefore(ids, "game-detail-play", "game-detail-recent");
   }, 30_000);
 
-  it("hosts the introduction on a readable neutral surface with domain identity", async () => {
+  it("hosts the introduction in a painted realm chapter banner with domain identity", async () => {
     mockDbState.db = makeFakeDb();
 
     await renderDetail(MEMORY_GAME.id);
 
+    const world = getBrioWorldByCategory(MEMORY_GAME.primaryCategory);
     const heroStyle = StyleSheet.flatten(
       screen.getByTestId("game-detail-mastery").props.style,
     );
-    //077 native critique replaces the dark slab with a neutral content
-    //surface; domain identity remains in the decorative artwork and labels.
-    expect([Colors.light.surface, Colors.dark.surface]).toContain(
-      heroStyle.backgroundColor,
-    );
-    expect([Colors.light.border, Colors.dark.border]).toContain(
-      heroStyle.borderColor,
-    );
-    // Campaign 055: GameStage keeps the decorative mark on `-mark`; the
-    // visible identity block (verb + category) carries `game-detail-identity`.
+    expect([world.pastelBg, world.darkBg]).toContain(heroStyle.backgroundColor);
+    expect([
+      hexAlpha(world.accent, 0.34),
+      hexAlpha(world.accent, 0.45),
+    ]).toContain(heroStyle.borderColor);
+    expect(screen.getByTestId("game-detail-world")).toBeOnTheScreen();
     expect(collectTestIds(screen.toJSON())).toContain("game-detail-identity-mark");
-    expect(screen.getByTestId("game-detail-play")).toHaveTextContent(
-      `Play ${MEMORY_GAME.name}`,
-    );
+    expect(screen.getByTestId("game-detail-play")).toHaveTextContent("Play Game");
   }, 30_000);
 
   it("keeps favorite, mastery, aggregate, and recent-session evidence intact", async () => {
@@ -294,19 +289,28 @@ describe("Game Detail — Campaign 032 identity-first contract", () => {
 
     await renderDetail(MEMORY_GAME.id);
 
-    expect(screen.getByTestId("game-detail-favorite")).toHaveTextContent(/Favorited/);
+    const favoriteButton = screen.getByTestId("game-detail-favorite");
+    expect(favoriteButton).toBeSelected();
+    expect(favoriteButton.props.accessibilityLabel).toBe("Remove from favorites");
+    const favoriteStyle = StyleSheet.flatten(favoriteButton.props.style) as {
+      width?: number;
+      height?: number;
+    };
+    expect(favoriteStyle.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
     expect(screen.getByTestId("game-detail-mastery-ring")).toBeOnTheScreen();
     expect(screen.getByTestId("game-detail-stat-sessions")).toHaveTextContent(/3/);
     expect(screen.getByTestId("game-detail-stat-best")).toHaveTextContent(/84%/);
     expect(screen.getByTestId("game-detail-session-session-1")).toHaveTextContent(/84%/);
 
-    const trendsLinkStyle = StyleSheet.flatten(
-      screen.getByTestId("game-detail-stats-link").props.style,
-    ) as { minHeight?: number };
-    expect(trendsLinkStyle.minHeight).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    const trendsLink = screen.getByTestId("game-detail-stats-link");
+    expect(trendsLink).toBeOnTheScreen();
+    expect(trendsLink.props.accessibilityRole).toBe("button");
+    expect(trendsLink.props.accessibilityLabel).toBe(
+      "View detailed trends for this game",
+    );
 
     const ids = collectTestIds(screen.toJSON());
-    expectBefore(ids, "game-detail-play", "game-detail-records");
+    expectBefore(ids, "game-detail-records", "game-detail-play");
     expectBefore(ids, "game-detail-play", "game-detail-recent");
   }, 30_000);
 

@@ -58,11 +58,11 @@ describe('useTheme', () => {
     expect(result.current).toBe(Colors.light);
   });
 
-  it('returns the dark palette for an explicit dark scheme', async () => {
+  it('keeps the Daylight default without a provider even when the OS is dark', async () => {
     schemeMock.mockReturnValue('dark');
     const { result } = await renderHook(() => useTheme());
 
-    expect(result.current).toBe(Colors.dark);
+    expect(result.current).toBe(Colors.light);
   });
 
   it('falls back to light for the unspecified sentinel', async () => {

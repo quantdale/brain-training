@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ACHIEVEMENT_DEFINITIONS_V1 } from '@/achievements';
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -12,7 +13,7 @@ import { expectConsoleNoise } from '@/test-utils';
 
 let mockFocusCallback: (() => void) | undefined;
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn() },
   useFocusEffect: (callback: () => void) => { mockFocusCallback = callback; },
   useSegments: () => ['(tabs)'],
 }));
@@ -43,6 +44,10 @@ jest.mock('@/progression', () => ({
 }));
 
 const ACHIEVEMENT = ACHIEVEMENT_DEFINITIONS_V1[0];
+const SAFE_AREA_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -56,6 +61,7 @@ function deferred<T>() {
 
 function database(): AppDatabase {
   return {
+    ratings: { getRatings: async () => [] },
     ledger: { getBalance: async () => mockDbState.balance },
     profile: { get: async () => ({ displayName: 'Alex', settings: {} }) },
     achievements: { listUnlocks: async () => mockDbState.unlocks },
@@ -65,6 +71,10 @@ function database(): AppDatabase {
     },
     sessions: {
       listRecent: async () => [],
+      listLightweight: async () => [],
+      getCount: async () => 0,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
       getTotalXp: () => mockReadXp(),
       getDistinctActivityDates: async () => [],
     },
@@ -73,7 +83,13 @@ function database(): AppDatabase {
 }
 
 async function renderProfile() {
-  await render(<SettingsProvider><ProfileScreen /></SettingsProvider>);
+  await render(
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <SettingsProvider>
+        <ProfileScreen />
+      </SettingsProvider>
+    </SafeAreaProvider>,
+  );
 }
 
 async function focusProfile() {
@@ -103,12 +119,15 @@ afterEach(() => {
 });
 
 describe('Profile real data reads during refresh', () => {
-  it('keeps observed engagement and the mounted disclosure during focus refresh, then renders fresh data', async () => {
+  it('keeps observed engagement and the mounted relic modal during focus refresh, then renders fresh data', async () => {
     await renderProfile();
-    await waitFor(() => expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^186Total XP$/));
-    expect(screen.getByTestId('profile-rewards-pending')).toHaveTextContent('1 ready');
-    await fireEvent.press(screen.getByTestId('profile-achievements-toggle'));
-    const record = screen.getByTestId(`profile-achievement-${ACHIEVEMENT.id}`);
+    await waitFor(() => expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/86 \/ 200 XP/));
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/Level 2/);
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/49/);
+    expect(screen.getByTestId('brio-rewards-banner')).toHaveTextContent(/1 ready to claim/);
+
+    await fireEvent.press(screen.getByTestId('brio-trophy-first-session'));
+    const modalClose = screen.getByTestId('brio-trophy-modal-x');
 
     const refreshRead = deferred<number>();
     mockReadXp.mockImplementationOnce(() => refreshRead.promise);
@@ -116,48 +135,46 @@ describe('Profile real data reads during refresh', () => {
     await focusProfile();
 
     expect(screen.queryByTestId('profile-loading')).toBeNull();
-    expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^186Total XP$/);
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(/^49Coins$/);
-    expect(screen.getByTestId('profile-metric-level')).toHaveTextContent('Level 2');
-    expect(screen.getByTestId('profile-rewards-pending')).toHaveTextContent('1 ready');
-    expect(screen.queryByText('No XP yet — play a game to start your level.')).toBeNull();
-    expect(screen.queryByText('No rewards waiting')).toBeNull();
-    expect(screen.getByTestId('profile-achievements-toggle').props.accessibilityState.expanded).toBe(true);
-    expect(screen.getByTestId(`profile-achievement-${ACHIEVEMENT.id}`)).toBe(record);
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/86 \/ 200 XP/);
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/49/);
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/Level 2/);
+    expect(screen.getByTestId('brio-rewards-banner')).toHaveTextContent(/1 ready to claim/);
+    expect(screen.getByTestId('brio-trophy-modal-x')).toBe(modalClose);
 
     await act(async () => { refreshRead.resolve(260); });
-    await waitFor(() => expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^260Total XP$/));
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(/^55Coins$/);
-    expect(screen.getByTestId(`profile-achievement-${ACHIEVEMENT.id}`)).toBe(record);
+    await waitFor(() => expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/160 \/ 200 XP/));
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/55/);
+    expect(screen.getByTestId('brio-trophy-modal-x')).toBe(modalClose);
   });
 
-  it('reports a failed focus refresh instead of claiming a fresh or empty profile', async () => {
+  it('reports a failed focus refresh as stale while preserving last loaded progress instead of zeroing', async () => {
     await renderProfile();
-    await waitFor(() => expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^186Total XP$/));
+    await waitFor(() => expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/86 \/ 200 XP/));
     const refreshRead = deferred<number>();
     mockReadXp.mockImplementationOnce(() => refreshRead.promise);
     await focusProfile();
-    await expectConsoleNoise(/\[useDbData\] profile load failed/, async () => {
+    await expectConsoleNoise(/\[useDbData\] brio-journal load failed/, async () => {
       await act(async () => { refreshRead.reject(new Error('profile refresh unavailable')); });
       expect(screen.getByTestId('profile-error')).toBeOnTheScreen();
-      expect(screen.getByText("Couldn't load your profile")).toBeOnTheScreen();
+      expect(screen.getByTestId('profile-error')).toHaveTextContent(/last loaded progress/i);
+      expect(screen.getByTestId('profile-error-action')).toBeOnTheScreen();
     });
-    expect(screen.queryByTestId('profile-metric-xp')).toBeNull();
-    expect(screen.queryByTestId('profile-metric-coins')).toBeNull();
-    expect(screen.queryByText('No XP yet — play a game to start your level.')).toBeNull();
-    expect(screen.queryByText('No rewards waiting')).toBeNull();
+    // Last observed progress stays visible (labeled stale) rather than resetting to zero.
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/86 \/ 200 XP/);
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/49/);
+    expect(screen.getByTestId('brio-rewards-banner')).toHaveTextContent(/1 ready to claim/);
   });
 
-  it('uses a first-read skeleton until any profile has actually been observed', async () => {
+  it('uses a first-read loading notice until any profile has actually been observed', async () => {
     const initialRead = deferred<number>();
     mockReadXp.mockImplementationOnce(() => initialRead.promise);
     await renderProfile();
     expect(screen.getByTestId('profile-loading')).toBeOnTheScreen();
-    expect(screen.queryByTestId('profile-metric-xp')).toBeNull();
-    expect(screen.queryByTestId('profile-rewards-pending')).toBeNull();
-    expect(screen.queryByText('No XP yet — play a game to start your level.')).toBeNull();
+    expect(screen.queryByTestId('brio-you-hero')).toBeNull();
+    expect(screen.queryByTestId('brio-rewards-banner')).toBeNull();
     await act(async () => { initialRead.resolve(186); });
-    await waitFor(() => expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^186Total XP$/));
+    await waitFor(() => expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/86 \/ 200 XP/));
+    expect(screen.queryByTestId('profile-loading')).toBeNull();
   });
 
   it('still renders a genuinely empty successfully read profile', async () => {
@@ -166,9 +183,10 @@ describe('Profile real data reads during refresh', () => {
     mockDbState.unlocks = [];
     await renderProfile();
     await waitFor(() => expect(screen.queryByTestId('profile-loading')).toBeNull());
-    expect(screen.getByTestId('profile-metric-xp')).toHaveTextContent(/^0Total XP$/);
-    expect(screen.getByTestId('profile-metric-coins')).toHaveTextContent(/^0Coins$/);
-    expect(screen.getByText('No XP yet — play a game to start your level.')).toBeOnTheScreen();
-    expect(screen.getByTestId('profile-rewards-pending')).toHaveTextContent('No rewards waiting');
+    expect(screen.queryByTestId('profile-error')).toBeNull();
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/Level 1/);
+    expect(screen.getByTestId('brio-you-hero')).toHaveTextContent(/0 \/ 100 XP/);
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/0/);
+    expect(screen.getByTestId('brio-rewards-banner')).toHaveTextContent(/0 coins in vault/);
   });
 });

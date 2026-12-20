@@ -1,86 +1,160 @@
-/**
- * 061: Progress focus-throttle decision — snapshot reloads at most every 5s
- * (sessions take minutes; a bounce inside the window cannot hide real data),
- * while `nowMs` label freshness stays per-focus (handled by the caller).
- */
-import { describe, expect, it } from "@jest/globals";
+/** The current Atlas journal reloads on focus; only progression writes are
+ * throttled. Exercise the real shared reader and gate so a new completion,
+ * restore, or day change cannot be hidden behind an obsolete route helper. */
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { shouldScheduleFocusReload } from "@/app/(tabs)/progress";
-import { progressionInputFingerprint } from "@/progression/focus-sync";
+import { useBrioJournal } from '@/brio/data';
+import type { AppDatabase, GameSessionRecord } from '@/db';
+import { refreshProgression } from '@/progression';
+import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
+import { expectConsoleNoise } from '@/test-utils';
 
-describe("shouldScheduleFocusReload (061)", () => {
-  it("loads on first focus and after the window settles", () => {
-    // Production clocks are epoch-ms: lastLoad 0 means never loaded.
-    expect(shouldScheduleFocusReload(0, 1_700_000_000_000)).toBe(true);
-    expect(shouldScheduleFocusReload(1_000, 36_000)).toBe(true);
-  });
+let mockOnFocus: (() => void) | undefined;
+let mockNow = new Date(2026, 11, 19, 12).getTime();
+let mockXp = 120;
+let mockRecent: GameSessionRecord[] = [];
+let mockReadError = false;
+let mockDb: AppDatabase;
 
-  it("reloads after a backward wall-clock correction even if the newest session is unchanged", () => {
-    expect(shouldScheduleFocusReload(10_000, 9_999, "s1@100", "s1@100")).toBe(true);
-  });
+jest.mock('expo-router', () => ({
+  useFocusEffect: (onFocus: () => void) => { mockOnFocus = onFocus; },
+}));
+jest.mock('@/db', () => ({
+  ...(jest.requireActual('@/db') as Record<string, unknown>),
+  getDb: () => mockDb,
+}));
+jest.mock('@/progression', () => ({
+  ...(jest.requireActual('@/progression') as Record<string, unknown>),
+  refreshProgression: jest.fn(async () => ({ sessions: [], lifetime: { sessionCount: 0, totalXp: 0 } })),
+}));
+jest.mock('@/rewards/inbox', () => ({ collectClaimableRewards: jest.fn(async () => []) }));
 
-  it("reloads across local midnight inside the window", () => {
-    const midnight = new Date(2026, 11, 3).getTime();
-    expect(shouldScheduleFocusReload(midnight - 20, midnight, "s1@100", "s1@100")).toBe(true);
-  });
+function session(id: string, completedAt: number): GameSessionRecord {
+  return { id, completedAt, gameId: 'memory', normalizedResult: 0.8, xp: 20 } as GameSessionRecord;
+}
 
-  it("skips reloads bouncing inside the window", () => {
-    expect(shouldScheduleFocusReload(1_000, 3_000)).toBe(false);
-    expect(shouldScheduleFocusReload(1_000, 6_000)).toBe(false);
-    expect(shouldScheduleFocusReload(1_000, 6_001)).toBe(true);
-  });
+async function openJournal() {
+  const hook = await renderHook(() => useBrioJournal());
+  await waitFor(() => expect(hook.result.current.status).toBe('success'));
+  return hook;
+}
+
+async function focus() {
+  expect(mockOnFocus).toBeDefined();
+  await act(async () => { mockOnFocus!(); });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetProgressionFocusSyncForTests();
+  mockOnFocus = undefined;
+  mockNow = new Date(2026, 11, 19, 12).getTime();
+  mockXp = 120;
+  mockReadError = false;
+  mockRecent = [session('session-1', mockNow - 1000)];
+  jest.spyOn(Date, 'now').mockImplementation(() => mockNow);
+  mockDb = {
+    ratings: { getRatings: async () => [] },
+    sessions: {
+      listRecent: jest.fn(async () => mockRecent),
+      getCount: async () => mockRecent.length,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
+      getTotalXp: async () => { if (mockReadError) throw new Error('journal read failed'); return mockXp; },
+      getDistinctActivityDates: async () => [],
+    },
+    ledger: { getBalance: async () => 12 },
+    xpAwards: { getTotalAwardedXp: async () => 0 },
+    profile: { get: async () => ({ settings: {} }) },
+  } as unknown as AppDatabase;
 });
+afterEach(() => { jest.restoreAllMocks(); });
 
-/**
- * 072: the focus throttle must be INPUT-AWARE, not a pure time window.
- *
- * The pure-time version defended itself with "sessions take minutes, so a
- * bounce inside this window cannot hide real data". That covers a session
- * completed in the past and NOT one completed in this app seconds ago: finish a
- * workout, return to Progress inside the window, and the reload is skipped, so
- * the screen shows a pre-workout state stamped with a current time — which reads
- * as fresh. These cases pin the fingerprint override.
- */
-describe("shouldScheduleFocusReload is input-aware (072)", () => {
-  const LAST_LOAD = 1_000;
-  const NOW = 3_000; // well inside the 5s window
-
-  it("still skips a bounce when the input has NOT changed", () => {
-    expect(shouldScheduleFocusReload(LAST_LOAD, NOW, "s1@100", "s1@100")).toBe(false);
+describe('Atlas shared journal focus refresh', () => {
+  it('loads persisted data and syncs progression on first entry', async () => {
+    const { result } = await openJournal();
+    expect(result.current.data).toMatchObject({ xp: 120, balance: 12, totalSessions: 1 });
+    expect(refreshProgression).toHaveBeenCalledTimes(1);
   });
 
-  it("reloads inside the window when a new session was completed", () => {
-    // The regression: a completion hidden by the time window.
-    expect(shouldScheduleFocusReload(LAST_LOAD, NOW, "s2@200", "s1@100")).toBe(true);
+  it('refreshes journal reads on a rapid focus bounce while deduplicating progression', async () => {
+    const { result } = await openJournal();
+    mockNow += 100;
+    mockXp = 130;
+    await focus();
+    await waitFor(() => expect(result.current.data.xp).toBe(130));
+    expect(mockDb.sessions.listRecent).toHaveBeenCalledTimes(2);
+    expect(refreshProgression).toHaveBeenCalledTimes(1);
   });
 
-  it("treats a disappeared fingerprint as a change, not as no-opinion", () => {
-    // A backup replace can remove the newest session. Ignoring that would
-    // leave the screen showing a session the user no longer has.
-    expect(shouldScheduleFocusReload(LAST_LOAD, NOW, "", "s1@100")).toBe(true);
+  it('syncs progression once the bounded interval expires', async () => {
+    await openJournal();
+    mockNow += 5001;
+    await focus();
+    await waitFor(() => expect(refreshProgression).toHaveBeenCalledTimes(2));
   });
 
-  it("keeps the first-load and post-window behavior unchanged", () => {
-    expect(shouldScheduleFocusReload(0, 1_700_000_000_000, "s1@1", null)).toBe(true);
-    expect(shouldScheduleFocusReload(LAST_LOAD, 6_001, "s1@1", null)).toBe(true);
-    expect(shouldScheduleFocusReload(LAST_LOAD, 3_000, "s1@1", null)).toBe(false);
+  it('refreshes after a backward clock correction with the same newest session', async () => {
+    await openJournal();
+    mockNow -= 1;
+    await focus();
+    await waitFor(() => expect(refreshProgression).toHaveBeenCalledTimes(2));
   });
 
-  it("an EMPTY account does not force a reload on every focus (encoding parity)", () => {
-    // Wiring regression: the completed-load capture used to synthesize an
-    // `@0` placeholder for an absent newest session while the focus side
-    // encoded the same absence as `''`, so an empty account compared
-    // `'' ≠ "@0"` on every focus and permanently defeated the throttle.
-    // Both sides must call progressionInputFingerprint with null/undefined
-    // for the empty case — this pin is the behavior that wiring must produce.
-    const empty = progressionInputFingerprint(null);
-    expect(shouldScheduleFocusReload(LAST_LOAD, NOW, empty, empty)).toBe(false);
-    // And the real completion still forces a reload inside the window.
-    expect(
-      shouldScheduleFocusReload(LAST_LOAD, NOW, progressionInputFingerprint({
-        id: "s1",
-        completedAt: 100,
-      }), empty),
-    ).toBe(true);
+  it('refreshes progression across local midnight inside the interval', async () => {
+    const midnight = new Date(2026, 11, 20).getTime();
+    mockNow = midnight - 20;
+    await openJournal();
+    mockNow = midnight;
+    await focus();
+    await waitFor(() => expect(refreshProgression).toHaveBeenCalledTimes(2));
+  });
+
+  it('observes a new completion and syncs inside the interval', async () => {
+    const { result } = await openJournal();
+    mockNow += 100;
+    mockRecent = [session('session-2', mockNow)];
+    mockXp = 140;
+    await focus();
+    await waitFor(() => expect(result.current.data.recent[0]?.id).toBe('session-2'));
+    expect(result.current.data.xp).toBe(140);
+    expect(refreshProgression).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconciles a disappeared newest session after restore rather than retaining it', async () => {
+    const { result } = await openJournal();
+    mockNow += 100;
+    mockRecent = [];
+    mockXp = 0;
+    await focus();
+    await waitFor(() => expect(result.current.data.recent).toEqual([]));
+    expect(result.current.data).toMatchObject({ xp: 0, totalSessions: 0 });
+    expect(refreshProgression).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not resync an unchanged empty account on every focus', async () => {
+    mockRecent = [];
+    await openJournal();
+    mockNow += 100;
+    await focus();
+    expect(mockDb.sessions.listRecent).toHaveBeenCalledTimes(2);
+    expect(refreshProgression).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports failed refreshes while retaining observed data and recovers through retry', async () => {
+    const { result } = await openJournal();
+    mockReadError = true;
+    await expectConsoleNoise(/\[useDbData\] brio-journal load failed/, async () => {
+      await focus();
+      await waitFor(() => expect(result.current.failed).toBe(true));
+    });
+    expect(result.current.data.xp).toBe(120);
+    expect(result.current.hasData).toBe(true);
+    mockReadError = false;
+    mockXp = 150;
+    await act(async () => { result.current.retry(); });
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.data.xp).toBe(150);
   });
 });

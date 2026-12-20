@@ -17,6 +17,7 @@ import { rootLayoutRoutes } from '@/test-utils';
 import { useTheme as useNavigationTheme } from 'expo-router';
 import { useTheme } from '@/hooks/use-theme';
 import { Colors } from '@/constants/theme';
+import { DEFAULT_THEME_ID } from '@/theme/registry';
 
 jest.mock('@/data-portability/file-transport', () => ({
   createFileBackupTransport: () => ({
@@ -43,7 +44,7 @@ async function mount() {
   await renderRouter({ _layout: RootLayout, ...rootLayoutRoutes({ 'data-management': RestoreRoute }) }, { initialUrl: '/data-management' });
   // Keep Router's fake clock through cleanup; changing timer modes after
   // mounting leaves async act/Animated work unsettled on the CI Node 22 host.
-  await screen.findByTestId('profile-settings-theme-light');
+  await screen.findByTestId('brio-appearance-light');
 }
 async function preview(text: string, mode: 'merge' | 'replace') {
   await fireEvent.changeText(screen.getByTestId('data-import-input'), text);
@@ -61,9 +62,9 @@ async function expectPreferences(sfx: boolean, haptics: boolean, theme: string) 
   expect(paletteBackground).toBe(Colors[theme === 'dark' ? 'dark' : 'light'].background);
   await fireEvent.press(screen.getByTestId('switch-screen'));
   await screen.findByTestId('settings-sfx');
-  expect(screen.getByTestId('settings-sfx').props.value).toBe(sfx);
-  expect(screen.getByTestId('settings-haptics').props.value).toBe(haptics);
-  expect(screen.getByTestId('profile-settings-theme-' + theme).props.accessibilityState.selected).toBe(true);
+  expect(screen.getByTestId('settings-sfx').props.accessibilityState.checked).toBe(sfx);
+  expect(screen.getByTestId('settings-haptics').props.accessibilityState.checked).toBe(haptics);
+  expect(screen.getByTestId('brio-appearance-' + theme).props.accessibilityState.selected).toBe(true);
   expect((await getDb().profile.get())?.settings).toMatchObject({ sfx, haptics, theme });
 }
 
@@ -73,7 +74,7 @@ describe('authoritative preference restoration', () => {
     await getDb().profile.update({ settings: { sfx: false, haptics: false, theme: 'dark' } });
     const { text } = await exportLocalDataBundle(getDb());
     await act(async () => { current.setSetting('sfx', true); current.setSetting('haptics', true); });
-    await fireEvent.press(screen.getByTestId('profile-settings-theme-light'));
+    await fireEvent.press(screen.getByTestId('brio-appearance-light'));
     await fireEvent.press(screen.getByTestId('switch-screen'));
     await fireEvent.press(await screen.findByTestId('data-advanced-json-toggle'));
     await screen.findByTestId('data-import-input');
@@ -81,7 +82,7 @@ describe('authoritative preference restoration', () => {
     await apply(mode);
     await screen.findByText(new RegExp(mode === 'replace' ? 'Replace complete' : 'Merge complete'));
     await expectPreferences(false, false, 'dark');
-    await fireEvent(screen.getByTestId('settings-sfx'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('settings-sfx'));
     // Wait for the writer itself before reading SQLite; async waitFor polling
     // can resolve before its fake-clock act scope has finished settling.
     await act(async () => { await enqueuePreferenceWrite(async () => undefined); });
@@ -108,7 +109,7 @@ describe('authoritative preference restoration', () => {
     });
     try {
       await act(async () => { current.setSetting('sfx', true); current.setSetting('haptics', true); });
-      await fireEvent.press(screen.getByTestId('profile-settings-theme-light'));
+      await fireEvent.press(screen.getByTestId('brio-appearance-light'));
       expect(started).toBe(true);
       await fireEvent.press(screen.getByTestId('switch-screen'));
       await fireEvent.press(await screen.findByTestId('data-advanced-json-toggle'));
@@ -134,7 +135,7 @@ describe('authoritative preference restoration', () => {
   it('hydrates defaults after wipe and profile reseeding', async () => {
     await mount();
     await act(async () => { current.setSetting('sfx', false); current.setSetting('haptics', false); });
-    await fireEvent.press(screen.getByTestId('profile-settings-theme-dark'));
+    await fireEvent.press(screen.getByTestId('brio-appearance-dark'));
     await fireEvent.press(screen.getByTestId('switch-screen'));
     await screen.findByTestId('data-wipe-confirm');
     await fireEvent.changeText(screen.getByTestId('data-wipe-confirm'), 'DELETE');
@@ -142,7 +143,7 @@ describe('authoritative preference restoration', () => {
     await fireEvent.press(screen.getByTestId('data-wipe-button'));
     await screen.findByText(/All local training data wiped/);
     await waitFor(() => expect(current.settings).toEqual({ sfx: true, haptics: true }));
-    expect(current.themeId).toBe('system');
+    expect(current.themeId).toBe(DEFAULT_THEME_ID);
     expect(liveAudioHaptics.getSettings()).toMatchObject({ sfxEnabled: true, hapticsEnabled: true });
   });
 });

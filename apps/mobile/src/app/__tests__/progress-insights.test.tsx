@@ -28,6 +28,7 @@ import ProgressDomainScreen from '@/app/progress-domain';
 import ProgressActivityScreen from '@/app/progress-activity';
 import { registerGameDefinitions } from '@/registry/registry';
 import { allowDbDataLoadLogs } from '@/test-utils';
+import { localDateString } from '@/workout/today';
 
 const mockDbState: { db: AppDatabase | null } = { db: null };
 const mockViewport = { width: 390, height: 844, scale: 1, fontScale: 1 };
@@ -105,12 +106,27 @@ function makeFakeDb(over: {
 } = {}): AppDatabase {
   const recent = over.recent ?? [];
   const byGame = over.byGame ?? recent;
+  const dailyMap = new Map<string, number>();
+  const gameCounts: Record<string, number> = {};
+  for (const session of recent) {
+    const day = localDateString(new Date(session.completedAt));
+    dailyMap.set(day, (dailyMap.get(day) ?? 0) + 1);
+    gameCounts[session.gameId] = (gameCounts[session.gameId] ?? 0) + 1;
+  }
+  const activityDates = [...dailyMap.keys()].sort();
+  const dailyRows = [...dailyMap.entries()].map(([day, count]) => ({ day, count }));
+
   return {
     sessions: {
       getTotalXp: async () => over.totalXp ?? 0,
       getAggregates: async () => over.aggregates ?? [],
       listRecent: async () => recent,
+      listLightweight: async () => [],
       listByGame: async () => byGame,
+      getCount: async () => recent.length,
+      getGameIdCounts: async () => gameCounts,
+      getDailySessionCounts: async () => dailyRows,
+      getDistinctActivityDates: async () => activityDates,
       getGameAggregate: async () => null,
       getById: async () => null,
     },
@@ -127,6 +143,12 @@ function makeFakeDb(over: {
     xpAwards: { getTotalAwardedXp: async () => 0 },
     ledger: { getBalance: async () => over.balance ?? 0 },
     favorites: { isFavorite: async () => false },
+    profile: { get: async () => ({ settings: {} }) },
+    achievements: { listUnlocks: async () => [] },
+    quests: {
+      listProgressForPeriod: async () => [],
+      listProgressForQuest: async () => [],
+    },
   } as unknown as AppDatabase;
 }
 
@@ -148,13 +170,15 @@ describe('Progress overview', () => {
     mockDbState.db = makeFakeDb();
     const result = renderBare(ProgressScreen, '/progress');
     await result;
-    expect(screen.getByTestId('progress-title')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-empty')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-composite-value')).toHaveTextContent('1000');
-    expect(screen.queryByTestId('progress-detail-link')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-stats-title')).toHaveTextContent('Mind Atlas');
+    expect(screen.getByTestId('brio-stats-empty')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-stats-empty-cta')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent('—');
+    expect(screen.getByTestId('brio-stat-sessions')).toHaveTextContent(/0/);
+    expect(screen.getByTestId('brio-stats-details-pill')).toBeOnTheScreen();
   });
 
-  it('renders composite, domain cards, activity and recent-vs-lifetime with data', async () => {
+  it('renders composite index, constellation realms, activity mosaic, and recent expeditions with data', async () => {
     const ratings: DomainRating[] = [
       { domain: 'Memory', rating: 1040, sessions: 5, updatedAt: NOW - 2 * DAY },
       { domain: 'Speed', rating: 980, sessions: 2, updatedAt: NOW - 60 * DAY },
@@ -174,44 +198,71 @@ describe('Progress overview', () => {
     const result = renderBare(ProgressScreen, '/progress');
     await result;
 
-    expect(screen.getByTestId('progress-composite-value')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-answers')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-consistency')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-movement')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-focus')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-domain-memory')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-domain-emblem-memory')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-domain-speed')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-activity')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-recent')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-domain-attention')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-game-memory')).toBeOnTheScreen();
+    // Mean of rated realms (1040, 980) -> 1010.
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?010/);
+    expect(screen.getByTestId('brio-stat-sessions')).toHaveTextContent(/2/);
+    expect(screen.getByTestId('brio-mind-map-card')).toHaveTextContent(/2\/8 realms/);
+    expect(screen.getByTestId('brio-mind-map-radar')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-radar-vertex-memory')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-radar-vertex-speed')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-radar-vertex-attention')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent(/1,?040/);
+    expect(screen.getByTestId('brio-activity-card')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-week-bars')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-heatmap-grid')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-recent-sessions')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-session-row-a')).toHaveTextContent(/90%/);
+    expect(screen.getByTestId('brio-session-row-b')).toHaveTextContent(/70%/);
+    expect(screen.queryByTestId('brio-stats-empty')).toBeNull();
   });
 
-  it('leads with current rating and preserves detailed insights behind an explicit disclosure', async () => {
-    mockDbState.db = makeFakeDb({ recent: [makeSession({ normalizedResult: 0.2 })], totalXp: 50 });
+  it('leads with Brain Index and switches realm spotlight explicitly on vertex press', async () => {
+    mockDbState.db = makeFakeDb({
+      ratings: [
+        { domain: 'Memory', rating: 1040, sessions: 5, updatedAt: NOW - DAY },
+        { domain: 'Speed', rating: 980, sessions: 2, updatedAt: NOW - 2 * DAY },
+      ],
+      recent: [makeSession({ normalizedResult: 0.2 })],
+      totalXp: 50,
+    });
     await renderBare(ProgressScreen, '/progress');
+
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf('"testID":"progress-composite"')).toBeLessThan(tree.indexOf('"testID":"progress-window-selector-row"'));
-    expect(within(screen.getByTestId('progress-composite')).queryByText(/vs your lifetime/)).toBeNull();
-    expect(screen.queryByTestId('progress-summary')).toBeNull();
-    await fireEvent.press(screen.getByTestId('progress-insights-toggle'));
-    expect(screen.getByTestId('progress-summary')).toHaveTextContent(/50/);
-    await fireEvent.press(screen.getByTestId('progress-insights-toggle'));
-    expect(screen.queryByTestId('progress-summary')).toBeNull();
+    expect(tree.indexOf('"testID":"brio-hero-index-card"')).toBeLessThan(
+      tree.indexOf('"testID":"brio-mind-map-card"'),
+    );
+    expect(tree.indexOf('"testID":"brio-mind-map-card"')).toBeLessThan(
+      tree.indexOf('"testID":"brio-activity-card"'),
+    );
+    expect(tree.indexOf('"testID":"brio-activity-card"')).toBeLessThan(
+      tree.indexOf('"testID":"brio-recent-sessions"'),
+    );
+
+    // Defaults to Memory spotlight; selecting Speed or an unrated realm updates spotlight explicitly.
+    expect(screen.getByTestId('brio-train-domain-memory')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent(/1,?040/);
+    await fireEvent.press(screen.getByTestId('brio-radar-vertex-speed'));
+    expect(screen.getByTestId('brio-train-domain-speed')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent(/980/);
+    await fireEvent.press(screen.getByTestId('brio-radar-vertex-attention'));
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent('Unrated');
   });
 
-  it('058: text links meet the touch floor by style, not by accident', async () => {
+  it('058: realm exploration CTA and Details navigation remain accessible on Atlas', async () => {
     const ratings: DomainRating[] = [
       { domain: 'Memory', rating: 1040, sessions: 5, updatedAt: NOW - 2 * DAY },
     ];
     mockDbState.db = makeFakeDb({ ratings });
     const result = renderBare(ProgressScreen, '/progress');
     await result;
-    const linkStyle = StyleSheet.flatten(
-      screen.getByTestId('progress-activity-link').props.style,
-    ) as { minHeight?: number };
-    expect(linkStyle.minHeight).toBeGreaterThanOrEqual(44);
+
+    const detailsPill = screen.getByTestId('brio-stats-details-pill');
+    expect(detailsPill).toBeOnTheScreen();
+    expect(detailsPill.props.accessibilityLabel).toBe('Open detailed training stats');
+
+    const exploreBtn = screen.getByTestId('brio-train-domain-memory');
+    expect(exploreBtn).toBeOnTheScreen();
+    expect(exploreBtn.props.accessibilityLabel).toBe('Explore Blossom Lanterns');
   });
 
   it('058: missing-domain back link meets the touch floor', async () => {
@@ -225,14 +276,19 @@ describe('Progress overview', () => {
     expect(backStyle.minHeight).toBeGreaterThanOrEqual(44);
   });
 
-  it('shows the 7d/30d/90d/all window selector', async () => {
-    mockDbState.db = makeFakeDb();
+  it('shows 7-day energy towers and interactive 12-week heatmap selection', async () => {
+    const yesterdayKey = localDateString(new Date(NOW - DAY));
+    mockDbState.db = makeFakeDb({
+      recent: [makeSession({ id: 'y1', completedAt: NOW - DAY })],
+    });
     const result = renderBare(ProgressScreen, '/progress');
     await result;
-    expect(screen.getByTestId('progress-window-7d')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-window-30d')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-window-90d')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-window-all')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-week-bars')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-heatmap-grid')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-heatmap-status-pill')).toHaveTextContent(/Today · Not yet trained/);
+
+    await fireEvent.press(screen.getByTestId(`brio-heatmap-cell-${yesterdayKey}`));
+    expect(screen.getByTestId('brio-heatmap-status-pill')).toHaveTextContent(/Practiced/);
   });
 
   it('distinguishes a load failure from the new-player empty state, and retry recovers', async () => {
@@ -240,17 +296,18 @@ describe('Progress overview', () => {
     const result = renderBare(ProgressScreen, '/progress');
     await result;
 
-    // The failure must not read as "No sessions yet".
+    // The failure must not read as "No expeditions yet".
     expect(await screen.findByTestId('progress-error')).toBeOnTheScreen();
-    expect(screen.queryByTestId('progress-empty')).toBeNull();
+    expect(screen.queryByTestId('brio-stats-empty')).toBeNull();
+    expect(screen.queryByTestId('brio-hero-index-card')).toBeNull();
 
-    // Recovery: clearing the injected failure and pressing Try again reruns the
+    // Recovery: clearing the injected failure and pressing Retry reruns the
     // real load path, which then renders the genuine empty state.
     mockDbState.db = makeFakeDb();
     await fireEvent.press(screen.getByTestId('progress-error-action'));
 
     expect(
-      await screen.findByTestId('progress-empty', {}, { timeout: 10_000 }),
+      await screen.findByTestId('brio-stats-empty', {}, { timeout: 10_000 }),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId('progress-error')).toBeNull();
   });

@@ -16,7 +16,7 @@ describe('About & privacy', () => {
     expect(screen.getByText(/sends nothing over the internet/i)).toBeOnTheScreen();
     expect(screen.getByText(/No analytics, advertising or crash reporting/i)).toBeOnTheScreen();
     expect(screen.getByText(/don't diagnose, treat or prevent/i)).toBeOnTheScreen();
-    expect(screen.getByTestId('about-version')).toHaveTextContent('Version 9.8.7');
+    expect(screen.getByTestId('about-version')).toHaveTextContent(/Version 9\.8\.7/);
   });
 
   it('returns to Profile', async () => {

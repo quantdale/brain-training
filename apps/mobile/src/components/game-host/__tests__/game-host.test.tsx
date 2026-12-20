@@ -17,7 +17,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { NavigationContext } from 'expo-router/react-navigation';
 
 import { testId } from '@/sdk';
-import { Colors } from '@/theme/tokens';
+import { BRIO_DARK, BRIO_LIGHT } from '@/brio/theme';
 import { registerGameDefinitions } from '@/registry/registry';
 import { registry } from '@/registry/registry.generated';
 import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
@@ -200,13 +200,13 @@ describe('GameHost session observability', () => {
     const marker = screen.getByTestId(tokenTestId);
     expect(marker).toHaveProp('nativeID', `${gameId}.host-phase.session.tutorial-phase.closed`);
     expect(marker).toHaveProp('collapsable', false);
-    expect(marker).toHaveProp('pointerEvents', 'none');
     expect(marker).toHaveProp('accessible', false);
     expect(marker).not.toHaveProp('accessibilityLabel');
     expect(StyleSheet.flatten(marker.props.style)).toMatchObject({
       position: 'absolute',
       width: 1,
       height: 1,
+      pointerEvents: 'none',
     });
     expect(StyleSheet.flatten(marker.props.style).opacity).not.toBe(0);
     expect(screen.queryByText(sessionId)).toBeNull();
@@ -313,7 +313,7 @@ describe('GameHost chrome mounting', () => {
 
     // And the anti-clipping wrap is preserved on the info zone, which is what
     // stops the round/progress/score slots being clipped at 2x text.
-    const infoZone = screen.getByTestId('session-progress').parent?.parent as unknown as HostInstance;
+    const infoZone = screen.getByTestId('session-progress').parent as unknown as HostInstance;
     expect(infoZone).not.toBeNull();
     const infoStyle = StyleSheet.flatten(infoZone?.props?.style) as Record<string, unknown>;
     expect(infoStyle.flexDirection).toBe('row');
@@ -441,10 +441,10 @@ describe('GameHost chrome mounting', () => {
     // hero was raised and borderless; the Stage is the neutral paper surface
     // with a hairline border. The neutral intent (no domain hue on the chrome)
     // is unchanged, so the assertion tracks the new shape role.
-    expect([Colors.light.surface, Colors.dark.surface]).toContain(
+    expect([BRIO_LIGHT.cardGlassStrong, BRIO_DARK.cardGlassStrong]).toContain(
       heroStyle.backgroundColor,
     );
-    expect([Colors.light.border, Colors.dark.border]).toContain(
+    expect([BRIO_LIGHT.border, BRIO_DARK.border]).toContain(
       heroStyle.borderColor,
     );
     expect(collectTestIds(screen.toJSON())).toContain('game-identity-mark');

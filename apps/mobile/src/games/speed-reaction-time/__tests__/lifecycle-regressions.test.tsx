@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { CompleteSessionInput } from '@/db';
 import { createFakeClock, createInMemoryTutorialStore, createRng, liveAudioHaptics, testId } from '@/sdk';
 
-import type { TriggerButtonProps } from '../components/trigger';
+import { captureRenderedPress } from '@/test-utils/capture-rendered-press';
 import { SPEED_DIFFICULTY_PARAMS } from '../difficulty';
 import { generateRoundDelay } from '../generator';
 import SpeedScreen from '../screen';
@@ -12,15 +12,7 @@ import { GAME_ID } from '../types';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), navigate: jest.fn() }) }));
 
-let mockRenderedTrigger: TriggerButtonProps['onPress'];
-jest.mock('../components/trigger', () => {
-  const actual = jest.requireActual<typeof import('../components/trigger')>('../components/trigger');
-  const React = jest.requireActual<typeof import('react')>('react');
-  return { ...actual, TriggerButton: (props: TriggerButtonProps) => {
-    mockRenderedTrigger = props.onPress;
-    return React.createElement(actual.TriggerButton, props);
-  } };
-});
+const captureTrigger = () => captureRenderedPress(testId(GAME_ID, 'trigger'));
 
 const SEED = '077-reaction-lifecycle';
 const PARAMS = SPEED_DIFFICULTY_PARAMS.easy;
@@ -130,7 +122,7 @@ describe('Reaction Time queued lifecycle callbacks', () => {
 
   it('drops a waiting trigger delivered after GO, then accepts the current trigger', async () => {
     const clock = await start();
-    const waitTrigger = mockRenderedTrigger;
+    const waitTrigger = captureTrigger();
     await advance(clock, waitForRound(0));
     await advance(clock, 100);
     await act(async () => { waitTrigger(); });
@@ -144,7 +136,7 @@ describe('Reaction Time queued lifecycle callbacks', () => {
     const clock = await start();
     await advance(clock, waitForRound(0));
     await advance(clock, 100);
-    const trigger = mockRenderedTrigger;
+    const trigger = captureTrigger();
     await act(async () => { trigger(); trigger(); });
     expect(screen.getByTestId(testId(GAME_ID, 'reaction-ms'))).toHaveTextContent('Reaction 100 ms');
     expect(liveAudioHaptics.playSfx).toHaveBeenCalledTimes(1);
@@ -154,7 +146,7 @@ describe('Reaction Time queued lifecycle callbacks', () => {
   it('rejects a pre-pause trigger after resume and preserves the active reaction reading', async () => {
     const clock = await start();
     await advance(clock, waitForRound(0));
-    const oldTrigger = mockRenderedTrigger;
+    const oldTrigger = captureTrigger();
     await advance(clock, 400);
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'pause')));
     await advance(clock, 10_000);
@@ -170,7 +162,7 @@ describe('Reaction Time queued lifecycle callbacks', () => {
     const timers = jest.spyOn(global, 'setTimeout');
     const clock = await start();
     await advance(clock, waitForRound(0));
-    const trigger = mockRenderedTrigger;
+    const trigger = captureTrigger();
     const queued = timers.mock.calls.filter((call) => call[1] === PARAMS.timeoutMs).at(-1)?.[0];
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));

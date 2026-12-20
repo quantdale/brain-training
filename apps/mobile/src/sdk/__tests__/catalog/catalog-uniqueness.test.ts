@@ -17,12 +17,26 @@
  *     adaptive-rating helper.
  */
 import { describe, expect, it, jest } from '@jest/globals';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { registry } from '@/registry/registry.generated';
+import { DIFFICULTY_LEVELS, type DifficultyLevel } from '@/sdk';
 
 const GAMES_ROOT = join(__dirname, '..', '..', '..', 'games');
+
+/** Consolidated studio modules keep gameplay & difficulty rules in `engine.ts`. */
+function isStudioModule(id: string): boolean {
+  return existsSync(join(GAMES_ROOT, id, 'engine.ts'));
+}
+
+const STUDIO_DIFFICULTY_RESOLVERS = new Set([
+  'difficultyConfigFor',
+  'getDifficultyConfig',
+  'paramsForDifficulty',
+  'getEchoPulseConfig',
+  'resolveDifficultyConfig',
+]);
 
 /**
  * jest's default CommonJS VM forbids true dynamic `import()`
@@ -86,8 +100,15 @@ describe('catalog-level uniqueness', () => {
 
 describe('GAME_ID identity lockstep', () => {
   it.each(registry.map((game) => game.id))(
-    '%s: types.ts exports GAME_ID equal to directory and registry id',
+    '%s: module exports GAME_ID equal to directory and registry id',
     async (id) => {
+      if (isStudioModule(id)) {
+        const engine = loadModule(`@/games/${id}/engine`);
+        const entry = loadModule(`@/games/${id}`);
+        expect(engine.GAME_ID).toBe(id);
+        expect(entry.GAME_ID).toBe(id);
+        return;
+      }
       const mod = loadModule(`@/games/${id}/types`);
       expect(mod.GAME_ID).toBe(id);
     },
@@ -106,6 +127,21 @@ describe('difficulty module naming convention', () => {
   it.each(registry.map((game) => game.id))(
     '%s: exports the canonical difficulty-module surface',
     async (id) => {
+      if (isStudioModule(id)) {
+        const engine = loadModule(`@/games/${id}/engine`);
+        const resolvers = Object.keys(engine).filter(
+          (key) => STUDIO_DIFFICULTY_RESOLVERS.has(key) && typeof engine[key] === 'function',
+        );
+        expect(resolvers).toHaveLength(1);
+        const resolveConfig = engine[resolvers[0]] as (level: DifficultyLevel) => unknown;
+        for (const level of DIFFICULTY_LEVELS) {
+          const config = resolveConfig(level);
+          expect(config).toBeDefined();
+          expect(typeof config).toBe('object');
+          expect(config).not.toBeNull();
+        }
+        return;
+      }
       const mod = loadModule(`@/games/${id}/difficulty`);
       const keys = Object.keys(mod);
 

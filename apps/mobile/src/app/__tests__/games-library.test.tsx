@@ -1,19 +1,22 @@
 /**
- * Games library render contract (Atelier Games Library — change 087).
+ * Worlds game library render & interaction contract (`BrioGamesScreen`).
  *
- * Exercises `GamesScreen` as a bare route with `@/db` mocked:
- * - Clean title + `Search N games` placeholder + zero helper-text clutter
- * - Horizontal domain filter pills with color dots + Favorites
- * - ONE Recommended card with direct Play CTA + detail tap
- * - Flat-2D cover grid with mastery dots and full screen-reader labels
- * - Search, category filter, favorites, error recovery, and empty states
+ * Exercises `GamesScreen` (`/(tabs)/games`) as a bare route with `@/db` mocked:
+ * - Worlds header, search input + clear control, Surprise Me, and 8 Realm Portals
+ * - Curated Quest Packs strip (hidden during active realm filter or search)
+ * - Responsive Game Cartridge Tile grid with full assistive labels & direct launch
+ * - Realm filtering, text search, no-results recovery, empty catalog, and
+ *   graceful browseability when the journal DB read fails
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { useLocalSearchParams } from 'expo-router';
+import { Text } from 'react-native';
 import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import GamesScreen from '@/app/(tabs)/games';
 import type { AppDatabase } from '@/db';
+import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { registerGameDefinitions, type GameDefinition } from '@/registry/registry';
 import { expectConsoleNoise } from '@/test-utils';
 
@@ -25,6 +28,17 @@ jest.mock('@/db', () => {
     ...actual,
     getDb: () => mockDbState.db,
     initDatabase: jest.fn(async () => undefined),
+  };
+});
+
+jest.mock('@/progression', () => {
+  const actual = jest.requireActual('@/progression') as Record<string, unknown>;
+  return {
+    ...actual,
+    refreshProgression: jest.fn(async () => ({
+      sessions: [],
+      lifetime: { sessionCount: 0, totalXp: 0 },
+    })),
   };
 });
 
@@ -56,18 +70,37 @@ const GAMES: GameDefinition[] = [
   makeGame('logic-duo', 'Logic Duo', 'Logic & Problem Solving'),
 ];
 
-function makeFakeDb(favoriteIds: string[] = []): AppDatabase {
+function makeFakeDb(): AppDatabase {
   return {
-    sessions: {
-      getAggregates: async () => [],
-      listSummaries: async () => [],
-      getMasteryInputs: async () => [],
-    },
     ratings: {
       getRatings: async () => [],
     },
-    favorites: {
-      listFavoriteGameIds: async () => favoriteIds,
+    sessions: {
+      listRecent: async () => [],
+      getCount: async () => 0,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
+      getTotalXp: async () => 0,
+      getDistinctActivityDates: async () => [],
+      getAggregates: async () => [],
+      listSummaries: async () => [],
+      getMasteryInputs: async () => [],
+      countSessions: async () => 0,
+    },
+    ledger: {
+      getBalance: async () => 0,
+    },
+    xpAwards: {
+      getTotalAwardedXp: async () => 0,
+    },
+    profile: {
+      get: async () => ({ settings: {} }),
+    },
+    achievements: {
+      listUnlocks: async () => [],
+    },
+    quests: {
+      listProgressForQuest: async () => [],
     },
   } as unknown as AppDatabase;
 }
@@ -76,163 +109,176 @@ function LibraryScreen() {
   return <GamesScreen />;
 }
 
+function GameLaunchStub() {
+  const { id, difficulty, skipIntro } = useLocalSearchParams<{
+    id?: string;
+    difficulty?: string;
+    skipIntro?: string;
+  }>();
+  return (
+    <Text testID="launched-game-route">
+      {`${String(id ?? '')}|${String(difficulty ?? '')}|${String(skipIntro ?? '')}`}
+    </Text>
+  );
+}
+
 async function renderLibrary() {
-  // renderRouter enables fake timers internally; without switching back,
-  // RNTL's findBy* burns its whole wait budget almost instantly (see
-  // data-management.test.tsx `renderScreen`).
-  await renderRouter({ games: LibraryScreen }, { initialUrl: '/games' });
+  // renderRouter enables fake timers internally; switch back to real timers so
+  // RNTL's findBy* waits behave normally.
+  await renderRouter(
+    {
+      games: LibraryScreen,
+      'game/[id]': GameLaunchStub,
+    },
+    { initialUrl: '/games' },
+  );
   jest.useRealTimers();
 }
 
 describe('games library', () => {
   beforeEach(() => {
     registerGameDefinitions(GAMES);
+    resetProgressionFocusSyncForTests();
     mockDbState.db = makeFakeDb();
   });
 
-  it('renders Atelier Games Library with clean search, domain pills, ONE Recommended card, and cover grid', async () => {
+  it('renders Brio Worlds with search, Surprise Me, realm portals, curated quest packs, and tile grid', async () => {
     await renderLibrary();
 
-    expect(await screen.findByTestId('games-title')).toHaveTextContent('Games');
-    const search = screen.getByTestId('games-search');
+    expect(await screen.findByText('Worlds')).toBeOnTheScreen();
+    expect(screen.getByText(`8 realms · ${GAMES.length} games`)).toBeOnTheScreen();
+
+    const search = screen.getByTestId('games-search-input');
     expect(search).toBeOnTheScreen();
-    expect(search.props.placeholder).toBe(`Search ${GAMES.length} games`);
+    expect(search.props.placeholder).toBe('Search games or realms…');
 
-    expect(screen.getByTestId('games-filters')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-filter-all')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-filter-memory')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-filter-favorites')).toBeOnTheScreen();
-    // Zero helper-text clutter.
-    expect(screen.queryByTestId('games-filter-scroll-hint')).toBeNull();
-    expect(screen.queryByText(/Swipe to see/i)).toBeNull();
-    expect(screen.queryByText(/Explore your skills/i)).toBeNull();
+    expect(screen.getByTestId('games-surprise-me-btn')).toBeOnTheScreen();
+    expect(screen.getByTestId('games-world-reset-all')).toBeOnTheScreen();
+    expect(screen.getByTestId('world-card-memory')).toBeOnTheScreen();
+    expect(screen.getByTestId('world-card-speed')).toBeOnTheScreen();
+    expect(screen.getByTestId('collection-card-peak-agility')).toBeOnTheScreen();
 
-    expect(screen.getByTestId('games-browse-all')).toBeOnTheScreen();
-
-    // Grid carries one card per game with mastery dots under the stable card testIDs.
-    const grid = screen.getByTestId('games-grid');
+    const grid = screen.getByTestId('games-tile-grid');
     expect(grid).toBeOnTheScreen();
     for (const game of GAMES) {
       expect(screen.getByTestId(`game-card-${game.id}`)).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(`game-card-${game.id}-mastery-dots`, { includeHiddenElements: true }),
-      ).toBeOnTheScreen();
     }
-
-    // ONE Recommended card with direct Play CTA and no competing alternatives shelf.
-    const suggested = screen.getAllByTestId('games-suggested-next');
-    expect(suggested.length).toBe(1);
-    expect(within(suggested[0]).getByText('Recommended')).toBeOnTheScreen();
-    expect(within(suggested[0]).getByText('Memory Alpha')).toBeOnTheScreen();
-    expect(within(suggested[0]).getByTestId('games-suggested-play')).toHaveTextContent('Play');
-    expect(screen.queryByTestId('games-suggested-alternatives')).toBeNull();
   });
 
-  it('exposes every card to assistive technology by name, category, and mastery tier', async () => {
+  it('exposes every game cartridge to assistive technology with name, realm, and category', async () => {
     await renderLibrary();
 
-    await screen.findByTestId('games-grid');
-    const grid = screen.getByTestId('games-grid');
+    const grid = await screen.findByTestId('games-tile-grid');
     expect(
-      within(grid).getByLabelText('Memory Alpha, Memory game, New'),
+      within(grid).getByLabelText(/Memory Alpha, Blossom Lanterns \(Memory\)/),
     ).toBeOnTheScreen();
     expect(
-      within(grid).getByLabelText('Speed Sprint, Speed game, New'),
+      within(grid).getByLabelText(/Speed Sprint, Coral Currents \(Speed\)/),
     ).toBeOnTheScreen();
   });
 
-  it('filters by category pill and restores with All', async () => {
+  it('filters by realm portal card and restores all games with All Realms', async () => {
     await renderLibrary();
 
-    await screen.findByTestId('games-grid');
-    await fireEvent.press(screen.getByTestId('games-filter-memory'));
-    expect(await screen.findByText('Showing 2 of 6 games')).toBeOnTheScreen();
+    await screen.findByTestId('games-tile-grid');
+    await fireEvent.press(screen.getByTestId('world-card-memory'));
+
+    expect(await screen.findByTestId('world-spotlight-memory')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-memory-alpha')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-memory-beta')).toBeOnTheScreen();
     expect(screen.queryByTestId('game-card-speed-sprint')).toBeNull();
-    // Recommendation hides during an intentional filtered lookup.
-    expect(screen.queryByTestId('games-featured')).toBeNull();
+    // Curated Quest Packs yield to the selected realm spotlight.
+    expect(screen.queryByTestId('collection-card-peak-agility')).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('games-filter-all'));
-    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('games-world-reset-all'));
+    expect(await screen.findByTestId('collection-card-peak-agility')).toBeOnTheScreen();
+    expect(screen.queryByTestId('world-spotlight-memory')).toBeNull();
     expect(screen.getByTestId('game-card-speed-sprint')).toBeOnTheScreen();
   });
 
   it('searches by text with a clear recovery action', async () => {
     await renderLibrary();
 
-    await screen.findByTestId('games-grid');
+    await screen.findByTestId('games-tile-grid');
     expect(screen.queryByTestId('games-search-clear')).toBeNull();
 
-    await fireEvent.changeText(screen.getByTestId('games-search'), 'speed');
-    expect(await screen.findByText('Showing 1 of 6 games')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('games-search-input'), 'speed');
+    expect(await screen.findByTestId('games-search-clear')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-speed-sprint')).toBeOnTheScreen();
+    expect(screen.queryByTestId('game-card-memory-alpha')).toBeNull();
+    expect(screen.queryByTestId('collection-card-peak-agility')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('games-search-clear'));
-    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
+    expect(await screen.findByTestId('collection-card-peak-agility')).toBeOnTheScreen();
     expect(screen.getByTestId('game-card-memory-alpha')).toBeOnTheScreen();
+    expect(screen.queryByTestId('games-search-clear')).toBeNull();
   });
 
-  it('shows populated and empty favorites as an intentional browse state', async () => {
-    mockDbState.db = makeFakeDb(['speed-sprint']);
+  it('launches a game directly when tapping its cartridge tile', async () => {
     await renderLibrary();
 
-    await fireEvent.press(screen.getByTestId('games-filter-favorites'));
-    expect(await screen.findByText('Showing 1 of 6 games')).toBeOnTheScreen();
-    expect(screen.getByTestId('game-card-speed-sprint')).toBeOnTheScreen();
-    expect(screen.queryByTestId('games-suggested-next')).toBeNull();
+    await screen.findByTestId('games-tile-grid');
+    await fireEvent.press(screen.getByTestId('game-card-speed-sprint'));
 
-    mockDbState.db = makeFakeDb([]);
-    await renderLibrary();
-    await fireEvent.press(screen.getByTestId('games-filter-favorites'));
-    expect(await screen.findByTestId('games-favorites-empty')).toBeOnTheScreen();
-    expect(screen.getByText('No favorites yet')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('games-favorites-empty-action'));
-    expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
-  });
-
-  it('discloses a failed favorites read and retries without presenting empty data as fact', async () => {
-    const broken = makeFakeDb();
-    broken.favorites.listFavoriteGameIds = async () => {
-      throw new Error('favorite read unavailable');
-    };
-    mockDbState.db = broken;
-    await expectConsoleNoise(
-      /\[useDbData\] game activity load failed/,
-      async () => {
-        await renderLibrary();
-      },
-      { max: 2 },
+    expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
+      'speed-sprint|normal|1',
     );
-    expect(screen.getByTestId('games-data-error')).toBeOnTheScreen();
-    expect(screen.getByTestId('games-grid')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('games-filter-favorites'));
-    expect(screen.queryByTestId('games-favorites-empty')).toBeNull();
-    expect(screen.getByTestId('games-count')).toHaveTextContent('Favorites unavailable');
-    mockDbState.db = makeFakeDb(['speed-sprint']);
-    await fireEvent.press(screen.getByTestId('games-data-error-action'));
-    expect(await screen.findByTestId('game-card-speed-sprint')).toBeOnTheScreen();
-    expect(screen.queryByTestId('games-data-error')).toBeNull();
-    expect(screen.getByTestId('games-count')).toHaveTextContent('Showing 1 of 6 games');
+  });
+
+  it('launches a realm-scoped random game when pressing Surprise Me', async () => {
+    await renderLibrary();
+
+    await screen.findByTestId('games-tile-grid');
+    await fireEvent.press(screen.getByTestId('world-card-speed'));
+    await fireEvent.press(screen.getByTestId('games-surprise-me-btn'));
+
+    expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
+      'speed-sprint|normal|1',
+    );
   });
 
   it('recovers from no-results with Clear filters', async () => {
     await renderLibrary();
 
-    await screen.findByTestId('games-grid');
-    await fireEvent.changeText(screen.getByTestId('games-search'), 'zzz-no-match');
+    await screen.findByTestId('games-tile-grid');
+    await fireEvent.changeText(screen.getByTestId('games-search-input'), 'zzz-no-match');
 
-    expect(await screen.findByTestId('games-no-results')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('games-no-results-action'));
-    expect(await screen.findByTestId('games-grid')).toBeOnTheScreen();
-    expect(await screen.findByTestId('games-featured')).toBeOnTheScreen();
+    expect(await screen.findByTestId('games-empty-state')).toBeOnTheScreen();
+    expect(screen.getByText('No matching games')).toBeOnTheScreen();
+    expect(screen.queryByTestId('games-tile-grid')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('games-clear-filters-btn'));
+    expect(await screen.findByTestId('games-tile-grid')).toBeOnTheScreen();
+    expect(screen.getByTestId('collection-card-peak-agility')).toBeOnTheScreen();
   });
 
-  it('renders the empty-catalog state when nothing is registered', async () => {
+  it('renders the empty state when no games are registered', async () => {
     registerGameDefinitions([]);
     await renderLibrary();
 
-    expect(await screen.findByTestId('games-empty')).toBeOnTheScreen();
-    expect(screen.queryByTestId('games-grid')).toBeNull();
+    expect(await screen.findByTestId('games-empty-state')).toBeOnTheScreen();
+    expect(screen.queryByTestId('games-tile-grid')).toBeNull();
+  });
+
+  it('keeps the local catalog browseable and launchable when the journal DB read fails', async () => {
+    const broken = makeFakeDb();
+    broken.ratings.getRatings = async () => {
+      throw new Error('journal read unavailable');
+    };
+    mockDbState.db = broken;
+
+    await expectConsoleNoise(
+      /\[useDbData\] brio-journal load failed/,
+      async () => {
+        await renderLibrary();
+      },
+      { max: 2 },
+    );
+
+    expect(await screen.findByTestId('games-tile-grid')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('game-card-memory-alpha'));
+    expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
+      'memory-alpha|normal|1',
+    );
   });
 });

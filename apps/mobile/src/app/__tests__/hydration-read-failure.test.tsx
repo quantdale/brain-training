@@ -14,6 +14,7 @@ import { enqueuePreferenceWrite, preferenceChangesBlocked } from '@/components/s
 import { liveAudioHaptics } from '@/sdk/audio-haptics';
 import { getDb, resetDatabaseForTests } from '@/db';
 import { applyImport, exportLocalDataBundle, wipeLocalData } from '@/data-portability';
+import { DEFAULT_THEME_ID } from '@/theme/registry';
 import { rootLayoutRoutes } from '@/test-utils';
 
 let mockFailHydration = false;
@@ -104,7 +105,7 @@ it.each(['merge', 'replace', 'wipe'] as const)('keeps %s committed, blocks stale
     expect(preferenceChangesBlocked()).toBe(true);
     const stale = { ...current.settings, theme: current.themeId };
     updateSpy.mockClear();
-    await act(async () => { current.setSetting('sfx', false); current.setThemeId('light'); });
+    await act(async () => { current.setSetting('sfx', false); current.setThemeId('system'); });
     expect({ ...current.settings, theme: current.themeId }).toEqual(stale);
     expect(updateSpy).not.toHaveBeenCalled();
     if (operation !== 'wipe') expect((await profile.get())?.settings).toMatchObject({ sfx: false, haptics: false, theme: 'dark' });
@@ -119,8 +120,8 @@ it.each(['merge', 'replace', 'wipe'] as const)('keeps %s committed, blocks stale
 
     // Unmount DataManagement: recovery state and retry must survive in Profile.
     await fireEvent.press(screen.getByTestId('switch-screen'));
-    await screen.findByTestId('profile-settings-theme-light');
-    await fireEvent.press(screen.getByTestId('profile-settings-theme-light'));
+    await screen.findByTestId('brio-appearance-light');
+    await fireEvent.press(screen.getByTestId('brio-appearance-light'));
     expect(updateSpy).not.toHaveBeenCalled();
     pendingReadGate = new Promise<void>((resolve) => { releaseRead = resolve; });
     const readsBeforeRetry = readSpy.mock.calls.length;
@@ -137,7 +138,7 @@ it.each(['merge', 'replace', 'wipe'] as const)('keeps %s committed, blocks stale
     expect(screen.queryByTestId('data-preferences-retry')).toBeNull();
     const wiped = operation === 'wipe';
     expect(current.settings).toEqual({ sfx: wiped, haptics: wiped });
-    expect(current.themeId).toBe(wiped ? 'system' : 'dark');
+    expect(current.themeId).toBe(wiped ? DEFAULT_THEME_ID : 'dark');
     expect(liveAudioHaptics.getSettings()).toMatchObject({ sfxEnabled: wiped, hapticsEnabled: wiped });
     await act(async () => { current.setSetting('sfx', !wiped); });
     // Drain the owned writer lane, not an async predicate inside fake-clock

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import * as ReactNative from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ProfileScreen from '@/app/(tabs)/profile';
-import { ACHIEVEMENT_DEFINITIONS_V1 } from '@/achievements';
+import type { BrioJournalData } from '@/brio/data';
 import { SettingsProvider } from '@/components/settings/settings-provider';
-import { QUEST_DEFINITIONS_V1 } from '@/quests';
+import { localDateString } from '@/workout/today';
 
 // Mock the actual hook module so both the route's named import and shared
 // primitives read the requested viewport, rather than spying on a namespace copy.
@@ -22,7 +22,8 @@ jest.mock('expo-router', () => ({
     push: (...args: unknown[]) => mockPush(...args),
     replace: (...args: unknown[]) => mockReplace(...args),
   },
-  useFocusEffect: () => {}, useSegments: () => ['(tabs)'],
+  useFocusEffect: () => {},
+  useSegments: () => ['(tabs)'],
 }));
 
 const mockProfileUpdate = jest.fn(async (_input: unknown) => {});
@@ -31,137 +32,203 @@ jest.mock('@/db', () => {
   return { ...actual, getDb: () => ({ profile: { update: mockProfileUpdate } }) };
 });
 
-const BEST = ACHIEVEMENT_DEFINITIONS_V1.find((definition) => definition.id === 'ach-best-90')!;
-const QUEST = QUEST_DEFINITIONS_V1[0];
-const RAW_PROGRESS = 0.5599999999999999;
-const mockData = {
-  displayName: 'Alex Rivera', balance: 300, totalXp: 120,
-  claimableRewardCount: 1, inventory: { freeze: 1, shield: 0, recovery: 0 },
-  profileSettings: {}, questRows: new Map(),
-  questEvals: [{ questId: QUEST.id, periodKey: 'fixture', progress: 1.23456789, goal: 3, completed: false }],
-  unlocks: new Map(), currentStreak: 0, longestStreak: 0, atRisk: false,
-  streakState: { current: 0, longest: 0, lastActiveDate: null, atRisk: false, frozenDays: 0 },
-  weekDays: [], milestoneRows: [],
-  cosmeticProgression: { claimedAchievements: new Set(), claimedQuests: new Set(), longestStreak: 0 },
-  achievementProgress: new Map([[BEST.id, { progress: RAW_PROGRESS, goal: 0.9, ratio: RAW_PROGRESS / 0.9 }]]),
-  equippedCosmetics: [{ slot: 'avatarFrame', name: 'Classic Frame' }],
+const SAFE_AREA_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
+
+const NOW_MS = new Date(2026, 8, 10, 12, 0).getTime();
+const TODAY_KEY = localDateString(new Date(NOW_MS));
+const YESTERDAY_KEY = localDateString(new Date(NOW_MS - 86_400_000));
+
+function makeJournalData(overrides: Partial<BrioJournalData> = {}): BrioJournalData {
+  return {
+    ratings: [
+      { domain: 'Memory', rating: 1050, sessions: 3, updatedAt: NOW_MS },
+      { domain: 'Math', rating: 1020, sessions: 2, updatedAt: NOW_MS },
+    ],
+    recentGameIds: ['memory-grid-recall'],
+    balance: 300,
+    xp: 350, // Level 3 -> Wayfarer
+    dates: [],
+    covered: [],
+    recent: [],
+    totalSessions: 5,
+    gameCounts: { 'memory-grid-recall': 5 },
+    dailyCounts: {},
+    loadedAt: NOW_MS,
+    blitzBest: 420,
+    blitzBestStreak: 4,
+    blitzEndlessBest: 0,
+    claimableCount: 1,
+    streakInventory: { freeze: 1, shield: 0, recovery: 0 },
+    ...overrides,
+  };
+}
+
+let mockData: BrioJournalData = makeJournalData();
+
 jest.mock('@/hooks/use-db-data', () => ({
-  useDbData: () => ({ data: mockData, status: 'success', loaded: true, hasData: true, retry: jest.fn() }),
+  useDbData: () => ({
+    data: mockData,
+    status: 'success',
+    loaded: true,
+    hasData: true,
+    failed: false,
+    error: null,
+    retry: jest.fn(),
+  }),
 }));
 
 async function renderProfile() {
-  await render(<SettingsProvider><ProfileScreen /></SettingsProvider>);
-}
-
-function streakRail() {
-  const strip = screen.getByTestId('profile-streak-week');
-  return strip.parent;
+  await render(
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <SettingsProvider>
+        <ProfileScreen />
+      </SettingsProvider>
+    </SafeAreaProvider>,
+  );
 }
 
 describe('Profile purpose and progress presentation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Object.assign(mockViewport, { width: 390, height: 844, scale: 1, fontScale: 1 });
-    mockData.currentStreak = 0;
-    mockData.longestStreak = 0;
-    mockData.inventory = { freeze: 1, shield: 0, recovery: 0 };
+    mockData = makeJournalData();
   });
-  afterEach(() => { jest.restoreAllMocks(); });
 
-  it('exposes preferences before long record lists, with records closed on entry', async () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('exposes hero stats, Relic Vault, Rewards portal, and Settings with relic modal closed on entry', async () => {
     await renderProfile();
-    expect(screen.getByTestId('profile-settings-theme-system')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-you-hero')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-you-stats')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-trophy-grid')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-rewards-banner')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-studio-settings')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-appearance-light')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-appearance-dark')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-appearance-system')).toBeOnTheScreen();
     expect(screen.getByTestId('settings-sfx')).toBeOnTheScreen();
     expect(screen.getByTestId('settings-haptics')).toBeOnTheScreen();
     expect(screen.getByTestId('settings-reduceAnimations')).toBeOnTheScreen();
     expect(screen.getByTestId('profile-data-management')).toBeOnTheScreen();
-    expect(screen.queryByTestId(`profile-achievement-${BEST.id}`)).toBeNull();
-    expect(screen.queryByTestId(`profile-quest-${QUEST.id}`)).toBeNull();
-    const ids = screen.getAllByTestId(/^(theme-card|profile-sensory-card|profile-data-management|profile-achievements-toggle|profile-quests-toggle)$/)
+    expect(screen.getByTestId('profile-about')).toBeOnTheScreen();
+    // Relic inspection modal starts closed on entry.
+    expect(screen.queryByTestId('brio-trophy-modal-x')).toBeNull();
+
+    const ids = screen
+      .getAllByTestId(/^(brio-you-hero|brio-trophy-grid|brio-rewards-banner|brio-studio-settings)$/)
       .map((node) => node.props.testID as string);
-    expect(ids.indexOf('theme-card')).toBeLessThan(ids.indexOf('profile-achievements-toggle'));
-    expect(ids.indexOf('profile-sensory-card')).toBeLessThan(ids.indexOf('profile-achievements-toggle'));
-    expect(ids.indexOf('profile-data-management')).toBeLessThan(ids.indexOf('profile-quests-toggle'));
-    expect(screen.getByTestId('profile-achievements-toggle').props.accessibilityState.expanded).toBe(false);
+    expect(ids).toEqual([
+      'brio-you-hero',
+      'brio-trophy-grid',
+      'brio-rewards-banner',
+      'brio-studio-settings',
+    ]);
   });
 
-  it('opens records deliberately and uses percent units only for normalized achievements', async () => {
+  it('opens relic details deliberately on tap and closes cleanly back to Camp', async () => {
     await renderProfile();
-    await fireEvent.press(screen.getByTestId('profile-achievements-toggle'));
-    expect(screen.getByTestId('profile-achievements-toggle').props.accessibilityState.expanded).toBe(true);
-    const achievement = screen.getByTestId(`profile-achievement-${BEST.id}`);
-    expect(within(achievement).getByText('56% / 90%')).toBeOnTheScreen();
-    expect(within(achievement).getByLabelText(`${BEST.title}, 56% / 90%`)).toBeOnTheScreen();
-    expect(within(achievement).queryByText(/0\.5599999999999999/)).toBeNull();
-    expect(mockData.achievementProgress.get(BEST.id)?.progress).toBe(RAW_PROGRESS);
-    await fireEvent.press(screen.getByTestId('profile-quests-toggle'));
-    const quest = screen.getByTestId(`profile-quest-${QUEST.id}`);
-    expect(within(quest).getByText('1.23 / 3')).toBeOnTheScreen();
-    expect(within(quest).getByLabelText(`${QUEST.title}, 1.23 / 3`)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('profile-achievements-toggle'));
-    expect(screen.queryByTestId(`profile-achievement-${BEST.id}`)).toBeNull();
-    expect(screen.getByTestId('profile-settings-theme-system')).toBeOnTheScreen();
+    // First Spark (1+ session) is unlocked; Lantern Keeper (3-day streak) is in progress.
+    expect(screen.getByTestId('brio-trophies-unlocked-pill')).toHaveTextContent('1 / 6');
+    const firstSpark = screen.getByTestId('brio-trophy-first-session');
+    expect(within(firstSpark).getByText('Unlocked')).toBeOnTheScreen();
+
+    await fireEvent.press(firstSpark);
+    expect(screen.getByTestId('brio-trophy-modal-x')).toBeOnTheScreen();
+    expect(screen.getByText('Complete your very first game stage')).toBeOnTheScreen();
+    expect(screen.getByText('1 / 1')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('brio-trophy-modal-x'));
+    expect(screen.queryByTestId('brio-trophy-modal-x')).toBeNull();
+
+    const streakRelic = screen.getByTestId('brio-trophy-three-day-cadence');
+    expect(within(streakRelic).getByText('0 / 3 days')).toBeOnTheScreen();
+    await fireEvent.press(streakRelic);
+    expect(screen.getByText('In Progress')).toBeOnTheScreen();
+    expect(screen.getByText('Keep your flame lit 3 days in a row')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('brio-trophy-modal-x'));
+    expect(screen.getByTestId('brio-appearance-system')).toBeOnTheScreen();
   });
 
-  it('keeps the existing data, about, and equipped-cosmetic destinations reachable via push', async () => {
+  it('keeps the existing data, about, and rewards destinations reachable via push', async () => {
     await renderProfile();
     await fireEvent.press(screen.getByTestId('profile-data-management'));
     expect(mockPush).toHaveBeenLastCalledWith('/data-management');
     await fireEvent.press(screen.getByTestId('profile-about'));
     expect(mockPush).toHaveBeenLastCalledWith('/about');
-    await fireEvent.press(screen.getByTestId('profile-equipped'));
-    expect(mockPush).toHaveBeenLastCalledWith('/rewards');
-    await fireEvent.press(screen.getByTestId('profile-cosmetics'));
+    await fireEvent.press(screen.getByTestId('brio-rewards-banner'));
     expect(mockPush).toHaveBeenLastCalledWith('/rewards');
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('reflows compact enlarged text without truncating player identity', async () => {
+  it('reflows compact enlarged text without truncating player rank and keeps settings interactive', async () => {
     Object.assign(mockViewport, { width: 320, height: 640, fontScale: 2 });
     await renderProfile();
-    expect(screen.getByTestId('profile-name')).toHaveTextContent('Alex Rivera');
-    expect(screen.getByTestId('profile-name').props.numberOfLines).toBeUndefined();
-    expect(screen.getByTestId('profile-metrics')).toHaveStyle({ flexDirection: 'column' });
-    expect(streakRail()).toHaveStyle({ flexDirection: 'column', alignItems: 'stretch' });
-    expect(screen.getByText('Best 0 days · 1 protection item').props.numberOfLines).toBeUndefined();
-    expect(screen.getByTestId('profile-settings-theme-system')).toBeEnabled();
+    const rankHeading = screen.getByText('Wayfarer');
+    expect(rankHeading).toBeOnTheScreen();
+    expect(rankHeading.props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/300/);
+    expect(screen.getByTestId('brio-rewards-banner')).toHaveTextContent(
+      /1 ready to claim · 1 shield/,
+    );
+    expect(screen.getByTestId('brio-appearance-system')).toBeEnabled();
   });
 
   it.each([
-    { width: 390, fontScale: 1, longest: 2, freeze: 0 },
-    { width: 411, fontScale: 1, longest: 2, freeze: 0 },
-    { width: 360, fontScale: 1.4, longest: 123456, freeze: 987654 },
-  ])('lets the complete streak caption reflow at $width dp / $fontScale text', async ({ width, fontScale, longest, freeze }) => {
-    Object.assign(mockViewport, { width, fontScale });
-    mockData.currentStreak = 2;
-    mockData.longestStreak = longest;
-    mockData.inventory = { freeze, shield: 0, recovery: 0 };
-    await renderProfile();
-    const caption = screen.getByText(`Best ${longest} days · ${freeze} protection items`);
-    const rail = streakRail();
-    expect(caption.parent).toBe(rail);
-    expect(rail).toHaveStyle({ flexDirection: 'row' });
-    expect(caption.props.numberOfLines).toBeUndefined();
-    expect(caption.props.ellipsizeMode).toBeUndefined();
-    // These ordinary widths bypass the explicit compact/2x stack. The real
-    // caller must let intrinsic-width siblings flow to separate lines, and
-    // bound the text itself when a long count exceeds even a complete line.
-    // RNTL does not run Yoga: native pixels remain a separate acceptance gate.
-    const railStyle = ReactNative.StyleSheet.flatten(rail?.props.style);
-    const captionStyle = ReactNative.StyleSheet.flatten(caption.props.style);
-    expect(railStyle.flexDirection === 'column' || railStyle.flexWrap === 'wrap').toBe(true);
-    expect(captionStyle.maxWidth === '100%' || captionStyle.width === '100%' || captionStyle.flexShrink === 1).toBe(true);
-  });
+    {
+      width: 390,
+      fontScale: 1,
+      claimableCount: 1,
+      freeze: 0,
+      expectedSubtitle: '1 ready to claim',
+    },
+    {
+      width: 411,
+      fontScale: 1,
+      claimableCount: 0,
+      freeze: 2,
+      expectedSubtitle: '2 streak shields',
+    },
+    {
+      width: 360,
+      fontScale: 1.4,
+      claimableCount: 2,
+      freeze: 3,
+      expectedSubtitle: '2 ready to claim · 3 shields',
+    },
+  ])(
+    'presents live streak and vault status accurately at $width dp / $fontScale text',
+    async ({ width, fontScale, claimableCount, freeze, expectedSubtitle }) => {
+      Object.assign(mockViewport, { width, fontScale });
+      mockData = makeJournalData({
+        dates: [YESTERDAY_KEY, TODAY_KEY],
+        claimableCount,
+        streakInventory: { freeze, shield: 0, recovery: 0 },
+      });
+      await renderProfile();
+      expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/2d/);
+      const banner = screen.getByTestId('brio-rewards-banner');
+      expect(banner).toHaveTextContent(new RegExp(expectedSubtitle));
+      expect(banner.props.accessibilityLabel).toBe(
+        `Rewards and Streak Vault, ${expectedSubtitle}`,
+      );
+    },
+  );
 
-  it('keeps the streak strip and caption eligible for one row on expanded screens', async () => {
+  it('shows vault coin balance fallback when nothing is claimable and no shields are owned on expanded screens', async () => {
     Object.assign(mockViewport, { width: 720, height: 1280 });
+    mockData = makeJournalData({
+      claimableCount: 0,
+      balance: 300,
+      streakInventory: { freeze: 0, shield: 0, recovery: 0 },
+    });
     await renderProfile();
-    const caption = screen.getByText('Best 0 days · 1 protection item');
-    expect(streakRail()).toHaveStyle({ flexDirection: 'row' });
-    const captionStyle = ReactNative.StyleSheet.flatten(caption.props.style);
-    expect(captionStyle.width).toBeUndefined();
-    expect(captionStyle.flexBasis).toBeUndefined();
-    expect(caption.props.numberOfLines).toBeUndefined();
+    const banner = screen.getByTestId('brio-rewards-banner');
+    expect(banner).toHaveTextContent(/300 coins in vault/);
+    expect(screen.getByTestId('brio-you-stats')).toHaveStyle({ flexDirection: 'row' });
   });
 });

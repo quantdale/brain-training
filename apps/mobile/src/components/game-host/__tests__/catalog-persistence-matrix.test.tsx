@@ -71,10 +71,12 @@ const MATRIX_GAMES = registry.filter((game) => !EXEMPT_IDS.has(game.id));
 function loadGame(id: string): {
   default: React.ComponentType<Record<string, unknown>>;
   GAME_ID: string;
+  GAME_VERSION?: string;
 } {
   return jest.requireActual(`@/games/${id}`) as {
     default: React.ComponentType<Record<string, unknown>>;
     GAME_ID: string;
+    GAME_VERSION?: string;
   };
 }
 
@@ -90,7 +92,7 @@ async function renderGame(id: string): Promise<RenderedGame> {
   await render(
     <mod.default
       clock={createFakeClock(0)}
-      tutorialStore={makeCompletedTutorialStore(mod.GAME_ID)}
+      tutorialStore={makeCompletedTutorialStore(mod.GAME_ID, mod.GAME_VERSION ?? '1.0.0')}
       sessionSeed="catalog-matrix"
       persistSession={persister}
     />,

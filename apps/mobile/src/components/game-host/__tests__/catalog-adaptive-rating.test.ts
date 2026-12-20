@@ -1,6 +1,29 @@
 import { describe, expect, it } from '@jest/globals';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+interface CatalogScreenEntry {
+  readonly gameId: string;
+  readonly screenFile: string;
+  readonly isStudio: boolean;
+}
+
+function loadCatalogScreens(): CatalogScreenEntry[] {
+  const gamesDir = resolve(__dirname, '../../../games');
+  return readdirSync(gamesDir)
+    .map((gameId) => ({
+      gameId,
+      screenFile: resolve(gamesDir, gameId, 'screen.tsx'),
+      isStudio: existsSync(resolve(gamesDir, gameId, 'engine.ts')),
+    }))
+    .filter(({ screenFile }) => {
+      try {
+        return readFileSync(screenFile, 'utf8').length > 0;
+      } catch {
+        return false;
+      }
+    });
+}
 
 /**
  * Adaptive contract 006r: the record's structured difficulty must carry the
@@ -9,48 +32,49 @@ import { resolve } from 'node:path';
  * game migration cannot silently omit the final rating.
  */
 describe('catalog adaptive challenge rating wiring', () => {
-  it('passes the computed challenge rating into every buildSessionRecord difficulty', () => {
-    const gamesDir = resolve(__dirname, '../../../games');
-    const screenFiles = readdirSync(gamesDir)
-      .map((gameId) => resolve(gamesDir, gameId, 'screen.tsx'))
-      .filter((file) => {
-        try {
-          return readFileSync(file, 'utf8').length > 0;
-        } catch {
-          return false;
-        }
-      });
+  it('passes the computed challenge rating into every session persistence call', () => {
+    const entries = loadCatalogScreens();
+    expect(entries.length).toBeGreaterThanOrEqual(35);
 
-    expect(screenFiles.length).toBeGreaterThanOrEqual(35);
-    // Matches the canonical one-liner and the multiline variant used by games
-    // that persist final adaptive parameters next to the rating.
+    // Classic games persist via buildSessionRecord({ difficulty: { ...state.profile, challengeRating } }).
     const adaptiveDifficulty =
       /difficulty:\s*\{\s*\.\.\.state\.profile,\s*challengeRating\b/;
-    for (const file of screenFiles) {
-      expect(readFileSync(file, 'utf8')).toMatch(adaptiveDifficulty);
+    // Studio games persist via persistStudioGameSession({ ..., challengeRating: ... }).
+    const studioChallengeRating = /persistStudioGameSession\([\s\S]*?\bchallengeRating\b/;
+
+    const studioPersistSource = readFileSync(resolve(__dirname, '../studio-persist.ts'), 'utf8');
+    expect(studioPersistSource).toContain('challengeRating: input.challengeRating');
+
+    for (const { screenFile, isStudio } of entries) {
+      const source = readFileSync(screenFile, 'utf8');
+      if (isStudio) {
+        expect(source).toMatch(studioChallengeRating);
+      } else {
+        expect(source).toMatch(adaptiveDifficulty);
+      }
     }
   });
 
   it('passes the authoritative reward outcome into every GameResults', () => {
-    const gamesDir = resolve(__dirname, '../../../games');
-    const screenFiles = readdirSync(gamesDir)
-      .map((gameId) => resolve(gamesDir, gameId, 'screen.tsx'))
-      .filter((file) => {
-        try {
-          return readFileSync(file, 'utf8').length > 0;
-        } catch {
-          return false;
-        }
-      });
+    const entries = loadCatalogScreens();
+    expect(entries.length).toBeGreaterThanOrEqual(35);
 
-    expect(screenFiles.length).toBeGreaterThanOrEqual(35);
     // Campaign 023: the reward moment only appears when the results view is
     // given the authoritative XP/coin outcome, so every game screen must wire
-    // the prop from reducer state.
-    const rewardProp =
+    // the prop from persisted state.
+    const classicRewardProp =
       /reward=\{\{\s*xp:\s*state\.authoritativeXp \?\? state\.xp,\s*coins:\s*state\.authoritativeCurrency \?\? 0,\s*\}\}/;
-    for (const file of screenFiles) {
-      expect(readFileSync(file, 'utf8')).toMatch(rewardProp);
+    const studioRewardProp = /<\s*GameResults\b[\s\S]*?\breward=\{/;
+
+    for (const { screenFile, isStudio } of entries) {
+      const source = readFileSync(screenFile, 'utf8');
+      if (isStudio) {
+        expect(source).toMatch(studioRewardProp);
+        expect(source).toContain('outcome.xp');
+        expect(source).toContain('outcome.coins');
+      } else {
+        expect(source).toMatch(classicRewardProp);
+      }
     }
   });
 });

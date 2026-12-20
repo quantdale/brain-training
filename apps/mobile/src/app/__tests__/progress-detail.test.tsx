@@ -58,7 +58,12 @@ function makeFakeDb(overrides: {
       listRecent: async () => recent,
       listByGame: async () => [],
       getGameAggregate: async () => null,
+      getMasteryInputByGame: async () => null,
       getById: async () => null,
+      getCount: async () => recent.length,
+      getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
+      getDistinctActivityDates: async () => [],
     },
     ratings: {
       getHistory: async () => history,
@@ -66,10 +71,15 @@ function makeFakeDb(overrides: {
       getRating: async () => null,
     },
     ledger: { getBalance: async () => 0 },
-    // loadProgressSnapshot reads the XP-awards total; without it the loader
-    // rejected and the old code masked the failure as an empty snapshot.
+    // loadBrioJournal / loadProgressSnapshot reads XP awards & profile settings.
     xpAwards: { getTotalAwardedXp: async () => 0 },
     favorites: { isFavorite: async () => false },
+    profile: { get: async () => ({ settings: {} }) },
+    achievements: { listUnlocks: async () => [] },
+    quests: {
+      listProgressForPeriod: async () => [],
+      listProgressForQuest: async () => [],
+    },
   });
 }
 
@@ -210,12 +220,12 @@ describe('progress detail screen', () => {
     const result = renderRouter('./src/app', { initialUrl: '/progress' });
     await result;
 
-    expect(screen.getByTestId('progress-detail-link')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('progress-detail-link'));
+    expect(screen.getByTestId('brio-stats-details-pill')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('brio-stats-details-pill'));
     await act(async () => {});
 
     expect(result.getPathname()).toBe('/progress-detail');
     expect(screen.getByTestId('progress-detail-title')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-detail-sessions-empty')).toBeOnTheScreen();
-  });
+  }, 30_000);
 });

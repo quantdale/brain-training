@@ -12,6 +12,7 @@
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 
 import { Badge } from '@/components/ui/badge';
@@ -236,7 +237,7 @@ describe('Toast', () => {
   it('never blocks touches and announces politely', async () => {
     showToast({ title: 'Saved' });
     await render(<ToastHost testID="host" />);
-    expect(screen.getByTestId('host').props.pointerEvents).toBe('none');
+    expect(StyleSheet.flatten(screen.getByTestId('host').props.style).pointerEvents).toBe('none');
     expect(screen.getByTestId('toast').props.accessibilityLiveRegion).toBe('polite');
   });
 });

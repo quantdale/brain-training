@@ -24,6 +24,8 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SessionHeader } from '@/components/game-ui';
+import { BRIO_DARK, BRIO_LIGHT } from '@/brio/theme';
+import { SettingsProvider } from '@/components/settings/settings-provider';
 
 function flatStyle(style: unknown): Record<string, unknown> {
   return StyleSheet.flatten(style as never) as unknown as Record<string, unknown>;
@@ -61,7 +63,7 @@ describe('SessionHeader layout', () => {
     // The zone holding round/progress/score must wrap so those slots can
     // overflow to a second instrument line rather than being clipped.
     const progress = screen.getByTestId('session-progress');
-    const infoZone = progress.parent?.parent as unknown as View;
+    const infoZone = progress.parent as unknown as View;
     expect(infoZone).not.toBeNull();
     const infoStyle = flatStyle(infoZone?.props?.style);
     expect(infoStyle.flexWrap).toBe('wrap');
@@ -86,15 +88,21 @@ describe('SessionHeader layout', () => {
 
     // And it must be a sibling of the info zone, not nested inside the wrapping
     // row, so no amount of info-slot overflow can relocate it.
-    const infoZone = screen.getByTestId('session-progress').parent?.parent;
+    const infoZone = screen.getByTestId('session-progress').parent;
     expect(zone.parent).toBe(infoZone?.parent);
   });
 });
 
 describe('SessionHeader progress track', () => {
-  it('uses a visible theme-native track on the Atelier stage', async () => {
-    await render(<SessionHeader onStage round="Round 1/6" progress={{ value: 1, total: 6 }} />);
-    const serialized = JSON.stringify(screen.toJSON());
-    expect(serialized).toMatch(/"backgroundColor":"(rgba\(17, 24, 39, 0\.14\)|rgba\(255, 255, 255, 0\.22\)|#E4E7EC|#2A323F|#F1F3F5)"/);
-  });
+  it.each([{ mode: 'light' as const, theme: BRIO_LIGHT }, { mode: 'dark' as const, theme: BRIO_DARK }])(
+    'uses the visible $mode game-world track and bounded progress semantics', async ({ mode, theme }) => {
+      await render(<SettingsProvider initialThemeId={mode}>
+        <SessionHeader onStage round="Round 1/6" progress={{ value: 1, total: 6 }} />
+      </SettingsProvider>);
+      const progress = screen.getByTestId('session-progress');
+      expect(progress.props.accessibilityValue).toEqual({ min: 0, max: 6, now: 1 });
+      const track = progress.children[0] as unknown as View;
+      expect(flatStyle(track.props.style).backgroundColor).toBe(theme.track);
+    },
+  );
 });

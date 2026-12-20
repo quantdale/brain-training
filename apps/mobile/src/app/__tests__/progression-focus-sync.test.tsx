@@ -99,6 +99,7 @@ function makeFakeDb(): AppDatabase {
       getAccuracySessionCount: async () => 0,
       getBestNormalized: async () => 0,
       getGameIdCounts: async () => ({}),
+      getDailySessionCounts: async () => [],
     },
     ledger: { getBalance: async () => 0 },
     xpAwards: { getTotalAwardedXp: async () => 0 },
@@ -149,7 +150,7 @@ describe('Home focus progression sync', () => {
       { initialUrl: '/' },
     );
     jest.useRealTimers();
-    await screen.findByTestId('home-title', {}, { timeout: 10_000 });
+    await screen.findByTestId('home-hero-cta', {}, { timeout: 10_000 });
     await waitFor(() => expect(mockedRefreshProgression).toHaveBeenCalledTimes(1));
   }
 
@@ -160,7 +161,7 @@ describe('Home focus progression sync', () => {
     await act(async () => {
       router.navigate('/');
     });
-    await waitFor(() => expect(screen.getByTestId('home-title')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByTestId('home-hero-cta')).toBeOnTheScreen());
   }
 
   it('syncs again after the throttle window elapses with no new session', async () => {
@@ -192,7 +193,7 @@ describe('Home focus progression sync', () => {
     await focusAwayAndBack();
     await waitFor(() => expect(mockedRefreshProgression).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(screen.getByTestId('home-quick-rewards')).toHaveTextContent(/Rewards \(1\)/),
+      expect(screen.getByTestId('home-rewards-banner')).toHaveTextContent(/1 reward ready to claim/),
     );
   });
 });
@@ -211,7 +212,7 @@ describe('Profile focus progression sync', () => {
       { initialUrl: '/profile' },
     );
     jest.useRealTimers();
-    await screen.findByTestId('profile-title', {}, { timeout: 10_000 });
+    await screen.findByTestId('brio-you-hero', {}, { timeout: 10_000 });
     await waitFor(() => expect(mockedRefreshProgression).toHaveBeenCalledTimes(1));
   }
 
@@ -224,7 +225,7 @@ describe('Profile focus progression sync', () => {
     await act(async () => {
       router.navigate('/profile');
     });
-    await waitFor(() => expect(screen.getByTestId('profile-title')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByTestId('brio-you-hero')).toBeOnTheScreen());
     expect(mockedRefreshProgression).toHaveBeenCalledTimes(1);
 
     mockDbState.newestSession = makeSession('session-2', 2_000);
@@ -237,7 +238,7 @@ describe('Profile focus progression sync', () => {
     await waitFor(() => expect(mockedRefreshProgression).toHaveBeenCalledTimes(2));
     // The throttled path reuses the last snapshot; the loaded screen stays
     // intact (no error state) and the quest report still renders.
-    expect(screen.getByTestId('profile-title')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-you-hero')).toBeOnTheScreen();
     expect(screen.queryByTestId('profile-error')).toBeNull();
   });
 });

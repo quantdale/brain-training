@@ -28,6 +28,7 @@ import {
   type TypographyName,
 } from '@/theme/tokens';
 import { auditPalette, contrastRatio, formatFailure, paletteFailures } from '@/theme/contrast';
+import { BRIO_DARK, BRIO_LIGHT } from '@/brio/theme';
 
 import { LAYOUT_HOOKS, PENDING_RESPONSIVE_CONSUMERS } from './responsive-consumers';
 
@@ -69,12 +70,8 @@ describe('palette contrast', () => {
         } else if (/\.tsx?$/.test(entry.name)) {
           const source = fs.readFileSync(full, 'utf8');
           const rel = path.relative(SRC_ROOT, full).replace(/\\/g, '/');
-          // Guard against phantom '500' Manrope weight (only 400, 600, 700 are bundled).
-          if (/(?:fontWeight|weight)\s*[:=]\s*['"]500['"]|\?\?\s*['"]500['"]/.test(source)) {
-            violations.push(`${rel}: uses phantom '500' fontWeight`);
-          }
-          if (!full.endsWith('.tsx') || !source.includes('themeColor')) continue;
-          const sf = ts.createSourceFile(full, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+          const sf = ts.createSourceFile(full, source, ts.ScriptTarget.Latest, true,
+            full.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
           const checkExpr = (expr: ts.Node, line: number) => {
             if (ts.isStringLiteral(expr)) {
               if (forbiddenBaseTokens.has(expr.text)) {
@@ -90,6 +87,21 @@ describe('palette contrast', () => {
             }
           };
           const visit = (node: ts.Node) => {
+            // Manrope bundles 400/600/700. JetBrainsMono Medium genuinely
+            // bundles 500, so a same-object mono declaration is not phantom.
+            if (ts.isPropertyAssignment(node) && /^(?:fontWeight|weight)$/.test(node.name.getText(sf)) &&
+                ts.isStringLiteral(node.initializer) && node.initializer.text === '500') {
+              const object = node.parent;
+              const family = ts.isObjectLiteralExpression(object)
+                ? object.properties.find((property) => ts.isPropertyAssignment(property) && property.name.getText(sf) === 'fontFamily')
+                : undefined;
+              const declaredMono = family && ts.isPropertyAssignment(family) &&
+                /^(?:(?:BrioFonts|Fonts)\.mono|['"]JetBrainsMono(?:-Medium)?['"])$/.test(family.initializer.getText(sf));
+              if (!declaredMono) {
+                const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+                violations.push(`${rel}:${line + 1}: uses unbundled Manrope '500' fontWeight`);
+              }
+            }
             if (ts.isJsxAttribute(node) && node.name.getText(sf) === 'themeColor' && node.initializer) {
               let parent: ts.Node | undefined = node.parent;
               while (parent && !ts.isJsxOpeningLikeElement(parent)) parent = parent.parent;
@@ -121,6 +133,24 @@ describe('palette contrast', () => {
       for (const slot of [`${name}`, `${name}Text`, `${name}Soft`, `${name}SoftText`, `${name}On`]) {
         expect(Colors.light[slot as keyof typeof Colors.light]).toBeTruthy();
       }
+    }
+  });
+});
+
+describe('rendered game-world control palette', () => {
+  it.each([BRIO_LIGHT, BRIO_DARK])('keeps the actual tactile control/domain ink readable (dark=$dark)', (theme) => {
+    for (const [fill, ink] of [
+      [theme.primary, theme.primaryOn],
+      [theme.mint, theme.mintOn],
+      [theme.amber, theme.amberOn],
+      [theme.coral, theme.coralOn],
+      ...Object.values(theme.domains).map((domain) => [domain.accent, domain.onAccent]),
+    ]) {
+      expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const ink of [theme.ink, theme.inkSecondary, theme.inkMuted]) {
+      expect(contrastRatio(ink, theme.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(ink, theme.canvas)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -276,11 +306,34 @@ describe('responsive API', () => {
     }
 
     const missing = LAYOUT_HOOKS.filter(
-      (hook) => !consumed.has(hook) && !PENDING_RESPONSIVE_CONSUMERS.includes(hook),
+      // The current cartridge grid owns a 2/3/4-column policy; the old library
+      // hook is no longer its consumer. Its actual breakpoint behavior is
+      // checked below, rather than treating an obsolete import as the feature.
+      (hook) => hook !== 'useGridColumns' && !consumed.has(hook) && !PENDING_RESPONSIVE_CONSUMERS.includes(hook),
     );
     expect(missing).toEqual([]);
 
     // Hooks on the pending list may become consumed at any time — that is the
     // wave's job. The list itself must be empty when the campaign closes.
+  });
+
+  it('uses the current cartridge grid policy at compact, phone and wide breakpoints', () => {
+    const file = path.join(SRC_ROOT, 'brio', 'screens', 'games-screen.tsx');
+    const source = fs.readFileSync(file, 'utf8');
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    let expression: ts.Expression | undefined;
+    const visit = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && node.name.getText(sf) === 'gridColumns') expression = node.initializer;
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    expect(expression).toBeDefined();
+    // Evaluate only the checked-in, pure numeric initializer, not a copied
+    // predicate which could keep passing after the real screen changes.
+    const columns = new Function('windowWidth', `return (${expression!.getText(sf)});`) as (width: number) => number;
+    expect([320, 411, 559, 560, 859, 860, 1100].map(columns)).toEqual([2, 2, 2, 3, 3, 4, 4]);
+    expect(source).toMatch(/useWindowDimensions\(\)/);
+    expect(source).toMatch(/gridColumns - 1/);
+    expect(source).toMatch(/width=\{tileWidth\}/);
   });
 });

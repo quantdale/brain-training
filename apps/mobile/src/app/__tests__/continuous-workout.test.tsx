@@ -300,7 +300,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
 
     // Leg 1 ready
     expect(await screen.findByTestId('workout-stepper')).toBeOnTheScreen();
-    expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('Leg 1 / 4');
+    expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('1 / 4');
     expect(screen.getByTestId('workout-begin-leg')).toHaveTextContent('Begin Leg 1');
     // Standalone "Back to games" chrome is suppressed in workout mode
     expect(screen.queryByText('Back to games')).toBeNull();
@@ -320,13 +320,13 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
         GAME_CATALOG[gameId].name,
       );
       expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(
-        new RegExp(`Up Next: ${nextGameName}`),
+        new RegExp(`UP NEXT.*${nextGameName}`),
       );
 
       await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
       await waitFor(() => {
         expect(screen.getByTestId('workout-leg-label')).toHaveTextContent(
-          `Leg ${i + 2} / 4`,
+          `${i + 2} / 4`,
         );
       });
       // Next leg launches straight into active gameplay without a redundant Begin Leg tap
@@ -377,7 +377,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
 
     // Now on Leg 2: tap stepper exit button and confirm exit
     await waitFor(() => {
-      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('Leg 2 / 4');
+      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('2 / 4');
     });
     await fireEvent.press(screen.getByTestId('workout-exit-button'));
     expect(await screen.findByTestId('workout-exit-confirm')).toBeOnTheScreen();
@@ -398,7 +398,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
       { initialUrl: '/workout/2026-12-08' },
     );
 
-    expect(await screen.findByTestId('workout-leg-label')).toHaveTextContent('Leg 2 / 4');
+    expect(await screen.findByTestId('workout-leg-label')).toHaveTextContent('2 / 4');
     expect(screen.getByTestId('workout-begin-leg')).toHaveTextContent('Begin Leg 2');
     expect(screen.getByTestId('game-title')).toHaveTextContent('Number Line');
   });
@@ -454,11 +454,11 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
       { initialUrl: '/workout/2026-12-08' },
     );
 
-    expect(await screen.findByTestId('workout-leg-label')).toHaveTextContent('Leg 1 / 4');
+    expect(await screen.findByTestId('workout-leg-label')).toHaveTextContent('1 / 4');
     await fireEvent.press(await screen.findByTestId('workout-skip-leg'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('Leg 2 / 4');
+      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('2 / 4');
     });
     expect(screen.queryByTestId('workout-leg-complete-beat')).toBeNull();
     expect(screen.getByTestId('workout-stepper-segment-0-skipped')).toBeOnTheScreen();
@@ -552,19 +552,19 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
     await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
     await fireEvent.press(await screen.findByTestId('finish-leg-memory'));
     expect(await screen.findByTestId('workout-leg-complete-beat')).toBeOnTheScreen();
-    expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Number Line/);
+    expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/UP NEXT.*Number Line/);
 
     // Tap "Skip next" on LegCompleteBeat → skips Leg 2, updates Up Next to Leg 3 (Rule Grid)
     await fireEvent.press(await screen.findByTestId('workout-beat-skip-next'));
     await waitFor(() => {
-      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Rule Grid/);
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/UP NEXT.*Rule Grid/);
     });
     expect(screen.getByTestId('workout-stepper-segment-1-skipped')).toBeOnTheScreen();
 
     // Tap "Continue →" → auto-starts Leg 3 directly into active gameplay
     await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
     await waitFor(() => {
-      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('Leg 3 / 4');
+      expect(screen.getByTestId('workout-leg-label')).toHaveTextContent('3 / 4');
     });
     expect(await screen.findByTestId('active-leg-logic')).toBeOnTheScreen();
   });
@@ -619,7 +619,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Rule Grid/);
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/UP NEXT.*Rule Grid/);
       expect(
         screen.getByTestId('workout-continue-next-leg').props.accessibilityState?.disabled,
       ).toBe(false);
@@ -741,7 +741,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
         ).toBe(false);
       });
       // Still cleanly on Leg 2 and user can continue safely
-      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/Up Next: Number Line/);
+      expect(screen.getByTestId('workout-beat-up-next')).toHaveTextContent(/UP NEXT.*Number Line/);
       await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
       expect(await screen.findByTestId('active-leg-math')).toBeOnTheScreen();
     });

@@ -29,6 +29,7 @@ import ProgressDomainScreen from '@/app/progress-domain';
 import ProgressActivityScreen from '@/app/progress-activity';
 import { registerGameDefinitions } from '@/registry/registry';
 import { allowDbDataLoadLogs } from '@/test-utils';
+import { localDateString } from '@/workout/today';
 
 const mockDbState: { db: AppDatabase | null } = { db: null };
 
@@ -105,12 +106,27 @@ function makeFakeDb(over: {
 } = {}): AppDatabase {
   const recent = over.recent ?? [];
   const byGame = over.byGame ?? recent;
+  const dailyMap = new Map<string, number>();
+  const gameCounts: Record<string, number> = {};
+  for (const session of recent) {
+    const day = localDateString(new Date(session.completedAt));
+    dailyMap.set(day, (dailyMap.get(day) ?? 0) + 1);
+    gameCounts[session.gameId] = (gameCounts[session.gameId] ?? 0) + 1;
+  }
+  const activityDates = [...dailyMap.keys()].sort();
+  const dailyRows = [...dailyMap.entries()].map(([day, count]) => ({ day, count }));
+
   return {
     sessions: {
       getTotalXp: async () => over.totalXp ?? 0,
       getAggregates: async () => over.aggregates ?? [],
       listRecent: async () => recent,
+      listLightweight: async () => [],
       listByGame: async () => byGame,
+      getCount: async () => recent.length,
+      getGameIdCounts: async () => gameCounts,
+      getDailySessionCounts: async () => dailyRows,
+      getDistinctActivityDates: async () => activityDates,
       getGameAggregate: async () => null,
       getById: async () => null,
     },
@@ -122,6 +138,12 @@ function makeFakeDb(over: {
     xpAwards: { getTotalAwardedXp: async () => 0 },
     ledger: { getBalance: async () => over.balance ?? 0 },
     favorites: { isFavorite: async () => false },
+    profile: { get: async () => ({ settings: {} }) },
+    achievements: { listUnlocks: async () => [] },
+    quests: {
+      listProgressForPeriod: async () => [],
+      listProgressForQuest: async () => [],
+    },
   } as unknown as AppDatabase;
 }
 
@@ -139,20 +161,21 @@ describe('Progress overview — W09 additions', () => {
     mockDbState.db = null;
   });
 
-  it('omits the training-balance card for a new player (baseline-stable empty state)', async () => {
+  it('shows the unplayed empty state without recent expedition rows for a new player', async () => {
     mockDbState.db = makeFakeDb();
     const result = renderBare(ProgressScreen, '/progress');
     await result;
-    expect(screen.getByTestId('progress-empty')).toBeOnTheScreen();
-    expect(screen.queryByTestId('progress-balance')).toBeNull();
-    expect(screen.queryByTestId('progress-last-session')).toBeNull();
+    expect(screen.getByTestId('brio-stats-empty')).toBeOnTheScreen();
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent('—');
+    expect(screen.getByTestId('brio-mind-map-card')).toHaveTextContent(/0\/8 realms/);
+    expect(screen.queryByTestId('brio-recent-sessions')).toBeNull();
   });
 
-  it('shows training balance, staleness and per-game direction with data', async () => {
+  it('shows realm coverage, recency, and honest unrated spotlight with data', async () => {
     const recent = [
       makeSession({ id: 'a', completedAt: NOW - 1 * DAY, normalizedResult: 0.9 }),
       makeSession({ id: 'b', completedAt: NOW - 2 * DAY, normalizedResult: 0.7 }),
-      // Older, weaker sessions -> recent window should trend up vs lifetime.
+      // Older, weaker session retained in activity history.
       makeSession({ id: 'c', completedAt: NOW - 40 * DAY, normalizedResult: 0.4 }),
     ];
     const aggregates: GameAggregate[] = [
@@ -169,19 +192,21 @@ describe('Progress overview — W09 additions', () => {
     const result = renderBare(ProgressScreen, '/progress');
     await result;
 
-    expect(screen.queryByTestId('progress-balance')).toBeNull();
-    expect(screen.getByTestId('progress-insights-toggle').props.accessibilityState.expanded).toBe(false);
-    await fireEvent.press(screen.getByTestId('progress-insights-toggle'));
-    expect(screen.getByTestId('progress-insights-toggle').props.accessibilityState.expanded).toBe(true);
-    expect(screen.getByTestId('progress-balance')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-balance-bar')).toBeOnTheScreen();
-    expect(screen.getByTestId('progress-balance-memory')).toBeOnTheScreen();
-    // Untrained domains are called out honestly.
-    expect(screen.getByTestId('progress-balance-untrained')).toBeOnTheScreen();
-    // Staleness indicator (last session yesterday).
-    expect(screen.getByTestId('progress-last-session')).toHaveTextContent(/1d ago/);
-    // Per-game recent-vs-lifetime direction arrow.
-    expect(screen.getByTestId('progress-game-trend-memory-match')).toBeOnTheScreen();
+    expect(screen.queryByTestId('brio-stats-empty')).toBeNull();
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?040/);
+    expect(screen.getByTestId('brio-mind-map-card')).toHaveTextContent(/1\/8 realms/);
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent(/1,?040/);
+    expect(screen.getByTestId('brio-domain-spotlight')).toHaveTextContent(/3 sessions/);
+    // Untrained domains are called out honestly when inspected.
+    await fireEvent.press(screen.getByTestId('brio-radar-vertex-speed'));
+    expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent('Unrated');
+    expect(screen.getByTestId('brio-domain-spotlight')).toHaveTextContent(/0 sessions/);
+    // Recent expeditions preserve recency and percentage scores.
+    expect(screen.getByTestId('brio-session-row-a')).toHaveTextContent(/Memory Match/);
+    expect(screen.getByTestId('brio-session-row-a')).toHaveTextContent(/Yesterday/);
+    expect(screen.getByTestId('brio-session-row-a')).toHaveTextContent(/90%/);
+    expect(screen.getByTestId('brio-session-row-b')).toHaveTextContent(/2d ago/);
+    expect(screen.getByTestId('brio-session-row-b')).toHaveTextContent(/70%/);
   });
 });
 

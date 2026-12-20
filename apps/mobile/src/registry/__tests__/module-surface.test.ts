@@ -295,7 +295,9 @@ describe('the whole shipped catalog conforms (task 1.3)', () => {
     for (const id of gameIds) {
       const source = readFileSync(join(gamesDir, id, 'index.ts'), 'utf8');
       const hasDefault = /export\s*\{\s*default\s*\}/.test(source) || /export\s+default\b/.test(source);
-      const hasDefinition = /export\s*\{[^}]*\bgameDefinition\b[^}]*\}/.test(source);
+      const hasDefinition =
+        /export\s*\{[^}]*\bgameDefinition\b[^}]*\}/.test(source) ||
+        /export\s+const\s+gameDefinition\b/.test(source);
       if (!hasDefault) problems.push(`${id}: no "default" re-export`);
       if (!hasDefinition) problems.push(`${id}: no "gameDefinition" re-export`);
     }

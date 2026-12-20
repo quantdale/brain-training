@@ -4,6 +4,7 @@ import type { GameHostProps } from '@/components/game-host';
 import type { GameButtonProps } from '@/components/game-ui';
 import type { CompleteSessionInput } from '@/db';
 import { createFakeClock, createInMemoryTutorialStore, testId } from '@/sdk';
+import { captureRenderedPress } from '@/test-utils/capture-rendered-press';
 import GameScreen from '../screen';
 import { GAME_ID } from '../types';
 
@@ -81,7 +82,7 @@ describe('Start and continuation callback ownership', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'next-round'))).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'qa-toggle')));
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'force-win')));
-    const restart = mockPress.get(testId(GAME_ID, 'restart'))!;
+    const restart = captureRenderedPress(testId(GAME_ID, 'restart'));
     await act(async () => { restart(); restart(); });
     await finish(clock);
     await act(async () => oldNext());

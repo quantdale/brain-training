@@ -52,7 +52,7 @@ describe('GameResults reward moment', () => {
   });
 
   it('renders the authoritative XP and coin outcome after success', async () => {
-    const { getByTestId, getByText } = await render(
+    const { getByTestId } = await render(
       <GameResults
         gameId="demo"
         persistState="succeeded"
@@ -63,14 +63,19 @@ describe('GameResults reward moment', () => {
       </GameResults>,
     );
 
-    expect(getByTestId('demo.reward')).toBeTruthy();
-    expect(getByText(/\+30 XP/)).toBeTruthy();
-    expect(getByText(/\+2 coins/)).toBeTruthy();
-    expect(getByText('Progress saved')).toBeTruthy();
+    const rewardCard = getByTestId('demo.reward');
+    expect(rewardCard).toBeTruthy();
+    expect(within(rewardCard).getByText(/\+30 XP/)).toBeTruthy();
+    expect(within(rewardCard).getByText(/\+2 coins/)).toBeTruthy();
+    expect(within(rewardCard).getByText('Progress saved')).toBeTruthy();
+
+    const artifact = getByTestId('demo.result-artifact');
+    expect(within(artifact).getByText(/\+30 XP/)).toBeTruthy();
+    expect(within(artifact).getByText(/\+2 coins/)).toBeTruthy();
   });
 
   it('renders a neutral success card when only coins were paid', async () => {
-    const { getByText } = await render(
+    const { getByTestId } = await render(
       <GameResults
         gameId="demo"
         persistState="succeeded"
@@ -81,8 +86,10 @@ describe('GameResults reward moment', () => {
       </GameResults>,
     );
 
-    expect(getByText(/Reward/)).toBeTruthy();
-    expect(getByText(/\+5 coins/)).toBeTruthy();
+    const rewardCard = getByTestId('demo.reward');
+    expect(within(rewardCard).getByText(/Reward/)).toBeTruthy();
+    expect(within(rewardCard).getByText(/\+5 coins/)).toBeTruthy();
+    expect(within(rewardCard).queryByText(/XP/)).toBeNull();
   });
 
   it('does not celebrate a failed persistence', async () => {

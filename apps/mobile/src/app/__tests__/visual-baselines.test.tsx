@@ -1,42 +1,33 @@
 /**
- * Visual-baseline canary snapshots (campaign 003, item 8 — light, not a full
- * hardening campaign).
+ * Visual-baseline canary snapshots (Brio 5-tab shell).
  *
  * The canary set pins the SHELL screens' stable first-run/empty states:
  * Home (db-unavailable recovery, no games registered), Games (empty state),
  * Progress (db-unavailable fallback) and Profile (db-unavailable fallback).
  *
- * Each of the four canary screens is ALSO rendered as a BARE route (no
- * `(tabs)` layout) for its baseline: the native tab host stamps a per-render
- * random `screenId` into the tree, which would make raw router-tree snapshots
- * non-deterministic.
- *
- * The bare-tree renders are deterministic across dates and runs by construction
- * — with the db unavailable every screen renders its static fallback, and the
- * empty game registry keeps the date-seeded workout out of the snapshot.
- *
- * The random-`screenId` instability itself is solved by the normalization seam
- * in `./router-tree-normalizer.ts`, which lets ONE integrated test pin the real
- * ExpoRouter Tabs navigation tree (all four destinations + focused-tab wiring + screen
- * content) deterministically — see the last test in this file.
+ * Each of the four canary screens is rendered as a BARE route (no `(tabs)`
+ * layout) for its baseline, plus ONE integrated test that pins the real
+ * ExpoRouter 5-tab `AppTabs` (`GameFloatingDock`) navigation tree with
+ * `SettingsProvider` and all five tab routes (`index`, `flow`, `games`,
+ * `progress`, `profile`), normalized via `./router-tree-normalizer.ts`.
  *
  * Game-level visual determinism is covered separately by each game's seeded
  * generator/screen tests (fixed seeds → fixed boards), so no game screen is
- * snapshot here. A full pixel/seed baseline suite belongs to a hardening
- * campaign, not Phase 3.
+ * snapshot here.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { allowDbDataLoadLogs , expectConsoleNoise } from '@/test-utils';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import type { ComponentType } from 'react';
 
-import HomeScreen from '@/app/(tabs)/index';
+import FlowScreen from '@/app/(tabs)/flow';
 import GamesScreen from '@/app/(tabs)/games';
+import HomeScreen from '@/app/(tabs)/index';
 import ProfileScreen from '@/app/(tabs)/profile';
 import ProgressScreen from '@/app/(tabs)/progress';
 import AppTabs from '@/components/app-tabs';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import { registerGameDefinitions } from '@/registry/registry';
+import { allowDbDataLoadLogs, expectConsoleNoise } from '@/test-utils';
 
 import { normalizeRouterTree } from './router-tree-normalizer';
 
@@ -88,10 +79,8 @@ describe('visual baselines (canary set)', () => {
   });
 
   it('Progress — db-unavailable fallback snapshot', async () => {
-    // The fallback heatmap labels its trailing 30-day window from the current
-    // date, which broke this snapshot every calendar day. Pin the clock to
-    // local noon 2026-09-11 (the date the Campaign 026 snapshot was recorded)
-    // so the render stays deterministic across dates, runs and timezones.
+    // Pin the clock to local noon 2026-09-11 so date-derived structures stay
+    // deterministic across dates, runs, and timezones.
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2026, 8, 11, 12, 0, 0));
     try {
@@ -116,25 +105,23 @@ describe('visual baselines (canary set)', () => {
   });
 
   it('(tabs) shell — integrated NativeTabs navigation tree snapshot', async () => {
-    // The REAL integrated navigation surface, made snapshot-stable by the
-    // router-tree normalizer (strips only the per-render random route-key
-    // suffixes). Pins: all four triggers mount inside the native tab host,
-    // their labels/icons/testIDs match TAB_DEFINITIONS, the initial tab is
-    // wired as selected, and each tab's screen content renders its expected
-    // first-run/db-unavailable fallback INSIDE the shell.
+    // Integrated 5-tab Brio navigation shell (`AppTabs` + `GameFloatingDock`)
+    // wrapped in `SettingsProvider` with all five destinations registered
+    // (`index`, `flow`, `games`, `progress`, `profile`).
     registerGameDefinitions([]);
     await scopeDbUnavailableNoise(async () => {
       await renderRouter(
         {
-          '(tabs)/_layout': () => <AppTabs />,
-          '(tabs)/index': () => <HomeScreen />,
-          '(tabs)/games': () => <GamesScreen />,
-          '(tabs)/progress': () => <ProgressScreen />,
-          '(tabs)/profile': () => (
+          '(tabs)/_layout': () => (
             <SettingsProvider>
-              <ProfileScreen />
+              <AppTabs />
             </SettingsProvider>
           ),
+          '(tabs)/index': () => <HomeScreen />,
+          '(tabs)/flow': () => <FlowScreen />,
+          '(tabs)/games': () => <GamesScreen />,
+          '(tabs)/progress': () => <ProgressScreen />,
+          '(tabs)/profile': () => <ProfileScreen />,
         },
         { initialUrl: '/' },
       );

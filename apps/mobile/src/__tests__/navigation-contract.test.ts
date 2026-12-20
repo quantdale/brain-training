@@ -4,7 +4,7 @@
  * Widenings over the phase-2 game guard this file grew from, each for a reason
  * the narrow version could not see:
  *
- * 1. **SCOPE.** The original scanned only the 42 game screen modules under
+ * 1. **SCOPE.** The original scanned only the 43 game screen modules under
  *    `src/games`, because that was where a bare `router.back()` had been found
  *    and the catalog scanners treat every directory there as a game module. A
  *    guard scoped to the directory where the bug was found is not a guard: the
@@ -101,12 +101,12 @@ describe('navigation contract: no bare back outside the shared helper', () => {
 
   it('still scans the game screens it originally covered', () => {
     // Guards the guard: a scope change that accidentally excluded `games/`
-    // would otherwise silently narrow the 42-screen coverage this file started
-    // with. `sourceFiles()` returns paths RELATIVE to `src`, so the filter must
+    // would otherwise silently narrow the 43-screen coverage this file covers.
+    // `sourceFiles()` returns paths RELATIVE to `src`, so the filter must
     // match `games/...` rather than an absolute `src/games/...`.
     const sources = scanModuleSources(SRC);
     const gameScreens = sources.filter((f) => /^games[\\/].*[\\/]screen\.tsx$/.test(f.rel));
-    expect(gameScreens.length).toBe(35);
+    expect(gameScreens.length).toBe(43);
     for (const { text } of gameScreens) {
       expect(text).toMatch(/useSafeBack\(\s*['"]\/games['"]\s*\)/);
     }
