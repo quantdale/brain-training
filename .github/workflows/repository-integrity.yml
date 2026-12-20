@@ -104,8 +104,7 @@ jobs:
             scripts/validate-task-ownership.test.mjs \
             scripts/certification/validate-jest-signal.test.mjs \
             scripts/android/avd-launch.test.mjs \
-            scripts/android/install.test.mjs \
-            scripts/check-fast.test.mjs
+            scripts/android/install.test.mjs
 
       # Time-based waiver freshness (campaign 064): expired waivers fail
       # closed; waivers inside their renewal window warn without failing.

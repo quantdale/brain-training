@@ -108,16 +108,18 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node scripts/artwork/generate-covers.mjs --check
 
-      # Certification-engine & QA harness contract tests (campaign 080+). These
-      # exercise the adversarial negative controls for the evidence system plus
-      # portable capture/visual/a11y/data-management/native-sweep helpers. They
-      # need no emulator, credentials, or network of their own, but several
-      # suites load pinned devDependencies (`saxes`, `pngjs`, `better-sqlite3`)
-      # from `apps/mobile`, so they run after `npm ci`.
+      # Certification-engine, fast-gate, & QA harness contract tests (campaign
+      # 080+). These exercise `scripts/check-fast.mjs`, the adversarial negative
+      # controls for the evidence system, and portable capture/visual/a11y/
+      # data-management/native-sweep helpers. They need no emulator, credentials,
+      # or network of their own, but load pinned dependencies (`saxes`, `pngjs`,
+      # `better-sqlite3`, `@resvg/resvg-js`, `expo`, `eslint`) from
+      # `apps/mobile`, so they run after `npm ci`.
       - name: Certification-engine & QA harness tests
         working-directory: ${{ github.workspace }}
         run: |
           node --test \
+            scripts/check-fast.test.mjs \
             scripts/qa/__tests__/artifact-integrity.commit-tree.test.mjs \
             scripts/qa/a11y-audit.test.mjs \
             scripts/qa/capture-validation.test.mjs \
