@@ -21,6 +21,7 @@ import {
 
 import { ShinyProgressBar } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   GameHost,
   GameResults,
@@ -111,6 +112,7 @@ type GamePhase = 'intro' | 'playing' | 'results';
 type RoundStatus = 'active' | 'cleared' | 'timeout';
 
 export interface MirrorMosaicScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Injectable clock for session timing (tests); defaults to the system clock. */
   readonly clock?: Clock;
   /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
@@ -420,12 +422,19 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const goBack = useSafeBack('/games');
 
   const tutorial = useMemo(
-    () => createTutorialLifecycle(tutorialStore, '1.0.0'),
+    () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
     [tutorialStore],
   );
 
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty ?? 'normal');
+  const [prevInitialDifficulty, setPrevInitialDifficulty] = useState(initialDifficulty);
   const [phase, setPhase] = useState<GamePhase>('intro');
+  if (initialDifficulty !== prevInitialDifficulty) {
+    setPrevInitialDifficulty(initialDifficulty);
+    if (initialDifficulty !== undefined && phase === 'intro') {
+      setDifficulty(initialDifficulty);
+    }
+  }
   const [paused, setPaused] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(() => tutorial.shouldShowTutorial(GAME_ID));
 
@@ -459,20 +468,14 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const skipIntroAppliedRef = useRef<boolean>(false);
 
   // Subtle animations (all using USE_NATIVE_DRIVER)
-  const shakeX = useRef(new Animated.Value(0)).current;
-  const clearPulse = useRef(new Animated.Value(1)).current;
+  const [shakeX] = useState(() => new Animated.Value(0));
+  const [clearPulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     phaseRef.current = phase;
     pausedRef.current = paused;
     roundStatusRef.current = roundStatus;
   });
-
-  useEffect(() => {
-    if (initialDifficulty !== undefined && phase === 'intro') {
-      setDifficulty(initialDifficulty);
-    }
-  }, [initialDifficulty, phase]);
 
   useEffect(() => {
     return () => {
@@ -672,6 +675,8 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     const config = getDifficultyConfig(difficulty);
     const nextIndex = roundIndex + 1;
     if (nextIndex >= config.totalRounds) {
+      setPersistState('started');
+      setPersistError(null);
       setPhase('results');
       return;
     }
@@ -834,9 +839,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       forcedNormalized !== null ? clamp01(forcedNormalized) : computeNormalizedResult(metrics);
     const targetSessionId = sessionId;
 
-    setPersistState('started');
-    setPersistError(null);
-
     void persistStudioGameSession({
       sessionId: targetSessionId,
       gameId: GAME_ID,
@@ -872,7 +874,7 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       completedAtMs: wall.completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(targetSessionId)) return;
       if (outcome.ok) {
         setPersistState('succeeded');
@@ -882,7 +884,7 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
         setPersistError(outcome.error ?? 'Unknown error');
       }
     });
-  }, [difficulty, forced, forcedNormalized, metrics, phase, seed, session, sessionId, startedAtMs]);
+  }, [props.persistSession, difficulty, forced, forcedNormalized, metrics, phase, seed, session, sessionId, startedAtMs]);
 
   // ---- Dev-only QA force hooks
   const ensureSessionForQa = useCallback(() => {
@@ -919,6 +921,8 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       remainingRatioSum: config.totalRounds * 0.72,
       clearTimeSumMs: config.totalRounds * 3800,
     }));
+    setPersistState('started');
+    setPersistError(null);
     setPhase('results');
   }, [clearWrongFlashTimer, difficulty, ensureSessionForQa]);
 
@@ -937,6 +941,8 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       roundsCleared: 0,
       wrongTaps: Math.max(prev.wrongTaps, 6),
     }));
+    setPersistState('started');
+    setPersistError(null);
     setPhase('results');
   }, [clearWrongFlashTimer, difficulty, ensureSessionForQa]);
 
@@ -1119,10 +1125,13 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
           ? PALETTE.goldTileLip
           : stoneLip;
 
+    const tileTouchPad = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - tileSize) / 2));
+
     return (
       <Pressable
         key={key}
         testID={testId(GAME_ID, `cell-${row}-${col}`)}
+        hitSlop={tileTouchPad > 0 ? tileTouchPad : undefined}
         accessibilityRole="button"
         accessibilityLabel={`Mirror stone row ${row + 1} column ${col + 1}${isMatched ? ', illuminated' : ''}`}
         accessibilityState={{ selected: isMatched, disabled: roundStatus !== 'active' }}

@@ -22,9 +22,9 @@ import type { GameResultsPersistState } from '@/components/game-host';
 export const GAME_ID = 'speed-symbol-match' as const;
 export const GAME_DESCRIPTION =
   'Judge at lightning speed whether each carved reef emblem matches the one shown right before it to build huge streaks.' as const;
-export const GAME_VERSION = '1.0.0' as const;
+export const GAME_VERSION = '1.0.1' as const;
 export const GENERATOR_VERSION = '1.0.0' as const;
-export const SCORING_VERSION = '1.0.0' as const;
+export { SCORING_VERSION } from './versions';
 
 /** First card preview duration before auto-sliding into the live sprint (ms). */
 export const PRIME_AUTO_ADVANCE_MS = 1100;

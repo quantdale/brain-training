@@ -317,12 +317,97 @@ function tapRush() {
     'Rapid spatial aiming, unlike Reaction Time’s one stationary signal button.', ghosts + route + target + impact);
 }
 
+function flankerArrows() {
+  // Five horizontal sky-glider chevrons: four pale flankers point right while
+  // the framed center glider points left, paired with L/R directional response pills.
+  const gliderRight = (x, y, fill, stroke) => path(
+    `M${x - 14} ${y - 14} L${x + 16} ${y} L${x - 14} ${y + 14} L${x - 5} ${y}Z`,
+    fill, stroke, 2,
+  );
+  const flankers = [46, 94, 226, 274]
+    .map((x) => gliderRight(x, 82, ATTENTION_LIGHT, ATTENTION_DARK))
+    .join('');
+  const centerFrame = tile(124, 44, 72, 76, PAPER, 15)
+    + rect(124, 44, 72, 76, 'none', 15, `stroke="${ATTENTION_DARK}" stroke-width="3.5"`)
+    + path('M176 62 L138 82 L176 102 L164 82Z', ATTENTION, ATTENTION_DARK, 2);
+  const cue = motion('M146 123 Q132 132 126 140', ATTENTION_DARK, 3);
+  const pills = tile(92, 144, 56, 34, ATTENTION_DARK, 10)
+    + tile(172, 144, 56, 34, PAPER, 10);
+  return cover('attention', 'A framed center glider points opposite four surrounding flanker chevrons toward the left response cue.',
+    'Identify the direction of the center arrow while suppressing conflicting flanking arrows around it.',
+    'Tap LEFT or RIGHT to match only the center glider’s heading.', 'A five-glider row with a highlighted opposite-facing center arrow and L/R cues.',
+    'Directional flanker interference on a centered target, rather than searching a field for an anomaly.',
+    flankers + centerFrame + cue + pills,
+    [label(120, 161, 'L', 20, PAPER), label(200, 161, 'R', 20, ATTENTION_DARK)]);
+}
+
+function nbackPulse() {
+  // A 3x3 garden lantern grid with one brightly pulsing cell paired with a
+  // 2-BACK echo badge and return arc, distinct from ordered multi-step Memory.
+  const housing = tile(32, 28, 144, 144, MEMORY_DARK, 16);
+  const cells = Array.from({ length: 9 }, (_, i) => {
+    const cx = 44 + (i % 3) * 42;
+    const cy = 40 + Math.floor(i / 3) * 42;
+    if (i === 4) {
+      return tile(cx, cy, 36, 36, MEMORY, 9)
+        + circle(cx + 18, cy + 18, 12, MEMORY_LIGHT)
+        + circle(cx + 18, cy + 18, 5, PAPER);
+    }
+    if (i === 2) {
+      return tile(cx, cy, 36, 36, '#FCE7F3', 9)
+        + rect(cx + 2, cy + 2, 32, 32, 'none', 7, `stroke="${MEMORY_LIGHT}" stroke-width="2" stroke-dasharray="4 3"`)
+        + circle(cx + 18, cy + 18, 7, MEMORY_LIGHT);
+    }
+    return tile(cx, cy, 36, 36, PAPER, 9)
+      + circle(cx + 18, cy + 18, 5, '#E5C2D2');
+  }).join('');
+  const glow = circle(104, 100, 26, 'none', `stroke="${PAPER}" stroke-width="2.5" opacity=".85"`);
+  const badge = tile(194, 38, 96, 40, MEMORY, 12);
+  const trail = disc(212, 106, 8, '#F8C6DC')
+    + disc(242, 106, 10, MEMORY_LIGHT)
+    + disc(274, 106, 12, MEMORY);
+  const echoArc = motion('M194 60 Q162 56 128 84 M130 73 L126 85 L139 84', MEMORY_DARK, 3.5);
+  const matchPill = tile(194, 134, 96, 36, PAPER, 11);
+  return cover('memory', 'A glowing central lantern on a 3x3 grid links via a return arc to a 2-BACK echo badge.',
+    'Monitor a sequence of illuminated grid lanterns and signal when the current position matches N steps earlier.',
+    'Tap MATCH whenever the active lantern repeats the N-back position.', 'A 3x3 lantern board with an active glow and a 2-BACK echo indicator.',
+    'Continuous N-back comparison against a lagged step, rather than replaying a whole sequence after it ends.',
+    housing + cells + glow + badge + trail + echoArc + matchPill,
+    [label(242, 58, '2-BACK', 19, PAPER), label(242, 152, 'MATCH', 18, MEMORY_DARK)]);
+}
+
+function symbolMatch() {
+  // Faded previous reef emblem on the left flows into a bright active emblem
+  // perched on a pedestal, above NO and highlighted YES decision controls.
+  const prior = group(
+    tile(32, 30, 86, 94, PAPER, 16)
+      + symbol('diamond', 75, 77, 42, SPEED_LIGHT),
+    '', 'opacity=".58"',
+  ) + rect(32, 30, 86, 94, 'none', 16, `stroke="${SPEED}" stroke-width="2.5" stroke-dasharray="5 5"`);
+  const flow = motionArrow(126, 77, 162, 77, SPEED_DARK, 4);
+  const pedestal = rect(182, 122, 94, 11, SPEED_DARK, 5)
+    + tile(174, 24, 110, 100, PAPER, 18)
+    + rect(174, 24, 110, 100, 'none', 18, `stroke="${SPEED}" stroke-width="4"`)
+    + symbol('diamond', 229, 74, 54, SPEED)
+    + symbol('diamond', 229, 74, 24, SPEED_LIGHT);
+  const buttons = tile(42, 148, 96, 34, PAPER, 10)
+    + tile(180, 148, 96, 34, SPEED_DARK, 10);
+  return cover('speed', 'A faded previous reef emblem feeds a bright active pedestal emblem above NO and YES choices.',
+    'Compare each incoming emblem against the one shown immediately before it as fast as possible.',
+    'Tap YES on an immediate 1-back match or NO when the emblem changes.', 'A fading prior emblem card beside a highlighted active pedestal emblem.',
+    'Rapid 1-back emblem matching under streak pressure, rather than numeric magnitude comparison.',
+    prior + flow + pedestal + buttons,
+    [label(90, 165, 'NO', 20, SPEED_DARK), label(228, 165, 'YES', 20, PAPER)]);
+}
+
 export const SCENES = {
   memory: memory(),
   'memory-grid-recall': gridRecall(),
+  'memory-nback-pulse': nbackPulse(),
   'memory-pair-recall': pairRecall(),
   'memory-prospective-cue': cueKeeper(),
   'memory-running-order': runningOrder(),
+  'attention-flanker-arrows': flankerArrows(),
   'attention-odd-one-out': oddOneOut(),
   'attention-sustained-vigilance': signalWatch(),
   'attention-symbol-tracker': symbolTracker(),
@@ -331,5 +416,6 @@ export const SCENES = {
   'speed-order-sweep': orderSweep(),
   'speed-quick-compare': quickCompare(),
   'speed-reaction-time': reactionTime(),
+  'speed-symbol-match': symbolMatch(),
   'speed-tap-rush': tapRush(),
 };

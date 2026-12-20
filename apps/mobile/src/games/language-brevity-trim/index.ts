@@ -9,3 +9,5 @@ export { default } from './screen';
 export type { BrevityTrimScreenProps } from './screen';
 
 export const gameDefinition: Readonly<GameDefinition> = parseGameDefinitionJson(gameJson);
+
+export { GAME_ID, GAME_VERSION } from './engine';

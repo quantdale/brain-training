@@ -95,6 +95,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const FEEDBACK_ADVANCE_MS = 240;
 
 export interface PrismSortScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Durable tutorial persistence store (injected by host or tests). */
   tutorialStore?: TutorialStore;
   /** Skip the intro card and begin immediately (e.g. quick-replay or tests). */
@@ -367,7 +368,7 @@ function SanctuaryBinButton({
   testID: string;
 }) {
   const t = useBrioTheme();
-  const pressY = useRef(new Animated.Value(0)).current;
+  const [pressY] = useState(() => new Animated.Value(0));
   const descriptor = RULE_DESCRIPTORS[rule];
   const title = side === 'left' ? descriptor.leftTitle : descriptor.rightTitle;
   const hint = side === 'left' ? descriptor.leftHint : descriptor.rightHint;
@@ -624,13 +625,13 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
   const pauseStartedAtRef = useRef<number | null>(null);
 
   // Animations (always `useNativeDriver: Platform.OS !== 'web'`).
-  const cardEnterAnim = useRef(new Animated.Value(1)).current;
-  const cardShiftX = useRef(new Animated.Value(0)).current;
-  const ruleFlashAnim = useRef(new Animated.Value(0)).current;
-  const streakPopAnim = useRef(new Animated.Value(1)).current;
+  const [cardEnterAnim] = useState(() => new Animated.Value(1));
+  const [cardShiftX] = useState(() => new Animated.Value(0));
+  const [ruleFlashAnim] = useState(() => new Animated.Value(0));
+  const [streakPopAnim] = useState(() => new Animated.Value(1));
 
   const tutorial = useMemo(
-    () => createTutorialLifecycle(tutorialStore, '1.0.0'),
+    () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
     [tutorialStore],
   );
 
@@ -753,20 +754,22 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     state.phase,
   ]);
 
-  // Pulse combo badge whenever streak reaches >= 3.
+  // Pulse combo badge whenever streak reaches >= 3 while the playing stage is mounted.
   useEffect(() => {
-    if (state.stats.streak < 3 || prefersReducedMotion) {
+    if (state.phase !== 'playing' || state.stats.streak < 3 || prefersReducedMotion) {
       streakPopAnim.setValue(1);
       return;
     }
     streakPopAnim.setValue(1.22);
-    Animated.spring(streakPopAnim, {
+    const anim = Animated.spring(streakPopAnim, {
       toValue: 1,
       stiffness: 460,
       damping: 18,
       useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [prefersReducedMotion, state.stats.streak, streakPopAnim]);
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [prefersReducedMotion, state.phase, state.stats.streak, streakPopAnim]);
 
   // Auto-advance after crisp feedback flash (automatically frozen while paused).
   useEffect(() => {
@@ -847,7 +850,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
       completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(sessionId)) return;
       if (outcome.ok) {
         dispatch({ type: 'persist-success', xp: outcome.xp, coins: outcome.coins });
@@ -868,6 +871,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     state.sessionId,
     state.startedAtMs,
     state.stats,
+    props.persistSession,
   ]);
 
   const handleSort = useCallback(
@@ -1637,7 +1641,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   feedbackOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1660,6 +1664,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   binPressable: {
+    minHeight: 48,
     flex: 1,
   },
   binFace: {

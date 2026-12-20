@@ -1,5 +1,16 @@
 [
   {
+    "id": "attention-flanker-arrows",
+    "name": "Beacon Drift",
+    "category": "Attention",
+    "mechanic": "Identify the direction of the center arrow while suppressing conflicting flanking arrows around it.",
+    "interaction": "Tap LEFT or RIGHT to match only the center glider’s heading.",
+    "object": "A five-glider row with a highlighted opposite-facing center arrow and L/R cues.",
+    "distinction": "Directional flanker interference on a centered target, rather than searching a field for an anomaly.",
+    "concept": "A framed center glider points opposite four surrounding flanker chevrons toward the left response cue.",
+    "source": "apps/mobile/src/games/attention-flanker-arrows/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "attention-odd-one-out",
     "name": "Odd One Out",
     "category": "Attention",
@@ -77,6 +88,17 @@
     "source": "apps/mobile/src/games/flexibility-color-stroop/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "flexibility-must-sort",
+    "name": "Prism Sort",
+    "category": "Flexibility",
+    "mechanic": "Sort incoming prism relics into left or right sanctuaries while adapting instantly when the color/shape rule flips.",
+    "interaction": "Read the active top rule pill and send the center prism to the matching LEFT or RIGHT bin.",
+    "object": "A top COLOR/SHAPE rule banner above a faceted prism relic routing into LEFT and RIGHT bins.",
+    "distinction": "Two-bin speeded prism sorting with flipping color/shape cues, rather than four-card matching or numeral parity.",
+    "concept": "A top COLOR/SHAPE rule pill guides a central faceted prism relic into LEFT or RIGHT sorting bins.",
+    "source": "apps/mobile/src/games/flexibility-must-sort/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "flexibility-task-switch",
     "name": "Task Switch",
     "category": "Flexibility",
@@ -86,6 +108,17 @@
     "distinction": "Classify a single token under different tasks, rather than matching target and candidate cards.",
     "concept": "A large seven has two task branches showing its parity and magnitude classifications.",
     "source": "apps/mobile/src/games/flexibility-task-switch/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-brevity-trim",
+    "name": "Brevity Trim",
+    "category": "Language",
+    "mechanic": "Spot and remove redundant filler words from a sentence under time pressure.",
+    "interaction": "Tap the unnecessary word pill to cut it and leave concise phrasing.",
+    "object": "A three-word strip with the middle word struck out above a tightened two-word rail.",
+    "distinction": "Edits out redundant words rather than filling a blank or reordering every chip.",
+    "concept": "Three word pills strike through the middle filler word so the outer two tighten into crisp prose.",
+    "source": "apps/mobile/src/games/language-brevity-trim/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "language-context-fit",
@@ -187,6 +220,28 @@
     "source": "apps/mobile/src/games/logic-rule-grid/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-word-connections",
+    "name": "Fourfold Links",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Partition a mixed word grid into hidden four-word thematic groups while avoiding red herrings.",
+    "interaction": "Select four related word tiles and submit to lock in each category banner.",
+    "object": "A multi-row word tile board crowned by a solved teal category banner.",
+    "distinction": "Set-partitioning semantic categories, rather than deductive tables or linear sequences.",
+    "concept": "Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner.",
+    "source": "apps/mobile/src/games/logic-word-connections/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-deal-hunter",
+    "name": "Deal Hunter",
+    "category": "Math",
+    "mechanic": "Evaluate competing price, bundle and percentage discount tags to choose the lower effective cost.",
+    "interaction": "Inspect both deals and tap the tag with the better net price before the timer runs out.",
+    "object": "Two facing discount tags separated by a VS medallion, with one crowned BEST.",
+    "distinction": "Real-world percentage and bundle value comparison, rather than bare equation entry or magnitude ranking.",
+    "concept": "Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value.",
+    "source": "apps/mobile/src/games/math-deal-hunter/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "math-equation-builder",
     "name": "Equation Builder",
     "category": "Math",
@@ -262,6 +317,17 @@
     "distinction": "Recall the set of positions, not an ordered flashing sequence.",
     "concept": "A whole illuminated cell pattern is echoed as an empty remembered arrangement.",
     "source": "apps/mobile/src/games/memory-grid-recall/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-nback-pulse",
+    "name": "Echo Pulse",
+    "category": "Memory",
+    "mechanic": "Monitor a sequence of illuminated grid lanterns and signal when the current position matches N steps earlier.",
+    "interaction": "Tap MATCH whenever the active lantern repeats the N-back position.",
+    "object": "A 3x3 lantern board with an active glow and a 2-BACK echo indicator.",
+    "distinction": "Continuous N-back comparison against a lagged step, rather than replaying a whole sequence after it ends.",
+    "concept": "A glowing central lantern on a 3x3 grid links via a return arc to a 2-BACK echo badge.",
+    "source": "apps/mobile/src/games/memory-nback-pulse/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "memory-pair-recall",
@@ -341,6 +407,17 @@
     "source": "apps/mobile/src/games/spatial-mental-rotation/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "spatial-mirror-mosaic",
+    "name": "Mirror Mosaic",
+    "category": "Spatial",
+    "mechanic": "Reconstruct the exact horizontal reflection of a colored architectural mosaic across a vertical mirror axis.",
+    "interaction": "Tap tiles on the right courtyard board to mirror the left pattern across the golden axis.",
+    "object": "Two 3x2 stone mosaic boards flanking a vertical golden mirror axis with a reflection arc.",
+    "distinction": "Symmetric tile-by-tile reflection across a standing mirror axis, distinct from Fold Match’s raised paper flap.",
+    "concept": "A 3x2 emerald and gold left mosaic reflects across a vertical golden mirror axis onto a matching right grid.",
+    "source": "apps/mobile/src/games/spatial-mirror-mosaic/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "category": "Speed",
@@ -372,6 +449,17 @@
     "distinction": "One stationary signal, rather than the changing positions of Tap Rush.",
     "concept": "One stationary green signal button: wait, then react.",
     "source": "apps/mobile/src/games/speed-reaction-time/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-symbol-match",
+    "name": "Current Match",
+    "category": "Speed",
+    "mechanic": "Compare each incoming emblem against the one shown immediately before it as fast as possible.",
+    "interaction": "Tap YES on an immediate 1-back match or NO when the emblem changes.",
+    "object": "A fading prior emblem card beside a highlighted active pedestal emblem.",
+    "distinction": "Rapid 1-back emblem matching under streak pressure, rather than numeric magnitude comparison.",
+    "concept": "A faded previous reef emblem feeds a bright active pedestal emblem above NO and YES choices.",
+    "source": "apps/mobile/src/games/speed-symbol-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "speed-tap-rush",

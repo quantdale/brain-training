@@ -20,6 +20,7 @@ import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Stop } from 
 
 import { ShinyProgressBar, TactileButton } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   GameHost,
   GameResults,
@@ -78,6 +79,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const CLOCK_TICK_MS = 50;
 
 export interface CurrentMatchScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Injectable monotonic clock for deterministic tests; defaults to systemClock. */
   clock?: Clock;
   /** Fixed session seed for deterministic tests; defaults to a fresh random seed. */
@@ -477,19 +479,26 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
   });
 
   // ---- Animations: card slide-in, rim flash, floating +pts popup, multiplier bump.
-  const cardSlideX = useRef(new Animated.Value(0)).current;
-  const cardScale = useRef(new Animated.Value(1)).current;
-  const cardOpacity = useRef(new Animated.Value(1)).current;
-  const flashOpacity = useRef(new Animated.Value(0)).current;
-  const popupProgress = useRef(new Animated.Value(1)).current;
-  const multScale = useRef(new Animated.Value(1)).current;
+  const [cardSlideX] = useState(() => new Animated.Value(0));
+  const [cardScale] = useState(() => new Animated.Value(1));
+  const [cardOpacity] = useState(() => new Animated.Value(1));
+  const [flashOpacity] = useState(() => new Animated.Value(0));
+  const [popupProgress] = useState(() => new Animated.Value(1));
+  const [multScale] = useState(() => new Animated.Value(1));
 
-  const [flashTone, setFlashTone] = useState<'correct' | 'wrong'>('correct');
-  const [popupData, setPopupData] = useState<{
-    readonly id: number;
-    readonly text: string;
-    readonly milestone: boolean;
-  } | null>(null);
+  const flashTone: 'correct' | 'wrong' =
+    state.lastJudgement?.correct === false ? 'wrong' : 'correct';
+  const popupData = useMemo(() => {
+    const judgement = state.lastJudgement;
+    if (!judgement || !judgement.correct) return null;
+    return {
+      id: judgement.id,
+      text: judgement.streakMilestone
+        ? `+${judgement.points} · ×${judgement.multiplier}!`
+        : `+${judgement.points}`,
+      milestone: judgement.streakMilestone,
+    };
+  }, [state.lastJudgement]);
 
   // Slide in each newly presented card smoothly onto the central stone pedestal.
   useEffect(() => {
@@ -532,20 +541,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
   useEffect(() => {
     const judgement = state.lastJudgement;
     if (!judgement || lastJudgementId === 0) return;
-
-    setFlashTone(judgement.correct ? 'correct' : 'wrong');
-
-    if (judgement.correct) {
-      setPopupData({
-        id: judgement.id,
-        text: judgement.streakMilestone
-          ? `+${judgement.points} · ×${judgement.multiplier}!`
-          : `+${judgement.points}`,
-        milestone: judgement.streakMilestone,
-      });
-    } else {
-      setPopupData(null);
-    }
 
     if (prefersReducedMotion) {
       flashOpacity.setValue(0);
@@ -735,7 +730,7 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
       completedAtMs: wall.completedAtMs,
       activeDurationMs: session.elapsedMs(),
       pausedDurationMs: session.pausedDurationMs(),
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(currentSessionId)) return;
       if (outcome.ok) {
         dispatch({
@@ -752,7 +747,7 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
         });
       }
     });
-  }, [
+  }, [props.persistSession, 
     state.phase,
     state.sessionId,
     state.difficulty,
@@ -1185,6 +1180,7 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
             <View style={styles.controlsArea}>
               <TactileButton
                 testID={testId(GAME_ID, 'ready-go')}
+                style={styles.readyButton}
                 label="Ready · Go"
                 tone="primary"
                 onPress={handleBeginSprint}
@@ -1333,7 +1329,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   rimFlash: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 26,
     borderWidth: 4,
     zIndex: 10,
@@ -1355,12 +1351,16 @@ const styles = StyleSheet.create({
   controlsArea: {
     paddingTop: 2,
   },
+  readyButton: {
+    minHeight: MIN_TOUCH_TARGET,
+  },
   answerRow: {
     flexDirection: 'row',
     gap: 12,
   },
   answerKey: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
   },
   tutorialWrap: {
     gap: 16,

@@ -82,6 +82,7 @@ const TIMER_TICK_MS = 80;
 const GAME_DEFINITION = parseGameDefinitionJson(gameJson);
 
 export interface DealHunterScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Injectable monotonic clock for deterministic tests; defaults to systemClock. */
   clock?: SdkClock;
   /** Optional fixed seed for reproducible QA runs. */
@@ -457,7 +458,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
   });
 
   const tutorial = useMemo(
-    () => createTutorialLifecycle(tutorialStore, '1.0.0'),
+    () => createTutorialLifecycle(tutorialStore, GAME_DEFINITION.gameVersion),
     [tutorialStore],
   );
 
@@ -577,7 +578,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
       completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(currentSessionId)) return;
       dispatch({
         type: 'persist-finished',
@@ -587,7 +588,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
         error: outcome.error,
       });
     });
-  }, [
+  }, [props.persistSession, 
     session,
     state.phase,
     state.sessionId,
@@ -1026,8 +1027,8 @@ function PriceTagCard({
 }: PriceTagCardProps) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const stampScale = useRef(new Animated.Value(0.86)).current;
+  const [pressScale] = useState(() => new Animated.Value(1));
+  const [stampScale] = useState(() => new Animated.Value(0.86));
   const badgeColors = resolveBadgePalette(tag.badgeTone, t);
 
   useEffect(() => {
@@ -1711,6 +1712,6 @@ const styles = StyleSheet.create({
   tutorialLead: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '500',
+    fontWeight: '400',
   },
 });

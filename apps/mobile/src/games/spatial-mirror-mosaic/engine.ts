@@ -8,9 +8,9 @@
 import { createRng, type DifficultyLevel, type Rng } from '@/sdk';
 
 export const GAME_ID = 'spatial-mirror-mosaic';
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.0.1';
 export const GENERATOR_VERSION = '1.0.0';
-export const SCORING_VERSION = '1.0.0';
+export { SCORING_VERSION } from './versions';
 
 export type MirrorAxis = 'vertical' | 'horizontal';
 export type TileTone = 'cobalt' | 'gold';

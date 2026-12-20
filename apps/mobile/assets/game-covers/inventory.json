@@ -4,6 +4,30 @@
   "height": 320,
   "entries": [
     {
+      "id": "attention-flanker-arrows",
+      "name": "Beacon Drift",
+      "domain": "attention",
+      "concept": "A framed center glider points opposite four surrounding flanker chevrons toward the left response cue.",
+      "labels": [
+        {
+          "x": 120,
+          "y": 161,
+          "text": "L",
+          "size": 20,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 200,
+          "y": 161,
+          "text": "R",
+          "size": 20,
+          "color": "#B54114"
+        }
+      ],
+      "bytes": 10944,
+      "sha256": "b48d307202f35cdb8029dd4486c53f57ada190eae37aeb416cbeced3598fd99d"
+    },
+    {
       "id": "attention-odd-one-out",
       "name": "Odd One Out",
       "domain": "attention",
@@ -119,6 +143,44 @@
       "sha256": "3b8adbb2c45141dc4e44625b82ffcb57983883c40aff27f63e97679fda0e593d"
     },
     {
+      "id": "flexibility-must-sort",
+      "name": "Prism Sort",
+      "domain": "flexibility",
+      "concept": "A top COLOR/SHAPE rule pill guides a central faceted prism relic into LEFT or RIGHT sorting bins.",
+      "labels": [
+        {
+          "x": 117.5,
+          "y": 36,
+          "text": "COLOR",
+          "size": 14,
+          "color": "#DDD6FE"
+        },
+        {
+          "x": 202.5,
+          "y": 36,
+          "text": "SHAPE",
+          "size": 14,
+          "color": "#6D28D9"
+        },
+        {
+          "x": 82,
+          "y": 159,
+          "text": "LEFT",
+          "size": 17,
+          "color": "#6D28D9"
+        },
+        {
+          "x": 256,
+          "y": 159,
+          "text": "RIGHT",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 17171,
+      "sha256": "53afa8aec5ff356a1c8db08cab1c284c58f19c6cccfb1e85fb8aff8fa6988469"
+    },
+    {
       "id": "flexibility-task-switch",
       "name": "Task Switch",
       "domain": "flexibility",
@@ -148,6 +210,51 @@
       ],
       "bytes": 11103,
       "sha256": "8315d2f334d3bf44c42f2ef67935f42269224e70dd8b25cb9606564ab4f19ce2"
+    },
+    {
+      "id": "language-brevity-trim",
+      "name": "Brevity Trim",
+      "domain": "language",
+      "concept": "Three word pills strike through the middle filler word so the outer two tighten into crisp prose.",
+      "labels": [
+        {
+          "x": 60,
+          "y": 56,
+          "text": "plan",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 54,
+          "text": "really",
+          "size": 20,
+          "color": "#64748B"
+        },
+        {
+          "x": 260,
+          "y": 56,
+          "text": "now",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 110,
+          "y": 151,
+          "text": "plan",
+          "size": 23,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 210,
+          "y": 151,
+          "text": "now",
+          "size": 23,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 11527,
+      "sha256": "5ee5fd85832aef3121eb4e60e71dae0c35c2c737c299ab2ab72c9361d5e59b6e"
     },
     {
       "id": "language-context-fit",
@@ -575,6 +682,103 @@
       "sha256": "c226499e1a3521dc46f0a18647be83960f066d06712fbc993951e54b5d0d9dd2"
     },
     {
+      "id": "logic-word-connections",
+      "name": "Fourfold Links",
+      "domain": "logic",
+      "concept": "Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 45,
+          "text": "OCEAN",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 55,
+          "y": 112,
+          "text": "TIDE",
+          "size": 15,
+          "color": "#0F766E"
+        },
+        {
+          "x": 195,
+          "y": 112,
+          "text": "KELP",
+          "size": 15,
+          "color": "#0F766E"
+        },
+        {
+          "x": 125,
+          "y": 158,
+          "text": "REEF",
+          "size": 15,
+          "color": "#0F766E"
+        },
+        {
+          "x": 265,
+          "y": 158,
+          "text": "WAVE",
+          "size": 15,
+          "color": "#0F766E"
+        }
+      ],
+      "bytes": 10733,
+      "sha256": "66e98ee582acf8d8d195e57de2dec086e155a3d8da2a121a3f91f5db0e0dd8c9"
+    },
+    {
+      "id": "math-deal-hunter",
+      "name": "Deal Hunter",
+      "domain": "math",
+      "concept": "Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value.",
+      "labels": [
+        {
+          "x": 83,
+          "y": 35,
+          "text": "BEST",
+          "size": 17,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 88,
+          "y": 92,
+          "text": "$80",
+          "size": 30,
+          "color": "#111827"
+        },
+        {
+          "x": 83,
+          "y": 133,
+          "text": "-25%",
+          "size": 21,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 108,
+          "text": "VS",
+          "size": 14,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 230,
+          "y": 94,
+          "text": "$70",
+          "size": 28,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 235,
+          "y": 134,
+          "text": "-10%",
+          "size": 20,
+          "color": "#1D4ED8"
+        }
+      ],
+      "bytes": 11922,
+      "sha256": "76f1788487e5a25da24a3fe2b0903947c409321364dcb6856d0a5d713d4adcda"
+    },
+    {
       "id": "math-equation-builder",
       "name": "Equation Builder",
       "domain": "math",
@@ -840,6 +1044,30 @@
       "sha256": "a4f9106eec76bed07f0e06e5bb555a9d9b7c4914f68f0b00765b7c19982d3c32"
     },
     {
+      "id": "memory-nback-pulse",
+      "name": "Echo Pulse",
+      "domain": "memory",
+      "concept": "A glowing central lantern on a 3x3 grid links via a return arc to a 2-BACK echo badge.",
+      "labels": [
+        {
+          "x": 242,
+          "y": 58,
+          "text": "2-BACK",
+          "size": 19,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 242,
+          "y": 152,
+          "text": "MATCH",
+          "size": 18,
+          "color": "#A82257"
+        }
+      ],
+      "bytes": 23093,
+      "sha256": "16544a9ccff9d35cdac8688c147c4a0e95ccdb3a0120d5423abf44ac5caecac2"
+    },
+    {
       "id": "memory-pair-recall",
       "name": "Pair Recall",
       "domain": "memory",
@@ -926,6 +1154,15 @@
       "sha256": "a94adce498bc012672eb71643df3ce8b69cfd3538de5935df5bf8bf834c24c08"
     },
     {
+      "id": "spatial-mirror-mosaic",
+      "name": "Mirror Mosaic",
+      "domain": "spatial",
+      "concept": "A 3x2 emerald and gold left mosaic reflects across a vertical golden mirror axis onto a matching right grid.",
+      "labels": [],
+      "bytes": 13284,
+      "sha256": "78ffaef315defeaf3172b3f25748c87018ec71fb771cb09940dc33ad06f2aedf"
+    },
+    {
       "id": "speed-order-sweep",
       "name": "Order Sweep",
       "domain": "speed",
@@ -995,6 +1232,30 @@
       "labels": [],
       "bytes": 22130,
       "sha256": "016550a8d7f32222feec776d5410986885eab01f91358d27e0047da542f06380"
+    },
+    {
+      "id": "speed-symbol-match",
+      "name": "Current Match",
+      "domain": "speed",
+      "concept": "A faded previous reef emblem feeds a bright active pedestal emblem above NO and YES choices.",
+      "labels": [
+        {
+          "x": 90,
+          "y": 165,
+          "text": "NO",
+          "size": 20,
+          "color": "#8A5E00"
+        },
+        {
+          "x": 228,
+          "y": 165,
+          "text": "YES",
+          "size": 20,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 13559,
+      "sha256": "df39607e306944338206fe8e55dc59d2800121caaefcca7984b07893d88a0370"
     },
     {
       "id": "speed-tap-rush",

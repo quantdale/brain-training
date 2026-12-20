@@ -13,9 +13,9 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'flexibility-must-sort' as const;
-export const GAME_VERSION = '1.0.0' as const;
+export const GAME_VERSION = '1.0.1' as const;
 export const GENERATOR_VERSION = '1.0.0' as const;
-export const SCORING_VERSION = '1.0.0' as const;
+export { SCORING_VERSION } from './versions';
 
 export type PrismRule = 'color' | 'shape' | 'count';
 export type PrismColorId = 'coral' | 'teal' | 'gold' | 'orchid';

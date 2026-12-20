@@ -288,11 +288,98 @@ function ruleGrid() {
   return scene(svg, labels);
 }
 
+function brevityTrim() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const strike = '#E11D48';
+  // Three word pills where the middle redundant filler is struck through and
+  // trimmed out, letting the outer two tighten into a crisp two-word phrase.
+  const svg = tile(20, 34, 80, 44, PAPER, 11)
+    + tile(112, 30, 96, 48, '#E0F2FE', 11)
+    + rect(112, 30, 96, 48, 'none', 11, `stroke="${deep}" stroke-width="2.5" stroke-dasharray="5 4"`)
+    + rect(118, 52, 84, 5, strike, 2.5)
+    + tile(220, 34, 80, 44, PAPER, 11)
+    + edgedArrow(90, 92, 118, 120, deep, 3)
+    + edgedArrow(230, 92, 202, 120, deep, 3)
+    + rect(58, 124, 204, 54, pale, 13)
+    + tile(66, 129, 88, 44, cyan, 10)
+    + tile(166, 129, 88, 44, cyan, 10);
+  return scene(svg, [
+    label(60, 56, 'plan', 22, INK),
+    label(160, 54, 'really', 20, '#64748B'),
+    label(260, 56, 'now', 22, INK),
+    label(110, 151, 'plan', 23, PAPER),
+    label(210, 151, 'now', 23, PAPER),
+  ]);
+}
+
+function wordConnections() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  // A 2x4 tile board where four linked words resolve upward into one solved
+  // teal category banner.
+  let svg = tile(24, 22, 272, 46, teal, 12)
+    + [0, 1, 2, 3].map((i) => circle(44 + i * 11, 45, 3, pale)).join('')
+    + [0, 1, 2, 3].map((i) => circle(243 + i * 11, 45, 3, pale)).join('')
+    + edgedArrow(160, 88, 160, 73, deep, 3);
+  const selected = new Map([
+    [0, 'TIDE'],
+    [2, 'KELP'],
+    [5, 'REEF'],
+    [7, 'WAVE'],
+  ]);
+  const labels = [label(160, 45, 'OCEAN', 22, PAPER)];
+  for (let i = 0; i < 8; i += 1) {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const x = 24 + col * 70;
+    const y = 94 + row * 46;
+    const word = selected.get(i);
+    if (word) {
+      svg += tile(x, y, 62, 36, pale, 8)
+        + rect(x, y, 62, 36, 'none', 8, `stroke="${deep}" stroke-width="2.5"`);
+      labels.push(label(x + 31, y + 18, word, 15, deep));
+    } else {
+      svg += tile(x, y, 62, 36, PAPER, 8)
+        + rect(x + 12, y + 15, 38, 6, '#CBD5E1', 3);
+    }
+  }
+  return scene(svg, labels);
+}
+
+function dealHunter() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  // Two facing retail discount tags ($80 -25% = $60 vs $70 -10% = $63) with
+  // the mathematically better deal crowned by a BEST highlight.
+  const svg = rect(22, 42, 122, 128, deep, 16)
+    + tile(26, 46, 114, 120, PAPER, 13)
+    + circle(44, 62, 6, pale, `stroke="${deep}" stroke-width="2.5"`)
+    + rect(40, 116, 86, 34, blue, 9)
+    + tile(46, 20, 74, 30, blue, 9)
+    + disc(160, 108, 17, pale)
+    + tile(178, 52, 114, 114, PAPER, 13)
+    + rect(178, 52, 114, 114, 'none', 13, `stroke="${pale}" stroke-width="2.5"`)
+    + circle(274, 68, 6, '#DBEAFE', `stroke="${blue}" stroke-width="2"`)
+    + rect(192, 118, 86, 32, '#DBEAFE', 9);
+  return scene(svg, [
+    label(83, 35, 'BEST', 17, PAPER),
+    label(88, 92, '$80', 30, INK),
+    label(83, 133, '-25%', 21, PAPER),
+    label(160, 108, 'VS', 14, deep),
+    label(230, 94, '$70', 28, deep),
+    label(235, 134, '-10%', 20, deep),
+  ]);
+}
+
 function identity(domain, concept, mechanic, interaction, object, distinction, artwork) {
   return { domain, concept, mechanic, interaction, object, distinction, ...artwork };
 }
 
 export const SCENES = {
+  'math-deal-hunter': identity('math',
+    'Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value.',
+    'Evaluate competing price, bundle and percentage discount tags to choose the lower effective cost.',
+    'Inspect both deals and tap the tag with the better net price before the timer runs out.',
+    'Two facing discount tags separated by a VS medallion, with one crowned BEST.',
+    'Real-world percentage and bundle value comparison, rather than bare equation entry or magnitude ranking.', dealHunter()),
   'math-equation-builder': identity('math',
     'Assemble 3 + 4 + 5 on a construction rail to reach the separate target 12.',
     'Construct an expression using every given number to reach a target, respecting precedence and optional grouping.',
@@ -323,6 +410,12 @@ export const SCENES = {
     'Tap every tile from smallest value to largest; a wrong tap ends the round.',
     'A magnitude staircase with an expression-valued middle block.',
     'Expression evaluation plus relative magnitude, unlike Speed’s ordinary number sweep.', valueOrder()),
+  'language-brevity-trim': identity('language',
+    'Three word pills strike through the middle filler word so the outer two tighten into crisp prose.',
+    'Spot and remove redundant filler words from a sentence under time pressure.',
+    'Tap the unnecessary word pill to cut it and leave concise phrasing.',
+    'A three-word strip with the middle word struck out above a tightened two-word rail.',
+    'Edits out redundant words rather than filling a blank or reordering every chip.', brevityTrim()),
   'language-context-fit': identity('language',
     'A sentence sheet says Birds build their ? while a nests word card approaches the blank.',
     'Select the one word best completing a sentence’s meaning.',
@@ -377,4 +470,10 @@ export const SCENES = {
     'Inspect the grid and tap the only symbol fitting the asked cell.',
     'Latin numeral board with one targeted blank and intersecting constraint bands.',
     'Constraint-based symbol deduction, not memory pattern recall or entity-attribute clues.', ruleGrid()),
+  'logic-word-connections': identity('logic',
+    'Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner.',
+    'Partition a mixed word grid into hidden four-word thematic groups while avoiding red herrings.',
+    'Select four related word tiles and submit to lock in each category banner.',
+    'A multi-row word tile board crowned by a solved teal category banner.',
+    'Set-partitioning semantic categories, rather than deductive tables or linear sequences.', wordConnections()),
 };

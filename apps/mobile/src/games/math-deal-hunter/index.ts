@@ -9,6 +9,7 @@ export { default } from './screen';
 export type { DealHunterScreenProps } from './screen';
 
 export const gameDefinition = parseGameDefinitionJson(gameJson);
+export const GAME_VERSION = gameDefinition.gameVersion;
 
 export {
   ADAPTIVE_TIERS,

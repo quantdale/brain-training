@@ -26,6 +26,7 @@ import {
 
 import { TactileButton } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   GameHost,
   GameResults,
@@ -94,6 +95,7 @@ type RoundStatus = 'playing' | 'cleared' | 'timeout';
 type TileVisualState = 'idle' | 'trimmed' | 'wrong' | 'missed';
 
 export interface BrevityTrimScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   clock?: Clock;
   tutorialStore?: TutorialStore;
   sessionSeed?: string | number;
@@ -124,9 +126,9 @@ function WordTile({
 }: WordTileProps) {
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const pressY = useRef(new Animated.Value(0)).current;
-  const shakeX = useRef(new Animated.Value(0)).current;
-  const cutScale = useRef(new Animated.Value(1)).current;
+  const [pressY] = useState(() => new Animated.Value(0));
+  const [shakeX] = useState(() => new Animated.Value(0));
+  const [cutScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (visual === 'trimmed') {
@@ -204,6 +206,7 @@ function WordTile({
   return (
     <Pressable
       testID={testId(GAME_ID, testIdScope, String(token.index))}
+      style={styles.wordTilePressable}
       accessibilityRole="button"
       accessibilityLabel={
         visual === 'trimmed'
@@ -432,7 +435,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   const lang = t.domains.language;
   const goBack = useSafeBack('/games');
   const tutorial = useMemo(
-    () => createTutorialLifecycle(tutorialStore, CONTENT_VERSION),
+    () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
     [tutorialStore],
   );
 
@@ -458,7 +461,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   const [roundResults, setRoundResults] = useState<readonly RoundResultSummary[]>([]);
 
   const [forcedOutcome, setForcedOutcome] = useState<'win' | 'lose' | null>(null);
-  const [normalizedResult, setNormalizedResult] = useState<number | undefined>(undefined);
   const [persistState, setPersistState] = useState<GameResultsPersistState>('idle');
   const [rewardXp, setRewardXp] = useState(0);
   const [rewardCoins, setRewardCoins] = useState(0);
@@ -523,7 +525,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
         setStats(createEmptyStats());
         setRoundResults([]);
         setForcedOutcome(null);
-        setNormalizedResult(undefined);
         setPersistState('idle');
         setRewardXp(0);
         setRewardCoins(0);
@@ -605,6 +606,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   const advanceRound = useCallback(() => {
     if (phaseRef.current !== 'roundFeedback' || pausedRef.current) return;
     if (roundIndex + 1 >= totalRounds) {
+      setPersistState('started');
       setPhase('results');
       return;
     }
@@ -726,6 +728,15 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     ],
   );
 
+  const normalizedResult = useMemo(() => {
+    if (phase !== 'results') return undefined;
+    return forcedOutcome === 'win'
+      ? 1
+      : forcedOutcome === 'lose'
+        ? 0.15
+        : computeNormalizedScore(stats, roundResults, totalRounds);
+  }, [forcedOutcome, phase, roundResults, stats, totalRounds]);
+
   // ---- Finalize and persist session atomically once upon entering results.
   useEffect(() => {
     if (
@@ -748,9 +759,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
         : forcedOutcome === 'lose'
           ? 0.15
           : computeNormalizedScore(stats, roundResults, totalRounds);
-
-    setNormalizedResult(computedNormalized);
-    setPersistState('started');
 
     const currentSid = sessionId;
     void persistStudioGameSession({
@@ -786,7 +794,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(currentSid)) return;
       setRewardXp(outcome.xp);
       setRewardCoins(outcome.coins);
@@ -798,7 +806,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
         setLastError(outcome.error ?? 'Unknown error');
       }
     });
-  }, [
+  }, [props.persistSession, 
     difficulty,
     forcedOutcome,
     params.roundBudgetMs,
@@ -864,12 +872,14 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
             bestStreak: outcome === 'win' ? totalRounds : 1,
           }));
           setPaused(false);
+          setPersistState('started');
           setPhase('results');
         });
         return;
       }
       setForcedOutcome(outcome);
       setPaused(false);
+      setPersistState('started');
       setPhase('results');
     },
     [phase, session, sessionSeed, totalRounds],
@@ -1173,6 +1183,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
                 testID={testId(GAME_ID, 'next-round')}
                 label={isLastRound ? 'See Results' : 'Next'}
                 tone={roundStatus === 'cleared' ? 'mint' : 'primary'}
+                style={styles.nextRoundButton}
                 rightIcon={<ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />}
                 onPress={advanceRound}
               />
@@ -1318,8 +1329,12 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     alignItems: 'center',
   },
+  wordTilePressable: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+  },
   wordTile: {
-    minHeight: 42,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 13,
@@ -1329,6 +1344,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+  },
+  nextRoundButton: {
+    minHeight: MIN_TOUCH_TARGET,
   },
   wordText: {
     fontSize: 17,
@@ -1377,7 +1395,7 @@ const styles = StyleSheet.create({
   editorialCopy: {
     fontSize: 14.5,
     lineHeight: 20,
-    fontWeight: '500',
+    fontWeight: '400',
   },
   tutorialBody: {
     gap: Spacing.twoHalf,

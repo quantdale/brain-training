@@ -20,7 +20,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { TactileButton } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
-import { usePrefersReducedMotion } from '@/components/a11y';
+import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from '@/components/a11y';
 import {
   GameHost,
   GameResults,
@@ -75,6 +75,7 @@ const LANTERN_GLOW = '#FF7A96';
 const LANTERN_LIP = '#A62D49';
 
 export interface EchoPulseScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
   /** Optional deterministic seed override. */
@@ -366,9 +367,9 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const [reward, setReward] = useState<{ xp?: number; coins?: number } | undefined>(undefined);
 
   // Smooth Animated values (zero React re-renders per frame)
-  const countdownAnim = useRef(new Animated.Value(1)).current;
-  const lanternPopAnim = useRef(new Animated.Value(1)).current;
-  const streakPopAnim = useRef(new Animated.Value(1)).current;
+  const [countdownAnim] = useState(() => new Animated.Value(1));
+  const [lanternPopAnim] = useState(() => new Animated.Value(1));
+  const [streakPopAnim] = useState(() => new Animated.Value(1));
 
   // Pause-safe timer window & latest refs
   const windowRef = useRef<ActiveTimerWindow | null>(null);
@@ -385,18 +386,20 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const seedRef = useRef<string>(activeSeed);
   const difficultyRef = useRef<DifficultyLevel>(difficulty);
 
-  phaseRef.current = phase;
-  pausedRef.current = paused;
-  beatIndexRef.current = beatIndex;
-  beatsRef.current = beats;
-  outcomesRef.current = outcomes;
-  streakRef.current = streak;
-  scoreRef.current = score;
-  feedbackRef.current = feedback;
-  sessionIdRef.current = sessionId;
-  startedAtRef.current = startedAtMs;
-  seedRef.current = activeSeed;
-  difficultyRef.current = difficulty;
+  useEffect(() => {
+    phaseRef.current = phase;
+    pausedRef.current = paused;
+    beatIndexRef.current = beatIndex;
+    beatsRef.current = beats;
+    outcomesRef.current = outcomes;
+    streakRef.current = streak;
+    scoreRef.current = score;
+    feedbackRef.current = feedback;
+    sessionIdRef.current = sessionId;
+    startedAtRef.current = startedAtMs;
+    seedRef.current = activeSeed;
+    difficultyRef.current = difficulty;
+  });
 
   const config = useMemo(() => getEchoPulseConfig(difficulty), [difficulty]);
   const currentBeat: EchoPulseBeat | null = beats[beatIndex] ?? null;
@@ -483,7 +486,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
         completedAtMs: wall.completedAtMs,
         activeDurationMs,
         pausedDurationMs,
-      }).then((outcome) => {
+      }, props.persistSession).then((outcome) => {
         if (!session.isCurrentSession(activeId)) {
           return;
         }
@@ -496,7 +499,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
         }
       });
     },
-    [session],
+    [props.persistSession, session],
   );
 
   // Advance to the next beat or finish when the sequence is complete.
@@ -578,10 +581,13 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       liveAudioHaptics.feedback(outcome.correct ? 'correct' : 'wrong');
 
       const nextOutcomes = [...outcomesRef.current, outcome];
+      const nextScore = scoreRef.current + outcome.pointsEarned;
       outcomesRef.current = nextOutcomes;
+      streakRef.current = outcome.streakAfter;
+      scoreRef.current = nextScore;
       setOutcomes(nextOutcomes);
       setStreak(outcome.streakAfter);
-      setScore(scoreRef.current + outcome.pointsEarned);
+      setScore(nextScore);
 
       const label = outcome.correct
         ? beat.isMatch
@@ -591,8 +597,10 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
           ? 'WAS A MATCH'
           : 'DIFFERENT LANTERN';
 
+      const nextFeedback = { correct: outcome.correct, label };
+      feedbackRef.current = nextFeedback;
       windowRef.current = null;
-      setFeedback({ correct: outcome.correct, label });
+      setFeedback(nextFeedback);
     },
     [clock, session],
   );
@@ -630,14 +638,17 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     liveAudioHaptics.feedback('wrong');
 
     const nextOutcomes = [...outcomesRef.current, outcome];
+    const nextFeedback = {
+      correct: false,
+      label: 'MISSED PULSE',
+    };
     outcomesRef.current = nextOutcomes;
+    streakRef.current = 0;
+    feedbackRef.current = nextFeedback;
     setOutcomes(nextOutcomes);
     setStreak(0);
     windowRef.current = null;
-    setFeedback({
-      correct: false,
-      label: 'MISSED PULSE',
-    });
+    setFeedback(nextFeedback);
   }, [advanceBeat]);
 
   // Unified pause-safe timer & smooth countdown bar loop.
@@ -906,7 +917,10 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       view={phase === 'intro' ? 'intro' : phase === 'playing' ? 'session' : 'results'}
       paused={paused}
       difficulty={difficulty}
-      onSelectDifficulty={setDifficulty}
+      onSelectDifficulty={(level) => {
+        difficultyRef.current = level;
+        setDifficulty(level);
+      }}
       onStart={handleStart}
       onHelp={handleHelp}
       onPause={handlePause}
@@ -1393,6 +1407,7 @@ const styles = StyleSheet.create({
   },
   keycapFlex: {
     flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
   },
   // Tutorial styles
   tutHeaderRow: {

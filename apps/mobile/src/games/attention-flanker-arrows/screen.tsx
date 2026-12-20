@@ -111,6 +111,7 @@ const MISS_FEEDBACK_MS = 460;
 const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface BeaconDriftScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
   /** Fixed session seed for deterministic replays/tests. */
@@ -468,7 +469,7 @@ function CompassKeycap({
   testID: string;
   t: BrioTheme;
 }) {
-  const pressY = useRef(new Animated.Value(0)).current;
+  const [pressY] = useState(() => new Animated.Value(0));
 
   const palette = useMemo(() => {
     if (tone === 'correct') {
@@ -802,11 +803,14 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     },
   });
 
-  const tutorial = useMemo(() => createTutorialLifecycle(tutorialStore), [tutorialStore]);
+  const tutorial = useMemo(
+    () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
+    [tutorialStore],
+  );
 
   // Subtle flock entrance & miss-shake animations (native driver disabled on web).
-  const flockScale = useRef(new Animated.Value(1)).current;
-  const shakeX = useRef(new Animated.Value(0)).current;
+  const [flockScale] = useState(() => new Animated.Value(1));
+  const [shakeX] = useState(() => new Animated.Value(0));
 
   const currentRound: FlankerRound | null = state.rounds[state.roundIndex] ?? null;
   const inSession = state.phase === 'playing' || state.phase === 'feedback';
@@ -979,7 +983,7 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
       completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(sessionId)) return;
       if (outcome.ok) {
         dispatch({
@@ -1006,6 +1010,7 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     state.sessionId,
     state.startedAtMs,
     state.stats,
+    props.persistSession,
   ]);
 
   const handleStart = useCallback(() => {
@@ -1451,6 +1456,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   keycapTouchWrap: {
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

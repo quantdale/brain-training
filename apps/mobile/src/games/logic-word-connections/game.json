@@ -5,7 +5,7 @@
   "secondaryDomains": ["Language", "Flexibility"],
   "description": "Group the tangled tiles into hidden sets of four linked concepts — watch out for clever red herrings.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.0.0",
+  "gameVersion": "1.0.1",
   "generatorVersion": "1.0.0",
   "contentVersion": "1.0.0",
   "hasTutorial": true

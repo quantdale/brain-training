@@ -35,8 +35,9 @@ import {
   View,
 } from 'react-native';
 
-import { BrioPressable, ConfettiBurst, TactileButton } from '@/brio/components';
+import { ConfettiBurst, TactileButton } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   GameHost,
   GameResults,
@@ -504,7 +505,7 @@ function SolvedCategoryBanner({
   readonly revealedOnly?: boolean;
 }) {
   const reducedMotion = usePrefersReducedMotion();
-  const scaleAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0.92)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0.92));
   const palette = TIER_BANNERS[group.tier];
 
   useEffect(() => {
@@ -591,7 +592,7 @@ function WordTile({
 }) {
   const bt = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
-  const pressScale = useRef(new Animated.Value(1)).current;
+  const [pressScale] = useState(() => new Animated.Value(1));
 
   const selectedBg = bt.dark ? '#187B8C' : '#187585';
   const selectedRim = bt.dark ? '#FF8770' : '#EE634B';
@@ -824,19 +825,22 @@ function ConnectionsTutorial({
           ))}
 
           <View style={styles.tutorialActions}>
-            <BrioPressable
+            <Pressable
               testID={testId(GAME_ID, 'tutorial-clear')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear selected tiles"
+              accessibilityState={{ disabled: selectedIds.length === 0 }}
               disabled={selectedIds.length === 0}
               onPress={() => {
                 setSelectedIds([]);
                 setFeedback(null);
               }}
-              style={[
+              style={({ pressed }) => [
                 styles.secondaryPill,
                 {
                   backgroundColor: bt.surfaceAlt,
                   borderColor: bt.border,
-                  opacity: selectedIds.length === 0 ? 0.45 : 1,
+                  opacity: selectedIds.length === 0 ? 0.45 : pressed ? 0.82 : 1,
                 },
               ]}>
               <X size={14} color={bt.inkSecondary} strokeWidth={2.4} />
@@ -847,7 +851,7 @@ function ConnectionsTutorial({
                 ]}>
                 Clear
               </Text>
-            </BrioPressable>
+            </Pressable>
             <View style={styles.tutorialSubmitWrap}>
               <TactileButton
                 testID={testId(GAME_ID, 'tutorial-submit')}
@@ -866,23 +870,27 @@ function ConnectionsTutorial({
 }
 
 export interface FourfoldLinksScreenProps extends GameScreenProps {
+  persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Optional deterministic seed override for QA / replay tests. */
   readonly sessionSeed?: string;
 }
 
-export default function FourfoldLinksScreen({
-  tutorialStore,
-  sessionSeed,
-}: FourfoldLinksScreenProps) {
+export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}) {
+  const { tutorialStore, sessionSeed } = props;
   const bt = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
   const [state, dispatch] = useReducer(connectionsReducer, undefined, createInitialState);
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useEffect(() => {
+    stateRef.current = state;
+  });
 
-  const tutorial = useMemo(() => createTutorialLifecycle(tutorialStore), [tutorialStore]);
-  const shakeX = useRef(new Animated.Value(0)).current;
+  const tutorial = useMemo(
+    () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
+    [tutorialStore],
+  );
+  const [shakeX] = useState(() => new Animated.Value(0));
 
   const session = useGameSession({
     gameId: GAME_ID,
@@ -1002,7 +1010,7 @@ export default function FourfoldLinksScreen({
       completedAtMs,
       activeDurationMs,
       pausedDurationMs,
-    }).then((outcome) => {
+    }, props.persistSession).then((outcome) => {
       if (!session.isCurrentSession(sessionId)) return;
       if (outcome.ok) {
         dispatch({
@@ -1018,7 +1026,7 @@ export default function FourfoldLinksScreen({
         });
       }
     });
-  }, [
+  }, [props.persistSession, 
     session,
     state.attempts,
     state.board,
@@ -1337,17 +1345,20 @@ export default function FourfoldLinksScreen({
           {state.phase === 'playing' ? (
             <View style={styles.controlsBlock}>
               <View style={styles.secondaryRow}>
-                <BrioPressable
+                <Pressable
                   testID={testId(GAME_ID, 'shuffle')}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: state.paused }}
                   disabled={state.paused}
                   onPress={handleShuffle}
                   accessibilityLabel="Shuffle remaining tiles"
-                  style={[
+                  style={({ pressed }) => [
                     styles.secondaryPill,
                     {
                       backgroundColor: bt.surfaceAlt,
                       borderColor: bt.border,
                       borderBottomColor: bt.cardLip,
+                      opacity: state.paused ? 0.5 : pressed ? 0.82 : 1,
                     },
                   ]}>
                   <Shuffle size={15} color={bt.ink} strokeWidth={2.2} />
@@ -1358,20 +1369,31 @@ export default function FourfoldLinksScreen({
                     ]}>
                     Shuffle
                   </Text>
-                </BrioPressable>
+                </Pressable>
 
-                <BrioPressable
+                <Pressable
                   testID={testId(GAME_ID, 'clear')}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled: state.paused || state.selectedTileIds.length === 0,
+                  }}
                   disabled={state.paused || state.selectedTileIds.length === 0}
                   onPress={handleClear}
                   accessibilityLabel="Clear selected tiles"
-                  style={[
+                  style={({ pressed }) => [
                     styles.secondaryPill,
                     {
                       backgroundColor: bt.surfaceAlt,
                       borderColor: bt.border,
                       borderBottomColor: bt.cardLip,
-                      opacity: state.selectedTileIds.length === 0 ? 0.45 : 1,
+                      opacity:
+                        state.selectedTileIds.length === 0
+                          ? 0.45
+                          : state.paused
+                            ? 0.5
+                            : pressed
+                              ? 0.82
+                              : 1,
                     },
                   ]}>
                   <RotateCcw size={15} color={bt.ink} strokeWidth={2.2} />
@@ -1382,7 +1404,7 @@ export default function FourfoldLinksScreen({
                     ]}>
                     Clear
                   </Text>
-                </BrioPressable>
+                </Pressable>
 
                 <View
                   style={[
@@ -1418,6 +1440,7 @@ export default function FourfoldLinksScreen({
                 testID={testId(GAME_ID, 'submit')}
                 label="Submit"
                 tone="primary"
+                style={styles.primaryActionButton}
                 disabled={state.paused || state.selectedTileIds.length !== GROUP_SIZE}
                 onPress={handleSubmit}
               />
@@ -1453,6 +1476,7 @@ export default function FourfoldLinksScreen({
                 testID={testId(GAME_ID, 'see-results')}
                 label="See results"
                 tone={wonBoard ? 'mint' : 'primary'}
+                style={styles.primaryActionButton}
                 onPress={() => dispatch({ type: 'open-results' })}
               />
             </View>
@@ -1576,6 +1600,7 @@ const styles = StyleSheet.create({
   tileCell: {
     flex: 1,
     minWidth: 0,
+    minHeight: MIN_TOUCH_TARGET,
   },
   tileFace: {
     position: 'relative',
@@ -1660,11 +1685,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minHeight: 42,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
     borderBottomWidth: 2.5,
+  },
+  primaryActionButton: {
+    minHeight: MIN_TOUCH_TARGET,
   },
   secondaryPillText: {
     fontSize: 13.5,

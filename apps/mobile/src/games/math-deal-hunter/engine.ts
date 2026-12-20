@@ -8,7 +8,7 @@
 import { createRng, type DifficultyLevel, type Rng } from '@/sdk';
 
 export const GAME_ID = 'math-deal-hunter';
-export const SCORING_VERSION = '1.0.0';
+export { SCORING_VERSION } from './versions';
 
 /** Minimum strict price separation between the two deals (50 cents = $0.50). */
 export const MIN_SPREAD_CENTS = 50;
@@ -767,7 +767,7 @@ export function computeNormalizedDealPerformance(summary: DealSessionSummary): n
 }
 
 /** Deterministic tutorial showcase round ($80 25% OFF vs $70 10% OFF). */
-export const TUTORIAL_DEAL_ROUND: DealRound = Object.freeze({
+export const TUTORIAL_DEAL_ROUND: DealRound = Object.freeze<DealRound>({
   roundIndex: 0,
   variety: 'discount-showdown',
   prompt: 'Tap the lower final price',

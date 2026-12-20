@@ -164,6 +164,74 @@ function taskSwitch() {
     action('M104 126 L91 145 L112 144 M207 144 L229 145 L218 128', PURPLE_EDGE, 4);
 }
 
+function prismSort() {
+  // Top dual-mode Aurora Rule pill (COLOR / SHAPE), central faceted prism relic,
+  // and LEFT / RIGHT sorting sanctuary bins with an active right-hand route.
+  const rulePill = tile(72, 18, 176, 36, PURPLE_EDGE, 18) +
+    rect(77, 23, 81, 26, PURPLE, 13) +
+    rect(162, 23, 81, 26, PAPER, 13);
+  const prism = circle(160, 99, 34, LILAC, 'opacity=".32"') +
+    path('M160 72 L189 102 L160 132 L131 102Z', INK, 'none', 0, 'opacity=".14"') +
+    path('M160 67 L189 98 L160 129 L131 98Z', PURPLE, PURPLE_EDGE, 2.5) +
+    path('M160 67 L160 129 L131 98Z', LILAC, 'none', 0, 'opacity=".55"') +
+    path('M160 78 L174 98 L160 118 L146 98Z', PAPER, 'none', 0, 'opacity=".45"');
+  const routes = action('M126 111 Q94 117 78 132', LILAC, 3, 'stroke-dasharray="4 4"') +
+    action('M194 111 Q226 117 242 132 M229 131 L243 133 L240 120', PURPLE_EDGE, 4);
+  const bins = tile(22, 138, 102, 42, PAPER, 12) +
+    symbol('diamond', 42, 159, 15, PURPLE) +
+    tile(196, 138, 102, 42, PURPLE, 12) +
+    symbol('diamond', 216, 159, 15, PAPER);
+  return rulePill + prism + routes + bins;
+}
+
+function mirrorMosaic() {
+  // A 3x2 stone mosaic on the left reflected symmetrically across a glowing
+  // vertical golden mirror axis onto a 3x2 courtyard board on the right.
+  const gold = '#D97706';
+  const goldBright = '#FACC15';
+  const goldPale = '#FEF08A';
+  const stone = '#E4EEE9';
+  const leftBoard = tile(24, 58, 118, 86, PAPER, 9);
+  const rightBoard = tile(178, 58, 118, 86, PAPER, 9);
+  // 3 cols x 2 rows (index = row * 3 + col)
+  const palette = new Map([
+    [0, GREEN],
+    [2, gold],
+    [4, GREEN],
+    [5, MINT],
+  ]);
+  let tiles = '';
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 3; col += 1) {
+      const idx = row * 3 + col;
+      const color = palette.get(idx) ?? stone;
+      const lx = 28 + col * 38;
+      const ly = 64 + row * 38;
+      tiles += rect(lx, ly, 34, 34, color, 5);
+      if (idx === 0) tiles += symbol('diamond', lx + 17, ly + 17, 14, MINT);
+
+      // Mirrored column across the vertical axis: col -> 2 - col
+      const mCol = 2 - col;
+      const rx = 182 + mCol * 38;
+      const ry = 64 + row * 38;
+      if (idx === 5) {
+        // Highlight one mirrored cell as actively snapping into place.
+        tiles += rect(rx, ry, 34, 34, MINT, 5, `stroke="${GREEN_EDGE}" stroke-width="2.5" stroke-dasharray="4 3"`);
+      } else {
+        tiles += rect(rx, ry, 34, 34, color, 5);
+        if (idx === 0) tiles += symbol('diamond', rx + 17, ry + 17, 14, MINT);
+      }
+    }
+  }
+  const axis = rect(154, 26, 12, 148, goldBright, 6, 'opacity=".45"') +
+    line(160, 24, 160, 176, gold, 4.5) +
+    line(160, 28, 160, 172, goldPale, 2) +
+    symbol('diamond', 160, 24, 16, goldBright) +
+    symbol('diamond', 160, 176, 16, goldBright);
+  const mirrorArc = action('M124 44 Q160 28 196 44 M186 44 L198 45 L191 34', '#B45309', 3.5);
+  return leftBoard + rightBoard + tiles + axis + mirrorArc;
+}
+
 export const SCENES = {
   'spatial-fold-match': {
     domain: 'spatial',
@@ -173,6 +241,16 @@ export const SCENES = {
     distinction: 'Paper folding merges marks and shrinks the sheet; this is not reflection on an unchanged board.',
     concept: 'One raised paper flap casts a trapezoid shadow; exact mirrored marks merge onto the kept half.',
     svg: foldMatch(),
+    labels: [],
+  },
+  'spatial-mirror-mosaic': {
+    domain: 'spatial',
+    mechanic: 'Reconstruct the exact horizontal reflection of a colored architectural mosaic across a vertical mirror axis.',
+    interaction: 'Tap tiles on the right courtyard board to mirror the left pattern across the golden axis.',
+    object: 'Two 3x2 stone mosaic boards flanking a vertical golden mirror axis with a reflection arc.',
+    distinction: 'Symmetric tile-by-tile reflection across a standing mirror axis, distinct from Fold Match’s raised paper flap.',
+    concept: 'A 3x2 emerald and gold left mosaic reflects across a vertical golden mirror axis onto a matching right grid.',
+    svg: mirrorMosaic(),
     labels: [],
   },
   'spatial-mental-rotation': {
@@ -224,6 +302,21 @@ export const SCENES = {
     concept: 'A large color word conflicts with its ink; a curved arrow selects the ink-color answer.',
     svg: colorStroop(),
     labels: [label(160, 82, 'RED', 49, '#326FDA'), label(86, 155, 'RED', 22, '#6B2330'), label(233, 155, 'BLUE', 22, PAPER)],
+  },
+  'flexibility-must-sort': {
+    domain: 'flexibility',
+    mechanic: 'Sort incoming prism relics into left or right sanctuaries while adapting instantly when the color/shape rule flips.',
+    interaction: 'Read the active top rule pill and send the center prism to the matching LEFT or RIGHT bin.',
+    object: 'A top COLOR/SHAPE rule banner above a faceted prism relic routing into LEFT and RIGHT bins.',
+    distinction: 'Two-bin speeded prism sorting with flipping color/shape cues, rather than four-card matching or numeral parity.',
+    concept: 'A top COLOR/SHAPE rule pill guides a central faceted prism relic into LEFT or RIGHT sorting bins.',
+    svg: prismSort(),
+    labels: [
+      label(117.5, 36, 'COLOR', 14, '#DDD6FE'),
+      label(202.5, 36, 'SHAPE', 14, PURPLE_EDGE),
+      label(82, 159, 'LEFT', 17, PURPLE_EDGE),
+      label(256, 159, 'RIGHT', 16, PAPER),
+    ],
   },
   'flexibility-task-switch': {
     domain: 'flexibility',

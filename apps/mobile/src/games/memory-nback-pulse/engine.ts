@@ -10,9 +10,9 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'memory-nback-pulse';
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.0.1';
 export const GENERATOR_VERSION = '1.0.0';
-export const SCORING_VERSION = '1.0.0';
+export { SCORING_VERSION } from './versions';
 
 export const GRID_SIZE = 3;
 export const CELL_COUNT = GRID_SIZE * GRID_SIZE;

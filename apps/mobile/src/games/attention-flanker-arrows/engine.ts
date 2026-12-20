@@ -10,9 +10,9 @@ import { assertExhaustive, createRng, type DifficultyLevel } from '@/sdk';
 import { challengeRatingForDifficulty, clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'attention-flanker-arrows';
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.0.1';
 export const GENERATOR_VERSION = '1.0.0';
-export const SCORING_VERSION = '1.0.0';
+export { SCORING_VERSION } from './versions';
 
 export const SKY_VIEWBOX_WIDTH = 300;
 export const SKY_VIEWBOX_HEIGHT = 196;
