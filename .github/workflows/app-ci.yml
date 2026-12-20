@@ -96,21 +96,43 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Certification-engine contract tests (campaign 080). These are the
-      # adversarial negative controls for the evidence system. They need no
-      # emulator, credentials, or network of their own, but hierarchy
-      # verification loads the pinned `saxes` devDependency, so they run after
-      # `npm ci`. Running them earlier made every `verify-artifacts` invocation
-      # fail with `Cannot find module 'saxes'` before argument parsing.
-      - name: Certification-engine contract tests
+      # Generated artwork emblems use @resvg/resvg-js from apps/mobile, so this
+      # deterministic drift check runs immediately after npm ci.
+      - name: Validate generated artwork emblems
+        working-directory: ${{ github.workspace }}
+        run: node scripts/artwork/generate-emblems.mjs --check
+
+      # Generated game covers also use @resvg/resvg-js from apps/mobile, so this
+      # deterministic drift check runs right after emblems and npm ci.
+      - name: Validate generated game covers
+        working-directory: ${{ github.workspace }}
+        run: node scripts/artwork/generate-covers.mjs --check
+
+      # Certification-engine & QA harness contract tests (campaign 080+). These
+      # exercise the adversarial negative controls for the evidence system plus
+      # portable capture/visual/a11y/data-management/native-sweep helpers. They
+      # need no emulator, credentials, or network of their own, but several
+      # suites load pinned devDependencies (`saxes`, `pngjs`, `better-sqlite3`)
+      # from `apps/mobile`, so they run after `npm ci`.
+      - name: Certification-engine & QA harness tests
         working-directory: ${{ github.workspace }}
         run: |
           node --test \
-            scripts/qa/coverage-contract.test.mjs \
+            scripts/qa/__tests__/artifact-integrity.commit-tree.test.mjs \
+            scripts/qa/a11y-audit.test.mjs \
+            scripts/qa/capture-validation.test.mjs \
             scripts/qa/coverage-contract.adversarial.test.mjs \
+            scripts/qa/coverage-contract.test.mjs \
+            scripts/qa/data-management-journey.test.mjs \
+            scripts/qa/gameplay-actions.test.mjs \
             scripts/qa/merge-coverage.test.mjs \
+            scripts/qa/native-game-sweep.test.mjs \
+            scripts/qa/resolved-theme-witness.test.mjs \
+            scripts/qa/theme-evidence.test.mjs \
+            scripts/qa/tutorial-solver.test.mjs \
             scripts/qa/verify-artifacts.cli.test.mjs \
-            scripts/qa/tutorial-solver.test.mjs
+            scripts/qa/verify-game-evidence.test.mjs \
+            scripts/qa/verify-visual-evidence.test.mjs
 
       # NOTE: `expo export` below does not generate `.expo/types` (typed routes
       # are produced by `expo start`), so plain `tsc --noEmit` is the CI
@@ -119,8 +141,25 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # Persist Expo's ESLint cache between runs so unchanged source files skip
+      # re-linting while lockfile or ESLint config changes invalidate cleanly.
+      - name: Restore ESLint cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          LINT_KEY: ${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/eslint.config.js') }}
+        with:
+          path: apps/mobile/.expo/cache/eslint
+          key: eslint-${{ runner.os }}-${{ env.LINT_KEY }}
+          restore-keys: |
+            eslint-${{ runner.os }}-
+
+      # `expo lint` covers `/src`, `/app`, and `/components`; invoke `eslint`
+      # directly on `jest/`, `plugins/`, and `scripts/` so tooling/config
+      # support files stay under the same CI lint gate.
       - name: Lint
-        run: npm run lint
+        run: |
+          npm run lint
+          npx eslint jest plugins scripts
 
       # Persist jest's transform cache between runs (the npm script itself is
       # untouched; the flag is workflow-owned). Big suites re-transform far

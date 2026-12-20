@@ -7,6 +7,22 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const avd = fileURLToPath(new URL('./avd.sh', import.meta.url)).replaceAll('\\', '/');
+
+function resolveBashExecutable() {
+  if (process.platform === 'win32') {
+    const candidates = [
+      'C:/Program Files/Git/bin/bash.exe',
+      'C:/Program Files/Git/usr/bin/bash.exe',
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return 'bash';
+}
+
+const BASH_BIN = resolveBashExecutable();
+
 function fixture(emulatorBody, suffix = '', options = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avd-launch-'));
   const sdk = path.join(dir, 'fake SDK');
@@ -17,7 +33,7 @@ function fixture(emulatorBody, suffix = '', options = []) {
   fs.writeFileSync(path.join(sdk, 'platform-tools/adb'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 });
   if (emulatorBody !== null) fs.writeFileSync(path.join(sdk, `emulator/emulator${suffix}`), `#!/usr/bin/env bash\n${emulatorBody}\n`, { mode: 0o755 });
   const marker = path.join(dir, 'invoked.txt');
-  const result = spawnSync('bash', [avd, 'boot', '--no-wait', '--no-snapshot', ...options], {
+  const result = spawnSync(BASH_BIN, [avd, 'boot', '--no-wait', '--no-snapshot', ...options], {
     encoding: 'utf8', timeout: 10000,
     env: { ...process.env, BT_SDK: sdk.replaceAll('\\', '/'), ANDROID_AVD_HOME: path.join(dir, 'avds').replaceAll('\\', '/'), BT_AVD_NAME: 'test-only', BT_EMULATOR_EXTRA_ARGS: '', TEST_MARKER: marker.replaceAll('\\', '/') },
   });

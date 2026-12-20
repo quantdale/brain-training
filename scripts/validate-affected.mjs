@@ -15,8 +15,10 @@
  *   node scripts/validate-affected.mjs <path> [path...]
  *   node scripts/validate-affected.mjs --list-areas [--json]
  *   node scripts/validate-affected.mjs --check-sync
+ *   node scripts/validate-affected.mjs --self-test
  *   node scripts/validate-affected.mjs --json <path> [path...]
  *   node scripts/validate-affected.mjs --strict <path> [path...]   # exit 1 on unmatched paths
+ *   node scripts/validate-affected.mjs --help
  *
  * Exit codes: 0 = ok, 1 = internal error (or unmatched under --strict),
  *             2 = usage error.
@@ -30,15 +32,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Repo root from THIS FILE's location (scripts/), not the caller's CWD, so the
-// IMPACT_MAP path resolves from any invocation directory (explore finding F-5 class).
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const IMPACT_MAP = path.join(ROOT, '.agent/IMPACT_MAP.md');
+// IMPACT_MAP path resolves identically from repo root, apps/mobile, or any CWD.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const IMPACT_MAP = path.join(REPO_ROOT, '.agent/IMPACT_MAP.md');
 
 /**
  * Area rules. `match` entries are repo-root-relative globs (`**` crosses
  * directories, `*` and `?` stay inside one segment). A path maps to an area if
  * it matches any pattern directly, or if it is a directory prefix of a
- * pattern (so `apps/mobile/src/games` selects the game-module area).
+ * pattern (so `apps/mobile/src/games` selects the game-module area and
+ * `apps/mobile/src/components` selects the component areas).
  * `checks` are the concrete light-validation commands/activities required.
  */
 const RULES = [
@@ -47,6 +50,7 @@ const RULES = [
     impact: 'Android setup/diagnostics',
     match: ['scripts/android/**'],
     checks: [
+      'node scripts/qa/validate-runtime-qa-contract.mjs',
       'Runtime QA contract (ARTEMIS remains the authoritative interaction runtime)',
       'No-host-input proof; screenshot/log artifact check per docs/QA_ARTIFACTS.md',
     ],
@@ -54,11 +58,44 @@ const RULES = [
   {
     name: 'CI / scripts',
     impact: 'CI/scripts',
-    match: ['.github/**', 'scripts/**', 'apps/mobile/scripts/**'],
+    match: ['.github/**', 'scripts/**', 'apps/mobile/scripts/**', '.nvmrc'],
     checks: [
       'node --check <script> / run the changed script locally where possible',
-      'Parse workflow YAML locally (e.g. `node -e` with the yaml package)',
+      'node scripts/validate-workflows.mjs',
+      'node scripts/certification/validate-cli-contracts.mjs',
       'Final gate: GitHub Actions workflow run',
+    ],
+  },
+  {
+    name: 'artwork / covers / world / audio assets',
+    impact: 'artwork/covers/world/audio assets',
+    match: [
+      'scripts/artwork/**',
+      'scripts/audio/**',
+      'scripts/assets/**',
+      'apps/mobile/assets/game-covers/**',
+      'apps/mobile/assets/world/**',
+      'apps/mobile/assets/artwork/**',
+      'apps/mobile/assets/branding/**',
+      'apps/mobile/assets/fonts/**',
+      'apps/mobile/assets/sfx/**',
+    ],
+    checks: [
+      'node scripts/artwork/generate-covers.mjs --check',
+      'node scripts/artwork/generate-emblems.mjs --check',
+      'node scripts/audio/generate-sfx.mjs --check',
+      'cd apps/mobile && npm run test:ci -- src/components/discovery src/brio --no-coverage',
+      'Visual/audio spot-check on affected cover, emblem, world scene, or SFX surface',
+    ],
+  },
+  {
+    name: 'Brio shell & world surfaces',
+    impact: 'Brio shell and world surfaces',
+    match: ['apps/mobile/src/brio/**'],
+    checks: [
+      'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/brio --no-coverage',
+      '5-tab Brio shell smoke (Quest / Blitz / Worlds / Atlas / Camp tabs) + daylight/starlight theme check',
     ],
   },
   {
@@ -66,15 +103,19 @@ const RULES = [
     impact: 'app navigation/shell',
     match: [
       'apps/mobile/src/app/**',
-      'apps/mobile/src/components/app-tabs*.tsx',
-      'apps/mobile/src/components/game-host/**',
       'apps/mobile/src/bootstrap/**',
       'apps/mobile/src/routing/**',
+      'apps/mobile/src/components/game-host/**',
+      'apps/mobile/src/components/shell/**',
+      'apps/mobile/src/components/recovery/**',
+      'apps/mobile/src/components/*.ts',
+      'apps/mobile/src/components/*.tsx',
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/app src/bootstrap src/routing src/components/game-host src/components/shell --no-coverage',
       'cd apps/mobile && npm run test:ci',
-      'App launch + navigation smoke (Home/Games/Progress/Profile tabs)',
+      'App launch + 5-tab Brio shell navigation smoke (Quest / Blitz / Worlds / Atlas / Camp tabs)',
     ],
   },
   {
@@ -83,16 +124,21 @@ const RULES = [
     match: ['apps/mobile/src/components/discovery/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/app/__tests__/games-library.test.tsx src/app/__tests__/game-detail.test.tsx src/components/discovery',
-      'Light/dark Games and Game Detail runtime capture plus accessibility audit',
+      'cd apps/mobile && npm run test:ci -- src/components/discovery src/app/__tests__/games-library.test.tsx src/app/__tests__/game-detail.test.tsx --no-coverage',
+      'Light/dark Worlds and Game Detail runtime capture plus accessibility audit',
     ],
   },
   {
     name: 'workout',
     impact: 'workout',
-    match: ['apps/mobile/src/workout/**', 'apps/mobile/src/db/workout*.ts', 'apps/mobile/src/db/__tests__/workout*.ts'],
+    match: [
+      'apps/mobile/src/workout/**',
+      'apps/mobile/src/components/workout/**',
+      'apps/mobile/src/db/workout*.ts',
+      'apps/mobile/src/db/__tests__/workout*.ts',
+    ],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/workout src/db/__tests__/workout --no-coverage',
+      'cd apps/mobile && npm run test:ci -- src/workout src/components/workout src/db/__tests__/workout --no-coverage',
       'cd apps/mobile && npm run typecheck',
       'Workout attribution/adversarial matrix if routing/ownership touched',
     ],
@@ -100,7 +146,13 @@ const RULES = [
   {
     name: 'personalization / mastery / spotlight',
     impact: 'personalization/mastery/spotlight',
-    match: ['apps/mobile/src/personalization/**', 'apps/mobile/src/mastery/**', 'apps/mobile/src/spotlight/**'],
+    match: [
+      'apps/mobile/src/personalization/**',
+      'apps/mobile/src/mastery/**',
+      'apps/mobile/src/spotlight/**',
+      'apps/mobile/src/components/mastery/**',
+      'apps/mobile/src/components/spotlight/**',
+    ],
     checks: [
       'cd apps/mobile && npm run test:ci -- src/personalization src/mastery src/spotlight --no-coverage',
       'cd apps/mobile && npm run typecheck',
@@ -110,11 +162,11 @@ const RULES = [
   {
     name: 'analytics / progress projections',
     impact: 'analytics/progress projections',
-    match: ['apps/mobile/src/analytics/**'],
+    match: ['apps/mobile/src/analytics/**', 'apps/mobile/src/components/progress-charts.tsx'],
     checks: [
       'cd apps/mobile && npm run test:ci -- src/analytics --no-coverage',
       'cd apps/mobile && npm run typecheck',
-      'Progress numbers unchanged on a seeded fixture if a projection/envelope is touched',
+      'Atlas/Progress numbers unchanged on a seeded fixture if a projection/envelope is touched',
     ],
   },
   {
@@ -130,7 +182,7 @@ const RULES = [
   {
     name: 'theme tokens / visual registry',
     impact: 'theme tokens/registry',
-    match: ['apps/mobile/src/theme/**'],
+    match: ['apps/mobile/src/theme/**', 'apps/mobile/src/global.css'],
     checks: [
       'cd apps/mobile && npm run test:ci -- src/theme --no-coverage',
       'cd apps/mobile && npm run typecheck',
@@ -140,7 +192,7 @@ const RULES = [
   {
     name: 'sync / data-portability',
     impact: 'sync/data-portability',
-    match: ['apps/mobile/src/sync/**', 'apps/mobile/src/data-portability/**', 'apps/mobile/src/persistence/**'],
+    match: ['apps/mobile/src/sync/**', 'apps/mobile/src/data-portability/**'],
     checks: [
       'cd apps/mobile && npm run test:ci -- src/sync src/data-portability --no-coverage',
       'cd apps/mobile && npm run typecheck',
@@ -150,42 +202,61 @@ const RULES = [
   {
     name: 'content / registry / provenance',
     impact: 'content/registry/provenance',
-    match: ['apps/mobile/src/content/**', 'apps/mobile/src/registry/**', 'apps/mobile/src/games/**/content/**', 'apps/mobile/src/games/**/registry/**', 'scripts/generate-game-registry.mjs', 'scripts/validate-provenance.mjs'],
+    match: [
+      'apps/mobile/src/content/**',
+      'apps/mobile/src/registry/**',
+      'apps/mobile/src/games/**/content/**',
+      'apps/mobile/src/games/**/registry/**',
+      'scripts/generate-game-registry.mjs',
+      'scripts/validate-provenance.mjs',
+    ],
     checks: [
       'cd apps/mobile && npm run test:ci -- src/content --no-coverage',
       'node scripts/generate-game-registry.mjs --check',
-      'node scripts/validate-provenance.mjs (or provenance check)',
+      'node scripts/validate-provenance.mjs --check',
       'Content validation for affected packs (duplicate/ordering/tier checks)',
     ],
   },
   {
     name: 'OpenSpec / governance',
     impact: 'OpenSpec/governance',
-    match: ['openspec/**', '.agent/**', 'AGENTS.md', 'docs/**', 'apps/mobile/src/governance/**'],
+    match: [
+      'openspec/**',
+      '.agent/**',
+      'AGENTS.md',
+      'apps/mobile/AGENTS.md',
+      'README.md',
+      'ONBOARDING.md',
+      'docs/**',
+      'apps/mobile/src/governance/**',
+    ],
     checks: [
       'node scripts/validate-repo-state.mjs',
       'node scripts/validate-task-ownership.cjs',
-      'npx --yes @fission-ai/openspec@1.6.0 validate --all',
+      'node scripts/generate-spec-store.mjs --check',
+      'npx --yes @fission-ai/openspec@1.9.0 validate --all --strict',
       'Doc/reference consistency check (paths, commands, conventions cited in docs must exist)',
     ],
   },
   {
     name: 'SQLite / schema / migrations',
     impact: 'SQLite/schema/migrations',
-    match: ['apps/mobile/src/db/**', 'apps/mobile/src/persistence/**', 'apps/mobile/src/storage/**'],
+    match: ['apps/mobile/src/db/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci  # migration + persistence unit tests',
+      'cd apps/mobile && npm run test:ci -- src/db --no-coverage',
+      'cd apps/mobile && npm run test:ci  # full migration + persistence regression suite',
       'App launch + representative read/write smoke',
     ],
   },
   {
     name: 'Game SDK shared contracts',
     impact: 'Game SDK shared contracts',
-    match: ['apps/mobile/src/sdk/**', 'apps/mobile/src/game-sdk/**'],
+    match: ['apps/mobile/src/sdk/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci  # SDK unit/contract tests',
+      'cd apps/mobile && npm run test:ci -- src/sdk --no-coverage',
+      'cd apps/mobile && npm run test:ci  # full SDK + catalog contract suite',
       'Representative canary game + app launch',
     ],
   },
@@ -195,34 +266,63 @@ const RULES = [
     match: ['apps/mobile/src/games/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci  # game unit/contract tests',
+      'cd apps/mobile && npm run test:ci -- src/games/<module> --no-coverage',
+      'node scripts/validate-provenance.mjs --check',
+      'node scripts/generate-game-registry.mjs --check  # when game.json or index.ts changed',
       'Targeted emulator smoke for that game',
     ],
   },
   {
-    name: 'scoring / rating',
-    impact: 'scoring/rating',
-    match: ['apps/mobile/src/scoring/**', 'apps/mobile/src/rating/**'],
+    name: 'rating / normalization',
+    impact: 'rating/normalization',
+    match: ['apps/mobile/src/rating/**'],
     checks: [
-      'cd apps/mobile && npm run test:ci  # normalization/rating unit tests, fixed seeds',
-      'Regression samples / fixture comparisons',
+      'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/rating --no-coverage',
+      'Regression samples / fixed-seed fixture comparisons',
     ],
   },
   {
-    name: 'currency / progression',
-    impact: 'currency/progression',
-    match: ['apps/mobile/src/currency/**', 'apps/mobile/src/progression/**', 'apps/mobile/src/ledger/**', 'apps/mobile/src/rewards/**'],
+    name: 'progression / rewards / cosmetics',
+    impact: 'progression/rewards/cosmetics',
+    match: [
+      'apps/mobile/src/progression/**',
+      'apps/mobile/src/rewards/**',
+      'apps/mobile/src/cosmetics/**',
+      'apps/mobile/src/components/rewards/**',
+    ],
     checks: [
-      'cd apps/mobile && npm run test:ci  # transaction-ledger/progression tests',
-      'Persistence reload smoke',
+      'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/progression src/rewards src/cosmetics src/components/rewards --no-coverage',
+      'Persistence reload smoke for ledger, rewards, and equipped cosmetics',
+    ],
+  },
+  {
+    name: 'assistant / entitlements / notifications',
+    impact: 'assistant/entitlements/notifications',
+    match: [
+      'apps/mobile/src/assistant/**',
+      'apps/mobile/src/entitlements/**',
+      'apps/mobile/src/notifications/**',
+    ],
+    checks: [
+      'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/assistant src/entitlements src/notifications --no-coverage',
+      'node scripts/validate-offline.mjs --check  # offline boundary check',
     ],
   },
   {
     name: 'visual / design-system shared layer',
     impact: 'visual/design-system shared layer',
-    match: ['apps/mobile/src/components/ui/**', 'apps/mobile/src/components/game-ui/**', 'apps/mobile/src/constants/theme.ts', 'apps/mobile/src/design/**'],
+    match: [
+      'apps/mobile/src/components/ui/**',
+      'apps/mobile/src/components/game-ui/**',
+      'apps/mobile/src/components/themed-*.tsx',
+      'apps/mobile/src/constants/**',
+    ],
     checks: [
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/components/ui src/components/game-ui src/constants --no-coverage',
       'Affected screenshots + representative canary screens',
     ],
   },
@@ -233,17 +333,36 @@ const RULES = [
     checks: [
       'cd apps/mobile && npm run typecheck',
       'cd apps/mobile && npm run test:ci -- src/hooks src/platform --no-coverage',
-      'App launch + navigation smoke (hooks feed every route; platform touch feeds targets)',
+      'App launch + 5-tab Brio shell navigation smoke (hooks feed every route; platform touch feeds targets)',
     ],
   },
   {
-    name: 'accessibility / settings surfaces',
-    impact: 'accessibility/settings surfaces',
-    match: ['apps/mobile/src/components/a11y/**', 'apps/mobile/src/components/settings/**'],
+    name: 'accessibility / settings / sensory surfaces',
+    impact: 'accessibility/settings/sensory surfaces',
+    match: [
+      'apps/mobile/src/components/a11y/**',
+      'apps/mobile/src/components/a11y.ts',
+      'apps/mobile/src/components/settings/**',
+      'apps/mobile/src/components/sensory/**',
+    ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/components/a11y src/components/settings --no-coverage',
-      'Accessibility audit + settings relaunch smoke for the touched surface',
+      'cd apps/mobile && npm run test:ci -- src/components/a11y src/components/settings src/components/sensory --no-coverage',
+      'Accessibility audit + settings/sensory relaunch smoke for the touched surface',
+    ],
+  },
+  {
+    name: 'test harness / cross-subsystem tests',
+    impact: 'test harness/cross-subsystem tests',
+    match: [
+      'apps/mobile/src/test-utils/**',
+      'apps/mobile/src/__tests__/**',
+      'apps/mobile/src/components/__tests__/**',
+    ],
+    checks: [
+      'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run test:ci -- src/test-utils src/__tests__ src/components/__tests__ --no-coverage',
+      'cd apps/mobile && npm run test:ci  # full suite when shared test-utils helpers change',
     ],
   },
   {
@@ -253,6 +372,8 @@ const RULES = [
     checks: [
       'cd apps/mobile && npm ci  # clean dependency install',
       'node scripts/validate-repo-state.mjs',
+      'node scripts/validate-expo-alignment.mjs',
+      'node scripts/validate-offline.mjs --check',
       'cd apps/mobile && npm run typecheck',
     ],
   },
@@ -287,16 +408,33 @@ const compiled = RULES.map((rule) => ({
     // Patterns ending in `/**` also select the directory itself.
     const isTree = m.endsWith('/**');
     const core = isTree ? m.slice(0, -3) : m;
+    const firstGlob = core.search(/[*?]/);
+    let dirPrefix = null;
+    if (isTree && firstGlob === -1) {
+      dirPrefix = core;
+    } else {
+      const staticPart = firstGlob === -1 ? core : core.slice(0, firstGlob);
+      const slash = staticPart.lastIndexOf('/');
+      if (slash > 0) dirPrefix = staticPart.slice(0, slash);
+    }
     return {
       re: globToRegExp(m),
-      prefix: isTree ? core : null,
+      prefix: isTree && firstGlob === -1 ? core : null,
+      dirPrefix,
     };
   }),
 }));
 
-/** Normalize a user-supplied path: forward slashes, no leading ./ , no trailing /. */
+/** Normalize a user-supplied path: repo-relative if under REPO_ROOT, forward slashes, no leading ./ or trailing /. */
 function normalizeInput(p) {
-  let s = p.replaceAll('\\', '/');
+  let raw = p;
+  if (path.isAbsolute(raw)) {
+    const rel = path.relative(REPO_ROOT, raw);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      raw = rel;
+    }
+  }
+  let s = raw.replaceAll('\\', '/');
   while (s.startsWith('./')) s = s.slice(2);
   while (s.endsWith('/')) s = s.slice(0, -1);
   return s;
@@ -306,6 +444,7 @@ function matchesRule(rule, normPath) {
   for (const pat of rule.patterns) {
     if (pat.re.test(normPath)) return true;
     if (pat.prefix !== null && (normPath === pat.prefix || normPath.startsWith(pat.prefix + '/'))) return true;
+    if (pat.dirPrefix !== null && (normPath === pat.dirPrefix || pat.dirPrefix.startsWith(normPath + '/'))) return true;
   }
   return false;
 }
@@ -329,7 +468,7 @@ function impactMapRows() {
       const firstCell = (line.split('|')[1] ?? '').trim();
       const patterns = [...firstCell.matchAll(/`([^`]+)`/g)]
         .map((m) => m[1].trim())
-        .filter((t) => /[*?]|\//.test(t) || /^[A-Za-z0-9_.-]+\.[a-z]+$/.test(t));
+        .filter((t) => /[*?]|\//.test(t) || /^[A-Za-z0-9_.-]+\.[a-z]+$/.test(t) || /^\.[A-Za-z0-9_.-]+$/.test(t));
       rows.push({ label: firstCell, patterns });
     } else {
       inTable = false;
@@ -420,12 +559,34 @@ function selfTest() {
   const matches = [
     ['analytics / progress projections', 'apps/mobile/src/analytics/projections.ts'],
     ['analytics / progress projections', 'apps/mobile/src/analytics'],
+    ['analytics / progress projections', 'apps/mobile/src/components/progress-charts.tsx'],
     ['quests / achievements / streaks progression', 'apps/mobile/src/quests/definitions.ts'],
     ['quests / achievements / streaks progression', 'apps/mobile/src/streaks/reconstruct.ts'],
     ['theme tokens / visual registry', 'apps/mobile/src/theme/tokens.ts'],
+    ['theme tokens / visual registry', 'apps/mobile/src/global.css'],
+    ['Brio shell & world surfaces', 'apps/mobile/src/brio/screens/today-screen.tsx'],
+    ['app navigation / shell', 'apps/mobile/src/components/screen-shell.tsx'],
+    ['app navigation / shell', 'apps/mobile/src/components'],
+    ['progression / rewards / cosmetics', 'apps/mobile/src/cosmetics/store.ts'],
+    ['assistant / entitlements / notifications', 'apps/mobile/src/assistant/context.ts'],
+    ['assistant / entitlements / notifications', 'apps/mobile/src/entitlements/resolve.ts'],
+    ['assistant / entitlements / notifications', 'apps/mobile/src/notifications/defaults.ts'],
+    ['visual / design-system shared layer', 'apps/mobile/src/constants/tabs.ts'],
+    ['accessibility / settings / sensory surfaces', 'apps/mobile/src/components/sensory/audio-haptics-provider.tsx'],
+    ['test harness / cross-subsystem tests', 'apps/mobile/src/test-utils/db.ts'],
+    ['test harness / cross-subsystem tests', 'apps/mobile/src/__tests__/infra.test.ts'],
+    ['artwork / covers / world / audio assets', 'scripts/artwork/generate-covers.mjs'],
+    ['artwork / covers / world / audio assets', 'scripts/audio/generate-sfx.mjs'],
+    ['artwork / covers / world / audio assets', 'apps/mobile/assets/game-covers/memory-grid-recall.png'],
+    ['artwork / covers / world / audio assets', 'apps/mobile/assets/world/realm-memory.jpg'],
+    ['OpenSpec / governance', 'AGENTS.md'],
+    ['OpenSpec / governance', 'apps/mobile/AGENTS.md'],
+    ['OpenSpec / governance', 'README.md'],
+    ['OpenSpec / governance', 'ONBOARDING.md'],
+    ['OpenSpec / governance', 'docs/ARCHITECTURE.md'],
   ];
-  for (const [name, path] of matches) {
-    expect(matchesRule(rule(name), path), `${name} matches ${path}`);
+  for (const [name, samplePath] of matches) {
+    expect(matchesRule(rule(name), samplePath), `${name} matches ${samplePath}`);
   }
 
   expect(
@@ -436,10 +597,28 @@ function selfTest() {
     !matchesRule(rule('theme tokens / visual registry'), 'apps/mobile/src/theme-dark/tokens.ts'),
     'theme rule does not match the theme-dark sibling',
   );
+  expect(
+    !matchesRule(rule('app navigation / shell'), 'apps/mobile/src/components/unknown-subdir/foo.ts'),
+    'root components glob does not swallow unknown nested component subdirectories',
+  );
 
   expect(matchesRule(rule('CI / scripts'), 'scripts/validate-affected.mjs'), 'nested script matches CI rule');
   expect(matchesRule(rule('CI / scripts'), '.github/workflows/app-ci.yml'), 'workflow matches CI rule');
+  expect(matchesRule(rule('CI / scripts'), '.nvmrc'), '.nvmrc matches CI rule');
   expect(matchesRule(rule('individual game module'), 'apps/mobile/src/games'), 'bare games dir matches its tree prefix');
+
+  const absPlan = buildPlan([path.join(REPO_ROOT, 'apps/mobile/src/brio/screens/today-screen.tsx')]);
+  expect(
+    absPlan.unmatched.length === 0 && absPlan.areas.some((area) => area.name === 'Brio shell & world surfaces'),
+    'absolute path inside REPO_ROOT normalizes to repo-relative match',
+  );
+
+  const phantomPlan = buildPlan([
+    'apps/mobile/src/persistence/foo.ts',
+    'apps/mobile/src/game-sdk/foo.ts',
+    'apps/mobile/src/design/foo.ts',
+  ]);
+  expect(phantomPlan.unmatched.length === 3, 'removed phantom src trees do not silently match');
 
   const plan = buildPlan(['apps/mobile/src/analytics/x.ts', 'apps/mobile/src/analytics-extra/y.ts']);
   expect(plan.areas.some((area) => area.name === 'analytics / progress projections'), 'plan includes the analytics area');

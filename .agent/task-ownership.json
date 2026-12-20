@@ -19,18 +19,23 @@
     "apps/mobile/src/sdk/**",
     "apps/mobile/src/registry/**",
     "apps/mobile/src/theme/**",
+    "apps/mobile/src/brio/**",
     "apps/mobile/src/components/ui/**",
     "apps/mobile/src/components/app-tabs.tsx",
     "apps/mobile/src/components/app-tabs.web.tsx",
     "apps/mobile/src/components/screen-shell.tsx",
     "apps/mobile/src/components/game-host/**",
     "apps/mobile/src/components/game-ui/**",
-    "apps/mobile/src/components/discovery/game-identity.tsx"
+    "apps/mobile/src/components/discovery/game-identity.tsx",
+    "apps/mobile/assets/game-covers/**"
   ],
   "generatedFilePatterns": [
     "**/*.generated.ts",
     "**/registry.generated.ts",
-    "apps/mobile/src/registry/registry.generated.ts"
+    "apps/mobile/src/registry/registry.generated.ts",
+    "apps/mobile/src/components/discovery/game-cover-artwork.generated.ts",
+    "apps/mobile/assets/game-covers/**",
+    "openspec/specs/**"
   ],
   "prohibitedSurfaces": [
     "apps/mobile/src/db/schema.ts",

@@ -127,6 +127,28 @@ const REGISTRY = [
     positiveProbes: ['--help'],
   },
   {
+    script: 'scripts/check-fast.mjs',
+    acceptsPositionals: false,
+    positiveProbes: ['--help'],
+  },
+  {
+    script: 'scripts/audio/generate-sfx.mjs',
+    acceptsPositionals: false,
+    positiveProbes: ['--check'],
+  },
+  // `--help` only (not `--check`): durable-state runs without `npm ci`, so
+  // `@resvg/resvg-js` is unavailable there; `--check` runs in app-ci after npm ci.
+  {
+    script: 'scripts/artwork/generate-emblems.mjs',
+    acceptsPositionals: false,
+    positiveProbes: ['--help'],
+  },
+  {
+    script: 'scripts/artwork/generate-covers.mjs',
+    acceptsPositionals: false,
+    positiveProbes: ['--help'],
+  },
+  {
     script: 'scripts/certification/validate-cli-contracts.mjs',
     positiveProbes: ['--self-test'],
   },
@@ -212,12 +234,28 @@ export function extractRecognizedFlags(source) {
 
 /** Extract `node scripts/... --flags` invocations from workflow YAML. */
 export function extractWorkflowInvocations(workflowText) {
+  const rawLines = workflowText.split(/\r?\n/);
+  const logicalLines = [];
+  for (let i = 0; i < rawLines.length; i += 1) {
+    let combined = rawLines[i];
+    // Join shell backslash-continued lines into one logical invocation,
+    // except YAML/shell comment lines which cannot continue across lines.
+    if (!combined.trimStart().startsWith('#')) {
+      while (/\\\s*$/.test(combined) && i + 1 < rawLines.length) {
+        combined = combined.replace(/\\\s*$/, ' ') + rawLines[i + 1].trimStart();
+        i += 1;
+      }
+    }
+    logicalLines.push(combined);
+  }
   const invocations = [];
-  for (const line of workflowText.split(/\r?\n/)) {
-    const m = line.match(/node\s+((?:scripts|certification)\/[\w./-]+\.m?js)\s*(.*)$/);
+  for (const line of logicalLines) {
+    if (line.trimStart().startsWith('#')) continue;
+    const m = line.match(/node\s+(?:\.\/)?((?:scripts|certification)\/[\w./-]+\.[cm]?js)\s*(.*)$/);
     if (!m) continue;
     const script = m[1].replace(/^\.\//, '');
-    const flags = [...m[2].matchAll(FLAG_RE)].map((x) => x[0]);
+    const rawArgs = m[2].split(/\s*(?:&&|\|\||[;|#])/)[0];
+    const flags = [...rawArgs.matchAll(FLAG_RE)].map((x) => x[0]);
     invocations.push({ script, flags });
   }
   return invocations;
@@ -415,12 +453,42 @@ function selfTest() {
 
   const workflowText = [
     '      - name: Gate',
-    '        run: node scripts/validate-affected.mjs --check-sync',
-    '        run: node scripts/validate-affected.mjs --self-test',
+    '        run: node scripts/validate-affected.mjs ' + `${DASH}check-sync`,
+    '        run: node scripts/validate-affected.mjs ' + `${DASH}self-test`,
   ].join('\n');
   const invs = extractWorkflowInvocations(workflowText);
-  expect(invs.length === 2 && invs[0].flags.includes('--check-sync') && invs[1].flags.includes('--self-test'),
+  expect(invs.length === 2 && invs[0].flags.includes(`${DASH}check-sync`) && invs[1].flags.includes(`${DASH}self-test`),
     'workflow run lines yield script + flags');
+
+  // Backslash-continued multi-line commands (e.g. app-ci.yml validate-jest-signal)
+  // must join into one logical invocation so continuation-line flags and typos are validated.
+  const typoFlag = `${DASH}summry`;
+  const multiLineWorkflow = [
+    '      - name: Validate Jest signal integrity',
+    '        run: |',
+    '          # trailing comment backslash must not swallow next line \\',
+    '          node scripts/certification/validate-jest-signal.mjs \\',
+    `            ${foo} apps/mobile/jest-summary.json \\`,
+    `            ${typoFlag} extra.json`,
+  ].join('\n');
+  const multiInvs = extractWorkflowInvocations(multiLineWorkflow);
+  expect(
+    multiInvs.length === 1 &&
+      multiInvs[0].script === 'scripts/certification/validate-jest-signal.mjs' &&
+      multiInvs[0].flags.includes(foo) &&
+      multiInvs[0].flags.includes(typoFlag),
+    'backslash-continued multi-line workflow commands join continuation flags',
+  );
+  const multiLineIssues = contractIssues({
+    source: agreeSource,
+    documented: new Set([foo]),
+    recognized: new Set([foo]),
+    ciFlags: new Set(multiInvs[0]?.flags || []),
+  });
+  expect(
+    multiLineIssues.length === 1 && multiLineIssues[0].includes(typoFlag),
+    'flag typo on continuation line is caught by contractIssues',
+  );
 
   const ciIssue = contractIssues({
     source: agreeSource,
@@ -435,13 +503,15 @@ function selfTest() {
 }
 
 // CLI contract for this script itself.
-for (const a of process.argv.slice(2)) {
-  if (a === '--self-test' || a === '--json') continue;
-  console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
-  console.error('Usage: node scripts/certification/validate-cli-contracts.mjs [--self-test] [--json]');
-  process.exit(2);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const a of process.argv.slice(2)) {
+    if (a === '--self-test' || a === '--json') continue;
+    console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
+    console.error('Usage: node scripts/certification/validate-cli-contracts.mjs [--self-test] [--json]');
+    process.exit(2);
+  }
+  if (process.argv.includes('--self-test')) {
+    process.exit(selfTest() ? 0 : 1);
+  }
+  mainGate();
 }
-if (process.argv.includes('--self-test')) {
-  process.exit(selfTest() ? 0 : 1);
-}
-mainGate();

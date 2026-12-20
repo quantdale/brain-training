@@ -190,10 +190,13 @@ test('complete app-input manifest validates APK identity and every tracked apps/
   const apkFile = 'qa-artifacts/080/final-convergence/releases/test.apk';
   const apkBytes = Buffer.from('packaged test APK');
   const manifestFile = path.join(dir, 'qa-artifacts', '080', 'final-convergence', 'native-source-inputs-02-complete.json');
-  const sourceSha = '22ae2f7c'.padEnd(40, '0');
-  const writeManifest = (files = relativeFiles.map((file) => ({ file, sha256: hash(inputs.get(file)) }))) => {
+  let sourceSha = '';
+  const writeManifest = (
+    files = relativeFiles.map((file) => ({ file, sha256: hash(inputs.get(file)) })),
+    commitSha = sourceSha,
+  ) => {
     fs.writeFileSync(manifestFile, JSON.stringify({
-      sourceSha, trackedStatus: '', inputPolicy: 'all-tracked-app-files-v1', buildType: 'test release',
+      sourceSha: commitSha, trackedStatus: '', inputPolicy: 'all-tracked-app-files-v1', buildType: 'test release',
       apk: { file: apkFile, bytes: apkBytes.length, sha256: hash(apkBytes) }, files,
     }));
   };
@@ -207,7 +210,13 @@ test('complete app-input manifest validates APK identity and every tracked apps/
     fs.mkdirSync(path.dirname(absoluteApk), { recursive: true });
     fs.writeFileSync(absoluteApk, apkBytes);
     execFileSync('git', ['init', '--quiet'], { cwd: dir });
-    execFileSync('git', ['add', ...relativeFiles], { cwd: dir });
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'add', ...relativeFiles], { cwd: dir });
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'fixture app inputs'],
+      { cwd: dir },
+    );
+    sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
     writeManifest();
 
     const manifest = loadBuildManifest(manifestFile, dir);
@@ -226,10 +235,16 @@ test('complete app-input manifest validates APK identity and every tracked apps/
     delete withoutPolicy.inputPolicy;
     fs.writeFileSync(manifestFile, JSON.stringify(withoutPolicy));
     assert.throws(() => loadBuildManifest(manifestFile, dir), /inputPolicy all-tracked-app-files-v1/);
+    writeManifest(
+      relativeFiles.map((file) => ({
+        file,
+        sha256: file === 'apps/mobile/src/app.ts' ? hash(Buffer.from('drifted app source input')) : hash(inputs.get(file)),
+      })),
+    );
+    assert.throws(() => loadBuildManifest(manifestFile, dir), /build manifest committed-tree input drift/);
+    writeManifest(undefined, '22ae2f7c'.padEnd(40, '0'));
+    assert.throws(() => loadBuildManifest(manifestFile, dir), /is not a resolvable Git commit/);
     writeManifest();
-    fs.writeFileSync(path.join(dir, 'apps/mobile/src/app.ts'), Buffer.from('drifted app source input'));
-    assert.throws(() => loadBuildManifest(manifestFile, dir), /build manifest input drift/);
-    fs.writeFileSync(path.join(dir, 'apps/mobile/src/app.ts'), inputs.get('apps/mobile/src/app.ts'));
     fs.writeFileSync(absoluteApk, Buffer.from('changed APK bytes'));
     assert.throws(() => loadBuildManifest(manifestFile, dir), /build manifest APK drift/);
   } finally {

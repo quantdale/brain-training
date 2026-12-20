@@ -1,18 +1,38 @@
 #!/usr/bin/env node
-/** Deterministic flat-2D Atelier domain & workout emblem compiler.
+/**
+ * Deterministic flat-2D Atelier domain & workout emblem compiler.
  * Generates 9 crisp 512x512 RGBA PNG emblems in apps/mobile/assets/artwork/.
- * `--check` verifies every emitted byte without modifying the checkout.
+ *
+ * Usage:
+ *   node scripts/artwork/generate-emblems.mjs [--check] [--help]
+ *     --check   verify every emitted byte without modifying the checkout
+ *     --help    print usage and exit 0
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+const USAGE = 'Usage: node scripts/artwork/generate-emblems.mjs [--check] [--help]';
+const args = process.argv.slice(2);
+// Validate CLI args before loading @resvg/resvg-js so --help and usage-error
+// probes succeed in hermetic jobs (e.g. durable-state) without npm ci.
+for (const a of args) {
+  if (a === '--check' || a === '--help') continue;
+  console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
+  console.error(USAGE);
+  process.exit(2);
+}
+if (args.includes('--help')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(path.join(root, 'apps/mobile/package.json'));
 const { Resvg } = require('@resvg/resvg-js');
 
-const check = process.argv.includes('--check');
+const check = args.includes('--check');
 const outDir = path.join(root, 'apps/mobile/assets/artwork');
 
 const render = (body) => {

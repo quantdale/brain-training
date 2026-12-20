@@ -67,6 +67,11 @@ jobs:
       - name: Validate generated spec store
         run: node scripts/generate-spec-store.mjs --check
 
+      # Synthesized SFX cues are deterministic and zero-dependency; verify
+      # emitted bytes in durable-state without requiring npm ci.
+      - name: Validate generated SFX cues
+        run: node scripts/audio/generate-sfx.mjs --check
+
       # Validator CLI-contract gate (campaign 079): documented flags, parser-
       # recognized flags and CI-invoked flags must agree for every gate script,
       # and unknown options must fail deterministically (usage + exit 2). This
@@ -90,6 +95,17 @@ jobs:
           node scripts/validate-affected.mjs --self-test
           node scripts/qa/validate-runtime-qa-contract.mjs --self-test
           node scripts/certification/certify-clean-checkout.mjs --self-test
+
+      # Portable Node unit tests for repository validators and Android shell
+      # harness wrappers (all mocked/hermetic, zero npm dependencies).
+      - name: Validator & harness unit tests
+        run: |
+          node --test \
+            scripts/validate-task-ownership.test.mjs \
+            scripts/certification/validate-jest-signal.test.mjs \
+            scripts/android/avd-launch.test.mjs \
+            scripts/android/install.test.mjs \
+            scripts/check-fast.test.mjs
 
       # Time-based waiver freshness (campaign 064): expired waivers fail
       # closed; waivers inside their renewal window warn without failing.

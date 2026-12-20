@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,16 @@ import { test } from 'node:test';
 const root = resolve(import.meta.dirname, '..', '..');
 const { PNG } = createRequire(new URL('../../apps/mobile/package.json', import.meta.url))('pngjs');
 const cli = join(root, 'scripts/qa/verify-game-evidence.mjs');
+const gameRoot = join(root, 'apps/mobile/src/games');
+
+function countCatalogGames() {
+  return readdirSync(gameRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .filter((entry) => {
+      try { return statSync(join(gameRoot, entry.name, 'game.json')).isFile(); }
+      catch { return false; }
+    }).length;
+}
 
 function fixturePng() {
   const png = new PNG({ width: 140, height: 140 });
@@ -41,9 +51,11 @@ test('game index verifies bytes but never promotes missing states to completenes
       count: 1, images: [{ file: 'after-memory-active.png', sha256: createHash('sha256').update(bytes).digest('hex') }], excluded: [],
     };
     writeFileSync(indexFile, JSON.stringify(index));
+    const expectedGames = countCatalogGames();
+    assert.ok(expectedGames > 0, 'catalog must contain at least one game');
     const valid = run(indexFile);
     assert.equal(valid.status, 0, valid.stderr);
-    assert.match(valid.stdout, /\[PARTIAL\] 42 games, 1\/168 core frames/);
+    assert.match(valid.stdout, new RegExp(`\\[PARTIAL\\] ${expectedGames} games, 1/${expectedGames * 4} core frames`));
 
     const incomplete = run(indexFile, '--require-complete');
     assert.equal(incomplete.status, 1);

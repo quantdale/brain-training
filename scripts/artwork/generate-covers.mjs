@@ -1,7 +1,12 @@
 #!/usr/bin/env node
-/** Deterministic build-time artwork compiler. Run after npm ci in apps/mobile.
- * `--check` verifies every emitted byte without modifying the checkout.
- * `--pilot` accepts the deliberately incomplete initial art exploration.
+/**
+ * Deterministic build-time artwork compiler. Run after npm ci in apps/mobile.
+ *
+ * Usage:
+ *   node scripts/artwork/generate-covers.mjs [--check] [--pilot] [--help]
+ *     --check   verify every emitted byte without modifying the checkout
+ *     --pilot   accept an incomplete initial art exploration
+ *     --help    print usage and exit 0
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,10 +14,26 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { svgDocument, escape } from './primitives.mjs';
+
+const USAGE = 'Usage: node scripts/artwork/generate-covers.mjs [--check] [--pilot] [--help]';
+const args = process.argv.slice(2);
+// Validate CLI args before loading @resvg/resvg-js so --help and usage-error
+// probes succeed in hermetic jobs (e.g. durable-state) without npm ci.
+for (const a of args) {
+  if (a === '--check' || a === '--pilot' || a === '--help') continue;
+  console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
+  console.error(USAGE);
+  process.exit(2);
+}
+if (args.includes('--help')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const require=createRequire(path.join(root,'apps/mobile/package.json'));
 const {Resvg}=require('@resvg/resvg-js');
-const check=process.argv.includes('--check'),pilot=process.argv.includes('--pilot');
+const check=args.includes('--check'),pilot=args.includes('--pilot');
 const out=path.join(root,'apps/mobile/assets/game-covers');
 const evidence=path.join(root,'openspec/changes/078-game-cover-visual-identities/evidence');
 const font=path.join(root,'apps/mobile/assets/fonts/Manrope-Bold.ttf');
@@ -26,11 +47,20 @@ for(const module of ['memory-attention-speed','math-language-logic','spatial-fle
   const file=path.join(root,`scripts/artwork/${module}.mjs`);
   if(fs.existsSync(file)){const m=await import(`./${module}.mjs`);for(const id of Object.keys(m.SCENES)){if(scenes[id])throw Error(`Duplicate ${id}`);}Object.assign(scenes,m.SCENES);}
 }
-// All 42 covers compile deterministically through the flat-2D Atelier SVG pipeline.
+// Registered game covers compile deterministically through the flat-2D Atelier SVG pipeline.
 const games=fs.readdirSync(path.join(root,'apps/mobile/src/games')).flatMap(dir=>{
   const f=path.join(root,'apps/mobile/src/games',dir,'game.json');return fs.existsSync(f)?[JSON.parse(fs.readFileSync(f,'utf8'))]:[];
 }).sort((a,b)=>a.id.localeCompare(b.id));
-if(!pilot&&(games.length===0||games.some(g=>!scenes[g.id])||Object.keys(scenes).some(id=>!games.some(g=>g.id===id))))throw Error(`Exact 1:1 cover mappings required for all ${games.length} registered games`);
+const registeredIds=new Set(games.map(g=>g.id));
+const missing=games.map(g=>g.id).filter(id=>!scenes[id]).sort();
+const extra=Object.keys(scenes).filter(id=>!registeredIds.has(id)).sort();
+if(!pilot&&(games.length===0||missing.length>0||extra.length>0)){
+  const details=[];
+  if(games.length===0)details.push('No registered games found under apps/mobile/src/games');
+  if(missing.length>0)details.push(`Missing cover scenes (${missing.length}): ${missing.join(', ')}`);
+  if(extra.length>0)details.push(`Extra cover scenes (${extra.length}): ${extra.join(', ')}`);
+  throw Error(`Exact 1:1 cover mappings required for all ${games.length} registered games.\n${details.join('\n')}`);
+}
 const entries=[],preview=[],matrix=[];
 for(const game of games){
   const s=scenes[game.id];if(!s)continue;

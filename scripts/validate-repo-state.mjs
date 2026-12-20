@@ -1,14 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-// The validated root is the CALLER'S CWD by contract: the repo-state test
-// suite (src/governance/__tests__/repo-state.test.ts) runs this script against
-// synthetic fixture trees to prove each failure class, and CI runs it against
-// the checkout. Do NOT switch this to a script-relative root — that silently
-// repointed fixture runs at the real repository and made negative tests pass
-// vacuously (caught by that suite on 2026-10-19).
-const root = process.cwd();
+const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function isInsideSubdir(parent, child) {
+  const normalize = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const rel = path.relative(normalize(parent), normalize(child));
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+// Synthetic fixture tests (src/governance/__tests__/repo-state.test.ts) invoke
+// this script with cwd set to a temp directory outside the repository so each
+// failure class runs against the fixture tree instead of the real checkout.
+// When invoked from a repository subdirectory (e.g. apps/mobile) that is not
+// itself a fixture root, resolve up to the repository root.
+function resolveValidatedRoot() {
+  const cwd = path.resolve(process.cwd());
+  if (isInsideSubdir(scriptRoot, cwd) && !fs.existsSync(path.join(cwd, '.agent', 'GOVERNANCE.json'))) {
+    return scriptRoot;
+  }
+  return cwd;
+}
+
+const root = resolveValidatedRoot();
 const required = [
   'README.md',
   'AGENTS.md',

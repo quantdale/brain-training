@@ -34,10 +34,13 @@ const ALLOWLIST_WARN_WINDOW_DAYS = 45;
  * Procedural: generator.ts
  * Curated: content-validation.ts, content/pack.json, content/*.ts
  * Hybrid: generator.ts, content/*.ts
+ * Studio: engine.ts (consolidates generation, difficulty, and scoring)
  */
 const CHALLENGE_IDENTITY_PATTERNS = {
-  // All games have a generator
+  // All classic games have a generator
   generator: 'generator.ts',
+  // Studio games consolidate generation, difficulty, and scoring in engine.ts
+  engine: 'engine.ts',
   // Games with content banks have these
   contentPack: 'content/pack.json',
   contentBank: /^content\/.+\.ts$/,
@@ -123,6 +126,9 @@ function isChallengeIdentityFile(filePath, gameId) {
   if (relativePath === CHALLENGE_IDENTITY_PATTERNS.generator) {
     return true;
   }
+  if (relativePath === CHALLENGE_IDENTITY_PATTERNS.engine) {
+    return true;
+  }
   if (relativePath === CHALLENGE_IDENTITY_PATTERNS.contentPack) {
     return true;
   }
@@ -187,10 +193,13 @@ function extractRelativeImports(sourceText) {
 
 /**
  * Resolve transitive local helper dependencies inside `apps/mobile/src/games/<gameId>/`
- * for each provenance domain (`generator`, `scoring`, `content`).
+ * for each provenance domain (`generator`, `scoring`, `content`, `engine`).
  */
 function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
   const gameDir = join(GAMES_DIR, gameId);
+  // Version metadata files are updated *to* record bumps; never treat them as
+  // challenge-identity logic when re-exported by engine.ts or helpers.
+  const VERSION_METADATA_FILES = new Set(['versions.ts', 'game.json']);
   const readRel =
     readLocalFile ??
     ((relPath) => {
@@ -240,7 +249,7 @@ function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
       if (rel.endsWith('.json')) continue;
       for (const spec of extractRelativeImports(content)) {
         const target = resolveImportTarget(rel, spec);
-        if (target && !visited.has(target)) {
+        if (target && !VERSION_METADATA_FILES.has(target) && !visited.has(target)) {
           queue.push(target);
         }
       }
@@ -259,6 +268,7 @@ function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
     generator: traceDomain(['generator.ts', 'difficulty.ts']),
     scoring: traceDomain(['scoring.ts']),
     content: traceDomain(contentEntries),
+    engine: traceDomain(['engine.ts']),
   };
 }
 
@@ -330,12 +340,16 @@ function getGameVersions(gameId, source = 'current', baseRef = null) {
         ? readFileSync(gameJsonPath, 'utf8')
         : null
       : readBaseFile(baseRef, `apps/mobile/src/games/${gameId}/game.json`);
+  // Legacy studio revisions stored SCORING_VERSION inline in engine.ts before
+  // versions.ts was extracted. Allow reading the base snapshot from engine.ts
+  // while keeping current checkouts strictly bound to versions.ts.
   const versionsText =
     source === 'current'
       ? existsSync(versionsPath)
         ? readFileSync(versionsPath, 'utf8')
         : null
-      : readBaseFile(baseRef, `apps/mobile/src/games/${gameId}/versions.ts`);
+      : (readBaseFile(baseRef, `apps/mobile/src/games/${gameId}/versions.ts`) ??
+          readBaseFile(baseRef, `apps/mobile/src/games/${gameId}/engine.ts`));
 
   if (gameJsonText === null || versionsText === null) return null;
 
@@ -540,6 +554,7 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
   for (const [gameId, files] of Object.entries(changedByGame)) {
     const prefix = `apps/mobile/src/games/${gameId}/`;
     const graph = resolveIdentityGraphFn(gameId);
+    const engineGraph = graph.engine ?? new Set();
     const relOf = (f) => (f.startsWith(prefix) ? f.slice(prefix.length) : f);
     // Check if any direct OR transitively-imported challenge identity files changed
     const challengeFiles = files.filter((f) => {
@@ -548,7 +563,8 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
         isChallengeIdentityFile(f, gameId) ||
         graph.generator.has(rel) ||
         graph.scoring.has(rel) ||
-        graph.content.has(rel)
+        graph.content.has(rel) ||
+        engineGraph.has(rel)
       );
     });
     if (challengeFiles.length === 0) continue;
@@ -572,6 +588,8 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
         baseVersions,
         needsGeneratorBump: false,
         needsContentBump: false,
+        needsScoringBump: false,
+        needsEngineBump: false,
         reason: 'Current game version metadata is missing or malformed',
       });
       continue;
@@ -597,6 +615,11 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
       const rel = relOf(f);
       return rel === 'scoring.ts' || graph.scoring.has(rel);
     });
+    // Studio engine.ts and its local helpers → generatorVersion and/or SCORING_VERSION domain.
+    const hasEngineChange = unlistedFiles.some((f) => {
+      const rel = relOf(f);
+      return rel === 'engine.ts' || engineGraph.has(rel);
+    });
 
     const generatorComparison = baseVersions
       ? compareSemver(versions.generatorVersion, baseVersions.generatorVersion)
@@ -618,26 +641,31 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
       packSemver(versions.scoringVersion) !== null &&
       packSemver(baseVersions.scoringVersion) !== null &&
       packSemver(versions.scoringVersion) > packSemver(baseVersions.scoringVersion);
-    const needsGeneratorBump =
-      hasGeneratorChange &&
-      (!baseVersions || generatorComparison === null || generatorComparison <= 0 || !generatorPackedIncrease);
-    const needsContentBump =
-      hasContentChange &&
-      (versions.contentVersion === null ||
-        !baseVersions ||
-        baseVersions.contentVersion === null ||
-        contentComparison === null ||
-        contentComparison <= 0);
-    const needsScoringBump =
-      hasScoringChange &&
-      (versions.scoringVersion === null ||
-        !baseVersions ||
-        baseVersions.scoringVersion === null ||
-        scoringComparison === null ||
-        scoringComparison <= 0 ||
-        !scoringPackedIncrease);
+    const generatorBumped =
+      Boolean(baseVersions) &&
+      generatorComparison !== null &&
+      generatorComparison > 0 &&
+      Boolean(generatorPackedIncrease);
+    const contentBumped =
+      Boolean(baseVersions) &&
+      versions.contentVersion !== null &&
+      baseVersions.contentVersion !== null &&
+      contentComparison !== null &&
+      contentComparison > 0;
+    const scoringBumped =
+      Boolean(baseVersions) &&
+      versions.scoringVersion !== null &&
+      baseVersions.scoringVersion !== null &&
+      scoringComparison !== null &&
+      scoringComparison > 0 &&
+      Boolean(scoringPackedIncrease);
 
-    if (needsGeneratorBump || needsContentBump || needsScoringBump) {
+    const needsGeneratorBump = hasGeneratorChange && !generatorBumped;
+    const needsContentBump = hasContentChange && !contentBumped;
+    const needsScoringBump = hasScoringChange && !scoringBumped;
+    const needsEngineBump = hasEngineChange && !generatorBumped && !scoringBumped;
+
+    if (needsGeneratorBump || needsContentBump || needsScoringBump || needsEngineBump) {
       drifts.push({
         gameId,
         files: unlistedFiles,
@@ -646,6 +674,7 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
         needsGeneratorBump,
         needsContentBump,
         needsScoringBump,
+        needsEngineBump,
         reason: baseVersions
           ? 'Challenge identity changed without a strictly increasing version'
           : 'Challenge identity file is new or its base version metadata is unavailable',
@@ -931,7 +960,81 @@ function selfTest() {
     JSON.stringify({ v1: packSemver('1.0.0'), overflow: packSemver('1.1000.0') }),
   );
 
-  // 4. Shipped catalog behavior-level provenance check passes across all games.
+  // 4. Studio engine.ts and its transitive local helpers require bumping
+  //    generatorVersion and/or SCORING_VERSION; re-exported versions.ts is
+  //    metadata and must not self-trigger drift.
+  const studioGraph = resolveTransitiveIdentityGraph('synthetic-studio', (rel) => {
+    const files = {
+      'engine.ts':
+        "export { SCORING_VERSION } from './versions';\nimport { buildRound } from './studio-helper';\n",
+      'studio-helper.ts': 'export function buildRound() { return 1; }\n',
+      'versions.ts': "export const SCORING_VERSION = '1.0.0';\n",
+    };
+    return files[rel] ?? null;
+  });
+  check(
+    'studio engine graph includes local helper and excludes versions.ts',
+    studioGraph.engine.has('engine.ts') &&
+      studioGraph.engine.has('studio-helper.ts') &&
+      !studioGraph.engine.has('versions.ts'),
+    JSON.stringify([...studioGraph.engine]),
+  );
+
+  const studioEngineDrift = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic-studio/engine.ts']),
+    getGameVersions: versions('1.0.0', '1.0.0'),
+    resolveIdentityGraph: () => studioGraph,
+  });
+  check(
+    'studio engine.ts edit without version bump fails closed',
+    studioEngineDrift.valid === false &&
+      studioEngineDrift.drifts.length === 1 &&
+      studioEngineDrift.drifts[0].needsEngineBump === true,
+    JSON.stringify(studioEngineDrift),
+  );
+
+  const studioHelperDrift = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic-studio/studio-helper.ts']),
+    getGameVersions: versions('1.0.0', '1.0.0'),
+    resolveIdentityGraph: () => studioGraph,
+  });
+  check(
+    'transitive studio engine helper edit without bump fails closed',
+    studioHelperDrift.valid === false &&
+      studioHelperDrift.drifts.length === 1 &&
+      studioHelperDrift.drifts[0].needsEngineBump === true,
+    JSON.stringify(studioHelperDrift),
+  );
+
+  const studioBumpedGen = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic-studio/engine.ts']),
+    getGameVersions: (gameId, source) =>
+      versions(source === 'base' ? '1.0.0' : '1.1.0', '1.0.0')(gameId, source),
+    resolveIdentityGraph: () => studioGraph,
+  });
+  check(
+    'studio engine.ts edit with generatorVersion bump passes',
+    studioBumpedGen.valid === true,
+    JSON.stringify(studioBumpedGen),
+  );
+
+  const studioBumpedScoring = validate('fixture-base', {
+    loadAllowlist: () => ({}),
+    getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic-studio/engine.ts']),
+    getGameVersions: (gameId, source) =>
+      versions('1.0.0', source === 'base' ? '1.0.0' : '1.0.1')(gameId, source),
+    resolveIdentityGraph: () => studioGraph,
+  });
+  check(
+    'studio engine.ts edit with SCORING_VERSION bump passes',
+    studioBumpedScoring.valid === true,
+    JSON.stringify(studioBumpedScoring),
+  );
+
+  // 5. Shipped catalog behavior-level provenance check passes across all games.
   const catalogBehavior = verifyCatalogProvenanceBehavior();
   check(
     'shipped game catalog passes behavior-level version packing and export checks',
@@ -961,6 +1064,7 @@ function generateAllowlist() {
     const gameDir = join(GAMES_DIR, gameId);
     const files = [
       join(gameDir, 'generator.ts'),
+      join(gameDir, 'engine.ts'),
       join(gameDir, 'content', 'pack.json'),
       join(gameDir, 'content-validation.ts'),
     ];
@@ -1063,6 +1167,11 @@ const runMain = () => {
         }
         if (drift.needsScoringBump) {
           console.error(`    Scoring version bump needed (current: ${drift.currentVersions.scoringVersion})`);
+        }
+        if (drift.needsEngineBump) {
+          console.error(
+            `    Engine change requires bumping generatorVersion (current: ${drift.currentVersions.generatorVersion}) and/or SCORING_VERSION (current: ${drift.currentVersions.scoringVersion})`,
+          );
         }
         if (drift.reason) {
           console.error(`    ${drift.reason}`);

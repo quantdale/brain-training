@@ -1,15 +1,33 @@
 #!/usr/bin/env node
-/** Deterministic tactile marimba & wood-block SFX synthesizer.
+/**
+ * Deterministic tactile marimba & wood-block SFX synthesizer.
  * Generates 7 crisp 1ch 16-bit 44.1 kHz PCM WAV cues in apps/mobile/assets/sfx/.
- * `--check` verifies every emitted byte without modifying the checkout.
+ *
+ * Usage:
+ *   node scripts/audio/generate-sfx.mjs [--check] [--help]
+ *     --check   verify every emitted byte without modifying the checkout
+ *     --help    print usage and exit 0
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const USAGE = 'Usage: node scripts/audio/generate-sfx.mjs [--check] [--help]';
+const args = process.argv.slice(2);
+for (const a of args) {
+  if (a === '--check' || a === '--help') continue;
+  console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
+  console.error(USAGE);
+  process.exit(2);
+}
+if (args.includes('--help')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const outDir = path.join(root, 'apps/mobile/assets/sfx');
-const check = process.argv.includes('--check');
+const check = args.includes('--check');
 
 const SAMPLE_RATE = 44_100;
 const TWO_PI = Math.PI * 2;

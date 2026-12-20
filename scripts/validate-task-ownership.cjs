@@ -6,13 +6,16 @@
  *  - no two parallel coder packets may claim overlapping write surfaces
  *    (unless a surface is explicitly shared);
  *  - coder write surfaces must not be orchestrator-only surfaces;
- *  - coder write surfaces must not be generated outputs.
+ *  - coder write surfaces must not be generated outputs;
+ *  - coder write surfaces must not overlap top-level or per-packet prohibited surfaces.
  *
  * CommonJS so it runs under `node` directly AND is `require()`-able by jest
  * without --experimental-vm-modules.
  */
 const fs = require('node:fs');
 const path = require('node:path');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
 
 function dirname(p) {
   const i = p.lastIndexOf('/');
@@ -54,8 +57,8 @@ function globOverlap(a, b) {
     if (na.recursive || nb.recursive) return true;
     return na.concrete && nb.concrete && na.full === nb.full;
   }
-  if (isPrefix(na.base, nb.base)) return nb.recursive;
-  if (isPrefix(nb.base, na.base)) return na.recursive;
+  if (isPrefix(na.base, nb.base)) return na.recursive;
+  if (isPrefix(nb.base, na.base)) return nb.recursive;
   return false;
 }
 
@@ -83,32 +86,24 @@ function overlapsViaExample(coderSurface, protectedPattern) {
   return false;
 }
 
+function surfacesOverlap(surface, pattern) {
+  return globOverlap(pattern, surface) || globMatch(pattern, surface) || overlapsViaExample(surface, pattern);
+}
+
 function validateTaskOwnership(config) {
   const errors = [];
   const packets = config.parallelPackets || [];
   const orchestratorOnly = config.orchestratorOnlySurfaces || [];
   const generated = config.generatedFilePatterns || [];
+  const prohibited = config.prohibitedSurfaces || [];
 
   // Change binding — while work is executable, bind to the ACTIVE campaign;
   // after a terminal VALIDATED closure, bind to the recorded last campaign so
   // the historical ownership record remains attributable without pretending
-  // that packets are still active. Resolve repo root by walking up from cwd to
-  // find .agent/GOVERNANCE.json (jest runs with cwd apps/mobile).
+  // that packets are still active. Resolve repo root from this script's
+  // location (`REPO_ROOT`) so validation is CWD-independent.
   try {
-    const fs2 = require('node:fs');
-    const path2 = require('node:path');
-    function findRepoRoot(start) {
-      let cur = path2.resolve(start);
-      for (let i = 0; i < 6; i++) {
-        if (fs2.existsSync(path2.join(cur, '.agent/GOVERNANCE.json'))) return cur;
-        const parent = path2.dirname(cur);
-        if (parent === cur) break;
-        cur = parent;
-      }
-      return path2.resolve(process.cwd());
-    }
-    const repoRoot = findRepoRoot(process.cwd());
-    const gov = JSON.parse(fs2.readFileSync(path2.join(repoRoot, '.agent/GOVERNANCE.json'), 'utf8'));
+    const gov = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.agent', 'GOVERNANCE.json'), 'utf8'));
     const terminal = gov.activeCampaign === null;
     const governedCampaign = terminal ? gov.lastCampaign : gov.activeCampaign;
     const governedStatus = terminal ? gov.lastCampaignStatus : 'ACTIVE';
@@ -119,10 +114,10 @@ function validateTaskOwnership(config) {
       errors.push(`Ownership change '${config.change}' does not match GOVERNANCE ${terminal ? 'lastCampaign' : 'activeCampaign'} '${governedCampaign}'.`);
     }
     const changePath = typeof governedCampaign === 'string'
-      ? path2.join(repoRoot, 'openspec', 'changes', governedCampaign, 'change.json')
+      ? path.join(REPO_ROOT, 'openspec', 'changes', governedCampaign, 'change.json')
       : null;
-    if (changePath && fs2.existsSync(changePath)) {
-      const meta = JSON.parse(fs2.readFileSync(changePath, 'utf8'));
+    if (changePath && fs.existsSync(changePath)) {
+      const meta = JSON.parse(fs.readFileSync(changePath, 'utf8'));
       if (config.change !== meta.id) {
         errors.push(`Ownership change '${config.change}' does not match governed OpenSpec change id '${meta.id}'.`);
       }
@@ -153,18 +148,33 @@ function validateTaskOwnership(config) {
   }
 
   for (const packet of packets) {
+    const packetProhibited = packet.prohibitedSurfaces || [];
     for (const surface of packet.coderWriteSurfaces || []) {
       for (const pattern of orchestratorOnly) {
-        if (globOverlap(pattern, surface) || globMatch(pattern, surface) || overlapsViaExample(surface, pattern)) {
+        if (surfacesOverlap(surface, pattern)) {
           errors.push(
             `Packet ${packet.id}: coder write surface '${surface}' overlaps orchestrator-only surface '${pattern}' (intersection semantics).`,
           );
         }
       }
       for (const pattern of generated) {
-        if (globOverlap(pattern, surface) || globMatch(pattern, surface) || overlapsViaExample(surface, pattern)) {
+        if (surfacesOverlap(surface, pattern)) {
           errors.push(
             `Packet ${packet.id}: coder write surface '${surface}' overlaps generated file pattern '${pattern}' (intersection semantics).`,
+          );
+        }
+      }
+      for (const pattern of prohibited) {
+        if (surfacesOverlap(surface, pattern)) {
+          errors.push(
+            `Packet ${packet.id}: coder write surface '${surface}' overlaps prohibited surface '${pattern}' (intersection semantics).`,
+          );
+        }
+      }
+      for (const pattern of packetProhibited) {
+        if (surfacesOverlap(surface, pattern)) {
+          errors.push(
+            `Packet ${packet.id}: coder write surface '${surface}' overlaps packet-prohibited surface '${pattern}' (intersection semantics).`,
           );
         }
       }
@@ -236,9 +246,9 @@ if (require.main === module) {
     console.error('Usage: node scripts/validate-task-ownership.cjs [<task-ownership.json>]');
     process.exit(2);
   }
-  // Default config resolves from the repo root derived from THIS FILE's
+  // Default config resolves from REPO_ROOT derived from THIS FILE's
   // location (scripts/), not the caller's CWD (explore finding F-5 class).
-  const configPath = argv[0] || path.resolve(__dirname, '..', '.agent', 'task-ownership.json');
+  const configPath = argv[0] || path.join(REPO_ROOT, '.agent', 'task-ownership.json');
   let config;
   try {
     config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
