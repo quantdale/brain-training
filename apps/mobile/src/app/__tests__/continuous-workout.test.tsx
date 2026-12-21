@@ -24,6 +24,7 @@ import type { GameHostView } from '@/components/game-host';
 import type { WorkoutInstance } from '@/db';
 import { getDb } from '@/db';
 import { getValidatedGameModule } from '@/registry/registry';
+import type { DifficultyLevel } from '@/sdk';
 import { buildWorkoutSummary, type WorkoutSessionRef } from '@/workout/summary';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
 import { expectConsoleNoise } from '@/test-utils/console-signal';
@@ -77,8 +78,28 @@ jest.mock('@/registry/registry.generated', () => ({
   },
 }));
 
+const RETIRED_CATALOG: Record<
+  string,
+  { id: string; name: string; primaryCategory: string; retired: boolean }
+> = {
+  'attention-odd-one-out': {
+    id: 'attention-odd-one-out',
+    name: 'Odd One Out',
+    primaryCategory: 'Attention',
+    retired: true,
+  },
+};
+
 jest.mock('@/registry/registry', () => ({
+  getAllGameDefinitions: () => Object.values(GAME_CATALOG),
   getGameDefinition: (id: string) => GAME_CATALOG[id],
+  resolveGameMetadata: (id: string) => {
+    const active = GAME_CATALOG[id];
+    if (active) return { ...active, secondaryDomains: [], retired: false, definition: active };
+    const retired = RETIRED_CATALOG[id];
+    if (retired) return { ...retired, secondaryDomains: [] };
+    return undefined;
+  },
   getValidatedGameModule: jest.fn(),
 }));
 
@@ -107,6 +128,7 @@ function makeSyntheticGameScreen(gameId: string, xpReward: number, coinsReward: 
   return function SyntheticGameScreen() {
     const [view, setView] = useState<GameHostView>('intro');
     const [paused, setPaused] = useState(false);
+    const [difficulty, setDifficulty] = useState<DifficultyLevel>('normal');
 
     return (
       <GameHost
@@ -115,8 +137,8 @@ function makeSyntheticGameScreen(gameId: string, xpReward: number, coinsReward: 
         description={GAME_CATALOG[gameId]?.description}
         view={view}
         paused={paused}
-        difficulty="normal"
-        onSelectDifficulty={() => undefined}
+        difficulty={difficulty}
+        onSelectDifficulty={setDifficulty}
         onStart={() => setView('session')}
         onHelp={() => undefined}
         onPause={() => setPaused(true)}
@@ -125,6 +147,7 @@ function makeSyntheticGameScreen(gameId: string, xpReward: number, coinsReward: 
         score="92">
         {view === 'session' ? (
           <View testID={`active-${gameId}`}>
+            <Text testID={`difficulty-${gameId}`}>{difficulty}</Text>
             <Pressable
               testID={`finish-${gameId}`}
               onPress={() => setView('results')}>
@@ -475,6 +498,7 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
     function FirstPlayMathScreen() {
       const [view, setView] = useState<GameHostView>('intro');
       const [tutorialOpen, setTutorialOpen] = useState(true);
+      const [difficulty, setDifficulty] = useState<DifficultyLevel>('normal');
       return (
         <GameHost
           gameId="leg-tutorial-math"
@@ -492,8 +516,8 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
               </Pressable>
             </View>
           }
-          difficulty="normal"
-          onSelectDifficulty={() => undefined}
+          difficulty={difficulty}
+          onSelectDifficulty={setDifficulty}
           onStart={() => setView('session')}
           onHelp={() => setTutorialOpen(true)}
           onPause={() => undefined}
@@ -745,5 +769,88 @@ describe('ContinuousWorkoutScreen (/workout/[key])', () => {
       await fireEvent.press(screen.getByTestId('workout-continue-next-leg'));
       expect(await screen.findByTestId('active-leg-math')).toBeOnTheScreen();
     });
+  });
+
+  it('defaults daily workout legs to adaptive difficulty and honors explicit ?difficulty= overrides', async () => {
+    const store = createFakeStore(makeDailyWorkout());
+    wireMocks(store);
+
+    const first = await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    expect(await screen.findByTestId('difficulty-leg-memory')).toHaveTextContent('adaptive');
+    await first.unmount();
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08?difficulty=hard' },
+    );
+
+    await fireEvent.press(await screen.findByTestId('workout-begin-leg'));
+    expect(await screen.findByTestId('difficulty-leg-memory')).toHaveTextContent('hard');
+  });
+
+  it('reconciles pre-upgrade retired legs on launch, resolves retired leg titles, and always offers Skip stage on missing loaders', async () => {
+    const reconciledInstance = makeDailyWorkout({
+      gameIds: ['attention-odd-one-out', 'leg-math'],
+      currentIndex: 1,
+      status: 'active',
+    });
+    const store = createFakeStore(reconciledInstance);
+    wireMocks(store);
+
+    const reconcile = jest.fn(async () => ({ ...reconciledInstance }));
+    const dbMock = getDb();
+    (dbMock.workouts as unknown as Record<string, unknown>).reconcile = reconcile;
+
+    const first = await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    expect(await screen.findByTestId('workout-leg-label')).toHaveTextContent('2 / 2');
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    // Completed retired leg resolves its tombstone display name, never a raw slug.
+    expect(screen.getByTestId('workout-stepper')).toBeOnTheScreen();
+    await first.unmount();
+
+    // Missing loader on the FINAL leg still offers "Skip stage" so the player can never deadlock.
+    const unplayableFinal = makeDailyWorkout({
+      gameIds: ['leg-memory', 'attention-odd-one-out'],
+      currentIndex: 1,
+      status: 'active',
+    });
+    const store2 = createFakeStore(unplayableFinal);
+    wireMocks(store2);
+
+    await renderRouter(
+      {
+        index: () => <Text testID="home-screen">Today Home</Text>,
+        'workout/[key]': ContinuousWorkoutScreen,
+      },
+      { initialUrl: '/workout/2026-12-08' },
+    );
+
+    const skipUnavailable = await screen.findByTestId('workout-skip-unavailable');
+    expect(skipUnavailable).toHaveTextContent('Skip stage');
+    await fireEvent.press(skipUnavailable);
+    expect(await screen.findByTestId('workout-runner-summary')).toBeOnTheScreen();
+    // Expand breakdown and confirm retired leg uses tombstone name "Odd One Out", not raw slug.
+    await fireEvent.press(screen.getByTestId('workout-unified-summary-breakdown-toggle'));
+    const retiredRow = screen.getByTestId('workout-unified-summary-outcome-attention-odd-one-out');
+    expect(retiredRow).toHaveTextContent(/Odd One Out/);
+    expect(retiredRow).toHaveTextContent(/Attention/);
   });
 });

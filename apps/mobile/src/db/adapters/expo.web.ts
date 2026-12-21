@@ -150,7 +150,8 @@ function openSnapshotStore(): Promise<IDBDatabase | null> {
     cachedIdbFactory = factory;
   }
   if (!cachedIdb) {
-    cachedIdb = new Promise<IDBDatabase | null>((resolve, reject) => {
+    let syncFailed = false;
+    const pending = new Promise<IDBDatabase | null>((resolve, reject) => {
       try {
         const req = factory.open(IDB_NAME, 1);
         req.onupgradeneeded = () => {
@@ -175,18 +176,28 @@ function openSnapshotStore(): Promise<IDBDatabase | null> {
           resolve(idb);
         };
         req.onerror = () => {
-          cachedIdb = null;
+          if (cachedIdb === pending) {
+            cachedIdb = null;
+          }
           reject(req.error ?? new Error('Failed to open IndexedDB snapshot store'));
         };
         req.onblocked = () => {
-          cachedIdb = null;
+          if (cachedIdb === pending) {
+            cachedIdb = null;
+          }
           reject(new Error('IndexedDB snapshot store open was blocked by another tab'));
         };
       } catch (err) {
-        cachedIdb = null;
+        syncFailed = true;
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     });
+    // Only cache when factory.open() did not throw synchronously so a failed
+    // open never remains pinned in cachedIdb.
+    if (!syncFailed) {
+      cachedIdb = pending;
+    }
+    return pending;
   }
   return cachedIdb;
 }

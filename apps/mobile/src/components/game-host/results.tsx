@@ -28,7 +28,7 @@ import {
   hexAlpha,
   useBrioTheme,
 } from '@/brio/theme';
-import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { performanceBand } from '@/components/shell/format';
 import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber } from '@/components/ui';
@@ -303,7 +303,7 @@ export function GameResults({
   }, [effectivePersistState, gameId]);
 
   // ---- Campaign 023 / 081 unified Peak-End reward moment (single render, no duplicate cards).
-  const prefersReducedMotion = usePrefersReducedMotion();
+  const { reduceAnimations: prefersReducedMotion } = useReducedMotionSetting();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const rewardFiredRef = useRef(false);
 

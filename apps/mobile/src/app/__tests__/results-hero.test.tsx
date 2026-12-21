@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 
+import { getBrioWorldByCategory } from "@/brio/artwork";
 import type { AppDatabase, GameSessionRecord, WorkoutInstance } from "@/db";
 import ResultsScreen from "@/app/results";
 import { registerGameDefinitions } from "@/registry/registry";
@@ -376,5 +377,36 @@ describe("065: personal-best requires exactly one eligible session", () => {
     expect(
       await screen.findByTestId("results-personal-best", {}, { timeout: 5000 }),
     ).toBeOnTheScreen();
+  });
+
+  it("displays a retired session's true primary realm instead of defaulting to Memory", async () => {
+    const retiredSession: GameSessionRecord = {
+      ...makeSession("retired-attention-realm"),
+      gameId: "attention-odd-one-out",
+    };
+    mockDbState.db = makeFakeDb(retiredSession, { earlierAtOrAbove: 2 });
+
+    await act(async () => {
+      renderRouter(
+        { index: () => null, results: ResultsScreen },
+        { initialUrl: `/results?id=${retiredSession.id}` },
+      );
+    });
+
+    expect(
+      await screen.findByTestId("results-game", {}, { timeout: 5000 }),
+    ).toHaveTextContent("Odd One Out");
+    expect(screen.getByTestId("results-retired-badge")).toHaveTextContent(
+      /Visual Search/,
+    );
+    // Attention realm title rather than Memory fallback.
+    const attentionRealm = getBrioWorldByCategory("Attention").realmTitle;
+    const memoryRealm = getBrioWorldByCategory("Memory").realmTitle;
+    expect(attentionRealm).not.toBe(memoryRealm);
+    expect(screen.getAllByText(new RegExp(attentionRealm)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(new RegExp(memoryRealm))).toBeNull();
+    expect(screen.getByTestId("results-play-successor")).toHaveTextContent(
+      /Play Visual Search/,
+    );
   });
 });

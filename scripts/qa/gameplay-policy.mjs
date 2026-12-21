@@ -33,23 +33,20 @@ export function gameMetadata(gameId) {
 
 /**
  * Only transitions whose reducer semantics are genuinely input-independent.
- * Odd One Out changes to round-failed only after its monotonic round timeout;
- * sequence-memory ends at its session time budget; vigilance advances through
- * its generated stream on trial timers and reaches results after the last slot.
- * Pair Recall and other answer-driven games are intentionally absent.
+ * Context Fit transitions to round-timeout on its monotonic round deadline;
+ * Visual Search changes to round-failed on its monotonic round timeout;
+ * vigilance advances through its generated stream on trial timers and reaches
+ * results after the last slot. Pair Recall and other answer-driven games are
+ * intentionally absent.
  */
 export const PASSIVE_GAMEPLAY_POLICY = Object.freeze({
-  'language-word-chain': Object.freeze({
+  'language-context-fit': Object.freeze({
     roundFailureMarkers: Object.freeze(['round-timeout']),
     terminalOnTimer: false,
   }),
-  'attention-odd-one-out': Object.freeze({
+  'attention-visual-search': Object.freeze({
     roundFailureMarkers: Object.freeze(['round-failed']),
     terminalOnTimer: false,
-  }),
-  'memory-sequence-memory': Object.freeze({
-    roundFailureMarkers: Object.freeze([]),
-    terminalOnTimer: true,
   }),
   'attention-sustained-vigilance': Object.freeze({
     roundFailureMarkers: Object.freeze([]),

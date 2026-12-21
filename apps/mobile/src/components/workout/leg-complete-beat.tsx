@@ -31,7 +31,7 @@ import {
 } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, type DomainName } from '@/constants/theme';
 
@@ -86,7 +86,7 @@ export function LegCompleteBeat({
 }: LegCompleteBeatProps) {
   const t = useBrioTheme();
   const mintOn = t.mintOn;
-  const prefersReducedMotion = usePrefersReducedMotion();
+  const { reduceAnimations: prefersReducedMotion } = useReducedMotionSetting();
   const entrance = useMemo(
     () => new Animated.Value(prefersReducedMotion ? 1 : 0),
     [prefersReducedMotion],

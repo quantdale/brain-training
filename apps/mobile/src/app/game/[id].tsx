@@ -21,19 +21,20 @@
  * to prevent unnecessary remounts from component identity changes.
  */
 
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   lazy,
   Suspense,
+  useEffect,
   useMemo,
   useState,
   type ComponentType,
 } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { getBrioWorldByCategory } from "@/brio/artwork";
-import { BrioScreen } from "@/brio/components";
-import { useBrioTheme } from "@/brio/theme";
+import { BrioScreen, TactileButton, TactileCard } from "@/brio/components";
+import { BrioFonts, domainKeyForCategory, useBrioTheme } from "@/brio/theme";
 import {
   GameLaunchParamsProvider,
   useGameLaunchParams,
@@ -44,11 +45,22 @@ import { GameNotReady } from "@/components/game-not-ready";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Radii, Spacing } from "@/constants/theme";
-import { getGameDefinition, getValidatedGameModule } from "@/registry/registry";
+import { getDb } from "@/db";
+import {
+  getGameDefinition,
+  getRetiredGameMetadata,
+  getValidatedGameModule,
+} from "@/registry/registry";
 import { gameScreenLoaders } from "@/registry/registry.generated";
 import { usePersistentTutorialStore } from "@/hooks/use-persistent-tutorial-store";
 import { parseCanonicalGameId } from "@/routing/route-params";
-import { isDifficultyLevel, type DifficultyLevel, type GameScreenProps } from "@/sdk";
+import {
+  isDifficultyLevel,
+  readLastChallengeRating,
+  type DifficultyLevel,
+  type GameScreenProps,
+} from "@/sdk";
+import { gameHref } from "@/workout/routing";
 import { WorkoutSessionLaunchProvider } from "@/workout/session-launch-context";
 import { parseWorkoutLaunchProvenance } from "@/workout/session-provenance";
 
@@ -57,6 +69,7 @@ export { useGameLaunchParams, type GameLaunchParams };
 type RoutedGameScreenProps = GameScreenProps & {
   initialDifficulty?: DifficultyLevel;
   skipIntro?: boolean;
+  adaptiveRating?: number;
 };
 
 /**
@@ -97,6 +110,13 @@ function getLazyGameComponent(gameId: string): ComponentType<RoutedGameScreenPro
   });
   lazyComponentCache.set(gameId, LazyComponent);
   return LazyComponent;
+}
+
+function lookupRetiredGame(gameId: string | null) {
+  if (gameId === null || typeof getRetiredGameMetadata !== "function") {
+    return undefined;
+  }
+  return getRetiredGameMetadata(gameId);
 }
 
 export default function GameScreen() {
@@ -165,14 +185,136 @@ export default function GameScreen() {
   // nothing verified that any game actually accepted the prop, so a screen
   // that renamed or dropped it would have compiled and then been handed an
   // object it did not understand.
-  const tutorialStore = usePersistentTutorialStore(
-    GameScreenComponent === undefined ? undefined : game?.id,
-  );
+  const activeGameIdForHydration =
+    GameScreenComponent === undefined ? undefined : game?.id;
+  const tutorialStore = usePersistentTutorialStore(activeGameIdForHydration);
+
+  // Hydrate the game's most recent persisted challengeRating in parallel with
+  // tutorial hydration so adaptive games warm-start without remounting.
+  const [warmStartState, setWarmStartState] = useState<{
+    readonly gameId: string;
+    readonly rating: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeGameIdForHydration === undefined) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      let db: ReturnType<typeof getDb> | null = null;
+      try {
+        db = getDb();
+      } catch {
+        db = null;
+      }
+      const rating = db
+        ? await readLastChallengeRating(db, activeGameIdForHydration)
+        : null;
+      if (!cancelled) {
+        setWarmStartState({
+          gameId: activeGameIdForHydration,
+          rating,
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGameIdForHydration]);
+
+  const warmStartReady =
+    activeGameIdForHydration === undefined ||
+    (warmStartState !== null &&
+      warmStartState.gameId === activeGameIdForHydration);
+  const warmStartRating =
+    warmStartState !== null &&
+    warmStartState.gameId === activeGameIdForHydration
+      ? warmStartState.rating
+      : null;
 
   const bt = useBrioTheme();
-  const world = getBrioWorldByCategory(game?.primaryCategory);
 
   if (!game) {
+    const retiredGame = lookupRetiredGame(routeGameId);
+    if (retiredGame) {
+      const successorGame = retiredGame.supersededByGameId
+        ? getGameDefinition(retiredGame.supersededByGameId)
+        : undefined;
+      const retiredWorld = getBrioWorldByCategory(retiredGame.primaryCategory);
+      const retiredSwatch =
+        bt.domains[domainKeyForCategory(retiredGame.primaryCategory)];
+      const retiredNote =
+        retiredGame.reason ??
+        (successorGame
+          ? `${retiredGame.name} has been merged into ${successorGame.name}. Your saved history and ratings stay intact.`
+          : `${retiredGame.name} has been retired from the library. Your saved history and ratings stay intact.`);
+
+      return (
+        <BrioScreen
+          scene="realm"
+          realmArt={retiredWorld.art}
+          veilOpacity={bt.dark ? 0.52 : 0.38}>
+          <ScrollView
+            contentContainerStyle={styles.gameScroll}
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.gameColumn}>
+              <TactileCard
+                padding={22}
+                radius={24}
+                backgroundColor={bt.cardGlassStrong}
+                style={styles.retiredCard}
+                testID="game-retired-card">
+                <View
+                  style={[
+                    styles.retiredBadge,
+                    {
+                      backgroundColor: retiredSwatch.soft,
+                      borderColor: retiredSwatch.softBorder,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.retiredBadgeText,
+                      { color: retiredSwatch.softText, fontFamily: BrioFonts.display },
+                    ]}>
+                    Retired · {retiredGame.primaryCategory}
+                  </Text>
+                </View>
+                <ThemedText type="title" testID="game-title">
+                  {retiredGame.name}
+                </ThemedText>
+                <Text
+                  testID="game-retired-note"
+                  style={[
+                    styles.retiredNote,
+                    { color: bt.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  {retiredNote}
+                </Text>
+                <View style={styles.retiredActions}>
+                  {successorGame ? (
+                    <TactileButton
+                      testID="game-retired-successor"
+                      label={`Play ${successorGame.name}`}
+                      tone="primary"
+                      onPress={() => router.replace(gameHref(successorGame.id))}
+                    />
+                  ) : null}
+                  <TactileButton
+                    testID="game-retired-browse"
+                    label="Browse Games"
+                    tone={successorGame ? "surface" : "primary"}
+                    onPress={() => router.replace("/games")}
+                  />
+                </View>
+              </TactileCard>
+            </View>
+          </ScrollView>
+        </BrioScreen>
+      );
+    }
+
     return (
       <BrioScreen scene="observatory">
         <ScrollView
@@ -188,6 +330,8 @@ export default function GameScreen() {
       </BrioScreen>
     );
   }
+
+  const world = getBrioWorldByCategory(game.primaryCategory);
 
   return (
     <BrioScreen
@@ -221,9 +365,10 @@ export default function GameScreen() {
         </>
       )}
       {GameScreenComponent ? (
-        tutorialStore === null ? (
-          // Hold the loading presentation until the persisted tutorial row is
-          // known; mounting early would flash the first-play tutorial.
+        tutorialStore === null || !warmStartReady ? (
+          // Hold the loading presentation until the persisted tutorial row and
+          // warm-start adaptive rating are known; mounting early would flash
+          // the first-play tutorial or miss the warm-start rating.
           <GameNotReady variant="loading" />
         ) : (
           <ErrorBoundary
@@ -255,6 +400,9 @@ export default function GameScreen() {
                       ? { initialDifficulty: launchParams.initialDifficulty }
                       : {})}
                     {...(launchParams.skipIntro ? { skipIntro: true } : {})}
+                    {...(warmStartRating !== null
+                      ? { adaptiveRating: warmStartRating }
+                      : {})}
                   />
                 </WorkoutSessionLaunchProvider>
               </GameLaunchParamsProvider>
@@ -288,5 +436,28 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     paddingVertical: Spacing.half,
     paddingHorizontal: Spacing.twoHalf,
+  },
+  retiredCard: {
+    gap: Spacing.three,
+  },
+  retiredBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  retiredBadgeText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  retiredNote: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  retiredActions: {
+    gap: Spacing.two,
+    marginTop: Spacing.one,
   },
 });

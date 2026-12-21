@@ -12,7 +12,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Animated } from 'react-native';
 
+import { SettingsProvider } from '@/components/settings/settings-provider';
 import { expectConsoleNoise } from '@/test-utils';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
 import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
@@ -295,5 +297,28 @@ describe('GameResults Peak-End unification and Retry Save (Packet 1B-4)', () => 
     expect(retryBtn).toHaveTextContent('Retry Save');
     await fireEvent.press(retryBtn);
     expect(onRetrySave).toHaveBeenCalledTimes(1);
+  });
+
+  it('honors Camp in-app reduceAnimations override in GameResults reward entrance', async () => {
+    const timingSpy = jest.spyOn(Animated, 'timing');
+    timingSpy.mockClear();
+
+    await render(
+      <SettingsProvider initialReduceAnimations={true}>
+        <GameResults
+          gameId="demo"
+          normalizedResult={0.85}
+          persistState="succeeded"
+          reward={{ xp: 40, coins: 8 }}
+          onRestart={() => {}}
+          onQuit={() => {}}>
+          <></>
+        </GameResults>
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByTestId('demo.reward')).toBeTruthy();
+    expect(timingSpy).not.toHaveBeenCalled();
+    timingSpy.mockRestore();
   });
 });

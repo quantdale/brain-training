@@ -419,7 +419,7 @@ test('N11: passive timeout completion is distinguishable from answer-driven comp
 
 test('N12: screenshot captured from the wrong game fails identity and yields level 0', () => {
   const rec = runRecord({
-    observations: [gameObs(1, { controls: ['intro', 'start'], observedGameId: 'language-word-chain' })],
+    observations: [gameObs(1, { controls: ['intro', 'start'], observedGameId: 'language-context-fit' })],
     events: [event(1, { action: 'deeplink', actionAcknowledged: null })],
   });
   const axes = deriveCapabilities(rec);
@@ -811,12 +811,12 @@ test('R1: language-word-chain v1 milestones must not classify L2 nor complete L1
   // The control log shows the tutorial surface persisted through every phase
   // (tutorial-next -> tutorial-chain/options -> tutorial-done).
   const rec = runRecord({
-    gameId: 'language-word-chain',
+    gameId: 'language-context-fit',
     executionAttemptId: 'attempt-lwc-v1',
     observations: [
-      gameObs(1, { observedGameId: 'language-word-chain', controls: ['tutorial', 'tutorial-next'] }),
-      gameObs(2, { observedGameId: 'language-word-chain', controls: ['tutorial', 'tutorial-demo-status', 'tutorial-chain', 'option.0', 'option.1', 'option.2'] }),
-      gameObs(3, { observedGameId: 'language-word-chain', controls: ['tutorial', 'tutorial-done', 'tutorial-done-lip'] }),
+      gameObs(1, { observedGameId: 'language-context-fit', controls: ['tutorial', 'tutorial-next'] }),
+      gameObs(2, { observedGameId: 'language-context-fit', controls: ['tutorial', 'tutorial-demo-status', 'tutorial-chain', 'option.0', 'option.1', 'option.2'] }),
+      gameObs(3, { observedGameId: 'language-context-fit', controls: ['tutorial', 'tutorial-done', 'tutorial-done-lip'] }),
     ],
     events: [
       // The v1 "input submitted" claim: a tap executed on the tutorial surface.
@@ -1062,7 +1062,7 @@ for (const seq of [1, 2]) {
 
   test(`T04: passive round event needs its own hierarchy at endpoint obs#${seq}`, () => {
     const rec = runRecord({
-      gameId: 'attention-odd-one-out',
+      gameId: 'attention-visual-search',
       observations: [playingObs(1), playingObs(2, { controls: ['stage', 'round.1', 'round-failed'] })],
     });
     assert.equal(deriveCapabilities(rec).autonomousGameplayEvent.status, AxisStatus.VERIFIED);

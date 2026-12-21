@@ -176,4 +176,27 @@ describe('V4 selectWeightedRerollWorkout & nextWorkoutAfterReroll', () => {
     const overlap = next.filter((g) => yesterdayIds.has(g.id)).length;
     expect(overlap).toBeLessThanOrEqual(MAX_OVERLAP_WITH_YESTERDAY);
   });
+
+  it('supports default previousGames, explicit context override, and explicit nowMs in reroll helpers', () => {
+    const ctx = buildWorkoutV3Context({ ratings: RATINGS, nowMs: 1_700_000_000_000 });
+    const direct = selectWeightedRerollWorkout({
+      games,
+      date: '2026-08-16',
+      attemptsUsed: 0,
+      context: ctx,
+      length: 'short',
+    });
+    expect(direct.games).toHaveLength(2);
+
+    const withContext = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 0, [], {
+      context: ctx,
+      length: 'short',
+    });
+    expect(ids(withContext)).toEqual(ids(direct.games));
+
+    const withNowMs = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 0, [], {
+      nowMs: 1_700_000_000_000,
+    });
+    expect(withNowMs).toHaveLength(4);
+  });
 });

@@ -61,7 +61,7 @@ import {
 } from '@/brio/theme';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { showToast } from '@/components/ui/toast';
-import { getAllGameDefinitions, getPlayableGames } from '@/registry/registry';
+import { getPlayableGames, resolveGameMetadata } from '@/registry/registry';
 import type { GameDefinition } from '@/sdk';
 import { effectiveCurrent, reconstructStreak } from '@/streaks';
 import type { DailyRitualLength } from '@/workout/templates';
@@ -74,6 +74,13 @@ const NODE_SIZE = 66;
 const ROW_HEIGHT = 102;
 const TRAIL_TOP_PAD = 14;
 const TRAIL_BOTTOM_PAD = 10;
+
+interface QuestStop {
+  readonly id: string;
+  readonly name: string;
+  readonly primaryCategory: string | undefined;
+  readonly retired: boolean;
+}
 
 interface StreakDayCell {
   readonly key: string;
@@ -186,14 +193,7 @@ export default function BrioTodayScreen() {
     evidenceReady: j.hasData,
   });
 
-  const allGames = useMemo(() => getAllGameDefinitions(), []);
   const playableGames = useMemo(() => getPlayableGames(), []);
-
-  const gameById = useMemo(() => {
-    const map = new Map<string, GameDefinition>();
-    for (const g of allGames) map.set(g.id, g);
-    return map;
-  }, [allGames]);
 
   const playableById = useMemo(() => {
     const map = new Map<string, GameDefinition>();
@@ -202,12 +202,21 @@ export default function BrioTodayScreen() {
   }, [playableGames]);
 
   const inst = w.instance;
-  const stops: GameDefinition[] = useMemo(() => {
+  // Preserve a 1-to-1 mapping with `inst.gameIds` so historical retired legs
+  // in the played prefix never shift `currentIndex`, `skippedIndices`, or
+  // completed counts out of alignment.
+  const stops: QuestStop[] = useMemo(() => {
     if (!inst) return [];
-    return inst.gameIds
-      .map((id) => gameById.get(id))
-      .filter((g): g is GameDefinition => g !== undefined);
-  }, [inst, gameById]);
+    return inst.gameIds.map((id) => {
+      const meta = resolveGameMetadata(id);
+      return {
+        id,
+        name: meta?.name ?? id,
+        primaryCategory: meta?.primaryCategory,
+        retired: meta ? meta.retired : true,
+      };
+    });
+  }, [inst]);
 
   const currentIndex = inst?.currentIndex ?? 0;
   const skippedSet = useMemo(
@@ -891,12 +900,13 @@ export default function BrioTodayScreen() {
                       (isCompleted || idx < currentIndex) && !skippedSet.has(idx);
                     const skipped =
                       (isCompleted || idx < currentIndex) && skippedSet.has(idx);
-                    const isCurrent = !isCompleted && idx === currentIndex;
+                    const isCurrent = !isCompleted && idx === currentIndex && !stop.retired;
                     const isLocked = !isCompleted && idx > currentIndex;
+                    const isRetiredUnavailable = stop.retired && !done && !skipped;
                     const isLeft = idx % 2 === 0;
-                    const stopDisabled = !inst || isLocked;
+                    const stopDisabled = !inst || isLocked || stop.retired;
                     const handleStopPress = () => {
-                      if (!inst || isLocked) return;
+                      if (stopDisabled) return;
                       if (isCurrent || isCompleted) {
                         handleLaunchWorkout();
                         return;
@@ -908,7 +918,7 @@ export default function BrioTodayScreen() {
                       ? t.primary
                       : done
                         ? t.mint
-                        : skipped
+                        : skipped || isRetiredUnavailable
                           ? t.border
                           : hexAlpha(world.accent, t.dark ? 0.85 : 0.78);
 
@@ -916,7 +926,7 @@ export default function BrioTodayScreen() {
                       ? t.primaryLip
                       : done
                         ? t.mintLip
-                        : skipped
+                        : skipped || isRetiredUnavailable
                           ? t.cardLip
                           : world.lip;
 
@@ -976,7 +986,9 @@ export default function BrioTodayScreen() {
                             source={world.art}
                             style={[
                               styles.artCover,
-                              skipped ? styles.skippedArtFade : null,
+                              skipped || isRetiredUnavailable
+                                ? styles.skippedArtFade
+                                : null,
                             ]}
                             resizeMode="cover"
                             accessibilityIgnoresInvertColors
@@ -1026,7 +1038,7 @@ export default function BrioTodayScreen() {
                             ]}>
                             <Check size={13} color="#FFFFFF" strokeWidth={3} />
                           </View>
-                        ) : skipped ? (
+                        ) : skipped || isRetiredUnavailable ? (
                           <View
                             style={[
                               styles.nodeCornerSeal,
@@ -1071,6 +1083,20 @@ export default function BrioTodayScreen() {
                       </View>
                     );
 
+                    const stopStatusLabel = done
+                      ? stop.retired
+                        ? ', completed, retired game'
+                        : ', completed'
+                      : skipped
+                        ? stop.retired
+                          ? ', skipped, retired game'
+                          : ', skipped'
+                        : isRetiredUnavailable
+                          ? ', retired game, unavailable'
+                          : isCurrent
+                            ? ', play next'
+                            : ', locked until earlier stages are complete';
+
                     return (
                       <BrioPressable
                         key={`${stop.id}-${idx}`}
@@ -1078,7 +1104,7 @@ export default function BrioTodayScreen() {
                         haptic={stopDisabled ? 'none' : 'light'}
                         disabled={stopDisabled}
                         onPress={handleStopPress}
-                        accessibilityLabel={`Stage ${idx + 1}: ${stop.name}, ${world.realmTitle}, ${world.name}${done ? ', completed' : skipped ? ', skipped' : isCurrent ? ', play next' : ', locked until earlier stages are complete'}`}
+                        accessibilityLabel={`Stage ${idx + 1}: ${stop.name}, ${world.realmTitle}, ${world.name}${stopStatusLabel}`}
                         style={[
                           styles.trailRow,
                           {
@@ -1166,6 +1192,17 @@ export default function BrioTodayScreen() {
                                 ]}>
                                 Skipped
                               </Text>
+                            ) : isRetiredUnavailable ? (
+                              <Text
+                                style={[
+                                  styles.nodeStatusTag,
+                                  {
+                                    color: t.inkMuted,
+                                    fontFamily: BrioFonts.sans,
+                                  },
+                                ]}>
+                                Retired
+                              </Text>
                             ) : isCurrent ? (
                               <View
                                 style={[
@@ -1193,7 +1230,10 @@ export default function BrioTodayScreen() {
                             style={[
                               styles.nodeGameTitle,
                               {
-                                color: skipped ? t.inkSecondary : t.ink,
+                                color:
+                                  skipped || isRetiredUnavailable
+                                    ? t.inkSecondary
+                                    : t.ink,
                                 fontFamily: BrioFonts.display,
                               },
                             ]}>

@@ -866,8 +866,8 @@ export default function DataManagementScreen() {
               </ScrollView>
               <ThemedText type="caption" themeColor="textSecondary">
                 Full backup is {exportText.length} characters. This preview is
-                truncated — share the file or load it from Saved Backups
-                instead of copying by hand.
+                truncated — {isWeb ? "download the file" : "share the file"} or
+                load it from Saved Backups instead of copying by hand.
               </ThemedText>
             </View>
           ) : null}
@@ -1186,8 +1186,9 @@ export default function DataManagementScreen() {
               </ThemedText>
               {preview.mode === "replace" && (
                 <ThemedText type="caption" themeColor="warningText">
-                  Replace erases everything currently on this phone before
-                  restoring the backup.
+                  {isWeb
+                    ? "Replace erases everything currently in this browser before restoring the backup."
+                    : "Replace erases everything currently on this phone before restoring the backup."}
                 </ThemedText>
               )}
               {preview.valid && preview.forwardCompatibility?.lossy && (
@@ -1292,10 +1293,9 @@ export default function DataManagementScreen() {
             ink="dangerText"
           />
           <ThemedText type="caption" themeColor="textSecondary">
-            Permanently deletes every session, rating, coin ledger entry,
-            quest, achievement and setting on this phone. There is no account
-            or sync copy of your live data to fall back on. Export a backup
-            first — you cannot undo this unless you have one.
+            {isWeb
+              ? "Permanently deletes every session, rating, coin ledger entry, quest, achievement and setting in this browser. There is no account or sync copy of your live data to fall back on. Export a backup first — you cannot undo this unless you have one."
+              : "Permanently deletes every session, rating, coin ledger entry, quest, achievement and setting on this phone. There is no account or sync copy of your live data to fall back on. Export a backup first — you cannot undo this unless you have one."}
           </ThemedText>
           <View style={styles.row}>
             <Button
@@ -1346,9 +1346,9 @@ export default function DataManagementScreen() {
       <Card variant="outlined" testID="data-privacy" style={styles.card}>
         <ThemedText type="label">Where your data lives</ThemedText>
             <ThemedText type="caption" themeColor="textSecondary">
-              Your training history lives in this app on this device, with no
-              account copy. Files you export leave through the share sheet.{" "}
-              {DEVICE_BACKUP_NOTE}
+              {isWeb
+                ? "Your training history lives in this browser, with no account copy. Files you export save as a browser download. Clearing site data in your browser will erase local history and browser-saved backups."
+                : `Your training history lives in this app on this device, with no account copy. Files you export leave through the share sheet. ${DEVICE_BACKUP_NOTE}`}
             </ThemedText>
       </Card>
 

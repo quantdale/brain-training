@@ -336,4 +336,68 @@ describe('GameHost launch params and workout external pause', () => {
     await fireEvent.press(retryBtn);
     expect(onRetrySave).toHaveBeenCalledTimes(1);
   });
+
+  it('defaults unspecified workout-mode initialDifficulty to adaptive, honors explicit overrides, and preserves bare standalone harness defaults', async () => {
+    const onSelectWorkoutDefault = jest.fn();
+    await render(
+      <WorkoutRunnerHostProvider value={{ mode: 'workout' }}>
+        <GameLaunchParamsProvider value={{ initialDifficulty: undefined, skipIntro: false }}>
+          <GameHost
+            gameId="math-fast-math"
+            view="intro"
+            paused={false}
+            difficulty="normal"
+            onSelectDifficulty={onSelectWorkoutDefault}
+            onStart={jest.fn()}
+            onPause={jest.fn()}
+            onResume={jest.fn()}
+            onHelp={jest.fn()}
+            onQuit={jest.fn()}
+          />
+        </GameLaunchParamsProvider>
+      </WorkoutRunnerHostProvider>,
+    );
+    await waitFor(() => expect(onSelectWorkoutDefault).toHaveBeenCalledWith('adaptive'));
+
+    const onSelectWorkoutOverride = jest.fn();
+    await render(
+      <WorkoutRunnerHostProvider value={{ mode: 'workout' }}>
+        <GameLaunchParamsProvider value={{ initialDifficulty: 'hard', skipIntro: false }}>
+          <GameHost
+            gameId="math-fast-math"
+            view="intro"
+            paused={false}
+            difficulty="normal"
+            onSelectDifficulty={onSelectWorkoutOverride}
+            onStart={jest.fn()}
+            onPause={jest.fn()}
+            onResume={jest.fn()}
+            onHelp={jest.fn()}
+            onQuit={jest.fn()}
+          />
+        </GameLaunchParamsProvider>
+      </WorkoutRunnerHostProvider>,
+    );
+    await waitFor(() => expect(onSelectWorkoutOverride).toHaveBeenCalledWith('hard'));
+    expect(onSelectWorkoutOverride).not.toHaveBeenCalledWith('adaptive');
+
+    // Bare standalone unit-test harness (no NavigationContext, no skipIntro, not workout mode)
+    // keeps its reducer default without calling onSelectDifficulty.
+    const onSelectBareStandalone = jest.fn();
+    await render(
+      <GameHost
+        gameId="math-fast-math"
+        view="intro"
+        paused={false}
+        difficulty="normal"
+        onSelectDifficulty={onSelectBareStandalone}
+        onStart={jest.fn()}
+        onPause={jest.fn()}
+        onResume={jest.fn()}
+        onHelp={jest.fn()}
+        onQuit={jest.fn()}
+      />,
+    );
+    expect(onSelectBareStandalone).not.toHaveBeenCalled();
+  });
 });

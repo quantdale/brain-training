@@ -36,4 +36,21 @@ describe('FavoritesRepository', () => {
     await favorites.removeFavorite('nope');
     expect(await favorites.listFavoriteGameIds()).toEqual([]);
   });
+
+  it('batch-sets favorites, lists full entries, and checks bulk membership in order', async () => {
+    const adapter = await createMigratedDb();
+    const favorites = new FavoritesRepository(adapter);
+
+    await favorites.setFavorites([]);
+    expect(await favorites.areFavorites([])).toEqual([]);
+
+    await favorites.setFavorites(['memory', 'math-fast-math', 'memory']);
+    const entries = await favorites.listFavorites();
+    expect(entries.map((e) => e.gameId).sort()).toEqual(['math-fast-math', 'memory']);
+    expect(entries.every((e) => typeof e.createdAt === 'number')).toBe(true);
+
+    expect(
+      await favorites.areFavorites(['logic-code-cracker', 'math-fast-math', 'memory', 'math-fast-math']),
+    ).toEqual(['math-fast-math', 'memory']);
+  });
 });

@@ -28,3 +28,13 @@ export function shouldUseGoldenTrio(totalCompletedSessions: number): boolean {
     Math.floor(totalCompletedSessions) === 0
   );
 }
+
+/**
+ * True when `gameIds` exactly matches the curated 3-game Day-1 Golden Trio.
+ */
+export function isGoldenTrioGameIds(gameIds: readonly string[]): boolean {
+  return (
+    gameIds.length === GOLDEN_TRIO_GAME_IDS.length &&
+    GOLDEN_TRIO_GAME_IDS.every((id, index) => gameIds[index] === id)
+  );
+}

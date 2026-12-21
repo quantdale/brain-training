@@ -161,7 +161,8 @@ function openWebBackupStore(): Promise<IDBDatabase | null> {
     cachedWebBackupIdbFactory = factory;
   }
   if (!cachedWebBackupIdb) {
-    cachedWebBackupIdb = new Promise<IDBDatabase | null>((resolve, reject) => {
+    let syncFailed = false;
+    const pending = new Promise<IDBDatabase | null>((resolve, reject) => {
       try {
         const req = factory.open(WEB_BACKUP_IDB_NAME, 1);
         req.onupgradeneeded = () => {
@@ -186,18 +187,28 @@ function openWebBackupStore(): Promise<IDBDatabase | null> {
           resolve(idb);
         };
         req.onerror = () => {
-          cachedWebBackupIdb = null;
+          if (cachedWebBackupIdb === pending) {
+            cachedWebBackupIdb = null;
+          }
           reject(req.error ?? new Error("Could not open browser backup storage"));
         };
         req.onblocked = () => {
-          cachedWebBackupIdb = null;
+          if (cachedWebBackupIdb === pending) {
+            cachedWebBackupIdb = null;
+          }
           reject(new Error("Browser backup storage is blocked by another tab"));
         };
       } catch (err) {
-        cachedWebBackupIdb = null;
+        syncFailed = true;
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     });
+    // Only cache when factory.open() did not throw synchronously so a failed
+    // open never remains pinned in cachedWebBackupIdb.
+    if (!syncFailed) {
+      cachedWebBackupIdb = pending;
+    }
+    return pending;
   }
   return cachedWebBackupIdb;
 }

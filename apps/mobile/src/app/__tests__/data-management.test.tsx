@@ -1335,6 +1335,29 @@ describe('data-management honest read states (072)', () => {
       expect(await screen.findByTestId('data-message')).toHaveTextContent(
         /Downloaded backup-test\.json and saved in this browser/,
       );
+
+      // Web copy across wipe, privacy, truncated export preview, and replace preview
+      // must use browser/download terminology instead of phone/share-sheet wording.
+      expect(screen.getByTestId('data-wipe-card')).toHaveTextContent(/in this browser/i);
+      expect(screen.getByTestId('data-wipe-card')).not.toHaveTextContent(/on this phone/i);
+
+      const privacyCard = screen.getByTestId('data-privacy');
+      expect(privacyCard).toHaveTextContent(/in this browser/i);
+      expect(privacyCard).toHaveTextContent(/browser download/i);
+      expect(privacyCard).not.toHaveTextContent(/share sheet/i);
+      expect(privacyCard).not.toHaveTextContent(/this phone|Android|iPhone/i);
+
+      // Expand advanced JSON and verify truncated export note + replace preview warning.
+      await fireEvent.press(screen.getByTestId('data-advanced-json-toggle'));
+      expect(screen.getByTestId('data-export-output')).toHaveTextContent(/download the file/i);
+      expect(screen.getByTestId('data-export-output')).not.toHaveTextContent(/share the file/i);
+
+      mockedPreviewImport.mockResolvedValue(validPreview('replace'));
+      await typeImportJson('{"format":"brain-training-backup"}');
+      await fireEvent.press(screen.getByTestId('data-preview-replace'));
+      const previewOut = await screen.findByTestId('data-preview-output');
+      expect(previewOut).toHaveTextContent(/in this browser before restoring/i);
+      expect(previewOut).not.toHaveTextContent(/on this phone/i);
     } finally {
       Object.defineProperty(Platform, 'OS', { value: originalOs, configurable: true });
     }

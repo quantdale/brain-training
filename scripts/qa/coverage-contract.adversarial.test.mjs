@@ -217,22 +217,22 @@ function runRecord(overrides = {}) {
 
 function wordChainTimeoutFixture() {
   return runRecord({
-    gameId: 'language-word-chain',
+    gameId: 'language-context-fit',
     executionAttemptId: 'attempt-lwc-timeout',
     observations: [
-      gameObs(1, { observedGameId: 'language-word-chain', controls: ['intro', 'start'] }),
-      gameObs(2, { observedGameId: 'language-word-chain', controls: ['stage', 'pause', 'round.1', 'score', 'chain-display', 'chain-word.2'], score: '0' }),
+      gameObs(1, { observedGameId: 'language-context-fit', controls: ['intro', 'start'] }),
+      gameObs(2, { observedGameId: 'language-context-fit', controls: ['stage', 'pause', 'round.1', 'score', 'chain-display', 'chain-word.2'], score: '0' }),
       gameObs(3, {
-        observedGameId: 'language-word-chain',
+        observedGameId: 'language-context-fit',
         controls: ['stage', 'pause', 'round.1', 'score', 'chain-display', 'chain-word.2', 'round-timeout', 'round-answer-reveal'],
         score: '0',
       }),
-      gameObs(4, { observedGameId: 'language-word-chain', controls: ['results', 'result-facts'], score: '0' }),
+      gameObs(4, { observedGameId: 'language-context-fit', controls: ['results', 'result-facts'], score: '0' }),
     ],
     events: [
       event(1, { executionAttemptId: 'attempt-lwc-timeout', actionAcknowledged: true, transitionValid: true, observationBeforeSeq: 1, observationAfterSeq: 2 }),
       event(2, {
-        executionAttemptId: 'attempt-lwc-timeout', action: 'tap', target: 'language-word-chain.chain-word.2',
+        executionAttemptId: 'attempt-lwc-timeout', action: 'tap', target: 'language-context-fit.chain-word.2',
         actionAcknowledged: true, transitionValid: true, observationBeforeSeq: 2, observationAfterSeq: 3,
       }),
     ],
@@ -484,10 +484,10 @@ test('B1 (P1-B): an empty / failed hierarchy dump is NOT an exit destination', (
 
 test('B2 (P1-B): the legacy `non-game-app-screen` mechanism is rejected', () => {
   const legacy = runRecord({
-    gameId: 'language-word-chain',
+    gameId: 'language-context-fit',
     executionAttemptId: 'attempt-legacy-marker',
     observations: [
-      gameObs(1, { observedGameId: 'language-word-chain', controls: ['intro', 'start'] }),
+      gameObs(1, { observedGameId: 'language-context-fit', controls: ['intro', 'start'] }),
       observation(2, { screenMarkers: ['non-game-app-screen'] }),
     ],
     events: [event(1, { executionAttemptId: 'attempt-legacy-marker', action: 'back', actionAcknowledged: true, observationBeforeSeq: 1, observationAfterSeq: 2 })],
@@ -669,7 +669,7 @@ test('C4 (P1-C): an artifact bound to another execution attempt is rejected', ()
 // ===========================================================================
 
 test('W-B1: an unknown game id cannot certify even when knownGameId is asserted true', () => {
-  const registry = new Set([GAME_ID, 'language-word-chain']);
+  const registry = new Set([GAME_ID, 'language-context-fit']);
   const spoofed = runRecord({
     gameId: 'totally-made-up-game',
     knownGameId: true,

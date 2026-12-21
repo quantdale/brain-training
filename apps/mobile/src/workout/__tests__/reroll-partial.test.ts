@@ -154,15 +154,17 @@ describe('reroll after partial completion keeps every fresh game', () => {
     );
     await waitFor(() => expect(result.current.instance).not.toBeNull());
     const before = result.current.instance!;
+    expect(before.rerollAttempt).toBe(0);
 
     await act(async () => {
       await result.current.reroll();
     });
     const after = result.current.instance!;
     expect(after.rerollAttempt).toBe(1);
-    expect(after.gameIds).toHaveLength(before.gameIds.length);
     // The rerolled list is the deterministic attempt-1 selection for the same
     // inputs (distinct ids, all eligible) — not a re-run of attempt 0.
+    // On Day 1 (0 lifetime sessions), shuffling the 3-game Golden Trio cleanly
+    // transitions into the standard 4-game V4 plan (`expected.length`).
     const expected = nextWorkoutAfterReroll(
       eligibleGames(),
       date,
@@ -171,6 +173,7 @@ describe('reroll after partial completion keeps every fresh game', () => {
       0,
       [],
     );
+    expect(after.gameIds).toHaveLength(expected.length);
     expect(after.gameIds).toEqual(expected.map((game) => game.id));
     expect(new Set(after.gameIds).size).toBe(after.gameIds.length);
     const eligible = new Set(eligibleGameIds());

@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { useLocalSearchParams } from 'expo-router';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import ProgressScreen from '@/app/(tabs)/progress';
 import { BRIO_WORLDS } from '@/brio/artwork';
 import type { AppDatabase, DomainRating, GameSessionRecord } from '@/db';
 import { computeComposite } from '@/rating';
 import { registerGameDefinitions } from '@/registry/registry';
+import { registry as generatedRegistry } from '@/registry/registry.generated';
 import { allowDbDataLoadLogs } from '@/test-utils';
 import { localDateString } from '@/workout/today';
 
@@ -42,9 +44,23 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+function GameDetailStub() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <Text testID="stats-game-detail-route">{String(id ?? '')}</Text>;
+}
+
+function ProgressGameStub() {
+  const { gameId } = useLocalSearchParams<{ gameId?: string }>();
+  return <Text testID="stats-progress-game-route">{String(gameId ?? '')}</Text>;
+}
+
 function renderProgress() {
   return renderRouter(
-    { progress: () => <ProgressScreen /> },
+    {
+      progress: () => <ProgressScreen />,
+      'game-detail/[id]': GameDetailStub,
+      'progress-game': ProgressGameStub,
+    },
     { initialUrl: '/progress' },
   );
 }
@@ -192,5 +208,29 @@ describe('BrioStatsScreen — Skill Rating, info modal, grammar, and responsive 
     ) as { width?: number; height?: number };
     expect(wideStageStyle.width).toBe(296);
     expect(wideStageStyle.height).toBe(296);
+  });
+
+  it('routes recent sessions for retired games to /progress-game and active games to /game-detail', async () => {
+    registerGameDefinitions(generatedRegistry);
+    mockDbState.db = makeFakeDb({
+      ratings: [{ domain: 'Attention', rating: 1080, sessions: 2, updatedAt: NOW }],
+      recent: [
+        makeSession({ id: 'retired-1', gameId: 'attention-odd-one-out', completedAt: NOW - 10_000 }),
+        makeSession({ id: 'active-1', gameId: 'memory', completedAt: NOW - 20_000 }),
+      ],
+    });
+    await renderProgress();
+
+    await fireEvent.press(screen.getByTestId('brio-session-row-retired-1'));
+    expect(await screen.findByTestId('stats-progress-game-route')).toHaveTextContent(
+      'attention-odd-one-out',
+    );
+    expect(screen.queryByTestId('stats-game-detail-route')).toBeNull();
+
+    await screen.unmount();
+
+    await renderProgress();
+    await fireEvent.press(screen.getByTestId('brio-session-row-active-1'));
+    expect(await screen.findByTestId('stats-game-detail-route')).toHaveTextContent('memory');
   });
 });

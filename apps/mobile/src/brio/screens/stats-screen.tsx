@@ -51,7 +51,11 @@ import {
   xpForNextLevel,
   xpIntoLevel,
 } from '@/rating';
-import { getPlayableGames, resolveGameMetadata } from '@/registry/registry';
+import {
+  getGameDefinition,
+  getPlayableGames,
+  resolveGameMetadata,
+} from '@/registry/registry';
 import { effectiveCurrent, reconstructStreak } from '@/streaks';
 import type { DomainName } from '@/theme/tokens';
 import { localDateString } from '@/workout/today';
@@ -1437,10 +1441,15 @@ export default function BrioStatsScreen() {
                       ? t.skyText
                       : t.inkSecondary;
 
+                const isPlayable = Boolean(getGameDefinition(item.gameId));
+                const destination = isPlayable
+                  ? (`/game-detail/${encodeURIComponent(item.gameId)}` as const)
+                  : (`/progress-game?gameId=${encodeURIComponent(item.gameId)}` as const);
+
                 return (
                   <Pressable
                     key={item.id}
-                    onPress={() => router.push(`/game-detail/${encodeURIComponent(item.gameId)}`)}
+                    onPress={() => router.push(destination)}
                     accessibilityRole="button"
                     accessibilityLabel={`${meta?.name ?? item.gameId}, ${scorePct} percent`}
                     testID={`brio-session-row-${item.id}`}

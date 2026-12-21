@@ -52,13 +52,21 @@ import { Spacing, type DomainName } from '@/constants/theme';
 import { getDb, type WorkoutInstance } from '@/db';
 import { usePersistentTutorialStore } from '@/hooks/use-persistent-tutorial-store';
 import { useTheme } from '@/hooks/use-theme';
-import { getGameDefinition, getValidatedGameModule } from '@/registry/registry';
+import {
+  getAllGameDefinitions,
+  getGameDefinition,
+  getValidatedGameModule,
+  resolveGameMetadata,
+} from '@/registry/registry';
 import { gameScreenLoaders } from '@/registry/registry.generated';
 import { finishWorkout } from '@/routing/finish-workout';
-import type { GameScreenProps } from '@/sdk';
+import {
+  isDifficultyLevel,
+  type DifficultyLevel,
+  type GameScreenProps,
+} from '@/sdk';
 import {
   effectiveCurrent,
-  logicalDateKey,
   readCoveredDates,
   reconstructStreak,
 } from '@/streaks';
@@ -66,8 +74,10 @@ import { emitWorkoutChanged } from '@/workout/events';
 import {
   GOLDEN_TRIO_GAME_IDS,
   GOLDEN_TRIO_WELCOME_PILL,
+  isGoldenTrioGameIds,
   shouldUseGoldenTrio,
 } from '@/workout/golden-trio';
+import { eligibleGameIds } from '@/workout/reconcile';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
 import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
 import type { WorkoutSessionProvenance } from '@/workout/session-provenance';
@@ -77,6 +87,7 @@ import {
   type WorkoutCompletionSummary,
   type WorkoutSessionRef,
 } from '@/workout/summary';
+import { localDateString } from '@/workout/today';
 
 const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
   Memory: 'memory',
@@ -89,17 +100,23 @@ const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
   Spatial: 'spatial',
 };
 
+function resolveMetadata(gameId: string) {
+  return typeof resolveGameMetadata === 'function'
+    ? resolveGameMetadata(gameId)
+    : getGameDefinition(gameId);
+}
+
 function resolveDomainInfo(gameId: string): WorkoutCompletionDomainInfo | null {
-  const def = getGameDefinition(gameId);
-  if (!def?.primaryCategory) return null;
+  const meta = resolveMetadata(gameId);
+  if (!meta?.primaryCategory) return null;
   return {
-    label: def.primaryCategory,
-    tone: DOMAIN_BY_CATEGORY[def.primaryCategory],
+    label: meta.primaryCategory,
+    tone: DOMAIN_BY_CATEGORY[meta.primaryCategory],
   };
 }
 
 function resolveGameName(gameId: string): string | null {
-  return getGameDefinition(gameId)?.name ?? null;
+  return resolveMetadata(gameId)?.name ?? null;
 }
 
 const lazyComponentCache = new Map<string, ComponentType<GameScreenProps>>();
@@ -131,6 +148,7 @@ function getLazyGameComponent(
 
 const BARE_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PACK_GAMES = 12;
+let nextPackRunNonce = 0;
 
 function decodeWorkoutKey(raw: string | string[] | undefined): string | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -186,10 +204,6 @@ function hasAllGoldenTrioLoaders(): boolean {
   return GOLDEN_TRIO_GAME_IDS.every((id) => gameScreenLoaders[id] !== undefined);
 }
 
-function sameGameIdList(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, idx) => id === b[idx]);
-}
-
 interface CompletedLegRecord {
   readonly legIndex: number;
   readonly gameId: string;
@@ -233,16 +247,22 @@ export default function ContinuousWorkoutScreen() {
     key: rawKey,
     games: rawGames,
     title: rawTitle,
+    difficulty: rawDifficulty,
   } = useLocalSearchParams<{
     key?: string | string[];
     games?: string | string[];
     title?: string | string[];
+    difficulty?: string | string[];
   }>();
   const instanceKey = useMemo(() => decodeWorkoutKey(rawKey), [rawKey]);
   const hasGamesParam = rawGames !== undefined;
   const packGameIds = useMemo(() => parsePackGameIds(rawGames), [rawGames]);
   const packTitle = useMemo(() => parsePackTitle(rawTitle), [rawTitle]);
   const isQuestPack = hasGamesParam && packGameIds.length > 0;
+  const legDifficulty = useMemo<DifficultyLevel>(() => {
+    const value = Array.isArray(rawDifficulty) ? rawDifficulty[0] : rawDifficulty;
+    return isDifficultyLevel(value) ? value : 'adaptive';
+  }, [rawDifficulty]);
 
   const [phase, setPhase] = useState<RunnerPhase>(() =>
     instanceKey === null && !isQuestPack ? 'not-found' : 'loading',
@@ -253,6 +273,7 @@ export default function ContinuousWorkoutScreen() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isGoldenTrio, setIsGoldenTrio] = useState(false);
   const [streakDays, setStreakDays] = useState<number | null>(null);
+  const [packRunId, setPackRunId] = useState(0);
 
   const [completedLegs, setCompletedLegs] = useState<CompletedLegRecord[]>([]);
   const [pendingBeat, setPendingBeat] = useState<PendingBeat | null>(null);
@@ -300,7 +321,7 @@ export default function ContinuousWorkoutScreen() {
           return null;
         }
         const now = new Date();
-        const todayKey = logicalDateKey(now);
+        const todayKey = localDateString(now);
         const [activityDates, profile] = await Promise.all([
           db.sessions.getDistinctActivityDates(now.getTime()),
           typeof db.profile?.get === 'function'
@@ -375,6 +396,8 @@ export default function ContinuousWorkoutScreen() {
           skippedIndices: [],
         };
         if (!cancelled) {
+          nextPackRunNonce += 1;
+          setPackRunId(nextPackRunNonce);
           setLoadError(null);
           setPendingBeat(null);
           setCompletedLegs([]);
@@ -408,56 +431,48 @@ export default function ContinuousWorkoutScreen() {
       setStreakDays(null);
       try {
         const db = getDb();
-        let loaded = await db.workouts.getByDate(instanceKey);
+        // Reconcile persisted daily/template workouts against the active catalog
+        // on direct launch/reload so pre-upgrade workouts referencing retired
+        // game IDs safely swap unplayed retired legs instead of deadlocking.
+        let loaded: WorkoutInstance | null = null;
+        if (typeof db.workouts.reconcile === 'function') {
+          const eligible =
+            typeof getAllGameDefinitions === 'function' ? eligibleGameIds() : [];
+          loaded =
+            eligible.length > 0
+              ? await db.workouts.reconcile(instanceKey, eligible)
+              : await db.workouts.getByDate(instanceKey);
+        } else {
+          loaded = await db.workouts.getByDate(instanceKey);
+        }
         if (cancelled) return;
 
-        // Day-1 Golden Trio: for brand-new users (0 lifetime sessions) launching
-        // an unstarted Daily Workout for the first time, present the curated
-        // 3-game Golden Trio (`Beacon Drift` -> `Grid Recall` -> `Deal Hunter`).
+        // Day-1 Golden Trio: `useWorkout` seeds the 3-game Golden Trio for new
+        // 0-session users so Today and the runner never disagree. Never silently
+        // overwrite an existing daily workout (e.g. an explicit Quick (2) or
+        // shuffled plan); only create Golden Trio if no row exists yet on direct
+        // deep link, and show the welcome pill whenever the active workout IS
+        // the Day-1 Golden Trio.
         let goldenTrioActive = false;
-        if (BARE_DATE_KEY_RE.test(instanceKey) && hasAllGoldenTrioLoaders()) {
+        if (BARE_DATE_KEY_RE.test(instanceKey)) {
           const totalSessions =
             typeof db.sessions?.getCount === 'function'
               ? await db.sessions.getCount().catch(() => null)
               : null;
           if (cancelled) return;
           if (totalSessions !== null && shouldUseGoldenTrio(totalSessions)) {
-            if (!loaded && typeof db.workouts.getOrCreate === 'function') {
+            if (
+              !loaded &&
+              hasAllGoldenTrioLoaders() &&
+              typeof db.workouts.getOrCreate === 'function'
+            ) {
               loaded = await db.workouts.getOrCreate(instanceKey, {
                 gameIds: [...GOLDEN_TRIO_GAME_IDS],
                 seedVersion: 1,
               });
               if (cancelled) return;
               goldenTrioActive = true;
-            } else if (
-              loaded &&
-              loaded.status === 'active' &&
-              loaded.currentIndex === 0 &&
-              loaded.rerollAttempt === 0 &&
-              loaded.skippedIndices.length === 0
-            ) {
-              if (!sameGameIdList(loaded.gameIds, GOLDEN_TRIO_GAME_IDS)) {
-                if (typeof db.workouts.applyReroll === 'function') {
-                  try {
-                    loaded = await db.workouts.applyReroll(
-                      instanceKey,
-                      [...GOLDEN_TRIO_GAME_IDS],
-                      0,
-                      {
-                        rerollAttempt: 0,
-                        currentIndex: 0,
-                        gameIds: loaded.gameIds,
-                      },
-                    );
-                    emitWorkoutChanged();
-                  } catch {
-                    loaded = { ...loaded, gameIds: [...GOLDEN_TRIO_GAME_IDS] };
-                  }
-                } else {
-                  loaded = { ...loaded, gameIds: [...GOLDEN_TRIO_GAME_IDS] };
-                }
-                if (cancelled) return;
-              }
+            } else if (loaded && isGoldenTrioGameIds(loaded.gameIds)) {
               goldenTrioActive = true;
             }
           }
@@ -714,6 +729,70 @@ export default function ContinuousWorkoutScreen() {
     })();
   }, [instance, isQuestPack, loadLiveStreakDays, loadSummaryFor]);
 
+  const handleSkipUnavailableLeg = useCallback(() => {
+    if (!instance || skippingRef.current || completingLegRef.current) {
+      return;
+    }
+    if (canSkipLeg(instance)) {
+      handleSkipLeg();
+      return;
+    }
+    skippingRef.current = true;
+    const startEpoch = opEpochRef.current;
+    setSkipping(true);
+    setAutoStartLeg(false);
+    void (async () => {
+      try {
+        const targetIndex = instance.currentIndex + 1;
+        const skipped = new Set(instance.skippedIndices);
+        skipped.add(instance.currentIndex);
+        let updated: WorkoutInstance | null = null;
+        if (!isQuestPack && targetIndex < instance.gameIds.length) {
+          try {
+            updated = await getDb().workouts.skipToLeg(instance.date, targetIndex);
+          } catch {
+            updated = null;
+          }
+        }
+        const resolved: WorkoutInstance = updated ?? {
+          ...instance,
+          currentIndex: targetIndex,
+          skippedIndices: [...skipped].sort((a, b) => a - b),
+          status: targetIndex >= instance.gameIds.length ? 'completed' : 'active',
+          updatedAt: Date.now(),
+        };
+        if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+          return;
+        }
+        setInstance(resolved);
+        if (!isQuestPack && updated) {
+          emitWorkoutChanged();
+        }
+        if (
+          resolved.status === 'completed' ||
+          resolved.currentIndex >= resolved.gameIds.length
+        ) {
+          const [finalSummary, liveStreak] = await Promise.all([
+            loadSummaryFor(resolved, completedLegsRef.current),
+            loadLiveStreakDays(completedLegsRef.current.length > 0),
+          ]);
+          if (!mountedRef.current || opEpochRef.current !== startEpoch) {
+            return;
+          }
+          setSummary(finalSummary);
+          setStreakDays(liveStreak);
+          setPendingBeat(null);
+          setPhase('summary');
+        }
+      } finally {
+        skippingRef.current = false;
+        if (mountedRef.current) {
+          setSkipping(false);
+        }
+      }
+    })();
+  }, [instance, isQuestPack, handleSkipLeg, loadLiveStreakDays, loadSummaryFor]);
+
   const handleDirectExit = useCallback(() => {
     opEpochRef.current += 1;
     setExitConfirmOpen(false);
@@ -731,10 +810,10 @@ export default function ContinuousWorkoutScreen() {
 
   const legLaunchParams = useMemo<GameLaunchParams>(
     () => ({
-      initialDifficulty: undefined,
+      initialDifficulty: legDifficulty,
       skipIntro: autoStartLeg,
     }),
-    [autoStartLeg],
+    [legDifficulty, autoStartLeg],
   );
 
   const runnerHostConfig = useMemo<WorkoutRunnerHostConfig | null>(() => {
@@ -907,6 +986,8 @@ export default function ContinuousWorkoutScreen() {
               summary={summary}
               totalCoins={totalSessionCoins}
               streakDays={streakDays}
+              packTitle={isQuestPack ? (packTitle ?? undefined) : undefined}
+              celebrationKey={isQuestPack ? `${summary.key}:${packRunId}` : undefined}
               resolveGameName={resolveGameName}
               resolveGameDomain={resolveDomainInfo}
               onDone={handleDirectExit}
@@ -919,7 +1000,7 @@ export default function ContinuousWorkoutScreen() {
   }
 
   const activeWorld = getBrioWorldByCategory(
-    activeGameId ? getGameDefinition(activeGameId)?.primaryCategory : undefined,
+    activeGameId ? resolveMetadata(activeGameId)?.primaryCategory : undefined,
   );
 
   return (
@@ -1051,14 +1132,13 @@ export default function ContinuousWorkoutScreen() {
           ) : (
             <Card variant="raised" padding="lg" style={styles.recoveryCard}>
               <GameNotReady variant="not-implemented" />
-              {canSkipLeg(instance) ? (
-                <Button
-                  testID="workout-skip-unavailable"
-                  label="Skip to next leg"
-                  size="md"
-                  onPress={handleSkipLeg}
-                />
-              ) : null}
+              <Button
+                testID="workout-skip-unavailable"
+                label="Skip stage"
+                size="md"
+                disabled={skipping}
+                onPress={handleSkipUnavailableLeg}
+              />
               <Button
                 label="Back to Today"
                 variant="secondary"

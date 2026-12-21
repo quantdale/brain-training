@@ -90,7 +90,6 @@ type PreviewArchetype =
   | 'code-cracker'
   | 'mental-rotation'
   | 'odd-one-out'
-  | 'word-chain'
   | 'number-line';
 
 const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
@@ -136,7 +135,7 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   // 14. odd-one-out
   'attention-visual-search': 'odd-one-out',
   'attention-symbol-tracker': 'odd-one-out',
-  // 16. number-line
+  // 15. number-line
   'math-number-line-estimation': 'number-line',
   'logic-next-sequence': 'number-line',
 };
@@ -211,15 +210,13 @@ function getStepCaption(gameId: string, archetype: PreviewArchetype, step: numbe
     case 'color-stroop':
       return ['1. Check active rule', '2. Tap the ink color', '3. Rule flips to word', '4. Beat the conflict!'][s];
     case 'reaction-beacon':
-      return ['1. Hold on amber', '2. Tap emerald GO!', '3. Reset & focus', '4. Lightning reflex!'][s];
+      return ['1. Find number 1', '2. Sweep 1 → 2 → 3', '3. Stay fast & clean', '4. Board cleared!'][s];
     case 'code-cracker':
       return ['1. Place jewel pegs', '2. Read feedback pins', '3. Narrow the cipher', '4. Code cracked!'][s];
     case 'mental-rotation':
       return ['1. Inspect L-block', '2. Rotate 90° in mind', '3. Check silhouette', '4. True match!'][s];
     case 'odd-one-out':
-      return ['1. Scan glyph grid', '2. Catch the outlier', '3. Tap target ring', '4. Sharp focus!'][s];
-    case 'word-chain':
-      return ['1. Check last letter', '2. Link matching word', '3. Extend the chain', '4. Chain linked!'][s];
+      return ['1. Study cue glyph', '2. Scan the grid', '3. Lock exact match', '4. Target found!'][s];
     case 'number-line':
       return ['1. Read target value', '2. Slide along line', '3. Fine-tune estimate', '4. Pinpoint hit!'][s];
   }
@@ -790,11 +787,10 @@ function WordConnectionsScene({ step, modal, theme, world, pulse }: SceneProps) 
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. prism-sort (flexibility-must-sort, card-sort, task-switch)              */
+/* 3. prism-sort (flexibility-must-sort, flexibility-card-sort)               */
 /* -------------------------------------------------------------------------- */
 
 function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
-  const isTaskSwitch = gameId === 'flexibility-task-switch';
   const isCardSort = gameId === 'flexibility-card-sort';
   const ruleFlipped = step >= 2;
   const targetDir = step === 1 ? -1 : step === 3 ? 1 : 0;
@@ -803,18 +799,14 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
     outputRange: [0, targetDir * (modal ? 34 : 18)],
   });
 
-  const ruleLabel = isTaskSwitch
-    ? ruleFlipped
-      ? 'RULE: HI / LO'
-      : 'RULE: ODD / EVEN'
-    : ruleFlipped
-      ? isCardSort
-        ? 'HIDDEN RULE'
-        : 'RULE: SHAPE'
-      : 'RULE: COLOR';
+  const ruleLabel = ruleFlipped
+    ? isCardSort
+      ? 'HIDDEN RULE'
+      : 'RULE: SHAPE'
+    : 'RULE: COLOR';
 
-  const leftBinLabel = isTaskSwitch ? (ruleFlipped ? 'LOW' : 'ODD') : 'LEFT';
-  const rightBinLabel = isTaskSwitch ? (ruleFlipped ? 'HIGH' : 'EVEN') : 'RIGHT';
+  const leftBinLabel = 'LEFT';
+  const rightBinLabel = 'RIGHT';
   const binW = modal ? 62 : 38;
   const binH = modal ? 46 : 28;
   const relicSize = modal ? 46 : 28;
@@ -877,22 +869,11 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
             },
           ]}
         >
-          {isTaskSwitch ? (
-            <Text
-              style={[
-                styles.cellNum,
-                { color: theme.ink, fontSize: modal ? 18 : 12 },
-              ]}
-            >
-              {ruleFlipped ? '8' : '7'}
-            </Text>
-          ) : (
-            <MiniShapeSvg
-              shape={ruleFlipped ? 'triangle' : 'diamond'}
-              size={modal ? 24 : 15}
-              fill={ruleFlipped ? theme.amber : world.accent}
-            />
-          )}
+          <MiniShapeSvg
+            shape={ruleFlipped ? 'triangle' : 'diamond'}
+            size={modal ? 24 : 15}
+            fill={ruleFlipped ? theme.amber : world.accent}
+          />
         </Animated.View>
 
         {/* Right sanctuary bin */}
@@ -924,7 +905,7 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. brevity-trim (language-brevity-trim, sentence-builder, context-fit)     */
+/* 4. brevity-trim (language-brevity-trim, language-context-fit)              */
 /* -------------------------------------------------------------------------- */
 
 function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
@@ -990,72 +971,6 @@ function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: ScenePro
             );
           })}
         </View>
-      </View>
-    );
-  }
-
-  if (gameId === 'language-sentence-builder') {
-    const placedCount = step === 0 ? 0 : step === 1 ? 2 : 3;
-    const ordered = ['Stars', 'glow', 'bright'];
-    return (
-      <View style={[styles.colCenter, { width: '100%', gap: modal ? 11 : 6 }]}>
-        <View style={[styles.rowCenter, { gap: modal ? 7 : 4 }]}>
-          {ordered.map((word, idx) => {
-            const placed = idx < placedCount;
-            return (
-              <Animated.View
-                key={word}
-                style={[
-                  styles.wordPill,
-                  {
-                    backgroundColor: placed ? theme.mint : theme.surfaceAlt,
-                    borderColor: placed ? theme.mint : theme.border,
-                    borderBottomColor: placed ? theme.mintLip : theme.cardLip,
-                    paddingHorizontal: modal ? 11 : 6,
-                    paddingVertical: modal ? 5 : 3,
-                    transform: placed ? [{ scale: popScale }] : undefined,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.wordPillText,
-                    { color: placed ? '#FFFFFF' : theme.inkMuted, fontSize: modal ? 12 : 8.5 },
-                  ]}
-                >
-                  {placed ? word : `${idx + 1}.`}
-                </Text>
-              </Animated.View>
-            );
-          })}
-        </View>
-        {step < 3 && (
-          <View style={[styles.rowCenter, { gap: modal ? 7 : 4 }]}>
-            {['bright', 'Stars', 'glow'].map((word) => {
-              const used = ordered.indexOf(word) < placedCount;
-              return (
-                <View
-                  key={word}
-                  style={[
-                    styles.wordPill,
-                    {
-                      opacity: used ? 0.3 : 1,
-                      backgroundColor: theme.cardGlassStrong,
-                      borderColor: theme.border,
-                      borderBottomColor: theme.cardLip,
-                      paddingHorizontal: modal ? 10 : 6,
-                      paddingVertical: modal ? 4 : 2,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.wordPillText, { color: theme.ink, fontSize: modal ? 11 : 8 }]}>
-                    {word}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        )}
       </View>
     );
   }
@@ -1140,7 +1055,7 @@ function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: ScenePro
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. deal-hunter (math-deal-hunter, speed-quick-compare, value-ordering)     */
+/* 5. deal-hunter (math-deal-hunter, math-value-ordering)                     */
 /* -------------------------------------------------------------------------- */
 
 function DealHunterScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
@@ -1207,28 +1122,15 @@ function DealHunterScene({ gameId, step, modal, theme, world, pulse }: SceneProp
     );
   }
 
-  const isQuickCompare = gameId === 'speed-quick-compare';
   const showSecondPair = step >= 2;
-  const winnerIdx = isQuickCompare ? (showSecondPair ? 0 : 1) : showSecondPair ? 0 : 0;
+  const winnerIdx = 0;
   const hasWinner = step === 1 || step === 3;
 
-  const leftPrimary = isQuickCompare
-    ? showSecondPair
-      ? '6 × 4'
-      : '14 + 8'
-    : showSecondPair
-      ? '2 for $9'
-      : '$80';
-  const leftSub = isQuickCompare ? '' : showSecondPair ? '$4.50 ea' : '-25%';
+  const leftPrimary = showSecondPair ? '2 for $9' : '$80';
+  const leftSub = showSecondPair ? '$4.50 ea' : '-25%';
 
-  const rightPrimary = isQuickCompare
-    ? showSecondPair
-      ? '19 + 3'
-      : '25 − 2'
-    : showSecondPair
-      ? '$5 each'
-      : '$70';
-  const rightSub = isQuickCompare ? '' : showSecondPair ? 'Reg' : '-10%';
+  const rightPrimary = showSecondPair ? '$5 each' : '$70';
+  const rightSub = showSecondPair ? 'Reg' : '-10%';
 
   const cards = [
     { primary: leftPrimary, sub: leftSub },
@@ -1292,7 +1194,7 @@ function DealHunterScene({ gameId, step, modal, theme, world, pulse }: SceneProp
                 ]}
               >
                 <Text style={[styles.badgeText, { color: '#FFFFFF', fontSize: modal ? 9.5 : 7 }]}>
-                  {isQuickCompare ? 'BIGGER' : 'BEST'}
+                  BEST
                 </Text>
               </View>
             )}
@@ -1572,69 +1474,11 @@ function MirrorMosaicScene({ gameId, step, modal, theme, world, pulse }: ScenePr
 }
 
 /* -------------------------------------------------------------------------- */
-/* 8. symbol-stream (speed-symbol-match, running-order, prospective-cue)      */
+/* 8. symbol-stream (speed-symbol-match, memory-prospective-cue)              */
 /* -------------------------------------------------------------------------- */
 
 function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const slideX = pulse.interpolate({ inputRange: [0, 1], outputRange: [modal ? 16 : 9, 0] });
-
-  if (gameId === 'memory-running-order') {
-    const stream: ('circle' | 'triangle' | 'diamond' | 'star')[] = [
-      'circle',
-      'triangle',
-      'diamond',
-      'star',
-    ];
-    const box = modal ? 40 : 24;
-    return (
-      <View style={[styles.colCenter, { gap: modal ? 10 : 5 }]}>
-        <View style={[styles.rowCenter, { gap: modal ? 8 : 4 }]}>
-          {stream.map((sh, i) => {
-            const dropped = i === 0 && step >= 1;
-            const keep = i >= 1 && step >= 1;
-            return (
-              <View
-                key={sh}
-                style={[
-                  styles.sculptedCell,
-                  {
-                    width: box,
-                    height: box,
-                    borderRadius: modal ? 10 : 6,
-                    opacity: dropped ? 0.28 : 1,
-                    backgroundColor: keep ? theme.mintSoft : theme.cardGlassStrong,
-                    borderColor: keep ? theme.mint : theme.border,
-                    borderBottomColor: keep ? theme.mintLip : theme.cardLip,
-                    borderBottomWidth: modal ? 3 : 2,
-                  },
-                ]}
-              >
-                <MiniShapeSvg
-                  shape={sh}
-                  size={modal ? 20 : 12}
-                  fill={keep ? theme.mint : world.accent}
-                />
-              </View>
-            );
-          })}
-        </View>
-        <View
-          style={[
-            styles.badgePill,
-            {
-              backgroundColor: step >= 1 ? theme.mint : world.accent,
-              paddingHorizontal: modal ? 10 : 7,
-              paddingVertical: modal ? 4 : 2,
-            },
-          ]}
-        >
-          <Text style={[styles.badgeText, { color: '#FFFFFF', fontSize: modal ? 10.5 : 7.5 }]}>
-            {step >= 1 ? 'KEEP LAST 3' : 'STREAM'}
-          </Text>
-        </View>
-      </View>
-    );
-  }
 
   const isProspective = gameId === 'memory-prospective-cue';
   const isMatch = step === 1 || step === 3;
@@ -1771,41 +1615,34 @@ function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: ScenePr
 }
 
 /* -------------------------------------------------------------------------- */
-/* 9. fast-math (math-fast-math, missing-operator, equation-builder)          */
+/* 9. fast-math (math-fast-math, math-equation-builder)                       */
 /* -------------------------------------------------------------------------- */
 
 function FastMathScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const solved = step === 1 || step === 3;
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
 
-  const isMissingOp = gameId === 'math-missing-operator';
   const isBuilder = gameId === 'math-equation-builder';
 
-  const equation = isMissingOp
+  const equation = isBuilder
     ? solved
-      ? '8 × 4 = 32'
-      : '8 ? 4 = 32'
-    : isBuilder
+      ? '6 × 4 = 24'
+      : '[ ] × [ ] = 24'
+    : step >= 2
       ? solved
-        ? '6 × 4 = 24'
-        : '[ ] × [ ] = 24'
-      : step >= 2
-        ? solved
-          ? '7 × 6 = 42'
-          : '7 × 6 = ?'
-        : solved
-          ? '14 + 9 = 23'
-          : '14 + 9 = ?';
+        ? '7 × 6 = 42'
+        : '7 × 6 = ?'
+      : solved
+        ? '14 + 9 = 23'
+        : '14 + 9 = ?';
 
-  const options = isMissingOp
-    ? ['+', '−', '×', '÷']
-    : isBuilder
-      ? ['6', '×', '4']
-      : step >= 2
-        ? ['36', '42', '48']
-        : ['21', '23', '25'];
+  const options = isBuilder
+    ? ['6', '×', '4']
+    : step >= 2
+      ? ['36', '42', '48']
+      : ['21', '23', '25'];
 
-  const activeOpt = isMissingOp ? '×' : isBuilder ? '×' : step >= 2 ? '42' : '23';
+  const activeOpt = isBuilder ? '×' : step >= 2 ? '42' : '23';
 
   return (
     <View style={[styles.colCenter, { gap: modal ? 12 : 6 }]}>
@@ -1947,154 +1784,59 @@ function ColorStroopScene({ step, modal, theme, pulse }: SceneProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 11. reaction-beacon (speed-reaction-time, tap-rush, order-sweep)           */
+/* 11. reaction-beacon (speed-order-sweep)                                    */
 /* -------------------------------------------------------------------------- */
 
-function ReactionBeaconScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
+function ReactionBeaconScene({ step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
 
-  if (gameId === 'speed-order-sweep') {
-    const orbs = [
-      { n: 1, x: modal ? -62 : -38, y: modal ? -18 : -10 },
-      { n: 2, x: modal ? -18 : -10, y: modal ? 18 : 11 },
-      { n: 3, x: modal ? 24 : 15, y: modal ? -20 : -11 },
-      { n: 4, x: modal ? 64 : 40, y: modal ? 14 : 9 },
-    ];
-    const swept = step + 1;
-    const orbSize = modal ? 38 : 23;
-    return (
-      <View style={[styles.centerStage, { width: '100%', height: modal ? 100 : 60 }]}>
-        {orbs.map((o) => {
-          const done = o.n <= swept;
-          const next = o.n === swept + 1;
-          return (
-            <Animated.View
-              key={o.n}
-              style={[
-                styles.sculptedCell,
-                {
-                  position: 'absolute',
-                  width: orbSize,
-                  height: orbSize,
-                  borderRadius: 99,
-                  backgroundColor: done ? theme.mint : theme.cardGlassStrong,
-                  borderColor: done ? theme.mint : next ? MIRROR_GOLD : world.accent,
-                  borderWidth: next ? 2 : 1.5,
-                  borderBottomColor: done ? theme.mintLip : world.lip,
-                  borderBottomWidth: modal ? 3 : 2,
-                  transform: [
-                    { translateX: o.x },
-                    { translateY: o.y },
-                    ...(done ? [{ scale: popScale }] : []),
-                  ],
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.monoStrong,
-                  { color: done ? '#FFFFFF' : theme.ink, fontSize: modal ? 15 : 10 },
-                ]}
-              >
-                {o.n}
-              </Text>
-            </Animated.View>
-          );
-        })}
-      </View>
-    );
-  }
-
-  if (gameId === 'speed-tap-rush') {
-    const activeIdx = step % 6;
-    const pad = modal ? 38 : 22;
-    return (
-      <View style={[styles.grid3x2, { width: pad * 3 + (modal ? 18 : 10), gap: modal ? 9 : 5 }]}>
-        {Array.from({ length: 6 }).map((_, idx) => {
-          const hit = idx === activeIdx;
-          return (
-            <Animated.View
-              key={idx}
-              style={[
-                styles.sculptedCell,
-                {
-                  width: pad,
-                  height: pad,
-                  borderRadius: 99,
-                  backgroundColor: hit ? theme.mint : theme.surfaceAlt,
-                  borderColor: hit ? '#7CF2CA' : theme.border,
-                  borderWidth: hit ? 2 : 1,
-                  boxShadow: hit ? `0 0 ${modal ? 14 : 8}px rgba(28, 155, 116, 0.7)` : undefined,
-                  transform: hit ? [{ scale: popScale }] : undefined,
-                },
-              ]}
-            >
-              {hit && (
-                <View
-                  style={{
-                    width: modal ? 12 : 7,
-                    height: modal ? 12 : 7,
-                    borderRadius: 99,
-                    backgroundColor: '#FFFFFF',
-                  }}
-                />
-              )}
-            </Animated.View>
-          );
-        })}
-      </View>
-    );
-  }
-
-  // Default: speed-reaction-time
-  const isGo = step === 1 || step === 3;
-  const beaconSize = modal ? 68 : 42;
-  const msText = step === 3 ? '189ms' : '214ms';
-
+  const orbs = [
+    { n: 1, x: modal ? -62 : -38, y: modal ? -18 : -10 },
+    { n: 2, x: modal ? -18 : -10, y: modal ? 18 : 11 },
+    { n: 3, x: modal ? 24 : 15, y: modal ? -20 : -11 },
+    { n: 4, x: modal ? 64 : 40, y: modal ? 14 : 9 },
+  ];
+  const swept = step + 1;
+  const orbSize = modal ? 38 : 23;
   return (
-    <View style={[styles.rowCenter, { gap: modal ? 16 : 9 }]}>
-      <Animated.View
-        style={[
-          styles.sculptedCell,
-          {
-            width: beaconSize,
-            height: beaconSize,
-            borderRadius: 99,
-            backgroundColor: isGo ? theme.mint : theme.amber,
-            borderColor: isGo ? '#7CF2CA' : MIRROR_GOLD,
-            borderWidth: 2,
-            borderBottomColor: isGo ? theme.mintLip : theme.amberLip,
-            borderBottomWidth: modal ? 4 : 2.5,
-            boxShadow: isGo
-              ? `0 0 ${modal ? 22 : 12}px rgba(28, 155, 116, 0.72)`
-              : `0 0 ${modal ? 14 : 8}px rgba(212, 126, 30, 0.45)`,
-            transform: isGo ? [{ scale: popScale }] : undefined,
-          },
-        ]}
-      >
-        <Text style={[styles.badgeText, { color: '#FFFFFF', fontSize: modal ? 15 : 10 }]}>
-          {isGo ? 'GO!' : 'WAIT'}
-        </Text>
-      </Animated.View>
-
-      <View style={{ gap: modal ? 4 : 2 }}>
-        <Text
-          style={[
-            styles.monoStrong,
-            {
-              color: isGo ? theme.mintText : theme.inkSecondary,
-              fontSize: modal ? 18 : 11.5,
-            },
-          ]}
-        >
-          {isGo ? `GO! · ${msText}` : 'HOLD STEADY'}
-        </Text>
-        {modal && (
-          <Text style={[styles.subHint, { color: theme.inkMuted }]}>
-            {isGo ? 'Instant tap!' : 'Wait for emerald'}
-          </Text>
-        )}
-      </View>
+    <View style={[styles.centerStage, { width: '100%', height: modal ? 100 : 60 }]}>
+      {orbs.map((o) => {
+        const done = o.n <= swept;
+        const next = o.n === swept + 1;
+        return (
+          <Animated.View
+            key={o.n}
+            style={[
+              styles.sculptedCell,
+              {
+                position: 'absolute',
+                width: orbSize,
+                height: orbSize,
+                borderRadius: 99,
+                backgroundColor: done ? theme.mint : theme.cardGlassStrong,
+                borderColor: done ? theme.mint : next ? MIRROR_GOLD : world.accent,
+                borderWidth: next ? 2 : 1.5,
+                borderBottomColor: done ? theme.mintLip : world.lip,
+                borderBottomWidth: modal ? 3 : 2,
+                transform: [
+                  { translateX: o.x },
+                  { translateY: o.y },
+                  ...(done ? [{ scale: popScale }] : []),
+                ],
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.monoStrong,
+                { color: done ? '#FFFFFF' : theme.ink, fontSize: modal ? 15 : 10 },
+              ]}
+            >
+              {o.n}
+            </Text>
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
@@ -2294,7 +2036,7 @@ function CodeCrackerScene({ gameId, step, modal, theme, world, pulse }: ScenePro
 }
 
 /* -------------------------------------------------------------------------- */
-/* 13. mental-rotation (mental-rotation, coordinate-turn, grid-nav)           */
+/* 13. mental-rotation (spatial-mental-rotation, spatial-grid-nav)            */
 /* -------------------------------------------------------------------------- */
 
 function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
@@ -2302,72 +2044,6 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
     inputRange: [0, 1],
     outputRange: step === 0 ? ['0deg', '0deg'] : ['0deg', '90deg'],
   });
-
-  if (gameId === 'spatial-coordinate-turn') {
-    const compassSize = modal ? 72 : 44;
-    const heading = step >= 1 ? 'E' : 'N';
-    return (
-      <View style={[styles.rowCenter, { gap: modal ? 16 : 10 }]}>
-        <View
-          style={[
-            styles.sculptedCell,
-            {
-              width: compassSize,
-              height: compassSize,
-              borderRadius: 99,
-              backgroundColor: theme.cardGlassStrong,
-              borderColor: step >= 1 ? theme.mint : world.accent,
-              borderWidth: 2,
-            },
-          ]}
-        >
-          <Animated.View style={{ transform: [{ rotate: rotAnim }] }}>
-            <Svg width={modal ? 32 : 20} height={modal ? 32 : 20} viewBox="0 0 24 24">
-              <Polygon
-                points="12,2 18,19 12,15 6,19"
-                fill={step >= 1 ? theme.mint : world.accent}
-              />
-            </Svg>
-          </Animated.View>
-        </View>
-        <View style={{ gap: modal ? 6 : 3 }}>
-          <View
-            style={[
-              styles.badgePill,
-              {
-                backgroundColor: hexAlpha(world.accent, 0.16),
-                paddingHorizontal: modal ? 10 : 6,
-                paddingVertical: modal ? 4 : 2,
-              },
-            ]}
-          >
-            <Text style={[styles.badgeText, { color: world.accent, fontSize: modal ? 10.5 : 8 }]}>
-              TURN R 90°
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.badgePill,
-              {
-                backgroundColor: step >= 1 ? theme.mint : theme.surfaceAlt,
-                paddingHorizontal: modal ? 10 : 6,
-                paddingVertical: modal ? 4 : 2,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeText,
-                { color: step >= 1 ? '#FFFFFF' : theme.inkSecondary, fontSize: modal ? 11 : 8 },
-              ]}
-            >
-              FACING {heading}
-            </Text>
-          </View>
-        </View>
-      </View>
-    );
-  }
 
   if (gameId === 'spatial-grid-nav') {
     const cell = modal ? 30 : 18;
@@ -2508,7 +2184,7 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
 }
 
 /* -------------------------------------------------------------------------- */
-/* 14. odd-one-out (odd-one-out, visual-search, symbol-tracker, target-count) */
+/* 14. odd-one-out (attention-visual-search, attention-symbol-tracker)        */
 /* -------------------------------------------------------------------------- */
 
 function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
@@ -2570,21 +2246,17 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
     );
   }
 
-  const isTargetCount = gameId === 'attention-target-count';
-  const isVisualSearch = gameId === 'attention-visual-search';
+  // Default: attention-visual-search
   const cell = modal ? 31 : 19;
   const gap = modal ? 6 : 4;
   const outlierIdx = 5;
-  const countMatches = [0, 4, 7];
   const locked = step >= 1;
 
   return (
     <View style={[styles.rowCenter, { gap: modal ? 16 : 9 }]}>
       <View style={[styles.grid3x3, { width: cell * 3 + gap * 2, gap }]}>
         {Array.from({ length: 9 }).map((_, idx) => {
-          const isSpecial = isTargetCount
-            ? countMatches.includes(idx)
-            : idx === outlierIdx;
+          const isSpecial = idx === outlierIdx;
           const highlight = isSpecial && locked;
           return (
             <Animated.View
@@ -2605,17 +2277,9 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
               ]}
             >
               <MiniShapeSvg
-                shape={
-                  isSpecial
-                    ? isTargetCount
-                      ? 'star'
-                      : isVisualSearch
-                        ? 'triangle'
-                        : 'circle'
-                    : 'diamond'
-                }
+                shape={isSpecial ? 'triangle' : 'diamond'}
                 size={modal ? 16 : 10}
-                fill={highlight ? (isTargetCount ? theme.mint : MIRROR_GOLD) : world.accent}
+                fill={highlight ? MIRROR_GOLD : world.accent}
               />
             </Animated.View>
           );
@@ -2626,11 +2290,7 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
         style={[
           styles.badgePill,
           {
-            backgroundColor: locked
-              ? isTargetCount
-                ? theme.mint
-                : MIRROR_GOLD
-              : theme.surfaceAlt,
+            backgroundColor: locked ? MIRROR_GOLD : theme.surfaceAlt,
             paddingHorizontal: modal ? 10 : 6,
             paddingVertical: modal ? 5 : 3,
           },
@@ -2640,12 +2300,12 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
           style={[
             styles.badgeText,
             {
-              color: locked ? (isTargetCount ? '#FFFFFF' : '#2B1F06') : theme.inkSecondary,
+              color: locked ? '#2B1F06' : theme.inkSecondary,
               fontSize: modal ? 11 : 8,
             },
           ]}
         >
-          {isTargetCount ? '×3' : isVisualSearch ? 'FOUND' : 'ODD!'}
+          FOUND
         </Text>
       </View>
     </View>
@@ -2653,112 +2313,7 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
 }
 
 /* -------------------------------------------------------------------------- */
-/* 15. word-chain (language-word-chain, language-word-scramble)               */
-/* -------------------------------------------------------------------------- */
-
-function WordChainScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
-  const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
-
-  if (gameId === 'language-word-scramble') {
-    const solved = step >= 1;
-    const letters = solved ? ['R', 'A', 'I', 'N'] : ['I', 'N', 'R', 'A'];
-    const box = modal ? 38 : 24;
-    return (
-      <View style={[styles.colCenter, { gap: modal ? 10 : 5 }]}>
-        <View
-          style={[
-            styles.badgePill,
-            {
-              backgroundColor: hexAlpha(world.accent, 0.16),
-              paddingHorizontal: modal ? 10 : 7,
-              paddingVertical: modal ? 3.5 : 2,
-            },
-          ]}
-        >
-          <Text style={[styles.badgeText, { color: world.accent, fontSize: modal ? 10 : 7.5 }]}>
-            CLUE: WEATHER
-          </Text>
-        </View>
-        <View style={[styles.rowCenter, { gap: modal ? 7 : 4 }]}>
-          {letters.map((ch, idx) => (
-            <Animated.View
-              key={`${ch}-${idx}`}
-              style={[
-                styles.sculptedCell,
-                {
-                  width: box,
-                  height: box,
-                  borderRadius: modal ? 10 : 6,
-                  backgroundColor: solved ? theme.mint : theme.cardGlassStrong,
-                  borderColor: solved ? theme.mint : theme.border,
-                  borderBottomColor: solved ? theme.mintLip : theme.cardLip,
-                  borderBottomWidth: modal ? 3 : 2,
-                  transform: solved ? [{ scale: popScale }] : undefined,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.monoStrong,
-                  { color: solved ? '#FFFFFF' : theme.ink, fontSize: modal ? 16 : 11 },
-                ]}
-              >
-                {ch}
-              </Text>
-            </Animated.View>
-          ))}
-        </View>
-      </View>
-    );
-  }
-
-  // Default: language-word-chain
-  const links = ['SUN', 'NET', 'TOP'];
-  const linkedCount = step === 0 ? 1 : step === 1 ? 2 : 3;
-
-  return (
-    <View style={[styles.rowCenter, { gap: modal ? 7 : 4 }]}>
-      {links.map((word, idx) => {
-        const active = idx < linkedCount;
-        return (
-          <React.Fragment key={word}>
-            <Animated.View
-              style={[
-                styles.wordPill,
-                {
-                  backgroundColor: active ? theme.mint : theme.cardGlassStrong,
-                  borderColor: active ? theme.mint : theme.border,
-                  borderBottomColor: active ? theme.mintLip : theme.cardLip,
-                  borderBottomWidth: modal ? 3 : 2,
-                  paddingHorizontal: modal ? 12 : 7,
-                  paddingVertical: modal ? 8 : 4.5,
-                  transform: active ? [{ scale: popScale }] : undefined,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.monoStrong,
-                  { color: active ? '#FFFFFF' : theme.ink, fontSize: modal ? 14 : 9.5 },
-                ]}
-              >
-                {word}
-              </Text>
-            </Animated.View>
-            {idx < links.length - 1 && (
-              <Text style={[styles.badgeText, { color: theme.mint, fontSize: modal ? 14 : 9 }]}>
-                →
-              </Text>
-            )}
-          </React.Fragment>
-        );
-      })}
-    </View>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* 16. number-line (number-line-estimation, next-sequence, order-path)        */
+/* 15. number-line (math-number-line-estimation, logic-next-sequence)         */
 /* -------------------------------------------------------------------------- */
 
 function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
@@ -2819,62 +2374,6 @@ function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProp
         >
           {solved ? 'RULE: ×2 ✓' : 'FIND PATTERN'}
         </Text>
-      </View>
-    );
-  }
-
-  if (gameId === 'logic-order-path') {
-    const placed = step === 0 ? 1 : step === 1 ? 2 : 3;
-    const nodes = ['A', 'B', 'C'];
-    const box = modal ? 38 : 24;
-    return (
-      <View style={[styles.colCenter, { gap: modal ? 10 : 5 }]}>
-        <Text
-          style={[
-            styles.badgeText,
-            { color: world.accent, fontSize: modal ? 11 : 8 },
-          ]}
-        >
-          CLUE: A {'<'} B {'<'} C
-        </Text>
-        <View style={[styles.rowCenter, { gap: modal ? 8 : 5 }]}>
-          {nodes.map((n, i) => {
-            const active = i < placed;
-            return (
-              <React.Fragment key={n}>
-                <Animated.View
-                  style={[
-                    styles.sculptedCell,
-                    {
-                      width: box,
-                      height: box,
-                      borderRadius: modal ? 10 : 6,
-                      backgroundColor: active ? theme.mint : theme.surfaceAlt,
-                      borderColor: active ? theme.mint : theme.border,
-                      borderBottomColor: active ? theme.mintLip : theme.cardLip,
-                      borderBottomWidth: modal ? 3 : 2,
-                      transform: active ? [{ scale: popScale }] : undefined,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.monoStrong,
-                      { color: active ? '#FFFFFF' : theme.inkMuted, fontSize: modal ? 15 : 10 },
-                    ]}
-                  >
-                    {active ? n : '?'}
-                  </Text>
-                </Animated.View>
-                {i < nodes.length - 1 && (
-                  <Text style={[styles.badgeText, { color: theme.inkMuted, fontSize: modal ? 12 : 8 }]}>
-                    →
-                  </Text>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </View>
       </View>
     );
   }
@@ -2983,8 +2482,6 @@ function renderArchetypeScene(archetype: PreviewArchetype, props: SceneProps) {
       return <MentalRotationScene {...props} />;
     case 'odd-one-out':
       return <OddOneOutScene {...props} />;
-    case 'word-chain':
-      return <WordChainScene {...props} />;
     case 'number-line':
       return <NumberLineScene {...props} />;
   }
@@ -3168,10 +2665,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   grid2x3: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  grid3x2: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },

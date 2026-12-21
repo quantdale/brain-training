@@ -49,4 +49,25 @@ describe('computeComposite staleness (§15)', () => {
     expect(result.staleDomainCount).toBe(1);
     expect(result.composite).toBe(1083);
   });
+
+  it('sanitizes invalid staleThresholdDays, deduplicates knownDomains, and handles empty or corrupt unknown domains', () => {
+    const empty = computeComposite([], [], NOW, -5);
+    expect(empty.composite).toBe(1000);
+    expect(empty.domainCount).toBe(0);
+    expect(empty.domains).toEqual([]);
+
+    const deduped = computeComposite(
+      [
+        rating('Memory', 1400, 45),
+        { domain: 'CustomCorrupt', rating: Number.NaN, sessions: 3, updatedAt: NOW },
+      ],
+      ['Memory', 'Memory', 'Attention'],
+      NOW,
+      Number.NaN,
+    );
+    expect(deduped.domains).toEqual(['Memory', 'Attention', 'CustomCorrupt']);
+    expect(deduped.domainCount).toBe(3);
+    expect(deduped.staleDomainCount).toBe(1);
+    expect(deduped.composite).toBe(Math.round((1400 + 1000 + 1000) / 3));
+  });
 });

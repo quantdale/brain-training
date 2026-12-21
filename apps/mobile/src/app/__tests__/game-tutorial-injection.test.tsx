@@ -8,7 +8,8 @@
  * the injected prop; the mocked repository records durable writes.
  */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { renderRouter, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 
 import GameScreen from '@/app/game/[id]';
 import type { GameDefinition, TutorialState, TutorialStore, WriteThroughTutorialStore } from '@/sdk';
@@ -18,8 +19,12 @@ import { gameScreenLoaders } from '@/registry/registry.generated';
 
 /** Durable rows served by the mocked `getDb().tutorials`. */
 const mockTutorialRows = new Map<string, TutorialState>();
+/** Durable latest session rows served by `getDb().sessions.listByGame`. */
+const mockLatestSessions = new Map<string, { difficulty?: { challengeRating?: number } }>();
 /** The `tutorialStore` prop the route injected into the lazy screen. */
 let mockInjectedStore: TutorialStore | null = null;
+/** The `adaptiveRating` prop the route hydrated via `readLastChallengeRating`. */
+let mockInjectedAdaptiveRating: number | undefined;
 
 jest.mock('@/db', () => {
   const actual = jest.requireActual('@/db') as Record<string, unknown>;
@@ -32,6 +37,12 @@ jest.mock('@/db', () => {
           mockTutorialRows.set(gameId, state);
         },
       },
+      sessions: {
+        listByGame: async (gameId: string) => {
+          const row = mockLatestSessions.get(gameId);
+          return row ? [row] : [];
+        },
+      },
     }),
   };
 });
@@ -40,8 +51,15 @@ jest.mock('@/registry/registry.generated', () => ({
   registry: [],
   gameScreenLoaders: {
     memory: async () => ({
-      default: function TutorialInjectionProbe({ tutorialStore }: { tutorialStore?: TutorialStore }) {
+      default: function TutorialInjectionProbe({
+        tutorialStore,
+        adaptiveRating,
+      }: {
+        tutorialStore?: TutorialStore;
+        adaptiveRating?: number;
+      }) {
         mockInjectedStore = tutorialStore ?? null;
+        mockInjectedAdaptiveRating = adaptiveRating;
         return null;
       },
     }),
@@ -60,6 +78,18 @@ const MEMORY_DEFINITION: GameDefinition = {
   hasTutorial: true,
 };
 
+const VISUAL_SEARCH_DEFINITION: GameDefinition = {
+  id: 'attention-visual-search',
+  name: 'Visual Search',
+  primaryCategory: 'Attention',
+  description: 'Find the odd target.',
+  sdkVersion: '0.1.0',
+  gameVersion: '1.0.0',
+  generatorVersion: '1.0.0',
+  contentVersion: null,
+  hasTutorial: true,
+};
+
 async function renderGameRoute() {
   await renderRouter({ 'game/[id]': GameScreen }, { initialUrl: '/game/memory' });
   await waitFor(() => expect(mockInjectedStore).not.toBeNull());
@@ -68,11 +98,13 @@ async function renderGameRoute() {
 
 beforeEach(() => {
   mockTutorialRows.clear();
+  mockLatestSessions.clear();
   mockInjectedStore = null;
+  mockInjectedAdaptiveRating = undefined;
   // 074: the route resolves a game module through the registry, which
   // validates its runtime surface. Register the mocked loaders with it,
   // otherwise the route has no loader map and cannot resolve the screen.
-  registerGameDefinitions([MEMORY_DEFINITION], {
+  registerGameDefinitions([MEMORY_DEFINITION, VISUAL_SEARCH_DEFINITION], {
     loaders: gameScreenLoaders as unknown as Record<string, () => Promise<unknown>>,
   });
 });
@@ -113,5 +145,31 @@ describe('game route tutorial injection', () => {
 
     const persisted = mockTutorialRows.get('memory');
     expect(persisted?.replayRequested).toBe(true);
+  });
+
+  it('hydrates cross-session warm-start adaptiveRating via readLastChallengeRating', async () => {
+    mockLatestSessions.set('memory', { difficulty: { challengeRating: 0.74 } });
+
+    await renderGameRoute();
+    expect(mockInjectedAdaptiveRating).toBe(0.74);
+  });
+
+  it('renders a friendly retired-game card with 1-tap successor CTA on retired deep links', async () => {
+    const replaceSpy = jest.spyOn(router, 'replace');
+    await renderRouter(
+      { 'game/[id]': GameScreen, games: () => null },
+      { initialUrl: '/game/attention-odd-one-out' },
+    );
+
+    expect(await screen.findByTestId('game-retired-card')).toBeOnTheScreen();
+    expect(screen.getByTestId('game-title')).toHaveTextContent('Odd One Out');
+    expect(screen.getByTestId('game-retired-note')).toHaveTextContent(/Visual Search/i);
+    const successorBtn = screen.getByTestId('game-retired-successor');
+    expect(successorBtn).toHaveTextContent('Play Visual Search');
+    expect(screen.getByTestId('game-retired-browse')).toHaveTextContent('Browse Games');
+
+    await fireEvent.press(successorBtn);
+    expect(replaceSpy).toHaveBeenCalledWith('/game/attention-visual-search');
+    replaceSpy.mockRestore();
   });
 });

@@ -32,6 +32,9 @@
  * fault-injected in tests without mocking native storage.
  */
 
+import { getDb } from '@/db';
+import { hydrateAndConfigureSeenItemsStorage } from './seen-items-storage';
+
 /** Startup stages, in execution order. */
 export type BootstrapStage =
   | 'database'
@@ -111,6 +114,12 @@ export interface BootstrapDependencies {
   initializeProgression(now: Date): Promise<void>;
   /** Read ancillary preference values; may reject without blocking the shell. */
   readPreferences(): Promise<BootstrapPreferences>;
+  /**
+   * Optional hook to wire persistent seen-item storage (fail-open).
+   * When omitted, bootstrap automatically hydrates & configures the profile-
+   * backed adapter whenever `getDb()` is initialized.
+   */
+  configureSeenItems?(): Promise<void>;
   /** Clock seam for stage arguments; defaults to the system clock. */
   now?(): Date;
 }
@@ -174,6 +183,27 @@ export async function runBootstrap(
     // Ancillary isolation: a cosmetic preference read must never block the
     // shell; record the stage-specific diagnostic and use safe defaults.
     diagnostics.push(diagnosticFor('preferences', error));
+  }
+
+  // Ancillary & strictly fail-open: hydrate and wire profile-backed persistence
+  // for `sdk/seen-items` so curated verbal/puzzle decks persist across cold
+  // restarts without adding a DB migration or blocking startup.
+  try {
+    if (deps.configureSeenItems) {
+      await deps.configureSeenItems();
+    } else {
+      let db: ReturnType<typeof getDb> | null = null;
+      try {
+        db = getDb();
+      } catch {
+        db = null;
+      }
+      if (db?.profile) {
+        await hydrateAndConfigureSeenItemsStorage(db.profile);
+      }
+    }
+  } catch {
+    // Fail-open by contract.
   }
 
   return { status: 'ready', preferences, diagnostics };

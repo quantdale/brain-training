@@ -67,9 +67,10 @@ import { getDb, type AppDatabase } from "@/db";
 import { useDbData } from "@/hooks/use-db-data";
 import { useTheme } from "@/hooks/use-theme";
 import { computeMastery, MASTERY_TIERS, type MasteryInput } from "@/mastery";
-import { getGameDefinition } from "@/registry/registry";
+import { getGameDefinition, getRetiredGameMetadata } from "@/registry/registry";
 import { parseCanonicalGameId } from "@/routing/route-params";
 import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
+import { gameHref } from "@/workout/routing";
 
 interface DetailData {
   /** Load-time clock for relative-day formatting (set outside render). */
@@ -106,6 +107,13 @@ const EMPTY_DETAIL: DetailData = {
   recent: [],
   masteryInput: null,
 };
+
+function lookupRetiredGame(gameId: string | null) {
+  if (gameId === null || typeof getRetiredGameMetadata !== "function") {
+    return undefined;
+  }
+  return getRetiredGameMetadata(gameId);
+}
 
 export default function GameDetailScreen() {
   const theme = useTheme();
@@ -197,6 +205,97 @@ export default function GameDetailScreen() {
   }, [currentFavorite, game]);
 
   if (!game) {
+    const retiredGame = lookupRetiredGame(routeGameId);
+    if (retiredGame) {
+      const successorGame = retiredGame.supersededByGameId
+        ? getGameDefinition(retiredGame.supersededByGameId)
+        : undefined;
+      const retiredWorld = getBrioWorldByCategory(retiredGame.primaryCategory);
+      const retiredSwatch =
+        t.domains[domainKeyForCategory(retiredGame.primaryCategory)];
+      const retiredNote =
+        retiredGame.reason ??
+        (successorGame
+          ? `${retiredGame.name} has been merged into ${successorGame.name}. Your saved history and ratings stay intact.`
+          : `${retiredGame.name} has been retired from the library. Your saved history and ratings stay intact.`);
+
+      return (
+        <BrioScreen
+          scene="realm"
+          realmArt={retiredWorld.art}
+          veilOpacity={t.dark ? 0.52 : 0.38}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}>
+            <View style={[styles.column, styles.unknownColumn]}>
+              <TactileCard
+                padding={22}
+                radius={24}
+                backgroundColor={t.cardGlassStrong}
+                style={styles.retiredCard}
+                testID="game-detail-retired">
+                <View
+                  style={[
+                    styles.domainBadge,
+                    {
+                      backgroundColor: retiredSwatch.soft,
+                      borderColor: retiredSwatch.softBorder,
+                      alignSelf: "flex-start",
+                    },
+                  ]}>
+                  <View
+                    style={[
+                      styles.domainDot,
+                      { backgroundColor: retiredSwatch.accent },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.domainBadgeText,
+                      { color: retiredSwatch.softText, fontFamily: BrioFonts.display },
+                    ]}>
+                    Retired · {retiredGame.primaryCategory}
+                  </Text>
+                </View>
+                <ThemedText type="title" testID="game-detail-title">
+                  {retiredGame.name}
+                </ThemedText>
+                <Text
+                  testID="game-detail-retired-note"
+                  style={[
+                    styles.mechanicCopy,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  {retiredNote}
+                </Text>
+                <View style={styles.retiredActions}>
+                  {successorGame ? (
+                    <TactileButton
+                      testID="game-detail-retired-successor"
+                      label={`Play ${successorGame.name}`}
+                      tone="primary"
+                      onPress={() => router.push(gameHref(successorGame.id))}
+                    />
+                  ) : null}
+                  <TactileButton
+                    testID="game-detail-retired-browse"
+                    label="Browse Games"
+                    tone={successorGame ? "surface" : "primary"}
+                    onPress={() => router.replace("/games")}
+                  />
+                </View>
+              </TactileCard>
+              <BackLink
+                testID="game-detail-back"
+                onPress={backAffordance.onPress}
+                label={backAffordance.label}
+                accessibilityLabel={backAffordance.accessibilityLabel}
+              />
+            </View>
+          </ScrollView>
+        </BrioScreen>
+      );
+    }
     return (
       <BrioScreen scene="observatory">
         <ScrollView
@@ -1236,5 +1335,12 @@ const styles = StyleSheet.create({
   unknownAction: {
     alignItems: "center",
     paddingBottom: Spacing.two,
+  },
+  retiredCard: {
+    gap: Spacing.three,
+  },
+  retiredActions: {
+    gap: Spacing.two,
+    marginTop: Spacing.one,
   },
 });

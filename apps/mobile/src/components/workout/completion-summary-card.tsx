@@ -41,7 +41,7 @@ import {
   TactileCard,
 } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
-import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { performanceBand } from '@/components/shell';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, type DomainName } from '@/constants/theme';
@@ -67,6 +67,10 @@ export interface WorkoutCompletionCardProps {
   readonly totalCoins?: number;
   /** Current active streak length in days, when known (unified summary). */
   readonly streakDays?: number | null;
+  /** Optional pack title override for Quest Packs (e.g. "Morning Spark"). */
+  readonly packTitle?: string;
+  /** Optional per-run celebration key override so replaying a pack still celebrates. */
+  readonly celebrationKey?: string;
   /** Primary "Done" CTA callback (unified summary). */
   readonly onDone?: () => void;
   readonly testID?: string;
@@ -87,6 +91,8 @@ export function WorkoutCompletionCard({
   mode = 'compact',
   totalCoins,
   streakDays,
+  packTitle,
+  celebrationKey,
   onDone,
   testID = 'workout-completion-card',
 }: WorkoutCompletionCardProps) {
@@ -100,7 +106,9 @@ export function WorkoutCompletionCard({
   // session records) degrades to the neutral "Session complete" band.
   const band = performanceBand(summary.avgNormalized ?? -1);
   const parsed = parseInstanceKey(summary.key);
+  const trimmedPackTitle = packTitle?.trim();
   const workoutName =
+    (trimmedPackTitle && trimmedPackTitle.length > 0 ? trimmedPackTitle : null) ??
     (parsed.templateId ? getWorkoutTemplate(parsed.templateId)?.name : null) ??
     'Daily Workout';
   const playedOutcomes = summary.outcomes.flatMap((outcome) =>
@@ -143,20 +151,23 @@ export function WorkoutCompletionCard({
     }
   }, [band.tone, t]);
 
-  // ---- Campaign 023 celebration (once per workout instance key).
-  const prefersReducedMotion = usePrefersReducedMotion();
+  // ---- Campaign 023 celebration (once per celebration key / workout instance key).
+  const effectiveCelebrationKey = celebrationKey ?? summary.key;
+  const { reduceAnimations: prefersReducedMotion } = useReducedMotionSetting();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const firedRef = useRef(false);
-  const [burstTick] = useState(() => (celebratedKeys.has(summary.key) ? 0 : 1));
+  const [burstTick] = useState(() =>
+    celebratedKeys.has(effectiveCelebrationKey) ? 0 : 1,
+  );
 
   useEffect(() => {
     if (firedRef.current) {
       return;
     }
     firedRef.current = true;
-    const firstTime = !celebratedKeys.has(summary.key);
+    const firstTime = !celebratedKeys.has(effectiveCelebrationKey);
     if (firstTime) {
-      celebratedKeys.add(summary.key);
+      celebratedKeys.add(effectiveCelebrationKey);
       liveAudioHaptics.feedback('success');
     }
     if (prefersReducedMotion || !firstTime) {
@@ -171,7 +182,7 @@ export function WorkoutCompletionCard({
         useNativeDriver: Platform.OS !== 'web',
       }),
     );
-  }, [summary.key, prefersReducedMotion, entrance]);
+  }, [effectiveCelebrationKey, prefersReducedMotion, entrance]);
 
   return (
     <Animated.View

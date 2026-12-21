@@ -8,6 +8,7 @@ import {
   computeRatingDelta,
   computeRatingOutcome,
   computeXp,
+  consumePendingSessionCalibration,
   createRatingPipeline,
   difficultyAnchorFromChallenge,
   DIFFICULTY_EXPECTED_PERFORMANCE,
@@ -304,5 +305,89 @@ describe('expectedPerformanceFromChallenge', () => {
   it('clamps input to [0,1] before mapping', () => {
     expect(expectedPerformanceFromChallenge(-0.1)).toBeCloseTo(expectedPerformanceFromChallenge(0), 5);
     expect(expectedPerformanceFromChallenge(1.1)).toBeCloseTo(expectedPerformanceFromChallenge(1), 5);
+  });
+
+  it('falls back to Normal expected performance on non-finite challenge ratings', () => {
+    expect(expectedPerformanceFromChallenge(Number.NaN)).toBe(DIFFICULTY_EXPECTED_PERFORMANCE.normal);
+    expect(expectedPerformanceFromChallenge(Number.POSITIVE_INFINITY)).toBe(
+      DIFFICULTY_EXPECTED_PERFORMANCE.normal,
+    );
+  });
+});
+
+describe('Rating Engine v2 defensive & calibration boundary cases', () => {
+  it('handles non-finite and negative sigmoid inputs cleanly', () => {
+    expect(sigmoid(Number.NaN)).toBe(0.5);
+    expect(sigmoid(Number.POSITIVE_INFINITY)).toBe(0.5);
+    expect(sigmoid(Number.NEGATIVE_INFINITY)).toBe(0.5);
+    expect(sigmoid(-2)).toBeCloseTo(1 / (1 + Math.exp(2)), 10);
+    expect(sigmoid(0)).toBe(0.5);
+  });
+
+  it('interpolates, extrapolates, and sanitizes difficultyAnchorFromChallenge', () => {
+    expect(difficultyAnchorFromChallenge(Number.NaN)).toBe(DIFFICULTY_RATING_ANCHOR.normal);
+    expect(difficultyAnchorFromChallenge(Number.POSITIVE_INFINITY)).toBe(
+      DIFFICULTY_RATING_ANCHOR.normal,
+    );
+    expect(difficultyAnchorFromChallenge(0)).toBeLessThan(DIFFICULTY_RATING_ANCHOR.easy);
+    expect(difficultyAnchorFromChallenge(0.35)).toBeCloseTo(900, 5);
+    expect(difficultyAnchorFromChallenge(0.65)).toBeCloseTo(1100, 5);
+    expect(difficultyAnchorFromChallenge(1)).toBeGreaterThan(DIFFICULTY_RATING_ANCHOR.expert);
+  });
+
+  it('sanitizes non-finite currentRating, unknown difficulty, and non-finite K inputs', () => {
+    expect(computeExpectedPerformance(Number.NaN, 'unknown-tier')).toBeCloseTo(0.5, 10);
+    expect(computeExpectedPerformance(1000, 'normal', 0.8)).toBeLessThan(0.5);
+    expect(computeConfidenceK(Number.NaN, Number.NaN)).toBe(RATING_K_INITIAL);
+    expect(computeConfidenceK(-5, -10)).toBe(RATING_K_INITIAL);
+    expect(
+      computeRatingDelta(0.9, 'adaptive', 1, 0.7, {
+        currentRating: Number.NaN,
+        sessionsPlayed: Number.NaN,
+        inactiveDays: 45,
+      }),
+    ).toBeGreaterThan(0);
+  });
+
+  it('populates session.completedAt as nowMs when getDomainContext provides lastUpdatedAtMs and deduplicates domains', () => {
+    const DAY_MS = 86_400_000;
+    const session = makeSession({
+      normalizedResult: 0.85,
+      difficulty: { level: 'adaptive', challengeRating: 0.7 },
+      completedAt: T0,
+    });
+    const outcome = computeRatingOutcome(
+      session,
+      () => ['Memory', 'Memory', 'Attention'],
+      (domain) =>
+        domain === 'Memory'
+          ? { currentRating: 1000, sessionsPlayed: 80, lastUpdatedAtMs: T0 - 60 * DAY_MS }
+          : { currentRating: 1000, sessionsPlayed: 80, lastUpdatedAtMs: T0 - 1 * DAY_MS, nowMs: T0 },
+    );
+    expect(outcome.deltas.map((d) => d.domain)).toEqual(['Memory', 'Attention']);
+    expect(outcome.deltas[0].delta).toBeGreaterThan(outcome.deltas[1].delta);
+  });
+
+  it('replaces duplicate pending session calibrations and evicts oldest beyond capacity', async () => {
+    const pipeline = createRatingPipeline({
+      getDomains: () => ['Memory', 'Memory', 'Attention'],
+    });
+    // Record a session twice to exercise replacement of an existing sessionId.
+    await pipeline.compute({ session: makeSession({ id: 'dup-session', normalizedResult: 0.2 }) });
+    await pipeline.compute({ session: makeSession({ id: 'dup-session', normalizedResult: 0.9 }) });
+    const replaced = consumePendingSessionCalibration('dup-session');
+    expect(replaced?.normalized).toBe(0.9);
+    expect(consumePendingSessionCalibration('dup-session')).toBeUndefined();
+
+    // Fill past MAX_PENDING_CALIBRATIONS (64) to exercise FIFO eviction.
+    for (let i = 0; i < 70; i++) {
+      await pipeline.compute({ session: makeSession({ id: `evict-session-${i}` }) });
+    }
+    expect(consumePendingSessionCalibration('evict-session-0')).toBeUndefined();
+    expect(consumePendingSessionCalibration('evict-session-69')).toBeDefined();
+    // Clean up remaining entries so tests leave no stale cache entries.
+    for (let i = 1; i < 69; i++) {
+      consumePendingSessionCalibration(`evict-session-${i}`);
+    }
   });
 });

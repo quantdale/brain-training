@@ -378,16 +378,17 @@ export function GameHost({
   const navigation = useContext(NavigationContext);
 
   // Apply validated route launch preferences (?difficulty=...&skipIntro=1)
-  // once per mount while preserving first-play tutorials. Standalone routed
-  // launches default unspecified `initialDifficulty` to `'adaptive'` while
-  // honoring explicit `?difficulty=` overrides (bare unit test harnesses
-  // without NavigationContext or skipIntro preserve their reducer default).
+  // once per mount while preserving first-play tutorials. Routed standalone
+  // launches and workout-mode launches default unspecified `initialDifficulty`
+  // to `'adaptive'` while honoring explicit `?difficulty=` overrides (bare
+  // standalone unit test harnesses without NavigationContext or skipIntro
+  // preserve their reducer default).
   // Defer `onStart()` to a cancellable microtask so parent game screens' own
   // mount `useEffect` (which opens first-play tutorials) commits and cancels
   // auto-start first.
   const effectiveInitialDifficulty: DifficultyLevel | undefined =
     launchParams.initialDifficulty ??
-    (!isWorkoutMode && (navigation !== undefined || launchParams.skipIntro)
+    (isWorkoutMode || navigation !== undefined || launchParams.skipIntro
       ? 'adaptive'
       : undefined);
 

@@ -224,6 +224,37 @@ describe('RatingRepository', () => {
     expect(await ratings.getHistoryForSession('duplicate-session')).toEqual([]);
     expect(await ratings.getRating('Memory')).toBeNull();
   });
+
+  it('validates delta domains, history bounds, and windowed time/domain filters', async () => {
+    const adapter = await createMigratedDb();
+    const ratings = new RatingRepository(adapter);
+    await seedSession(adapter, 'w1');
+    await seedSession(adapter, 'w2');
+
+    await expect(
+      adapter.transaction((txn) =>
+        ratings.applyDeltas(txn, 'w1', [{ domain: '', delta: 5 }], T0),
+      ),
+    ).rejects.toThrow(/non-empty string/);
+
+    await adapter.transaction((txn) =>
+      ratings.applyDeltas(txn, 'w1', [{ domain: 'Memory', delta: 5 }], T0),
+    );
+    await adapter.transaction((txn) =>
+      ratings.applyDeltas(txn, 'w2', [{ domain: 'Math', delta: 8 }], T0 + 10_000),
+    );
+
+    await expect(ratings.getHistory(10, 1.5)).rejects.toThrow(/safe integer/);
+    expect(await ratings.getHistory(10, T0 + 5_000)).toHaveLength(1);
+
+    await expect(ratings.getHistoryWindowed({ domain: '' })).rejects.toThrow(/non-empty string/);
+    const bounded = await ratings.getHistoryWindowed({
+      domain: 'Math',
+      fromMs: T0 + 5_000,
+      toMs: T0 + 15_000,
+    });
+    expect(bounded.map((h) => h.sessionId)).toEqual(['w2']);
+  });
 });
 
 describe('isRatingStale', () => {

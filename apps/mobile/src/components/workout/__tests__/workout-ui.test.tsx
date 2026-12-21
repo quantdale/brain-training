@@ -10,7 +10,9 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render } from "@testing-library/react-native";
+import { Animated } from "react-native";
 
+import { SettingsProvider } from "@/components/settings/settings-provider";
 import {
   LegCompleteBeat,
   WorkoutCompletionCard,
@@ -21,6 +23,7 @@ import {
   WorkoutTemplateChips,
   WorkoutTemplateDetails,
 } from "@/components/workout";
+import { liveAudioHaptics } from "@/sdk";
 import type { WorkoutSelectionReason } from "@/workout/personalize";
 import type {
   WorkoutCompletionSummary,
@@ -484,5 +487,68 @@ describe("WorkoutCompletionCard unified mode", () => {
 
     await fireEvent.press(getByTestId("workout-summary-done"));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("displays Quest Pack packTitle and re-celebrates on replay with per-run celebrationKey", async () => {
+    const feedbackSpy = jest.spyOn(liveAudioHaptics, "feedback");
+    const summary = makeSummary({
+      key: "pack-morning-spark-ui",
+      outcomes: [makeOutcome()],
+    });
+
+    const first = await render(
+      <WorkoutCompletionCard
+        mode="unified"
+        summary={summary}
+        packTitle="Morning Spark"
+        celebrationKey={`${summary.key}:1`}
+        testID="pack-ui"
+      />,
+    );
+    expect(first.getByText("Morning Spark · Summit Cleared")).toBeTruthy();
+    expect(first.queryByText("Daily Workout · Summit Cleared")).toBeNull();
+    const afterFirst = feedbackSpy.mock.calls.filter(([c]) => c === "success").length;
+    expect(afterFirst).toBe(1);
+    await first.unmount();
+
+    await render(
+      <WorkoutCompletionCard
+        mode="unified"
+        summary={summary}
+        packTitle="Morning Spark"
+        celebrationKey={`${summary.key}:2`}
+        testID="pack-ui-replay"
+      />,
+    );
+    const afterReplay = feedbackSpy.mock.calls.filter(([c]) => c === "success").length;
+    expect(afterReplay).toBe(2);
+    feedbackSpy.mockRestore();
+  });
+
+  it("honors Camp's in-app reduceAnimations override in WorkoutCompletionCard and LegCompleteBeat", async () => {
+    const timingSpy = jest.spyOn(Animated, "timing");
+    timingSpy.mockClear();
+
+    await render(
+      <SettingsProvider initialReduceAnimations={true}>
+        <WorkoutCompletionCard
+          mode="unified"
+          summary={makeSummary({ key: "reduced-motion-summary-key" })}
+          testID="rm-summary"
+        />
+        <LegCompleteBeat
+          completedGameName="Beacon Drift"
+          normalizedResult={0.9}
+          xp={25}
+          nextGameName="Grid Recall"
+          onContinue={jest.fn()}
+          onExit={jest.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    // Neither entrance animation launches Animated.timing when reduceAnimations=true.
+    expect(timingSpy).not.toHaveBeenCalled();
+    timingSpy.mockRestore();
   });
 });

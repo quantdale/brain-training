@@ -50,7 +50,8 @@ import { showToast } from '@/components/ui/toast';
 import { getDb } from '@/db';
 import { levelForXp, levelProgress, xpForNextLevel, xpIntoLevel } from '@/rating';
 import { liveAudioHaptics } from '@/sdk';
-import { effectiveCurrent, logicalDateKey, reconstructStreak } from '@/streaks';
+import { effectiveCurrent, reconstructStreak } from '@/streaks';
+import { localDateString } from '@/workout/today';
 import { DEFAULT_THEME_ID, THEME_SETTINGS_KEY } from '@/theme/registry';
 import {
   BRIO_ART,
@@ -179,7 +180,7 @@ export default function BrioYouScreen() {
   const [mountedAt] = useState(Date.now);
 
   const nowMs = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : mountedAt;
-  const todayKey = useMemo(() => logicalDateKey(new Date(nowMs)), [nowMs]);
+  const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
   const level = levelForXp(d.xp);
   const rank = playerRankForLevel(level);
   const progress = Math.max(0, Math.min(1, levelProgress(d.xp)));

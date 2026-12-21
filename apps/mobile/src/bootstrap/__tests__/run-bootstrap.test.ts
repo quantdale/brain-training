@@ -19,6 +19,7 @@ import { ACHIEVEMENT_DEFINITIONS_V1 } from '@/achievements';
 import {
   initializeProgression,
 } from '@/progression';
+import { clearSeenIds, getSeenIds, markSeenIds } from '@/sdk/seen-items';
 import { createMigratedDb } from '@/test-utils';
 
 import {
@@ -26,6 +27,12 @@ import {
   runBootstrap,
   type BootstrapDependencies,
 } from '../run-bootstrap';
+import {
+  flushSeenItemsStorageWrites,
+  hydrateAndConfigureSeenItemsStorage,
+  resetSeenItemsStorageForTests,
+  SEEN_ITEMS_SETTINGS_KEY,
+} from '../seen-items-storage';
 
 const FIXED_NOW = new Date('2026-09-19T00:00:00.000Z');
 
@@ -238,5 +245,71 @@ describe('runBootstrap retry/relaunch idempotency with real engines', () => {
     expect(ledger?.count).toBe(0);
 
     await adapter.close();
+  });
+
+  it('persists sdk/seen-items decks in profile.settings across a cold restart and stays fail-open on storage errors', async () => {
+    const adapter = await createMigratedDb();
+    const db = new AppDatabase(adapter);
+    await db.profile.ensureExists();
+    clearSeenIds();
+    resetSeenItemsStorageForTests();
+
+    try {
+      const makeRealDeps = (): BootstrapDependencies => ({
+        initializeDatabase: async () => {
+          await db.profile.ensureExists();
+        },
+        registerCatalog: () => {
+          registerGameDefinitions(registry);
+        },
+        initializeProgression: (now) => initializeProgression(db, now),
+        readPreferences: async () => ({}),
+        configureSeenItems: () => hydrateAndConfigureSeenItemsStorage(db.profile),
+        now: () => FIXED_NOW,
+      });
+
+      const first = await runBootstrap(makeRealDeps());
+      expect(first.status).toBe('ready');
+
+      markSeenIds('language-context-fit', ['prompt-1', 'prompt-2']);
+      await flushSeenItemsStorageWrites();
+
+      const savedProfile = await db.profile.get();
+      expect(savedProfile?.settings?.[SEEN_ITEMS_SETTINGS_KEY]).toEqual({
+        'language-context-fit': ['prompt-1', 'prompt-2'],
+      });
+
+      // Simulate cold restart: wipe in-memory deck & adapter, re-run bootstrap.
+      clearSeenIds();
+      resetSeenItemsStorageForTests();
+      const second = await runBootstrap(makeRealDeps());
+      expect(second.status).toBe('ready');
+
+      expect(getSeenIds('language-context-fit')).toEqual(['prompt-1', 'prompt-2']);
+
+      // Fail-open when profile storage throws during hydration or write.
+      clearSeenIds();
+      resetSeenItemsStorageForTests();
+      const failingOutcome = await runBootstrap({
+        ...makeRealDeps(),
+        configureSeenItems: () =>
+          hydrateAndConfigureSeenItemsStorage({
+            get: async () => {
+              throw new Error('read boom');
+            },
+            update: async () => {
+              throw new Error('write boom');
+            },
+          }),
+      });
+      expect(failingOutcome.status).toBe('ready');
+      expect(() => markSeenIds('language-context-fit', ['prompt-3'])).not.toThrow();
+      await flushSeenItemsStorageWrites();
+      expect(getSeenIds('language-context-fit')).toEqual(['prompt-3']);
+    } finally {
+      clearSeenIds();
+      resetSeenItemsStorageForTests();
+      await adapter.close();
+    }
   });
 });

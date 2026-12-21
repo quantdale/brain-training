@@ -30,6 +30,11 @@ import {
   explainSignalOrder,
   selectWeightedDailyWorkout,
 } from "./v3";
+import {
+  GOLDEN_TRIO_GAME_IDS,
+  isGoldenTrioGameIds,
+  shouldUseGoldenTrio,
+} from "@/workout/golden-trio";
 import { eligibleGameIds, eligibleGames } from "@/workout/reconcile";
 import {
   canSkipLeg,
@@ -247,7 +252,7 @@ export function useWorkout(args: {
       // bounded page of recent normalized sessions (covering the 7-day rolling
       // exposure window) feed weighted domain membership selection and signal-
       // ranked ordering.
-      const [aggregates, recentSessions, yesterdayWorkout, profile] =
+      const [aggregates, recentSessions, yesterdayWorkout, profile, totalSessions] =
         await Promise.all([
           db.sessions.getAggregates(nowMs),
           db.sessions.listSummaries({
@@ -257,6 +262,9 @@ export function useWorkout(args: {
           db.workouts.getByDate(previousDate(date)).catch(() => null),
           typeof db.profile?.get === "function"
             ? db.profile.get().catch(() => null)
+            : Promise.resolve(null),
+          typeof db.sessions?.getCount === "function"
+            ? db.sessions.getCount().catch(() => null)
             : Promise.resolve(null),
         ]);
       const savedLengthRaw = (
@@ -279,23 +287,48 @@ export function useWorkout(args: {
       // and avoid yesterday's actual persisted workout in O(1).
       const pool = eligibleGames();
       const poolById = new Map(pool.map((g) => [g.id, g]));
-      const previousGames = (yesterdayWorkout?.gameIds ?? [])
-        .map((id) => poolById.get(id))
-        .filter((g): g is NonNullable<typeof g> => g !== undefined);
-      const weighted = selectWeightedDailyWorkout({
-        games: pool,
-        date,
-        context: v3Context,
-        previousGames,
-        length: targetLength,
-      });
-      const seed = weighted.games;
-      const reasons = weighted.reasons;
+      const hasPriorRatingEvidence = domainRatings.some(
+        (entry) => (entry.sessions ?? 0) > 0,
+      );
+      const goldenTrioGames = GOLDEN_TRIO_GAME_IDS.map((id) => poolById.get(id)).filter(
+        (g): g is NonNullable<typeof g> => g !== undefined,
+      );
+      // Day-1 Golden Trio: brand-new 0-session users who have NOT explicitly
+      // chosen a daily length preference receive the curated 3-game Golden Trio
+      // directly on creation so Today and `/workout/[key]` always show the same plan.
+      const useDay1GoldenTrio =
+        totalSessions !== null &&
+        shouldUseGoldenTrio(totalSessions) &&
+        aggregates.length === 0 &&
+        recentSessions.length === 0 &&
+        recentGameIds.length === 0 &&
+        !hasPriorRatingEvidence &&
+        savedLengthRaw === undefined &&
+        goldenTrioGames.length === GOLDEN_TRIO_GAME_IDS.length;
+
+      let seed = goldenTrioGames;
+      let reasons = explainSignalOrder(goldenTrioGames, v3Context);
+      let selectionVersion: number = WORKOUT_SELECTION_SEED_VERSION;
+      if (!useDay1GoldenTrio) {
+        const previousGames = (yesterdayWorkout?.gameIds ?? [])
+          .map((id) => poolById.get(id))
+          .filter((g): g is NonNullable<typeof g> => g !== undefined);
+        const weighted = selectWeightedDailyWorkout({
+          games: pool,
+          date,
+          context: v3Context,
+          previousGames,
+          length: targetLength,
+        });
+        seed = weighted.games;
+        reasons = weighted.reasons;
+        selectionVersion = weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION;
+      }
       const created = await db.workouts.getOrCreate(
         date,
         {
           gameIds: seed.map((g) => g.id),
-          seedVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
+          seedVersion: selectionVersion,
         },
         // V3/V4 metadata (versioned; see metadata.ts). Persisted when the schema
         // carries the optional metadata_json column, dropped silently on
@@ -329,7 +362,7 @@ export function useWorkout(args: {
             ),
             nowMs,
           },
-          selectionVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
+          selectionVersion,
           reasons,
         }),
       );
@@ -514,10 +547,18 @@ export function useWorkout(args: {
     });
     // `applyReroll` is POSITION-based: keep [0, currentIndex) immutable and
     // replace [currentIndex, len) with the freshly selected V4 suffix.
+    // Shuffling an unstarted 3-game Day-1 Golden Trio transitions cleanly into
+    // a fresh V4 plan matching the selected daily ritual length.
     const playedSet = new Set(completedPrefix);
+    const targetTotal =
+      current.currentIndex === 0 && isGoldenTrioGameIds(current.gameIds)
+        ? currentLength === "short"
+          ? 2
+          : 4
+        : current.gameIds.length;
     const remainingSlots = Math.max(
       0,
-      current.gameIds.length - current.currentIndex,
+      targetTotal - current.currentIndex,
     );
     const freshIds = weighted.games
       .map((game) => game.id)

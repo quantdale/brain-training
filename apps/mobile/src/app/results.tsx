@@ -245,8 +245,9 @@ export default function ResultsScreen() {
         ] ?? difficultyValue.level)
       : "—";
   const nextGame = nextGameId ? getGameDefinition(nextGameId) : undefined;
-  const world = getBrioWorldByCategory(game?.primaryCategory);
-  const domainSwatch = t.domains[domainKeyForCategory(game?.primaryCategory)];
+  const primaryCategory = game?.primaryCategory ?? gameMeta?.primaryCategory;
+  const world = getBrioWorldByCategory(primaryCategory);
+  const domainSwatch = t.domains[domainKeyForCategory(primaryCategory)];
   const nextWorld = nextGame ? getBrioWorldByCategory(nextGame.primaryCategory) : null;
   const band = performanceBand(session?.normalizedResult ?? Number.NaN);
   const isStrongOrPb =
@@ -918,7 +919,7 @@ export default function ResultsScreen() {
                     const active = s.id === session.id;
                     const rowMeta = resolveGameMetadata(s.gameId);
                     const rowWorld = getBrioWorldByCategory(
-                      rowMeta?.definition?.primaryCategory,
+                      rowMeta?.definition?.primaryCategory ?? rowMeta?.primaryCategory,
                     );
                     return (
                       <Link key={s.id} href={`/results?id=${s.id}`} asChild>

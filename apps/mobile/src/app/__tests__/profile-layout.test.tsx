@@ -243,4 +243,15 @@ describe('Profile purpose and progress presentation', () => {
     const lanternKeeper = screen.getByTestId('brio-trophy-three-day-cadence');
     expect(within(lanternKeeper).getByText('Unlocked')).toBeOnTheScreen();
   });
+
+  it('counts 00:00-02:59 local-midnight sessions in streak without dropping them as future dates', async () => {
+    const afterMidnightMs = new Date(2026, 8, 10, 1, 30).getTime();
+    mockData = makeJournalData({
+      loadedAt: afterMidnightMs,
+      dates: ['2026-09-09', '2026-09-10'],
+      totalSessions: 2,
+    });
+    await renderProfile();
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/2d/);
+  });
 });

@@ -333,4 +333,26 @@ describe("Game Detail — Campaign 032 identity-first contract", () => {
     expect(screen.queryByTestId("game-detail-records")).toBeNull();
     expect(screen.queryByTestId("game-detail-identity")).toBeNull();
   }, 30_000);
+
+  it("renders a friendly retired-game card with 1-tap successor CTA for merged retired games", async () => {
+    const visualSearch = registry.find((game) => game.id === "attention-visual-search")!;
+    registerGameDefinitions([MEMORY_GAME, visualSearch]);
+    mockDbState.db = makeFakeDb();
+    const pushSpy = jest.spyOn(router, "push");
+
+    await renderDetail("attention-odd-one-out");
+
+    expect(screen.getByTestId("game-detail-retired")).toBeOnTheScreen();
+    expect(screen.getByTestId("game-detail-title")).toHaveTextContent("Odd One Out");
+    expect(screen.getByTestId("game-detail-retired-note")).toHaveTextContent(
+      /Visual Search/i,
+    );
+    const successorBtn = screen.getByTestId("game-detail-retired-successor");
+    expect(successorBtn).toHaveTextContent("Play Visual Search");
+    expect(screen.getByTestId("game-detail-retired-browse")).toHaveTextContent("Browse Games");
+
+    await fireEvent.press(successorBtn);
+    expect(pushSpy).toHaveBeenCalledWith("/game/attention-visual-search");
+    pushSpy.mockRestore();
+  }, 30_000);
 });
