@@ -906,6 +906,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
         totalCards: summary.totalCards,
         accuracy: summary.accuracy,
         switchAccuracy: summary.switchAccuracy,
+        switchCostMs: summary.switchCostMs,
         switchAttempts: summary.switchAttempts,
         switchCorrect: summary.switchCorrect,
         bestStreak: summary.bestStreak,
@@ -1465,6 +1466,15 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
             label="Rule-flip accuracy"
             value={`${Math.round(summary.switchAccuracy * 100)}%`}
             testID={testId(GAME_ID, 'result-switch-accuracy')}
+          />
+          <StatRow
+            label="Switch cost"
+            value={
+              summary.switchCostMs !== null
+                ? `${summary.switchCostMs > 0 ? '+' : ''}${summary.switchCostMs} ms`
+                : '—'
+            }
+            testID={testId(GAME_ID, 'result-switch-cost')}
           />
           <StatRow
             label="Best streak"

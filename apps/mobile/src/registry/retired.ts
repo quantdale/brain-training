@@ -22,12 +22,14 @@ export interface RetiredGameMetadata {
   readonly retiredAtVersion: string;
   /** Optional active successor game id when this game was merged/replaced. */
   readonly supersededByGameId?: string;
+  /** Optional concise note explaining why the game was merged or retired. */
+  readonly reason?: string;
 }
 
 /**
  * Append-only map of retired/merged game ids to their preserved metadata.
- * Currently empty in Change 081; Waves 084–086 append tombstones here as
- * games are consolidated from 42 → 35.
+ * Tombstones are preserved indefinitely so historical SQLite sessions,
+ * ratings, XP, and backup exports remain readable after catalog consolidation.
  */
 export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>> =
   Object.freeze({
@@ -85,6 +87,114 @@ export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>
       secondaryDomains: ['Logic & Problem Solving'],
       retiredAtVersion: '2.0.0',
       supersededByGameId: 'spatial-mental-rotation',
+    },
+    // Campaign 081 staged catalog prune (43 → 30): 3 merges + 10 retirements
+    'attention-odd-one-out': {
+      id: 'attention-odd-one-out',
+      name: 'Odd One Out',
+      primaryCategory: 'Attention',
+      secondaryDomains: ['Speed'],
+      retiredAtVersion: '2.1.0',
+      supersededByGameId: 'attention-visual-search',
+      reason: 'Merged 64-variant structural anomaly mode into Visual Search',
+    },
+    'spatial-coordinate-turn': {
+      id: 'spatial-coordinate-turn',
+      name: 'Coordinate Turn',
+      primaryCategory: 'Spatial',
+      secondaryDomains: ['Attention', 'Logic & Problem Solving'],
+      retiredAtVersion: '2.1.0',
+      supersededByGameId: 'spatial-grid-nav',
+      reason: 'Merged 8-way 45-degree diagonal turns and multi-step moves into Grid Navigator',
+    },
+    'flexibility-task-switch': {
+      id: 'flexibility-task-switch',
+      name: 'Task Switch',
+      primaryCategory: 'Flexibility',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      supersededByGameId: 'flexibility-must-sort',
+      reason: 'Merged correct-trial switch-cost telemetry into Prism Sort',
+    },
+    'memory-running-order': {
+      id: 'memory-running-order',
+      name: 'Running Order',
+      primaryCategory: 'Memory',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to tighten working-memory focus',
+    },
+    'attention-target-count': {
+      id: 'attention-target-count',
+      name: 'Target Count',
+      primaryCategory: 'Attention',
+      secondaryDomains: ['Speed'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to reduce attention-search overlap',
+    },
+    'speed-quick-compare': {
+      id: 'speed-quick-compare',
+      name: 'Quick Compare',
+      primaryCategory: 'Speed',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to reduce comparison overlap',
+    },
+    'speed-reaction-time': {
+      id: 'speed-reaction-time',
+      name: 'Reaction Time',
+      primaryCategory: 'Speed',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune due to hardware latency variance',
+    },
+    'speed-tap-rush': {
+      id: 'speed-tap-rush',
+      name: 'Tap Rush',
+      primaryCategory: 'Speed',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune in favor of higher-signal speed games',
+    },
+    'math-missing-operator': {
+      id: 'math-missing-operator',
+      name: 'Missing Operator',
+      primaryCategory: 'Math',
+      secondaryDomains: ['Logic & Problem Solving'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to consolidate arithmetic mechanics',
+    },
+    'language-word-scramble': {
+      id: 'language-word-scramble',
+      name: 'Word Scramble',
+      primaryCategory: 'Language',
+      secondaryDomains: ['Attention'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to elevate core language games',
+    },
+    'language-sentence-builder': {
+      id: 'language-sentence-builder',
+      name: 'Sentence Builder',
+      primaryCategory: 'Language',
+      secondaryDomains: ['Attention', 'Speed'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to elevate core language games',
+    },
+    'language-word-chain': {
+      id: 'language-word-chain',
+      name: 'Word Chain',
+      primaryCategory: 'Language',
+      secondaryDomains: ['Memory'],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to elevate core language games',
+    },
+    'logic-order-path': {
+      id: 'logic-order-path',
+      name: 'Order Path',
+      primaryCategory: 'Logic & Problem Solving',
+      secondaryDomains: [],
+      retiredAtVersion: '2.1.0',
+      reason: 'Retired in Campaign 081 43→30 catalog prune to streamline logic catalog',
     },
   });
 

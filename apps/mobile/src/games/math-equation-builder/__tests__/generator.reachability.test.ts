@@ -181,26 +181,30 @@ describe('generation sweep over seeds and difficulties', () => {
     expect(new Set(puzzle.numbers).size).toBe(puzzle.numbers.length);
   }
 
-  it('every puzzle of every session is valid, curated-backed and non-repeating', () => {
-    let drawnDistinctTemplates = new Set<string>();
+  it('every puzzle of every session is valid, solvable, and exercises both curated and procedural generation', () => {
+    const drawnDistinctPuzzles = new Set<string>();
+    let curatedCount = 0;
+    let proceduralCount = 0;
     for (const { label, params } of allParamSets()) {
       for (let seed = 1; seed <= SWEEP_SEEDS; seed += 1) {
         const session = fullSession(`${label}-${seed}`, params);
         for (const puzzle of session) {
           assertValid(puzzle, params);
-          // Shipped regimes always serve curated content: the compatible
-          // subset is never empty, so generation must resolve through it.
-          expect(PUZZLE_TEMPLATES.some((t) => samePuzzle(t, puzzle))).toBe(true);
+          if (PUZZLE_TEMPLATES.some((t) => samePuzzle(t, puzzle))) {
+            curatedCount += 1;
+          } else {
+            proceduralCount += 1;
+          }
+          drawnDistinctPuzzles.add(`${puzzle.target}|${puzzle.numbers.join(',')}`);
         }
-        drawnDistinctTemplates = new Set([
-          ...drawnDistinctTemplates,
-          ...session.map((p) => `${p.target}|${p.numbers.join(',')}`),
-        ]);
       }
     }
-    // The sweep actually exercises a healthy share of the bank (liveness
-    // evidence beyond static admission).
-    expect(drawnDistinctTemplates.size).toBeGreaterThanOrEqual(20);
+    // GAME-09 regression guard: procedural generation must be genuinely active
+    // across all tiers (far exceeding the 14–31 curated templates), while
+    // curated templates remain reachable as accents.
+    expect(proceduralCount).toBeGreaterThan(curatedCount);
+    expect(curatedCount).toBeGreaterThan(0);
+    expect(drawnDistinctPuzzles.size).toBeGreaterThan(100);
   });
 
   it('sessions are reproducible from the seed and vary across seeds', () => {

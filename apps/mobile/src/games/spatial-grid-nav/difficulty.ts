@@ -25,6 +25,8 @@ export const DIFFICULTY_PARAMS: Readonly<
     options: 3,
     speedTargetMs: 6000,
     longThreshold: 4,
+    directions: 4,
+    moveMax: 1,
   },
   normal: {
     gridSide: 5,
@@ -35,6 +37,8 @@ export const DIFFICULTY_PARAMS: Readonly<
     options: 3,
     speedTargetMs: 5000,
     longThreshold: 5,
+    directions: 4,
+    moveMax: 1,
   },
   hard: {
     gridSide: 6,
@@ -45,6 +49,8 @@ export const DIFFICULTY_PARAMS: Readonly<
     options: 4,
     speedTargetMs: 4000,
     longThreshold: 6,
+    directions: 8,
+    moveMax: 2,
   },
   expert: {
     gridSide: 7,
@@ -55,6 +61,8 @@ export const DIFFICULTY_PARAMS: Readonly<
     options: 4,
     speedTargetMs: 3000,
     longThreshold: 7,
+    directions: 8,
+    moveMax: 2,
   },
 };
 
@@ -68,6 +76,8 @@ export const ADAPTIVE_PARAMS: Readonly<SpatialGridNavDifficultyParams> = Object.
   options: 3,
   speedTargetMs: 5000,
   longThreshold: 6,
+  directions: 4,
+  moveMax: 1,
   minGridSide: 5,
   maxGridSide: 7,
   minMaxCommand: 4,
@@ -94,6 +104,8 @@ export function resolveSpatialGridNavDifficulty(level: DifficultyLevel): Difficu
     options: params.options,
     speedTargetMs: params.speedTargetMs,
     longThreshold: params.longThreshold,
+    directions: params.directions ?? 4,
+    moveMax: params.moveMax ?? 1,
   };
   if (params.minGridSide !== undefined) numericParams.minGridSide = params.minGridSide;
   if (params.maxGridSide !== undefined) numericParams.maxGridSide = params.maxGridSide;
@@ -127,6 +139,8 @@ export function paramsFromProfile(profile: DifficultyProfile): SpatialGridNavDif
     options: requireNumber('options'),
     speedTargetMs: requireNumber('speedTargetMs'),
     longThreshold: requireNumber('longThreshold'),
+    directions: p.directions === 8 ? 8 : 4,
+    moveMax: typeof p.moveMax === 'number' && Number.isFinite(p.moveMax) ? Math.max(1, Math.round(p.moveMax)) : 1,
   };
 
   const minGridSide = p.minGridSide;

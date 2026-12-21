@@ -297,10 +297,10 @@ export default function SpatialGridNavScreen(
       const answerMs = Math.max(0, session.elapsedMs() - choiceStartedAtRef.current);
       if (!dispatch({ type: "tap-cell", cell, responseMs: answerMs })) return;
       if (cellsEqual(cell, current.round.finalCell)) {
-        liveAudioHaptics.playSfx("memory-tile-correct");
+        liveAudioHaptics.playSfx("spatial-answer-correct");
         liveAudioHaptics.haptic("light");
       } else {
-        liveAudioHaptics.playSfx("memory-tile-wrong");
+        liveAudioHaptics.playSfx("spatial-answer-wrong");
         liveAudioHaptics.haptic("warning");
       }
     },
@@ -476,6 +476,7 @@ export default function SpatialGridNavScreen(
               />
               <CommandList
                 commands={state.round.commands}
+                directions={state.round.directions}
                 testID={testId(GAME_ID, "command-list")}
               />
             </>

@@ -16,7 +16,7 @@ import type {
 import { getDb } from '@/db';
 import type { CompleteSessionInput, CompleteSessionResult, GameSessionRecord } from '@/db';
 
-import { accuracyOf } from './scoring';
+import { accuracyOf, stroopInterferenceMs } from './scoring';
 import { GAME_ID } from './types';
 import type {
   ColorStroopDifficultyParams,
@@ -80,6 +80,16 @@ export function buildColorStroopRawResult(input: BuildRawResultInput): ColorStro
     input.stats.correctResponseSamples > 0
       ? input.stats.totalResponseTimeMs / input.stats.correctResponseSamples
       : null;
+  const meanTrialSpeedBonus =
+    input.stats.correctResponseSamples > 0
+      ? input.stats.totalTrialSpeedBonus / input.stats.correctResponseSamples
+      : null;
+  const interferenceMs = stroopInterferenceMs(
+    input.stats.congruentTotalResponseMs,
+    input.stats.congruentResponseSamples,
+    input.stats.incongruentTotalResponseMs,
+    input.stats.incongruentResponseSamples,
+  );
 
   return {
     score: input.stats.score,
@@ -98,6 +108,8 @@ export function buildColorStroopRawResult(input: BuildRawResultInput): ColorStro
     fastestResponseMs: Number.isFinite(input.stats.fastestResponseMs)
       ? input.stats.fastestResponseMs
       : null,
+    meanTrialSpeedBonus,
+    stroopInterferenceMs: interferenceMs,
     challengeRating: input.challengeRating,
     difficulty: input.difficulty,
     seed: input.seed,

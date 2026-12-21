@@ -31,7 +31,12 @@ import {
   visualSearchParamsFromProfile,
   windowMsFor,
 } from './difficulty';
-import { generateConjunctionRound } from './generator';
+import {
+  anomalySubtletyFor,
+  generateAnomalyRound,
+  generateConjunctionRound,
+  roundModeFor,
+} from './generator';
 import { clamp01, perfectSessionScore, roundScore } from './scoring';
 import { ownsContinuation, INITIAL_STATS, createInitialVisualSearchState } from './types';
 import type { VisualSearchAction, VisualSearchGameState, VisualSearchStats } from './types';
@@ -68,12 +73,28 @@ export function visualSearchGameReducer(
       const params = visualSearchParamsFromProfile(profile);
       const gridSize = gridSizeFor(params, 0);
       const windowMs = params.initialWindowMs;
-      const conjunction = generateConjunctionRound({
-        rng: createRng(action.seed),
-        roundIndex: 0,
-        gridSize,
-        prevTargetIndex: null,
-      });
+      const roundMode = roundModeFor(state.difficulty, 0);
+      const rng = createRng(action.seed);
+      const anomaly =
+        roundMode === 'anomaly'
+          ? generateAnomalyRound({
+              rng,
+              roundIndex: 0,
+              gridSize,
+              prevTargetIndex: null,
+              subtlety: anomalySubtletyFor(state.difficulty, 0, params.rounds),
+              prevDeviationKey: null,
+            })
+          : null;
+      const conjunction =
+        roundMode === 'conjunction'
+          ? generateConjunctionRound({
+              rng,
+              roundIndex: 0,
+              gridSize,
+              prevTargetIndex: null,
+            })
+          : null;
       return {
         ...state,
         continuationEpoch: state.continuationEpoch + 1,
@@ -92,9 +113,12 @@ export function visualSearchGameReducer(
         roundIndex: 0,
         gridSize,
         windowMs,
-        targetIndex: conjunction.targetIndex,
-        targetItem: conjunction.target,
-        items: conjunction.items,
+        roundMode,
+        targetIndex: anomaly ? anomaly.targetIndex : conjunction!.targetIndex,
+        targetItem: conjunction ? conjunction.target : null,
+        items: conjunction ? conjunction.items : [],
+        anomalyDeviation: anomaly ? anomaly.deviation : null,
+        prevAnomalyKey: anomaly ? anomaly.deviation.key : null,
         roundDeadlineMs: action.nowMs + windowMs,
         roundPresentedAtMs: null,
         roundOutcome: null,
@@ -259,12 +283,28 @@ export function visualSearchGameReducer(
         state.difficulty === 'adaptive'
           ? nextAdaptiveWindow(state.windowMs, state.roundOutcome === 'passed', params)
           : windowMsFor(params, nextIndex);
-      const conjunction = generateConjunctionRound({
-        rng: createRng(state.seed),
-        roundIndex: nextIndex,
-        gridSize,
-        prevTargetIndex: state.targetIndex,
-      });
+      const roundMode = roundModeFor(state.difficulty, nextIndex);
+      const rng = createRng(state.seed);
+      const anomaly =
+        roundMode === 'anomaly'
+          ? generateAnomalyRound({
+              rng,
+              roundIndex: nextIndex,
+              gridSize,
+              prevTargetIndex: state.targetIndex,
+              subtlety: anomalySubtletyFor(state.difficulty, nextIndex, params.rounds),
+              prevDeviationKey: state.prevAnomalyKey,
+            })
+          : null;
+      const conjunction =
+        roundMode === 'conjunction'
+          ? generateConjunctionRound({
+              rng,
+              roundIndex: nextIndex,
+              gridSize,
+              prevTargetIndex: state.targetIndex,
+            })
+          : null;
       return {
         ...state,
         phase: 'playing',
@@ -273,9 +313,12 @@ export function visualSearchGameReducer(
         roundIndex: nextIndex,
         gridSize,
         windowMs,
-        targetIndex: conjunction.targetIndex,
-        targetItem: conjunction.target,
-        items: conjunction.items,
+        roundMode,
+        targetIndex: anomaly ? anomaly.targetIndex : conjunction!.targetIndex,
+        targetItem: conjunction ? conjunction.target : null,
+        items: conjunction ? conjunction.items : [],
+        anomalyDeviation: anomaly ? anomaly.deviation : null,
+        prevAnomalyKey: anomaly ? anomaly.deviation.key : state.prevAnomalyKey,
         roundDeadlineMs: state.nowMs + windowMs,
         roundPresentedAtMs: null,
         roundOutcome: null,

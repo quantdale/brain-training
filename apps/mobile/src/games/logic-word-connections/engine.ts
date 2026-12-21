@@ -1,31 +1,34 @@
 /**
  * Fourfold Links — pure puzzle engine, curated category library,
- * deterministic board assembly, submission evaluation, and scoring.
+ * deterministic board assembly with seen-item LRU anti-repeat, submission
+ * evaluation, and scoring.
  *
- * Inspired by NYT Connections: 48 curated, unambiguous 4-word semantic
+ * Inspired by NYT Connections: 168 curated, unambiguous 4-word semantic
  * categories organized into 4 difficulty tiers (Straightforward, Medium,
- * Tricky, Wordplay). Every word across the 192-word library is concise
- * (3–7 characters) so 4-column tiles fit cleanly on 393px portrait screens,
- * and board assembly enforces zero duplicate words on any board.
+ * Tricky, Wordplay). Board assembly enforces zero duplicate words on any
+ * board, avoids same-theme collisions on Easy boards, and prioritizes unseen
+ * categories via the shared seen-item LRU deck before recycling oldest-seen
+ * categories.
  */
 import { createRng, type DifficultyLevel } from '@/sdk';
+import { getSeenIds, markSeenIds, orderUnseenFirst } from '@/sdk/seen-items';
+
+import {
+  CATEGORY_LIBRARY,
+  type CategoryDefinition,
+  type CategoryTheme,
+  type CategoryTier,
+} from './content';
+
+export { CATEGORY_LIBRARY };
+export type { CategoryDefinition, CategoryTheme, CategoryTier };
 
 export const GAME_ID = 'logic-word-connections';
-export const GAME_VERSION = '1.1.0';
-export const GENERATOR_VERSION = '1.1.0';
-export const CONTENT_VERSION = '1.0.0';
+export const GAME_VERSION = '1.2.0';
+export const GENERATOR_VERSION = '1.2.0';
+export const CONTENT_VERSION = '2.0.0';
 export { SCORING_VERSION } from './versions';
 export const GROUP_SIZE = 4;
-
-/** 0 = Gold (Straightforward), 1 = Emerald (Medium), 2 = Sapphire (Tricky), 3 = Amethyst (Wordplay). */
-export type CategoryTier = 0 | 1 | 2 | 3;
-
-export interface CategoryDefinition {
-  readonly id: string;
-  readonly title: string;
-  readonly tier: CategoryTier;
-  readonly words: readonly [string, string, string, string];
-}
 
 export interface DifficultyConfig {
   readonly level: DifficultyLevel;
@@ -174,310 +177,12 @@ export const TIER_LABELS: Readonly<Record<CategoryTier, string>> = {
   3: 'Wordplay',
 };
 
-/**
- * Curated offline library of 48 clever, unambiguous 4-word categories
- * (12 per tier, 192 unique words). Subtle thematic crossovers between
- * categories (e.g. DIAMOND in card suits vs. precious gems, EAGLE in golf
- * vs. songbirds, SATURN in planets vs. things with rings) create genuine
- * red-herring puzzles while keeping every board uniquely solvable.
- */
-export const CATEGORY_LIBRARY: readonly CategoryDefinition[] = [
-  // ---- Tier 0: Straightforward (Gold) ----
-  {
-    id: 't0-citrus',
-    title: 'CITRUS FRUITS',
-    tier: 0,
-    words: ['LEMON', 'LIME', 'ORANGE', 'POMELO'],
-  },
-  {
-    id: 't0-gemstones',
-    title: 'PRECIOUS GEMS',
-    tier: 0,
-    words: ['RUBY', 'TOPAZ', 'OPAL', 'GARNET'],
-  },
-  {
-    id: 't0-weather',
-    title: 'STORMY WEATHER',
-    tier: 0,
-    words: ['HAIL', 'SLEET', 'GALE', 'SQUALL'],
-  },
-  {
-    id: 't0-spices',
-    title: 'WARM BAKING SPICES',
-    tier: 0,
-    words: ['CLOVE', 'NUTMEG', 'GINGER', 'ANISE'],
-  },
-  {
-    id: 't0-chess',
-    title: 'CHESS PIECES',
-    tier: 0,
-    words: ['ROOK', 'BISHOP', 'KNIGHT', 'PAWN'],
-  },
-  {
-    id: 't0-fabrics',
-    title: 'WOVEN FABRICS',
-    tier: 0,
-    words: ['LINEN', 'VELVET', 'DENIM', 'SATIN'],
-  },
-  {
-    id: 't0-pasta',
-    title: 'PASTA SHAPES',
-    tier: 0,
-    words: ['PENNE', 'ORZO', 'ROTINI', 'ZITI'],
-  },
-  {
-    id: 't0-planets',
-    title: 'SOLAR SYSTEM PLANETS',
-    tier: 0,
-    words: ['VENUS', 'MARS', 'SATURN', 'URANUS'],
-  },
-  {
-    id: 't0-metals',
-    title: 'METALS',
-    tier: 0,
-    words: ['COPPER', 'BRONZE', 'NICKEL', 'COBALT'],
-  },
-  {
-    id: 't0-trees',
-    title: 'DECIDUOUS TREES',
-    tier: 0,
-    words: ['MAPLE', 'BIRCH', 'WILLOW', 'ALDER'],
-  },
-  {
-    id: 't0-brass',
-    title: 'BRASS INSTRUMENTS',
-    tier: 0,
-    words: ['TUBA', 'CORNET', 'BUGLE', 'HORN'],
-  },
-  {
-    id: 't0-orchard',
-    title: 'ORCHARD FRUITS',
-    tier: 0,
-    words: ['APPLE', 'PEAR', 'PEACH', 'PLUM'],
-  },
-
-  // ---- Tier 1: Medium (Emerald) ----
-  {
-    id: 't1-herbs',
-    title: 'CULINARY HERBS',
-    tier: 1,
-    words: ['BASIL', 'THYME', 'SAGE', 'DILL'],
-  },
-  {
-    id: 't1-greens',
-    title: 'SHADES OF GREEN',
-    tier: 1,
-    words: ['JADE', 'OLIVE', 'MINT', 'MOSS'],
-  },
-  {
-    id: 't1-songbirds',
-    title: 'SONGBIRDS',
-    tier: 1,
-    words: ['ROBIN', 'WREN', 'FINCH', 'LARK'],
-  },
-  {
-    id: 't1-fish',
-    title: 'FRESHWATER & SEA FISH',
-    tier: 1,
-    words: ['TROUT', 'PERCH', 'PIKE', 'SOLE'],
-  },
-  {
-    id: 't1-sailing',
-    title: 'NAUTICAL GEAR',
-    tier: 1,
-    words: ['ANCHOR', 'RUDDER', 'MAST', 'KEEL'],
-  },
-  {
-    id: 't1-coffee',
-    title: 'COFFEE ORDERS',
-    tier: 1,
-    words: ['MOCHA', 'LATTE', 'LUNGO', 'BREVE'],
-  },
-  {
-    id: 't1-architecture',
-    title: 'BUILDING FEATURES',
-    tier: 1,
-    words: ['DOME', 'ARCH', 'SPIRE', 'VAULT'],
-  },
-  {
-    id: 't1-dances',
-    title: 'PARTNER & FOLK DANCES',
-    tier: 1,
-    words: ['WALTZ', 'TANGO', 'SALSA', 'POLKA'],
-  },
-  {
-    id: 't1-board-games',
-    title: 'CLASSIC BOARD GAMES',
-    tier: 1,
-    words: ['RISK', 'CLUE', 'SORRY', 'OTHELLO'],
-  },
-  {
-    id: 't1-greek',
-    title: 'GREEK LETTERS',
-    tier: 1,
-    words: ['ALPHA', 'DELTA', 'SIGMA', 'OMEGA'],
-  },
-  {
-    id: 't1-martial',
-    title: 'MARTIAL ARTS',
-    tier: 1,
-    words: ['JUDO', 'KENDO', 'SUMO', 'KARATE'],
-  },
-  {
-    id: 't1-cooking',
-    title: 'COOKING TECHNIQUES',
-    tier: 1,
-    words: ['SEAR', 'POACH', 'BRAISE', 'SAUTE'],
-  },
-
-  // ---- Tier 2: Tricky (Sapphire) ----
-  {
-    id: 't2-dental',
-    title: 'DENTAL TERMS',
-    tier: 2,
-    words: ['CROWN', 'BRIDGE', 'ROOT', 'ENAMEL'],
-  },
-  {
-    id: 't2-card-suits',
-    title: 'PLAYING CARD SUITS',
-    tier: 2,
-    words: ['CLUB', 'SPADE', 'HEART', 'DIAMOND'],
-  },
-  {
-    id: 't2-golf',
-    title: 'GOLF TERMS',
-    tier: 2,
-    words: ['EAGLE', 'BIRDIE', 'BOGEY', 'SLICE'],
-  },
-  {
-    id: 't2-sewing',
-    title: 'SEWING ESSENTIALS',
-    tier: 2,
-    words: ['STITCH', 'HEM', 'SEAM', 'PLEAT'],
-  },
-  {
-    id: 't2-teeth',
-    title: 'THINGS WITH TEETH',
-    tier: 2,
-    words: ['COMB', 'SAW', 'ZIPPER', 'GEAR'],
-  },
-  {
-    id: 't2-fasteners',
-    title: 'WORKSHOP FASTENERS',
-    tier: 2,
-    words: ['BOLT', 'RIVET', 'NAIL', 'SCREW'],
-  },
-  {
-    id: 't2-poker',
-    title: 'POKER ACTIONS',
-    tier: 2,
-    words: ['FOLD', 'CHECK', 'RAISE', 'CALL'],
-  },
-  {
-    id: 't2-typography',
-    title: 'TYPOGRAPHY TERMS',
-    tier: 2,
-    words: ['SERIF', 'KERN', 'GLYPH', 'BOLD'],
-  },
-  {
-    id: 't2-mythology',
-    title: 'MYTHICAL CREATURES',
-    tier: 2,
-    words: ['HYDRA', 'SPHINX', 'GRIFFIN', 'SIREN'],
-  },
-  {
-    id: 't2-currency',
-    title: 'WORLD CURRENCIES',
-    tier: 2,
-    words: ['RUPEE', 'DINAR', 'KRONA', 'PESO'],
-  },
-  {
-    id: 't2-palindromes',
-    title: 'PALINDROMES',
-    tier: 2,
-    words: ['RADAR', 'LEVEL', 'KAYAK', 'CIVIC'],
-  },
-  {
-    id: 't2-naps',
-    title: 'WORDS FOR A QUICK NAP',
-    tier: 2,
-    words: ['SNOOZE', 'DOZE', 'SIESTA', 'WINK'],
-  },
-
-  // ---- Tier 3: Wordplay & Hidden Links (Amethyst) ----
-  {
-    id: 't3-before-house',
-    title: '___ HOUSE',
-    tier: 3,
-    words: ['OPERA', 'COURT', 'LIGHT', 'POWER'],
-  },
-  {
-    id: 't3-before-cake',
-    title: '___ CAKE',
-    tier: 3,
-    words: ['POUND', 'SHORT', 'LAYER', 'CRUMB'],
-  },
-  {
-    id: 't3-before-stone',
-    title: '___ STONE',
-    tier: 3,
-    words: ['MILE', 'COBBLE', 'CORNER', 'BIRTH'],
-  },
-  {
-    id: 't3-before-box',
-    title: '___ BOX',
-    tier: 3,
-    words: ['JUKE', 'SAND', 'SHADOW', 'GLOVE'],
-  },
-  {
-    id: 't3-after-sun',
-    title: 'SUN ___',
-    tier: 3,
-    words: ['DIAL', 'BURN', 'FLOWER', 'SCREEN'],
-  },
-  {
-    id: 't3-after-fire',
-    title: 'FIRE ___',
-    tier: 3,
-    words: ['FLY', 'WORK', 'PROOF', 'DRILL'],
-  },
-  {
-    id: 't3-keys',
-    title: 'THINGS WITH KEYS',
-    tier: 3,
-    words: ['PIANO', 'MAP', 'LOCK', 'LAPTOP'],
-  },
-  {
-    id: 't3-rings',
-    title: 'THINGS WITH RINGS',
-    tier: 3,
-    words: ['CIRCUS', 'BOXING', 'ONION', 'TREE'],
-  },
-  {
-    id: 't3-after-back',
-    title: 'BACK ___',
-    tier: 3,
-    words: ['STAGE', 'YARD', 'BONE', 'PACK'],
-  },
-  {
-    id: 't3-oon',
-    title: 'WORDS ENDING IN -OON',
-    tier: 3,
-    words: ['LAGOON', 'BALLOON', 'TYCOON', 'RACCOON'],
-  },
-  {
-    id: 't3-calendar',
-    title: 'SEASONS OR MONTHS',
-    tier: 3,
-    words: ['SPRING', 'FALL', 'MARCH', 'MAY'],
-  },
-  {
-    id: 't3-shoe-parts',
-    title: 'PARTS OF A SHOE',
-    tier: 3,
-    words: ['TONGUE', 'HEEL', 'LACE', 'TOE'],
-  },
-];
+/** Record drawn category IDs in the shared LRU deck so subsequent runs stay fresh. */
+export function markConnectionsCategoriesSeen(
+  categoryIds: readonly string[],
+): readonly string[] {
+  return markSeenIds(GAME_ID, categoryIds, CATEGORY_LIBRARY.length);
+}
 
 export function difficultyConfigFor(
   difficulty: DifficultyLevel,
@@ -546,14 +251,22 @@ function hasAnyPreGroupedRow(tiles: readonly BoardTile[]): boolean {
 }
 
 /**
- * Assemble a deterministic, collision-free Connections board from `(seed, difficulty)`.
- * Guarantees zero duplicate words across the assembled board and avoids trivial
- * pre-grouped rows in the initial tile layout.
+ * Assemble a deterministic, collision-free Connections board from
+ * `(seed, difficulty, adaptiveLevel, seenIds)`.
+ *
+ * Guarantees:
+ * - Zero duplicate words across the assembled board.
+ * - Zero same-theme category collisions on Easy (and preferred distinct themes
+ *   across all difficulties).
+ * - Unseen categories are drawn first (via the shared LRU deck) before
+ *   recycling oldest-seen categories.
+ * - No trivial pre-grouped rows in the initial tile layout.
  */
 export function buildConnectionsBoard(
   seed: string,
   difficulty: DifficultyLevel,
   adaptiveLevel: number = CONNECTIONS_ADAPTIVE_START_LEVEL,
+  seenIds: readonly string[] = getSeenIds(GAME_ID),
 ): ConnectionsBoard {
   const config = difficultyConfigFor(difficulty, adaptiveLevel);
   const resolvedAdaptiveLevel =
@@ -565,9 +278,13 @@ export function buildConnectionsBoard(
   const chosen: CategoryDefinition[] = [];
   const usedCategoryIds = new Set<string>();
   const usedWords = new Set<string>();
+  const usedThemes = new Set<CategoryTheme>();
+  const enforceDistinctThemes =
+    difficulty === 'easy' || (difficulty === 'adaptive' && resolvedAdaptiveLevel === 0);
 
-  const canUseCategory = (cat: CategoryDefinition): boolean => {
+  const canUseCategory = (cat: CategoryDefinition, requireDistinctTheme: boolean): boolean => {
     if (usedCategoryIds.has(cat.id)) return false;
+    if (requireDistinctTheme && usedThemes.has(cat.theme)) return false;
     for (const word of cat.words) {
       if (usedWords.has(word.toUpperCase())) return false;
     }
@@ -577,6 +294,7 @@ export function buildConnectionsBoard(
   const acceptCategory = (cat: CategoryDefinition): void => {
     chosen.push(cat);
     usedCategoryIds.add(cat.id);
+    usedThemes.add(cat.theme);
     for (const word of cat.words) {
       usedWords.add(word.toUpperCase());
     }
@@ -584,21 +302,34 @@ export function buildConnectionsBoard(
 
   for (let slot = 0; slot < config.groupCount; slot += 1) {
     const targetTier = config.tierPlan[slot] ?? 0;
-    const tierCandidates = rng
-      .fork(`tier-${slot}-${targetTier}`)
-      .shuffle(CATEGORY_LIBRARY.filter((c) => c.tier === targetTier && canUseCategory(c)));
+    const tierPool = CATEGORY_LIBRARY.filter((c) => c.tier === targetTier);
+    const orderedTier = orderUnseenFirst(tierPool, seenIds, rng.fork(`tier-${slot}-${targetTier}`));
 
-    if (tierCandidates.length > 0) {
-      acceptCategory(tierCandidates[0]);
+    // Prefer distinct themes first (and enforce strictly on Easy / Adaptive L0).
+    const distinctThemePick = orderedTier.find((c) => canUseCategory(c, true));
+    if (distinctThemePick) {
+      acceptCategory(distinctThemePick);
       continue;
     }
 
+    if (!enforceDistinctThemes) {
+      const anyThemePick = orderedTier.find((c) => canUseCategory(c, false));
+      if (anyThemePick) {
+        acceptCategory(anyThemePick);
+        continue;
+      }
+    }
+
     // Fallback across any remaining non-overlapping category if a tier pool is exhausted.
-    const fallbackCandidates = rng
-      .fork(`fallback-${slot}`)
-      .shuffle(CATEGORY_LIBRARY.filter(canUseCategory));
-    if (fallbackCandidates.length > 0) {
-      acceptCategory(fallbackCandidates[0]);
+    const orderedFallback = orderUnseenFirst(CATEGORY_LIBRARY, seenIds, rng.fork(`fallback-${slot}`));
+    const fallbackDistinct = orderedFallback.find((c) => canUseCategory(c, true));
+    if (fallbackDistinct) {
+      acceptCategory(fallbackDistinct);
+      continue;
+    }
+    const fallbackAny = orderedFallback.find((c) => canUseCategory(c, false));
+    if (fallbackAny) {
+      acceptCategory(fallbackAny);
     }
   }
 

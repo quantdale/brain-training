@@ -133,6 +133,38 @@ describe('generateSessionProblems', () => {
       }
     }
   });
+
+  it('uses procedural generation across tiers: Easy includes subtraction and Expert never serves trivial sums like 3 + 5', () => {
+    let sawEasySubtraction = false;
+    const easySignatures = new Set<string>();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      for (const p of fullSession(`easy-proc-${seed}`, MATH_DIFFICULTY_PARAMS.easy)) {
+        easySignatures.add(problemSignature(p));
+        if (p.operator === '−') sawEasySubtraction = true;
+      }
+    }
+    expect(sawEasySubtraction).toBe(true);
+    // Procedural space far exceeds the old 5-template Easy cap.
+    expect(easySignatures.size).toBeGreaterThan(20);
+
+    const expertSignatures = new Set<string>();
+    for (let seed = 1; seed <= 30; seed += 1) {
+      for (const p of fullSession(`expert-proc-${seed}`, MATH_DIFFICULTY_PARAMS.expert)) {
+        expertSignatures.add(problemSignature(p));
+        if (p.operator === '+') {
+          expect(p.left).toBeGreaterThanOrEqual(11);
+          expect(p.right).toBeGreaterThanOrEqual(11);
+        } else if (p.operator === '×') {
+          expect(p.left).toBeGreaterThanOrEqual(4);
+          expect(p.right).toBeGreaterThanOrEqual(4);
+        } else if (p.operator === '÷') {
+          expect(p.right).toBeGreaterThanOrEqual(4);
+        }
+      }
+    }
+    // Procedural space far exceeds the old 20-template cap.
+    expect(expertSignatures.size).toBeGreaterThan(40);
+  });
 });
 
 describe('two-step tier (expert content depth)', () => {

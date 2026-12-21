@@ -139,15 +139,43 @@ export function flipBonusFactor(postFlipCorrect: number, totalFlips: number): nu
   return clamp01(postFlipCorrect / totalFlips);
 }
 
+/**
+ * Stroop Interference effect in milliseconds (`incongruentMeanMs - congruentMeanMs`).
+ * Returns `null` when either trial type lacks a correct response sample.
+ */
+export function stroopInterferenceMs(
+  congruentTotalMs: number,
+  congruentSamples: number,
+  incongruentTotalMs: number,
+  incongruentSamples: number,
+): number | null {
+  if (congruentSamples <= 0 || incongruentSamples <= 0) {
+    return null;
+  }
+  const congruentMean = congruentTotalMs / congruentSamples;
+  const incongruentMean = incongruentTotalMs / incongruentSamples;
+  if (!Number.isFinite(congruentMean) || !Number.isFinite(incongruentMean)) {
+    return null;
+  }
+  return incongruentMean - congruentMean;
+}
+
 /** Raw → normalized (see module docs for the formula). */
 export function normalizeColorStroopResult(
   raw: ColorStroopRawResult,
   _context: NormalizeContext,
 ): NormalizedPerformance {
   const accuracy = accuracyOf(raw.correctTrials, raw.trialsPlayed);
-  // Null is no sample, never an instant response. Legacy numeric averages
-  // remain usable without reinterpreting stored historical normalized values.
-  const speed = raw.avgResponseTimeMs === null ? 0 : speedBonus(raw.avgResponseTimeMs, stimulusWindowOf(raw));
+  // Prefer per-trial graded speed bonus when present (avoids retroactive
+  // Adaptive re-grading against the final trial's stimulus window).
+  const speed =
+    raw.meanTrialSpeedBonus !== undefined
+      ? raw.meanTrialSpeedBonus === null
+        ? 0
+        : clamp01(raw.meanTrialSpeedBonus)
+      : raw.avgResponseTimeMs === null
+        ? 0
+        : speedBonus(raw.avgResponseTimeMs, stimulusWindowOf(raw));
   // The flip denominator is the session's ACTUAL number of rule-flip trials.
   // Records persisted before `totalFlips` existed fall back to the legacy
   // floor(totalTrials / 4) estimate.

@@ -2,7 +2,9 @@
   "id": "spatial-mirror-mosaic",
   "name": "Mirror Mosaic",
   "primaryCategory": "Spatial",
-  "secondaryDomains": ["Memory", "Attention"],
+  "secondaryDomains": [
+    "Memory"
+  ],
   "description": "Complete the reflected architectural mosaic across the glowing golden mirror axis before the stone courtyard seals.",
   "sdkVersion": "0.1.0",
   "gameVersion": "1.1.0",

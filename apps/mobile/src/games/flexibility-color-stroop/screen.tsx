@@ -30,7 +30,7 @@ import { pipelineXpRatingHook } from "@/rating/xp-hook";
 import { ThemedText } from "@/components/themed-text";
 import { AnimatedNumber, useSafeBack } from "@/components/ui";
 import { AppIcon } from "@/components/ui/app-icon";
-import { GameButton, StatRow } from "@/components/game-ui";
+import { StatRow } from "@/components/game-ui";
 import { Radii, Spacing } from "@/constants/theme";
 import {
   GameHost,
@@ -53,7 +53,7 @@ import {
   createColorStroopTutorialLifecycle,
 } from "./hooks";
 import { colorStroopGameReducer } from "./reducer";
-import { normalizeColorStroopResult } from "./scoring";
+import { normalizeColorStroopResult, stroopInterferenceMs } from "./scoring";
 import {
   buildColorStroopRawResult,
   buildSessionRecord,
@@ -64,6 +64,7 @@ import type { SessionPersistence } from "./session";
 import {
   GAME_ID,
   STROOP_COLOR_HEX,
+  STROOP_COLOR_SYMBOL,
   STROOP_COLORS,
   createInitialColorStroopState,
   inputStamp,
@@ -381,7 +382,12 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
 
   // ---- Current trial info.
   const currentTrial = state.trials[state.trialIndex] ?? null;
-  const isLastTrial = state.trialIndex + 1 >= totalTrials;
+  const interferenceMs = stroopInterferenceMs(
+    state.stats.congruentTotalResponseMs,
+    state.stats.congruentResponseSamples,
+    state.stats.incongruentTotalResponseMs,
+    state.stats.incongruentResponseSamples,
+  );
 
   const view: GameHostView =
     state.phase === "intro" ? "intro" : state.phase === "results" ? "results" : "session";
@@ -486,11 +492,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
                 timedOut={state.currentAnswer === null}
                 testID={testId(GAME_ID, "feedback")}
               />
-              <GameButton
-                testID={testId(GAME_ID, "next-trial")}
-                label={isLastTrial ? "See results" : "Next trial"}
-                onPress={() => applyGameplayAction({ type: "next-trial", nowMs: clock.now(), stamp })}
-              />
             </>
           )}
         </View>
@@ -537,6 +538,15 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
             label="Post-flip correct"
             value={String(state.stats.postFlipCorrect)}
             testID={testId(GAME_ID, "post-flip-correct")}
+          />
+          <StatRow
+            label="Stroop interference"
+            value={
+              interferenceMs !== null
+                ? `${interferenceMs >= 0 ? "+" : ""}${Math.round(interferenceMs)} ms`
+                : "—"
+            }
+            testID={testId(GAME_ID, "stroop-interference")}
           />
           <StatRow
             label="XP"
@@ -802,10 +812,20 @@ function AuroraPrismPlaque({
           },
         ]}>
         <Animated.View
-          style={{
-            opacity: popOpacity,
-            transform: [{ scale: popScale }],
-          }}>
+          style={[
+            styles.prismWordRow,
+            {
+              opacity: popOpacity,
+              transform: [{ scale: popScale }],
+            },
+          ]}>
+          {/* Distinct CVD-safe geometric micro-symbol paired 1:1 with ink color */}
+          <Text
+            testID={testId(GAME_ID, "stimulus-ink-symbol")}
+            style={[styles.prismInkSymbol, { color: hexColor }]}
+            importantForAccessibility="no-hide-descendants">
+            {STROOP_COLOR_SYMBOL[inkColor]}
+          </Text>
           <Text
             style={[styles.prismWord, { color: hexColor }]}
             accessibilityLabel={`Word: ${word}, ink color: ${inkColor}`}>
@@ -886,16 +906,32 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
+  // Deduplicate physical press-down (`onPressIn`) followed by finger-lift
+  // (`onPress`) while preserving `onPress` fallback for accessibility/tests.
+  const pressInHandledRef = useRef(false);
 
   const palette = t.dark ? JEWEL_DARK[color] : JEWEL_LIGHT[color];
 
   const handlePressIn = () => {
-    if (reducedMotion || disabled) return;
-    Animated.timing(scale, {
-      toValue: 0.97,
-      duration: 50,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
+    if (disabled) return;
+    if (!reducedMotion) {
+      Animated.timing(scale, {
+        toValue: 0.97,
+        duration: 50,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+    }
+    pressInHandledRef.current = true;
+    onPress(color);
+  };
+
+  const handlePress = () => {
+    if (disabled) return;
+    if (pressInHandledRef.current) {
+      pressInHandledRef.current = false;
+      return;
+    }
+    onPress(color);
   };
 
   const handlePressOut = () => {
@@ -922,7 +958,7 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
       ]}>
       <Pressable
         testID={testID}
-        onPress={onPress ? () => onPress(color) : undefined}
+        onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
@@ -952,7 +988,7 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
           ]}
         />
         <View style={styles.jewelBody}>
-          {/* Sculpted color swatch medallion */}
+          {/* Sculpted color swatch medallion with distinct CVD-safe geometric symbol */}
           <View
             importantForAccessibility="no-hide-descendants"
             style={[
@@ -963,12 +999,11 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
                 borderColor: palette.medallionCore,
               },
             ]}>
-            <View
-              style={[
-                styles.swatchFacet,
-                { backgroundColor: palette.medallionCore },
-              ]}
-            />
+            <Text
+              testID={testID ? `${testID}-symbol` : undefined}
+              style={[styles.swatchSymbol, { color: palette.ink }]}>
+              {STROOP_COLOR_SYMBOL[color]}
+            </Text>
           </View>
           <Text style={[styles.jewelLabel, { color: palette.ink }]}>
             {color}
@@ -1254,6 +1289,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  prismWordRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  prismInkSymbol: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "800",
+  },
   prismWord: {
     fontFamily: BrioFonts.display,
     fontWeight: "800",
@@ -1311,11 +1357,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  swatchFacet: {
-    width: 9,
-    height: 9,
-    borderRadius: 2.5,
-    transform: [{ rotate: "45deg" }],
+  swatchSymbol: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: "800",
+    textAlign: "center",
   },
   jewelLabel: {
     fontFamily: BrioFonts.display,

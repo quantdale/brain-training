@@ -4,14 +4,21 @@ import { createRng } from '@/sdk';
 
 import { gridSizeFor, VISUAL_SEARCH_DIFFICULTY_PARAMS } from '../difficulty';
 import {
+  DEVIATION_VARIANTS,
   MAX_TARGET_ATTEMPTS,
+  anomalySubtletyFor,
+  generateAnomalyRound,
   generateConjunctionRound,
   generateRoundTarget,
   generateSessionTargets,
+  isColorOnlyDeviation,
   isNearDuplicateTarget,
   isValidLayout,
+  roundModeFor,
   targetDistance,
 } from '../generator';
+import { ANOMALY_PALETTE_DARK, ANOMALY_PALETTE_LIGHT } from '../anomaly';
+import { contrastRatio } from '@/theme/contrast';
 import type { VisualSearchDifficultyParams } from '../types';
 
 function fullSession(
@@ -134,5 +141,65 @@ describe('generateConjunctionRound (Treisman conjunction search)', () => {
       expect(sameShapeDiffTone.length).toBeGreaterThanOrEqual(1);
       expect(diffShapeSameTone.length).toBeGreaterThanOrEqual(1);
     }
+  });
+});
+
+describe('64-variant Structural Anomaly mode (merged from Odd One Out)', () => {
+  it('ships 64 distinct structural variants (16 per subtlety tier) with zero color-only pairs', () => {
+    expect(DEVIATION_VARIANTS).toHaveLength(4);
+    const keys = new Set<string>();
+    for (const tier of DEVIATION_VARIANTS) {
+      expect(tier).toHaveLength(16);
+      for (const spec of tier) {
+        expect(isColorOnlyDeviation(spec)).toBe(false);
+        expect(spec.majority.palette).toBe(spec.odd.palette);
+        keys.add(spec.key);
+      }
+    }
+    expect(keys.size).toBe(64);
+  });
+
+  it('maintains >= 4.5:1 contrast for every palette hex in both Light and Dark modes', () => {
+    for (const hex of Object.values(ANOMALY_PALETTE_LIGHT)) {
+      if (hex !== null) {
+        expect(contrastRatio(hex, '#FFFDF9')).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(hex, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const hex of Object.values(ANOMALY_PALETTE_DARK)) {
+      if (hex !== null) {
+        expect(contrastRatio(hex, '#111827')).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(hex, '#1E2430')).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('activates anomaly rounds on higher/adaptive rounds deterministically', () => {
+    expect(roundModeFor('easy', 5)).toBe('conjunction');
+    expect(roundModeFor('normal', 0)).toBe('conjunction');
+    expect(roundModeFor('normal', 7)).toBe('anomaly');
+    expect(roundModeFor('hard', 1)).toBe('anomaly');
+    expect(roundModeFor('expert', 3)).toBe('anomaly');
+    expect(roundModeFor('adaptive', 2)).toBe('anomaly');
+
+    const rng = createRng('anomaly-seed');
+    const a = generateAnomalyRound({
+      rng,
+      roundIndex: 3,
+      gridSize: 16,
+      prevTargetIndex: 2,
+      subtlety: anomalySubtletyFor('hard', 3, 14),
+      prevDeviationKey: null,
+    });
+    const b = generateAnomalyRound({
+      rng: createRng('anomaly-seed'),
+      roundIndex: 3,
+      gridSize: 16,
+      prevTargetIndex: 2,
+      subtlety: anomalySubtletyFor('hard', 3, 14),
+      prevDeviationKey: null,
+    });
+    expect(a).toEqual(b);
+    expect(isValidLayout(16, a.targetIndex)).toBe(true);
   });
 });

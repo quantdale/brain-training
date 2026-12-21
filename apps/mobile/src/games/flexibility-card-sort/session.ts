@@ -99,6 +99,7 @@ export function buildFlexibilityRawResult(input: BuildRawResultInput): Flexibili
     discoveryPlayed: input.stats.discoveryPlayed,
     discoveryCorrect: input.stats.discoveryCorrect,
     discoveryAccuracy: discoveryAccuracyOf(input.stats.discoveryCorrect, input.stats.discoveryPlayed),
+    perseverativeErrors: input.stats.perseverativeErrors,
     numShapes: input.params.numShapes,
     numColors: input.params.numColors,
     discoveryRate: input.params.discoveryRate,

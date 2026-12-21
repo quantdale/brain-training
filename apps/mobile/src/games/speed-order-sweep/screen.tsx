@@ -692,11 +692,17 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
           <StatRow
             label="Accuracy"
             value={`${Math.round(
-              (state.stats.tokensCleared + state.stats.tokensExpired > 0
-                ? state.stats.tokensCleared / (state.stats.tokensCleared + state.stats.tokensExpired)
+              (state.stats.tokensCleared + state.stats.tokensExpired + state.stats.wrongTaps > 0
+                ? state.stats.tokensCleared /
+                  (state.stats.tokensCleared + state.stats.tokensExpired + state.stats.wrongTaps)
                 : 0) * 100,
             )}%`}
             testID={testId(GAME_ID, 'accuracy')}
+          />
+          <StatRow
+            label="Wrong taps"
+            value={String(state.stats.wrongTaps)}
+            testID={testId(GAME_ID, 'wrong-taps')}
           />
           <StatRow
             label="Numbers swept"

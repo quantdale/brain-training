@@ -23,7 +23,7 @@ function pathToText(node: Node, text: string): Node[] {
 }
 
 async function header() {
-  const game = registry.find(item => item.id === 'logic-order-path')!;
+  const game = registry.find(item => item.id === 'logic-code-cracker')!;
   const view = await render(
     <GameStage game={game} kicker="Place" meta={
       <ThemedText type="eyebrow">Logic &amp; Problem Solving</ThemedText>

@@ -4,7 +4,7 @@ import { createRng } from '@/sdk';
 import type { DifficultyLevel } from '@/sdk';
 
 import { flexibilityGameReducer } from '../reducer';
-import { continuationStamp, createInitialFlexibilityState } from '../types';
+import { continuationStamp, createInitialFlexibilityState, matchesUnder } from '../types';
 import type { FlexibilityGameState } from '../types';
 import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from '../generator';
 import { perfectSessionScore, roundScore } from '../scoring';
@@ -95,6 +95,7 @@ describe('start-session', () => {
       postSwitchCorrect: 0,
       discoveryPlayed: 0,
       discoveryCorrect: 0,
+      perseverativeErrors: 0,
     });
     expect(state.sessionId).toBe('s1');
     expect(state.startedAtMs).toBe(100);
@@ -127,10 +128,10 @@ describe('start-session', () => {
   it('uses the selected difficulty params', () => {
     const expert = startSession('e', 'expert');
     expect(expert.rounds).toBe(12);
-    expect(expert.switchEvery).toBe(1);
+    expect(expert.switchEvery).toBe(3);
     expect(expert.profile?.parameters.numShapes).toBe(4);
     const adaptive = startSession('a', 'adaptive');
-    expect(adaptive.switchEvery).toBe(2);
+    expect(adaptive.switchEvery).toBe(4);
   });
 });
 
@@ -236,19 +237,45 @@ describe('next-round', () => {
   });
 
   it('adapts the switch frequency at a block boundary (adaptive) with unannounced discovery shifts', () => {
-    // adaptive: switchEvery 2; a perfect first block → 1 (harder).
-    let state = playCorrectRounds(startSession('ad', 'adaptive'), 2);
+    // adaptive: switchEvery 4; a perfect first block → 3 (harder, floored >= 3 for discovery).
+    let state = playCorrectRounds(startSession('ad', 'adaptive'), 4);
     expect(['ruleSwitchNotice', 'roundActive']).toContain(state.phase);
     expect(state.blockIndex).toBe(1);
-    expect(state.switchEvery).toBe(1);
-    // a half-correct block → 3 (easier).
+    expect(state.switchEvery).toBe(3);
+    // a half-correct block (2/4) → 5 (easier).
     let state2 = startSession('ad2', 'adaptive');
     state2 = next(correctPick(state2));
+    state2 = next(correctPick(state2));
+    state2 = next(wrongPick(state2));
     state2 = next(wrongPick(state2));
     // Discovery shifts on adaptive skip ruleSwitchNotice cleanly (zero leak).
     expect(state2.discoveryBlock ? state2.phase === 'roundActive' : state2.phase === 'ruleSwitchNotice').toBe(true);
     expect(state2.blockIndex).toBe(1);
-    expect(state2.switchEvery).toBe(3);
+    expect(state2.switchEvery).toBe(5);
+  });
+
+  it('tracks prevRule and counts WCST perseverative errors when picking a card matching the previous rule', () => {
+    // Easy: 4 rounds per block, cued switch to a new rule on block 1.
+    let state = playCorrectRounds(startSession('persev-seed', 'easy'), 4);
+    const prevRule = state.prevRule;
+    expect(prevRule).not.toBeNull();
+    expect(prevRule).not.toBe(state.rule);
+    state = expireNotice(state);
+    expect(state.round).not.toBeNull();
+    const perseverativeIndex = state.round!.candidates.findIndex(
+      (card, idx) =>
+        idx !== state.round!.correctIndex &&
+        matchesUnder(prevRule!, card, state.round!.target),
+    );
+    expect(perseverativeIndex).toBeGreaterThanOrEqual(0);
+    state = flexibilityGameReducer(state, {
+      type: 'pick-card',
+      index: perseverativeIndex,
+      responseMs: 250,
+    });
+    expect(state.roundOutcome).toBe('wrong');
+    expect(state.stats.mistakes).toBe(1);
+    expect(state.stats.perseverativeErrors).toBe(1);
   });
 
   it('moves to results after the final round', () => {

@@ -16,6 +16,7 @@ import {
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { Spacing } from '@/constants/theme';
 
+import { renderAnomalySpecFor, type DeviationSpec } from '../anomaly';
 import type { ConjunctionItem } from './conjunction-glyph';
 import { Tile } from './tile';
 import type { TileVisualState } from './tile';
@@ -24,6 +25,10 @@ export interface TileGridProps {
   gridSize: number;
   /** Conjunction stimulus per grid cell (length === gridSize). */
   items?: readonly ConjunctionItem[];
+  /** Structural anomaly deviation for anomaly rounds; when set, overrides `items`. */
+  anomalyDeviation?: DeviationSpec | null;
+  /** Target (odd) tile index used when `anomalyDeviation` is active. */
+  targetIndex?: number;
   /** Semantic testID of the grid container. */
   testID: string;
   visualFor: (index: number) => TileVisualState;
@@ -52,6 +57,8 @@ export function computeConjunctionGlyphSize(
 export const TileGrid = memo(function TileGrid({
   gridSize,
   items,
+  anomalyDeviation = null,
+  targetIndex = -1,
   testID,
   visualFor,
   disabled = false,
@@ -84,6 +91,11 @@ export const TileGrid = memo(function TileGrid({
           <Tile
             index={index}
             item={items?.[index]}
+            anomalySpec={
+              anomalyDeviation !== null
+                ? renderAnomalySpecFor(anomalyDeviation, index === targetIndex)
+                : undefined
+            }
             visual={visualFor(index)}
             disabled={disabled}
             glyphSize={glyphSize}

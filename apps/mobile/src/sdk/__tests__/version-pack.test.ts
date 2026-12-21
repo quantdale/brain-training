@@ -16,7 +16,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { ABSENT_VERSION_NUMBER, packVersion, unpackVersion } from '@/sdk/version-pack';
-import { versionToNumber } from '@/games/speed-tap-rush/versions';
+import { versionToNumber } from '@/games/speed-order-sweep/versions';
 
 describe('packVersion', () => {
   it('packs major/minor/patch, not the major alone', () => {
@@ -138,6 +138,6 @@ describe('the per-game helper delegates to the shared definition', () => {
         problems.push(`${id}: does not import the shared helper`);
       }
     }
-    expect({ scanned: files.length, problems }).toEqual({ scanned: 43, problems: [] });
+    expect({ scanned: files.length, problems }).toEqual({ scanned: 30, problems: [] });
   });
 });

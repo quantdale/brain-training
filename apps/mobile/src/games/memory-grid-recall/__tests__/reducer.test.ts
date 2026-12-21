@@ -175,6 +175,20 @@ describe("tap-cell + submit", () => {
     expect(state.stats.wrongTaps).toBe(1);
   });
 
+  it("closes bestRecall carpet-bombing exploit when roundWrongTaps > 0", () => {
+    let state = toInput("carpet-bomb");
+    // Select every single cell on the 4×4 board.
+    for (let i = 0; i < 16; i += 1) {
+      state = gridRecallGameReducer(state, { type: "tap-cell", index: i });
+    }
+    state = gridRecallGameReducer(state, { type: "submit" });
+    expect(state.roundOutcome).toBe("failed");
+    expect(state.roundCorrectTargets).toBe(state.targetCount);
+    expect(state.roundWrongTaps).toBe(16 - state.targetCount);
+    // Must NOT credit bestRecall when wrong cells were tapped.
+    expect(state.stats.bestRecall).toBe(0);
+  });
+
   it("cannot submit or tap after submit (no double counting)", () => {
     let state = toInput("double");
     for (const t of state.targets) {

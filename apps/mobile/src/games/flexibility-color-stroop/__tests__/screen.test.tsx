@@ -8,9 +8,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createFakeClock, createInMemoryTutorialStore, testId } from '@/sdk';
 import type { CompleteSessionInput } from '@/db';
 
-import ColorStroopScreen from '../screen';
+import ColorStroopScreen, { FEEDBACK_AUTO_ADVANCE_MS } from '../screen';
 import type { SessionPersistence } from '../session';
-import { GAME_ID } from '../types';
+import { GAME_ID, STROOP_COLOR_SYMBOL, STROOP_COLORS } from '../types';
 import type { ColorStroopRawResult } from '../types';
 
 jest.mock('expo-router', () => ({
@@ -190,7 +190,11 @@ describe('ColorStroopScreen', () => {
 
     for (let i = 0; i < 2; i += 1) {
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'answer-buttons-red')));
-      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
+      expect(screen.queryByTestId(testId(GAME_ID, 'next-trial'))).toBeNull();
+      await act(async () => {
+        clock.advance(FEEDBACK_AUTO_ADVANCE_MS);
+        jest.advanceTimersByTime(FEEDBACK_AUTO_ADVANCE_MS);
+      });
     }
     expect(screen.getByTestId(testId(GAME_ID, 'flip-cue'))).toBeOnTheScreen();
 
@@ -218,5 +222,33 @@ describe('ColorStroopScreen', () => {
     const difficulty = input.session.difficulty as { challengeRating: number };
     expect(difficulty.challengeRating).toBeCloseTo(raw.challengeRating);
     expect(difficulty.challengeRating).not.toBe(0.5);
+  });
+
+  it('renders distinct CVD geometric micro-symbols on stimulus ink cue and answer tiles and responds on pressIn', async () => {
+    await renderScreen({ seed: 'cvd-and-pressin' });
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+
+    expect(
+      screen.getByTestId(testId(GAME_ID, 'stimulus-ink-symbol'), {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    const seenSymbols = new Set<string>();
+    for (const color of STROOP_COLORS) {
+      const symbolNode = screen.getByTestId(
+        `${testId(GAME_ID, 'answer-buttons')}-${color}-symbol`,
+        { includeHiddenElements: true },
+      );
+      expect(symbolNode).toHaveTextContent(STROOP_COLOR_SYMBOL[color]);
+      seenSymbols.add(STROOP_COLOR_SYMBOL[color]);
+    }
+    expect(seenSymbols.size).toBe(4);
+
+    // Physical pressIn + press deduplicates to one submission and advances immediately without lift delay.
+    const redBtn = screen.getByTestId(testId(GAME_ID, 'answer-buttons-red'));
+    await fireEvent(redBtn, 'pressIn');
+    await fireEvent.press(redBtn);
+    expect(screen.getByTestId(testId(GAME_ID, 'feedback'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(testId(GAME_ID, 'next-trial'))).toBeNull();
   });
 });

@@ -91,7 +91,7 @@ describe('module surface inspection (pure)', () => {
   it('still checks gameDefinition for id agreement WHEN it is present', () => {
     const result = inspectGameModuleSurface('memory', {
       default: FakeScreen,
-      gameDefinition: definitionFor('speed-tap-rush'),
+      gameDefinition: definitionFor('speed-order-sweep'),
     });
     expect(result.missing).toEqual([]);
     expect(result.problems[0]).toMatch(/expected "memory"/);
@@ -120,9 +120,9 @@ describe('module surface inspection (pure)', () => {
   it('rejects a definition whose id disagrees with the directory', () => {
     const result = inspectGameModuleSurface('memory', {
       default: FakeScreen,
-      gameDefinition: definitionFor('speed-tap-rush'),
+      gameDefinition: definitionFor('speed-order-sweep'),
     });
-    expect(result.problems[0]).toMatch(/"gameDefinition.id" is "speed-tap-rush", expected "memory"/);
+    expect(result.problems[0]).toMatch(/"gameDefinition.id" is "speed-order-sweep", expected "memory"/);
   });
 
   it('treats a null import as missing everything', () => {
@@ -249,19 +249,19 @@ describe('registration-time validation (lazy, blocking on use)', () => {
     const loaders: Record<string, GameModuleLoader> = {
       memory: async () => CONFORMING,
       // A module whose screen export was renamed: the classic typo.
-      'speed-tap-rush': async () => ({ defualt: FakeScreen }),
+      'speed-order-sweep': async () => ({ defualt: FakeScreen }),
     };
     registerGameDefinitions(
-      [definitionFor('memory'), definitionFor('speed-tap-rush')],
+      [definitionFor('memory'), definitionFor('speed-order-sweep')],
       { loaders },
     );
 
     await expectConsoleNoise(/\[registry\]/, async () => {
       // The preflight's contract: report, never throw — one broken game must not
-      // take the other 41 offline.
-      await expect(preflightGameModules()).resolves.toEqual(['speed-tap-rush']);
+      // take the remaining catalog offline.
+      await expect(preflightGameModules()).resolves.toEqual(['speed-order-sweep']);
     });
-    expect(getRejectedGameIds()).toEqual(['speed-tap-rush']);
+    expect(getRejectedGameIds()).toEqual(['speed-order-sweep']);
   });
 });
 
@@ -303,7 +303,7 @@ describe('the whole shipped catalog conforms (task 1.3)', () => {
     }
 
     // The count is asserted so a scan that found nothing cannot pass.
-    expect(gameIds.length).toBeGreaterThanOrEqual(35);
+    expect(gameIds.length).toBeGreaterThanOrEqual(30);
     expect({ scanned: gameIds.length, problems }).toEqual({ scanned: registry.length, problems: [] });
   });
 

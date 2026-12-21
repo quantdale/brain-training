@@ -59,8 +59,8 @@ describe("nextTargetCount", () => {
     expect(a).toBe(4);
     const b = nextTargetCount(2, false, "adaptive", ADAPTIVE_PARAMS);
     expect(b).toBe(3); // floored at minTargetCount 3
-    const c = nextTargetCount(12, true, "adaptive", ADAPTIVE_PARAMS);
-    expect(c).toBe(12); // capped at maxTargetCount
+    const c = nextTargetCount(10, true, "adaptive", ADAPTIVE_PARAMS);
+    expect(c).toBe(10); // capped at maxTargetCount (reachable max = 5 + (6 - 1))
   });
 });
 
@@ -70,13 +70,20 @@ describe("sessionChallengeRating", () => {
       sessionChallengeRating("hard", resolveGridRecallDifficulty("hard"), 8),
     ).toBe(0.8);
   });
-  it("maps the final target count into [0,1] for adaptive", () => {
+  it("maps the final target count into [0,1] for adaptive and reaches 1.0 in a perfect run", () => {
     const profile = resolveGridRecallDifficulty("adaptive");
     expect(sessionChallengeRating("adaptive", profile, 2)).toBeCloseTo(0);
-    expect(sessionChallengeRating("adaptive", profile, 12)).toBeCloseTo(1);
-    expect(sessionChallengeRating("adaptive", profile, 7)).toBeCloseTo(
-      4 / 9,
-      1,
+    expect(sessionChallengeRating("adaptive", profile, 10)).toBeCloseTo(1);
+    expect(sessionChallengeRating("adaptive", profile, 6)).toBeCloseTo(
+      3 / 7,
+      2,
     );
+    // Walk 5 adaptive passes from initialTargetCount (5) → final round targetCount (10) → rating 1.0.
+    let count = ADAPTIVE_PARAMS.initialTargetCount;
+    for (let r = 0; r < ADAPTIVE_PARAMS.rounds - 1; r += 1) {
+      count = nextTargetCount(count, true, "adaptive", ADAPTIVE_PARAMS);
+    }
+    expect(count).toBe(ADAPTIVE_PARAMS.maxTargetCount);
+    expect(sessionChallengeRating("adaptive", profile, count)).toBe(1);
   });
 });

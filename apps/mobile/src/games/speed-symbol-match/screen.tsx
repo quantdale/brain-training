@@ -15,7 +15,7 @@
  */
 import { Check, Flame, Sparkles, Timer, X, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Stop } from 'react-native-svg';
 
 import { ShinyProgressBar, TactileButton } from '@/brio/components';
@@ -651,6 +651,39 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     [dispatch, session],
   );
 
+  // Deduplicate physical onPressIn followed by onPress while preserving onPress
+  // fallback for accessibility / unit tests (eliminates lift latency tax).
+  const noPressInHandledRef = useRef(false);
+  const yesPressInHandledRef = useRef(false);
+
+  const handleAnswerPressIn = useCallback(
+    (claimMatch: boolean) => {
+      if (claimMatch) {
+        yesPressInHandledRef.current = true;
+      } else {
+        noPressInHandledRef.current = true;
+      }
+      handleAnswer(claimMatch);
+    },
+    [handleAnswer],
+  );
+
+  const handleAnswerPressFallback = useCallback(
+    (claimMatch: boolean) => {
+      if (claimMatch) {
+        if (yesPressInHandledRef.current) {
+          yesPressInHandledRef.current = false;
+          return;
+        }
+      } else if (noPressInHandledRef.current) {
+        noPressInHandledRef.current = false;
+        return;
+      }
+      handleAnswer(claimMatch);
+    },
+    [handleAnswer],
+  );
+
   // Optional desktop-web keyboard shortcuts (ArrowLeft/N = NO, ArrowRight/Y = YES · MATCH).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -1213,22 +1246,58 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
           ) : (
             <View style={styles.controlsArea}>
               <View style={styles.answerRow}>
-                <TactileButton
+                <Pressable
                   testID={testId(GAME_ID, 'answer-no')}
-                  style={styles.answerKey}
-                  label="NO"
-                  tone="coral"
-                  leftIcon={<X size={20} color={t.coralOn} strokeWidth={2.9} />}
-                  onPress={() => handleAnswer(false)}
-                />
-                <TactileButton
+                  accessibilityRole="button"
+                  accessibilityLabel="NO"
+                  onPressIn={() => handleAnswerPressIn(false)}
+                  onPress={() => handleAnswerPressFallback(false)}
+                  style={({ pressed }) => [
+                    styles.answerKey,
+                    styles.sprintKeycap,
+                    {
+                      backgroundColor: t.coral,
+                      borderColor: 'rgba(255, 255, 255, 0.24)',
+                      borderBottomColor: t.coralLip,
+                      borderBottomWidth: pressed ? 1.5 : 4,
+                      transform: [{ translateY: pressed ? 2.5 : 0 }],
+                    },
+                  ]}>
+                  <X size={20} color={t.coralOn} strokeWidth={2.9} />
+                  <Text
+                    style={[
+                      styles.sprintKeycapLabel,
+                      { color: t.coralOn, fontFamily: BrioFonts.display },
+                    ]}>
+                    NO
+                  </Text>
+                </Pressable>
+                <Pressable
                   testID={testId(GAME_ID, 'answer-yes')}
-                  style={styles.answerKey}
-                  label="YES · MATCH"
-                  tone="mint"
-                  leftIcon={<Check size={20} color={t.mintOn} strokeWidth={2.9} />}
-                  onPress={() => handleAnswer(true)}
-                />
+                  accessibilityRole="button"
+                  accessibilityLabel="YES · MATCH"
+                  onPressIn={() => handleAnswerPressIn(true)}
+                  onPress={() => handleAnswerPressFallback(true)}
+                  style={({ pressed }) => [
+                    styles.answerKey,
+                    styles.sprintKeycap,
+                    {
+                      backgroundColor: t.mint,
+                      borderColor: 'rgba(255, 255, 255, 0.24)',
+                      borderBottomColor: t.mintLip,
+                      borderBottomWidth: pressed ? 1.5 : 4,
+                      transform: [{ translateY: pressed ? 2.5 : 0 }],
+                    },
+                  ]}>
+                  <Check size={20} color={t.mintOn} strokeWidth={2.9} />
+                  <Text
+                    style={[
+                      styles.sprintKeycapLabel,
+                      { color: t.mintOn, fontFamily: BrioFonts.display },
+                    ]}>
+                    YES · MATCH
+                  </Text>
+                </Pressable>
               </View>
             </View>
           )}
@@ -1385,6 +1454,22 @@ const styles = StyleSheet.create({
   answerKey: {
     flex: 1,
     minHeight: MIN_TOUCH_TARGET,
+  },
+  sprintKeycap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 54,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1.5,
+  },
+  sprintKeycapLabel: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   tutorialWrap: {
     gap: 16,

@@ -263,16 +263,6 @@ export const SCENES = {
     svg: mentalRotation(),
     labels: [],
   },
-  'spatial-coordinate-turn': {
-    domain: 'spatial',
-    mechanic: 'Follow relative turn and movement commands on a free plane to determine heading or position.',
-    interaction: 'Track orientation and choose a final direction or coordinate.',
-    object: 'A compass needle pivoting from north to east.',
-    distinction: 'Orientation around a pivot, rather than a bounded board route or object rotation.',
-    concept: 'A large compass with a ghost north needle, solid east needle and clockwise turn arc.',
-    svg: coordinateTurn(),
-    labels: [],
-  },
   'spatial-grid-nav': {
     domain: 'spatial',
     mechanic: 'Follow forward, back and relative turn commands inside a bounded square grid.',
@@ -317,15 +307,5 @@ export const SCENES = {
       label(82, 159, 'LEFT', 17, PURPLE_EDGE),
       label(256, 159, 'RIGHT', 16, PAPER),
     ],
-  },
-  'flexibility-task-switch': {
-    domain: 'flexibility',
-    mechanic: 'Apply a cued parity, low/high magnitude or color classification to one number-bearing token.',
-    interaction: 'Read the micro-task cue and select the correct verbal classification.',
-    object: 'One number token branches to ODD and HIGH task answers.',
-    distinction: 'Classify a single token under different tasks, rather than matching target and candidate cards.',
-    concept: 'A large seven has two task branches showing its parity and magnitude classifications.',
-    svg: taskSwitch(),
-    labels: [label(160, 66, '7', 43, PAPER), label(91, 156, 'ODD', 23, PURPLE_EDGE), label(229, 156, 'HIGH', 23, PURPLE_EDGE)],
   },
 };

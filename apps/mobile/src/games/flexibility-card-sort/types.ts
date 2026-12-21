@@ -154,6 +154,8 @@ export interface FlexibilityStats {
   readonly discoveryPlayed: number;
   /** Discovery-block rounds answered correctly (the inference diagnostic). */
   readonly discoveryCorrect: number;
+  /** WCST perseverative errors: wrong picks that still match under the previous rule. */
+  readonly perseverativeErrors: number;
 }
 
 export const INITIAL_STATS: Readonly<FlexibilityStats> = Object.freeze({
@@ -169,6 +171,7 @@ export const INITIAL_STATS: Readonly<FlexibilityStats> = Object.freeze({
   postSwitchCorrect: 0,
   discoveryPlayed: 0,
   discoveryCorrect: 0,
+  perseverativeErrors: 0,
 });
 
 /**
@@ -196,6 +199,8 @@ export interface FlexibilityRawResult extends GameRawResult {
   readonly discoveryPlayed: number;
   readonly discoveryCorrect: number;
   readonly discoveryAccuracy: number;
+  /** WCST perseverative errors (wrong picks matching the previous rule). Optional for legacy rows. */
+  readonly perseverativeErrors?: number;
   readonly numShapes: number;
   readonly numColors: number;
   /** Effective switch frequency at session end (constant for fixed levels). */
@@ -286,6 +291,8 @@ export interface FlexibilityGameState {
   rounds: number;
   /** Active classification rule (matches the banner and the round content). */
   rule: RuleId;
+  /** Previous block's classification rule (null in block 0; used to detect perseverative errors). */
+  prevRule: RuleId | null;
   /** 0-based index of the current rule block. */
   blockIndex: number;
   /** Rounds played inside the current rule block (0 = first round of a block). */
@@ -340,6 +347,7 @@ export function createInitialFlexibilityState(): FlexibilityGameState {
     roundIndex: 0,
     rounds: 0,
     rule: 'color',
+    prevRule: null,
     blockIndex: 0,
     roundsInBlock: 0,
     switchEvery: 3,

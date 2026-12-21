@@ -32,7 +32,7 @@ describe('catalog session lifecycle guard', () => {
 
   it('guards every game screen persistence callback by the current session id', () => {
     const entries = catalogScreens();
-    expect(entries.length).toBeGreaterThanOrEqual(35);
+    expect(entries.length).toBeGreaterThanOrEqual(30);
     for (const { screenFile, isStudio } of entries) {
       const source = readFileSync(screenFile, 'utf8');
       if (isStudio) {
@@ -45,7 +45,7 @@ describe('catalog session lifecycle guard', () => {
 
   it('forwards each session-owned sessionId to its GameHost', () => {
     const entries = catalogScreens();
-    expect(entries.length).toBeGreaterThanOrEqual(35);
+    expect(entries.length).toBeGreaterThanOrEqual(30);
     for (const { screenFile, isStudio } of entries) {
       const source = readFileSync(screenFile, 'utf8');
       if (isStudio) {

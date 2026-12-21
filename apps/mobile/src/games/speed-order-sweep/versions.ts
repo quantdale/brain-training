@@ -9,8 +9,8 @@
 
 import { packVersion } from '@/sdk/version-pack';
 
-// 1.2 anchors round onset to committed layout presentation and fixes >= tie.
-export const SCORING_VERSION = '1.2.0';
+// 1.3 multiplies normalized score by tap precision (closes GAME-03 mash exploit).
+export const SCORING_VERSION = '1.3.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

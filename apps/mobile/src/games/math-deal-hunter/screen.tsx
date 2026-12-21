@@ -537,8 +537,8 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     },
     revealDurationMs,
     clock,
-    `reveal-${state.sessionId ?? 'none'}-${state.roundIndex}`,
-    `${state.sessionId ?? 'none'}-${state.roundIndex}-reveal`,
+    `reveal-${state.sessionId ?? 'none'}-${state.roundIndex}-${state.lastOutcome ?? 'none'}`,
+    `${state.sessionId ?? 'none'}-${state.roundIndex}-${state.lastOutcome ?? 'none'}-reveal`,
   );
 
   // Persist completed session atomically once per session.

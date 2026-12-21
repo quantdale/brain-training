@@ -207,16 +207,15 @@ describe('MemoryScreen', () => {
     expect(input.session.gameId).toBe('memory');
     expect(input.session.seed).toBe(seedToNumber(seed));
     expect(input.session.durationMs).toBe(30 * REVEAL_MS); // active play time only
-    // Pipeline-backed optimistic XP: round((10 + 40 × 0.9) × normal mult 1) = 46.
-    expect(input.session.xp).toBe(46);
+    // Pipeline-backed optimistic XP: round((10 + 40 × 1.0) × normal mult 1) = 50.
+    expect(input.session.xp).toBe(50);
     expect(input.session.xp).toBe(computeXp(input.session.normalizedResult, 'normal'));
-    expect(input.session.normalizedResult).toBeGreaterThan(0);
-    expect(input.session.normalizedResult).toBeLessThanOrEqual(1);
+    expect(input.session.normalizedResult).toBe(1);
     const raw = input.session.rawResult as MemoryRawResult;
     expect(raw.score).toBe(750); // 100+125+150+175+200
-    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.1.0');
     expect(raw.generatorVersion).toBe('2.0.0');
-    expect(raw.scoringVersion).toBe('2.0.0');
+    expect(raw.scoringVersion).toBe('2.1.0');
     expect(raw.sessionMode).toBe('mixed');
     expect(raw.modesPlayed).toEqual(['path', 'timed', 'reverse', 'blind', 'timed']);
     expect(raw.diagnosticMetadata.seed).toBe(seed);

@@ -51,6 +51,11 @@ describe('start-session', () => {
       correctResponseSamples: 0,
       totalResponseTimeMs: 0,
       fastestResponseMs: Number.POSITIVE_INFINITY,
+      totalTrialSpeedBonus: 0,
+      congruentResponseSamples: 0,
+      congruentTotalResponseMs: 0,
+      incongruentResponseSamples: 0,
+      incongruentTotalResponseMs: 0,
     });
     expect(state.sessionId).toBe('s1');
     expect(state.startedAtMs).toBe(100);

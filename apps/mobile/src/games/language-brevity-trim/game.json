@@ -2,11 +2,11 @@
   "id": "language-brevity-trim",
   "name": "Brevity Trim",
   "primaryCategory": "Language",
-  "secondaryDomains": ["Attention"],
+  "secondaryDomains": [],
   "description": "Tap out redundant filler words to sharpen each sentence into crisp, clear prose before time runs out.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.1.0",
-  "generatorVersion": "1.1.0",
-  "contentVersion": "1.0.0",
+  "gameVersion": "1.2.0",
+  "generatorVersion": "1.2.0",
+  "contentVersion": "2.0.0",
   "hasTutorial": true
 }

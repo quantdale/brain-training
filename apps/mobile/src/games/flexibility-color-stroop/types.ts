@@ -35,6 +35,17 @@ export const STROOP_COLOR_HEX: Readonly<Record<StroopColor, string>> = {
   yellow: "#FDD835",
 };
 
+/**
+ * Distinct geometric micro-symbols paired 1:1 with each Stroop color so
+ * users with Red/Green color vision deficiency (CVD) can play 100% fairly.
+ */
+export const STROOP_COLOR_SYMBOL: Readonly<Record<StroopColor, string>> = {
+  red: "●",
+  blue: "▲",
+  green: "■",
+  yellow: "◆",
+};
+
 /** Non-color words used for neutral trials. */
 export const NEUTRAL_WORDS = [
   "TABLE",
@@ -97,6 +108,14 @@ export interface ColorStroopStats {
   readonly correctResponseSamples: number;
   readonly totalResponseTimeMs: number;
   readonly fastestResponseMs: number;
+  /** Sum of per-trial window-normalized speed bonus factors (0..1 per correct trial). */
+  readonly totalTrialSpeedBonus: number;
+  /** Correct congruent response samples + sum (for Stroop Interference ms). */
+  readonly congruentResponseSamples: number;
+  readonly congruentTotalResponseMs: number;
+  /** Correct incongruent response samples + sum (for Stroop Interference ms). */
+  readonly incongruentResponseSamples: number;
+  readonly incongruentTotalResponseMs: number;
 }
 
 export const INITIAL_STATS: Readonly<ColorStroopStats> = Object.freeze({
@@ -109,6 +128,11 @@ export const INITIAL_STATS: Readonly<ColorStroopStats> = Object.freeze({
   correctResponseSamples: 0,
   totalResponseTimeMs: 0,
   fastestResponseMs: Number.POSITIVE_INFINITY,
+  totalTrialSpeedBonus: 0,
+  congruentResponseSamples: 0,
+  congruentTotalResponseMs: 0,
+  incongruentResponseSamples: 0,
+  incongruentTotalResponseMs: 0,
 });
 
 /**
@@ -153,6 +177,14 @@ export interface ColorStroopRawResult extends GameRawResult {
   readonly avgResponseTimeMs: number | null;
   /** Fastest correct response; `null` when no finite sample existed. */
   readonly fastestResponseMs: number | null;
+  /**
+   * Mean per-trial window-relative speed bonus (0..1), graded against each
+   * trial's own `stimulusMs` so Adaptive sessions are never retroactively
+   * re-graded against the final window. Optional for legacy records.
+   */
+  readonly meanTrialSpeedBonus?: number | null;
+  /** Stroop Interference (incongruentMeanMs - congruentMeanMs), or null if insufficient samples. */
+  readonly stroopInterferenceMs?: number | null;
   readonly challengeRating: number;
   readonly difficulty: DifficultyLevel;
   readonly seed: string;

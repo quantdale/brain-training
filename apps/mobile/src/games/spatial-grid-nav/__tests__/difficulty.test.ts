@@ -22,6 +22,8 @@ describe('Difficulty parameter mapping', () => {
       options: 3,
       speedTargetMs: 6000,
       longThreshold: 4,
+      directions: 4,
+      moveMax: 1,
     });
     expect(DIFFICULTY_PARAMS.normal).toEqual({
       gridSide: 5,
@@ -32,6 +34,8 @@ describe('Difficulty parameter mapping', () => {
       options: 3,
       speedTargetMs: 5000,
       longThreshold: 5,
+      directions: 4,
+      moveMax: 1,
     });
     expect(DIFFICULTY_PARAMS.hard).toEqual({
       gridSide: 6,
@@ -42,6 +46,8 @@ describe('Difficulty parameter mapping', () => {
       options: 4,
       speedTargetMs: 4000,
       longThreshold: 6,
+      directions: 8,
+      moveMax: 2,
     });
     expect(DIFFICULTY_PARAMS.expert).toEqual({
       gridSide: 7,
@@ -52,6 +58,8 @@ describe('Difficulty parameter mapping', () => {
       options: 4,
       speedTargetMs: 3000,
       longThreshold: 7,
+      directions: 8,
+      moveMax: 2,
     });
   });
 

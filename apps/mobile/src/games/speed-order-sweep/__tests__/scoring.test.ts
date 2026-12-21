@@ -134,6 +134,25 @@ describe('normalizeOrderSweepResult (documented formula)', () => {
     expect(blended.value).toBeCloseTo(0.68);
   });
 
+  it('closes GAME-03 blind-mashing exploit via tap precision (scores near 0, not 0.92)', () => {
+    const context = { gameId: 'speed-order-sweep', difficulty: 'normal' as const, durationMs: 0 };
+    // Blindly mashing all tiles clears every token fast (clearRatio=1, meanSpeed=0.8)
+    // but racks up hundreds of wrong taps.
+    const mashed = normalizeOrderSweepResult(
+      rawResult({
+        tokensCleared: 45,
+        tokensExpired: 0,
+        wrongTaps: 450,
+        clearRatio: 1,
+        meanSpeed: 0.8,
+      }),
+      context,
+    );
+    // Old formula returned 0.6*1 + 0.4*0.8 = 0.92; precision = 45/495 ≈ 0.0909 → ~0.084.
+    expect(mashed.value).toBeLessThan(0.1);
+    expect(mashed.value).toBeCloseTo(0.92 * (45 / 495), 6);
+  });
+
   it('collapses a corrupt mean-speed stat to 0 instead of throwing', () => {
     let value = -1;
     expect(() => {

@@ -14,7 +14,7 @@
 - [x] 1B-4 Unify Peak-End Results (`streakDays`, kill 0% confetti & double XP cards, add `Retry Save`), implement Compassionate Rhythm (3–4 AM rollover + auto Grace Day + permanent `Lantern Keeper`), and ship Day-1 Golden Trio onboarding
 
 ## Phase 1C — Catalog Prune (43 → 30), Anti-Exploit, Content Expansion & Studio Tests
-- [ ] 1C-1 Execute 3 merges (`attention-odd-one-out` → `attention-visual-search`, `spatial-coordinate-turn` → `spatial-grid-nav`, `flexibility-task-switch` → `flexibility-must-sort`) and 10 retirements (`43 → 30`) via `retired.ts` tombstones + regenerate registry/covers/tests
-- [ ] 1C-2 Close P0 scoring exploits (`speed-order-sweep`, `speed-symbol-match`, `memory-grid-recall`, `memory`, Blitz Zen), fix `flexibility-color-stroop` CVD + `onPressIn`, `flexibility-card-sort` 350ms/`switchEvery=1`, and dead Math procedural generators (`math-fast-math`, `math-equation-builder`)
-- [ ] 1C-3 Expand `language-brevity-trim` (48 → 200+) and `logic-word-connections` (48 → 160+) with seen-item LRU deck
-- [ ] 1C-4 Add colocated Jest unit + screen suites for all kept Studio games and run full Android AVD + Web + local CI gate convergence
+- [x] 1C-1 Execute 3 merges (`attention-odd-one-out` → `attention-visual-search`, `spatial-coordinate-turn` → `spatial-grid-nav`, `flexibility-task-switch` → `flexibility-must-sort`) and 10 retirements (`43 → 30`) via `retired.ts` tombstones + regenerate registry/covers/tests
+- [x] 1C-2 Close P0 scoring exploits (`speed-order-sweep`, `speed-symbol-match`, `memory-grid-recall`, `memory`, Blitz Zen), fix `flexibility-color-stroop` CVD + `onPressIn`, `flexibility-card-sort` 350ms/`switchEvery=1`, and dead Math procedural generators (`math-fast-math`, `math-equation-builder`)
+- [x] 1C-3 Expand `language-brevity-trim` (48 → 200+) and `logic-word-connections` (48 → 160+) with seen-item LRU deck
+- [x] 1C-4 Add colocated Jest unit + screen suites for all kept Studio games and run full Android AVD + Web + local CI gate convergence

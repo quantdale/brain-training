@@ -22,8 +22,8 @@ import type { GameResultsPersistState } from '@/components/game-host';
 export const GAME_ID = 'speed-symbol-match' as const;
 export const GAME_DESCRIPTION =
   'Judge at lightning speed whether each carved reef emblem matches the one shown right before it to build huge streaks.' as const;
-export const GAME_VERSION = '1.1.0' as const;
-export const GENERATOR_VERSION = '1.1.0' as const;
+export const GAME_VERSION = '1.2.0' as const;
+export const GENERATOR_VERSION = '1.2.0' as const;
 export { SCORING_VERSION } from './versions';
 
 /** First card preview duration before auto-sliding into the live sprint (ms). */
@@ -593,7 +593,12 @@ export function computeNormalizedResult(params: {
       : config.parCorrect;
   const accuracy = computeAccuracy(correctCount, wrongCount);
   const throughput = clamp01(correctCount / Math.max(1, parCorrect));
-  const raw = (throughput * 0.65 + accuracy * 0.35) * (0.25 + 0.75 * accuracy);
+  // Majority class ("NO") is ~55% of cards, so blind single-key mashing
+  // achieves ~0.55 accuracy with full throughput. Gate normalized score by
+  // accuracy above the majority-class baseline × accuracy so blind mashing
+  // scores <= 0.15 while accurate play scales smoothly up to 1.0.
+  const precisionGate = accuracy >= 1 ? 1 : clamp01((accuracy - 0.55) / 0.45) * accuracy;
+  const raw = (throughput * 0.65 + accuracy * 0.35) * precisionGate;
   return clamp01(raw);
 }
 

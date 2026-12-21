@@ -113,8 +113,8 @@ describe('lengthProgress', () => {
 });
 
 describe('normalizeMemoryResult (documented formula)', () => {
-  it('scores a perfect escalated run high', () => {
-    // accuracy 1, progress (8-4)/(9-4)=0.8 → 1 * (0.5 + 0.4) = 0.9
+  it('scores a perfect escalated Normal run at exactly 1.0', () => {
+    // Normal: 5 rounds starting at 4 → max reachable length is 8 → progress = 1.0 → value = 1.0
     const normalized = normalizeMemoryResult(
       rawResult({
         roundsPlayed: 5,
@@ -126,7 +126,29 @@ describe('normalizeMemoryResult (documented formula)', () => {
       { gameId: 'memory', difficulty: 'normal', durationMs: 0 },
     );
     expect(normalized.scale).toBe('0..1');
-    expect(normalized.value).toBeCloseTo(0.9);
+    expect(normalized.value).toBe(1);
+  });
+
+  it('reaches 1.0 for perfect Easy, Normal, Hard, and Expert runs', () => {
+    for (const level of ['easy', 'normal', 'hard', 'expert'] as const) {
+      const p = MEMORY_DIFFICULTY_PARAMS[level];
+      const maxReachable = Math.min(p.gridSize, p.initialSequenceLength + (p.rounds - 1));
+      const normalized = normalizeMemoryResult(
+        rawResult({
+          difficulty: level,
+          totalRounds: p.rounds,
+          roundsPlayed: p.rounds,
+          roundsPassed: p.rounds,
+          initialSequenceLength: p.initialSequenceLength,
+          gridSize: p.gridSize,
+          longestSequence: maxReachable,
+          bestStreak: p.rounds,
+          accuracy: 1,
+        }),
+        { gameId: 'memory', difficulty: level, durationMs: 0 },
+      );
+      expect(normalized.value).toBe(1);
+    }
   });
 
   it('is 0 when no round was passed', () => {

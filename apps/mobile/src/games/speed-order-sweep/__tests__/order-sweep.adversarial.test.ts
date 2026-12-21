@@ -433,10 +433,11 @@ describe('normalizeOrderSweepResult bounds', () => {
     expect(allSlow.value).toBeCloseTo(0.6, 12);
     expect(halfInstant.value).toBeGreaterThan(allSlow.value);
 
-    // Formula exactness across a grid of (cleared, meanSpeed) combos.
+    // Formula exactness across a grid of (cleared, meanSpeed) combos (0 wrong taps).
     for (const cleared of [0, 9, 18, 27, 36, 45]) {
       for (const meanSpeed of [0, 0.25, 0.5, 0.75, 1]) {
-        const expected = 0.6 * (cleared / 45) + 0.4 * meanSpeed;
+        const precision = cleared / Math.max(1, cleared);
+        const expected = (0.6 * (cleared / 45) + 0.4 * meanSpeed) * precision;
         const result = normalizeOrderSweepResult(
           rawResult({
             ...INITIAL_STATS,
@@ -538,5 +539,24 @@ describe('adaptive window band round-trip', () => {
     expect(state.windowMs).toBe(ADAPTIVE_PARAMS.initialWindowMs);
     expect(state.windowMs).toBeGreaterThanOrEqual(ADAPTIVE_PARAMS.minWindowMs);
     expect(state.windowMs).toBeLessThanOrEqual(ADAPTIVE_PARAMS.maxWindowBoundMs as number);
+  });
+
+  it('scales Adaptive board size from 3x3 into 4x3 and 4x4 across perfect sweeps', () => {
+    let state = startSession('adaptive', 'w02-adaptive-grid');
+    let now = T0;
+    const seenShapes: string[] = [];
+
+    for (let r = 0; r < ADAPTIVE_PARAMS.rounds; r += 1) {
+      const round = state.round as OrderSweepRound;
+      seenShapes.push(`${round.columns}x${round.rows}`);
+      for (const value of round.order) {
+        state = tap(state, tokenByValue(round, value).id, (now += 100));
+      }
+      expect(state.roundOutcome).toBe('perfect');
+      state = orderSweepGameReducer(state, { type: 'next-round', roundStartedAtMs: (now += 500) });
+    }
+    expect(seenShapes).toContain('3x3');
+    expect(seenShapes).toContain('4x3');
+    expect(seenShapes).toContain('4x4');
   });
 });

@@ -5,6 +5,7 @@ import { createRng } from '@/sdk';
 import {
   CANDIDATE_COUNT,
   MAX_GENERATE_ATTEMPTS,
+  dirDelta,
   generateRound,
   generateSession,
   inBounds,
@@ -16,28 +17,30 @@ import { ADAPTIVE_PARAMS, DIFFICULTY_PARAMS } from '../difficulty';
 import type { Cell, Command, Dir, SpatialGridNavDifficultyParams } from '../types';
 
 /** Walk every intermediate position and confirm the marker stays in bounds. */
-function walkInBounds(start: Cell, startDir: Dir, commands: readonly Command[], side: number): boolean {
-  const dirDelta: Record<Dir, { dr: number; dc: number }> = {
-    N: { dr: -1, dc: 0 },
-    E: { dr: 0, dc: 1 },
-    S: { dr: 1, dc: 0 },
-    W: { dr: 0, dc: -1 },
-  };
-  const rotate: Record<Dir, Dir> = { N: 'E', E: 'S', S: 'W', W: 'N' };
+function walkInBounds(
+  start: Cell,
+  startDir: Dir,
+  commands: readonly Command[],
+  side: number,
+  directions: 4 | 8 = 4,
+): boolean {
   let row = start.row;
   let col = start.col;
   let dir = startDir;
   if (!inBounds({ row, col }, side)) return false;
   for (const command of commands) {
     if (command.type === 'left' || command.type === 'right') {
-      dir = command.type === 'right' ? rotate[dir] : (rotateDir(dir, 'left') as Dir);
+      dir = rotateDir(dir, command.type, directions);
     } else {
-      const step = command.type === 'forward' ? 1 : -1;
-      const { dr, dc } = dirDelta[dir];
-      row += dr * step;
-      col += dc * step;
+      const sign = command.type === 'forward' ? 1 : -1;
+      const count = command.steps ?? 1;
+      const { dr, dc } = dirDelta(dir);
+      for (let s = 0; s < count; s += 1) {
+        row += dr * sign;
+        col += dc * sign;
+        if (!inBounds({ row, col }, side)) return false;
+      }
     }
-    if (!inBounds({ row, col }, side)) return false;
   }
   return true;
 }
@@ -58,6 +61,11 @@ describe('rotateDir', () => {
     expect(rotateDir('W', 'right')).toBe('N');
     expect(rotateDir('N', 'left')).toBe('W');
     expect(rotateDir('W', 'left')).toBe('S');
+    // 8-way 45° diagonal turns
+    expect(rotateDir('N', 'right', 8)).toBe('NE');
+    expect(rotateDir('NE', 'right', 8)).toBe('E');
+    expect(rotateDir('N', 'left', 8)).toBe('NW');
+    expect(rotateDir('NW', 'left', 8)).toBe('W');
   });
 });
 
@@ -84,6 +92,21 @@ describe('simulate', () => {
     );
     expect(turnAndMove.finalCell).toEqual({ row: 2, col: 3 });
     expect(turnAndMove.turnCount).toBe(1);
+
+    // 8-way 45° turn + multi-step move ("Move forward 2" diagonally NE)
+    const diagonalMulti = simulate(
+      { row: 4, col: 1 },
+      'N',
+      [{ type: 'right' }, { type: 'forward', steps: 2 }],
+      6,
+      8,
+    );
+    expect(diagonalMulti.finalCell).toEqual({ row: 2, col: 3 });
+    expect(diagonalMulti.path).toEqual([
+      { row: 4, col: 1 },
+      { row: 3, col: 2 },
+      { row: 2, col: 3 },
+    ]);
   });
 });
 
@@ -121,7 +144,7 @@ describe('validateRound across seeds and difficulties', () => {
         for (const round of plan) {
           const problems = validateRound(round, params.gridSide);
           expect(problems).toEqual([]);
-          expect(walkInBounds(round.start, round.startDir, round.commands, params.gridSide)).toBe(true);
+          expect(walkInBounds(round.start, round.startDir, round.commands, params.gridSide, round.directions)).toBe(true);
           expect(round.commandCount).toBeGreaterThanOrEqual(params.minCommandCount);
           expect(round.commandCount).toBeLessThanOrEqual(params.maxCommandCount);
           expect(round.options).toHaveLength(params.options);

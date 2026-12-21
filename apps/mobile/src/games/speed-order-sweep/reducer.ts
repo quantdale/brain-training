@@ -23,6 +23,7 @@
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
+  adaptiveBoardForWindow,
   nextWindowMs,
   resolveOrderSweepDifficulty,
   orderSweepParamsFromProfile,
@@ -56,6 +57,7 @@ function finishRound(
   stats: OrderSweepStats,
 ): OrderSweepGameState {
   const perfect = state.roundWrongTaps === 0;
+  const roundTokenCount = state.round?.order.length ?? params.count;
   return {
     ...state,
     phase: 'roundResult',
@@ -65,7 +67,7 @@ function finishRound(
     roundOutcome: perfect ? 'perfect' : 'cleared',
     stats: {
       ...stats,
-      score: stats.score + (perfect ? perfectRoundBonus(params.count) : 0),
+      score: stats.score + (perfect ? perfectRoundBonus(roundTokenCount) : 0),
       roundsPlayed: stats.roundsPlayed + 1,
       roundsCleared: stats.roundsCleared + 1,
       perfectRounds: stats.perfectRounds + (perfect ? 1 : 0),
@@ -191,7 +193,7 @@ function reduceGameState(
         // Correct clear: measure the gap since the previous clear (or round
         // start), award speed-scaled points, and advance the sweep.
         const gapMs = Math.max(0, action.nowMs - state.lastClearAtMs);
-        const referencePace = paceMs(state.windowMs, params.count);
+        const referencePace = paceMs(state.windowMs, round.order.length);
         const factor = speedFactorOf(referencePace, gapMs);
         const streak = state.stats.streak + 1;
         const clearedCount = state.clearedCount + 1;
@@ -267,12 +269,16 @@ function reduceGameState(
       }
       const perfect = state.roundOutcome === 'perfect';
       const windowMs = nextWindowMs(state.windowMs, perfect, state.difficulty, params);
+      const boardSpec =
+        state.difficulty === 'adaptive'
+          ? adaptiveBoardForWindow(windowMs, params)
+          : { count: params.count, columns: params.columns, maxValue: params.maxValue };
       const round = generateRound({
         rng: createRng(state.seed),
         roundIndex: nextIndex,
-        count: params.count,
-        columns: params.columns,
-        maxValue: params.maxValue,
+        count: boardSpec.count,
+        columns: boardSpec.columns,
+        maxValue: boardSpec.maxValue,
       });
       return {
         ...state,

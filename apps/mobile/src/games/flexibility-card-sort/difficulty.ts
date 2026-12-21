@@ -59,7 +59,7 @@ export const FLEXIBILITY_DIFFICULTY_PARAMS: Readonly<
     numFills: 3,
     numDimensions: 4,
     rounds: 12,
-    switchEvery: 2,
+    switchEvery: 3,
     noticeMs: 1200,
     speedTargetMs: 4000,
     discoveryRate: 0.6,
@@ -71,7 +71,7 @@ export const FLEXIBILITY_DIFFICULTY_PARAMS: Readonly<
     numFills: 3,
     numDimensions: 4,
     rounds: 12,
-    switchEvery: 1,
+    switchEvery: 3,
     noticeMs: 900,
     speedTargetMs: 3000,
     discoveryRate: 0.75,
@@ -80,7 +80,8 @@ export const FLEXIBILITY_DIFFICULTY_PARAMS: Readonly<
 
 /**
  * Adaptive tuning: 4-dimension WCST alphabet; the switch frequency moves within
- * [1, 4] per block based on the previous block's accuracy.
+ * [3, 6] per block based on the previous block's accuracy (floor >= 3 whenever
+ * discoveryRate > 0 so rule inference is always solvable).
  */
 export const ADAPTIVE_PARAMS: Readonly<FlexibilityDifficultyParams> = Object.freeze({
   numShapes: 3,
@@ -88,13 +89,13 @@ export const ADAPTIVE_PARAMS: Readonly<FlexibilityDifficultyParams> = Object.fre
   numCounts: 3,
   numFills: 3,
   numDimensions: 4,
-  rounds: 10,
-  switchEvery: 2,
+  rounds: 12,
+  switchEvery: 4,
   noticeMs: 1200,
   speedTargetMs: 4000,
   discoveryRate: 0.5,
-  minSwitchEvery: 1,
-  maxSwitchEvery: 4,
+  minSwitchEvery: 3,
+  maxSwitchEvery: 6,
 });
 
 /** Canonical parameters for a level (fresh object; never the frozen defaults). */
@@ -149,10 +150,26 @@ export function flexibilityParamsFromProfile(
 }
 
 /**
+ * Minimum solvable block length: any session with hidden-rule discovery blocks
+ * (`discoveryRate > 0`) requires at least 3 rounds per block so players can
+ * observe a miss, infer the hidden rule, and apply it before the next shift.
+ */
+export const MIN_DISCOVERY_SWITCH_EVERY = 3;
+
+/** Clamp `switchEvery` to >= 3 whenever `discoveryRate > 0`. */
+export function enforceDiscoverySwitchFloor(
+  switchEvery: number,
+  discoveryRate: number,
+): number {
+  return discoveryRate > 0 ? Math.max(MIN_DISCOVERY_SWITCH_EVERY, switchEvery) : Math.max(1, switchEvery);
+}
+
+/**
  * Switch frequency of the next rule block. Fixed levels keep the constant
- * `switchEvery`; adaptive adjusts within [minSwitchEvery, maxSwitchEvery]
- * from the just-finished block's accuracy: a perfect block gets harder
- * (shorter block → more switches), a poor block (≤ 50% correct) gets easier.
+ * `switchEvery` (floored at 3 when `discoveryRate > 0`); adaptive adjusts
+ * within [minSwitchEvery, maxSwitchEvery] from the just-finished block's
+ * accuracy: a perfect block gets harder (shorter block → more switches),
+ * a poor block (≤ 50% correct) gets easier.
  */
 export function nextSwitchEvery(
   level: DifficultyLevel,
@@ -161,17 +178,17 @@ export function nextSwitchEvery(
   params: FlexibilityDifficultyParams,
 ): number {
   if (level !== 'adaptive') {
-    return prevSwitchEvery;
+    return enforceDiscoverySwitchFloor(prevSwitchEvery, params.discoveryRate);
   }
-  const min = params.minSwitchEvery ?? 1;
-  const max = params.maxSwitchEvery ?? prevSwitchEvery;
+  const min = enforceDiscoverySwitchFloor(params.minSwitchEvery ?? 1, params.discoveryRate);
+  const max = Math.max(min, params.maxSwitchEvery ?? prevSwitchEvery);
   if (blockAccuracy >= 1) {
     return Math.max(min, prevSwitchEvery - 1);
   }
   if (blockAccuracy <= 0.5) {
     return Math.min(max, prevSwitchEvery + 1);
   }
-  return prevSwitchEvery;
+  return Math.min(max, Math.max(min, prevSwitchEvery));
 }
 
 /**

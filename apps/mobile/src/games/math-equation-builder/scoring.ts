@@ -35,9 +35,9 @@ export function puzzleScore(timeRemainingMs: number, timeBudgetMs: number): {
   return { base, timeBonus, total: base + timeBonus };
 }
 
-/** Partial credit for a valid but wrong-target equation: 50 points. */
+/** Wrong-target submissions award 0 points (no raw-score farming on wrong answers). */
 export function partialCreditScore(): number {
-  return 50;
+  return 0;
 }
 
 /** Score of a hypothetically perfect session (all rounds solved with max time bonus). */

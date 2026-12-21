@@ -18,7 +18,7 @@ import { TUTORIAL_DEMO_SEED } from '../components/tutorial';
 import { RULE_LABELS } from '../components/rule-banner';
 import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from '../generator';
 import { flexibilityParamsForLevel } from '../difficulty';
-import CardSortScreen from '../screen';
+import CardSortScreen, { MISS_DISCOVERY_ADVANCE_MS } from '../screen';
 import { seedToNumber } from '../session';
 import type { SessionPersistence } from '../session';
 import { GAME_ID } from '../types';
@@ -273,7 +273,7 @@ describe('CardSortScreen', () => {
     expect(raw.score).toBe(8 * 150); // 100 + full speed bonus per round
     expect(raw.postSwitchPlayed).toBe(1);
     expect(raw.postSwitchCorrect).toBe(1);
-    expect(raw.diagnosticMetadata.gameVersion).toBe('2.0.0');
+    expect(raw.diagnosticMetadata.gameVersion).toBe('2.1.0');
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe('easy');
     expect(raw.forced).toBe(false);
@@ -469,7 +469,7 @@ describe('CardSortScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'round', '2'))).toBeOnTheScreen();
   });
 
-  it('performs leak-free unannounced shifts on Hard without showing a switch notice', async () => {
+  it('performs leak-free unannounced shifts on Hard without showing a switch notice and holds miss feedback >= 1500ms', async () => {
     const params = flexibilityParamsForLevel('hard');
     let seed = '';
     for (let s = 0; s < 200; s += 1) {
@@ -483,15 +483,28 @@ describe('CardSortScreen', () => {
     const { clock } = await startRound(seed, 'hard');
     const rounds = expectedRounds(seed, 'hard');
 
-    // Hard block 0 has switchEvery = 2 rounds.
-    await pickCorrect(rounds[0]);
-    await advanceTime(clock, 350);
-    await pickCorrect(rounds[1]);
-    await advanceTime(clock, 350);
+    // Hard block 0 has switchEvery = 3 rounds.
+    for (let i = 0; i < params.switchEvery; i += 1) {
+      await pickCorrect(rounds[i]);
+      await advanceTime(clock, 350);
+    }
 
-    // Block 1 is discovery on Hard → skips SwitchNotice completely, lands directly on Round 3 masked!
+    // Block 1 is discovery on Hard → skips SwitchNotice completely, lands directly on Round 4 masked!
     expect(screen.queryByTestId(testId(GAME_ID, 'switch-notice'))).toBeNull();
-    expect(screen.getByTestId(testId(GAME_ID, 'round', '3'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '4'))).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, 'rule-banner-masked'))).toBeOnTheScreen();
+
+    // Missing in a discovery block must hold feedback >= 1500ms (not wipe it in 350ms).
+    const discoveryRound = rounds[params.switchEvery];
+    const wrongIdx = (discoveryRound.correctIndex + 1) % discoveryRound.candidates.length;
+    await fireEvent.press(
+      screen.getByTestId(`${testId(GAME_ID, 'card-grid')}.card.${wrongIdx}`),
+    );
+    expect(screen.getByTestId(testId(GAME_ID, 'rule-reveal'))).toBeOnTheScreen();
+    await advanceTime(clock, 1000);
+    expect(screen.getByTestId(testId(GAME_ID, 'rule-reveal'))).toBeOnTheScreen();
+    expect(MISS_DISCOVERY_ADVANCE_MS).toBeGreaterThanOrEqual(1500);
+    await advanceTime(clock, MISS_DISCOVERY_ADVANCE_MS - 1000);
+    expect(screen.getByTestId(testId(GAME_ID, 'round', '5'))).toBeOnTheScreen();
   });
 });

@@ -28,6 +28,7 @@ const STATS: FlexibilityStats = {
   postSwitchCorrect: 1,
   discoveryPlayed: 2,
   discoveryCorrect: 1,
+  perseverativeErrors: 0,
 };
 
 function buildRaw(

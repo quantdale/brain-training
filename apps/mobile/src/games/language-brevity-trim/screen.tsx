@@ -84,6 +84,11 @@ import {
   createEmptyStats,
   drawNextAdaptiveSentence,
   getBrevityAdaptiveStep,
+  getRemainingMissedIndices,
+  getTargetCutCount,
+  isTrimSetComplete,
+  isValidNextTrim,
+  markBrevitySentencesSeen,
   paramsForDifficulty,
   stepBrevityAdaptiveStaircase,
   type AdaptiveSentenceCursors,
@@ -536,6 +541,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       }
 
       const started = session.beginIfIdle((identity) => {
+        markBrevitySentencesSeen(nextDeck.map((s) => s.id));
         if (wrongFlashTimerRef.current !== null) {
           clearTimeout(wrongFlashTimerRef.current);
           wrongFlashTimerRef.current = null;
@@ -668,6 +674,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
         adaptiveCursorsRef.current,
         getBrevityAdaptiveStep(nextStep).tier,
       );
+      markBrevitySentencesSeen([nextSentence.id]);
       setDeck((prev) => [...prev, nextSentence]);
       setAdaptiveStepHistory((prev) => [...prev, nextStep]);
     }
@@ -696,9 +703,10 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       const token = currentSentence.tokens[tokenIndex];
       if (!token) return;
 
-      if (token.isRedundant) {
+      if (isValidNextTrim(currentSentence, trimmedIndices, tokenIndex)) {
         const nextTrimmed = [...trimmedIndices, tokenIndex];
-        const isNowCleared = nextTrimmed.length >= currentSentence.redundantIndices.length;
+        const isNowCleared = isTrimSetComplete(currentSentence, nextTrimmed);
+        const targetCount = getTargetCutCount(currentSentence, nextTrimmed);
         const basePoints = computeTrimPoints(stats.streak, roundMistakes);
 
         setTrimmedIndices(nextTrimmed);
@@ -729,7 +737,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
           const summary: RoundResultSummary = {
             sentenceId: currentSentence.id,
             tier: currentSentence.tier,
-            targetCount: currentSentence.redundantIndices.length,
+            targetCount,
             trimmedCount: nextTrimmed.length,
             mistakes: roundMistakes,
             cleared: true,
@@ -751,7 +759,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
               roundsCleared: prev.roundsCleared + 1,
               cleanRounds: prev.cleanRounds + (clean ? 1 : 0),
               wordsTrimmed: prev.wordsTrimmed + 1,
-              targetWordsTotal: prev.targetWordsTotal + currentSentence.redundantIndices.length,
+              targetWordsTotal: prev.targetWordsTotal + targetCount,
               streak: nextStreak,
               bestStreak: Math.max(prev.bestStreak, nextStreak),
               totalAnswerMs: prev.totalAnswerMs + elapsedMs,
@@ -976,10 +984,19 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     [difficulty, phase, session, sessionSeed, totalRounds],
   );
 
+  const totalCuts = currentSentence
+    ? getTargetCutCount(currentSentence, trimmedIndices)
+    : 1;
   const remainingCuts = currentSentence
-    ? Math.max(0, currentSentence.redundantIndices.length - trimmedIndices.length)
+    ? Math.max(0, totalCuts - trimmedIndices.length)
     : 0;
-  const totalCuts = currentSentence?.redundantIndices.length ?? 1;
+  const missedIndexSet = useMemo(
+    () =>
+      roundStatus === 'timeout' && currentSentence
+        ? new Set(getRemainingMissedIndices(currentSentence, trimmedIndices))
+        : new Set<number>(),
+    [currentSentence, roundStatus, trimmedIndices],
+  );
 
   const chipLabel =
     roundStatus === 'cleared'
@@ -1197,7 +1214,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
                 const isTrimmed = trimmedIndices.includes(token.index);
                 const visual: TileVisualState = isTrimmed
                   ? 'trimmed'
-                  : roundStatus === 'timeout' && token.isRedundant
+                  : roundStatus === 'timeout' && missedIndexSet.has(token.index)
                     ? 'missed'
                     : wrongFlashIndex === token.index
                       ? 'wrong'

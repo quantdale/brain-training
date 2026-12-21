@@ -89,7 +89,7 @@ describe('responsive reading controls', () => {
 
   it('reflows intrinsic difficulty keys instead of shrinking five labels into a fixed row', async () => {
     const onSelect = jest.fn();
-    await render(<DifficultySelector gameId="logic-order-path" selected="normal" onSelect={onSelect} />);
+    await render(<DifficultySelector gameId="logic-code-cracker" selected="normal" onSelect={onSelect} />);
     const group = screen.getByLabelText('Difficulty');
     expect(StyleSheet.flatten(group.props.style)).toMatchObject({ flexWrap: 'wrap' });
     for (const label of ['Easy', 'Normal', 'Hard', 'Expert', 'Adaptive']) {
@@ -99,7 +99,7 @@ describe('responsive reading controls', () => {
       const key = stylesAbove(text).find((style) => style.minHeight !== undefined);
       expect(Number(key?.minHeight)).toBeGreaterThanOrEqual(48);
     }
-    await fireEvent.press(screen.getByTestId('logic-order-path.difficulty.expert'));
+    await fireEvent.press(screen.getByTestId('logic-code-cracker.difficulty.expert'));
     expect(onSelect).toHaveBeenCalledWith('expert');
   });
 

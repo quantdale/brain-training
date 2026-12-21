@@ -60,10 +60,10 @@ function moduleSources(gameId: string) {
 }
 
 describe('per-game module catalog', () => {
-  it('discovers all 42 game modules (guards against a vacuous scan)', () => {
-    // A floor below 42 catches a broken GAMES_ROOT or an accidentally empty
+  it('discovers all 30 game modules (guards against a vacuous scan)', () => {
+    // A floor below 30 catches a broken GAMES_ROOT or an accidentally empty
     // walk, which would make every assertion below pass for the wrong reason.
-    expect(gameIds()).toHaveLength(43);
+    expect(gameIds()).toHaveLength(30);
   });
 });
 
@@ -173,7 +173,7 @@ describe('a newly added game is covered without editing this file', () => {
     // the moment it ships a manifest; nothing here lists 42 ids.
     const discovered = gameIds();
     expect(new Set(discovered).size).toBe(discovered.length);
-    expect(discovered).toContain('speed-tap-rush');
+    expect(discovered).toContain('speed-order-sweep');
     expect(discovered).toContain('memory-prospective-cue');
   });
 });

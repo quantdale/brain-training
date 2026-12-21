@@ -96,7 +96,7 @@ describe('app shell', () => {
     expect(await screen.findByTestId('games-search-input', {}, { timeout: 10_000 })).toBeOnTheScreen();
     expect(screen.getByTestId('games-world-reset-all')).toBeOnTheScreen();
     expect(screen.getByTestId('world-card-memory')).toBeOnTheScreen();
-    expect(screen.getByTestId('game-card-attention-odd-one-out')).toBeOnTheScreen();
+    expect(screen.getByTestId('game-card-attention-visual-search')).toBeOnTheScreen();
   });
 
   it('renders the NotReady fallback for an unknown game id', async () => {

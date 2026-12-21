@@ -28,15 +28,6 @@
       "sha256": "b48d307202f35cdb8029dd4486c53f57ada190eae37aeb416cbeced3598fd99d"
     },
     {
-      "id": "attention-odd-one-out",
-      "name": "Odd One Out",
-      "domain": "attention",
-      "concept": "One sideways triangle stands apart from an otherwise identical upright group.",
-      "labels": [],
-      "bytes": 5577,
-      "sha256": "b79f8cc4b9051b6d474dd4561f2475a8f8e38a5b6c91e0d64c78a8c991802a36"
-    },
-    {
       "id": "attention-sustained-vigilance",
       "name": "Signal Watch",
       "domain": "attention",
@@ -75,23 +66,6 @@
       "labels": [],
       "bytes": 15706,
       "sha256": "5e9cc41b2763e60823fbc2f6094a178450f0b973dd643531bd3c62b896d7f52a"
-    },
-    {
-      "id": "attention-target-count",
-      "name": "Target Count",
-      "domain": "attention",
-      "concept": "Three obvious target stars among subdued distractors lead to a numerical total.",
-      "labels": [
-        {
-          "x": 238.5,
-          "y": 105,
-          "text": "3",
-          "size": 47,
-          "color": "#B54114"
-        }
-      ],
-      "bytes": 8809,
-      "sha256": "2e779d49a9088474d1d64d65c0e25470c84b76cfca49e53636a4ab992d499348"
     },
     {
       "id": "attention-visual-search",
@@ -181,37 +155,6 @@
       "sha256": "53afa8aec5ff356a1c8db08cab1c284c58f19c6cccfb1e85fb8aff8fa6988469"
     },
     {
-      "id": "flexibility-task-switch",
-      "name": "Task Switch",
-      "domain": "flexibility",
-      "concept": "A large seven has two task branches showing its parity and magnitude classifications.",
-      "labels": [
-        {
-          "x": 160,
-          "y": 66,
-          "text": "7",
-          "size": 43,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 91,
-          "y": 156,
-          "text": "ODD",
-          "size": 23,
-          "color": "#6D28D9"
-        },
-        {
-          "x": 229,
-          "y": 156,
-          "text": "HIGH",
-          "size": 23,
-          "color": "#6D28D9"
-        }
-      ],
-      "bytes": 11103,
-      "sha256": "8315d2f334d3bf44c42f2ef67935f42269224e70dd8b25cb9606564ab4f19ce2"
-    },
-    {
       "id": "language-brevity-trim",
       "name": "Brevity Trim",
       "domain": "language",
@@ -293,141 +236,6 @@
       ],
       "bytes": 6815,
       "sha256": "75ce39f6fc1d12d6d7d265bc0ea196ed0ca62fbe2ae70d2fbc18c44f7823fc27"
-    },
-    {
-      "id": "language-sentence-builder",
-      "name": "Sentence Builder",
-      "domain": "language",
-      "concept": "Multiple shuffled whole-word chips fly, Birds, can reorder into the complete Birds can fly sentence rail.",
-      "labels": [
-        {
-          "x": 62,
-          "y": 48,
-          "text": "fly",
-          "size": 25,
-          "color": "#111827"
-        },
-        {
-          "x": 157,
-          "y": 48,
-          "text": "Birds",
-          "size": 25,
-          "color": "#0369A1"
-        },
-        {
-          "x": 256,
-          "y": 48,
-          "text": "can",
-          "size": 25,
-          "color": "#111827"
-        },
-        {
-          "x": 72,
-          "y": 145,
-          "text": "Birds",
-          "size": 25,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 166,
-          "y": 145,
-          "text": "can",
-          "size": 25,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 252,
-          "y": 145,
-          "text": "fly",
-          "size": 25,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 14146,
-      "sha256": "39dd2414e6d40b955648d38d7123b427025e8fbc8ca0e00c7753543c4fa6ea1a"
-    },
-    {
-      "id": "language-word-chain",
-      "name": "Word Chain",
-      "domain": "language",
-      "concept": "Follow CAT → TREE → EAGLE, joining each final letter to the next initial letter.",
-      "labels": [
-        {
-          "x": 66,
-          "y": 48,
-          "text": "CAT",
-          "size": 26,
-          "color": "#111827"
-        },
-        {
-          "x": 163,
-          "y": 99,
-          "text": "TREE",
-          "size": 24,
-          "color": "#0369A1"
-        },
-        {
-          "x": 250,
-          "y": 150,
-          "text": "EAGLE",
-          "size": 22,
-          "color": "#111827"
-        }
-      ],
-      "bytes": 8400,
-      "sha256": "b69a682092224b9caa08435cf10bd8035b8b5cab3a1f303a5f134d30b24385b2"
-    },
-    {
-      "id": "language-word-scramble",
-      "name": "Word Scramble",
-      "domain": "language",
-      "concept": "Loose V R R E I letter pieces resolve to one intact RIVER word-choice card.",
-      "labels": [
-        {
-          "x": 51,
-          "y": 57,
-          "text": "V",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 105,
-          "y": 71,
-          "text": "R",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 160,
-          "y": 51,
-          "text": "R",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 215,
-          "y": 70,
-          "text": "E",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 269,
-          "y": 58,
-          "text": "I",
-          "size": 28,
-          "color": "#0369A1"
-        },
-        {
-          "x": 160,
-          "y": 148,
-          "text": "RIVER",
-          "size": 29,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 8563,
-      "sha256": "c8ae87fec2bd4197e9d0d34538cc2e35ddf3b485d4fe8a38d1bd9b9481394f7c"
     },
     {
       "id": "logic-code-cracker",
@@ -555,58 +363,6 @@
       ],
       "bytes": 9070,
       "sha256": "dc8799511a6654dec9d7d628bff7cb1415f6d2428932a55627fd8a42bbfd79dd"
-    },
-    {
-      "id": "logic-order-path",
-      "name": "Order Path",
-      "domain": "logic",
-      "concept": "Directed A → B → C precedence nodes feed an ordered A, B, ? slot rail.",
-      "labels": [
-        {
-          "x": 64,
-          "y": 46,
-          "text": "A",
-          "size": 29,
-          "color": "#0F766E"
-        },
-        {
-          "x": 160,
-          "y": 97,
-          "text": "B",
-          "size": 29,
-          "color": "#0F766E"
-        },
-        {
-          "x": 257,
-          "y": 46,
-          "text": "C",
-          "size": 29,
-          "color": "#0F766E"
-        },
-        {
-          "x": 76,
-          "y": 157,
-          "text": "A",
-          "size": 23,
-          "color": "#0F766E"
-        },
-        {
-          "x": 160,
-          "y": 157,
-          "text": "B",
-          "size": 23,
-          "color": "#0F766E"
-        },
-        {
-          "x": 244,
-          "y": 157,
-          "text": "?",
-          "size": 25,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 13189,
-      "sha256": "b31bcd589593769f3d002fc890bfc1a783e2deb1637c11ca1e8a9c7c224ae26d"
     },
     {
       "id": "logic-rule-grid",
@@ -890,58 +646,6 @@
       "sha256": "febf3c7a06e4c299108a013f1b2b1ca6dec1aaa218fb6034d891b5dd1fba7503"
     },
     {
-      "id": "math-missing-operator",
-      "name": "Missing Operator",
-      "domain": "math",
-      "concept": "Choose the multiplication tile that fills the operator gap in 8 × 2 = 16.",
-      "labels": [
-        {
-          "x": 48,
-          "y": 88,
-          "text": "8",
-          "size": 34,
-          "color": "#111827"
-        },
-        {
-          "x": 99,
-          "y": 88,
-          "text": "?",
-          "size": 30,
-          "color": "#1D4ED8"
-        },
-        {
-          "x": 149,
-          "y": 88,
-          "text": "2",
-          "size": 34,
-          "color": "#111827"
-        },
-        {
-          "x": 184,
-          "y": 88,
-          "text": "=",
-          "size": 28,
-          "color": "#111827"
-        },
-        {
-          "x": 247,
-          "y": 88,
-          "text": "16",
-          "size": 34,
-          "color": "#111827"
-        },
-        {
-          "x": 99,
-          "y": 157,
-          "text": "×",
-          "size": 29,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 6776,
-      "sha256": "dc864b4e00dd9adf330a8f7878e4577f03d9df231b4305b4a2674d0e8f47775e"
-    },
-    {
       "id": "math-number-line-estimation",
       "name": "Number Line",
       "domain": "math",
@@ -1109,24 +813,6 @@
       "sha256": "6b83705dbd4543f2125f4e4c4b4617d13740466f59453a73036070deaaf96db6"
     },
     {
-      "id": "memory-running-order",
-      "name": "Running Order",
-      "domain": "memory",
-      "concept": "Faded earlier symbols leave a crisp last-three window, then a recall arrow returns to three empty slots.",
-      "labels": [],
-      "bytes": 17757,
-      "sha256": "9b826f1bdab3b15df32c49686a653f033fdf85d53d6db62465264aaba069b0b4"
-    },
-    {
-      "id": "spatial-coordinate-turn",
-      "name": "Coordinate Turn",
-      "domain": "spatial",
-      "concept": "A large compass with a ghost north needle, solid east needle and clockwise turn arc.",
-      "labels": [],
-      "bytes": 17902,
-      "sha256": "36e7ac6d5c99c5d783a053f425069ffd94c6b647ae1fd575555bfaf400ed2d12"
-    },
-    {
       "id": "spatial-fold-match",
       "name": "Fold Match",
       "domain": "spatial",
@@ -1194,46 +880,6 @@
       "sha256": "707c67bf465322861588aeeffe15a3f0468e239c031f3df8f775c4b6ddb9f613"
     },
     {
-      "id": "speed-quick-compare",
-      "name": "Quick Compare",
-      "domain": "speed",
-      "concept": "Two large numerical cards face one another across a bold comparison sign.",
-      "labels": [
-        {
-          "x": 87.5,
-          "y": 99,
-          "text": "8",
-          "size": 42,
-          "color": "#8A5E00"
-        },
-        {
-          "x": 235.5,
-          "y": 99,
-          "text": "12",
-          "size": 42,
-          "color": "#8A5E00"
-        },
-        {
-          "x": 161,
-          "y": 99,
-          "text": "<",
-          "size": 37,
-          "color": "#FFFFFF"
-        }
-      ],
-      "bytes": 8162,
-      "sha256": "f4c7cccf05ff07f48ff7ab484d584232b4ba8dd3ead7ac618743e3e371eb094a"
-    },
-    {
-      "id": "speed-reaction-time",
-      "name": "Reaction Time",
-      "domain": "speed",
-      "concept": "One stationary green signal button: wait, then react.",
-      "labels": [],
-      "bytes": 22130,
-      "sha256": "016550a8d7f32222feec776d5410986885eab01f91358d27e0047da542f06380"
-    },
-    {
       "id": "speed-symbol-match",
       "name": "Current Match",
       "domain": "speed",
@@ -1256,15 +902,6 @@
       ],
       "bytes": 13559,
       "sha256": "df39607e306944338206fe8e55dc59d2800121caaefcca7984b07893d88a0370"
-    },
-    {
-      "id": "speed-tap-rush",
-      "name": "Tap Rush",
-      "domain": "speed",
-      "concept": "One active circular target bursts with a tap ripple while prior positions fade across open space.",
-      "labels": [],
-      "bytes": 24187,
-      "sha256": "7a792dca95a1d87ca8193b6af5003b17872b771b6cf6db6967c8a357dd736dec"
     }
   ]
 }

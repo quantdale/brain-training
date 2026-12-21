@@ -101,12 +101,12 @@ describe('navigation contract: no bare back outside the shared helper', () => {
 
   it('still scans the game screens it originally covered', () => {
     // Guards the guard: a scope change that accidentally excluded `games/`
-    // would otherwise silently narrow the 43-screen coverage this file covers.
+    // would otherwise silently narrow the 30-screen coverage this file covers.
     // `sourceFiles()` returns paths RELATIVE to `src`, so the filter must
     // match `games/...` rather than an absolute `src/games/...`.
     const sources = scanModuleSources(SRC);
     const gameScreens = sources.filter((f) => /^games[\\/].*[\\/]screen\.tsx$/.test(f.rel));
-    expect(gameScreens.length).toBe(43);
+    expect(gameScreens.length).toBe(30);
     for (const { text } of gameScreens) {
       expect(text).toMatch(/useSafeBack\(\s*['"]\/games['"]\s*\)/);
     }

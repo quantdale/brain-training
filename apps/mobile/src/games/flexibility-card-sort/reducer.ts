@@ -25,13 +25,14 @@
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
+  enforceDiscoverySwitchFloor,
   flexibilityParamsFromProfile,
   nextSwitchEvery,
   resolveFlexibilityDifficulty,
 } from './difficulty';
 import { generateRound, pickInitialRule, pickNextRule, planDiscoveryBlocks } from './generator';
 import { perfectSessionScore, roundScore } from './scoring';
-import { ownsContinuation, INITIAL_STATS, createInitialFlexibilityState } from './types';
+import { ownsContinuation, INITIAL_STATS, createInitialFlexibilityState, matchesUnder } from './types';
 import type {
   Card,
   FlexibilityAction,
@@ -105,6 +106,7 @@ export function flexibilityGameReducer(
       const params = flexibilityParamsFromProfile(profile);
       const rule = pickInitialRule(createRng(action.seed), params.numDimensions);
       const round = generateForRound(action.seed, 0, rule, params, null);
+      const switchEvery = enforceDiscoverySwitchFloor(params.switchEvery, params.discoveryRate);
       return {
         ...state,
         continuationEpoch: state.continuationEpoch + 1,
@@ -120,9 +122,10 @@ export function flexibilityGameReducer(
         roundIndex: 0,
         rounds: params.rounds,
         rule,
+        prevRule: null,
         blockIndex: 0,
         roundsInBlock: 0,
-        switchEvery: params.switchEvery,
+        switchEvery,
         // Block 0 of the plan is always cued (see planDiscoveryBlocks): the
         // session opens with an explicitly taught sorting rule.
         discoveryBlock: false,
@@ -159,6 +162,14 @@ export function flexibilityGameReducer(
       // Discovery rounds are the WCST-style inference diagnostic: the rule was
       // never announced, so a correct sort means it was genuinely inferred.
       const discovery = state.discoveryBlock;
+      // WCST perseverative error: a wrong sort that matches under the previous rule.
+      const pickedCard = state.round.candidates[action.index];
+      const perseverative =
+        !correct &&
+        state.prevRule !== null &&
+        state.prevRule !== state.round.rule &&
+        pickedCard !== undefined &&
+        matchesUnder(state.prevRule, pickedCard, state.round.target);
       const stats: FlexibilityStats = {
         score: state.stats.score + roundScore(correct, action.responseMs, params.speedTargetMs),
         roundsPlayed: state.stats.roundsPlayed + 1,
@@ -172,6 +183,7 @@ export function flexibilityGameReducer(
         postSwitchCorrect: state.stats.postSwitchCorrect + (postSwitch && correct ? 1 : 0),
         discoveryPlayed: state.stats.discoveryPlayed + (discovery ? 1 : 0),
         discoveryCorrect: state.stats.discoveryCorrect + (discovery && correct ? 1 : 0),
+        perseverativeErrors: state.stats.perseverativeErrors + (perseverative ? 1 : 0),
       };
       return {
         ...state,
@@ -236,6 +248,7 @@ export function flexibilityGameReducer(
             phase: 'roundActive',
             roundIndex: nextIndex,
             rule: newRule,
+            prevRule: state.rule,
             blockIndex: nextBlockIndex,
             roundsInBlock: 0,
             blockPlayed: 0,
@@ -255,6 +268,7 @@ export function flexibilityGameReducer(
           phase: 'ruleSwitchNotice',
           roundIndex: nextIndex,
           rule: newRule,
+          prevRule: state.rule,
           blockIndex: nextBlockIndex,
           roundsInBlock: 0,
           blockPlayed: 0,
@@ -394,6 +408,7 @@ export function flexibilityGameReducer(
           postSwitchCorrect: postSwitchPlayed,
           discoveryPlayed,
           discoveryCorrect: discoveryPlayed,
+          perseverativeErrors: 0,
         },
       };
     }

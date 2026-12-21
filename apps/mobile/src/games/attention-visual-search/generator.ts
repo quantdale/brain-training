@@ -21,6 +21,17 @@ import { createRng } from '@/sdk';
 import type { Rng } from '@/sdk';
 
 import {
+  anomalySubtletyFor,
+  DEVIATION_VARIANTS,
+  describeAnomalyGlyph,
+  isColorOnlyDeviation,
+  pickAnomalyDeviation,
+  renderAnomalySpecFor,
+  roundModeFor,
+  type AnomalyRound,
+  type DeviationSpec,
+} from './anomaly';
+import {
   SEARCH_SHAPES,
   SEARCH_TONES,
   type ConjunctionItem,
@@ -28,7 +39,15 @@ import {
 import { gridSizeFor } from './difficulty';
 import type { VisualSearchDifficultyParams } from './types';
 
-export type { ConjunctionItem };
+export type { AnomalyRound, ConjunctionItem, DeviationSpec };
+export {
+  anomalySubtletyFor,
+  DEVIATION_VARIANTS,
+  describeAnomalyGlyph,
+  isColorOnlyDeviation,
+  renderAnomalySpecFor,
+  roundModeFor,
+};
 
 export interface ConjunctionRound {
   readonly targetIndex: number;
@@ -118,6 +137,28 @@ export function generateConjunctionRound(input: GenerateRoundTargetInput): Conju
   }
 
   return { targetIndex, target, items };
+}
+
+export interface GenerateAnomalyRoundInput extends GenerateRoundTargetInput {
+  readonly subtlety: number;
+  readonly prevDeviationKey: string | null;
+}
+
+/**
+ * Generate a 64-variant Structural Anomaly round deterministically.
+ *
+ * Uses `generateRoundTarget` for `targetIndex` so target placement stays
+ * identical to `generateSessionTargets` across conjunction and anomaly rounds.
+ */
+export function generateAnomalyRound(input: GenerateAnomalyRoundInput): AnomalyRound {
+  const targetIndex = generateRoundTarget(input);
+  const deviation = pickAnomalyDeviation({
+    rng: input.rng,
+    roundIndex: input.roundIndex,
+    subtlety: input.subtlety,
+    prevDeviationKey: input.prevDeviationKey,
+  });
+  return { targetIndex, deviation, subtlety: input.subtlety };
 }
 
 /**

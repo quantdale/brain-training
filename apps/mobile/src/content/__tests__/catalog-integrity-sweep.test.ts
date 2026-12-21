@@ -24,14 +24,10 @@ import { describe, expect, it } from '@jest/globals';
 import { createRng } from '@/sdk';
 import { expectConsoleNoise } from '@/test-utils';
 
-import * as oddOneOutGen from '@/games/attention-odd-one-out/generator';
-import { ODD_ONE_OUT_DIFFICULTY_PARAMS } from '@/games/attention-odd-one-out/difficulty';
 import * as vigilanceGen from '@/games/attention-sustained-vigilance/generator';
 import { VIGILANCE_DIFFICULTY_PARAMS } from '@/games/attention-sustained-vigilance/difficulty';
 import * as symbolTrackerGen from '@/games/attention-symbol-tracker/generator';
 import { SYMBOL_TRACKER_DIFFICULTY_PARAMS } from '@/games/attention-symbol-tracker/difficulty';
-import * as targetCountGen from '@/games/attention-target-count/generator';
-import { TARGET_COUNT_DIFFICULTY_PARAMS } from '@/games/attention-target-count/difficulty';
 import * as visualSearchGen from '@/games/attention-visual-search/generator';
 import { VISUAL_SEARCH_DIFFICULTY_PARAMS } from '@/games/attention-visual-search/difficulty';
 
@@ -39,8 +35,6 @@ import * as cardSortGen from '@/games/flexibility-card-sort/generator';
 import { FLEXIBILITY_DIFFICULTY_PARAMS } from '@/games/flexibility-card-sort/difficulty';
 import * as stroopGen from '@/games/flexibility-color-stroop/generator';
 import { COLOR_STROOP_DIFFICULTY_PARAMS } from '@/games/flexibility-color-stroop/difficulty';
-import * as taskSwitchGen from '@/games/flexibility-task-switch/generator';
-import { DIFFICULTY_PARAMS as TASK_SWITCH_PARAMS } from '@/games/flexibility-task-switch/difficulty';
 
 // ------------------------- LANGUAGE -------------------------
 import {
@@ -53,24 +47,6 @@ import {
   filterByTiers as cfFilterByTiers,
 } from '@/games/language-context-fit/generator';
 
-import { DIFFICULTY_PARAMS as SENTENCE_BUILDER_PARAMS } from '@/games/language-sentence-builder/difficulty';
-import * as sentenceBuilderGen from '@/games/language-sentence-builder/generator';
-import { SENTENCE_BANK } from '@/games/language-sentence-builder/content/sentence-bank';
-
-import {
-  WORD_CHAIN_DIFFICULTY_PARAMS,
-  tiersFromMask as wcTiersFromMask,
-} from '@/games/language-word-chain/difficulty';
-import { loadContentPack as loadWordChainPack } from '@/games/language-word-chain/content-validation';
-import {
-  filterByTiers as wcFilterByTiers,
-  filterByLength as wcFilterByLength,
-  generateRound as wcGenerateRound,
-} from '@/games/language-word-chain/generator';
-
-import * as scrambleGen from '@/games/language-word-scramble/generator';
-import { WORD_SCRAMBLE_DIFFICULTY_PARAMS } from '@/games/language-word-scramble/difficulty';
-
 // ------------------------- LOGIC -------------------------
 import * as codeCrackerGen from '@/games/logic-code-cracker/generator';
 import { CODE_CRACKER_DIFFICULTY_PARAMS } from '@/games/logic-code-cracker/difficulty';
@@ -78,8 +54,6 @@ import * as deductionGen from '@/games/logic-deduction-table/generator';
 import { LOGIC_DEDUCTION_DIFFICULTY_PARAMS } from '@/games/logic-deduction-table/difficulty';
 import * as nextSequenceGen from '@/games/logic-next-sequence/generator';
 import { LOGIC_DIFFICULTY_PARAMS } from '@/games/logic-next-sequence/difficulty';
-import * as orderPathGen from '@/games/logic-order-path/generator';
-import { ORDER_PATH_DIFFICULTY_PARAMS } from '@/games/logic-order-path/difficulty';
 import * as ruleGridGen from '@/games/logic-rule-grid/generator';
 import { RULE_GRID_DIFFICULTY_PARAMS } from '@/games/logic-rule-grid/difficulty';
 
@@ -92,12 +66,8 @@ import * as pairRecallGen from '@/games/memory-pair-recall/generator';
 import { PAIR_RECALL_DIFFICULTY_PARAMS } from '@/games/memory-pair-recall/difficulty';
 import * as prospectiveCueGen from '@/games/memory-prospective-cue/generator';
 import { PROSPECTIVE_CUE_DIFFICULTY_PARAMS } from '@/games/memory-prospective-cue/difficulty';
-import * as runningOrderGen from '@/games/memory-running-order/generator';
-import { RUNNING_ORDER_DIFFICULTY_PARAMS } from '@/games/memory-running-order/difficulty';
 
 // ------------------------- SPATIAL -------------------------
-import * as coordinateTurnGen from '@/games/spatial-coordinate-turn/generator';
-import { DIFFICULTY_PARAMS as COORDINATE_TURN_PARAMS } from '@/games/spatial-coordinate-turn/difficulty';
 import * as foldMatchGen from '@/games/spatial-fold-match/generator';
 import { DIFFICULTY_PARAMS as FOLD_MATCH_PARAMS } from '@/games/spatial-fold-match/difficulty';
 import * as gridNavGen from '@/games/spatial-grid-nav/generator';
@@ -108,12 +78,6 @@ import { SPATIAL_DIFFICULTY_PARAMS } from '@/games/spatial-mental-rotation/diffi
 // ------------------------- SPEED -------------------------
 import * as orderSweepGen from '@/games/speed-order-sweep/generator';
 import { ORDER_SWEEP_DIFFICULTY_PARAMS } from '@/games/speed-order-sweep/difficulty';
-import * as quickCompareGen from '@/games/speed-quick-compare/generator';
-import { QUICK_COMPARE_DIFFICULTY_PARAMS } from '@/games/speed-quick-compare/difficulty';
-import * as reactionTimeGen from '@/games/speed-reaction-time/generator';
-import { SPEED_DIFFICULTY_PARAMS } from '@/games/speed-reaction-time/difficulty';
-import * as tapRushGen from '@/games/speed-tap-rush/generator';
-import { TAP_RUSH_DIFFICULTY_PARAMS } from '@/games/speed-tap-rush/difficulty';
 
 type Level = 'easy' | 'normal' | 'hard' | 'expert';
 const LEVELS: Level[] = ['easy', 'normal', 'hard', 'expert'];
@@ -130,46 +94,8 @@ interface GameAdapter {
   readonly validator?: (round: any, level: Level) => unknown;
 }
 
-const label = (x: unknown): string =>
-  typeof x === 'string' ? x : JSON.stringify(x);
-
 const GAMES: GameAdapter[] = [
   // ------------------------- ATTENTION -------------------------
-  {
-    id: 'attention-odd-one-out',
-    build: (seed, level) => {
-      const p = (ODD_ONE_OUT_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: unknown = null;
-      const span = p.maxSubtlety - p.minSubtlety + 1;
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const subtlety = p.minSubtlety + (i % span);
-        const board = (oddOneOutGen as any).generateBoard({
-          rng,
-          roundIndex: i,
-          subtlety,
-          gridSize: p.gridSize,
-          prevBoard: prev,
-        });
-        rounds.push({ subtlety, board });
-        prev = board;
-      }
-      return rounds;
-    },
-    branch: (r) => [label(r.board.deviation?.kind ?? r.board.deviation)],
-    expectedBranches: (level) => {
-      const p = (ODD_ONE_OUT_DIFFICULTY_PARAMS as any)[level];
-      const variantsTable = (oddOneOutGen as any)
-        .DEVIATION_VARIANTS as Record<string, readonly { kind?: string }[]>;
-      const out = new Set<string>();
-      for (let s = p.minSubtlety; s <= p.maxSubtlety; s += 1) {
-        for (const v of variantsTable[s] ?? []) out.add(label(v?.kind ?? v));
-      }
-      return [...out];
-    },
-  },
   {
     id: 'attention-sustained-vigilance',
     build: (seed, level) => {
@@ -203,29 +129,6 @@ const GAMES: GameAdapter[] = [
       }
       return rounds;
     },
-  },
-  {
-    id: 'attention-target-count',
-    build: (seed, level) => {
-      const p = (TARGET_COUNT_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: unknown = null;
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const round = (targetCountGen as any).generateRound({
-          rng,
-          roundIndex: i,
-          params: p,
-          prevRound: prev,
-        });
-        rounds.push(round);
-        prev = round;
-      }
-      return rounds;
-    },
-    branch: (r) => [`glyph:${r.targetGlyphIndex}`],
-    validator: (round) => (targetCountGen as any).validateGeneratedRound(round),
   },
   {
     id: 'attention-visual-search',
@@ -281,19 +184,6 @@ const GAMES: GameAdapter[] = [
     branch: (r) => [String(r.trialType)],
     expectedBranches: () => ['congruent', 'incongruent'],
   },
-  {
-    id: 'flexibility-task-switch',
-    build: (seed, level) => {
-      const rounds = (taskSwitchGen as any).generateSession(
-        seed,
-        (TASK_SWITCH_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    branch: (r) => [String(r.task)],
-    expectedBranches: (level) => (TASK_SWITCH_PARAMS as any)[level].taskPool,
-    validator: (round) => (taskSwitchGen as any).validateRound(round),
-  },
 ];
 
 const GAMES_LANGUAGE: GameAdapter[] = [
@@ -322,78 +212,6 @@ const GAMES_LANGUAGE: GameAdapter[] = [
       return rounds;
     },
     validator: (round) => (round as any).itemId !== '' ,
-  },
-  {
-    id: 'language-sentence-builder',
-    build: (seed, level) => {
-      const p = (SENTENCE_BUILDER_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prevCategory: any = null;
-      const usedCategories = new Set<string>();
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const result: any = (sentenceBuilderGen as any).generateRound({
-          rng,
-          roundIndex: i,
-          bank: SENTENCE_BANK,
-          minWords: p.minWords,
-          maxWords: p.maxWords,
-          prevCategory,
-          usedCategories: [...usedCategories],
-        });
-        rounds.push(result);
-        prevCategory = result.sentence.category;
-        usedCategories.add(prevCategory);
-      }
-      return rounds;
-    },
-    branch: (r) => [String(r.sentence.category)],
-  },
-  {
-    id: 'language-word-chain',
-    build: (seed, level) => {
-      const p = (WORD_CHAIN_DIFFICULTY_PARAMS as any)[level];
-      const pack = loadWordChainPack();
-      const pool = wcFilterByLength(
-        wcFilterByTiers(pack.chains, wcTiersFromMask(p.tierMask)),
-        p.minChainLen,
-        p.maxChainLen,
-      );
-      const rng = createRng(seed);
-      const used = new Set<string>();
-      let previous: any = null;
-      const rounds: unknown[] = [];
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const round: any = wcGenerateRound({
-          rng,
-          roundIndex: i,
-          pool,
-          decoyPool: pack.decoyPool,
-          params: p,
-          usedChainIds: used,
-          previousRound: previous,
-        });
-        used.add(round.chainId);
-        previous = round;
-        rounds.push(round);
-      }
-      return rounds;
-    },
-  },
-  {
-    id: 'language-word-scramble',
-    build: (seed, level) => {
-      const p = (WORD_SCRAMBLE_DIFFICULTY_PARAMS as any)[level];
-      return (scrambleGen as any).generateFullSession(
-        createRng(seed),
-        p.rounds,
-        p.optionsCount,
-        p.minWordLength,
-        p.maxWordLength,
-      );
-    },
   },
 ];
 
@@ -471,29 +289,6 @@ const GAMES_LOGIC: GameAdapter[] = [
     ];
       return pool.map(String);
     },
-  },
-  {
-    id: 'logic-order-path',
-    build: (seed, level) => {
-      const p = (ORDER_PATH_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: unknown = null;
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const round = (orderPathGen as any).generateRound({
-          rng,
-          roundIndex: i,
-          itemCount: p.itemCount,
-          edgeDensityTarget: p.edgeDensityTarget,
-          prevSolution: prev,
-        });
-        rounds.push(round);
-        prev = round.solution ?? round;
-      }
-      return rounds;
-    },
-    validator: (round) => (orderPathGen as any).validateGeneratedRound(round),
   },
   {
     id: 'logic-rule-grid',
@@ -608,42 +403,9 @@ const GAMES_MEMORY: GameAdapter[] = [
       return rounds;
     },
   },
-  {
-    id: 'memory-running-order',
-    build: (seed, level) => {
-      const p = (RUNNING_ORDER_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      let prev: readonly number[] | null = null;
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const stream: any = (runningOrderGen as any).generateStream({
-          rng,
-          roundIndex: i,
-          streamLen: p.streamLen,
-          recallLength: p.initialRecallLength,
-          prevTarget: prev,
-        });
-        rounds.push({ round: i, stream });
-        prev = stream;
-      }
-      return rounds;
-    },
-  },
 ];
 
 const GAMES_SPATIAL: GameAdapter[] = [
-  {
-    id: 'spatial-coordinate-turn',
-    build: (seed, level) => {
-      const rounds = (coordinateTurnGen as any).generateSession(
-        seed,
-        (COORDINATE_TURN_PARAMS as any)[level],
-      );
-      return rounds as unknown[];
-    },
-    validator: (round) => (coordinateTurnGen as any).validateRound(round),
-  },
   {
     id: 'spatial-fold-match',
     build: (seed, level) => {
@@ -742,57 +504,6 @@ const GAMES_SPEED: GameAdapter[] = [
         (ORDER_SWEEP_DIFFICULTY_PARAMS as any)[level].count,
         (ORDER_SWEEP_DIFFICULTY_PARAMS as any)[level].maxValue,
       ),
-  },
-  {
-    id: 'speed-quick-compare',
-    build: (seed, level) => {
-      const p = (QUICK_COMPARE_DIFFICULTY_PARAMS as any)[level];
-      return (quickCompareGen as any).generateSessionRounds(
-        createRng(seed),
-        p,
-      ) as unknown[];
-    },
-    branch: (r) => [String(r.promptType)],
-    expectedBranches: (level) => (QUICK_COMPARE_DIFFICULTY_PARAMS as any)[level].promptTypes,
-    validator: (round) => (quickCompareGen as any).validateRound(round),
-  },
-  {
-    id: 'speed-reaction-time',
-    build: (seed, level) => {
-      const p = (SPEED_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const delay = (reactionTimeGen as any).generateRoundDelay({
-          rng,
-          roundIndex: i,
-          minDelayMs: p.minDelayMs,
-          maxDelayMs: p.maxDelayMs,
-        });
-        rounds.push({ round: i, delayMs: delay });
-      }
-      return rounds;
-    },
-  },
-  {
-    id: 'speed-tap-rush',
-    build: (seed, level) => {
-      const p = (TAP_RUSH_DIFFICULTY_PARAMS as any)[level];
-      const rng = createRng(seed);
-      const rounds: unknown[] = [];
-      const sampleRounds = Math.max(p.rounds, 16);
-      for (let i = 0; i < sampleRounds; i += 1) {
-        const targets = (tapRushGen as any).generateRoundTargets({
-          rng,
-          roundIndex: i,
-          count: p.count,
-          radius: p.targetRadius,
-        });
-        rounds.push({ round: i, targets });
-      }
-      return rounds;
-    },
   },
 ];
 

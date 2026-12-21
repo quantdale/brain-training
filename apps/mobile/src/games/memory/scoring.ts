@@ -7,18 +7,18 @@
  *
  * Normalization rule (documented, deterministic):
  *
- *   accuracy      = roundsPassed / roundsPlayed            (0..1)
+ *   accuracy       = roundsPassed / roundsPlayed            (0..1)
+ *   maxReachable   = min(gridSize, initialSequenceLength + max(0, totalRounds - 1))
  *   lengthProgress = (longestSequence - initialSequenceLength)
- *                    / (gridSize - initialSequenceLength)  (clamped 0..1)
+ *                    / max(1, maxReachable - initialSequenceLength)  (clamped 0..1)
  *   value          = accuracy * (0.5 + 0.5 * lengthProgress)
  *
  * The blend is multiplicative: accuracy is the base, and escalation (how far
- * past the starting length the player got) contributes up to half the value.
- * A player who only passes short rounds cannot reach a high normalized score,
- * and a perfect run on a 4×4 grid reaches 1.0 only when the sequence spans
- * the whole grid. Difficulty itself is deliberately NOT folded into the
- * value — it is recorded on the raw result / diagnostic metadata so the
- * Phase-2 rating pipeline can weight it.
+ * past the starting length the player got relative to the session's reachable
+ * maximum length) contributes up to half the value. A perfect escalated run on
+ * any difficulty (Easy/Normal/Hard/Expert) reaches 1.0. Difficulty itself is
+ * deliberately NOT folded into the value — it is recorded on the raw result /
+ * diagnostic metadata so the Phase-2 rating pipeline can weight it.
  */
 import { canonicalClamp01 as clamp01 } from '@/sdk';
 import type { NormalizeContext, NormalizedPerformance, PerformanceNormalizer } from '@/sdk';
@@ -52,17 +52,29 @@ export function accuracyOf(roundsPassed: number, roundsPlayed: number): number {
 // Re-exported from the shared SDK (single source: canonicalClamp01).
 export { clamp01 };
 
-/** Escalation progress relative to the grid capacity, clamped to [0, 1]. */
+/** Largest sequence length reachable within a session's round count and grid size. */
+export function maxReachableSequenceLength(
+  initialSequenceLength: number,
+  totalRounds: number,
+  gridSize: number,
+  maxSequenceLength?: number,
+): number {
+  const rounds = Math.max(1, Math.floor(totalRounds));
+  const cap = maxSequenceLength !== undefined ? Math.min(gridSize, maxSequenceLength) : gridSize;
+  return Math.min(cap, initialSequenceLength + (rounds - 1));
+}
+
+/** Escalation progress relative to the session's reachable maximum length, clamped to [0, 1]. */
 export function lengthProgress(
   longestSequence: number,
   initialSequenceLength: number,
-  gridSize: number,
+  maxReachableLength: number,
 ): number {
-  const span = gridSize - initialSequenceLength;
+  const span = maxReachableLength - initialSequenceLength;
   if (span <= 0) {
-    return longestSequence >= gridSize ? 1 : 0;
+    return longestSequence >= maxReachableLength ? 1 : 0;
   }
-  return clamp01((longestSequence - initialSequenceLength) / span);
+  return clamp01((longestSequence - initialSequenceLength) / Math.max(1, span));
 }
 
 /** Raw → normalized (see module docs for the formula). */
@@ -71,10 +83,16 @@ export function normalizeMemoryResult(
   _context: NormalizeContext,
 ): NormalizedPerformance {
   const accuracy = accuracyOf(raw.roundsPassed, raw.roundsPlayed);
+  const maxReachable = maxReachableSequenceLength(
+    raw.initialSequenceLength,
+    raw.totalRounds,
+    raw.gridSize,
+    raw.difficulty === 'adaptive' ? 8 : undefined,
+  );
   const progress = lengthProgress(
     raw.longestSequence,
     raw.initialSequenceLength,
-    raw.gridSize,
+    maxReachable,
   );
   const value = clamp01(accuracy * (0.5 + 0.5 * progress));
   return { value, scale: '0..1', raw: { ...raw } };

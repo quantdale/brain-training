@@ -259,6 +259,26 @@ const CHANNELS: readonly ChannelMeta[] = [
 const SPRINT_DURATION_MS = 60_000;
 const ENDLESS_MAX_LIVES = 3;
 const TILE_FLASH_PREVIEW_MS = 950;
+/**
+ * Minimum genuine solved puzzles required before awarding completion XP/coins
+ * (closes GAME-01 Zen/Pause 2-second infinite XP & coin farming).
+ */
+export const MIN_BLITZ_SOLVED_FOR_REWARD = 3;
+
+/** Pure reward calculation for a finished Blitz Arcade run. */
+export function computeBlitzRewards(
+  solved: number,
+  score: number,
+  bestStreak: number,
+): { readonly xpEarned: number; readonly coinsEarned: number } {
+  if (solved < MIN_BLITZ_SOLVED_FOR_REWARD) {
+    return { xpEarned: 0, coinsEarned: 0 };
+  }
+  return {
+    xpEarned: Math.max(15, Math.min(250, Math.round(score / 25) + solved * 3)),
+    coinsEarned: Math.max(5, Math.min(120, Math.round(score / 60) + bestStreak * 2)),
+  };
+}
 
 interface StroopColorSpec {
   readonly id: StroopColorId;
@@ -776,6 +796,9 @@ export default function BrioBlitzScreen() {
   const persistedRunIdRef = useRef<string | null>(null);
   const persistInFlightRef = useRef<string | null>(null);
   const popupIdRef = useRef(1);
+  // Deduplicate physical onPressIn followed by onPress on puzzle answer buttons
+  // while keeping onPress fallback for accessibility/tests.
+  const lastPressInKeyRef = useRef<string | null>(null);
 
   const statsRef = useRef<LiveRunStats>({
     runId: '',
@@ -947,7 +970,7 @@ export default function BrioBlitzScreen() {
 
   const persistRunRewards = useCallback(async (runSummary: RunSummary) => {
     const { runId, prevBestScore, prevBestStreak } = runSummary;
-    if (runSummary.totalSolved <= 0) {
+    if (runSummary.totalSolved < MIN_BLITZ_SOLVED_FOR_REWARD) {
       if (mountedRef.current && activeRunIdRef.current === runId) {
         setPersistStatus('idle');
       }
@@ -1077,6 +1100,7 @@ export default function BrioBlitzScreen() {
 
       inputLockedRef.current = false;
       pendingResumeActionRef.current = 'none';
+      lastPressInKeyRef.current = null;
       reflexGoAtRef.current = null;
       tilePickedRef.current = [];
       puzzleRef.current = next;
@@ -1124,14 +1148,8 @@ export default function BrioBlitzScreen() {
     const st = statsRef.current;
     const accuracy =
       st.attempts > 0 ? Math.min(100, Math.round((st.solved / st.attempts) * 100)) : 0;
-    const xpEarned =
-      st.solved > 0
-        ? Math.max(15, Math.min(250, Math.round(st.score / 25) + st.solved * 3))
-        : 0;
-    const coinsEarned =
-      st.solved > 0
-        ? Math.max(5, Math.min(120, Math.round(st.score / 60) + st.bestStreak * 2))
-        : 0;
+    const { xpEarned, coinsEarned } = computeBlitzRewards(st.solved, st.score, st.bestStreak);
+    const qualifiesForRewards = st.solved >= MIN_BLITZ_SOLVED_FOR_REWARD;
 
     const prevBestScore =
       st.mode === 'sprint'
@@ -1164,9 +1182,9 @@ export default function BrioBlitzScreen() {
 
     setSummary(nextSummary);
     setSummaryScoreDisplay(0);
-    setPersistStatus(nextSummary.totalSolved > 0 ? 'saving' : 'idle');
+    setPersistStatus(qualifiesForRewards ? 'saving' : 'idle');
     setPhase('summary');
-    if (st.solved > 0 || isNewBest) {
+    if (qualifiesForRewards || isNewBest) {
       setSummaryBurst((c) => c + 1);
     }
 
@@ -1174,7 +1192,7 @@ export default function BrioBlitzScreen() {
       setSummaryScoreDisplay(nextSummary.finalScore);
     }, 60);
 
-    if (st.solved > 0) {
+    if (qualifiesForRewards) {
       liveAudioHaptics.feedback('success');
       triggerHaptic('milestone');
     }
@@ -1461,6 +1479,19 @@ export default function BrioBlitzScreen() {
   // -------------------------------------------------------------------------
   // Exercise Input Handlers
   // -------------------------------------------------------------------------
+
+  const handlePuzzlePressIn = useCallback((key: string, action: () => void) => {
+    lastPressInKeyRef.current = key;
+    action();
+  }, []);
+
+  const handlePuzzlePress = useCallback((key: string, action: () => void) => {
+    if (lastPressInKeyRef.current === key) {
+      lastPressInKeyRef.current = null;
+      return;
+    }
+    action();
+  }, []);
 
   const handleTileTap = useCallback(
     (idx: number) => {
@@ -1785,7 +1816,7 @@ export default function BrioBlitzScreen() {
             </View>
 
             {/* Honest Reward Persistence Card */}
-            {summary.totalSolved > 0 ? (
+            {summary.totalSolved >= MIN_BLITZ_SOLVED_FOR_REWARD ? (
               <View
                 testID="brio-blitz-persist-status"
                 style={[
@@ -1863,11 +1894,14 @@ export default function BrioBlitzScreen() {
                   { backgroundColor: ARCADE.glass, borderColor: ARCADE.rim },
                 ]}>
                 <Text
+                  testID="brio-blitz-reward-threshold-note"
                   style={[
                     styles.rewardStatusText,
                     { color: ARCADE.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  No exercises completed this run
+                  {summary.totalSolved > 0
+                    ? `Solve at least ${MIN_BLITZ_SOLVED_FOR_REWARD} puzzles to earn XP and coins`
+                    : 'No exercises completed this run'}
                 </Text>
               </View>
             )}
@@ -2543,8 +2577,15 @@ export default function BrioBlitzScreen() {
                           <Pressable
                             key={idx}
                             testID={`brio-blitz-tile-${idx}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Tile ${idx + 1}`}
                             disabled={tilePhase === 'watch'}
-                            onPress={() => handleTileTap(idx)}
+                            onPressIn={() =>
+                              handlePuzzlePressIn(`tile-${puzzle.id}-${idx}`, () => handleTileTap(idx))
+                            }
+                            onPress={() =>
+                              handlePuzzlePress(`tile-${puzzle.id}-${idx}`, () => handleTileTap(idx))
+                            }
                             style={({ pressed }) => {
                               const depressed = pressed && tilePhase === 'input';
                               return [
@@ -2613,7 +2654,18 @@ export default function BrioBlitzScreen() {
                           <Pressable
                             key={opt.id}
                             testID={`brio-blitz-color-${opt.id}`}
-                            onPress={() => handleStroopTap(opt.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel={opt.label}
+                            onPressIn={() =>
+                              handlePuzzlePressIn(`stroop-${puzzle.id}-${opt.id}`, () =>
+                                handleStroopTap(opt.id),
+                              )
+                            }
+                            onPress={() =>
+                              handlePuzzlePress(`stroop-${puzzle.id}-${opt.id}`, () =>
+                                handleStroopTap(opt.id),
+                              )
+                            }
                             style={({ pressed }) => [
                               styles.optionTile,
                               {
@@ -2669,7 +2721,22 @@ export default function BrioBlitzScreen() {
 
                     <Pressable
                       testID="brio-blitz-reflex-btn"
-                      onPressIn={handleReflexTap}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        reflexStage === 'go'
+                          ? 'Tap now'
+                          : reflexStage === 'false-start'
+                            ? 'Too early'
+                            : reflexStage === 'hit'
+                              ? 'Reaction recorded'
+                              : 'Hold steady'
+                      }
+                      onPressIn={() =>
+                        handlePuzzlePressIn(`reflex-${puzzle.id}-${reflexStage}`, handleReflexTap)
+                      }
+                      onPress={() =>
+                        handlePuzzlePress(`reflex-${puzzle.id}-${reflexStage}`, handleReflexTap)
+                      }
                       style={({ pressed }) => [
                         styles.reflexButton,
                         {
@@ -2776,7 +2843,18 @@ export default function BrioBlitzScreen() {
                           <Pressable
                             key={val}
                             testID={`brio-blitz-math-${val}`}
-                            onPress={() => handleMathTap(val)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Answer ${val}`}
+                            onPressIn={() =>
+                              handlePuzzlePressIn(`math-${puzzle.id}-${val}`, () =>
+                                handleMathTap(val),
+                              )
+                            }
+                            onPress={() =>
+                              handlePuzzlePress(`math-${puzzle.id}-${val}`, () =>
+                                handleMathTap(val),
+                              )
+                            }
                             style={({ pressed }) => [
                               styles.optionTile,
                               {
@@ -2828,7 +2906,18 @@ export default function BrioBlitzScreen() {
                           <Pressable
                             key={idx}
                             testID={`brio-blitz-shape-${idx}`}
-                            onPress={() => handleOddShapeTap(idx)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Shape ${idx + 1}`}
+                            onPressIn={() =>
+                              handlePuzzlePressIn(`odd-${puzzle.id}-${idx}`, () =>
+                                handleOddShapeTap(idx),
+                              )
+                            }
+                            onPress={() =>
+                              handlePuzzlePress(`odd-${puzzle.id}-${idx}`, () =>
+                                handleOddShapeTap(idx),
+                              )
+                            }
                             style={({ pressed }) => [
                               styles.gridTile,
                               {
@@ -2928,7 +3017,7 @@ export default function BrioBlitzScreen() {
                       fillColor={ARCADE.glassActive}
                       lipColor={ARCADE.lip}
                       inkColor={ARCADE.ink}
-                      disabled={solvedCount <= 0}
+                      disabled={solvedCount < MIN_BLITZ_SOLVED_FOR_REWARD}
                       leftIcon={<Check size={16} color={ARCADE.mintText} strokeWidth={2.5} />}
                       onPress={finishRun}
                     />

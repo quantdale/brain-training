@@ -72,7 +72,7 @@ describe('every game reducer asserts exhaustiveness', () => {
   it('covers the whole catalog', () => {
     // A guard that silently scanned zero files would pass every other case
     // here, so the count is asserted first.
-    expect(games).toHaveLength(35);
+    expect(games).toHaveLength(22);
   });
 
   it('has the exhaustiveness assertion in every reducer', () => {
@@ -80,7 +80,7 @@ describe('every game reducer asserts exhaustiveness', () => {
       const source = readFileSync(join(GAMES_DIR, game, 'reducer.ts'), 'utf8');
       return !hasExhaustivenessAssertion(source);
     });
-    expect({ checked: games.length, missing }).toEqual({ checked: 35, missing: [] });
+    expect({ checked: games.length, missing }).toEqual({ checked: 22, missing: [] });
   });
 
   it('has no silent `default: return state` fallback left', () => {
@@ -115,7 +115,7 @@ describe('every game reducer asserts exhaustiveness', () => {
     // new game would have to be appended to.
     const scanned = new Set(games);
     expect(scanned.size).toBe(gameIds().length);
-    expect(scanned.has('speed-tap-rush')).toBe(true);
+    expect(scanned.has('speed-order-sweep')).toBe(true);
     expect(scanned.has('memory')).toBe(true);
     // No hard-coded count is used for the scan itself, only for the catalog
     // regression above.

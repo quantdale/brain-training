@@ -145,7 +145,7 @@ export interface GenerateProblemInput {
   readonly avoid?: readonly string[];
 }
 
-/** Generate one validated problem (see module docs for the invariants). */
+/** Generate one validated problem procedurally across all tiers (see module docs for invariants). */
 export function generateProblem(input: GenerateProblemInput): MathProblem {
   const { rng, problemIndex, params, prevProblem } = input;
   const served = new Set(input.avoid);
@@ -166,31 +166,7 @@ export function generateProblem(input: GenerateProblemInput): MathProblem {
     }
   }
 
-  // ---- Content-pack: try curated templates first ----
-  const compatibleTemplates = PROBLEM_TEMPLATES.filter((t) => {
-    const op = t.operator as Operator;
-    if (!params.operators.includes(op)) return false;
-    const range = params.ranges[op];
-    return t.a >= 1 && t.a <= range.maxLeft && t.b >= 1 && t.b <= range.maxRight;
-  });
-
-  if (compatibleTemplates.length > 0) {
-    const fork = rng.fork(`templates:problem:${problemIndex}`);
-    const shuffled = fork.shuffle([...compatibleTemplates]);
-    for (const template of shuffled) {
-      const problem: MathProblem = {
-        operator: template.operator as Operator,
-        left: template.a,
-        right: template.b,
-        answer: template.result,
-      };
-      if (!isRepeat(problem)) {
-        return problem;
-      }
-    }
-  }
-
-  // ---- Procedural fallback (original algorithm) ----
+  // ---- Primary procedural generator (strict tier bounds; never starved by templates) ----
   let last: MathProblem | null = null;
   for (let attempt = 0; attempt < MAX_PROBLEM_ATTEMPTS; attempt += 1) {
     last = drawProblem(rng.fork(`problem:${problemIndex}:attempt:${attempt}`), params);
@@ -223,42 +199,65 @@ export function generateSessionProblems(
   return problems;
 }
 
-/** Draw one candidate problem for the given params (valid by construction). */
+/**
+ * Draw one candidate problem for the given params (valid by construction).
+ * Enforces tier-appropriate lower bounds derived from `range` so higher tiers
+ * (Hard/Expert) never serve trivial Easy sums like `3 + 5`, while Easy draws
+ * across both `+` and `−`.
+ */
 function drawProblem(rng: Rng, params: MathDifficultyParams): MathProblem {
   const operator: Operator = rng.pick(params.operators);
   const range = params.ranges[operator];
   switch (operator) {
     case '+': {
-      const left = rng.nextIntRange(1, range.maxLeft + 1);
-      const right = rng.nextIntRange(1, range.maxRight + 1);
+      const minLeft = Math.min(
+        range.maxLeft,
+        range.maxLeft >= 25 ? 11 : range.maxLeft >= 18 ? 6 : range.maxLeft >= 12 ? 3 : 1,
+      );
+      const minRight = Math.min(
+        range.maxRight,
+        range.maxRight >= 25 ? 11 : range.maxRight >= 18 ? 6 : range.maxRight >= 12 ? 3 : 1,
+      );
+      const left = rng.nextIntRange(minLeft, range.maxLeft + 1);
+      const right = rng.nextIntRange(minRight, range.maxRight + 1);
       return { operator, left, right, answer: left + right };
     }
     case '−': {
-      const left = rng.nextIntRange(2, range.maxLeft + 1);
+      const minRight = Math.min(
+        range.maxRight,
+        range.maxRight >= 25 ? 8 : range.maxRight >= 18 ? 5 : range.maxRight >= 12 ? 3 : 1,
+      );
+      const minGap = range.maxLeft >= 25 ? 6 : range.maxLeft >= 18 ? 4 : range.maxLeft >= 12 ? 2 : 1;
+      const minLeft = Math.min(range.maxLeft, Math.max(2, minRight + minGap));
+      const left = rng.nextIntRange(minLeft, range.maxLeft + 1);
       // right ≤ left − 1 keeps the answer ≥ 1 (no `x − x`, no `x − 0`).
-      const right = rng.nextIntRange(1, Math.min(range.maxRight, left - 1) + 1);
+      const rightHi = Math.min(range.maxRight, left - 1);
+      const rightLo = Math.min(minRight, rightHi);
+      const right = rng.nextIntRange(rightLo, rightHi + 1);
       return { operator, left, right, answer: left - right };
     }
     case '×': {
-      const left = rng.nextIntRange(2, range.maxLeft + 1);
-      const right = rng.nextIntRange(2, range.maxRight + 1);
+      const minFactor = range.maxLeft >= 14 ? 4 : range.maxLeft >= 11 ? 3 : 2;
+      const left = rng.nextIntRange(Math.min(minFactor, range.maxLeft), range.maxLeft + 1);
+      const right = rng.nextIntRange(Math.min(minFactor, range.maxRight), range.maxRight + 1);
       return { operator, left, right, answer: left * right };
     }
     case '÷': {
       // Exact by construction: left = answer × right. In-range by config:
       // every level satisfies maxLeft ≥ maxRight² (difficulty tests assert).
-      const right = rng.nextIntRange(2, range.maxRight + 1);
-      const answer = rng.nextIntRange(2, range.maxRight + 1);
+      const minDiv = range.maxRight >= 12 ? 4 : range.maxRight >= 9 ? 3 : 2;
+      const lo = Math.min(minDiv, range.maxRight);
+      const right = rng.nextIntRange(lo, range.maxRight + 1);
+      const answer = rng.nextIntRange(lo, range.maxRight + 1);
       return { operator, left: answer * right, right, answer };
     }
   }
 }
 
 /**
- * Draw one two-step problem: curated templates first, then validated
- * procedural candidates. Returns null when no candidate passes (the caller
- * falls through to single-step generation) — every return path is
- * deterministic for `(seed, params, prevProblem, avoid)`.
+ * Draw one two-step problem procedurally via `drawTwoStepCandidate`. Returns
+ * null when no candidate passes (caller falls through to single-step). Every
+ * return path is deterministic for `(seed, params, prevProblem, avoid)`.
  */
 function drawTwoStepProblem(
   rng: Rng,
@@ -266,39 +265,6 @@ function drawTwoStepProblem(
   params: MathDifficultyParams,
   isRepeat: (problem: MathProblem) => boolean,
 ): MathProblem | null {
-  const compatibleTemplates = TWO_STEP_TEMPLATES.filter((t) => {
-    const op = t.operator as Operator;
-    if (!params.operators.includes(op)) return false;
-    const first = params.ranges[op];
-    const tail = params.ranges[t.tailOperator];
-    return (
-      t.a >= 1 &&
-      t.a <= first.maxLeft &&
-      t.b >= 1 &&
-      t.b <= first.maxRight &&
-      t.c >= 1 &&
-      t.c <= tail.maxRight
-    );
-  });
-
-  if (compatibleTemplates.length > 0) {
-    const fork = rng.fork(`twostep-templates:problem:${problemIndex}`);
-    const shuffled = fork.shuffle([...compatibleTemplates]);
-    for (const template of shuffled) {
-      const problem: MathProblem = {
-        operator: template.operator as Operator,
-        left: template.a,
-        right: template.b,
-        secondOperator: template.tailOperator,
-        secondOperand: template.c,
-        answer: template.result,
-      };
-      if (!isRepeat(problem)) {
-        return problem;
-      }
-    }
-  }
-
   for (let attempt = 0; attempt < MAX_PROBLEM_ATTEMPTS; attempt += 1) {
     const candidate = drawTwoStepCandidate(
       rng.fork(`twostep:problem:${problemIndex}:attempt:${attempt}`),

@@ -10,8 +10,9 @@
  *
  * Near-duplicate avoidance: consecutive puzzles have different targets, and
  * (constitution section 10) no puzzle is served twice in a session while an
- * unserved one exists. When the compatible curated pool is spent the least
- * recently served template is replayed.
+ * unserved one exists. Curated templates are blended as occasional accents;
+ * all other rounds (and any exhausted template pool) fall through to the
+ * procedural solvable-puzzle generator.
  */
 import type { Rng } from '@/sdk';
 
@@ -208,7 +209,7 @@ export function generatePuzzle(input: GeneratePuzzleInput): GeneratedPuzzle {
   const served = new Set(avoid);
   const { numbersCount, targetMin, targetMax, operators } = params;
 
-  // ---- Content-pack: try curated templates first ----
+  // ---- Curated accent (25% seeded blend; falls through to procedural generator) ----
   const compatibleTemplates = PUZZLE_TEMPLATES.filter(
     (t) =>
       t.numbers.length === numbersCount &&
@@ -218,7 +219,10 @@ export function generatePuzzle(input: GeneratePuzzleInput): GeneratedPuzzle {
       sharedCanSolve(t.target, t.numbers, operators),
   );
 
-  if (compatibleTemplates.length > 0) {
+  if (
+    compatibleTemplates.length > 0 &&
+    rng.fork(`source:round:${roundIndex}`).next() < 0.25
+  ) {
     const fork = rng.fork(`templates:round:${roundIndex}`);
     const shuffled = fork.shuffle([...compatibleTemplates]);
     for (const template of shuffled) {
@@ -231,17 +235,7 @@ export function generatePuzzle(input: GeneratePuzzleInput): GeneratedPuzzle {
         return { target: template.target, numbers: template.numbers, operators };
       }
     }
-    // Pool spent: replay the least recently served template (the stable sort
-    // keeps the seeded shuffle order among ties), never the previous target
-    // when avoidable. With no history this is the first shuffled template.
-    const ranked = [...shuffled].sort(
-      (x, y) =>
-        avoid.lastIndexOf(puzzleKey(x.target, x.numbers)) -
-        avoid.lastIndexOf(puzzleKey(y.target, y.numbers)),
-    );
-    const replay =
-      ranked.find((t) => prevTarget === null || t.target !== prevTarget) ?? ranked[0];
-    return { target: replay.target, numbers: replay.numbers, operators };
+    // Pool spent or skipped: fall through to procedural puzzle generation below.
   }
 
   // ---- Procedural fallback (original algorithm) ----
@@ -275,23 +269,25 @@ export function generatePuzzle(input: GeneratePuzzleInput): GeneratedPuzzle {
 
     // Pick a target, avoiding the previous round's target.
     const shuffledTargets = fork.shuffle(validTargets);
-    let target = shuffledTargets[0];
-    // Near-duplicate avoidance: pick a different target if possible.
-    if (prevTarget !== null && shuffledTargets.length > 1) {
-      const different = shuffledTargets.find((t) => t !== prevTarget);
-      if (different !== undefined) target = different;
+    const nonPrevTargets =
+      prevTarget !== null
+        ? shuffledTargets.filter((t) => t !== prevTarget)
+        : shuffledTargets;
+    if (nonPrevTargets.length === 0) {
+      repeatFallback ??= { target: shuffledTargets[0], numbers: candidateNumbers, operators };
+      continue;
     }
 
     // Prefer a puzzle not yet served this session; keep the first valid one
     // as the fallback should every attempt land on a served puzzle.
-    const unserved = shuffledTargets.find(
-      (t) => t !== prevTarget && !served.has(puzzleKey(t, candidateNumbers)),
+    const unserved = nonPrevTargets.find(
+      (t) => !served.has(puzzleKey(t, candidateNumbers)),
     );
     if (unserved === undefined && avoid.length > 0) {
-      repeatFallback ??= { target, numbers: candidateNumbers, operators };
+      repeatFallback ??= { target: nonPrevTargets[0], numbers: candidateNumbers, operators };
       continue;
     }
-    return { target: unserved ?? target, numbers: candidateNumbers, operators };
+    return { target: unserved ?? nonPrevTargets[0], numbers: candidateNumbers, operators };
   }
   if (repeatFallback !== null) {
     return repeatFallback;

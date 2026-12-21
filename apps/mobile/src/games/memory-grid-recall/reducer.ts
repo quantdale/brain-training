@@ -159,7 +159,11 @@ export function gridRecallGameReducer(
         roundsPassed: state.stats.roundsPassed + (passed ? 1 : 0),
         bestStreak: Math.max(state.stats.bestStreak, streak),
         streak,
-        bestRecall: Math.max(state.stats.bestRecall, roundCorrectTargets),
+        // Carpet-bombing guard: only clean rounds (zero wrong taps) advance bestRecall.
+        bestRecall:
+          roundWrongTaps === 0
+            ? Math.max(state.stats.bestRecall, roundCorrectTargets)
+            : state.stats.bestRecall,
         totalTargets: state.stats.totalTargets + state.targetCount,
         correctTargets: state.stats.correctTargets + roundCorrectTargets,
         wrongTaps: state.stats.wrongTaps + roundWrongTaps,

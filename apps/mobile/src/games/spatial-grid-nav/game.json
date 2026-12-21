@@ -2,11 +2,11 @@
   "id": "spatial-grid-nav",
   "name": "Grid Navigator",
   "primaryCategory": "Spatial",
-  "secondaryDomains": ["Attention"],
-  "description": "Follow a marker through move and turn commands, then tap its final cell on the grid.",
+  "secondaryDomains": [],
+  "description": "Follow a marker through move and turn commands, including 45° diagonal turns and multi-step moves, then tap its final cell.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "2.0.0",
-  "generatorVersion": "1.1.0",
+  "gameVersion": "2.1.0",
+  "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true
 }

@@ -10,7 +10,6 @@ import SymbolTracker from '@/games/attention-symbol-tracker/screen';
 import ColorStroop from '@/games/flexibility-color-stroop/screen';
 import GridRecall from '@/games/memory-grid-recall/screen';
 import ProspectiveCue from '@/games/memory-prospective-cue/screen';
-import QuickCompare from '@/games/speed-quick-compare/screen';
 import { createFakeClock, createInMemoryTutorialStore } from '@/sdk';
 import { Colors } from '@/theme/tokens';
 
@@ -23,7 +22,6 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), navigate:
 
 const cases = [
   { id: 'flexibility-color-stroop', Screen: ColorStroop, labels: ['score', 'rule'], primary: 'trial.1' },
-  { id: 'speed-quick-compare', Screen: QuickCompare, labels: ['streak'], primary: 'round.1' },
   { id: 'attention-symbol-tracker', Screen: SymbolTracker, labels: ['observe-status'], primary: 'round.1' },
   { id: 'memory-grid-recall', Screen: GridRecall, labels: ['study-status'], primary: 'round.1' },
   { id: 'memory-prospective-cue', Screen: ProspectiveCue, labels: [], primary: 'round.1' },
@@ -82,6 +80,6 @@ describe('catalog stage-header ink', () => {
       }
       visit(ast);
     }
-    expect(inspected).toBeGreaterThanOrEqual(35);
+    expect(inspected).toBeGreaterThanOrEqual(30);
   });
 });

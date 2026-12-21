@@ -609,7 +609,10 @@ export function useWorkout(args: {
       setPreferredLength(nextLength);
       const db = getDb();
       if (typeof db.profile?.update === "function") {
-        void db.profile
+        // Await the profile write transaction before reading/updating the workout
+        // so async SQLite adapters (wa-sqlite web & native expo-sqlite) do not
+        // collide with a concurrent transaction.
+        await db.profile
           .update({ settings: { [DAILY_RITUAL_LENGTH_SETTING_KEY]: nextLength } })
           .catch(() => {});
       }

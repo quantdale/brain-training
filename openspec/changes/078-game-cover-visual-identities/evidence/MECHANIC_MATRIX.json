@@ -11,17 +11,6 @@
     "source": "apps/mobile/src/games/attention-flanker-arrows/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "attention-odd-one-out",
-    "name": "Odd One Out",
-    "category": "Attention",
-    "mechanic": "Find the one item differing from an identical majority by shape, color or orientation.",
-    "interaction": "Tap the single anomalous item before time expires.",
-    "object": "A rotated minority form against a repeated majority.",
-    "distinction": "Form and orientation deviance, rather than Visual Search’s simple filled-tile singleton.",
-    "concept": "One sideways triangle stands apart from an otherwise identical upright group.",
-    "source": "apps/mobile/src/games/attention-odd-one-out/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "attention-sustained-vigilance",
     "name": "Signal Watch",
     "category": "Attention",
@@ -42,17 +31,6 @@
     "distinction": "Track identity through a scramble, rather than recall original positions or follow continuous motion.",
     "concept": "The same ringed star changes position between two boards while decoys surround it.",
     "source": "apps/mobile/src/games/attention-symbol-tracker/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "attention-target-count",
-    "name": "Target Count",
-    "category": "Attention",
-    "mechanic": "Count occurrences of a target glyph in a briefly shown mixed field, then choose the total.",
-    "interaction": "Select the numerical count, not the position of a target.",
-    "object": "A countable set of repeated stars and one total chip.",
-    "distinction": "Multiple target occurrences and a quantity response, rather than a singleton search.",
-    "concept": "Three obvious target stars among subdued distractors lead to a numerical total.",
-    "source": "apps/mobile/src/games/attention-target-count/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "attention-visual-search",
@@ -99,17 +77,6 @@
     "source": "apps/mobile/src/games/flexibility-must-sort/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "flexibility-task-switch",
-    "name": "Task Switch",
-    "category": "Flexibility",
-    "mechanic": "Apply a cued parity, low/high magnitude or color classification to one number-bearing token.",
-    "interaction": "Read the micro-task cue and select the correct verbal classification.",
-    "object": "One number token branches to ODD and HIGH task answers.",
-    "distinction": "Classify a single token under different tasks, rather than matching target and candidate cards.",
-    "concept": "A large seven has two task branches showing its parity and magnitude classifications.",
-    "source": "apps/mobile/src/games/flexibility-task-switch/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "language-brevity-trim",
     "name": "Brevity Trim",
     "category": "Language",
@@ -127,42 +94,9 @@
     "mechanic": "Select the one word best completing a sentence’s meaning.",
     "interaction": "Read the sentence and tap the fitting word option.",
     "object": "Sentence sheet with a word-shaped blank and a semantically fitting word card.",
-    "distinction": "Fills a contextual sentence gap; Sentence Builder instead orders all word chips.",
+    "distinction": "Fills a contextual sentence gap rather than trimming redundant filler words.",
     "concept": "A sentence sheet says Birds build their ? while a nests word card approaches the blank.",
     "source": "apps/mobile/src/games/language-context-fit/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "language-sentence-builder",
-    "name": "Sentence Builder",
-    "category": "Language",
-    "mechanic": "Reconstruct a scrambled sentence in a valid grammatical word order.",
-    "interaction": "Tap full-word chips in sequence under a category hint and round timer.",
-    "object": "Separate whole-word chips on a sentence assembly rail.",
-    "distinction": "Orders words, whereas Word Scramble recognizes an unscrambled single word from letters.",
-    "concept": "Multiple shuffled whole-word chips fly, Birds, can reorder into the complete Birds can fly sentence rail.",
-    "source": "apps/mobile/src/games/language-sentence-builder/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "language-word-chain",
-    "name": "Word Chain",
-    "category": "Language",
-    "mechanic": "Complete missing lexical links where the next word begins with the previous word’s last letter.",
-    "interaction": "Select successive missing word options in a chain.",
-    "object": "Descending word cards joined by directional links and matching endpoint-letter accents.",
-    "distinction": "Uses spelling endpoints rather than semantic synonyms or sentence grammar.",
-    "concept": "Follow CAT → TREE → EAGLE, joining each final letter to the next initial letter.",
-    "source": "apps/mobile/src/games/language-word-chain/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "language-word-scramble",
-    "name": "Word Scramble",
-    "category": "Language",
-    "mechanic": "Recognize the word represented by a letter scramble using a category hint.",
-    "interaction": "Select an unscrambled word option and submit; rounds are untimed.",
-    "object": "Scattered individual letters above one resolved word card.",
-    "distinction": "Letters within one word, not whole-word sentence ordering; the player selects rather than drags letters.",
-    "concept": "Loose V R R E I letter pieces resolve to one intact RIVER word-choice card.",
-    "source": "apps/mobile/src/games/language-word-scramble/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "logic-code-cracker",
@@ -196,17 +130,6 @@
     "distinction": "Infers an unseen rule rather than recalling shown order or ranking magnitudes.",
     "concept": "A numeric progression 2, 4, 8, ? follows repeated curved continuation arrows.",
     "source": "apps/mobile/src/games/logic-next-sequence/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "logic-order-path",
-    "name": "Order Path",
-    "category": "Logic & Problem Solving",
-    "mechanic": "Solve a uniquely ordered precedence puzzle from before/after constraints.",
-    "interaction": "Tap each lettered item in the only valid order.",
-    "object": "Lettered precedence graph and ordered placement slots.",
-    "distinction": "Topological order of letters, not spatial navigation or numerical continuation.",
-    "concept": "Directed A → B → C precedence nodes feed an ordered A, B, ? slot rail.",
-    "source": "apps/mobile/src/games/logic-order-path/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "logic-rule-grid",
@@ -262,17 +185,6 @@
     "distinction": "Produces the numerical answer to a supplied expression rather than selecting a symbol or arranging values.",
     "concept": "A calculator face presents 7 + 5 = ? above number-entry keys, accompanied by a small stopwatch.",
     "source": "apps/mobile/src/games/math-fast-math/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "math-missing-operator",
-    "name": "Missing Operator",
-    "category": "Math",
-    "mechanic": "Find the unique operator that makes a fixed equation true.",
-    "interaction": "Tap one of the four operator choices.",
-    "object": "An operator-shaped gap with an incoming multiplication tile.",
-    "distinction": "Only the operator is unknown; all operands and the result are supplied.",
-    "concept": "Choose the multiplication tile that fills the operator gap in 8 × 2 = 16.",
-    "source": "apps/mobile/src/games/math-missing-operator/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "math-number-line-estimation",
@@ -352,28 +264,6 @@
     "source": "apps/mobile/src/games/memory-prospective-cue/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "memory-running-order",
-    "name": "Running Order",
-    "category": "Memory",
-    "mechanic": "Watch a symbol stream, discard its older items, and recall only the trailing few in order.",
-    "interaction": "Tap the last symbols in their original order after the stream ends.",
-    "object": "A sliding trailing-memory window and empty response slots.",
-    "distinction": "Only the temporal tail matters; these are symbols, not numbers to sort.",
-    "concept": "Faded earlier symbols leave a crisp last-three window, then a recall arrow returns to three empty slots.",
-    "source": "apps/mobile/src/games/memory-running-order/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "spatial-coordinate-turn",
-    "name": "Coordinate Turn",
-    "category": "Spatial",
-    "mechanic": "Follow relative turn and movement commands on a free plane to determine heading or position.",
-    "interaction": "Track orientation and choose a final direction or coordinate.",
-    "object": "A compass needle pivoting from north to east.",
-    "distinction": "Orientation around a pivot, rather than a bounded board route or object rotation.",
-    "concept": "A large compass with a ghost north needle, solid east needle and clockwise turn arc.",
-    "source": "apps/mobile/src/games/spatial-coordinate-turn/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "spatial-fold-match",
     "name": "Fold Match",
     "category": "Spatial",
@@ -429,28 +319,6 @@
     "source": "apps/mobile/src/games/speed-order-sweep/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
-    "id": "speed-quick-compare",
-    "name": "Quick Compare",
-    "category": "Speed",
-    "mechanic": "Judge equality, greater magnitude or the larger sum for two shown values under time pressure.",
-    "interaction": "Choose the correct comparison answer before the response window closes.",
-    "object": "Two facing numeric stimulus cards.",
-    "distinction": "One paired numeric decision, rather than constructing arithmetic or sweeping an entire number field.",
-    "concept": "Two large numerical cards face one another across a bold comparison sign.",
-    "source": "apps/mobile/src/games/speed-quick-compare/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "speed-reaction-time",
-    "name": "Reaction Time",
-    "category": "Speed",
-    "mechanic": "Wait for the signal; respond quickly to green and withhold on no-go trials.",
-    "interaction": "Tap the stationary signal after it appears.",
-    "object": "Raised green signal button.",
-    "distinction": "One stationary signal, rather than the changing positions of Tap Rush.",
-    "concept": "One stationary green signal button: wait, then react.",
-    "source": "apps/mobile/src/games/speed-reaction-time/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
     "id": "speed-symbol-match",
     "name": "Current Match",
     "category": "Speed",
@@ -460,16 +328,5 @@
     "distinction": "Rapid 1-back emblem matching under streak pressure, rather than numeric magnitude comparison.",
     "concept": "A faded previous reef emblem feeds a bright active pedestal emblem above NO and YES choices.",
     "source": "apps/mobile/src/games/speed-symbol-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
-  },
-  {
-    "id": "speed-tap-rush",
-    "name": "Tap Rush",
-    "category": "Speed",
-    "mechanic": "Hit one appearing circular target at a time before its window closes as targets change field position.",
-    "interaction": "Tap the target’s current position; misses and empty-field taps break the streak.",
-    "object": "A single pop-up target and fading previous positions.",
-    "distinction": "Rapid spatial aiming, unlike Reaction Time’s one stationary signal button.",
-    "concept": "One active circular target bursts with a tap ripple while prior positions fade across open space.",
-    "source": "apps/mobile/src/games/speed-tap-rush/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   }
 ]

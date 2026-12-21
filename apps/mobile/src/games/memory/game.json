@@ -2,12 +2,10 @@
   "id": "memory",
   "name": "Memory",
   "primaryCategory": "Memory",
-  "secondaryDomains": [
-    "Attention"
-  ],
+  "secondaryDomains": [],
   "description": "Watch the constellation path light up, then trace it back across Path, Reverse, Blind, and Timed rounds.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "2.0.0",
+  "gameVersion": "2.1.0",
   "generatorVersion": "2.0.0",
   "contentVersion": null,
   "hasTutorial": true

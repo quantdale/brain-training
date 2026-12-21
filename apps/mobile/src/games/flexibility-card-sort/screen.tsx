@@ -76,8 +76,10 @@ export interface CardSortScreenProps {
   xpHook?: XpRatingHook;
 }
 
-/** Crisp non-blocking auto-advance delay after round feedback (ms). */
+/** Crisp non-blocking auto-advance delay after a cued correct hit (ms). */
 export const AUTO_ADVANCE_MS = 350;
+/** Hold delay for miss or discovery feedback so players can read the rule clue (ms). */
+export const MISS_DISCOVERY_ADVANCE_MS = 1800;
 
 export default function CardSortScreen(props: CardSortScreenProps = {}) {
   const {
@@ -182,22 +184,28 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
     }
   }, [state.phase, state.roundIndex, clock]);
 
-  // ---- Crisp 350ms non-blocking auto-advance after round feedback (pause cancels).
+  // ---- Auto-advance after round feedback: snappy 350ms on cued correct hits,
+  // >= 1500ms hold on misses or discovery blocks so players can read the rule clue
+  // (manual "Next round" tap still advances immediately; pause cancels).
   useEffect(() => {
     if (state.phase !== 'roundResult' || state.paused || state.tutorialOpen) {
       return;
     }
+    const delayMs =
+      state.roundOutcome === 'wrong' || state.discoveryBlock
+        ? MISS_DISCOVERY_ADVANCE_MS
+        : AUTO_ADVANCE_MS;
     let cancelled = false;
     const timer = setTimeout(() => {
       if (!cancelled) {
         handleContinue();
       }
-    }, AUTO_ADVANCE_MS);
+    }, delayMs);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [state.phase, state.paused, state.tutorialOpen, handleContinue]);
+  }, [state.phase, state.paused, state.tutorialOpen, state.roundOutcome, state.discoveryBlock, handleContinue]);
 
   // ---- Rule-switch notice: one timer per notice; pause cancels it (timers
   // frozen), resume re-schedules from scratch.
@@ -612,6 +620,11 @@ export default function CardSortScreen(props: CardSortScreenProps = {}) {
             label="Mistakes"
             value={String(state.stats.mistakes)}
             testID={testId(GAME_ID, 'mistakes')}
+          />
+          <StatRow
+            label="Perseverative errors"
+            value={String(state.stats.perseverativeErrors)}
+            testID={testId(GAME_ID, 'perseverative-errors')}
           />
           <StatRow
             label="XP"

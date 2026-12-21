@@ -3,13 +3,12 @@
   "name": "Prism Sort",
   "primaryCategory": "Flexibility",
   "secondaryDomains": [
-    "Speed",
-    "Attention"
+    "Speed"
   ],
   "description": "Sort incoming prism relics into the left or right sanctuary — and adapt instantly whenever the Aurora Rule flips.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.1.0",
-  "generatorVersion": "1.1.0",
+  "gameVersion": "1.2.0",
+  "generatorVersion": "1.2.0",
   "contentVersion": null,
   "hasTutorial": true
 }

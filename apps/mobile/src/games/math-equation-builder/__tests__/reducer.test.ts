@@ -274,6 +274,38 @@ describe('submit', () => {
     state = mathEquationBuilderGameReducer(state, { type: 'submit', atActiveMs: 0 });
     expect(state.phase).toBe(before); // no change
   });
+
+  it('awards 0 points on a valid-syntax wrong-target submission (no +50 score farming)', () => {
+    let state = startSession('wrong-target-zero-points', 'normal');
+    // Construct an equation using all 4 numbers that does not equal state.target.
+    const tryOps: readonly ('+' | '-')[] = ['+', '-'];
+    let submitted = state;
+    for (const op of tryOps) {
+      let attempt = state;
+      attempt.availableNumbers.forEach((_, idx) => {
+        if (idx > 0) {
+          attempt = mathEquationBuilderGameReducer(attempt, {
+            type: 'add-operator',
+            operator: op,
+            atActiveMs: 0,
+          });
+        }
+        attempt = mathEquationBuilderGameReducer(attempt, {
+          type: 'add-number',
+          numberIndex: idx,
+          atActiveMs: 0,
+        });
+      });
+      attempt = mathEquationBuilderGameReducer(attempt, { type: 'submit', atActiveMs: 0 });
+      if (!attempt.roundCorrect) {
+        submitted = attempt;
+        break;
+      }
+    }
+    expect(submitted.phase).toBe('roundResult');
+    expect(submitted.roundCorrect).toBe(false);
+    expect(submitted.stats.score).toBe(0);
+  });
 });
 
 describe('pause / resume', () => {

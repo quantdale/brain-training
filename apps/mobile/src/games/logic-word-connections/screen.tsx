@@ -86,6 +86,7 @@ import {
   computeSessionScore,
   difficultyConfigFor,
   evaluateSubmission,
+  markConnectionsCategoriesSeen,
   nextAdaptiveConnectionsLevel,
   pointsForSolvedGroup,
   shuffleRemainingTiles,
@@ -196,6 +197,7 @@ type ConnectionsAction =
       readonly seed: string;
       readonly sessionId: string;
       readonly startedAtMs: number;
+      readonly board?: ConnectionsBoard;
     }
   | { readonly type: 'pause' }
   | { readonly type: 'resume' }
@@ -262,7 +264,8 @@ function connectionsReducer(
       return { ...state, tutorialOpen: false };
 
     case 'start-session': {
-      const board = buildConnectionsBoard(action.seed, state.difficulty, state.adaptiveLevel);
+      const board =
+        action.board ?? buildConnectionsBoard(action.seed, state.difficulty, state.adaptiveLevel);
       return {
         ...state,
         phase: 'playing',
@@ -1138,11 +1141,15 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
   const handleStart = useCallback(() => {
     session.beginIfIdle((identity) => {
       const seed = resolveSessionSeed(sessionSeed);
+      const current = stateRef.current;
+      const board = buildConnectionsBoard(seed, current.difficulty, current.adaptiveLevel);
+      markConnectionsCategoriesSeen(board.groups.map((g) => g.id));
       dispatch({
         type: 'start-session',
         seed,
         sessionId: identity.sessionId,
         startedAtMs: identity.startedAtMs,
+        board,
       });
     });
   }, [session, sessionSeed]);

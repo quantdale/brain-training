@@ -176,4 +176,44 @@ describe('OrderSweepScreen', () => {
       'Last round: missed',
     );
   });
+
+  it('displays Wrong taps and does not report 100% Accuracy when wrongTaps > 0', async () => {
+    const seed = 'wrong-taps-results';
+    const { clock } = await renderScreen(seed);
+
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'difficulty', 'easy')));
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'start')));
+
+    const easy = ORDER_SWEEP_DIFFICULTY_PARAMS.easy;
+    for (let r = 0; r < easy.rounds; r += 1) {
+      const round = generateRound({
+        rng: createRng(seed),
+        roundIndex: r,
+        count: easy.count,
+        columns: easy.columns,
+        maxValue: easy.maxValue,
+      });
+      if (r === 0) {
+        // Deliberately tap a wrong number before sweeping cleanly.
+        await fireEvent(
+          screen.getByTestId(testId(GAME_ID, 'token', String(round.order[round.order.length - 1]))),
+          'pressIn',
+        );
+      }
+      for (const value of round.order) {
+        await fireEvent(
+          screen.getByTestId(testId(GAME_ID, 'token', String(value))),
+          'pressIn',
+        );
+      }
+      await act(async () => {
+        clock.advance(ROUND_ADVANCE_DELAY_MS);
+        jest.advanceTimersByTime(ROUND_ADVANCE_DELAY_MS);
+      });
+    }
+
+    expect(screen.getByTestId(testId(GAME_ID, 'results'))).toBeOnTheScreen();
+    expect(screen.getByTestId(testId(GAME_ID, 'wrong-taps'))).toHaveTextContent('1');
+    expect(screen.getByTestId(testId(GAME_ID, 'accuracy'))).not.toHaveTextContent('100%');
+  });
 });

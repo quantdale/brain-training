@@ -13,11 +13,12 @@ import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motio
 import { ScreenShell } from '@/components/screen-shell';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import type { CompleteSessionInput } from '@/db';
-import { generateRound } from '@/games/logic-order-path/generator';
-import { ORDER_PATH_DIFFICULTY_PARAMS } from '@/games/logic-order-path/difficulty';
-import OrderPathScreen from '@/games/logic-order-path/screen';
-import type { SessionPersistence } from '@/games/logic-order-path/session';
-import { GAME_ID } from '@/games/logic-order-path/types';
+import { LOGIC_DIFFICULTY_PARAMS } from '@/games/logic-next-sequence/difficulty';
+import { generatePuzzle } from '@/games/logic-next-sequence/generator';
+import NextSequenceScreen from '@/games/logic-next-sequence/screen';
+import type { SessionPersistence } from '@/games/logic-next-sequence/session';
+import { GAME_ID } from '@/games/logic-next-sequence/types';
+import { TUTORIAL_DEMO_SEED } from '@/games/logic-next-sequence/components/tutorial';
 import { createFakeClock, createInMemoryTutorialStore, createRng, testId } from '@/sdk';
 import { Colors } from '@/theme/tokens';
 import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
@@ -63,7 +64,7 @@ async function renderGame(theme: Theme, store = createInMemoryTutorialStore()) {
       <SettingsProvider initialThemeId={theme}>
         <WorkoutSessionLaunchProvider provenance={null}>
           <ScreenShell>
-            <OrderPathScreen clock={clock} tutorialStore={store}
+            <NextSequenceScreen clock={clock} tutorialStore={store}
               sessionSeed={SEED} persistSession={persister} />
           </ScreenShell>
         </WorkoutSessionLaunchProvider>
@@ -84,6 +85,15 @@ function expectTutorialOwnsIntroduction() {
 }
 
 async function completeAndPlay() {
+  await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-next')));
+  const demo = generatePuzzle({
+    rng: createRng(TUTORIAL_DEMO_SEED),
+    roundIndex: 0,
+    tier: LOGIC_DIFFICULTY_PARAMS.easy.recipeTier,
+    params: LOGIC_DIFFICULTY_PARAMS.easy,
+    prevPuzzle: null,
+  });
+  await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'option', String(demo.answerIndex))));
   await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
   expect(screen.queryByTestId(testId(GAME_ID, 'tutorial'), { includeHiddenElements: true })).toBeNull();
   const start = screen.getByTestId(testId(GAME_ID, 'start'));
@@ -94,16 +104,17 @@ async function completeAndPlay() {
   expect(screen.queryByTestId(testId(GAME_ID, 'tutorial'), { includeHiddenElements: true })).toBeNull();
 
   // A real first legal move proves the launch entered an interactive round.
-  const round = generateRound({
-    rng: createRng(SEED), roundIndex: 0,
-    itemCount: ORDER_PATH_DIFFICULTY_PARAMS.normal.itemCount,
-    edgeDensityTarget: ORDER_PATH_DIFFICULTY_PARAMS.normal.edgeDensityTarget,
-    prevSolution: null,
+  const puzzle = generatePuzzle({
+    rng: createRng(SEED),
+    roundIndex: 0,
+    tier: LOGIC_DIFFICULTY_PARAMS.normal.recipeTier,
+    params: LOGIC_DIFFICULTY_PARAMS.normal,
+    prevPuzzle: null,
   });
-  const item = screen.getByTestId(testId(GAME_ID, 'item', round.solution[0]));
-  expect(item).toBeEnabled();
-  await fireEvent.press(item);
-  expect(screen.getByTestId(testId(GAME_ID, 'placed', '0'))).toHaveTextContent(`1. ${round.solution[0]}`);
+  const option = screen.getByTestId(testId(GAME_ID, 'option', String(puzzle.answerIndex)));
+  expect(option).toBeEnabled();
+  await fireEvent.press(option);
+  expect(screen.getByTestId(testId(GAME_ID, 'round-passed'))).toBeOnTheScreen();
 }
 
 describe('tutorial completion hands control back to a playable Start action', () => {

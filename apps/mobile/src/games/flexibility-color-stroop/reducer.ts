@@ -13,7 +13,7 @@ import {
   resolveColorStroopDifficulty,
 } from './difficulty';
 import { generateAdaptiveTrial, generateTrials } from './generator';
-import { perfectSessionScore, trialScore } from './scoring';
+import { perfectSessionScore, speedBonus, trialScore } from './scoring';
 import { FLIP_CUE_MS, INITIAL_STATS, createInitialColorStroopState, isCurrentInput } from './types';
 import type { ColorStroopAction, ColorStroopGameState, ColorStroopStats } from './types';
 
@@ -110,6 +110,10 @@ export function colorStroopGameReducer(
       const newCorrectStreak = correct ? state.stats.streak + 1 : 0;
       const newPostFlipCorrect = state.stats.postFlipCorrect + (correct && isPostFlip ? 1 : 0);
 
+      const trialSpeedBonus = correct ? speedBonus(responseTimeMs, state.currentStimulusMs) : 0;
+      const isCongruentSample = correct && trial.trialType === 'congruent';
+      const isIncongruentSample = correct && trial.trialType === 'incongruent';
+
       const stats: ColorStroopStats = {
         score: state.stats.score + points,
         trialsPlayed: totalTries,
@@ -120,6 +124,11 @@ export function colorStroopGameReducer(
         correctResponseSamples: state.stats.correctResponseSamples + (correct ? 1 : 0),
         totalResponseTimeMs: state.stats.totalResponseTimeMs + (correct ? responseTimeMs : 0),
         fastestResponseMs: correct ? Math.min(state.stats.fastestResponseMs, responseTimeMs) : state.stats.fastestResponseMs,
+        totalTrialSpeedBonus: state.stats.totalTrialSpeedBonus + trialSpeedBonus,
+        congruentResponseSamples: state.stats.congruentResponseSamples + (isCongruentSample ? 1 : 0),
+        congruentTotalResponseMs: state.stats.congruentTotalResponseMs + (isCongruentSample ? responseTimeMs : 0),
+        incongruentResponseSamples: state.stats.incongruentResponseSamples + (isIncongruentSample ? 1 : 0),
+        incongruentTotalResponseMs: state.stats.incongruentTotalResponseMs + (isIncongruentSample ? responseTimeMs : 0),
       };
 
       return {
@@ -345,6 +354,11 @@ export function colorStroopGameReducer(
         correctResponseSamples: params.trials,
         totalResponseTimeMs: 0,
         fastestResponseMs: 0,
+        totalTrialSpeedBonus: params.trials,
+        congruentResponseSamples: 0,
+        congruentTotalResponseMs: 0,
+        incongruentResponseSamples: 0,
+        incongruentTotalResponseMs: 0,
       };
       return {
         ...state,

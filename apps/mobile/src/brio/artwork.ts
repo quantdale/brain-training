@@ -250,7 +250,7 @@ export const BRIO_COLLECTIONS: readonly BrioCollection[] = [
     pastelBg: '#FEF3E7',
     darkBg: '#2C1F1A',
     art: REALM_ART.speed,
-    gameIds: ['speed-reaction-time', 'memory-grid-recall', 'math-fast-math'],
+    gameIds: ['speed-order-sweep', 'memory-grid-recall', 'math-fast-math'],
   },
   {
     id: 'deep-focus',
@@ -262,7 +262,7 @@ export const BRIO_COLLECTIONS: readonly BrioCollection[] = [
     pastelBg: '#E6F9FB',
     darkBg: '#102936',
     art: REALM_ART.attention,
-    gameIds: ['flexibility-color-stroop', 'attention-odd-one-out', 'attention-symbol-tracker'],
+    gameIds: ['flexibility-color-stroop', 'attention-visual-search', 'attention-symbol-tracker'],
   },
   {
     id: 'analytical',

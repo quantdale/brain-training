@@ -102,6 +102,24 @@ function adaptiveBounds(params: OrderSweepDifficultyParams): {
 }
 
 /**
+ * Adaptive-only: board dimensions for the next round's window.
+ * Starts at 3×3 (9 tokens), scales into 4×3 (12 tokens) after sustained
+ * perfect sweeps, and reaches 4×4 (16 tokens) near the tightest windows.
+ */
+export function adaptiveBoardForWindow(
+  windowMs: number,
+  params: OrderSweepDifficultyParams,
+): { count: number; columns: number; maxValue: number } {
+  if (windowMs <= params.minWindowMs + params.windowStepMs * 2) {
+    return { count: 16, columns: 4, maxValue: 90 };
+  }
+  if (windowMs <= params.initialWindowMs - params.windowStepMs * 2) {
+    return { count: 12, columns: 4, maxValue: 60 };
+  }
+  return { count: params.count, columns: params.columns, maxValue: params.maxValue };
+}
+
+/**
  * Round window of the next round. Fixed levels shrink by `windowStepMs` after
  * a perfect round (floored at `minWindowMs`) and hold on anything else;
  * adaptive moves ±`windowStepMs` within [minWindowMs, maxWindowBoundMs].

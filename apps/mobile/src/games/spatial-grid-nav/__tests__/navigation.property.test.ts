@@ -7,7 +7,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { createRng } from '@/sdk';
 
-import { generateRound, generateSession, inBounds, rotateDir, simulate, validateRound } from '../generator';
+import { dirDelta, generateRound, generateSession, inBounds, rotateDir, simulate, validateRound } from '../generator';
 import { DIFFICULTY_PARAMS } from '../difficulty';
 import type { Cell, Command, Dir } from '../types';
 
@@ -50,12 +50,16 @@ describe('direction rotation algebra', () => {
 
 describe('simulate matches step-by-step walking', () => {
   it('finalCell equals a manual walk of the same commands', () => {
-    const DELTA: Record<Dir, { dr: number; dc: number }> = {
-      N: { dr: -1, dc: 0 },
-      E: { dr: 0, dc: 1 },
-      S: { dr: 1, dc: 0 },
-      W: { dr: 0, dc: -1 },
-    };
+      const DELTA: Record<Dir, { dr: number; dc: number }> = {
+        N: { dr: -1, dc: 0 },
+        NE: { dr: -1, dc: 1 },
+        E: { dr: 0, dc: 1 },
+        SE: { dr: 1, dc: 1 },
+        S: { dr: 1, dc: 0 },
+        SW: { dr: 1, dc: -1 },
+        W: { dr: 0, dc: -1 },
+        NW: { dr: -1, dc: -1 },
+      };
     const rng = createRng('simulate-walk');
     for (let trial = 0; trial < 40; trial += 1) {
       const startDir = rng.pick(['N', 'E', 'S', 'W'] as const);
@@ -69,7 +73,7 @@ describe('simulate matches step-by-step walking', () => {
       // Manual walk.
       let row = start.row;
       let col = start.col;
-      let dir = startDir;
+      let dir: ReturnType<typeof rotateDir> = startDir;
       for (const command of commands) {
         if (command.type === 'left' || command.type === 'right') {
           dir = rotateDir(dir, command.type);
@@ -103,16 +107,16 @@ describe('generated sessions keep the whole path in bounds', () => {
         expect(inBounds({ row, col }, params.gridSide)).toBe(true);
         for (const command of round.commands) {
           if (command.type === 'left' || command.type === 'right') {
-            dir = rotateDir(dir, command.type);
+            dir = rotateDir(dir, command.type, round.directions);
           } else {
-            const step = command.type === 'forward' ? 1 : -1;
-            switch (dir) {
-              case 'N': row -= step; break;
-              case 'S': row += step; break;
-              case 'E': col += step; break;
-              case 'W': col -= step; break;
+            const sign = command.type === 'forward' ? 1 : -1;
+            const count = command.steps ?? 1;
+            const { dr, dc } = dirDelta(dir);
+            for (let s = 0; s < count; s += 1) {
+              row += dr * sign;
+              col += dc * sign;
+              expect(inBounds({ row, col }, params.gridSide)).toBe(true);
             }
-            expect(inBounds({ row, col }, params.gridSide)).toBe(true);
           }
         }
         expect(row).toBe(round.finalCell.row);

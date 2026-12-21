@@ -9,9 +9,6 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { loadContentPack as loadContextFitPack } from '@/games/language-context-fit/content-validation';
-import { loadContentPackEnvelope as loadSentenceBuilderPack } from '@/games/language-sentence-builder/content-validation';
-import { loadContentPackEnvelope as loadWordChainPack } from '@/games/language-word-chain/content-validation';
-import { loadContentPackEnvelope as loadWordScramblePack } from '@/games/language-word-scramble/content-validation';
 
 import { estimatePackSizeBytes, getBundledPacks, getPack, getStorageSummary } from '../registry';
 
@@ -39,21 +36,15 @@ function expectedPackBytes(items: readonly unknown[]): number {
 }
 
 describe('content-pack registry', () => {
-  it('lists all 4 retained bundled language packs with their validated identities', () => {
+  it('lists all retained bundled language packs with their validated identities', () => {
     const contextFitPack = loadContextFitPack();
-    const sentenceBuilderPack = loadSentenceBuilderPack();
-    const wordChainPack = loadWordChainPack();
-    const wordScramblePack = loadWordScramblePack();
     const packs = getBundledPacks();
 
-    expect(packs).toHaveLength(4);
+    expect(packs).toHaveLength(1);
     const byId = new Map(packs.map((p) => [p.packId, p]));
 
     const expected = [
       { pack: contextFitPack, gameId: 'language-context-fit' },
-      { pack: sentenceBuilderPack, gameId: 'language-sentence-builder' },
-      { pack: wordChainPack, gameId: 'language-word-chain' },
-      { pack: wordScramblePack, gameId: 'language-word-scramble' },
     ];
     for (const { pack, gameId } of expected) {
       const info = byId.get(pack.packId)!;
@@ -82,13 +73,10 @@ describe('content-pack registry', () => {
 
   it('matches the documented heuristic (UTF-8 bytes of item JSON, summed)', () => {
     const cfPack = loadContextFitPack();
-    const wcPack = loadWordChainPack();
-    const sbPack = loadSentenceBuilderPack();
-    const wsPack = loadWordScramblePack();
     const packs = getBundledPacks();
     const byId = new Map(packs.map((p) => [p.packId, p]));
 
-    for (const pack of [cfPack, wcPack, sbPack, wsPack]) {
+    for (const pack of [cfPack]) {
       const info = byId.get(pack.packId)!;
       expect(info.sizeEstimateBytes).toBe(expectedPackBytes(pack.items as unknown as readonly unknown[]));
       expect(estimatePackSizeBytes(pack.items as unknown as readonly unknown[])).toBe(info.sizeEstimateBytes);
@@ -116,6 +104,6 @@ describe('content-pack registry', () => {
     expect(summary.totalSizeEstimateBytes).toBe(
       packs.reduce((sum, p) => sum + p.sizeEstimateBytes, 0),
     );
-    expect(summary.totalItems).toBeGreaterThanOrEqual(180 + 90 + 150 + 150);
+    expect(summary.totalItems).toBeGreaterThanOrEqual(180);
   });
 });

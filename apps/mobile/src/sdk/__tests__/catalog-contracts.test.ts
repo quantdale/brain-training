@@ -180,7 +180,7 @@ describe('catalog sanity', () => {
     // The catalog ships 42. A stale number in a comment is how a floor quietly
     // stops protecting anything, so the exact count is asserted instead and the
     // comment names the real number.
-    expect(CATALOG.length).toBeGreaterThanOrEqual(35);
+    expect(CATALOG.length).toBeGreaterThanOrEqual(30);
   });
 });
 

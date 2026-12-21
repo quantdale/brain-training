@@ -1331,7 +1331,7 @@ function TimerBar({
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.twoHalf,
+    gap: Spacing.two,
   },
   dialCard: {
     position: 'relative',
@@ -1340,11 +1340,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderBottomWidth: 4,
     paddingHorizontal: Spacing.three,
-    paddingTop: 14,
-    paddingBottom: 22,
+    paddingTop: 10,
+    paddingBottom: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: 10,
     overflow: 'hidden',
   },
   dialTopGoldLine: {
@@ -1468,20 +1468,20 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   padTray: {
-    gap: 10,
+    gap: 8,
     alignSelf: 'stretch',
-    padding: 10,
+    padding: 8,
     borderRadius: 22,
     borderWidth: 1.5,
   },
   padGridRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   keyWrap: {
     flex: 1,
-    height: 62,
-    minHeight: MIN_TOUCH_TARGET + 14,
+    height: 54,
+    minHeight: MIN_TOUCH_TARGET + 6,
     justifyContent: 'flex-end',
   },
   keyFace: {

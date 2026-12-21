@@ -41,7 +41,7 @@ function makeGame(
 }
 
 const TOP = makeGame('memory', 'Memory Alpha', 'Memory');
-const SECOND = makeGame('attention-odd-one-out', 'Attention Evo', 'Attention');
+const SECOND = makeGame('attention-visual-search', 'Attention Evo', 'Attention');
 const THIRD = makeGame('logic-code-cracker', 'Logic Prime', 'Logic & Problem Solving');
 
 const SNAPSHOT: DiscoverySnapshot = {

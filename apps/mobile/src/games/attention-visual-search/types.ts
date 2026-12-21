@@ -19,7 +19,10 @@ import type {
   GeneratorInfo,
 } from '@/sdk';
 
+import type { DeviationSpec, VisualSearchRoundMode } from './anomaly';
 import type { ConjunctionItem } from './components/conjunction-glyph';
+
+export type { VisualSearchRoundMode };
 
 /** Stable game id (must match game.json). Never rename once shipped. */
 export const GAME_ID = 'attention-visual-search';
@@ -189,10 +192,16 @@ export interface VisualSearchGameState {
   windowMs: number;
   /** Index of the odd tile (the target). */
   targetIndex: number;
-  /** Conjunction target stimulus (shape + CVD-safe tone/pattern). */
+  /** Current round mode: Treisman conjunction search or 64-variant structural anomaly. */
+  roundMode: VisualSearchRoundMode;
+  /** Conjunction target stimulus (shape + CVD-safe tone/pattern); null on anomaly rounds. */
   targetItem: ConjunctionItem | null;
-  /** Conjunction stimulus per grid cell (length === gridSize). */
+  /** Conjunction stimulus per grid cell (length === gridSize); empty on anomaly rounds. */
   items: readonly ConjunctionItem[];
+  /** Structural anomaly spec for anomaly rounds; null on conjunction rounds. */
+  anomalyDeviation: DeviationSpec | null;
+  /** Previous anomaly variant key (for near-duplicate avoidance across anomaly rounds). */
+  prevAnomalyKey: string | null;
   /** Monotonic-clock instant the current round's window expires. */
   roundDeadlineMs: number;
   /** Actual display-commit onset; null until the screen presents this board. */
@@ -243,8 +252,11 @@ export function createInitialVisualSearchState(): VisualSearchGameState {
     gridSize: 0,
     windowMs: 0,
     targetIndex: -1,
+    roundMode: 'conjunction',
     targetItem: null,
     items: [],
+    anomalyDeviation: null,
+    prevAnomalyKey: null,
     roundDeadlineMs: 0,
     roundPresentedAtMs: null,
     roundOutcome: null,

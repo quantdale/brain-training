@@ -5,10 +5,10 @@
   "secondaryDomains": [
     "Speed"
   ],
-  "description": "Solve arithmetic problems against the clock — every problem is validated to have an exact, non-negative answer.",
+  "description": "Race the clock to solve crisp mental arithmetic — build streaks as the pace and numbers climb.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.4.0",
-  "generatorVersion": "1.3.0",
+  "gameVersion": "1.5.0",
+  "generatorVersion": "1.4.0",
   "contentVersion": null,
   "hasTutorial": true
 }

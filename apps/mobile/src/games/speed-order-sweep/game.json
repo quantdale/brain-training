@@ -2,13 +2,11 @@
   "id": "speed-order-sweep",
   "name": "Order Sweep",
   "primaryCategory": "Speed",
-  "secondaryDomains": [
-    "Attention"
-  ],
+  "secondaryDomains": [],
   "description": "Every number is on the board at once — sweep them from smallest to largest before the timer drains.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.3.0",
-  "generatorVersion": "1.1.0",
+  "gameVersion": "1.4.0",
+  "generatorVersion": "1.2.0",
   "contentVersion": null,
   "hasTutorial": true
 }

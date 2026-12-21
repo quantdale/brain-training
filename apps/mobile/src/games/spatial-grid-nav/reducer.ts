@@ -223,9 +223,17 @@ function reduceGameState(
           state.difficulty,
           params,
         );
+        const directions: 4 | 8 = gridSide >= 6 ? 8 : 4;
+        const moveMax = gridSide >= 6 ? 2 : 1;
         profile = {
           ...state.profile,
-          parameters: { ...state.profile.parameters, gridSide, maxCommandCount },
+          parameters: {
+            ...state.profile.parameters,
+            gridSide,
+            maxCommandCount,
+            directions,
+            moveMax,
+          },
         };
         round = generateRound(createRng(state.seed), paramsFromProfile(profile), nextIndex);
       }

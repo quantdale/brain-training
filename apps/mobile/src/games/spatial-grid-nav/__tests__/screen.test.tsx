@@ -114,10 +114,10 @@ describe("SpatialGridNavScreen", () => {
       screen.getByTestId(testId(GAME_ID, "tap-prompt")),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(testId(GAME_ID, "round", "1"))).toBeOnTheScreen();
-    // PR-19: spoken start coordinates included in the live grid's accessibilityLabel.
+    // PR-19: spoken start coordinates included in the live grid's accessibilityLabel (8-way on expert).
     expect(
       screen.getByTestId(testId(GAME_ID, "grid")).props.accessibilityLabel,
-    ).toMatch(/Start at row \d+, column \d+, facing (north|east|south|west)\./);
+    ).toMatch(/Start at row \d+, column \d+, facing (north|northeast|east|southeast|south|southwest|west|northwest)\./);
   });
 
   it("opens the tutorial on first play and can be skipped (dev)", async () => {
@@ -200,7 +200,7 @@ describe("SpatialGridNavScreen", () => {
     const raw = input.session.rawResult as SpatialGridNavRawResult;
     expect(raw.score).toBe(DIFFICULTY_PARAMS.normal.rounds * 150);
     expect(raw.correctPicks).toBe(DIFFICULTY_PARAMS.normal.rounds);
-    expect(raw.diagnosticMetadata.gameVersion).toBe("2.0.0");
+    expect(raw.diagnosticMetadata.gameVersion).toBe("2.1.0");
     expect(raw.diagnosticMetadata.seed).toBe(seed);
     expect(raw.difficulty).toBe("normal");
     expect(raw.forced).toBe(false);

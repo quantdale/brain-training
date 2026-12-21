@@ -31,15 +31,17 @@ export interface Cell {
   readonly col: number;
 }
 
-/** Facing direction. */
-export type Dir = 'N' | 'E' | 'S' | 'W';
+/** Facing direction (4-way cardinal on Easy/Normal; 8-way with 45° diagonals on Hard/Expert). */
+export type Dir = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 
 /** A single movement/rotation command. */
 export type CommandType = 'forward' | 'back' | 'left' | 'right';
 
-/** A command applied during a round. */
+/** A command applied during a round (`steps` >= 2 on multi-step moves in Hard/Expert). */
 export interface Command {
   readonly type: CommandType;
+  /** Number of cells to move for `forward`/`back` (defaults to 1 when omitted). */
+  readonly steps?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -64,6 +66,10 @@ export interface SpatialGridNavDifficultyParams {
   readonly speedTargetMs: number;
   /** A round is "hard" when its commandCount >= this threshold. */
   readonly longThreshold: number;
+  /** Compass heading set: 4 (90° cardinal) or 8 (45° diagonal turns; Hard/Expert). */
+  readonly directions?: 4 | 8;
+  /** Maximum cells moved by a single `forward`/`back` command (2 on Hard/Expert). */
+  readonly moveMax?: number;
   /** Adaptive-only: grid side lower/upper bounds. */
   readonly minGridSide?: number;
   /** Adaptive-only: grid side lower/upper bounds. */
@@ -137,6 +143,8 @@ export interface GeneratedRound {
   readonly path: readonly Cell[];
   /** Impassable obstacle cells guaranteed to be disjoint from `path`. */
   readonly obstacles: readonly Cell[];
+  /** Active heading set for this round (4 = 90° turns, 8 = 45° diagonal turns). */
+  readonly directions: 4 | 8;
 }
 
 // ---------------------------------------------------------------------------

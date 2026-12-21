@@ -441,7 +441,22 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
           {state.phase === 'playing' ? (
             <>
               <View style={styles.statusRow}>
-                {state.targetItem !== null ? (
+                {state.roundMode === 'anomaly' && state.anomalyDeviation !== null ? (
+                  <View
+                    style={[
+                      styles.cueCard,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                    testID={testId(GAME_ID, 'target-cue')}
+                    accessibilityLabel="Odd one out round: find the glyph that differs from the others">
+                    <ThemedText
+                      type="bodyLarge"
+                      themeColor="text"
+                      testID={testId(GAME_ID, 'play-status')}>
+                      Find the odd glyph
+                    </ThemedText>
+                  </View>
+                ) : state.targetItem !== null ? (
                   <View
                     style={[
                       styles.cueCard,
@@ -475,6 +490,8 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
               <TileGrid
                 gridSize={gridSize}
                 items={state.items}
+                anomalyDeviation={state.anomalyDeviation}
+                targetIndex={state.targetIndex}
                 testID={testId(GAME_ID, 'grid')}
                 visualFor={visualFor}
                 onPressTile={handleTapTile}
@@ -506,6 +523,8 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
               <TileGrid
                 gridSize={gridSize}
                 items={state.items}
+                anomalyDeviation={state.anomalyDeviation}
+                targetIndex={state.targetIndex}
                 testID={testId(GAME_ID, 'round-result-grid')}
                 visualFor={visualFor}
                 disabled

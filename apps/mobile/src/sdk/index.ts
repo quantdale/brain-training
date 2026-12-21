@@ -25,6 +25,17 @@ export type {
   StaircaseState,
   AdaptiveChallengeHistoryDb,
 } from './adaptive';
+export {
+  recordSeenIds,
+  orderUnseenFirst,
+  selectUnseenFirst,
+  getSeenIds,
+  markSeenIds,
+  hydrateSeenIds,
+  configureSeenItemsStorage,
+  clearSeenIds,
+} from './seen-items';
+export type { SeenItemsStorageAdapter } from './seen-items';
 export { systemClock, createFakeClock, createMonotonicClock, Stopwatch } from './timing';
 export type { Clock, FakeClock } from './timing';
 export {

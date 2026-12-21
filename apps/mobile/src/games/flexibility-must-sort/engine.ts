@@ -13,8 +13,8 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'flexibility-must-sort' as const;
-export const GAME_VERSION = '1.1.0' as const;
-export const GENERATOR_VERSION = '1.1.0' as const;
+export const GAME_VERSION = '1.2.0' as const;
+export const GENERATOR_VERSION = '1.2.0' as const;
 export { SCORING_VERSION } from './versions';
 
 export type PrismRule = 'color' | 'shape' | 'count';
@@ -612,6 +612,12 @@ export interface PrismSortStats {
   readonly multiplier: number;
   readonly switchAttempts: number;
   readonly switchCorrect: number;
+  /** Sum of reaction times (ms) on strictly correct rule-switch trials (excluding opener). */
+  readonly switchCorrectRtMs: number;
+  /** Count of strictly correct stay (repeat-rule) trials (excluding opener). */
+  readonly stayCorrectCount: number;
+  /** Sum of reaction times (ms) on strictly correct stay trials (excluding opener). */
+  readonly stayCorrectRtMs: number;
   readonly totalReactionMs: number;
   readonly correctReactionMs: number;
   readonly lastReactionMs: number | null;
@@ -628,14 +634,34 @@ export const INITIAL_STATS: PrismSortStats = Object.freeze({
   multiplier: 1,
   switchAttempts: 0,
   switchCorrect: 0,
+  switchCorrectRtMs: 0,
+  stayCorrectCount: 0,
+  stayCorrectRtMs: 0,
   totalReactionMs: 0,
   correctReactionMs: 0,
   lastReactionMs: null,
 });
 
+/**
+ * Switch cost (ms): `meanSwitchRT - meanStayRT`, computed strictly on correct
+ * post-opener trials only (wrong answers and card timeouts are excluded).
+ * Returns `null` when either correct switch trials or correct stay trials are absent.
+ */
+export function computeSwitchCostMs(
+  stats: Pick<PrismSortStats, 'switchCorrect' | 'switchCorrectRtMs' | 'stayCorrectCount' | 'stayCorrectRtMs'>,
+): number | null {
+  if (stats.switchCorrect <= 0 || stats.stayCorrectCount <= 0) {
+    return null;
+  }
+  const meanSwitchRt = stats.switchCorrectRtMs / stats.switchCorrect;
+  const meanStayRt = stats.stayCorrectRtMs / stats.stayCorrectCount;
+  return Math.round(meanSwitchRt - meanStayRt);
+}
+
 export interface PrismSessionSummary {
   readonly accuracy: number;
   readonly switchAccuracy: number;
+  readonly switchCostMs: number | null;
   readonly avgReactionMs: number;
   readonly speedScore: number;
   readonly normalizedResult: number;
@@ -674,10 +700,12 @@ export function computeSessionSummary(
   const normalizedResult = clamp01(
     accuracy * 0.55 + switchAccuracy * 0.2 + speedScore * 0.25,
   );
+  const switchCostMs = computeSwitchCostMs(stats);
 
   return {
     accuracy,
     switchAccuracy,
+    switchCostMs,
     avgReactionMs,
     speedScore,
     normalizedResult,
@@ -869,6 +897,10 @@ export function prismSortReducer(
             )
           : { nextLevel: state.adaptiveLevel, nextCorrectRun: state.adaptiveCorrectRun };
 
+      const isOpener = card.index === 0;
+      const isSwitchTrial = !isOpener && card.ruleJustFlipped;
+      const isStayTrial = !isOpener && !card.ruleJustFlipped;
+
       const nextStats: PrismSortStats = {
         score: state.stats.score + outcome.pointsEarned,
         correct: state.stats.correct + (outcome.correct ? 1 : 0),
@@ -878,9 +910,15 @@ export function prismSortReducer(
         streak: outcome.nextStreak,
         bestStreak: Math.max(state.stats.bestStreak, outcome.nextStreak),
         multiplier: outcome.nextMultiplier,
-        switchAttempts: state.stats.switchAttempts + (card.ruleJustFlipped ? 1 : 0),
+        switchAttempts: state.stats.switchAttempts + (isSwitchTrial ? 1 : 0),
         switchCorrect:
-          state.stats.switchCorrect + (card.ruleJustFlipped && outcome.correct ? 1 : 0),
+          state.stats.switchCorrect + (isSwitchTrial && outcome.correct ? 1 : 0),
+        switchCorrectRtMs:
+          state.stats.switchCorrectRtMs + (isSwitchTrial && outcome.correct ? outcome.reactionMs : 0),
+        stayCorrectCount:
+          state.stats.stayCorrectCount + (isStayTrial && outcome.correct ? 1 : 0),
+        stayCorrectRtMs:
+          state.stats.stayCorrectRtMs + (isStayTrial && outcome.correct ? outcome.reactionMs : 0),
         totalReactionMs: state.stats.totalReactionMs + outcome.reactionMs,
         correctReactionMs:
           state.stats.correctReactionMs + (outcome.correct ? outcome.reactionMs : 0),
@@ -931,8 +969,11 @@ export function prismSortReducer(
         streak: 0,
         bestStreak: state.stats.bestStreak,
         multiplier: 1,
-        switchAttempts: state.stats.switchAttempts + (card.ruleJustFlipped ? 1 : 0),
+        switchAttempts: state.stats.switchAttempts + (card.index > 0 && card.ruleJustFlipped ? 1 : 0),
         switchCorrect: state.stats.switchCorrect,
+        switchCorrectRtMs: state.stats.switchCorrectRtMs,
+        stayCorrectCount: state.stats.stayCorrectCount,
+        stayCorrectRtMs: state.stats.stayCorrectRtMs,
         totalReactionMs: state.stats.totalReactionMs + timeoutMs,
         correctReactionMs: state.stats.correctReactionMs,
         lastReactionMs: timeoutMs,
@@ -1018,6 +1059,7 @@ export function prismSortReducer(
             ? getPrismAdaptiveLevel(forcedLvl).speedTargetMs
             : config.speedTargetMs;
         const fastRt = Math.round(speedTarget * 0.48);
+        const stayCount = Math.max(0, total - 1 - switchCount);
         return {
           ...state,
           phase: 'results',
@@ -1038,6 +1080,9 @@ export function prismSortReducer(
             multiplier: multiplierForStreak(total),
             switchAttempts: switchCount,
             switchCorrect: switchCount,
+            switchCorrectRtMs: fastRt * switchCount,
+            stayCorrectCount: stayCount,
+            stayCorrectRtMs: fastRt * stayCount,
             totalReactionMs: fastRt * total,
             correctReactionMs: fastRt * total,
             lastReactionMs: fastRt,
@@ -1065,6 +1110,9 @@ export function prismSortReducer(
           multiplier: 1,
           switchAttempts: switchCount,
           switchCorrect: 0,
+          switchCorrectRtMs: 0,
+          stayCorrectCount: 0,
+          stayCorrectRtMs: 0,
           totalReactionMs: slowRt * total,
           correctReactionMs: 0,
           lastReactionMs: slowRt,

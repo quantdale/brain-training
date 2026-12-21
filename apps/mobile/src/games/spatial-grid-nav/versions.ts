@@ -10,7 +10,7 @@
 import { packVersion } from '@/sdk/version-pack';
 
 // 1.3 fixes hardPlayed === 0 normalization cap (PR-17) so tiers without hard rounds can reach 1.0.
-export const SCORING_VERSION = '1.3.0';
+export const SCORING_VERSION = '1.4.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

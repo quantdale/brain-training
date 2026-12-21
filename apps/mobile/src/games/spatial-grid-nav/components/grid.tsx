@@ -11,11 +11,13 @@
  *    (respecting `useReducedMotion()`).
  */
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Rect } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { usePrefersReducedMotion } from '@/components/game-ui';
 import { AppIcon } from '@/components/ui/app-icon';
+import { hitSlopToTouchTarget } from '@/platform';
 import { testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
@@ -24,33 +26,42 @@ import { useTheme } from '@/hooks/use-theme';
 import { GAME_ID, cellsEqual } from '../types';
 import type { Cell, Command, Dir } from '../types';
 
-/** Unicode arrow glyphs per facing direction. */
+/** Unicode arrow glyphs per facing direction (4-way + 8-way diagonals). */
 export const DIR_ARROW: Readonly<Record<Dir, string>> = {
   N: '↑',
+  NE: '↗',
   E: '→',
+  SE: '↘',
   S: '↓',
+  SW: '↙',
   W: '←',
+  NW: '↖',
 };
 
 /** Spoken direction names for screen readers (PR-19). */
 export const DIR_NAME: Readonly<Record<Dir, string>> = {
   N: 'north',
+  NE: 'northeast',
   E: 'east',
+  SE: 'southeast',
   S: 'south',
+  SW: 'southwest',
   W: 'west',
+  NW: 'northwest',
 };
 
-/** Human-readable label for a command. */
-export function commandLabel(command: Command): string {
+/** Human-readable label for a command (supports multi-step moves and 45° diagonal turns). */
+export function commandLabel(command: Command, directions: 4 | 8 = 4): string {
+  const steps = command.steps ?? 1;
   switch (command.type) {
     case 'forward':
-      return 'Move forward';
+      return steps > 1 ? `Move forward ${steps}` : 'Move forward';
     case 'back':
-      return 'Move back';
+      return steps > 1 ? `Move back ${steps}` : 'Move back';
     case 'left':
-      return 'Turn left';
+      return directions === 8 ? 'Turn left 45°' : 'Turn left';
     case 'right':
-      return 'Turn right';
+      return directions === 8 ? 'Turn right 45°' : 'Turn right';
   }
 }
 
@@ -98,9 +109,20 @@ export interface GridBoardProps {
   readonly accessibilityLabel?: string;
 }
 
-const DEFAULT_BOARD_SIZE = 264;
+export const DEFAULT_BOARD_SIZE = 328;
 const CELL_GAP = 4;
 const GLIDE_STEP_MS = 180;
+
+/**
+ * Compute responsive board pixel size so 5×5, 6×6, and 7×7 grids stay >= 44dp
+ * per cell whenever viewport width permits, clamped safely inside the screen.
+ */
+export function computeResponsiveBoardSize(side: number, windowWidth: number): number {
+  const minForTouchTarget = side * MIN_TOUCH_TARGET + CELL_GAP * Math.max(0, side - 1);
+  const desired = Math.max(DEFAULT_BOARD_SIZE, minForTouchTarget);
+  const maxForViewport = Math.max(264, Math.min(windowWidth - 24, 380));
+  return Math.min(desired, maxForViewport);
+}
 
 /** Build the PR-19 spoken accessibility label including start coordinates. */
 export function buildBoardAccessibilityLabel(
@@ -132,14 +154,17 @@ export function GridBoard({
   markers = [],
   onPressCell,
   disabled = false,
-  size = DEFAULT_BOARD_SIZE,
+  size,
   testID,
   accessibilityLabel,
 }: GridBoardProps) {
   const theme = useTheme();
   const reducedMotion = usePrefersReducedMotion();
+  const { width: windowWidth } = useWindowDimensions();
+  const boardSize = size ?? computeResponsiveBoardSize(side, windowWidth);
 
-  const cellStride = (size - CELL_GAP * (side - 1)) / side;
+  const cellStride = (boardSize - CELL_GAP * (side - 1)) / side;
+  const cellHitSlop = hitSlopToTouchTarget(cellStride);
   const tileRx = Math.min(8, Math.max(4, Math.round(cellStride * 0.16)));
 
   const cellLeft = (col: number) => col * (cellStride + CELL_GAP);
@@ -189,7 +214,7 @@ export function GridBoard({
       anim.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealPath, path, side, size, reducedMotion]);
+  }, [revealPath, path, side, boardSize, reducedMotion]);
 
   const markerAt = (row: number, col: number): GridMarker | undefined =>
     markers.find((m) => m.cell.row === row && m.cell.col === col);
@@ -209,14 +234,14 @@ export function GridBoard({
 
   return (
     <View
-      style={[styles.boardWrap, { width: size, height: size }]}
+      style={[styles.boardWrap, { width: boardSize, height: boardSize }]}
       testID={testID}
       accessibilityLabel={resolvedLabel}>
       {/* Vector board layer: tiles, hatched obstacles, and revealed path */}
       <Svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
+        width={boardSize}
+        height={boardSize}
+        viewBox={`0 0 ${boardSize} ${boardSize}`}
         style={styles.svgLayer}
         pointerEvents="none">
         {Array.from({ length: side * side }, (_, index) => {
@@ -357,6 +382,7 @@ export function GridBoard({
               accessibilityLabel={cellA11yLabel}
               accessibilityState={{ disabled: !interactive }}
               disabled={!interactive}
+              hitSlop={cellHitSlop}
               onPress={() => onPressCell(cell)}
               style={({ pressed }) => [
                 styles.cellOverlay,
@@ -408,11 +434,12 @@ export function GridBoard({
 
 export interface CommandListProps {
   readonly commands: readonly Command[];
+  readonly directions?: 4 | 8;
   readonly testID: string;
 }
 
 /** Readable list of the command sequence. */
-export function CommandList({ commands, testID }: CommandListProps) {
+export function CommandList({ commands, directions = 4, testID }: CommandListProps) {
   return (
     <View style={styles.commandList} testID={testID}>
       {commands.map((command, i) => (
@@ -420,7 +447,7 @@ export function CommandList({ commands, testID }: CommandListProps) {
           key={i}
           type="bodyLarge"
           testID={testId(GAME_ID, 'command', String(i))}>
-          {`${i + 1}. ${commandLabel(command)}`}
+          {`${i + 1}. ${commandLabel(command, directions)}`}
         </ThemedText>
       ))}
     </View>

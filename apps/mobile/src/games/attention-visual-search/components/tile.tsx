@@ -20,7 +20,9 @@ import { Radii, Spacing } from '@/constants/theme';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { useTheme } from '@/hooks/use-theme';
 
+import { describeAnomalyGlyph, type AnomalyGlyphSpec } from '../anomaly';
 import { GAME_ID } from '../types';
+import { AnomalyGlyph } from './anomaly-glyph-view';
 import {
   describeConjunctionItem,
   type ConjunctionItem,
@@ -34,8 +36,10 @@ const FALLBACK_ITEM: ConjunctionItem = { shape: 'circle', tone: 'cobalt' };
 export interface TileProps {
   /** 0-based tile index; also the stable part of the semantic testID. */
   index: number;
-  /** Conjunction stimulus rendered inside this cell. */
+  /** Conjunction stimulus rendered inside this cell (conjunction rounds). */
   item?: ConjunctionItem;
+  /** Structural anomaly spec rendered inside this cell (anomaly rounds). */
+  anomalySpec?: AnomalyGlyphSpec;
   visual: TileVisualState;
   disabled?: boolean;
   /** Responsive glyph size in dp (~55–62% of the rendered tile size). */
@@ -47,6 +51,7 @@ export interface TileProps {
 export const Tile = memo(function Tile({
   index,
   item = FALLBACK_ITEM,
+  anomalySpec,
   visual,
   disabled = false,
   glyphSize = 36,
@@ -81,8 +86,8 @@ export const Tile = memo(function Tile({
         ? { icon: 'close' as const, backgroundColor: theme.danger, color: theme.dangerOn }
         : null;
 
-  // Describe the visible two-feature conjunction (never classify "target").
-  const appearance = describeConjunctionItem(item);
+  // Describe the visible structural features (never classify "target" or "odd").
+  const appearance = anomalySpec ? describeAnomalyGlyph(anomalySpec) : describeConjunctionItem(item);
   const verdictSuffix =
     visual === 'error' ? ', incorrect' : visual === 'reveal' ? ', missed match' : '';
 
@@ -104,7 +109,11 @@ export const Tile = memo(function Tile({
         },
         pressed && !disabled && styles.dim,
       ]}>
-      <ConjunctionGlyph item={item} size={glyphSize} />
+      {anomalySpec ? (
+        <AnomalyGlyph spec={anomalySpec} size={glyphSize} surfaceColor={backgroundColor} />
+      ) : (
+        <ConjunctionGlyph item={item} size={glyphSize} />
+      )}
       {verdict ? (
         <View
           style={[styles.verdict, { backgroundColor: verdict.backgroundColor }]}

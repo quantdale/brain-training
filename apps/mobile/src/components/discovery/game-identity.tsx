@@ -73,12 +73,6 @@ const FAMILY_MOTIFS: Readonly<Record<GameIdentityFamily, IdentityMotif>> = {
  * and can be localized later, while ids are the catalog's durable identity.
  */
 export const GAME_IDENTITIES = {
-  'attention-odd-one-out': {
-    family: 'attention-visual-search',
-    motif: 'search',
-    verb: 'Scan',
-    interaction: 'Scan the board and tap the one item that breaks the pattern.',
-  },
   'attention-sustained-vigilance': {
     family: 'attention-visual-search',
     motif: 'search',
@@ -91,17 +85,11 @@ export const GAME_IDENTITIES = {
     verb: 'Track',
     interaction: 'Track the named symbols as the board scrambles, then pick them out.',
   },
-  'attention-target-count': {
-    family: 'attention-visual-search',
-    motif: 'search',
-    verb: 'Count',
-    interaction: 'Count the highlighted targets in a flash of symbols, then choose the total.',
-  },
   'attention-visual-search': {
     family: 'attention-visual-search',
     motif: 'search',
     verb: 'Find',
-    interaction: 'Find the odd tile and tap it before the clock runs out.',
+    interaction: 'Find the matching target or odd glyph and tap it before the clock runs out.',
   },
 
   memory: {
@@ -128,36 +116,12 @@ export const GAME_IDENTITIES = {
     verb: 'Remember',
     interaction: 'Remember your signal symbols, then tap SIGNAL when one appears.',
   },
-  'memory-running-order': {
-    family: 'memory-recall',
-    motif: 'recall',
-    verb: 'Hold',
-    interaction: 'Watch the stream, then recall only the last symbols in order.',
-  },
 
   'speed-order-sweep': {
     family: 'speed-reaction',
     motif: 'reaction',
     verb: 'Sweep',
     interaction: 'Sweep the numbers from smallest to largest before the timer drains.',
-  },
-  'speed-quick-compare': {
-    family: 'speed-reaction',
-    motif: 'reaction',
-    verb: 'Compare',
-    interaction: 'Compare two values and make the right fast decision.',
-  },
-  'speed-reaction-time': {
-    family: 'speed-reaction',
-    motif: 'reaction',
-    verb: 'React',
-    interaction: 'React to the signal and tap as quickly as you can.',
-  },
-  'speed-tap-rush': {
-    family: 'speed-reaction',
-    motif: 'reaction',
-    verb: 'Tap',
-    interaction: 'Tap each target before its window closes to keep the streak alive.',
   },
 
   'math-equation-builder': {
@@ -171,12 +135,6 @@ export const GAME_IDENTITIES = {
     motif: 'input',
     verb: 'Solve',
     interaction: 'Solve each arithmetic problem against the clock.',
-  },
-  'math-missing-operator': {
-    family: 'math-structured-input',
-    motif: 'input',
-    verb: 'Complete',
-    interaction: 'Complete the equation by choosing the operator that makes it true.',
   },
   'math-number-line-estimation': {
     family: 'math-structured-input',
@@ -197,24 +155,6 @@ export const GAME_IDENTITIES = {
     verb: 'Connect',
     interaction: 'Connect the sentence to the word that fits its context.',
   },
-  'language-sentence-builder': {
-    family: 'language-association-context',
-    motif: 'association',
-    verb: 'Arrange',
-    interaction: 'Arrange the scrambled words into the correct sentence.',
-  },
-  'language-word-chain': {
-    family: 'language-association-context',
-    motif: 'association',
-    verb: 'Link',
-    interaction: 'Link each word to the next by its starting letter.',
-  },
-  'language-word-scramble': {
-    family: 'language-association-context',
-    motif: 'association',
-    verb: 'Unscramble',
-    interaction: 'Unscramble the letters using the category hint.',
-  },
 
   'logic-code-cracker': {
     family: 'logic-deduction',
@@ -233,12 +173,6 @@ export const GAME_IDENTITIES = {
     motif: 'deduction',
     verb: 'Predict',
     interaction: 'Predict the next term by spotting the sequence pattern.',
-  },
-  'logic-order-path': {
-    family: 'logic-deduction',
-    motif: 'deduction',
-    verb: 'Place',
-    interaction: 'Place each item in the one order allowed by the precedence clues.',
   },
   'logic-rule-grid': {
     family: 'logic-deduction',
@@ -259,19 +193,7 @@ export const GAME_IDENTITIES = {
     verb: 'Switch',
     interaction: 'Switch between ink and word rules while naming the ink color.',
   },
-  'flexibility-task-switch': {
-    family: 'flexibility-rule-switching',
-    motif: 'switching',
-    verb: 'Alternate',
-    interaction: 'Alternate between micro-tasks and manage the cost of each switch.',
-  },
 
-  'spatial-coordinate-turn': {
-    family: 'spatial-transformation',
-    motif: 'transformation',
-    verb: 'Orient',
-    interaction: 'Follow turns and moves, then choose which way you finish facing.',
-  },
   'spatial-fold-match': {
     family: 'spatial-transformation',
     motif: 'transformation',

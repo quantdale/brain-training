@@ -23,7 +23,7 @@ export const GRID_RECALL_DIFFICULTY_PARAMS: Readonly<
  expert: { gridSize: 36, initialTargetCount: 12, studyMs: 1300, rounds: 7 },
 };
 
-/** Adaptive tuning: neutral 4×4 board; target count moves within [3, 12]. */
+/** Adaptive tuning: neutral 4×4 board; target count moves within [3, 10] (reachable over 6 rounds from 5). */
 export const ADAPTIVE_PARAMS: Readonly<GridRecallDifficultyParams> =
  Object.freeze({
   gridSize: 16,
@@ -31,7 +31,7 @@ export const ADAPTIVE_PARAMS: Readonly<GridRecallDifficultyParams> =
   studyMs: 1700,
   rounds: 6,
   minTargetCount: 3,
-  maxTargetCount: 12,
+  maxTargetCount: 10,
  });
 
 /** Canonical parameters for a level (fresh object; never the frozen defaults). */

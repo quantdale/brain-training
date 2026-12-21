@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createFakeClock, createInMemoryTutorialStore, liveAudioHaptics, testId } from '@/sdk';
 import type { CompleteSessionInput } from '@/db';
-import ColorStroopScreen from '../screen';
+import ColorStroopScreen, { FEEDBACK_AUTO_ADVANCE_MS } from '../screen';
 import type { ColorStroopRawResult } from '../types';
 import { colorStroopGameReducer } from '../reducer';
 import { GAME_ID, createInitialColorStroopState, inputStamp } from '../types';
@@ -112,15 +112,17 @@ describe('Color Stroop actual deadline', () => {
   });
 
   it('counts a delivered native answer once, keeps stale callbacks silent, and permits the fresh next trial immediately', async () => {
-    await renderPlaying();
+    const clock = await renderPlaying();
     const trials = start().trials;
     const oldPress = capturePress(testId(GAME_ID, `answer-buttons-${trials[0].correctAnswer}`));
     const feedback = jest.spyOn(liveAudioHaptics, 'playSfx');
     await act(async () => { oldPress(); oldPress(); });
     expect(feedback).toHaveBeenCalledTimes(1);
     expect(screen.getByText('0ms')).toBeOnTheScreen();
-    const oldNext = capturePress(testId(GAME_ID, 'next-trial'));
-    await act(async () => { oldNext(); oldNext(); });
+    await act(async () => {
+      clock.advance(FEEDBACK_AUTO_ADVANCE_MS);
+      jest.advanceTimersByTime(FEEDBACK_AUTO_ADVANCE_MS);
+    });
     expect(screen.getByTestId(testId(GAME_ID, 'trial', '2'))).toBeOnTheScreen();
     await act(async () => { oldPress(); });
     expect(screen.queryByText('Correct!')).toBeNull();
@@ -152,7 +154,10 @@ describe('Color Stroop actual deadline', () => {
     const trials = start().trials;
     for (let trial = 0; trial < 4; trial += 1) {
       await fireEvent.press(screen.getByTestId(testId(GAME_ID, `answer-buttons-${trials[trial].correctAnswer}`)));
-      await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
+      await act(async () => {
+        clock.advance(FEEDBACK_AUTO_ADVANCE_MS);
+        jest.advanceTimersByTime(FEEDBACK_AUTO_ADVANCE_MS);
+      });
     }
     expect(screen.getByText('RULE FLIP')).toBeOnTheScreen();
     const oldWakeup = scheduled.mock.calls.filter(([, ms]) => ms === 1500).at(-1)![0] as () => void;
@@ -188,12 +193,18 @@ describe('Color Stroop actual deadline', () => {
     clock.advance(500);
     const current = capturePress(id);
     await act(async () => { prePause(); current(); current(); });
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
+    await act(async () => {
+      clock.advance(FEEDBACK_AUTO_ADVANCE_MS);
+      jest.advanceTimersByTime(FEEDBACK_AUTO_ADVANCE_MS);
+    });
     clock.advance(100);
     const wrong = trials[1].correctAnswer === 'red' ? 'blue' : 'red';
     const wrongPress = capturePress(testId(GAME_ID, `answer-buttons-${wrong}`));
     await act(async () => { wrongPress(); wrongPress(); });
-    await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'next-trial')));
+    await act(async () => {
+      clock.advance(FEEDBACK_AUTO_ADVANCE_MS);
+      jest.advanceTimersByTime(FEEDBACK_AUTO_ADVANCE_MS);
+    });
     clock.advance(1500);
     // A delayed native answer at equality takes the timeout path, not a sample.
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, `answer-buttons-${trials[2].correctAnswer}`)));
@@ -207,7 +218,7 @@ describe('Color Stroop actual deadline', () => {
     expect(raw.avgResponseTimeMs).toBe(correctFirst ? 1000 : null);
     expect(raw.fastestResponseMs).toBe(correctFirst ? 1000 : null);
     expect(raw.diagnosticMetadata.pausedDurationMs).toBe(5000);
-    expect(raw.scoringVersion).toBe('1.7.0');
+    expect(raw.scoringVersion).toBe('1.8.0');
   });
 
 });

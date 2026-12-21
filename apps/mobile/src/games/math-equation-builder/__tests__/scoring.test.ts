@@ -73,8 +73,8 @@ describe('puzzleScore', () => {
 });
 
 describe('partialCreditScore', () => {
-  it('returns 50', () => {
-    expect(partialCreditScore()).toBe(50);
+  it('returns 0 (no raw-score farming on wrong answers)', () => {
+    expect(partialCreditScore()).toBe(0);
   });
 });
 

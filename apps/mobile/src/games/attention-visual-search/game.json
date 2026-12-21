@@ -5,10 +5,10 @@
   "secondaryDomains": [
     "Speed"
   ],
-  "description": "Match the target cue card's shape and pattern in the grid — fast, before the clock runs out.",
+  "description": "Match the target cue or spot the structural odd glyph in the grid before the clock runs out.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "2.0.0",
-  "generatorVersion": "2.0.0",
+  "gameVersion": "2.1.0",
+  "generatorVersion": "2.1.0",
   "contentVersion": null,
   "hasTutorial": true
 }

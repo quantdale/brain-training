@@ -25,6 +25,11 @@ const STATS: ColorStroopStats = {
   correctResponseSamples: 10,
   totalResponseTimeMs: 9600,
   fastestResponseMs: 350,
+  totalTrialSpeedBonus: 4.8,
+  congruentResponseSamples: 5,
+  congruentTotalResponseMs: 4200,
+  incongruentResponseSamples: 5,
+  incongruentTotalResponseMs: 5400,
 };
 
 function buildRaw(overrides: Partial<Parameters<typeof buildColorStroopRawResult>[0]> = {}): ColorStroopRawResult {

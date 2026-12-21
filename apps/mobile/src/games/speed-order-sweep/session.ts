@@ -55,7 +55,8 @@ export interface BuildRawResultInput {
  * per the SDK generator rule and constitution §21.
  */
 export function buildOrderSweepRawResult(input: BuildRawResultInput): OrderSweepRawResult {
-  const totalTokens = input.params.count * input.params.rounds;
+  const dealtTokens = input.stats.tokensCleared + input.stats.tokensExpired;
+  const totalTokens = Math.max(input.params.count * input.params.rounds, dealtTokens);
   const generatorInfo = {
     rounds: input.params.rounds,
     count: input.params.count,

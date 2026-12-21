@@ -19,14 +19,16 @@
  *
  *   clearRatio = tokensCleared / totalTokens                (0 when nothing dealt)
  *   meanSpeed  = mean(speedFactor) over cleared tokens      (0 when nothing cleared)
- *   value      = 0.6 * clearRatio + 0.4 * meanSpeed         (clamped 0..1)
+ *   precision  = tokensCleared / max(1, tokensCleared + wrongTaps)
+ *   value      = (0.6 * clearRatio + 0.4 * meanSpeed) * precision (clamped 0..1)
  *
  * Clearing the board dominates because the task is completion (did the sweep
- * finish inside the window); meanSpeed rewards fast, confident sweeps. A
- * perfect session with instant clears reaches 1.0, a session that clears
- * nothing reaches 0. Difficulty is deliberately NOT folded into the value —
- * it is recorded on the raw result / diagnostic metadata so the Phase-2
- * rating pipeline can weight it.
+ * finish inside the window); meanSpeed rewards fast, confident sweeps; precision
+ * closes blind-mashing exploits (clearing every token by spamming wrong tiles
+ * collapses toward 0). A perfect session with instant clears and zero wrong taps
+ * reaches 1.0, a session that clears nothing reaches 0. Difficulty is deliberately
+ * NOT folded into the value — it is recorded on the raw result / diagnostic
+ * metadata so the Phase-2 rating pipeline can weight it.
  */
 import { canonicalClamp01 as clamp01 } from '@/sdk';
 import type { NormalizeContext, NormalizedPerformance, PerformanceNormalizer } from '@/sdk';
@@ -90,6 +92,13 @@ export function clearRatioOf(tokensCleared: number, totalTokens: number): number
   return totalTokens > 0 ? tokensCleared / totalTokens : 0;
 }
 
+/** Tap precision: tokensCleared / max(1, tokensCleared + wrongTaps), clamped to [0, 1]. */
+export function precisionOf(tokensCleared: number, wrongTaps: number): number {
+  const cleared = Number.isFinite(tokensCleared) ? Math.max(0, tokensCleared) : 0;
+  const wrong = Number.isFinite(wrongTaps) ? Math.max(0, wrongTaps) : 0;
+  return clamp01(cleared / Math.max(1, cleared + wrong));
+}
+
 /** Mean of a numeric list; null for an empty list. */
 export function meanOf(values: readonly number[]): number | null {
   if (values.length === 0) {
@@ -137,7 +146,8 @@ export function normalizeOrderSweepResult(
   // The raw result persists the final mean speed (already a clamped-factor
   // mean computed at build time); it does not carry the per-token array.
   const speed = clamp01(raw.meanSpeed);
-  const value = clamp01(0.6 * clear + 0.4 * speed);
+  const precision = precisionOf(raw.tokensCleared, raw.wrongTaps);
+  const value = clamp01((0.6 * clear + 0.4 * speed) * precision);
   return { value, scale: '0..1', raw: { ...raw } };
 }
 

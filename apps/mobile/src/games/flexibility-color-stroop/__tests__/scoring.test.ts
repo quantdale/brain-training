@@ -11,6 +11,7 @@ import {
   perfectSessionScore,
   speedBonus,
   speedBonusPoints,
+  stroopInterferenceMs,
   trialScore,
 } from '../scoring';
 import { ADAPTIVE_PARAMS, COLOR_STROOP_DIFFICULTY_PARAMS } from '../difficulty';
@@ -328,5 +329,32 @@ describe('normalizeColorStroopResult (documented formula)', () => {
     );
     // floor(15 / 4) = 3 → identical result for this shape.
     expect(withoutField.value).toBe(withField.value);
+  });
+
+  it('uses per-trial meanTrialSpeedBonus instead of retroactively re-grading against final Adaptive stimulusMs', () => {
+    // Suppose early Adaptive trials ran at 1500ms window and were answered at 750ms
+    // (speedBonus(750, 1500) = 0.667), then final trial tightened to 1000ms.
+    // Grading against the final 1000ms window would only give speedBonus(750, 1000) = 0.333.
+    const perTrialSpeed = speedBonus(750, 1500);
+    const normalized = normalizeColorStroopResult(
+      rawResult({
+        difficulty: 'adaptive',
+        trialsPlayed: 15,
+        correctTrials: 15,
+        postFlipCorrect: 3,
+        totalFlips: 3,
+        avgResponseTimeMs: 750,
+        meanTrialSpeedBonus: perTrialSpeed,
+        generatorInfo: { stimulusMs: 1000 },
+      }),
+      { gameId: 'flexibility-color-stroop', difficulty: 'adaptive', durationMs: 0 },
+    );
+    expect(normalized.value).toBeCloseTo(1 * (0.4 + 0.3 * perTrialSpeed + 0.3 * 1), 6);
+  });
+
+  it('computes Stroop Interference (incongruentMeanMs - congruentMeanMs)', () => {
+    expect(stroopInterferenceMs(1000, 2, 1800, 2)).toBe(400);
+    expect(stroopInterferenceMs(0, 0, 1200, 2)).toBeNull();
+    expect(stroopInterferenceMs(1200, 2, 0, 0)).toBeNull();
   });
 });

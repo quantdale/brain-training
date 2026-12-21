@@ -25,20 +25,6 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
-    id: "attention-odd-one-out",
-    name: "Odd One Out",
-    primaryCategory: "Attention",
-    secondaryDomains: [
-    "Speed"
-  ],
-    description: "Every board hides exactly one odd item — find it and tap it before the timer runs out.",
-    sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "2.0.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
     id: "attention-sustained-vigilance",
     name: "Signal Watch",
     primaryCategory: "Attention",
@@ -67,30 +53,16 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
-    id: "attention-target-count",
-    name: "Target Count",
-    primaryCategory: "Attention",
-    secondaryDomains: [
-    "Speed"
-  ],
-    description: "A grid briefly shows a mix of symbols. Quickly count how many of the highlighted target symbol appear, then pick the right number. Trains selective attention and numerosity under time pressure.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.4.0",
-    generatorVersion: "2.0.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
     id: "attention-visual-search",
     name: "Visual Search",
     primaryCategory: "Attention",
     secondaryDomains: [
     "Speed"
   ],
-    description: "Match the target cue card's shape and pattern in the grid — fast, before the clock runs out.",
+    description: "Match the target cue or spot the structural odd glyph in the grid before the clock runs out.",
     sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "2.0.0",
+    gameVersion: "2.1.0",
+    generatorVersion: "2.1.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -98,13 +70,11 @@ export const registry: readonly GameDefinition[] = [
     id: "flexibility-card-sort",
     name: "Card Sort",
     primaryCategory: "Flexibility",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Match cards by the active rule — the rule keeps switching, so stay flexible. Some stretches hide the rule entirely: infer it from which sorts keep or reject.",
     sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "2.0.0",
+    gameVersion: "2.1.0",
+    generatorVersion: "2.1.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -113,13 +83,12 @@ export const registry: readonly GameDefinition[] = [
     name: "Color Stroop",
     primaryCategory: "Flexibility",
     secondaryDomains: [
-    "Attention",
     "Speed"
   ],
     description: "Identify the ink color of color words, tracking rule flips between 'ink' and 'word' modes.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.4.0",
-    generatorVersion: "1.2.0",
+    gameVersion: "1.5.0",
+    generatorVersion: "1.3.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -128,26 +97,11 @@ export const registry: readonly GameDefinition[] = [
     name: "Prism Sort",
     primaryCategory: "Flexibility",
     secondaryDomains: [
-    "Speed",
-    "Attention"
+    "Speed"
   ],
     description: "Sort incoming prism relics into the left or right sanctuary — and adapt instantly whenever the Aurora Rule flips.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.1.0",
-    generatorVersion: "1.1.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "flexibility-task-switch",
-    name: "Task Switch",
-    primaryCategory: "Flexibility",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Alternate between micro-tasks using the cue. Switching tasks is the challenge — accuracy and switch cost matter more than speed.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.4.0",
+    gameVersion: "1.2.0",
     generatorVersion: "1.2.0",
     contentVersion: null,
     hasTutorial: true,
@@ -156,14 +110,12 @@ export const registry: readonly GameDefinition[] = [
     id: "language-brevity-trim",
     name: "Brevity Trim",
     primaryCategory: "Language",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Tap out redundant filler words to sharpen each sentence into crisp, clear prose before time runs out.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.1.0",
-    generatorVersion: "1.1.0",
-    contentVersion: "1.0.0",
+    gameVersion: "1.2.0",
+    generatorVersion: "1.2.0",
+    contentVersion: "2.0.0",
     hasTutorial: true,
   },
   {
@@ -178,55 +130,10 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
-    id: "language-sentence-builder",
-    name: "Sentence Builder",
-    primaryCategory: "Language",
-    secondaryDomains: [
-    "Attention",
-    "Speed"
-  ],
-    description: "Rebuild scrambled sentences by tapping words in the correct order.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.4.0",
-    generatorVersion: "1.3.0",
-    contentVersion: "1.3.0",
-    hasTutorial: true,
-  },
-  {
-    id: "language-word-chain",
-    name: "Word Chain",
-    primaryCategory: "Language",
-    secondaryDomains: [
-    "Memory"
-  ],
-    description: "Complete each word chain: every next word starts with the last letter of the one before it. Pick the missing links before time runs out.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.2.0",
-    generatorVersion: "1.2.0",
-    contentVersion: "1.4.0",
-    hasTutorial: true,
-  },
-  {
-    id: "language-word-scramble",
-    name: "Word Scramble",
-    primaryCategory: "Language",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Unscramble the letters to form the correct word using the category hint.",
-    sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "1.3.0",
-    contentVersion: "1.1.0",
-    hasTutorial: true,
-  },
-  {
     id: "logic-code-cracker",
     name: "Code Cracker",
     primaryCategory: "Logic & Problem Solving",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Crack a hidden color code using logic and deduction. Get feedback on each guess to narrow down the solution.",
     sdkVersion: "0.1.0",
     gameVersion: "1.2.0",
@@ -260,23 +167,10 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
-    id: "logic-order-path",
-    name: "Order Path",
-    primaryCategory: "Logic & Problem Solving",
-    description: "Use the precedence clues to place every item in the one valid order. Each step has exactly one item that can go next.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.2.0",
-    generatorVersion: "1.1.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
     id: "logic-rule-grid",
     name: "Rule Grid",
     primaryCategory: "Logic & Problem Solving",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "A Latin grid: every row and column contains each symbol exactly once. Several cells are hidden — deduce the asked cell by chaining constraints. Hard and Expert require dependent deduction, not just independent lookups.",
     sdkVersion: "0.1.0",
     gameVersion: "1.3.0",
@@ -294,9 +188,9 @@ export const registry: readonly GameDefinition[] = [
   ],
     description: "Group the tangled tiles into hidden sets of four linked concepts — watch out for clever red herrings.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.1.0",
-    generatorVersion: "1.1.0",
-    contentVersion: "1.0.0",
+    gameVersion: "1.2.0",
+    generatorVersion: "1.2.0",
+    contentVersion: "2.0.0",
     hasTutorial: true,
   },
   {
@@ -323,8 +217,8 @@ export const registry: readonly GameDefinition[] = [
   ],
     description: "Build an equation using all the given numbers and operators to reach the target number.",
     sdkVersion: "0.1.0",
-    gameVersion: "2.1.0",
-    generatorVersion: "2.3.0",
+    gameVersion: "2.2.0",
+    generatorVersion: "2.4.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -335,24 +229,10 @@ export const registry: readonly GameDefinition[] = [
     secondaryDomains: [
     "Speed"
   ],
-    description: "Solve arithmetic problems against the clock — every problem is validated to have an exact, non-negative answer.",
+    description: "Race the clock to solve crisp mental arithmetic — build streaks as the pace and numbers climb.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.4.0",
-    generatorVersion: "1.3.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "math-missing-operator",
-    name: "Missing Operator",
-    primaryCategory: "Math",
-    secondaryDomains: [
-    "Logic & Problem Solving"
-  ],
-    description: "Find the operator that makes the equation true — the numbers grow and the clock shrinks.",
-    sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "2.0.0",
+    gameVersion: "1.5.0",
+    generatorVersion: "1.4.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -388,12 +268,10 @@ export const registry: readonly GameDefinition[] = [
     id: "memory",
     name: "Memory",
     primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Watch the constellation path light up, then trace it back across Path, Reverse, Blind, and Timed rounds.",
     sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
+    gameVersion: "2.1.0",
     generatorVersion: "2.0.0",
     contentVersion: null,
     hasTutorial: true,
@@ -402,13 +280,11 @@ export const registry: readonly GameDefinition[] = [
     id: "memory-grid-recall",
     name: "Grid Recall",
     primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Study a pattern of highlighted cells, then rebuild it from memory after the board is hidden. More cells and bigger grids as you improve.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.3.0",
-    generatorVersion: "1.0.0",
+    gameVersion: "1.4.0",
+    generatorVersion: "1.1.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -416,9 +292,7 @@ export const registry: readonly GameDefinition[] = [
     id: "memory-nback-pulse",
     name: "Echo Pulse",
     primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Watch lanterns illuminate one by one on the garden grid and judge whether each pulse matches the lantern from N steps ago.",
     sdkVersion: "0.1.0",
     gameVersion: "1.1.0",
@@ -430,9 +304,7 @@ export const registry: readonly GameDefinition[] = [
     id: "memory-pair-recall",
     name: "Pair Recall",
     primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Learn which partner each shape is paired with, then recall the partners from cued prompts. Shapes come back with NEW partners between rounds, so stale pairings become traps.",
     sdkVersion: "0.1.0",
     gameVersion: "1.2.0",
@@ -444,42 +316,11 @@ export const registry: readonly GameDefinition[] = [
     id: "memory-prospective-cue",
     name: "Cue Keeper",
     primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Memorize which symbols are your signals, then tap SIGNAL the moment one appears in a fast stream — with no on-screen reminders. New signals join between rounds while old ones retire, so stale intentions become traps.",
     sdkVersion: "0.1.0",
     gameVersion: "1.4.0",
     generatorVersion: "1.0.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "memory-running-order",
-    name: "Running Order",
-    primaryCategory: "Memory",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Watch a stream of symbols, then recall the LAST few in order. Older items are just distractors — hold only what matters.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.3.0",
-    generatorVersion: "1.2.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "spatial-coordinate-turn",
-    name: "Coordinate Turn",
-    primaryCategory: "Spatial",
-    secondaryDomains: [
-    "Attention",
-    "Logic & Problem Solving"
-  ],
-    description: "Follow relative turn and move instructions, then say which way you end up facing.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.2.0",
-    generatorVersion: "1.2.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -501,13 +342,11 @@ export const registry: readonly GameDefinition[] = [
     id: "spatial-grid-nav",
     name: "Grid Navigator",
     primaryCategory: "Spatial",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Follow a marker through move and turn commands, then tap its final cell on the grid.",
+    secondaryDomains: [],
+    description: "Follow a marker through move and turn commands, including 45° diagonal turns and multi-step moves, then tap its final cell.",
     sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "1.1.0",
+    gameVersion: "2.1.0",
+    generatorVersion: "2.0.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -515,9 +354,7 @@ export const registry: readonly GameDefinition[] = [
     id: "spatial-mental-rotation",
     name: "Mental Rotation",
     primaryCategory: "Spatial",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Decide whether the candidate shape is a rotated copy of the target — or a different shape.",
     sdkVersion: "0.1.0",
     gameVersion: "1.2.0",
@@ -530,8 +367,7 @@ export const registry: readonly GameDefinition[] = [
     name: "Mirror Mosaic",
     primaryCategory: "Spatial",
     secondaryDomains: [
-    "Memory",
-    "Attention"
+    "Memory"
   ],
     description: "Complete the reflected architectural mosaic across the glowing golden mirror axis before the stone courtyard seals.",
     sdkVersion: "0.1.0",
@@ -544,38 +380,8 @@ export const registry: readonly GameDefinition[] = [
     id: "speed-order-sweep",
     name: "Order Sweep",
     primaryCategory: "Speed",
-    secondaryDomains: [
-    "Attention"
-  ],
+    secondaryDomains: [],
     description: "Every number is on the board at once — sweep them from smallest to largest before the timer drains.",
-    sdkVersion: "0.1.0",
-    gameVersion: "1.3.0",
-    generatorVersion: "1.1.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "speed-quick-compare",
-    name: "Quick Compare",
-    primaryCategory: "Speed",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Two values, one fast decision: judge whether they match, which is larger, or which side sums to more — before the clock runs out.",
-    sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "3.0.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "speed-reaction-time",
-    name: "Reaction Time",
-    primaryCategory: "Speed",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Watch for the signal and tap as fast as you can — how quick is your reaction?",
     sdkVersion: "0.1.0",
     gameVersion: "1.4.0",
     generatorVersion: "1.2.0",
@@ -587,27 +393,12 @@ export const registry: readonly GameDefinition[] = [
     name: "Current Match",
     primaryCategory: "Speed",
     secondaryDomains: [
-    "Memory",
-    "Attention"
+    "Memory"
   ],
     description: "Judge at lightning speed whether each carved reef emblem matches the one shown right before it to build huge streaks.",
     sdkVersion: "0.1.0",
-    gameVersion: "1.1.0",
-    generatorVersion: "1.1.0",
-    contentVersion: null,
-    hasTutorial: true,
-  },
-  {
-    id: "speed-tap-rush",
-    name: "Tap Rush",
-    primaryCategory: "Speed",
-    secondaryDomains: [
-    "Attention"
-  ],
-    description: "Targets pop up one at a time — tap each one before its window closes to keep the streak alive.",
-    sdkVersion: "0.1.0",
-    gameVersion: "2.0.0",
-    generatorVersion: "2.0.0",
+    gameVersion: "1.2.0",
+    generatorVersion: "1.2.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -629,30 +420,22 @@ export const gameScreenLoaders: Record<
   () => Promise<{ default: ComponentType<GameScreenProps> }>
 > = {
   'attention-flanker-arrows': () => import('@/games/attention-flanker-arrows'),
-  'attention-odd-one-out': () => import('@/games/attention-odd-one-out'),
   'attention-sustained-vigilance': () => import('@/games/attention-sustained-vigilance'),
   'attention-symbol-tracker': () => import('@/games/attention-symbol-tracker'),
-  'attention-target-count': () => import('@/games/attention-target-count'),
   'attention-visual-search': () => import('@/games/attention-visual-search'),
   'flexibility-card-sort': () => import('@/games/flexibility-card-sort'),
   'flexibility-color-stroop': () => import('@/games/flexibility-color-stroop'),
   'flexibility-must-sort': () => import('@/games/flexibility-must-sort'),
-  'flexibility-task-switch': () => import('@/games/flexibility-task-switch'),
   'language-brevity-trim': () => import('@/games/language-brevity-trim'),
   'language-context-fit': () => import('@/games/language-context-fit'),
-  'language-sentence-builder': () => import('@/games/language-sentence-builder'),
-  'language-word-chain': () => import('@/games/language-word-chain'),
-  'language-word-scramble': () => import('@/games/language-word-scramble'),
   'logic-code-cracker': () => import('@/games/logic-code-cracker'),
   'logic-deduction-table': () => import('@/games/logic-deduction-table'),
   'logic-next-sequence': () => import('@/games/logic-next-sequence'),
-  'logic-order-path': () => import('@/games/logic-order-path'),
   'logic-rule-grid': () => import('@/games/logic-rule-grid'),
   'logic-word-connections': () => import('@/games/logic-word-connections'),
   'math-deal-hunter': () => import('@/games/math-deal-hunter'),
   'math-equation-builder': () => import('@/games/math-equation-builder'),
   'math-fast-math': () => import('@/games/math-fast-math'),
-  'math-missing-operator': () => import('@/games/math-missing-operator'),
   'math-number-line-estimation': () => import('@/games/math-number-line-estimation'),
   'math-value-ordering': () => import('@/games/math-value-ordering'),
   'memory': () => import('@/games/memory'),
@@ -660,15 +443,10 @@ export const gameScreenLoaders: Record<
   'memory-nback-pulse': () => import('@/games/memory-nback-pulse'),
   'memory-pair-recall': () => import('@/games/memory-pair-recall'),
   'memory-prospective-cue': () => import('@/games/memory-prospective-cue'),
-  'memory-running-order': () => import('@/games/memory-running-order'),
-  'spatial-coordinate-turn': () => import('@/games/spatial-coordinate-turn'),
   'spatial-fold-match': () => import('@/games/spatial-fold-match'),
   'spatial-grid-nav': () => import('@/games/spatial-grid-nav'),
   'spatial-mental-rotation': () => import('@/games/spatial-mental-rotation'),
   'spatial-mirror-mosaic': () => import('@/games/spatial-mirror-mosaic'),
   'speed-order-sweep': () => import('@/games/speed-order-sweep'),
-  'speed-quick-compare': () => import('@/games/speed-quick-compare'),
-  'speed-reaction-time': () => import('@/games/speed-reaction-time'),
   'speed-symbol-match': () => import('@/games/speed-symbol-match'),
-  'speed-tap-rush': () => import('@/games/speed-tap-rush'),
 };

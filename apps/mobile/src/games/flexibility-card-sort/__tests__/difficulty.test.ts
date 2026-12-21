@@ -46,7 +46,7 @@ describe('Flexibility difficulty parameter mapping', () => {
       numFills: 3,
       numDimensions: 4,
       rounds: 12,
-      switchEvery: 2,
+      switchEvery: 3,
       noticeMs: 1200,
       speedTargetMs: 4000,
       discoveryRate: 0.6,
@@ -58,11 +58,22 @@ describe('Flexibility difficulty parameter mapping', () => {
       numFills: 3,
       numDimensions: 4,
       rounds: 12,
-      switchEvery: 1,
+      switchEvery: 3,
       noticeMs: 900,
       speedTargetMs: 3000,
       discoveryRate: 0.75,
     });
+  });
+
+  it('enforces switchEvery >= 3 whenever discoveryRate > 0', () => {
+    for (const params of [...Object.values(FLEXIBILITY_DIFFICULTY_PARAMS), ADAPTIVE_PARAMS]) {
+      if (params.discoveryRate > 0) {
+        expect(params.switchEvery).toBeGreaterThanOrEqual(3);
+        if (params.minSwitchEvery !== undefined) {
+          expect(params.minSwitchEvery).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
   });
 
   it('weights discovery stretches heavier on hard/expert than normal', () => {
@@ -80,13 +91,13 @@ describe('Flexibility difficulty parameter mapping', () => {
       numCounts: 3,
       numFills: 3,
       numDimensions: 4,
-      rounds: 10,
-      switchEvery: 2,
+      rounds: 12,
+      switchEvery: 4,
       noticeMs: 1200,
       speedTargetMs: 4000,
       discoveryRate: 0.5,
-      minSwitchEvery: 1,
-      maxSwitchEvery: 4,
+      minSwitchEvery: 3,
+      maxSwitchEvery: 6,
     });
   });
 
@@ -135,33 +146,33 @@ describe('nextSwitchEvery', () => {
     expect(nextSwitchEvery('normal', 3, 0, fixed)).toBe(3);
   });
 
-  it('adaptive gets harder (shorter block) after a perfect block', () => {
-    expect(nextSwitchEvery('adaptive', 2, 1, adaptive)).toBe(1);
-    expect(nextSwitchEvery('adaptive', 1, 1, adaptive)).toBe(1); // clamped at min
+  it('adaptive gets harder (shorter block) after a perfect block while clamping >= 3 for discovery', () => {
+    expect(nextSwitchEvery('adaptive', 4, 1, adaptive)).toBe(3);
+    expect(nextSwitchEvery('adaptive', 3, 1, adaptive)).toBe(3); // clamped at min >= 3
   });
 
   it('adaptive gets easier (longer block) after a poor block', () => {
-    expect(nextSwitchEvery('adaptive', 2, 0.5, adaptive)).toBe(3);
-    expect(nextSwitchEvery('adaptive', 2, 0, adaptive)).toBe(3);
-    expect(nextSwitchEvery('adaptive', 4, 0.5, adaptive)).toBe(4); // clamped at max
+    expect(nextSwitchEvery('adaptive', 4, 0.5, adaptive)).toBe(5);
+    expect(nextSwitchEvery('adaptive', 4, 0, adaptive)).toBe(5);
+    expect(nextSwitchEvery('adaptive', 6, 0.5, adaptive)).toBe(6); // clamped at max
   });
 
   it('adaptive holds when the block was mixed', () => {
-    expect(nextSwitchEvery('adaptive', 2, 0.75, adaptive)).toBe(2);
+    expect(nextSwitchEvery('adaptive', 4, 0.75, adaptive)).toBe(4);
   });
 });
 
 describe('sessionChallengeRating', () => {
   it('reports the SDK default rating for fixed levels', () => {
     const profile = resolveFlexibilityDifficulty('hard');
-    expect(sessionChallengeRating('hard', profile, 2)).toBe(profile.challengeRating);
+    expect(sessionChallengeRating('hard', profile, 3)).toBe(profile.challengeRating);
   });
 
   it('maps the adaptive final switch frequency linearly into [0, 1]', () => {
     const profile = resolveFlexibilityDifficulty('adaptive');
-    // Fewer rounds per block = harder = higher rating.
-    expect(sessionChallengeRating('adaptive', profile, 1)).toBe(1);
-    expect(sessionChallengeRating('adaptive', profile, 2.5)).toBe(0.5);
-    expect(sessionChallengeRating('adaptive', profile, 4)).toBe(0);
+    // Fewer rounds per block = harder = higher rating ([3, 6] → 3=1, 4.5=0.5, 6=0).
+    expect(sessionChallengeRating('adaptive', profile, 3)).toBe(1);
+    expect(sessionChallengeRating('adaptive', profile, 4.5)).toBe(0.5);
+    expect(sessionChallengeRating('adaptive', profile, 6)).toBe(0);
   });
 });

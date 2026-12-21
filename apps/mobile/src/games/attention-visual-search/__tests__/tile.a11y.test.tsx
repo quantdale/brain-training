@@ -10,11 +10,13 @@ import { render } from '@testing-library/react-native';
 import { processColor } from 'react-native';
 import { testId } from '@/sdk';
 
+import { AnomalyGlyph } from '../components/anomaly-glyph-view';
 import {
   ConjunctionGlyph,
   TONE_PALETTE_LIGHT,
   isDarkSurface,
 } from '../components/conjunction-glyph-view';
+import { ANOMALY_PALETTE_DARK, ANOMALY_PALETTE_LIGHT } from '../anomaly';
 import { computeConjunctionGlyphSize } from '../components/grid';
 import { Tile } from '../components/tile';
 import { GAME_ID } from '../types';
@@ -103,5 +105,36 @@ describe('VisualSearch Tile accessibility (no answer leak)', () => {
       (node) => node.type === 'RNSVGGroup' && typeof node.props.clipPath === 'string',
     );
     expect(clippedGroups.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renders ported AnomalyGlyph with ClipPath and switches palette on dark surfaces', async () => {
+    const stripedSpec = {
+      shape: 'hexagon' as const,
+      fillStyle: 'striped-h' as const,
+      innerGeometry: 'none' as const,
+      dotCount: 0 as const,
+      notchSide: 'none' as const,
+      rotation: 0,
+      palette: 'cobalt' as const,
+    };
+
+    const light = await render(<AnomalyGlyph spec={stripedSpec} size={64} surfaceColor="#FFFDF9" />);
+    const lightRoot = light.root;
+    if (!lightRoot) throw new Error('Expected light AnomalyGlyph root');
+    expect(lightRoot.queryAll((node) => node.type === 'RNSVGClipPath').length).toBeGreaterThanOrEqual(1);
+    const lightLine = lightRoot.queryAll((node) => node.type === 'RNSVGLine')[0];
+    expect(lightLine.props.stroke).toEqual({
+      type: 0,
+      payload: processColor(ANOMALY_PALETTE_LIGHT.cobalt ?? undefined),
+    });
+
+    const dark = await render(<AnomalyGlyph spec={stripedSpec} size={64} surfaceColor="#111827" />);
+    const darkRoot = dark.root;
+    if (!darkRoot) throw new Error('Expected dark AnomalyGlyph root');
+    const darkLine = darkRoot.queryAll((node) => node.type === 'RNSVGLine')[0];
+    expect(darkLine.props.stroke).toEqual({
+      type: 0,
+      payload: processColor(ANOMALY_PALETTE_DARK.cobalt ?? undefined),
+    });
   });
 });

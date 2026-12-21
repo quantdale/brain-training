@@ -34,7 +34,7 @@ function loadCatalogScreens(): CatalogScreenEntry[] {
 describe('catalog adaptive challenge rating wiring', () => {
   it('passes the computed challenge rating into every session persistence call', () => {
     const entries = loadCatalogScreens();
-    expect(entries.length).toBeGreaterThanOrEqual(35);
+    expect(entries.length).toBeGreaterThanOrEqual(30);
 
     // Classic games persist via buildSessionRecord({ difficulty: { ...state.profile, challengeRating } }).
     const adaptiveDifficulty =
@@ -57,7 +57,7 @@ describe('catalog adaptive challenge rating wiring', () => {
 
   it('passes the authoritative reward outcome into every GameResults', () => {
     const entries = loadCatalogScreens();
-    expect(entries.length).toBeGreaterThanOrEqual(35);
+    expect(entries.length).toBeGreaterThanOrEqual(30);
 
     // Campaign 023: the reward moment only appears when the results view is
     // given the authoritative XP/coin outcome, so every game screen must wire

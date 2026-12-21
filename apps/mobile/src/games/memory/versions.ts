@@ -12,7 +12,8 @@ import { packVersion } from '@/sdk/version-pack';
 // 2.0: folded Path (king-graph connected walk), Reverse Tap-Back, Blind
 // Recall (no per-tap hints), and Timed Recall (committed-onset countdown)
 // modes into the flagship Memory session.
-export const SCORING_VERSION = '2.0.0';
+// 2.1: lengthProgress divides by reachable max sequence length so perfect runs reach 1.0.
+export const SCORING_VERSION = '2.1.0';
 
 /**
  * Pack a semantic version string into the integer recorded in the db

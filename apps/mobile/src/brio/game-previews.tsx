@@ -1,7 +1,7 @@
 /**
  * Brain Training — Lightweight 60fps Animated Gameplay Preview Engine.
  *
- * Covers all 43 registered games via 16 bespoke visual gameplay archetypes
+ * Covers all 30 registered games via bespoke visual gameplay archetypes
  * (with per-game variants) harmonized to Daylight Atlas & Starlight Dark themes
  * and each game's Monument Valley × Two Dots realm palette.
  *
@@ -28,60 +28,47 @@ const MIRROR_GOLD = '#FFD166';
 const MIRROR_GOLD_DARK = '#B88314';
 
 /**
- * Punchy 4–8 word taglines for all 43 registered Brain Training games.
+ * Punchy 4–8 word taglines for all 30 registered Brain Training games.
  */
 const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
-  // Attention (6)
+  // Attention (4)
   'attention-flanker-arrows': 'Follow the center glider, ignore flankers',
-  'attention-odd-one-out': 'Spot the single odd glyph fast',
   'attention-sustained-vigilance': 'Tap GO on signals, hold on stop',
   'attention-symbol-tracker': 'Track glowing orbs, pick where they stop',
-  'attention-target-count': 'Count every matching symbol before time ends',
-  'attention-visual-search': 'Find the exact cue glyph in grid',
-  // Flexibility (4)
+  'attention-visual-search': 'Find the cue glyph or odd anomaly fast',
+  // Flexibility (3)
   'flexibility-card-sort': 'Sort cards as hidden rules shift',
   'flexibility-color-stroop': 'Match ink color, resist the word',
   'flexibility-must-sort': 'Sort relics left/right as rules flip',
-  'flexibility-task-switch': 'Pivot fast between alternating cue rules',
-  // Language (5)
+  // Language (2)
   'language-brevity-trim': 'Tap filler words to sharpen sentences',
   'language-context-fit': 'Pick the word that fits best',
-  'language-sentence-builder': 'Tap scrambled words into clean order',
-  'language-word-chain': 'Link words by matching end-to-start letters',
-  'language-word-scramble': 'Unscramble letter tiles using the clue',
-  // Logic & Problem Solving (6)
+  // Logic & Problem Solving (5)
   'logic-code-cracker': 'Deduce the hidden jewel code fast',
   'logic-deduction-table': 'Cross-check clues to deduce the answer',
   'logic-next-sequence': 'Spot the pattern, pick the next number',
-  'logic-order-path': 'Use clues to build the exact order',
   'logic-rule-grid': 'Deduce the missing Latin grid symbol',
   'logic-word-connections': 'Group 16 words into 4 hidden sets',
-  // Math (6)
+  // Math (5)
   'math-deal-hunter': 'Spot the better discount or bundle',
   'math-equation-builder': 'Combine numbers and signs to hit target',
   'math-fast-math': 'Solve rapid arithmetic against the clock',
-  'math-missing-operator': 'Pick the operator that completes math',
   'math-number-line-estimation': 'Pin the target value on the line',
   'math-value-ordering': 'Tap values from smallest to largest',
-  // Memory (6)
+  // Memory (5)
   memory: 'Trace the glowing constellation path back',
   'memory-grid-recall': 'Memorize lit tiles, then rebuild grid',
   'memory-nback-pulse': 'Match glowing lanterns N steps back',
   'memory-pair-recall': 'Learn shape pairs, recall fresh partners',
   'memory-prospective-cue': 'Tap SIGNAL whenever remembered emblems appear',
-  'memory-running-order': 'Recall the last few stream symbols',
-  // Spatial (5)
-  'spatial-coordinate-turn': 'Follow turns to find your heading',
+  // Spatial (4)
   'spatial-fold-match': 'Fold the grid, match merged shapes',
-  'spatial-grid-nav': 'Trace moves to tap the end tile',
+  'spatial-grid-nav': 'Trace moves and turns to tap the end tile',
   'spatial-mental-rotation': 'Judge if rotated shapes truly match',
   'spatial-mirror-mosaic': 'Reflect lit tiles across golden mirror',
-  // Speed (5)
+  // Speed (2)
   'speed-order-sweep': 'Sweep every number from low to high',
-  'speed-quick-compare': 'Judge which value or sum wins',
-  'speed-reaction-time': 'Wait for emerald beacon, tap instantly',
   'speed-symbol-match': 'Judge if each reef emblem repeats',
-  'speed-tap-rush': 'Hit popping targets before they vanish',
 };
 
 export function getShortGameTagline(gameId: string, fallback: string): string {
@@ -117,14 +104,11 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   // 3. prism-sort
   'flexibility-must-sort': 'prism-sort',
   'flexibility-card-sort': 'prism-sort',
-  'flexibility-task-switch': 'prism-sort',
   // 4. brevity-trim
   'language-brevity-trim': 'brevity-trim',
-  'language-sentence-builder': 'brevity-trim',
   'language-context-fit': 'brevity-trim',
   // 5. deal-hunter
   'math-deal-hunter': 'deal-hunter',
-  'speed-quick-compare': 'deal-hunter',
   'math-value-ordering': 'deal-hunter',
   // 6. flanker-drift
   'attention-flanker-arrows': 'flanker-drift',
@@ -134,17 +118,13 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'spatial-fold-match': 'mirror-mosaic',
   // 8. symbol-stream
   'speed-symbol-match': 'symbol-stream',
-  'memory-running-order': 'symbol-stream',
   'memory-prospective-cue': 'symbol-stream',
   // 9. fast-math
   'math-fast-math': 'fast-math',
-  'math-missing-operator': 'fast-math',
   'math-equation-builder': 'fast-math',
   // 10. color-stroop
   'flexibility-color-stroop': 'color-stroop',
   // 11. reaction-beacon
-  'speed-reaction-time': 'reaction-beacon',
-  'speed-tap-rush': 'reaction-beacon',
   'speed-order-sweep': 'reaction-beacon',
   // 12. code-cracker
   'logic-code-cracker': 'code-cracker',
@@ -152,20 +132,13 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'logic-rule-grid': 'code-cracker',
   // 13. mental-rotation
   'spatial-mental-rotation': 'mental-rotation',
-  'spatial-coordinate-turn': 'mental-rotation',
   'spatial-grid-nav': 'mental-rotation',
   // 14. odd-one-out
-  'attention-odd-one-out': 'odd-one-out',
   'attention-visual-search': 'odd-one-out',
   'attention-symbol-tracker': 'odd-one-out',
-  'attention-target-count': 'odd-one-out',
-  // 15. word-chain
-  'language-word-chain': 'word-chain',
-  'language-word-scramble': 'word-chain',
   // 16. number-line
   'math-number-line-estimation': 'number-line',
   'logic-next-sequence': 'number-line',
-  'logic-order-path': 'number-line',
 };
 
 interface SceneProps {
@@ -186,52 +159,32 @@ function getStepCaption(gameId: string, archetype: PreviewArchetype, step: numbe
       return ['1. Note lit lantern', '2. Same 2 steps back!', '3. New lantern glows', '4. Tap MATCH fast!'][s];
     case 'memory-pair-recall':
       return ['1. Learn shape pairs', '2. Match cued partner', '3. Watch fresh pair', '4. Partner recalled!'][s];
-    case 'flexibility-task-switch':
-      return ['1. Read active cue', '2. Sort by ODD / EVEN', '3. Cue flips HI / LO', '4. Adapt immediately!'][s];
-    case 'language-sentence-builder':
-      return ['1. Scan word tiles', '2. Tap first words', '3. Snap final word', '4. Sentence rebuilt!'][s];
     case 'language-context-fit':
       return ['1. Read blank cue', '2. Pick fitting word', '3. Word locks cleanly', '4. Meaning matched!'][s];
-    case 'speed-quick-compare':
-      return ['1. Scan both sides', '2. Tap larger value', '3. Judge quick sums', '4. Instant compare!'][s];
     case 'math-value-ordering':
       return ['1. Evaluate cards', '2. Tap smallest first', '3. Climb in order', '4. Sequence sorted!'][s];
     case 'attention-sustained-vigilance':
       return ['1. Tap GO on digits', '2. HOLD on stop cue!', '3. Resume on signal', '4. Stay locked in!'][s];
     case 'spatial-fold-match':
       return ['1. Study both halves', '2. Fold across axis', '3. Merge silhouettes', '4. Fold matched!'][s];
-    case 'memory-running-order':
-      return ['1. Watch stream flow', '2. Drop oldest item', '3. Hold last 3 items', '4. Recall in order!'][s];
     case 'memory-prospective-cue':
       return ['1. Hold target emblem', '2. Tap SIGNAL on match!', '3. Ignore distractors', '4. Catch the cue!'][s];
-    case 'math-missing-operator':
-      return ['1. Inspect equation', '2. Tap missing sign', '3. Verify product', '4. Equation solved!'][s];
     case 'math-equation-builder':
       return ['1. Check target sum', '2. Combine tiles', '3. Lock operator', '4. Target reached!'][s];
-    case 'speed-tap-rush':
-      return ['1. Spot live target', '2. Tap before fade!', '3. Track next pop', '4. Keep streak alive!'][s];
     case 'speed-order-sweep':
       return ['1. Find number 1', '2. Sweep 1 → 2 → 3', '3. Stay fast & clean', '4. Board cleared!'][s];
     case 'logic-deduction-table':
       return ['1. Read clue matrix', '2. Rule out conflicts', '3. Lock deduced cell', '4. Clue solved!'][s];
     case 'logic-rule-grid':
       return ['1. Check row & col', '2. Deduce hidden tile', '3. Place lone symbol', '4. Latin grid valid!'][s];
-    case 'spatial-coordinate-turn':
-      return ['1. Check heading', '2. Apply relative turn', '3. Track compass shift', '4. Heading locked!'][s];
     case 'spatial-grid-nav':
       return ['1. Start at marker', '2. Follow arrows', '3. Step across grid', '4. Tap final tile!'][s];
     case 'attention-visual-search':
       return ['1. Study cue glyph', '2. Scan the grid', '3. Lock exact match', '4. Target found!'][s];
     case 'attention-symbol-tracker':
       return ['1. Lock glowing orbs', '2. Follow movement', '3. Track as they stop', '4. Pick tracked orbs!'][s];
-    case 'attention-target-count':
-      return ['1. Note target glyph', '2. Scan & tally fast', '3. Confirm count ×3', '4. Count locked!'][s];
-    case 'language-word-scramble':
-      return ['1. Read category hint', '2. Spot first letters', '3. Snap tiles in place', '4. Word unscrambled!'][s];
     case 'logic-next-sequence':
       return ['1. Study number gap', '2. Spot ×2 rule', '3. Predict next stone', '4. Sequence solved!'][s];
-    case 'logic-order-path':
-      return ['1. Read order clues', '2. Place earliest node', '3. Chain remaining', '4. Valid path built!'][s];
     default:
       break;
   }
