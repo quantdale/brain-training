@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "canonicalBranch": "main",
-  "activeCampaign": "081-daily-ritual-trust-rescue",
-  "lastCampaign": "080-native-product-quality",
+  "activeCampaign": null,
+  "lastCampaign": "081-daily-ritual-trust-rescue",
   "lastCampaignStatus": "VALIDATED",
-  "lastCampaignVerdict": "CAMPAIGN_079_CONDITIONAL_GO_PENDING_OWNER_ACCEPTANCE",
+  "lastCampaignVerdict": "CAMPAIGN_081_VALIDATED_AND_PARKED",
   "hardening": {
     "automaticFullHardening": false,
     "criticalHighRepairRequired": true

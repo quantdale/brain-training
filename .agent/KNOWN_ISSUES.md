@@ -1,16 +1,23 @@
 # Known Issues
 
-> **PARKED INDEFINITELY (2026-12-15) — owner directive.** Full parking limitations and resumption order live in [`docs/PARKED.md`](../docs/PARKED.md) § Known limitations.
+> **FORMALLY PARKED (2026-12-21, post-Campaign 1).** Campaign `081-daily-ritual-trust-rescue` is closed in terminal `VALIDATED` state. Full parking record and resumption procedure live in [`docs/PARKED.md`](../docs/PARKED.md).
 
 ## Open & standing operational items (2026-12-21)
 
-- **Product development parked indefinitely.** No active feature work or deployment; parked product-qualification items (incomplete Codex review, no source audit after `8b83c087`, unoptimized world artwork/web bundle, unvalidated native Android/iOS runtime of the game-world UI) remain deferred per [`docs/PARKED.md`](../docs/PARKED.md).
-- **ARTEMIS LLM journeys blocked externally.** External `D:\Tools\artemis\.env` `openai` key returns `401` (untouched per secret-handling rules).
+- **Product development formally parked post-Campaign 1.** Proposed Campaign 2 (3-tab IA collapse, Warm Keepsakes / Daily Stamp Archive, coin/XP/cosmetic UI purge, unified 3 AM DB calendar rollover) is **not active** and awaits explicit owner approval.
+- **Unvalidated hardware & accessibility surfaces:** Native iOS (simulator and physical), physical Android ARM64, TalkBack/VoiceOver, and physical-device audio/haptics/60–120 FPS smoothness remain **NOT VALIDATED** (Campaign 1 verified Expo Web and headless Native Android AVD `change7api35` only).
+- **Deferred minor UX/QA polish items (proposed Campaign 2):**
+  - Unified 3 AM rollover inside DB-level daily-calendar queries (Compassionate Rhythm UI uses 3 AM; DB queries still use midnight).
+  - `flexibility-color-stroop` Guided Practice tutorial does not yet mirror the live-play `● ▲ ■ ◆` CVD symbols.
+  - At `360×640`, the `Language` radar vertex pill on Atlas ellipsizes slightly (`Langua…`).
+  - Android `uiautomator dump` still observes focused-tab ambient background sparkle animations (`~60fps`) when OS Reduce Motion is OFF.
+  - World artwork JPGs (0.5–0.9 MB each) and web bundle size are not yet optimized.
+- **ARTEMIS LLM journeys & Codex review blocked externally.** External `D:\Tools\artemis\.env` `openai` key returns `401` (untouched per secret-handling rules); OpenAI workspace credits for headless Codex review remain exhausted.
 - **Intermittent Windows Node v24.3.0 `@resvg/resvg-js` libuv teardown race.** Running `scripts/artwork/generate-covers.mjs` on Windows under Node v24.3.0 can intermittently hit a native libuv teardown race at process exit after writing/checking assets; use Node 22 per `.nvmrc` or re-run if triggered.
 
-## Resolved in 2026-12-21 engineering stabilization closeout
+## Resolved in Campaign 081 (2026-12-21)
 
-- **Resolved (2026-12-15/19 blockers):** Added `versions.ts` provenance and cover artwork scenes for all 8 studio games (43/43 covers), fixed CLI contracts, cleared TypeScript errors and 188 ESLint errors / 7 warnings, reconciled all 39 failing Jest suites (stale Atelier tests, 35→43 catalog count pins, Manrope `'500'` `fontWeight` usages), and verified local gates green (hosted CI confirmation pending push).
+- **Resolved (Campaign 1A–1C + closeout):** Unified true-PNG fortress branding & Android `mipmap-*` icons; fixed Web `wa-sqlite.wasm` Emscripten `sqlite3_deserialize` OOB crash, fail-closed IDB restore, sync-throw IDB promise caching (`file-transport.ts` & `expo.web.ts`), and Web Blob backup transport; fixed global Brio WCAG AA ≥ 4.5:1 contrast, Home above-fold CTA, OS Reduce Motion, silent-switch audio, 1-tap Worlds preview, and Favorites filter; fixed 6 game viewport/contrast/SVG defects; added real adaptive staircases & live `challengeRating` persistence across Studio games, Rating v2 ceiling/inactivity fixes, free V4 Workout Shuffle, real Mastery stars, Compassionate Rhythm, and Day-1 Golden Trio; pruned catalog `43 → 30` (3 merges + 10 retirements preserved via 20 tombstones, 13 orphaned cover PNGs deleted); closed P0 Speed/Memory/Blitz exploits, Stroop CVD, Card Sort, and dead Math generators; expanded verbal banks + persistent seen-items LRU hydration; added colocated Jest suites for all 8 Studio games; restored `apps/mobile/src/brio/**` ownership protection and reconciled QA contracts, docs, and Jest floors.
 
 ## Dependency gate — accepted runtime advisories
 
@@ -22,10 +29,9 @@
 ## Standing platform & CI limits
 
 - **iOS CI SDK gap:** CI builds with Xcode 26.6 / iOS 26.5 SDK, so iOS 27 SDK-specific behaviors (such as the UIScene launch fix in ADR-0006) are not exercised there.
-- **Local AVD quirk:** `braintraining-qa36` exhibited ADB-shell timeouts on this Windows host (workaround used during Atelier qualification: GPU-enabled headless `change7api35` with `-gpu host`).
-- **Unvalidated hardware surfaces:** Physical Android/ARM64, physical iOS, TalkBack/VoiceOver, and hardware 60/120 FPS smoothness remain **NOT VALIDATED**.
+- **Local AVD quirk:** `braintraining-qa36` exhibited ADB-shell timeouts on this Windows host (workaround used during Android qualification: GPU-enabled headless `change7api35` with `-gpu host`).
 - **Conditional backup fault model:** A filesystem substituting a *different* checksum-valid backup can evade a later sweep after the first copy check rejects it (ordinary truncation/caught-write/restart controls pass).
 
 ## Historical & resolved issues
 
-All superseded and resolved historical findings (Atelier `081`–`087` reconciliation, 2026-12-07/04 and 2026-11-08/16 audits, 2026-10-19 repairs, and Campaign 078/077 known issues) are preserved verbatim in [`.agent/archive/KNOWN_ISSUES-history-2026-12.md`](archive/KNOWN_ISSUES-history-2026-12.md).
+All superseded and resolved historical findings (2026-12-15/19 stabilization, Atelier `081`–`087` reconciliation, 2026-12-07/04 and 2026-11-08/16 audits, 2026-10-19 repairs, and Campaign 078/077 known issues) are preserved verbatim in [`.agent/archive/KNOWN_ISSUES-history-2026-12.md`](archive/KNOWN_ISSUES-history-2026-12.md).

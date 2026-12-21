@@ -239,7 +239,7 @@ Dangerous QA controls must be disabled/unavailable in production builds.
 - SQLite is canonical local persistence.
 - Core app is offline-first.
 - Motion in `apps/mobile/src/` currently uses React Native's `Animated` through the shared `usePressFeedback` hook (alongside `react-native-svg` for vector graphics). `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` remain installed as required/optional peers of `expo-router`/`react-native-drawer-layout` and are authorized for first-party gameplay/motion by `docs/adr/0008-first-party-reanimated-gesture-svg.md`, currently with 0 direct imports in `apps/mobile/src/`. Skia is allowed only if profiling proves SVG + Reanimated insufficient (ADR-0008).
-- For mobile-specific navigation (5-tab Brio shell), the 43-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
+- For mobile-specific navigation (5-tab Brio shell), the 30-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
 - Do not introduce Swift/Kotlin native modules without demonstrated need and an ADR for substantial native architecture.
 - Each game is a self-contained module plugging into a shared mandatory Game SDK.
 - Maximize independently editable modules and minimize shared-file hotspots to support swarm development.

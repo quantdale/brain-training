@@ -1,78 +1,57 @@
-# Brain Training — Operational Status (RESUMED 2026-12-21)
+# Brain Training — Operational Status (FORMALLY PARKED — 2026-12-21, post-Campaign 1)
 
-> **Status: ACTIVE — Campaign `081-daily-ritual-trust-rescue` (Day Mode).**
-> Resumed on **2026-12-21** by explicit owner directive following the Product
-> Rediscovery & Development Roadmap review.
+> **Status: FORMALLY PARKED (2026-12-21, post-Campaign 1).**
+> Campaign `081-daily-ritual-trust-rescue` (Phases 1A, 1B, 1C + closeout stabilization) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`, `lastCampaignStatus = VALIDATED`).
+> Product development is formally **PARKED** until the owner explicitly authorizes resuming or opening **proposed Campaign 2** (IA Consolidation, Warm Retention & Inclusivity). Do **not** start Campaign 2 or new feature work autonomously.
 
-### Owner-Locked Product Decisions (2026-12-21)
+This file is the single entry point for current operational status. It supersedes earlier 2026-12-15 parking and 2026-12-08 Atelier freeze notes wherever they disagree.
+
+## Owner-Locked Product Decisions (2026-12-21)
 
 1. **Brand & Creative Direction:** Direction B — Curated Tactile Game-World (**Brio**: keep Monument Valley gouache art & isometric fortress mark; drop RPG jargon and F2P bribe bloat).
-2. **Catalog Strategy:** Staged prune **43 → 30** in Campaign 1C (10 retirements + 3 merges via `retired.ts` tombstones), then revisit a tighter ~20–22 flagship cut before Campaign 3.
-3. **Navigation, Blitz & Domains:** Target 3 tabs (`Today · Games · Progress`) + Settings gear and demote Blitz to a wired sprint (IA collapse in Campaign 2); keep 8 realms in Campaign 1 while stripping `Attention` secondary-tag skew (revisit 6-Pillar Hexagon pre-v1.0).
-4. **Motivation & Collectibility:** Warm Keepsakes + Daily Stamp Archive (Compassionate Rhythm & real Mastery stars in Campaign 1B; full coin/XP/cosmetic UI purge & archive in Campaign 2).
-5. **Active Campaign:** Full Campaign 1 (`081-daily-ritual-trust-rescue`, Phases 1A + 1B + 1C) in **Day Mode**.
+2. **Catalog Strategy:** Staged prune **43 → 30** shipped in Campaign 1C (3 merges + 10 retirements preserved via `apps/mobile/src/registry/retired.ts`), with a tighter ~20–22 flagship review deferred until before Campaign 3.
+3. **Navigation, Blitz & Domains:** Current shipped baseline keeps the 5-tab Brio shell (`Quest · Blitz · Worlds · Atlas · Camp`) across 8 realms (with gratuitous `Attention` secondary tags removed). Target 3-tab IA collapse (`Today · Games · Progress`), Settings gear, and demoted Blitz are deferred to **proposed Campaign 2**.
+4. **Motivation & Collectibility:** Real Adaptive staircases, Mastery stars, Peak-End results, Compassionate Rhythm (3 AM UI rollover + earned Grace Day), and Day-1 Golden Trio shipped in Campaign 1B. Full Warm Keepsakes + Daily Stamp Archive and coin/XP/cosmetic UI removal remain deferred to **proposed Campaign 2**.
 
----
+## What `main` is (Verified Campaign 1 Baseline)
 
-## Historical Parking Record (2026-12-15 — Superseded by 2026-12-21 Resumption)
-
-This file is the single entry point for the parked state. It supersedes the
-2026-12-08 Atelier freeze notes wherever they disagree.
-
-## What `main` is
-
-`main` contains the **Brain Training game-world implementation**: the
-experimental line from `experiment/brio-reboot`, fast-forwarded into `main` on
-2026-12-15. It replaces the Atelier (`081`–`087`) UI as the canonical product.
-
-| Area | Current implementation |
+| Area | Current verified implementation |
 | --- | --- |
-| Visual identity | Illustrated "living world" (Monument Valley × Two Dots × Alto's Odyssey DNA), Daylight + Starlight (dark) worlds, animated `WorldBackdrop`, 3D `TactileButton`s |
-| Navigation | Floating dock: **Quest · Blitz · Worlds · Atlas · Camp** |
-| Catalog | **43 games** across 8 realms (35 prior + 8 added: Prism Sort, Brevity Trim, Deal Hunter, Echo Pulse, Fourfold Links, Current Match, Beacon Drift, Mirror Mosaic) |
-| Worlds | Responsive 2/3/4-column cartridge tile grid; hover live previews; short press = play, ~1 s hold = preview modal that expands from the tile |
-| Code location | New UI under `apps/mobile/src/brio/` (internal folder name only; product name is **Brain Training**); artwork in `apps/mobile/assets/world/` |
-| Persistence | SQLite unchanged in principle; web build persists SQLite snapshots to IndexedDB (`expo.web.ts`) |
-| Web preview | `https://brain-training-mu.vercel.app` — Vercel project `quantdales-projects/brain-training`, **Vercel Authentication (SSO) protected**, personal evaluation only |
+| Visual identity | Illustrated "living world" (Monument Valley × Two Dots × Alto's Odyssey DNA), Daylight + Starlight (dark) worlds, unified fortress PNG/adaptive/mipmap/splash icon set, WCAG AA ≥ 4.5:1 CTAs & dock, OS Reduce Motion support |
+| Navigation | 5-tab floating dock: **Quest · Blitz · Worlds · Atlas · Camp** (RN Fabric rounded active pill fix, inactive-tab animation pause) |
+| Catalog | **30 active games** across 8 realms (**22 classic + 8 studio**) + **20 append-only retired tombstones** in `src/registry/retired.ts` (7 historical + 13 Campaign 081 merges/retirements) |
+| Gameplay & progression | Shared `sdk/adaptive.ts` staircases across all Studio & adaptive games, live `challengeRating` persistence, Rating v2 ceiling/inactivity fixes, canonical `Skill Rating` on Atlas, free V4 Workout Shuffle, Quick (2) / Classic (4) toggle, real `computeMastery()` stars, multi-leg Quest Packs, Day-1 Golden Trio, persistent seen-items LRU (`sdk/seen-items.ts` + bootstrap storage), CVD symbols on Color Stroop |
+| Worlds | Responsive 2/3/4-column cartridge tile grid; 30 generated covers; short press = play; 1-tap `44×44` info button + `accessibilityActions` + 450ms hold preview modal; wired Favorites filter |
+| Code location | Game-world UI under `apps/mobile/src/brio/` (internal folder name; product name **Brain Training**); artwork in `apps/mobile/assets/world/` and `apps/mobile/assets/game-covers/` |
+| Persistence | Canonical SQLite (Schema v16); Web persists snapshots to IndexedDB via `expo.web.ts` (Emscripten `sqlite3_deserialize` ABI fixed, fail-closed restore, FK parity, sync-throw cache fix) + browser Blob/file-picker backup transport |
+| Web preview | `https://brain-training-mu.vercel.app` — Vercel project `quantdales-projects/brain-training`, **Vercel Authentication (SSO) protected**, personal evaluation only (not re-deployed during parking closeout) |
 
-Key commits: `e4fded37` reboot → `01dabe95`/`a47fa628`/`8b83c087` review
-remediation → `743c75ae` game-world overhaul → `c668ba76` Vercel deploy →
-`1aaf0e8e` 43 games → `33bbd387` Worlds tile grid → parking commit.
+Key Campaign 1 commits: `aeb3869f` Phase 1A → `f49b8036` Phase 1B → `e0ac60bc` Phase 1C → Campaign 1 closeout & parking commit.
 
-## 2026-12-21 Engineering Stabilization & Closeout
+## Verification status (2026-12-21 Campaign 1 Closeout)
 
-> **Product development remains PARKED.** No new product features, UI redesigns, or production deployments were added.
-
-All previously blocking engineering regressions recorded at `40af8eaa`/`7113fe7d` have been resolved and verified green locally:
-
-- **Resolved regressions:** added `versions.ts` provenance and cover artwork scenes for all 8 studio games (43/43 covers); repaired CLI contract validators, TypeScript errors, 188 ESLint errors / 7 warnings, and all 39 failing Jest suites (stale Atelier tests reconciled to the 5-tab Brio shell, 35→43 catalog count pins, and Manrope `'500'` `fontWeight` usages).
-- **Local verification (green):** Jest 701 suites (697 passed / 4 allowlisted skip / 0 failed; 7,866 passed / 5 allowlisted skip / 0 failed), `generate-covers --check` 43/43, `typecheck` 0 errors, `lint` & `eslint jest plugins scripts` 0 errors / 0 warnings, `check-fast --all` 14/14, `openspec@1.9.0` 221/221, and 20/20 Node script test suites (354 pass). Hosted GitHub Actions confirmation is pending push.
-
-## Verification status (2026-12-15 parking record — local engineering gates superseded on 2026-12-21)
+See [`.agent/VALIDATION.md`](../.agent/VALIDATION.md) for the exact command outputs and suite/test counts from the final closeout run.
 
 | Check | Status |
 | --- | --- |
-| Codex headless review (`gpt-6.3-astra`, high, read-only) | **INCOMPLETE / BLOCKED** — OpenAI workspace ran out of credits mid-round 1. See [reviews/2026-12-14-codex-review](reviews/2026-12-14-codex-review/README.md) |
-| Independent read-only source audits | Approve, but **only up to `8b83c087`** |
-| Source audit of `743c75ae`…`33bbd387` | **NOT DONE** |
-| Expo web export + live browser checks (393×852, 1100×820, light/dark) | Done on the experimental commits, browser only |
-| Automated tests / lint / typecheck during the experiment | **NOT RUN** (owner directive). Jest suites written for the Atelier UI are expected to be stale or failing |
-| Hosted CI (4 required workflows) at the parking SHA | **FAIL** at `40af8eaa`. The provenance validator rejects the 8 new games (8 errors across 43), which stops App CI and both native build smokes before they compile. Repository Integrity `cli-contracts` also fails, as it already did at `9bbcb53e`. Left unrepaired by owner directive (no stabilization). The push used the documented admin bypass |
-| Native Android (emulator or physical) of the new UI | **NOT VALIDATED** |
-| iOS (simulator or physical) | **NOT VALIDATED** |
-| TalkBack / VoiceOver, 60/120 FPS hardware, real haptics/SFX | **NOT VALIDATED** |
+| Local static & repo gates (`check-fast.mjs --all --scripts-tests`, `typecheck`, `lint`, `eslint jest plugins scripts`, `openspec validate --all --strict`, `validate-provenance`, `validate-jest-signal`, `validate-dependency-audit`) | **PASS** (local; hosted GitHub Actions verification follows push) |
+| Full Jest suite + 6 coverage floors (`db`, `data-portability`, `workout`, `rating`, `quests`, plus host/engagement/tutorial suites) | **PASS** (all active suites green; `jest-skip-allowlist.json` calibrated honestly for the 30-game catalog) |
+| Expo Web export (`npx expo export --platform web`) + live Playwright browser checks (`390×844` & `360×640`) | **PASS** — 0 console/WASM errors, full workout + IndexedDB reload verified |
+| Native Android AVD (`change7api35`, API 35 x86_64 headless, `app-release.apk`) | **PASS** — cold launch `3571ms`, 0 crashes / 0 `FATAL EXCEPTION`s across all 5 tabs + gameplay |
+| Native iOS (simulator or physical) | **NOT VALIDATED** |
+| TalkBack / VoiceOver, physical ARM64/iOS 60/120 FPS, real physical audio & haptics | **NOT VALIDATED** |
+| External ARTEMIS LLM journeys | **BLOCKED** — external `D:\Tools\artemis\.env` `openai` key returns `401` (outside repo; untouched) |
+| Codex headless review (`gpt-6.3-astra`, high, read-only) | **INCOMPLETE / BLOCKED** — OpenAI workspace credits exhausted mid-round 1 (see [reviews/2026-12-14-codex-review](reviews/2026-12-14-codex-review/README.md)) |
 | Production / store readiness | **NOT QUALIFIED** |
 
-## Known limitations
+## Outstanding limitations & deferred items
 
-1. Codex review incomplete. Do not cite it as qualification.
-2. No source audit after `8b83c087`.
-3. ~~Test suite, lint and typecheck have not been reconciled with the new UI. Hosted CI is **red**; the first blocker is missing provenance metadata for the 8 new games.~~ **Resolved locally (2026-12-21):** provenance, 43/43 covers, Jest (701 suites), ESLint, TypeScript, CLI contracts, and OpenSpec are green locally; hosted GitHub Actions verification is pending push.
-4. Native-device qualification of the game-world UI is outstanding on both platforms.
-5. World artwork JPGs are 0.5–0.9 MB each; the web entry bundle is ~4.8 MB. Not optimized.
-6. External ARTEMIS LLM journeys are still blocked by the `401` provider key in `D:\Tools\artemis\.env` (outside the repo; untouched).
-7. `.agent/GOVERNANCE.json` still names `080-native-product-quality` as `ACTIVE`. This is only because `validate-repo-state.mjs` accepts nothing else. It is **not** an authorization to work.
-8. The repository is public while the constitution says proprietary (audit finding DD-001). The owner explicitly authorized publishing this source and artwork.
+1. **Native iOS, TalkBack/VoiceOver, and physical-device audio/haptics are NOT VALIDATED.** Campaign 1 established Expo Web and Native Android AVD (`change7api35`) ground truth only.
+2. **Unified 3 AM DB daily-calendar rollover is deferred.** Compassionate Rhythm uses a 3 AM rollover in the rhythm layer, while underlying DB daily-calendar queries still use calendar midnight until proposed Campaign 2.
+3. **Proposed Campaign 2 scope is NOT started.** 3-tab IA collapse (`Today · Games · Progress`), Settings gear + demoted Blitz, Warm Keepsakes + Daily Stamp Archive (coin/XP/cosmetic UI purge), Color Stroop Guided Practice CVD symbols, `360×640` Atlas `Language` pill polish, and ambient animation `uiautomator` idle behavior remain explicitly proposed-only awaiting owner approval.
+4. **External ARTEMIS LLM journeys & Codex review remain externally BLOCKED.** Do not cite the partial 2026-12-14 Codex review as qualification.
+5. **Asset/bundle size is not yet optimized.** World artwork JPGs remain 0.5–0.9 MB each; web bundle optimization is deferred.
+6. **Public repo vs proprietary constitution (audit finding DD-001):** The owner explicitly authorized keeping this repository public.
 
 ## Archived branches (tags on `origin`)
 
@@ -101,15 +80,13 @@ These paths are listed in `.git/info/exclude` so the working tree reads clean.
 
 ## Resumption procedure
 
-1. Owner explicitly says to resume. Start a fresh agent session in this repo.
+1. Owner explicitly authorizes resuming development (e.g. approving **proposed Campaign 2**). Start a fresh agent session in this repo.
 2. `git checkout main && git pull --ff-only`, then `git status` (should be clean).
-3. `cd apps/mobile && npm ci` (`node_modules` was left on disk at parking but will be stale; reinstall).
-4. `node scripts/validate-repo-state.mjs`.
-5. Read this file, then `.agent/STATE.md` (top section) and `.agent/KNOWN_ISSUES.md`.
-6. Decide the first campaign with the owner. Natural candidates, in order:
-   - a. *(Completed locally 2026-12-21; confirm hosted CI green after push)* Provenance for the 8 studio games, 43/43 covers, Jest/ESLint/typecheck reconciliation, and CLI contracts.
-   - b. Native Android qualification of the new UI (Release build on the dedicated AVD, then physical ARM64), then iOS.
-   - c. Rerun the Codex review once credits exist (owner decision; do not buy credits autonomously):
-     `"<prompt>" | & "C:\Program Files\WindowsApps\OpenAI.Codex_<ver>\app\resources\codex.exe" exec --ephemeral -s read-only -m gpt-6.3-astra -c 'model_reasoning_effort="high"' -`
-   - d. Asset/bundle size optimization.
-7. To refresh the web preview after changes: from the repo root, `node scripts/deploy-web-preview.mjs`. It links the project, builds on Vercel, and re-points the protected alias.
+3. `cd apps/mobile && npm ci` (if `node_modules` is absent or stale; Node 22 per `.nvmrc`).
+4. `node scripts/check-fast.mjs` (verifies terminal governance state and all 12 hermetic repo gates).
+5. Read this file, `.agent/STATE.md`, `.agent/VALIDATION.md`, and `.agent/KNOWN_ISSUES.md`.
+6. Open a new OpenSpec change and update `.agent/GOVERNANCE.json` + `.agent/task-ownership.json` only after explicit owner approval of the next campaign scope:
+   - a. **Proposed Campaign 2 (IA Consolidation, Warm Retention & Inclusivity):** 3-tab collapse, Warm Keepsakes & Daily Stamp Archive, unified 3 AM DB calendar, Color Stroop Guided Practice CVD symbols, Atlas small-screen polish.
+   - b. **Native qualification:** Physical Android ARM64, iOS simulator/device, TalkBack/VoiceOver, real hardware audio/haptics.
+   - c. **Asset/bundle optimization & optional ARTEMIS/Codex reruns** once external provider credentials/credits are restored by the owner.
+7. To refresh the web preview after owner-approved changes: from the repo root, `node scripts/deploy-web-preview.mjs`.

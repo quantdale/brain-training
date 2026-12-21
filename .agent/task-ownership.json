@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "lifecycleStatus": "ACTIVE",
+  "lifecycleStatus": "VALIDATED",
   "change": "081-daily-ritual-trust-rescue",
-  "description": "Campaign 081 — Daily Ritual, Trust & First-Impression Rescue (Day Mode): Phases 1A (Native AVD baseline + P0 trust/icon/Web WASM/contrast/fold/viewport rescue), 1B (Adaptive + Mastery + V4 Shuffle + Peak-End + Compassionate Rhythm + Golden Trio), and 1C (43 -> 30 prune/merges + exploits + verbal content + Studio Jest tests).",
+  "description": "Campaign 081 — Daily Ritual, Trust & First-Impression Rescue (VALIDATED & PARKED 2026-12-21): Phases 1A, 1B, 1C, and closeout verification completed; repository is in terminal parked state with no active parallel coder packets.",
   "orchestratorOnlySurfaces": [
     "openspec/**",
     ".agent/**",
@@ -14,6 +14,7 @@
     "package-lock.json",
     "apps/mobile/package.json",
     "apps/mobile/package-lock.json",
+    "apps/mobile/src/brio/**",
     "apps/mobile/src/registry/registry.generated.ts",
     "apps/mobile/src/components/discovery/game-cover-artwork.generated.ts"
   ],
@@ -30,115 +31,5 @@
     "apps/mobile/src/db/migrate.ts",
     "apps/mobile/src/data-portability/types.ts"
   ],
-  "parallelPackets": [
-    {
-      "id": "1a-1-branding-icons",
-      "objective": "Re-encode app-icon.png as true PNG and unify Android adaptive/monochrome/splash branding from the isometric fortress mark",
-      "dependencies": [],
-      "coderWriteSurfaces": [
-        "apps/mobile/assets/branding/**",
-        "apps/mobile/app.json"
-      ],
-      "prohibitedSurfaces": [
-        "apps/mobile/src/**",
-        "apps/mobile/package.json"
-      ],
-      "completionCriteria": [
-        "All branding PNGs start with PNG magic bytes",
-        "Android adaptive, monochrome, and splash match the fortress mark"
-      ],
-      "cheapValidation": [
-        "node scripts/check-fast.mjs"
-      ],
-      "integrationRequirements": [
-        "Orchestrator verifies native Android launcher & splash rendering on AVD"
-      ],
-      "validation": "node scripts/check-fast.mjs"
-    },
-    {
-      "id": "1a-2-web-sqlite-backup",
-      "objective": "Fix Web wa-sqlite.wasm session-#3 OOB crash, fail-closed IDB restore, Web Blob backup transport, and stale Profile/dev-CLI copy",
-      "dependencies": [],
-      "coderWriteSurfaces": [
-        "apps/mobile/src/db/adapters/expo.web.ts",
-        "apps/mobile/src/data-portability/file-transport.ts",
-        "apps/mobile/src/app/data-management.tsx",
-        "apps/mobile/src/app/about.tsx"
-      ],
-      "prohibitedSurfaces": [
-        "apps/mobile/src/db/adapters/expo.ts",
-        "apps/mobile/src/brio/**",
-        "apps/mobile/src/games/**"
-      ],
-      "completionCriteria": [
-        "5+ consecutive web session saves succeed without WASM OOB",
-        "Web Export/Import uses browser Blob/file picker without dev-CLI errors"
-      ],
-      "cheapValidation": [
-        "node scripts/check-fast.mjs --file apps/mobile/src/db/adapters/expo.web.ts --test"
-      ],
-      "integrationRequirements": [
-        "Orchestrator verifies 4-leg Daily Workout completes cleanly on Expo Web"
-      ],
-      "validation": "node scripts/check-fast.mjs"
-    },
-    {
-      "id": "1a-3-brio-shell-rescue",
-      "objective": "Fix global Brio CTA/dock WCAG AA contrast, above-fold Home CTA, OS Reduce Motion, playsInSilentMode=false, 1-tap Worlds preview, and wired Favorites",
-      "dependencies": [],
-      "coderWriteSurfaces": [
-        "apps/mobile/src/brio/**",
-        "apps/mobile/src/components/app-tabs.tsx",
-        "apps/mobile/src/components/app-tabs.web.tsx",
-        "apps/mobile/src/sdk/audio-haptics-real.ts",
-        "apps/mobile/src/theme/contrast.ts"
-      ],
-      "prohibitedSurfaces": [
-        "apps/mobile/src/games/**",
-        "apps/mobile/src/db/**",
-        "apps/mobile/src/rating/**"
-      ],
-      "completionCriteria": [
-        "All Brio primary & realm CTAs pass WCAG AA >= 4.5:1",
-        "Home primary CTA renders above floating dock at 390x844 and 360x640",
-        "OS Reduce Motion honored across Brio and 1-tap preview/Favorites wired"
-      ],
-      "cheapValidation": [
-        "npm --prefix apps/mobile run test:ci -- src/theme/__tests__/contrast.test.ts src/brio/__tests__ --no-coverage"
-      ],
-      "integrationRequirements": [
-        "Orchestrator visually verifies Light & Dark tabs on Expo Web and Android AVD"
-      ],
-      "validation": "node scripts/check-fast.mjs"
-    },
-    {
-      "id": "1a-4-game-viewport-fixes",
-      "objective": "Fix 6 confirmed P0/P1 live viewport, Android truncation, Light contrast, and Web SVG DOM defects",
-      "dependencies": [],
-      "coderWriteSurfaces": [
-        "apps/mobile/src/games/logic-deduction-table/**",
-        "apps/mobile/src/games/spatial-mental-rotation/**",
-        "apps/mobile/src/games/memory-grid-recall/**",
-        "apps/mobile/src/games/math-value-ordering/**",
-        "apps/mobile/src/games/flexibility-must-sort/**",
-        "apps/mobile/src/games/attention-visual-search/**"
-      ],
-      "prohibitedSurfaces": [
-        "apps/mobile/src/brio/**",
-        "apps/mobile/src/db/**",
-        "apps/mobile/src/registry/**"
-      ],
-      "completionCriteria": [
-        "Zero clipping/overflow at 390x844 and 360x640 across all 6 games",
-        "Visual Search Light palette active and zero SVG DOM prop errors"
-      ],
-      "cheapValidation": [
-        "node scripts/validate-provenance.mjs --check"
-      ],
-      "integrationRequirements": [
-        "Orchestrator runs colocated Jest suites and live visual spot-checks"
-      ],
-      "validation": "node scripts/validate-provenance.mjs --check"
-    }
-  ]
+  "parallelPackets": []
 }

@@ -3,32 +3,25 @@
 Closed-source, offline-first brain-training application for Android and iOS
 (React Native + Expo + TypeScript), built autonomously by coding agents.
 
-> **PARKED (2026-12-15).** `main` is the illustrated game-world version of
-> Brain Training (43 games). Verification is incomplete, and native-device
-> qualification is outstanding. See [docs/PARKED.md](docs/PARKED.md) for current state and
-> how to resume. The status paragraph below describes the earlier Atelier build.
->
-> **Status (historical):** mature implementation. A 42-game catalog ships on a shared
-> GameHost architecture, with Workout V3 (signal-ranked selection over
-> short/standard/extended/domain-focus templates, truthful per-game reasons,
-> reroll economics), adaptive progression, achievements, quests, rewards/cosmetics, analytics,
-> and backup/data-portability. Android is the primary implementation and QA
-> target. Current hosted evidence covers Android x86_64 packaging and iOS
-> Debug Simulator compile/process liveness; historical Android and iOS UI
-> runs are separately scoped. Current native runtime, physical performance,
-> signing and store readiness are not qualified. Start with the
-> [production-readiness handoff](docs/audits/production-readiness/README.md)
-> for the audited baseline, release blockers and completion plan.
+> **FORMALLY PARKED (2026-12-21, post-Campaign 1).** `main` is the verified
+> Campaign 1 illustrated game-world version of Brain Training (**30 active games**
+> across 8 realms — 22 classic + 8 studio — plus **20 retired tombstones**).
+> Campaign `081-daily-ritual-trust-rescue` is closed in terminal `VALIDATED`
+> state (`GOVERNANCE.activeCampaign = null`). Local gates, Expo Web, and Native
+> Android AVD (`change7api35`) passed; native iOS, TalkBack/VoiceOver, and
+> physical-device qualification remain outstanding. Proposed Campaign 2 awaits
+> explicit owner approval. See [docs/PARKED.md](docs/PARKED.md) for current
+> state and how to resume.
 
 ## Repository layout
 
 ```text
 .nvmrc                Pinned Node.js major version (Node 22)
 AGENTS.md             Root agent instructions, startup protocol, fast verification workflow
-apps/mobile/          Expo app (43 games across 8 domains):
+apps/mobile/          Expo app (30 active games across 8 domains + 20 retired tombstones):
                       - AGENTS.md (5-tab Brio navigation map, game layouts, artwork checklist)
                       - src/brio/ (5-tab game-world UI: Quest, Blitz, Worlds, Atlas, Camp)
-                      - src/games/<game>/ (35 classic + 8 studio game modules)
+                      - src/games/<game>/ (22 classic + 8 studio game modules)
                       - src/components/game-host/, src/workout/, src/db/ (SQLite)
 apps/mobile/plugins/  Committed Expo config plugins (backup rules, NDK pin,
                       deterministic version/build metadata)

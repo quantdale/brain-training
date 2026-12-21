@@ -113,13 +113,13 @@ Generated content is reproducible from `(RNG_ALGORITHM_VERSION, gameVersion, gen
 
 **The integer version columns are a SORTABLE INDEX, not the record of record.** `game_sessions.game_version` / `generator_version` / `scoring_version` are `INTEGER NOT NULL` and are produced by `packVersion` (`version-pack.ts`): `major*1e6 + minor*1e3 + patch`, each component clamped to 0–999 so the packing stays order-preserving and an out-of-range component cannot silently reorder versions. The full strings always travel with the raw result and the diagnostic metadata, so packing loses nothing — a version bump is always interpretable. An ABSENT version (`null`, which `GameDefinition` permits for non-procedural games) packs to `0`, which sorts below every real version; it does not throw, because the column is `NOT NULL` and throwing would crash the session-persist path the first time a genuinely non-procedural game shipped.
 
-Games do not write this packing themselves: the per-game `versionToNumber` exports delegate to `packVersion`, so the encoding is defined once across all 43 games. A malformed version string still throws rather than defaulting, because a silently-defaulted value is indistinguishable from another version.
+Games do not write this packing themselves: the per-game `versionToNumber` exports delegate to `packVersion`, so the encoding is defined once across all 30 games. A malformed version string still throws rather than defaulting, because a silently-defaulted value is indistinguishable from another version.
 
 ## Module layouts & provenance enforcement (binding)
 
 Catalog games under `apps/mobile/src/games/<id>/` follow one of two layouts:
 
-- **Classic layout (35 games):** `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, `screen.tsx` (plus optional `content/` and `components/`).
+- **Classic layout (22 games):** `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, `screen.tsx` (plus optional `content/` and `components/`).
 - **Studio layout (8 games):** `engine.ts` (consolidates generation, difficulty, and scoring), `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed sessions through `src/components/game-host/studio-persist.ts`.
 
 Both layouts require `game.json` (`gameVersion`, `generatorVersion`, `contentVersion`) and `versions.ts` (`SCORING_VERSION`, `versionToNumber`). `node scripts/validate-provenance.mjs --check` validates packed SQLite versions for every game and requires a strictly increasing version bump when any challenge-identity file (classic `generator.ts`, `difficulty.ts`, `scoring.ts`, `content/*`, `content-validation.ts`; studio `engine.ts`; or any local file transitively imported by them) changes.
