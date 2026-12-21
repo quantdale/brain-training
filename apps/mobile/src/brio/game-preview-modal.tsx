@@ -32,6 +32,7 @@ import Svg, { Path } from 'react-native-svg';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
+import type { MasterySummary } from '@/mastery/engine';
 import type { GameDefinition } from '@/sdk';
 import { getBrioWorldByCategory } from './artwork';
 import { TactileButton } from './components';
@@ -72,6 +73,8 @@ export interface GamePreviewModalProps {
   readonly game: GameDefinition | null;
   readonly originRect: TileOriginRect | null;
   readonly playedSessions: number;
+  /** Real mastery summary computed by `computeMastery()` in `@/mastery/engine`. */
+  readonly mastery?: MasterySummary | null;
   readonly realmRating?: number;
   readonly onClose: () => void;
   readonly onPlay: (gameId: string) => void;
@@ -116,6 +119,7 @@ export function GamePreviewModal({
   game,
   originRect,
   playedSessions,
+  mastery,
   realmRating,
   onClose,
   onPlay,
@@ -131,10 +135,12 @@ export function GamePreviewModal({
   const [renderedGame, setRenderedGame] = useState<GameDefinition | null>(game);
   const [renderedRect, setRenderedRect] = useState<TileOriginRect | null>(originRect);
   const [renderedSessions, setRenderedSessions] = useState<number>(playedSessions);
+  const [renderedMastery, setRenderedMastery] = useState<MasterySummary | null | undefined>(mastery);
   const [renderedRating, setRenderedRating] = useState<number | undefined>(realmRating);
   const [prevGameProp, setPrevGameProp] = useState<GameDefinition | null>(game);
   const [prevRectProp, setPrevRectProp] = useState<TileOriginRect | null>(originRect);
   const [prevSessionsProp, setPrevSessionsProp] = useState<number>(playedSessions);
+  const [prevMasteryProp, setPrevMasteryProp] = useState<MasterySummary | null | undefined>(mastery);
   const [prevRatingProp, setPrevRatingProp] = useState<number | undefined>(realmRating);
 
   if (game !== prevGameProp) {
@@ -143,6 +149,7 @@ export function GamePreviewModal({
       setRenderedGame(game);
       setRenderedRect(originRect);
       setRenderedSessions(playedSessions);
+      setRenderedMastery(mastery);
       setRenderedRating(realmRating);
     }
   }
@@ -154,6 +161,10 @@ export function GamePreviewModal({
     if (playedSessions !== prevSessionsProp) {
       setPrevSessionsProp(playedSessions);
       setRenderedSessions(playedSessions);
+    }
+    if (mastery !== prevMasteryProp) {
+      setPrevMasteryProp(mastery);
+      setRenderedMastery(mastery);
     }
     if (realmRating !== prevRatingProp) {
       setPrevRatingProp(realmRating);
@@ -389,7 +400,14 @@ export function GamePreviewModal({
   const swatch = t.domains[domainKey];
   const identity = getGameIdentity(renderedGame);
   const overviewText = renderedGame.description ?? identity.interaction;
-  const filledPips = Math.min(MASTERY_PIP_COUNT, Math.max(0, renderedSessions));
+  const filledPips = Math.max(
+    0,
+    Math.min(MASTERY_PIP_COUNT, renderedMastery?.rank ?? 0),
+  );
+  const masteryTierLabel =
+    renderedMastery && renderedMastery.tier !== 'unplayed'
+      ? `, ${renderedMastery.tier}`
+      : '';
   const sessionsLabel =
     renderedSessions === 0 ? 'Unplayed' : `${renderedSessions} played`;
   const roundedRealmRating =
@@ -734,8 +752,9 @@ export function GamePreviewModal({
                 <View style={styles.metaStrip}>
                   {/* Pill 1: Mastery stars */}
                   <View
+                    testID="game-preview-mastery"
                     accessible
-                    accessibilityLabel={`Mastery ${filledPips} of ${MASTERY_PIP_COUNT} stars`}
+                    accessibilityLabel={`Mastery ${filledPips} of ${MASTERY_PIP_COUNT} stars${masteryTierLabel}`}
                     style={[
                       styles.metaPill,
                       styles.metaPillMastery,

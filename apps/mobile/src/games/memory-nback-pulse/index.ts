@@ -9,6 +9,9 @@ export const gameDefinition: Readonly<GameDefinition> = parseGameDefinitionJson(
 
 export {
   CELL_COUNT,
+  ECHO_PULSE_ADAPTIVE_BLOCK_SIZE,
+  ECHO_PULSE_ADAPTIVE_LEVELS,
+  ECHO_PULSE_ADAPTIVE_START_LEVEL,
   ECHO_PULSE_CONFIGS,
   FEEDBACK_PULSE_MS,
   GAME_ID,
@@ -17,12 +20,18 @@ export {
   GRID_SIZE,
   SCORING_VERSION,
   buildForcedEchoPulseOutcomes,
+  computeEchoPulseAdaptiveChallengeRating,
   evaluateEchoPulseBeat,
+  generateEchoPulseAdaptiveBlock,
+  generateEchoPulseInitialAdaptiveSequence,
   generateEchoPulseSequence,
+  getEchoPulseAdaptiveLevel,
   getEchoPulseConfig,
+  nextEchoPulseAdaptiveLevel,
   summarizeEchoPulseSession,
 } from './engine';
 export type {
+  EchoPulseAdaptiveLevelConfig,
   EchoPulseBeat,
   EchoPulseBeatOutcome,
   EchoPulseChoice,

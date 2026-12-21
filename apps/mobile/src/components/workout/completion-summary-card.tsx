@@ -45,7 +45,6 @@ import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { performanceBand } from '@/components/shell';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, type DomainName } from '@/constants/theme';
-import { celebrateReward } from '@/rewards/celebration';
 import { liveAudioHaptics } from '@/sdk';
 import { parseInstanceKey } from '@/workout/metadata';
 import type { WorkoutCompletionSummary } from '@/workout/summary';
@@ -159,11 +158,6 @@ export function WorkoutCompletionCard({
     if (firstTime) {
       celebratedKeys.add(summary.key);
       liveAudioHaptics.feedback('success');
-      celebrateReward({
-        title: 'Workout complete!',
-        xp: summary.totalXp,
-        emoji: '✦',
-      });
     }
     if (prefersReducedMotion || !firstTime) {
       entrance.setValue(1);
@@ -177,7 +171,7 @@ export function WorkoutCompletionCard({
         useNativeDriver: Platform.OS !== 'web',
       }),
     );
-  }, [summary.key, summary.totalXp, prefersReducedMotion, entrance]);
+  }, [summary.key, prefersReducedMotion, entrance]);
 
   return (
     <Animated.View

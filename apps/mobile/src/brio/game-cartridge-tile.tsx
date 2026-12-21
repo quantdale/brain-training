@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import type { GameDefinition } from '@/registry/registry';
@@ -79,6 +80,8 @@ function TileMasteryStar({
 export interface GameCartridgeTileProps {
   readonly game: GameDefinition;
   readonly playedSessions: number;
+  /** Real mastery rank (0..5) computed by `computeMastery()` in `@/mastery/engine`. */
+  readonly masteryRank?: number;
   readonly width: number;
   readonly isFavorite?: boolean;
   readonly isPreviewOpen?: boolean;
@@ -89,6 +92,7 @@ export interface GameCartridgeTileProps {
 export function GameCartridgeTile({
   game,
   playedSessions,
+  masteryRank = 0,
   width,
   isFavorite = false,
   isPreviewOpen = false,
@@ -104,7 +108,11 @@ export function GameCartridgeTile({
   const swatch = t.domains[domainKey];
   const identity = getGameIdentity(game);
   const tagline = getShortGameTagline(game.id, identity.interaction);
-  const filledPips = Math.min(MASTERY_PIP_COUNT, playedSessions);
+  const filledPips = Math.max(
+    0,
+    Math.min(MASTERY_PIP_COUNT, Number.isFinite(masteryRank) ? Math.floor(masteryRank) : 0),
+  );
+  void playedSessions;
 
   const [hovered, setHovered] = useState(false);
   const [charging, setCharging] = useState(false);
@@ -532,7 +540,10 @@ export function GameCartridgeTile({
             </Text>
 
             <View style={styles.tileFooter}>
-              <View style={styles.masteryRow}>
+              <View
+                testID={`game-card-mastery-${game.id}`}
+                accessibilityLabel={`Mastery ${filledPips} of ${MASTERY_PIP_COUNT} stars`}
+                style={styles.masteryRow}>
                 {Array.from({ length: MASTERY_PIP_COUNT }, (_, idx) => (
                   <TileMasteryStar
                     key={idx}
@@ -613,10 +624,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: 44,
-    height: 44,
-    minWidth: 44,
-    minHeight: 44,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
     alignItems: 'flex-end',
     justifyContent: 'flex-start',
     paddingTop: 6,

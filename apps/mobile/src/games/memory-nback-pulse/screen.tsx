@@ -7,10 +7,11 @@
  * `<TutorialFrame>`, and `persistStudioGameSession`.
  */
 import { Check, Flame, Sparkles, X } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -53,15 +54,23 @@ import {
 } from '@/sdk';
 
 import {
+  ECHO_PULSE_ADAPTIVE_BLOCK_SIZE,
+  ECHO_PULSE_ADAPTIVE_LEVELS,
+  ECHO_PULSE_ADAPTIVE_START_LEVEL,
   FEEDBACK_PULSE_MS,
   GAME_ID,
   GAME_VERSION,
   GENERATOR_VERSION,
   SCORING_VERSION,
   buildForcedEchoPulseOutcomes,
+  computeEchoPulseAdaptiveChallengeRating,
   evaluateEchoPulseBeat,
+  generateEchoPulseAdaptiveBlock,
+  generateEchoPulseInitialAdaptiveSequence,
   generateEchoPulseSequence,
+  getEchoPulseAdaptiveLevel,
   getEchoPulseConfig,
+  nextEchoPulseAdaptiveLevel,
   summarizeEchoPulseSession,
   type EchoPulseBeat,
   type EchoPulseBeatOutcome,
@@ -129,6 +138,129 @@ function LanternGlyph({
         fillOpacity={lit ? 0.98 : 0.28}
       />
     </Svg>
+  );
+}
+
+/**
+ * Zero-lift-latency 3D response keycap for live Echo Pulse beats.
+ * Triggers immediately on `onPressIn` (with `onPress` dedup fallback for
+ * accessibility and RNTL `fireEvent.press`) and omits button-level haptics
+ * because `submitDecision` already fires authoritative verdict feedback.
+ */
+function EchoResponseKeycap({
+  label,
+  tone,
+  leftIcon,
+  disabled,
+  onRespond,
+  testID: buttonTestID,
+  accessibilityLabel,
+}: {
+  label: string;
+  tone: 'surface' | 'rose';
+  leftIcon: ReactNode;
+  disabled: boolean;
+  onRespond: () => void;
+  testID: string;
+  accessibilityLabel: string;
+}) {
+  const t = useBrioTheme();
+  const reducedMotion = usePrefersReducedMotion();
+  const [pressY] = useState(() => new Animated.Value(0));
+  const handledPressInRef = useRef(false);
+
+  const colors = disabled
+    ? {
+        fill: t.disabledFill,
+        lip: t.disabledBorder,
+        ink: t.disabledInk,
+        border: t.disabledBorder,
+      }
+    : tone === 'rose'
+      ? {
+          fill: LANTERN_ROSE,
+          lip: LANTERN_LIP,
+          ink: '#FFFFFF',
+          border: 'rgba(255, 255, 255, 0.22)',
+        }
+      : {
+          fill: t.cardGlassStrong,
+          lip: t.cardLip,
+          ink: t.ink,
+          border: t.border,
+        };
+
+  return (
+    <Pressable
+      testID={buttonTestID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPressIn={() => {
+        if (disabled) return;
+        handledPressInRef.current = true;
+        if (!reducedMotion) {
+          Animated.spring(pressY, {
+            toValue: 3,
+            stiffness: 540,
+            damping: 26,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }).start();
+        }
+        onRespond();
+      }}
+      onPress={() => {
+        if (disabled) return;
+        if (handledPressInRef.current) {
+          handledPressInRef.current = false;
+          return;
+        }
+        onRespond();
+      }}
+      onPressOut={() => {
+        if (reducedMotion) {
+          pressY.setValue(0);
+          return;
+        }
+        Animated.spring(pressY, {
+          toValue: 0,
+          stiffness: 420,
+          damping: 20,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }).start();
+      }}
+      style={styles.keycapFlex}>
+      <View style={styles.responseKeyOuter}>
+        {!disabled ? (
+          <View
+            style={[
+              styles.responseKeyLip,
+              { backgroundColor: colors.lip },
+            ]}
+          />
+        ) : null}
+        <Animated.View
+          style={[
+            styles.responseKeyFace,
+            {
+              backgroundColor: colors.fill,
+              borderColor: colors.border,
+              transform: [{ translateY: pressY }],
+            },
+          ]}>
+          {leftIcon}
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.responseKeyLabel,
+              { color: colors.ink, fontFamily: BrioFonts.display },
+            ]}>
+            {label}
+          </Text>
+        </Animated.View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -385,6 +517,9 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const startedAtRef = useRef<number>(startedAtMs);
   const seedRef = useRef<string>(activeSeed);
   const difficultyRef = useRef<DifficultyLevel>(difficulty);
+  const adaptiveLevelRef = useRef<number>(ECHO_PULSE_ADAPTIVE_START_LEVEL);
+  const adaptiveBlockIndexRef = useRef<number>(0);
+  const adaptiveBlockLevelsRef = useRef<number[]>([]);
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -424,6 +559,14 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       const diff = difficultyRef.current;
       const cfg = getEchoPulseConfig(diff);
       const finalSummary = summarizeEchoPulseSession(finalBeats, finalOutcomes, cfg);
+      const settledAdaptiveCfg = getEchoPulseAdaptiveLevel(adaptiveLevelRef.current);
+      const resolvedChallengeRating =
+        diff === 'adaptive'
+          ? computeEchoPulseAdaptiveChallengeRating(
+              adaptiveLevelRef.current,
+              adaptiveBlockLevelsRef.current,
+            )
+          : challengeRatingForDifficulty(diff);
 
       session.completeIfActive();
       setOutcomes([...finalOutcomes]);
@@ -455,13 +598,22 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
         generatorVersion: GENERATOR_VERSION,
         scoringVersion: SCORING_VERSION,
         difficulty: diff,
-        challengeRating: challengeRatingForDifficulty(diff),
-        difficultyParams: {
-          nBack: cfg.nBack,
-          scoredBeats: cfg.scoredBeats,
-          beatWindowMs: cfg.beatWindowMs,
-          lureRate: cfg.lureRate,
-        },
+        challengeRating: resolvedChallengeRating,
+        difficultyParams:
+          diff === 'adaptive'
+            ? {
+                nBack: settledAdaptiveCfg.nBack,
+                scoredBeats: cfg.scoredBeats,
+                beatWindowMs: settledAdaptiveCfg.beatWindowMs,
+                lureRate: settledAdaptiveCfg.lureRate,
+                adaptiveLevel: settledAdaptiveCfg.level,
+              }
+            : {
+                nBack: cfg.nBack,
+                scoredBeats: cfg.scoredBeats,
+                beatWindowMs: cfg.beatWindowMs,
+                lureRate: cfg.lureRate,
+              },
         seed: seedRef.current,
         normalizedResult: finalSummary.normalizedResult,
         rawMetrics: {
@@ -502,10 +654,40 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     [props.persistSession, session],
   );
 
-  // Advance to the next beat or finish when the sequence is complete.
+  // Advance to the next beat, appending the next dynamic adaptive 4-beat block
+  // whenever an adaptive block finishes, or finish once all scored beats complete.
   const advanceBeat = useCallback(() => {
     const nextIdx = beatIndexRef.current + 1;
-    const seq = beatsRef.current;
+    let seq = beatsRef.current;
+    const diff = difficultyRef.current;
+    const cfg = getEchoPulseConfig(diff);
+
+    if (diff === 'adaptive' && nextIdx >= seq.length) {
+      const completedOutcomes = outcomesRef.current;
+      if (completedOutcomes.length > 0 && completedOutcomes.length % ECHO_PULSE_ADAPTIVE_BLOCK_SIZE === 0) {
+        const blockSlice = completedOutcomes.slice(-ECHO_PULSE_ADAPTIVE_BLOCK_SIZE);
+        const nextLvl = nextEchoPulseAdaptiveLevel(adaptiveLevelRef.current, blockSlice);
+        adaptiveLevelRef.current = nextLvl;
+
+        const remainingScored = cfg.scoredBeats - completedOutcomes.length;
+        if (remainingScored > 0) {
+          const nextBlockIndex = adaptiveBlockIndexRef.current + 1;
+          adaptiveBlockIndexRef.current = nextBlockIndex;
+          adaptiveBlockLevelsRef.current = [...adaptiveBlockLevelsRef.current, nextLvl];
+          const blockSize = Math.min(ECHO_PULSE_ADAPTIVE_BLOCK_SIZE, remainingScored);
+          seq = generateEchoPulseAdaptiveBlock(
+            seedRef.current,
+            nextBlockIndex,
+            seq,
+            nextLvl,
+            blockSize,
+          );
+          beatsRef.current = seq;
+          setBeats(seq);
+        }
+      }
+    }
+
     if (nextIdx >= seq.length) {
       finishSession(outcomesRef.current, seq, false);
       return;
@@ -569,13 +751,12 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
           : 0;
       const reactionMs = Math.max(0, Math.round(elapsed));
 
-      const cfg = getEchoPulseConfig(difficultyRef.current);
       const outcome = evaluateEchoPulseBeat(
         beat,
         choice,
         reactionMs,
         streakRef.current,
-        cfg.beatWindowMs,
+        beat.beatWindowMs,
       );
 
       liveAudioHaptics.feedback(outcome.correct ? 'correct' : 'wrong');
@@ -627,13 +808,12 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       return;
     }
 
-    const cfg = getEchoPulseConfig(difficultyRef.current);
     const outcome = evaluateEchoPulseBeat(
       beat,
       'timeout',
       null,
       streakRef.current,
-      cfg.beatWindowMs,
+      beat.beatWindowMs,
     );
     liveAudioHaptics.feedback('wrong');
 
@@ -662,7 +842,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       ? FEEDBACK_PULSE_MS
       : currentBeat?.isWarmup
         ? config.warmupBeatMs
-        : config.beatWindowMs;
+        : (currentBeat?.beatWindowMs ?? config.beatWindowMs);
 
   useEffect(() => {
     const isRunning = phase === 'playing' && !paused && !tutorialOpen && activeWindowKey !== null;
@@ -767,7 +947,11 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const handleStart = useCallback(() => {
     session.beginIfIdle((identity) => {
       const seed = resolveSessionSeed(sessionSeed);
-      const seq = generateEchoPulseSequence(seed, difficultyRef.current);
+      const diff = difficultyRef.current;
+      const seq =
+        diff === 'adaptive'
+          ? generateEchoPulseInitialAdaptiveSequence(seed, ECHO_PULSE_ADAPTIVE_START_LEVEL)
+          : generateEchoPulseSequence(seed, diff);
 
       windowRef.current = null;
       countdownAnim.setValue(1);
@@ -783,6 +967,9 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       feedbackRef.current = null;
       pausedRef.current = false;
       phaseRef.current = 'playing';
+      adaptiveLevelRef.current = ECHO_PULSE_ADAPTIVE_START_LEVEL;
+      adaptiveBlockIndexRef.current = 0;
+      adaptiveBlockLevelsRef.current = diff === 'adaptive' ? [ECHO_PULSE_ADAPTIVE_START_LEVEL] : [];
 
       setSessionId(identity.sessionId);
       setStartedAtMs(identity.startedAtMs);
@@ -844,11 +1031,17 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const handleForceOutcome = useCallback(
     (kind: 'win' | 'lose') => {
       assertDevOnly();
+      const diff = difficultyRef.current;
+      if (diff === 'adaptive') {
+        const forcedLvl = kind === 'win' ? ECHO_PULSE_ADAPTIVE_LEVELS.length - 1 : 0;
+        adaptiveLevelRef.current = forcedLvl;
+        adaptiveBlockLevelsRef.current = [forcedLvl];
+      }
       if (phaseRef.current === 'intro') {
         session.beginIfIdle((identity) => {
           const seed = resolveSessionSeed(sessionSeed);
-          const seq = generateEchoPulseSequence(seed, difficultyRef.current);
-          const cfg = getEchoPulseConfig(difficultyRef.current);
+          const seq = generateEchoPulseSequence(seed, diff);
+          const cfg = getEchoPulseConfig(diff);
           sessionIdRef.current = identity.sessionId;
           startedAtRef.current = identity.startedAtMs;
           seedRef.current = seed;
@@ -863,8 +1056,22 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
         return;
       }
       if (phaseRef.current === 'playing') {
-        const seq = beatsRef.current;
-        const cfg = getEchoPulseConfig(difficultyRef.current);
+        const cfg = getEchoPulseConfig(diff);
+        let seq = beatsRef.current;
+        if (diff === 'adaptive') {
+          const remaining = cfg.scoredBeats - seq.filter((b) => !b.isWarmup).length;
+          if (remaining > 0) {
+            seq = generateEchoPulseAdaptiveBlock(
+              seedRef.current,
+              adaptiveBlockIndexRef.current + 1,
+              seq,
+              adaptiveLevelRef.current,
+              remaining,
+            );
+            beatsRef.current = seq;
+            setBeats(seq);
+          }
+        }
         const forcedOutcomes = buildForcedEchoPulseOutcomes(seq, cfg, kind);
         finishSession(forcedOutcomes, seq, true);
       }
@@ -881,9 +1088,10 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
         ? 0
         : (currentBeat.scoredIndex ?? 0) + 1;
 
+  const liveNBack = currentBeat?.nBack ?? config.nBack;
   const headerLabel =
     currentBeat?.isWarmup
-      ? `Warmup ${beatIndex + 1}/${config.nBack}`
+      ? `Warmup ${beatIndex + 1}/${liveNBack}`
       : `Beat ${Math.min(config.scoredBeats, Math.max(1, scoredBeatDisplay))} of ${config.scoredBeats}`;
 
   const boardSize = Math.min(286, Math.max(216, viewportWidth - 88));
@@ -958,7 +1166,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
                   styles.ruleBadgeText,
                   { color: t.domains.memory.softText, fontFamily: BrioFonts.display },
                 ]}>
-                {config.nBack}-BACK ECHO
+                {liveNBack}-BACK ECHO
               </Text>
             </View>
 
@@ -992,7 +1200,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
                   { color: t.inkSecondary, fontFamily: BrioFonts.mono },
                 ]}>
                 {currentBeat.isWarmup
-                  ? `Warmup ${beatIndex + 1}/${config.nBack}`
+                  ? `Warmup ${beatIndex + 1}/${liveNBack}`
                   : `Beat ${scoredBeatDisplay} of ${config.scoredBeats}`}
               </Text>
             </View>
@@ -1016,7 +1224,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
                     styles.statusPillText,
                     { color: t.amberText, fontFamily: BrioFonts.display },
                   ]}>
-                  MEMORIZE · WARMUP {beatIndex + 1} / {config.nBack}
+                  MEMORIZE · WARMUP {beatIndex + 1} / {liveNBack}
                 </Text>
               </View>
             ) : feedback !== null ? (
@@ -1053,7 +1261,7 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
                     styles.cueText,
                     { color: t.inkSecondary, fontFamily: BrioFonts.semibold },
                   ]}>
-                  Same lantern as {config.nBack} {config.nBack === 1 ? 'step' : 'steps'} ago?
+                  Same lantern as {liveNBack} {liveNBack === 1 ? 'step' : 'steps'} ago?
                 </Text>
               </View>
             )}
@@ -1191,30 +1399,25 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
             ))}
           </View>
 
-          {/* Two big physical 3D keycaps */}
+          {/* Two big physical 3D keycaps (onPressIn zero-latency response) */}
           <View style={styles.keycapRow}>
-            <TactileButton
+            <EchoResponseKeycap
               label="DIFFERENT"
               tone="surface"
-              style={styles.keycapFlex}
-              leftIcon={<X size={18} color={t.ink} strokeWidth={2.6} />}
+              leftIcon={<X size={18} color={canRespond ? t.ink : t.disabledInk} strokeWidth={2.6} />}
               disabled={!canRespond}
-              onPress={() => submitDecision('different')}
+              onRespond={() => submitDecision('different')}
               testID={testId(GAME_ID, 'btn-different')}
-              accessibilityLabel="Different from N steps ago"
+              accessibilityLabel={`Different from ${liveNBack} ${liveNBack === 1 ? 'step' : 'steps'} ago`}
             />
-            <TactileButton
-              label={`MATCH (${config.nBack}-BACK)`}
-              tone="custom"
-              fillColor={LANTERN_ROSE}
-              lipColor={LANTERN_LIP}
-              inkColor="#FFFFFF"
-              style={styles.keycapFlex}
-              leftIcon={<Check size={18} color="#FFFFFF" strokeWidth={2.8} />}
+            <EchoResponseKeycap
+              label={`MATCH (${liveNBack}-BACK)`}
+              tone="rose"
+              leftIcon={<Check size={18} color={canRespond ? '#FFFFFF' : t.disabledInk} strokeWidth={2.8} />}
               disabled={!canRespond}
-              onPress={() => submitDecision('match')}
+              onRespond={() => submitDecision('match')}
               testID={testId(GAME_ID, 'btn-match')}
-              accessibilityLabel={`Match lantern from ${config.nBack} steps ago`}
+              accessibilityLabel={`Match lantern from ${liveNBack} ${liveNBack === 1 ? 'step' : 'steps'} ago`}
             />
           </View>
         </View>
@@ -1408,6 +1611,34 @@ const styles = StyleSheet.create({
   keycapFlex: {
     flex: 1,
     minHeight: MIN_TOUCH_TARGET,
+  },
+  responseKeyOuter: {
+    paddingBottom: 4,
+    position: 'relative',
+  },
+  responseKeyLip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    top: 4,
+    borderRadius: 18,
+  },
+  responseKeyFace: {
+    minHeight: 50,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  responseKeyLabel: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   // Tutorial styles
   tutHeaderRow: {

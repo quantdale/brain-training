@@ -198,8 +198,8 @@ describe('Progress overview', () => {
     const result = renderBare(ProgressScreen, '/progress');
     await result;
 
-    // Mean of rated realms (1040, 980) -> 1010.
-    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?010/);
+    // Canonical 8-realm composite (Memory 1040, Speed 980, 6 unseen @ 1000) -> 1003.
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?003/);
     expect(screen.getByTestId('brio-stat-sessions')).toHaveTextContent(/2/);
     expect(screen.getByTestId('brio-mind-map-card')).toHaveTextContent(/2\/8 realms/);
     expect(screen.getByTestId('brio-mind-map-radar')).toBeOnTheScreen();
@@ -216,7 +216,7 @@ describe('Progress overview', () => {
     expect(screen.queryByTestId('brio-stats-empty')).toBeNull();
   });
 
-  it('leads with Brain Index and switches realm spotlight explicitly on vertex press', async () => {
+  it('leads with Skill Rating and switches realm spotlight explicitly on vertex press', async () => {
     mockDbState.db = makeFakeDb({
       ratings: [
         { domain: 'Memory', rating: 1040, sessions: 5, updatedAt: NOW - DAY },

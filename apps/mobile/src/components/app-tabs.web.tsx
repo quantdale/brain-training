@@ -60,7 +60,6 @@ const NavTrigger = forwardRef<
                 borderColor: t.dark
                   ? 'rgba(255, 176, 161, 0.30)'
                   : 'rgba(198, 61, 39, 0.26)',
-                borderWidth: 1,
               }
             : null,
         ]}>
@@ -159,6 +158,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 30,
     borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },

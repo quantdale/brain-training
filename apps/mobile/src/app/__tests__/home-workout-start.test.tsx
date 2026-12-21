@@ -64,10 +64,11 @@ function makeDailyWorkout(overrides: Partial<WorkoutInstance> = {}): WorkoutInst
 function makeFakeDb(
   workout: WorkoutInstance | 'pending' = makeDailyWorkout(),
 ): AppDatabase {
+  let currentWorkout: WorkoutInstance | 'pending' = workout;
   const resolveWorkout = () =>
-    workout === 'pending'
+    currentWorkout === 'pending'
       ? new Promise<WorkoutInstance | null>(() => undefined)
-      : Promise.resolve(workout);
+      : Promise.resolve(currentWorkout);
 
   return {
     ratings: { getRatings: async () => [] },
@@ -85,7 +86,10 @@ function makeFakeDb(
     },
     ledger: { getBalance: async () => 0 },
     xpAwards: { getTotalAwardedXp: async () => 0 },
-    profile: { get: async () => ({ settings: {} }) },
+    profile: {
+      get: async () => ({ settings: {} }),
+      update: async () => undefined,
+    },
     achievements: { listUnlocks: async () => [] },
     quests: { listProgressForQuest: async () => [] },
     workouts: {
@@ -95,6 +99,16 @@ function makeFakeDb(
         return resolved ?? makeDailyWorkout();
       },
       getByDate: async () => resolveWorkout(),
+      applyReroll: async (_date: string, newGameIds: string[], newAttempt: number) => {
+        const base =
+          currentWorkout === 'pending' ? makeDailyWorkout() : currentWorkout;
+        currentWorkout = {
+          ...base,
+          gameIds: newGameIds,
+          rerollAttempt: newAttempt,
+        };
+        return currentWorkout;
+      },
       reconcileActiveInstances: async () => undefined,
       listHistory: async () => [],
       listRecentSummaries: async () => [],
@@ -106,8 +120,10 @@ async function renderHome(workout: WorkoutInstance | 'pending' = makeDailyWorkou
   mockDbState.db = makeFakeDb(workout);
 
   function WorkoutRunnerStub() {
-    const { key } = useLocalSearchParams<{ key?: string }>();
-    return <Text testID="workout-runner-route">{String(key ?? '')}</Text>;
+    const { key, difficulty } = useLocalSearchParams<{ key?: string; difficulty?: string }>();
+    return (
+      <Text testID="workout-runner-route">{`${String(key ?? '')}|${String(difficulty ?? '')}`}</Text>
+    );
   }
 
   function BlitzStub() {
@@ -115,8 +131,10 @@ async function renderHome(workout: WorkoutInstance | 'pending' = makeDailyWorkou
   }
 
   function GameStub() {
-    const { id } = useLocalSearchParams<{ id?: string }>();
-    return <Text testID="spotlight-game-route">{String(id ?? '')}</Text>;
+    const { id, difficulty } = useLocalSearchParams<{ id?: string; difficulty?: string }>();
+    return (
+      <Text testID="spotlight-game-route">{`${String(id ?? '')}|${String(difficulty ?? '')}`}</Text>
+    );
   }
 
   await renderRouter(
@@ -157,10 +175,12 @@ describe('Quest home workout launch and portals', () => {
     expect(cta).toBeEnabled();
 
     await fireEvent.press(cta);
-    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent('2026-10-15');
+    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent(
+      '2026-10-15|adaptive',
+    );
   });
 
-  it('launches /workout/[key] when tapping a biome island stage stop', async () => {
+  it('launches /workout/[key] with adaptive difficulty when tapping a biome island stage stop', async () => {
     await renderHome(
       makeDailyWorkout({
         date: '2026-10-16',
@@ -170,7 +190,39 @@ describe('Quest home workout launch and portals', () => {
 
     const firstStop = await screen.findByTestId('brio-workout-stop-0');
     await fireEvent.press(firstStop);
-    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent('2026-10-16');
+    expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent(
+      '2026-10-16|adaptive',
+    );
+  });
+
+  it('exposes the Quick (2) · Classic (4) toggle when unstarted and hides it once in progress', async () => {
+    await renderHome(
+      makeDailyWorkout({
+        gameIds: PLAN_GAMES.map((g) => g.id),
+        currentIndex: 0,
+        status: 'active',
+      }),
+    );
+
+    expect(await screen.findByTestId('home-ritual-length-toggle')).toBeOnTheScreen();
+    expect(screen.getByTestId('home-ritual-length-short')).toHaveTextContent('Quick (2)');
+    expect(screen.getByTestId('home-ritual-length-standard')).toHaveTextContent('Classic (4)');
+
+    await fireEvent.press(screen.getByTestId('home-ritual-length-short'));
+    expect(
+      await within(screen.getByTestId('brio-daily-workout-card')).findByText('0 of 2 complete'),
+    ).toBeOnTheScreen();
+
+    await screen.unmount();
+
+    await renderHome(
+      makeDailyWorkout({
+        gameIds: PLAN_GAMES.map((g) => g.id),
+        currentIndex: 1,
+        status: 'active',
+      }),
+    );
+    expect(screen.queryByTestId('home-ritual-length-toggle')).toBeNull();
   });
 
   it('reflects mid-workout progress and completed state in the hero CTA', async () => {
@@ -221,6 +273,6 @@ describe('Quest home workout launch and portals', () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId('brio-spotlight-card'));
     const launched = await screen.findByTestId('spotlight-game-route');
-    expect(launched.props.children).toBeTruthy();
+    expect(launched).toHaveTextContent(/\|adaptive$/);
   });
 });

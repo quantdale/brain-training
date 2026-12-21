@@ -109,6 +109,35 @@ describe('studio sessions use the shared result contract', () => {
     });
   });
 
+  it('falls back to the canonical difficulty challengeRating when challengeRating is omitted', async () => {
+    const omitted = input({ difficulty: 'hard' });
+    delete (omitted as { challengeRating?: number }).challengeRating;
+
+    const result = await persistStudioGameSession(omitted);
+    expect(result.ok).toBe(true);
+    expect(await sessions.getById('studio-1')).toMatchObject({
+      difficulty: { level: 'hard', challengeRating: challengeRatingForDifficulty('hard') },
+    });
+  });
+
+  it('persists a live adaptive challengeRating instead of static 0.5, including boundary 0', async () => {
+    const high = await persistStudioGameSession(
+      input({ sessionId: 'studio-high', difficulty: 'adaptive', challengeRating: 0.82, normalizedResult: 0.75 }),
+    );
+    expect(high.ok).toBe(true);
+    expect(await sessions.getById('studio-high')).toMatchObject({
+      difficulty: { level: 'adaptive', challengeRating: 0.82 },
+    });
+
+    const zero = await persistStudioGameSession(
+      input({ sessionId: 'studio-zero', difficulty: 'adaptive', challengeRating: 0, normalizedResult: 0.5 }),
+    );
+    expect(zero.ok).toBe(true);
+    expect(await sessions.getById('studio-zero')).toMatchObject({
+      difficulty: { level: 'adaptive', challengeRating: 0 },
+    });
+  });
+
   it('reports malformed version metadata as a failed save without writing progress', async () => {
     await expectConsoleNoise(/failed to persist completed session studio-1.*packVersion/s, async () => {
       await expect(persistStudioGameSession(input({ gameVersion: '1.bad.0' }))).resolves.toMatchObject({

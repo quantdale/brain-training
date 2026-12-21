@@ -426,6 +426,30 @@ describe("LegCompleteBeat", () => {
 
     await fireEvent.press(getByTestId("workout-beat-exit"));
     expect(onExit).toHaveBeenCalledTimes(1);
+    expect(textOf(getByTestId("workout-beat-headline"))).toBe("Nice work!");
+  });
+
+  it("gates confetti and replaces 'Nice work!' with warm encouragement on 0% / low scores", async () => {
+    const { getByTestId, queryByText } = await render(
+      <LegCompleteBeat
+        completedGameName="Beacon Drift"
+        normalizedResult={0}
+        accuracyPercent={null}
+        xp={10}
+        currency={0}
+        nextGameName="Grid Recall"
+        nextDomainLabel="Memory"
+        nextDomainTone="memory"
+        onContinue={jest.fn()}
+        onExit={jest.fn()}
+      />,
+    );
+
+    expect(textOf(getByTestId("workout-beat-headline"))).toBe(
+      "Stage complete — warmed up for the next one",
+    );
+    expect(queryByText("Nice work!")).toBeNull();
+    expect(textOf(getByTestId("workout-beat-score"))).toBe("Score 0%");
   });
 });
 

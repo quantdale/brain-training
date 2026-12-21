@@ -58,10 +58,12 @@ import {
 import {
   ADAPTIVE_TIERS,
   GAME_ID,
+  MISS_REVEAL_DURATION_MS,
   REVEAL_DURATION_MS,
   SCORING_VERSION,
   TIMEOUT_REVEAL_MS,
   TUTORIAL_DEAL_ROUND,
+  adaptiveChallengeRatingForTierIndex,
   computeNormalizedDealPerformance,
   difficultyParamsRecord,
   formatCentsExact,
@@ -410,6 +412,12 @@ function dealGameReducer(state: DealGameState, action: DealAction): DealGameStat
         ...state,
         phase: 'results',
         paused: false,
+        adaptiveTierIndex:
+          state.difficulty === 'adaptive'
+            ? win
+              ? ADAPTIVE_TIERS.length - 1
+              : 0
+            : state.adaptiveTierIndex,
         roundsPlayed: rounds,
         roundsCorrect: correct,
         timeouts: win ? 0 : rounds,
@@ -514,9 +522,14 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     `${state.sessionId ?? 'none'}-${state.roundIndex}-play`,
   );
 
-  // Pause-safe 750ms reveal auto-advance timer (850ms on timeout).
+  // Pause-safe 750ms reveal on hit, extended 1400ms reveal on miss/timeout so
+  // players can absorb the mental-math breakdown.
   const revealDurationMs =
-    state.lastOutcome === 'timeout' ? TIMEOUT_REVEAL_MS : REVEAL_DURATION_MS;
+    state.lastOutcome === 'correct'
+      ? REVEAL_DURATION_MS
+      : state.lastOutcome === 'timeout'
+        ? TIMEOUT_REVEAL_MS
+        : MISS_REVEAL_DURATION_MS;
   useGameDeadlineTimeout(
     revealActive,
     () => {
@@ -550,6 +563,20 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     const avgReactionMs =
       state.roundsPlayed > 0 ? Math.round(state.totalReactionMs / state.roundsPlayed) : 0;
 
+    const resolvedChallengeRating =
+      state.difficulty === 'adaptive'
+        ? adaptiveChallengeRatingForTierIndex(state.adaptiveTierIndex)
+        : challengeRatingForDifficulty(state.difficulty);
+    const baseParams = difficultyParamsRecord(state.difficulty);
+    const difficultyParams =
+      state.difficulty === 'adaptive'
+        ? {
+            ...baseParams,
+            adaptiveTierIndex: state.adaptiveTierIndex,
+            settledAdaptiveTier: resolveTier(state.difficulty, state.adaptiveTierIndex),
+          }
+        : baseParams;
+
     dispatch({ type: 'persist-started' });
 
     void persistStudioGameSession({
@@ -559,8 +586,8 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
       generatorVersion: GAME_DEFINITION.generatorVersion,
       scoringVersion: SCORING_VERSION,
       difficulty: state.difficulty,
-      challengeRating: challengeRatingForDifficulty(state.difficulty),
-      difficultyParams: difficultyParamsRecord(state.difficulty),
+      challengeRating: resolvedChallengeRating,
+      difficultyParams,
       seed: state.seed,
       normalizedResult: state.normalizedResult,
       rawMetrics: {
@@ -595,6 +622,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     state.startedAtMs,
     state.normalizedResult,
     state.difficulty,
+    state.adaptiveTierIndex,
     state.seed,
     state.score,
     state.roundsPlayed,
@@ -863,6 +891,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
               tagLabel="OFFER A"
               tag={state.round.left}
               revealed={state.phase === 'reveal'}
+              showBreakdown={state.phase === 'reveal' && state.lastOutcome !== 'correct'}
               isWinner={state.round.winner === 'left'}
               wasPicked={state.chosenSide === 'left'}
               savingsLabel={state.round.savingsLabel}
@@ -874,6 +903,7 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
               tagLabel="OFFER B"
               tag={state.round.right}
               revealed={state.phase === 'reveal'}
+              showBreakdown={state.phase === 'reveal' && state.lastOutcome !== 'correct'}
               isWinner={state.round.winner === 'right'}
               wasPicked={state.chosenSide === 'right'}
               savingsLabel={state.round.savingsLabel}
@@ -1004,6 +1034,7 @@ interface PriceTagCardProps {
   readonly tagLabel: string;
   readonly tag: DealTag;
   readonly revealed: boolean;
+  readonly showBreakdown?: boolean;
   readonly isWinner: boolean;
   readonly wasPicked: boolean;
   readonly savingsLabel: string;
@@ -1017,6 +1048,7 @@ function PriceTagCard({
   tagLabel,
   tag,
   revealed,
+  showBreakdown = false,
   isWinner,
   wasPicked,
   savingsLabel,
@@ -1286,6 +1318,18 @@ function PriceTagCard({
                   higher price
                 </Text>
               )}
+
+              {showBreakdown ? (
+                <Text
+                  testID={testId(GAME_ID, 'deal-breakdown', tagLabel.toLowerCase().replace(/\s+/g, '-'))}
+                  numberOfLines={2}
+                  style={[
+                    styles.breakdownText,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.mono },
+                  ]}>
+                  {tag.breakdown}
+                </Text>
+              ) : null}
             </Animated.View>
           ) : (
             <View
@@ -1671,6 +1715,13 @@ const styles = StyleSheet.create({
   mutedCompareText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  breakdownText: {
+    fontSize: 11,
+    lineHeight: 14,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
   revealFooterSlot: {
     minHeight: 40,

@@ -10,8 +10,8 @@ import { assertExhaustive, createRng, type DifficultyLevel } from '@/sdk';
 import { challengeRatingForDifficulty, clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'attention-flanker-arrows';
-export const GAME_VERSION = '1.0.1';
-export const GENERATOR_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
+export const GENERATOR_VERSION = '1.1.0';
 export { SCORING_VERSION } from './versions';
 
 export const SKY_VIEWBOX_WIDTH = 300;
@@ -95,6 +95,18 @@ export interface FlankerSessionStats {
 export type BeaconDriftPhase = 'intro' | 'playing' | 'feedback' | 'results';
 export type PersistLifecycleState = 'idle' | 'started' | 'succeeded' | 'failed';
 
+export interface FlankerAdaptiveLevelConfig {
+  readonly level: number;
+  readonly roundTimeMs: number;
+  readonly incongruentRate: number;
+  readonly inverseRate: number;
+  readonly formations: readonly FormationType[];
+  readonly allowDrift: boolean;
+  readonly challengeRating: number;
+}
+
+export const FLANKER_ADAPTIVE_START_LEVEL = 2;
+
 export interface BeaconDriftState {
   readonly phase: BeaconDriftPhase;
   readonly difficulty: DifficultyLevel;
@@ -111,6 +123,9 @@ export interface BeaconDriftState {
   readonly roundRemainingMs: number;
   readonly lastFeedback: LastRoundFeedback | null;
   readonly stats: FlankerSessionStats;
+  readonly adaptiveLevel: number;
+  readonly adaptiveCorrectRun: number;
+  readonly adaptiveLevelsHistory: readonly number[];
   readonly forced: boolean;
   readonly forcedNormalized: number | null;
   readonly persistState: PersistLifecycleState;
@@ -190,6 +205,194 @@ const ALL_FORMATIONS: readonly FormationType[] = [
   'diagonal-ne',
   'diagonal-nw',
 ];
+
+/**
+ * 7-step 3-up / 1-down dynamic adaptive staircase for Beacon Drift.
+ * Steps response window, flanker incongruence rate, and crimson-inverse rate.
+ */
+export const FLANKER_ADAPTIVE_LEVELS: readonly FlankerAdaptiveLevelConfig[] = Object.freeze([
+  {
+    level: 0,
+    roundTimeMs: 3200,
+    incongruentRate: 0.42,
+    inverseRate: 0,
+    formations: ['row', 'column', 'cross'],
+    allowDrift: false,
+    challengeRating: 0.18,
+  },
+  {
+    level: 1,
+    roundTimeMs: 2850,
+    incongruentRate: 0.56,
+    inverseRate: 0,
+    formations: ['row', 'column', 'cross', 'v-up', 'v-down'],
+    allowDrift: true,
+    challengeRating: 0.34,
+  },
+  {
+    level: 2,
+    roundTimeMs: 2500,
+    incongruentRate: 0.66,
+    inverseRate: 0.06,
+    formations: ALL_FORMATIONS,
+    allowDrift: true,
+    challengeRating: 0.50,
+  },
+  {
+    level: 3,
+    roundTimeMs: 2250,
+    incongruentRate: 0.74,
+    inverseRate: 0.14,
+    formations: ALL_FORMATIONS,
+    allowDrift: true,
+    challengeRating: 0.64,
+  },
+  {
+    level: 4,
+    roundTimeMs: 2000,
+    incongruentRate: 0.80,
+    inverseRate: 0.22,
+    formations: ALL_FORMATIONS,
+    allowDrift: true,
+    challengeRating: 0.78,
+  },
+  {
+    level: 5,
+    roundTimeMs: 1800,
+    incongruentRate: 0.85,
+    inverseRate: 0.30,
+    formations: ALL_FORMATIONS,
+    allowDrift: true,
+    challengeRating: 0.90,
+  },
+  {
+    level: 6,
+    roundTimeMs: 1620,
+    incongruentRate: 0.90,
+    inverseRate: 0.36,
+    formations: ALL_FORMATIONS,
+    allowDrift: true,
+    challengeRating: 1.0,
+  },
+]);
+
+export function getFlankerAdaptiveLevel(level: number): FlankerAdaptiveLevelConfig {
+  const clamped = Math.max(0, Math.min(FLANKER_ADAPTIVE_LEVELS.length - 1, Math.round(level)));
+  return FLANKER_ADAPTIVE_LEVELS[clamped];
+}
+
+/** 3-up / 1-down staircase transition on each resolved adaptive round. */
+export function stepFlankerAdaptiveStaircase(
+  currentLevel: number,
+  currentCorrectRun: number,
+  isCorrect: boolean,
+): { readonly nextLevel: number; readonly nextCorrectRun: number } {
+  const clamped = Math.max(0, Math.min(FLANKER_ADAPTIVE_LEVELS.length - 1, Math.round(currentLevel)));
+  if (isCorrect) {
+    const nextRun = currentCorrectRun + 1;
+    if (nextRun >= 3) {
+      return {
+        nextLevel: Math.min(FLANKER_ADAPTIVE_LEVELS.length - 1, clamped + 1),
+        nextCorrectRun: 0,
+      };
+    }
+    return { nextLevel: clamped, nextCorrectRun: nextRun };
+  }
+  return {
+    nextLevel: Math.max(0, clamped - 1),
+    nextCorrectRun: 0,
+  };
+}
+
+export function computeFlankerAdaptiveChallengeRating(
+  settledLevel: number,
+  levelsHistory: readonly number[] = [],
+): number {
+  const settled = getFlankerAdaptiveLevel(settledLevel).challengeRating;
+  if (levelsHistory.length === 0) return clamp01(settled);
+  const avg =
+    levelsHistory.reduce((sum, lvl) => sum + getFlankerAdaptiveLevel(lvl).challengeRating, 0) /
+    levelsHistory.length;
+  return clamp01(Math.round((settled * 0.65 + avg * 0.35) * 1000) / 1000);
+}
+
+/**
+ * Generate a single deterministic adaptive round at the live staircase level.
+ * Honors recent expected-direction history to prevent 3+ identical taps in a row.
+ */
+export function generateAdaptiveFlankerRound(
+  seed: string,
+  roundIndex: number,
+  adaptiveLevel: number,
+  previousRounds: readonly FlankerRound[],
+): FlankerRound {
+  const stepCfg = getFlankerAdaptiveLevel(adaptiveLevel);
+  const rng = createRng(
+    `${GAME_ID}::${GENERATOR_VERSION}::adaptive::${seed}::r${roundIndex}-lvl${stepCfg.level}`,
+  );
+  const formation = rng.pick(stepCfg.formations);
+
+  // Keep round 0 clear of inverse rules so the player locks into rhythm immediately.
+  const isInverse = roundIndex >= 2 && stepCfg.inverseRate > 0 && rng.next() < stepCfg.inverseRate;
+  const isCongruent =
+    roundIndex === 0 ? rng.next() >= 0.5 : rng.next() >= stepCfg.incongruentRate;
+
+  const prev = previousRounds[previousRounds.length - 1] ?? null;
+  const prev2 = previousRounds[previousRounds.length - 2] ?? null;
+  const prevExpected = prev?.expectedDirection ?? null;
+  const avoidPrevExpected =
+    prevExpected !== null && prev2?.expectedDirection === prevExpected;
+
+  let leaderDirection = rng.pick(DIRECTIONS);
+  let expectedDirection = isInverse ? oppositeDirection(leaderDirection) : leaderDirection;
+  if (avoidPrevExpected && expectedDirection === prevExpected) {
+    const alternatives = DIRECTIONS.filter((d) => {
+      const exp = isInverse ? oppositeDirection(d) : d;
+      return exp !== prevExpected;
+    });
+    leaderDirection = rng.pick(alternatives);
+    expectedDirection = isInverse ? oppositeDirection(leaderDirection) : leaderDirection;
+  }
+
+  let flankerDirection: Direction;
+  if (isCongruent) {
+    flankerDirection = leaderDirection;
+  } else {
+    const opposite = oppositeDirection(leaderDirection);
+    const perpendiculars = DIRECTIONS.filter((d) => d !== leaderDirection && d !== opposite);
+    flankerDirection = rng.next() < 0.68 ? opposite : rng.pick(perpendiculars);
+  }
+
+  let dx = 0;
+  let dy = 0;
+  if (stepCfg.allowDrift) {
+    const bounds = driftBoundsFor(formation);
+    dx = bounds.maxDx > 0 ? rng.nextIntRange(-bounds.maxDx, bounds.maxDx + 1) : 0;
+    dy = bounds.maxDy > 0 ? rng.nextIntRange(-bounds.maxDy, bounds.maxDy + 1) : 0;
+  }
+
+  const timeLimitMs = Math.max(1250, stepCfg.roundTimeMs + (isInverse ? 250 : 0));
+  const { gliders, leaderPos } = buildGliderSlots(
+    formation,
+    leaderDirection,
+    flankerDirection,
+    dx,
+    dy,
+  );
+
+  return {
+    index: roundIndex,
+    formation,
+    leaderDirection,
+    flankerDirection,
+    isCongruent,
+    isInverse,
+    expectedDirection,
+    timeLimitMs,
+    gliders,
+    leaderPos,
+  };
+}
 
 export function difficultyConfigFor(level: DifficultyLevel): DifficultyConfig {
   switch (level) {
@@ -572,6 +775,9 @@ export function createInitialBeaconDriftState(): BeaconDriftState {
     roundRemainingMs: 0,
     lastFeedback: null,
     stats: createEmptyStats(),
+    adaptiveLevel: FLANKER_ADAPTIVE_START_LEVEL,
+    adaptiveCorrectRun: 0,
+    adaptiveLevelsHistory: [],
     forced: false,
     forcedNormalized: null,
     persistState: 'idle',
@@ -642,7 +848,29 @@ export function beaconDriftReducer(
       return { ...state, tutorialOpen: false };
 
     case 'start-session': {
-      const { config, rounds } = generateFlankerSession(action.seed, state.difficulty);
+      const isAdaptive = state.difficulty === 'adaptive';
+      const baseConfig = difficultyConfigFor(state.difficulty);
+      let config: DifficultyConfig;
+      let rounds: readonly FlankerRound[];
+      if (isAdaptive) {
+        const startStep = getFlankerAdaptiveLevel(FLANKER_ADAPTIVE_START_LEVEL);
+        config = {
+          ...baseConfig,
+          roundTimeMs: startStep.roundTimeMs,
+          incongruentRate: startStep.incongruentRate,
+          inverseRate: startStep.inverseRate,
+          formations: startStep.formations,
+          allowDrift: startStep.allowDrift,
+          challengeRating: startStep.challengeRating,
+        };
+        rounds = [
+          generateAdaptiveFlankerRound(action.seed, 0, FLANKER_ADAPTIVE_START_LEVEL, []),
+        ];
+      } else {
+        const generated = generateFlankerSession(action.seed, state.difficulty);
+        config = generated.config;
+        rounds = generated.rounds;
+      }
       const firstRound = rounds[0];
       const firstLimit = firstRound?.timeLimitMs ?? config.roundTimeMs;
       return {
@@ -661,6 +889,9 @@ export function beaconDriftReducer(
         roundRemainingMs: firstLimit,
         lastFeedback: null,
         stats: createEmptyStats(),
+        adaptiveLevel: FLANKER_ADAPTIVE_START_LEVEL,
+        adaptiveCorrectRun: 0,
+        adaptiveLevelsHistory: isAdaptive ? [FLANKER_ADAPTIVE_START_LEVEL] : [],
         forced: false,
         forcedNormalized: null,
         persistState: 'idle',
@@ -694,9 +925,35 @@ export function beaconDriftReducer(
         ? computePointsForCorrectRound(round, reactionMs, nextStreak)
         : 0;
 
+      const stepped =
+        state.difficulty === 'adaptive'
+          ? stepFlankerAdaptiveStaircase(state.adaptiveLevel, state.adaptiveCorrectRun, isCorrect)
+          : { nextLevel: state.adaptiveLevel, nextCorrectRun: state.adaptiveCorrectRun };
+      const nextConfig =
+        state.difficulty === 'adaptive'
+          ? (() => {
+              const stepCfg = getFlankerAdaptiveLevel(stepped.nextLevel);
+              return {
+                ...state.config,
+                roundTimeMs: stepCfg.roundTimeMs,
+                incongruentRate: stepCfg.incongruentRate,
+                inverseRate: stepCfg.inverseRate,
+                formations: stepCfg.formations,
+                allowDrift: stepCfg.allowDrift,
+                challengeRating: computeFlankerAdaptiveChallengeRating(
+                  stepped.nextLevel,
+                  state.adaptiveLevelsHistory,
+                ),
+              };
+            })()
+          : state.config;
+
       return {
         ...state,
         phase: 'feedback',
+        config: nextConfig,
+        adaptiveLevel: stepped.nextLevel,
+        adaptiveCorrectRun: stepped.nextCorrectRun,
         roundRemainingMs: Math.max(0, state.roundDeadlineMs - action.nowMs),
         stats: recordRoundOutcome(state.stats, round, isCorrect, false, reactionMs, pointsEarned),
         lastFeedback: {
@@ -713,9 +970,34 @@ export function beaconDriftReducer(
       if (state.phase !== 'playing' || state.paused) return state;
       const round = state.rounds[state.roundIndex];
       if (!round) return state;
+      const stepped =
+        state.difficulty === 'adaptive'
+          ? stepFlankerAdaptiveStaircase(state.adaptiveLevel, state.adaptiveCorrectRun, false)
+          : { nextLevel: state.adaptiveLevel, nextCorrectRun: state.adaptiveCorrectRun };
+      const nextConfig =
+        state.difficulty === 'adaptive'
+          ? (() => {
+              const stepCfg = getFlankerAdaptiveLevel(stepped.nextLevel);
+              return {
+                ...state.config,
+                roundTimeMs: stepCfg.roundTimeMs,
+                incongruentRate: stepCfg.incongruentRate,
+                inverseRate: stepCfg.inverseRate,
+                formations: stepCfg.formations,
+                allowDrift: stepCfg.allowDrift,
+                challengeRating: computeFlankerAdaptiveChallengeRating(
+                  stepped.nextLevel,
+                  state.adaptiveLevelsHistory,
+                ),
+              };
+            })()
+          : state.config;
       return {
         ...state,
         phase: 'feedback',
+        config: nextConfig,
+        adaptiveLevel: stepped.nextLevel,
+        adaptiveCorrectRun: stepped.nextCorrectRun,
         roundRemainingMs: 0,
         stats: recordRoundOutcome(state.stats, round, false, true, null, 0),
         lastFeedback: {
@@ -731,7 +1013,8 @@ export function beaconDriftReducer(
     case 'advance-round': {
       if (state.phase !== 'feedback' || state.paused) return state;
       const nextIndex = state.roundIndex + 1;
-      if (nextIndex >= state.rounds.length) {
+      const totalPlanned = state.config.rounds;
+      if (nextIndex >= totalPlanned) {
         return {
           ...state,
           phase: 'results',
@@ -739,10 +1022,32 @@ export function beaconDriftReducer(
           lastFeedback: null,
         };
       }
-      const nextRound = state.rounds[nextIndex];
+      let nextRounds = state.rounds;
+      let nextHistory = state.adaptiveLevelsHistory;
+      if (state.difficulty === 'adaptive' && nextIndex >= state.rounds.length) {
+        const nextAdaptiveRound = generateAdaptiveFlankerRound(
+          state.seed,
+          nextIndex,
+          state.adaptiveLevel,
+          state.rounds,
+        );
+        nextRounds = [...state.rounds, nextAdaptiveRound];
+        nextHistory = [...state.adaptiveLevelsHistory, state.adaptiveLevel];
+      }
+      const nextRound = nextRounds[nextIndex];
+      if (!nextRound) {
+        return {
+          ...state,
+          phase: 'results',
+          paused: false,
+          lastFeedback: null,
+        };
+      }
       return {
         ...state,
         phase: 'playing',
+        rounds: nextRounds,
+        adaptiveLevelsHistory: nextHistory,
         roundIndex: nextIndex,
         roundStartedAtMs: action.nowMs,
         roundDeadlineMs: action.nowMs + nextRound.timeLimitMs,
@@ -804,11 +1109,31 @@ export function beaconDriftReducer(
         congruentReactionTimesMs: isWin ? [440] : [1280],
         incongruentReactionTimesMs: isWin ? [510] : [1490],
       };
+      const forcedAdaptiveLevel = isWin ? FLANKER_ADAPTIVE_LEVELS.length - 1 : 0;
+      const forcedConfig =
+        state.difficulty === 'adaptive'
+          ? {
+              ...state.config,
+              ...(() => {
+                const stepCfg = getFlankerAdaptiveLevel(forcedAdaptiveLevel);
+                return {
+                  roundTimeMs: stepCfg.roundTimeMs,
+                  incongruentRate: stepCfg.incongruentRate,
+                  inverseRate: stepCfg.inverseRate,
+                  formations: stepCfg.formations,
+                  allowDrift: stepCfg.allowDrift,
+                  challengeRating: stepCfg.challengeRating,
+                };
+              })(),
+            }
+          : state.config;
       return {
         ...state,
         phase: 'results',
         paused: false,
         tutorialOpen: false,
+        config: forcedConfig,
+        adaptiveLevel: state.difficulty === 'adaptive' ? forcedAdaptiveLevel : state.adaptiveLevel,
         lastFeedback: null,
         stats: syntheticStats,
         forced: true,

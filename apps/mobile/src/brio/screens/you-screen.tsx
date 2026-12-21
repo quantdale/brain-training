@@ -50,9 +50,8 @@ import { showToast } from '@/components/ui/toast';
 import { getDb } from '@/db';
 import { levelForXp, levelProgress, xpForNextLevel, xpIntoLevel } from '@/rating';
 import { liveAudioHaptics } from '@/sdk';
-import { effectiveCurrent, reconstructStreak } from '@/streaks';
+import { effectiveCurrent, logicalDateKey, reconstructStreak } from '@/streaks';
 import { DEFAULT_THEME_ID, THEME_SETTINGS_KEY } from '@/theme/registry';
-import { localDateString } from '@/workout/today';
 import {
   BRIO_ART,
   BRIO_TROPHIES,
@@ -180,26 +179,33 @@ export default function BrioYouScreen() {
   const [mountedAt] = useState(Date.now);
 
   const nowMs = d.loadedAt && d.loadedAt > 0 ? d.loadedAt : mountedAt;
-  const todayKey = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
+  const todayKey = useMemo(() => logicalDateKey(new Date(nowMs)), [nowMs]);
   const level = levelForXp(d.xp);
   const rank = playerRankForLevel(level);
   const progress = Math.max(0, Math.min(1, levelProgress(d.xp)));
   const xpInto = xpIntoLevel(d.xp);
   const xpNeeded = xpForNextLevel(d.xp);
 
-  const currentStreak = useMemo(() => {
-    const state = reconstructStreak(d.dates, todayKey, d.covered);
-    return effectiveCurrent(state, todayKey);
-  }, [d.dates, d.covered, todayKey]);
+  const streakState = useMemo(
+    () => reconstructStreak(d.dates, todayKey, d.covered),
+    [d.dates, d.covered, todayKey],
+  );
+  const currentStreak = useMemo(
+    () => effectiveCurrent(streakState, todayKey),
+    [streakState, todayKey],
+  );
+  const longestStreak = streakState.longest;
 
   const domainsRated = useMemo(() => {
     return new Set(d.ratings.filter((r) => r.sessions > 0).map((r) => r.domain)).size;
   }, [d.ratings]);
 
   const evaluatedMilestones = useMemo<readonly EvaluatedMilestone[]>(() => {
+    // Lantern Keeper is a permanent honor keyed off `longestStreak` (>= 3),
+    // never revoked if a player later breaks their active streak.
     const stats: BrioTrophyProgress = {
       totalSessions: d.totalSessions,
-      streak: currentStreak,
+      streak: longestStreak,
       level,
       domainsRated,
       blitzBest: d.blitzBest,
@@ -213,7 +219,7 @@ export default function BrioYouScreen() {
         status: result.status,
       };
     });
-  }, [currentStreak, d.blitzBest, d.totalSessions, domainsRated, level]);
+  }, [d.blitzBest, d.totalSessions, domainsRated, level, longestStreak]);
 
   const unlockedCount = useMemo(
     () => evaluatedMilestones.filter((item) => item.unlocked).length,

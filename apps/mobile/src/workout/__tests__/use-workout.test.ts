@@ -10,11 +10,10 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { getDb, initDatabase, resetDatabaseForTests, WorkoutWriteConflictError } from '@/db';
-import * as economy from '@/db/economy';
 import { registry } from '@/registry/registry.generated';
 import { registerGameDefinitions } from '@/registry/registry';
 import { localDateString } from '@/workout/today';
-import { RerollReconciliationError, useWorkout } from '@/workout/use-workout';
+import { useWorkout } from '@/workout/use-workout';
 
 describe('useWorkout (task 6.2 / 6.5)', () => {
   beforeEach(async () => {
@@ -36,32 +35,40 @@ describe('useWorkout (task 6.2 / 6.5)', () => {
     expect(result.current.currentGameId).toBe(result.current.instance?.gameIds[0] ?? null);
   });
 
-  it('persists reroll attempts and debits currency on the paid reroll', async () => {
+  it('persists free V4 shuffle attempts without debiting coins even with zero balance', async () => {
     const { result } = await renderHook(() =>
-      useWorkout({ domainRatings: [], recentGameIds: [], balance: 1000 }),
+      useWorkout({ domainRatings: [], recentGameIds: [], balance: 0 }),
     );
     await waitFor(() => expect(result.current.instance).not.toBeNull());
 
-    // Seed the coin ledger so the paid reroll can actually debit.
+    // Seed the coin ledger to prove zero coins are debited on repeated shuffles.
     await getDb().ledger.append({ amount: 1000, reason: 'seed' });
 
-    // First reroll is free (constitution §14); second reroll costs 25 coins.
-    await act(async () => {
-      await result.current.reroll();
-    });
-    await act(async () => {
-      await result.current.reroll();
-    });
+    expect(result.current.rerollCostNow).toBe(0);
+    expect(result.current.canReroll).toBe(true);
+
+    const r1 = await act(async () => result.current.reroll());
+    expect(r1?.chargedCoins).toBe(0);
+    expect(r1?.intentId).toBeNull();
+    expect(r1?.instance?.metadata?.reasons?.map((r) => r.gameId)).toEqual(
+      r1?.instance?.gameIds,
+    );
+
+    // Second shuffle is ALSO free (zero coins deducted, no coin gate).
+    expect(result.current.rerollCostNow).toBe(0);
+    expect(result.current.canReroll).toBe(true);
+    const r2 = await act(async () => result.current.reroll());
+    expect(r2?.chargedCoins).toBe(0);
+    expect(r2?.intentId).toBeNull();
 
     await waitFor(() => expect(result.current.instance!.rerollAttempt).toBe(2));
 
     // Persisted in the store, not just local state.
     const persisted = await getDb().workouts.getByDate(localDateString());
     expect(persisted?.rerollAttempt).toBe(2);
-    // Still a full four-game selection after reroll.
     expect(persisted?.gameIds).toHaveLength(4);
-    // First reroll free; second reroll cost 25 (balance 1000 - 25).
-    expect(await getDb().ledger.getBalance()).toBe(975);
+    // Zero coins debited across both shuffles.
+    expect(await getDb().ledger.getBalance()).toBe(1000);
   });
 
   it('advances the resume index and persists it', async () => {
@@ -179,64 +186,44 @@ describe('useWorkout (task 6.2 / 6.5)', () => {
     expect(result.current.instance?.currentIndex).toBe(2);
   });
 
-  it('PR-07: paid reroll returns durable receipt and reconciles by intentId on post-commit lost-ack', async () => {
+  it('switches an unstarted daily workout between Quick (2) and Classic (4) without burning a shuffle', async () => {
     const { result } = await renderHook(() =>
-      useWorkout({ domainRatings: [], recentGameIds: [], balance: 1000 }),
+      useWorkout({ domainRatings: [], recentGameIds: [], balance: 0 }),
     );
     await waitFor(() => expect(result.current.loadStatus).toBe('present'));
-    await getDb().ledger.append({ amount: 1000, reason: 'seed' });
+    expect(result.current.ritualLength).toBe('standard');
+    expect(result.current.canChangeRitualLength).toBe(true);
+    expect(result.current.instance?.gameIds).toHaveLength(4);
 
-    // Free first reroll returns receipt with 0 chargedCoins.
-    const freeReceipt = await act(async () => result.current.reroll());
-    expect(freeReceipt?.chargedCoins).toBe(0);
-    expect(freeReceipt?.intentId).toBeNull();
-    expect(freeReceipt?.instance?.rerollAttempt).toBe(1);
+    // Switch to Quick (2 games)
+    const quick = await act(async () => result.current.setRitualLength('short'));
+    expect(quick?.gameIds).toHaveLength(2);
+    expect(quick?.rerollAttempt).toBe(0);
+    expect(quick?.metadata?.length).toBe('short');
+    expect(quick?.metadata?.reasons?.map((r) => r.gameId)).toEqual(quick?.gameIds);
+    expect(result.current.ritualLength).toBe('short');
+    expect(result.current.instance?.gameIds).toHaveLength(2);
 
-    // Second reroll (paid: 25 coins): simulate lost-ack where paidReroll commits
-    // to SQLite and then rejects with an uncertain transport/post-commit error.
-    const realPaidReroll = economy.paidReroll;
-    const paidSpy = jest.spyOn(economy, 'paidReroll').mockImplementationOnce(
-      async (db, input) => {
-        await realPaidReroll(db, input);
-        throw new Error('simulated post-commit lost acknowledgement');
-      },
-    );
-    try {
-      const reconciled = await act(async () => result.current.reroll());
-      expect(reconciled).not.toBeNull();
-      expect(reconciled?.intentId).toBe(`workout-reroll:${localDateString()}:2`);
-      expect(reconciled?.chargedCoins).toBe(25);
-      expect(reconciled?.instance?.rerollAttempt).toBe(2);
-    } finally {
-      paidSpy.mockRestore();
-    }
-    expect(await getDb().ledger.getBalance()).toBe(975);
+    // Shuffling a Quick workout preserves its 2-game length
+    const shuffledQuick = await act(async () => result.current.reroll());
+    expect(shuffledQuick?.instance?.gameIds).toHaveLength(2);
+    expect(shuffledQuick?.instance?.rerollAttempt).toBe(1);
 
-    // Third reroll (paid: 50 coins): simulate post-commit lost-ack AND follow-up
-    // getByDate failure — must throw RerollReconciliationError (coins WERE spent,
-    // never claiming "Your coins were not spent").
-    const paidSpy2 = jest.spyOn(economy, 'paidReroll').mockImplementationOnce(
-      async (db, input) => {
-        await realPaidReroll(db, input);
-        throw new Error('simulated post-commit failure');
-      },
-    );
-    // First call inside reroll() reads current row; second call is the reconciliation read.
-    const realGetByDate = getDb().workouts.getByDate.bind(getDb().workouts);
-    const readSpy = jest.spyOn(getDb().workouts, 'getByDate');
-    readSpy
-      .mockImplementationOnce((d) => realGetByDate(d))
-      .mockRejectedValueOnce(new Error('disk busy on follow-up read'));
-    try {
-      await act(async () => {
-        await expect(result.current.reroll()).rejects.toBeInstanceOf(
-          RerollReconciliationError,
-        );
-      });
-    } finally {
-      paidSpy2.mockRestore();
-      readSpy.mockRestore();
-    }
+    // Switch back to Classic (4 games)
+    const classic = await act(async () => result.current.setRitualLength('standard'));
+    expect(classic?.gameIds).toHaveLength(4);
+    expect(classic?.rerollAttempt).toBe(1);
+    expect(result.current.ritualLength).toBe('standard');
+
+    // Once leg 1 starts/advances, resizing is locked
+    await act(async () => {
+      await getDb().workouts.advance(localDateString());
+      result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.instance?.currentIndex).toBe(1));
+    expect(result.current.canChangeRitualLength).toBe(false);
+    const locked = await act(async () => result.current.setRitualLength('short'));
+    expect(locked).toBeNull();
   });
 
   it('PR-08: waits for evidenceReady before creating an unpersisted daily plan using Workout Engine v4', async () => {

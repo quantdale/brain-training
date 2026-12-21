@@ -231,4 +231,16 @@ describe('Profile purpose and progress presentation', () => {
     expect(banner).toHaveTextContent(/300 coins in vault/);
     expect(screen.getByTestId('brio-you-stats')).toHaveStyle({ flexDirection: 'row' });
   });
+
+  it('keeps Lantern Keeper permanently unlocked when longestStreak >= 3 even after current streak breaks to 0', async () => {
+    // 3-day streak 10 days ago -> longestStreak is 3, currentStreak is 0.
+    mockData = makeJournalData({
+      dates: ['2026-08-29', '2026-08-30', '2026-08-31'],
+      totalSessions: 5,
+    });
+    await renderProfile();
+    expect(screen.getByTestId('brio-you-stats')).toHaveTextContent(/0d/);
+    const lanternKeeper = screen.getByTestId('brio-trophy-three-day-cadence');
+    expect(within(lanternKeeper).getByText('Unlocked')).toBeOnTheScreen();
+  });
 });

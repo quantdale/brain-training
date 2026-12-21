@@ -40,8 +40,10 @@ export interface LegCompleteBeatProps {
   readonly completedGameName: string;
   /** Optional formatted score string (e.g. "420 pts"). */
   readonly scoreLabel?: string;
-  /** Optional accuracy/normalized percentage 0..100. */
+  /** Optional accuracy percentage 0..100 when genuinely reported by the game. */
   readonly accuracyPercent?: number | null;
+  /** Optional composite normalized outcome (0..1) for honest celebration gating and Score display. */
+  readonly normalizedResult?: number | null;
   /** XP earned for the completed leg. */
   readonly xp: number;
   /** Coins earned for the completed leg, when > 0. */
@@ -69,6 +71,7 @@ export function LegCompleteBeat({
   completedGameName,
   scoreLabel,
   accuracyPercent,
+  normalizedResult,
   xp,
   currency = 0,
   nextGameName,
@@ -104,12 +107,38 @@ export function LegCompleteBeat({
     );
   }, [entrance, prefersReducedMotion]);
 
-  const statSummary = [
-    accuracyPercent !== null && accuracyPercent !== undefined
+  // Honest outcome gating: celebrate with confetti & "Nice work!" only on
+  // genuine strong runs (>= 0.65); lower/0% runs get calm, warm encouragement
+  // without unearned confetti.
+  const performanceRatio =
+    normalizedResult !== null &&
+    normalizedResult !== undefined &&
+    Number.isFinite(normalizedResult)
+      ? normalizedResult
+      : accuracyPercent !== null &&
+          accuracyPercent !== undefined &&
+          Number.isFinite(accuracyPercent)
+        ? accuracyPercent / 100
+        : null;
+  const isStrongRun = performanceRatio !== null && performanceRatio >= 0.65;
+
+  const primaryPercentLabel =
+    accuracyPercent !== null &&
+    accuracyPercent !== undefined &&
+    Number.isFinite(accuracyPercent)
       ? `${Math.round(accuracyPercent)}%`
-      : null,
-    scoreLabel ?? null,
-  ]
+      : normalizedResult !== null &&
+          normalizedResult !== undefined &&
+          Number.isFinite(normalizedResult)
+        ? `Score ${Math.round(normalizedResult * 100)}%`
+        : null;
+  const dedupedScoreLabel =
+    scoreLabel &&
+    primaryPercentLabel &&
+    scoreLabel.trim() === primaryPercentLabel.trim()
+      ? null
+      : (scoreLabel ?? null);
+  const statSummary = [primaryPercentLabel, dedupedScoreLabel]
     .filter((part): part is string => part !== null && part.length > 0)
     .join(' · ');
 
@@ -140,23 +169,32 @@ export function LegCompleteBeat({
         backgroundColor={t.cardGlassStrong}
         style={styles.card}>
         <View accessibilityLiveRegion="polite" style={styles.cardInner}>
-          {/* Joyful Stage-Clear Hero */}
+          {/* Honest Stage-Clear Hero (confetti gated strictly to >= 0.65 runs) */}
           <View style={styles.heroBlock}>
             <View
               style={[
                 styles.stageClearPill,
                 {
-                  backgroundColor: t.mintSoft,
-                  borderColor: hexAlpha(t.mint, t.dark ? 0.42 : 0.28),
+                  backgroundColor: isStrongRun ? t.mintSoft : t.surfaceAlt,
+                  borderColor: isStrongRun
+                    ? hexAlpha(t.mint, t.dark ? 0.42 : 0.28)
+                    : t.border,
                 },
               ]}>
-              <Sparkles size={12} color={t.mintText} strokeWidth={2.4} />
+              <Sparkles
+                size={12}
+                color={isStrongRun ? t.mintText : t.inkSecondary}
+                strokeWidth={2.4}
+              />
               <Text
                 style={[
                   styles.stageClearText,
-                  { color: t.mintText, fontFamily: BrioFonts.display },
+                  {
+                    color: isStrongRun ? t.mintText : t.inkSecondary,
+                    fontFamily: BrioFonts.display,
+                  },
                 ]}>
-                STAGE CLEAR
+                {isStrongRun ? 'STAGE CLEAR' : 'STAGE COMPLETE'}
               </Text>
             </View>
 
@@ -165,22 +203,30 @@ export function LegCompleteBeat({
                 style={[
                   styles.artGlow,
                   {
-                    backgroundColor: hexAlpha(t.amber, t.dark ? 0.22 : 0.16),
+                    backgroundColor: hexAlpha(
+                      isStrongRun ? t.amber : nextWorld.accent,
+                      t.dark ? 0.22 : 0.16,
+                    ),
                   },
                 ]}
               />
-              <ConfettiBurst trigger={1} count={16} radius={86} />
+              {isStrongRun ? (
+                <ConfettiBurst trigger={1} count={16} radius={86} />
+              ) : null}
               <FloatingBob amplitude={3} duration={3400}>
                 <View
                   style={[
                     styles.artFrame,
                     {
                       backgroundColor: t.surfaceAlt,
-                      borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.44),
+                      borderColor: hexAlpha(
+                        isStrongRun ? t.amber : nextWorld.accent,
+                        t.dark ? 0.52 : 0.44,
+                      ),
                     },
                   ]}>
                   <Image
-                    source={BRIO_ART.heroVictoryChest}
+                    source={isStrongRun ? BRIO_ART.heroVictoryChest : nextWorld.art}
                     style={styles.artImage}
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
@@ -202,11 +248,14 @@ export function LegCompleteBeat({
             </View>
 
             <Text
+              testID="workout-beat-headline"
               style={[
-                styles.headline,
+                isStrongRun ? styles.headline : styles.warmHeadline,
                 { color: t.ink, fontFamily: BrioFonts.display },
               ]}>
-              Nice work!
+              {isStrongRun
+                ? 'Nice work!'
+                : 'Stage complete — warmed up for the next one'}
             </Text>
 
             <Text
@@ -502,6 +551,13 @@ const styles = StyleSheet.create({
     lineHeight: 33,
     fontWeight: '800',
     letterSpacing: -0.6,
+    textAlign: 'center',
+  },
+  warmHeadline: {
+    fontSize: 21,
+    lineHeight: 27,
+    fontWeight: '700',
+    letterSpacing: -0.3,
     textAlign: 'center',
   },
   completedName: {

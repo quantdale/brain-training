@@ -39,6 +39,12 @@ export interface StreakState {
    * maintain it, because raw activity history cannot see item usage.
    */
   frozenDays: number;
+  /**
+   * True when an automatic Earned Grace Day (earned after >=3 consecutive
+   * active days) bridged a single missed calendar day in the active streak
+   * without requiring a coin-shop Shield purchase. Omitted when unused.
+   */
+  graceUsed?: boolean;
 }
 
 /** Purchasable protection/recovery item kinds (constitution §18). */

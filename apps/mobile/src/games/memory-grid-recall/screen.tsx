@@ -1090,7 +1090,7 @@ const LanternTile = memo(function LanternTile({
           const depressed = pressed && !disabled && !isMissed;
           return [
             styles.keycap,
-            { borderRadius: tileRadius },
+            { width: tileSize, height: tileSize, borderRadius: tileRadius },
             isMissed
               ? {
                   backgroundColor: faceBg,

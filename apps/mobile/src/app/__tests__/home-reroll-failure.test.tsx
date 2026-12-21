@@ -181,24 +181,21 @@ describe('home workout reroll failure path', () => {
     expect(screen.getByTestId('home-hero-cta')).toBeEnabled();
   });
 
-  it('requires two-step confirmation for paid shuffles and recovers cleanly when the write rejects', async () => {
-    await renderHome({ rerollAttempt: 1, balance: 500 });
+  it('keeps subsequent shuffles free (1-tap, zero paid transactions) even with 0 coins and recovers on write failure', async () => {
+    await renderHome({ rerollAttempt: 1, balance: 0 });
 
     const shuffle = screen.getByTestId('home-reroll-button');
-    expect(shuffle).toHaveTextContent(/Shuffle · \d+/);
+    expect(shuffle).toHaveTextContent('Shuffle');
+    expect(shuffle).not.toHaveTextContent(/Tap to spend/);
 
-    // First tap arms paid confirmation without invoking the transaction.
+    // 1-tap free shuffle invokes applyReroll directly with zero coin transactions.
     await fireEvent.press(shuffle);
+    await waitFor(() => expect(mockDbState.applyRerollCalls).toBe(1));
     expect(mockDbState.paidTransactionCalls).toBe(0);
-    expect(screen.getByTestId('home-reroll-button')).toHaveTextContent(/Tap to spend \d+/);
 
-    // Second tap executes the paid reroll, surfaces the danger toast on failure,
-    // and disarms back to the idle paid label.
-    await fireEvent.press(screen.getByTestId('home-reroll-button'));
-    await waitFor(() => expect(mockDbState.paidTransactionCalls).toBe(1));
     const toast = await screen.findByTestId('toast', {}, { timeout: 5_000 });
     expect(toast).toHaveTextContent("Couldn't shuffle daily quest");
-    expect(screen.getByTestId('home-reroll-button')).toHaveTextContent(/Shuffle · \d+/);
+    expect(screen.getByTestId('home-reroll-button')).toHaveTextContent('Shuffle');
   });
 
   it('surfaces Retry Daily Quest on a failed workout load and recovers on retry', async () => {

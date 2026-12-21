@@ -21,7 +21,7 @@
 
 import type { StreakFreezeUsage, StreakInventory, StreakItemKind, StreakState } from './types';
 import { addCoveredDates, consumeItem, readInventory } from './inventory';
-import { daysBetween, nextDate, previousDate } from './reconstruct';
+import { daysBetween, logicalDateKey, nextDate, previousDate } from './reconstruct';
 
 /** Cost of one Freeze (coins, see rationale above). */
 export const FREEZE_COST_COINS = 100;
@@ -224,13 +224,10 @@ export function canApplyRecovery(
   return inventory.recovery >= 1;
 }
 
-/** Local `YYYY-MM-DD` key for a clock date (repo local-calendar convention). */
+/** Local logical `YYYY-MM-DD` key for a clock date (3:00 AM day rollover). */
 function localDateOf(now: Date): string {
   requireValidDate(now, 'streak date');
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return logicalDateKey(now);
 }
 
 function requireValidDate(value: Date, field: string): void {

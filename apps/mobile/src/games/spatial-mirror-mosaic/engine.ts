@@ -8,8 +8,8 @@
 import { createRng, type DifficultyLevel, type Rng } from '@/sdk';
 
 export const GAME_ID = 'spatial-mirror-mosaic';
-export const GAME_VERSION = '1.0.1';
-export const GENERATOR_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
+export const GENERATOR_VERSION = '1.1.0';
 export { SCORING_VERSION } from './versions';
 
 export type MirrorAxis = 'vertical' | 'horizontal';
@@ -226,11 +226,9 @@ function resolveRoundSpec(
     }
     case 'adaptive':
     default: {
-      // Combine gentle progression with live performance tier (0..4) so
-      // adaptive always travels smoothly from 4x4 up toward 6x6.
-      const clampedTier = Math.max(0, Math.min(4, adaptiveTier));
-      const progressionFloor = roundIndex >= 7 ? 3 : roundIndex >= 3 ? 1 : 0;
-      const tier = Math.max(progressionFloor, clampedTier);
+      // Strictly follow the live performance-driven adaptive tier (0..4)
+      // without forcing struggling players onto larger 6x6 boards.
+      const tier = Math.max(0, Math.min(4, adaptiveTier));
 
       if (tier <= 0) {
         return {
@@ -429,6 +427,14 @@ export function nextAdaptiveTier(
     return Math.min(4, currentTier + 1);
   }
   return currentTier;
+}
+
+const ADAPTIVE_TIER_RATINGS: readonly number[] = [0.2, 0.38, 0.56, 0.78, 1.0];
+
+/** Map the live settled adaptive tier (0..4) to a canonical [0, 1] challengeRating. */
+export function adaptiveChallengeRatingForTier(tier: number): number {
+  const clamped = Math.max(0, Math.min(ADAPTIVE_TIER_RATINGS.length - 1, Math.round(tier)));
+  return ADAPTIVE_TIER_RATINGS[clamped];
 }
 
 export function computeNormalizedResult(metrics: MirrorMosaicSessionMetrics): number {

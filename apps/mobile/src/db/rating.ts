@@ -180,6 +180,8 @@ export class RatingRepository {
               {
                 currentRating: previousRating,
                 sessionsPlayed: previousSessions,
+                lastUpdatedAtMs: current?.updated_at,
+                nowMs: eventAtMs,
               },
             )
           : delta.delta;

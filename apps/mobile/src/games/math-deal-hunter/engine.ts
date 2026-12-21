@@ -6,6 +6,7 @@
  * guarantees a strict winner separated by at least 50 cents ($0.50).
  */
 import { createRng, type DifficultyLevel, type Rng } from '@/sdk';
+import { challengeRatingForDifficulty } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'math-deal-hunter';
 export { SCORING_VERSION } from './versions';
@@ -15,7 +16,9 @@ export const MIN_SPREAD_CENTS = 50;
 
 /** Milliseconds the revealed prices + winner stamp remain visible before advancing. */
 export const REVEAL_DURATION_MS = 750;
-export const TIMEOUT_REVEAL_MS = 850;
+/** Extended miss reveal hold so players can read the mental-math breakdown. */
+export const MISS_REVEAL_DURATION_MS = 1400;
+export const TIMEOUT_REVEAL_MS = 1400;
 
 export type DealVariety = 'discount-showdown' | 'bundle-vs-single' | 'cash-vs-percent';
 export type DealSide = 'left' | 'right';
@@ -713,6 +716,12 @@ export function nextAdaptiveTierIndex(
     return currentIndex;
   }
   return Math.max(0, currentIndex - 1);
+}
+
+/** Map the live settled adaptive tier index (0..3) to a canonical [0, 1] challengeRating. */
+export function adaptiveChallengeRatingForTierIndex(tierIndex: number): number {
+  const clamped = Math.max(0, Math.min(ADAPTIVE_TIERS.length - 1, Math.round(tierIndex)));
+  return challengeRatingForDifficulty(ADAPTIVE_TIERS[clamped]);
 }
 
 // ---------------------------------------------------------------------------

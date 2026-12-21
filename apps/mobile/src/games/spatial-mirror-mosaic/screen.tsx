@@ -65,6 +65,7 @@ import {
   GENERATOR_VERSION,
   SCORING_VERSION,
   WRONG_TAP_PENALTY,
+  adaptiveChallengeRatingForTier,
   cellKey,
   computeAccuracyPercent,
   computeNormalizedResult,
@@ -673,13 +674,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const advanceAfterRound = useCallback(() => {
     if (phaseRef.current !== 'playing' || puzzle === null) return;
     const config = getDifficultyConfig(difficulty);
-    const nextIndex = roundIndex + 1;
-    if (nextIndex >= config.totalRounds) {
-      setPersistState('started');
-      setPersistError(null);
-      setPhase('results');
-      return;
-    }
     const cleared = roundStatus === 'cleared';
     const remainingRatio =
       puzzle.timeLimitMs > 0 ? clamp01(remainingMs / puzzle.timeLimitMs) : 0;
@@ -687,6 +681,17 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       difficulty === 'adaptive'
         ? nextAdaptiveTier(adaptiveTier, cleared, roundMistakes === 0, remainingRatio)
         : adaptiveTier;
+
+    const nextIndex = roundIndex + 1;
+    if (nextIndex >= config.totalRounds) {
+      if (difficulty === 'adaptive') {
+        setAdaptiveTier(nextTier);
+      }
+      setPersistState('started');
+      setPersistError(null);
+      setPhase('results');
+      return;
+    }
 
     loadRound(seed, difficulty, nextIndex, nextTier);
   }, [
@@ -834,7 +839,10 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       metrics.roundsCleared > 0
         ? Math.round(metrics.clearTimeSumMs / metrics.roundsCleared)
         : 0;
-    const challengeRating = challengeRatingForDifficulty(difficulty);
+    const challengeRating =
+      difficulty === 'adaptive'
+        ? adaptiveChallengeRatingForTier(adaptiveTier)
+        : challengeRatingForDifficulty(difficulty);
     const finalNormalized =
       forcedNormalized !== null ? clamp01(forcedNormalized) : computeNormalizedResult(metrics);
     const targetSessionId = sessionId;
@@ -853,6 +861,7 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
         twoTone: config.twoTone,
         baseTimeLimitMs: config.baseTimeLimitMs,
         highestTierReached: metrics.highestTierReached,
+        ...(difficulty === 'adaptive' ? { settledAdaptiveTier: adaptiveTier } : {}),
       },
       seed,
       normalizedResult: finalNormalized,
@@ -884,7 +893,7 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
         setPersistError(outcome.error ?? 'Unknown error');
       }
     });
-  }, [props.persistSession, difficulty, forced, forcedNormalized, metrics, phase, seed, session, sessionId, startedAtMs]);
+  }, [props.persistSession, adaptiveTier, difficulty, forced, forcedNormalized, metrics, phase, seed, session, sessionId, startedAtMs]);
 
   // ---- Dev-only QA force hooks
   const ensureSessionForQa = useCallback(() => {
@@ -908,6 +917,9 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     const config = getDifficultyConfig(difficulty);
     setPaused(false);
     setTutorialOpen(false);
+    if (difficulty === 'adaptive') {
+      setAdaptiveTier(4);
+    }
     setForced(true);
     setForcedNormalized(0.96);
     setMetrics((prev) => ({
@@ -933,6 +945,9 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     const config = getDifficultyConfig(difficulty);
     setPaused(false);
     setTutorialOpen(false);
+    if (difficulty === 'adaptive') {
+      setAdaptiveTier(0);
+    }
     setForced(true);
     setForcedNormalized(0.12);
     setMetrics((prev) => ({
@@ -996,18 +1011,25 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
   // ---- Responsive tile geometry for 4x4, 6x4, and 6x6 courtyards
   const tileLayout = useMemo(() => {
-    if (puzzle === null) return { tileSize: 56, gap: 7 };
+    if (puzzle === null) return { tileSize: 56, gap: 7, isDense: false };
     const { rows, cols, axis } = puzzle;
-    const gap = cols >= 6 || rows >= 6 ? 5 : 7;
-    const beamSpace = 22;
-    const maxBoardW = Math.min(Math.max(240, windowWidth - 88), 356);
-    const maxBoardH = Math.min(Math.max(220, windowHeight * 0.44), 356);
+    const isDense = cols >= 6 || rows >= 6;
+    const gap = isDense ? 6 : 7;
+    // Beam width (18) + two split gaps (4*2) replace one inter-tile gap along the mirror axis.
+    const beamSpan = 26;
+    const maxBoardW = Math.min(Math.max(296, windowWidth - (isDense ? 44 : 72)), 368);
+    const maxBoardH = Math.min(Math.max(288, windowHeight * 0.48), 368);
 
-    const widthBudget = maxBoardW - (axis === 'vertical' ? beamSpace : 0) - (cols - 1) * gap;
-    const heightBudget = maxBoardH - (axis === 'horizontal' ? beamSpace : 0) - (rows - 1) * gap;
+    const colGaps = axis === 'vertical' ? Math.max(0, cols - 2) : Math.max(0, cols - 1);
+    const rowGaps = axis === 'horizontal' ? Math.max(0, rows - 2) : Math.max(0, rows - 1);
+    const widthBudget = maxBoardW - (axis === 'vertical' ? beamSpan : 0) - colGaps * gap;
+    const heightBudget = maxBoardH - (axis === 'horizontal' ? beamSpan : 0) - rowGaps * gap;
 
-    const size = Math.max(36, Math.min(62, Math.floor(widthBudget / cols), Math.floor(heightBudget / rows)));
-    return { tileSize: size, gap };
+    const size = Math.max(
+      36,
+      Math.min(62, Math.floor(widthBudget / cols), Math.floor(heightBudget / rows)),
+    );
+    return { tileSize: size, gap, isDense };
   }, [puzzle, windowHeight, windowWidth]);
 
   // ---- Timer visuals
@@ -1125,7 +1147,10 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
           ? PALETTE.goldTileLip
           : stoneLip;
 
-    const tileTouchPad = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - tileSize) / 2));
+    // Cap hitSlop at floor(gap / 2) so adjacent 6x6 courtyard cells can never overlap hit targets.
+    const desiredPad = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - tileSize) / 2));
+    const maxNonOverlappingPad = Math.floor(tileLayout.gap / 2);
+    const tileTouchPad = Math.min(desiredPad, maxNonOverlappingPad);
 
     return (
       <Pressable
@@ -1380,6 +1405,7 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
             testID={testId(GAME_ID, 'courtyard')}
             style={[
               styles.courtyardTray,
+              tileLayout.isDense ? styles.courtyardTrayDense : null,
               {
                 backgroundColor: t.surfaceAlt,
                 borderColor:
@@ -1561,6 +1587,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
+  },
+  courtyardTrayDense: {
+    padding: 10,
   },
   tutorialTray: {
     gap: 14,

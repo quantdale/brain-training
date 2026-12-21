@@ -66,6 +66,8 @@ import {
 } from '@/sdk';
 
 import {
+  BREVITY_ADAPTIVE_START_STEP,
+  BREVITY_ADAPTIVE_STEPS,
   CONTENT_VERSION,
   GAME_ID,
   GAME_VERSION,
@@ -74,11 +76,18 @@ import {
   TUTORIAL_SENTENCE,
   buildSessionDeck,
   computeAccuracyPercent,
+  computeBrevityAdaptiveChallengeRating,
   computeClearSpeedBonus,
   computeNormalizedScore,
   computeTrimPoints,
+  createAdaptiveSentencePools,
   createEmptyStats,
+  drawNextAdaptiveSentence,
+  getBrevityAdaptiveStep,
   paramsForDifficulty,
+  stepBrevityAdaptiveStaircase,
+  type AdaptiveSentenceCursors,
+  type AdaptiveSentencePools,
   type BrevitySentence,
   type BrevitySessionStats,
   type RoundResultSummary,
@@ -459,6 +468,8 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
 
   const [stats, setStats] = useState<BrevitySessionStats>(createEmptyStats);
   const [roundResults, setRoundResults] = useState<readonly RoundResultSummary[]>([]);
+  const [adaptiveStep, setAdaptiveStep] = useState<number>(BREVITY_ADAPTIVE_START_STEP);
+  const [adaptiveStepHistory, setAdaptiveStepHistory] = useState<readonly number[]>([]);
 
   const [forcedOutcome, setForcedOutcome] = useState<'win' | 'lose' | null>(null);
   const [persistState, setPersistState] = useState<GameResultsPersistState>('idle');
@@ -471,6 +482,10 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   const phaseRef = useRef(phase);
   const pausedRef = useRef(paused);
   const autoStartedPropRef = useRef(false);
+  const adaptiveStepRef = useRef(BREVITY_ADAPTIVE_START_STEP);
+  const adaptiveCleanRunRef = useRef(0);
+  const adaptivePoolsRef = useRef<AdaptiveSentencePools | null>(null);
+  const adaptiveCursorsRef = useRef<AdaptiveSentenceCursors>({ 1: 0, 2: 0, 3: 0 });
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -486,8 +501,12 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   }, []);
 
   const params = useMemo(() => paramsForDifficulty(difficulty), [difficulty]);
+  const activeRoundBudgetMs =
+    difficulty === 'adaptive'
+      ? getBrevityAdaptiveStep(adaptiveStep).roundBudgetMs
+      : params.roundBudgetMs;
   const currentSentence = deck[roundIndex] ?? null;
-  const totalRounds = deck.length > 0 ? deck.length : params.rounds;
+  const totalRounds = params.rounds;
   const inSession = phase === 'playing' || phase === 'roundFeedback';
   const isLastRound = roundIndex + 1 >= totalRounds;
 
@@ -504,7 +523,17 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     (levelOverride?: DifficultyLevel) => {
       const activeDifficulty = levelOverride ?? difficulty;
       const resolvedSeed = resolveSessionSeed(sessionSeed);
-      const nextDeck = buildSessionDeck(activeDifficulty, resolvedSeed);
+      let nextDeck: readonly BrevitySentence[];
+      let nextPools: AdaptiveSentencePools | null = null;
+      const nextCursors: AdaptiveSentenceCursors = { 1: 0, 2: 0, 3: 0 };
+
+      if (activeDifficulty === 'adaptive') {
+        nextPools = createAdaptiveSentencePools(resolvedSeed);
+        const startCfg = getBrevityAdaptiveStep(BREVITY_ADAPTIVE_START_STEP);
+        nextDeck = [drawNextAdaptiveSentence(nextPools, nextCursors, startCfg.tier)];
+      } else {
+        nextDeck = buildSessionDeck(activeDifficulty, resolvedSeed);
+      }
 
       const started = session.beginIfIdle((identity) => {
         if (wrongFlashTimerRef.current !== null) {
@@ -512,11 +541,19 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
           wrongFlashTimerRef.current = null;
         }
         roundStartElapsedRef.current = 0;
+        adaptiveStepRef.current = BREVITY_ADAPTIVE_START_STEP;
+        adaptiveCleanRunRef.current = 0;
+        adaptivePoolsRef.current = nextPools;
+        adaptiveCursorsRef.current = nextCursors;
         setSessionId(identity.sessionId);
         setStartedAtMs(identity.startedAtMs);
         setSeed(resolvedSeed);
         setDeck(nextDeck);
         setRoundIndex(0);
+        setAdaptiveStep(BREVITY_ADAPTIVE_START_STEP);
+        setAdaptiveStepHistory(
+          activeDifficulty === 'adaptive' ? [BREVITY_ADAPTIVE_START_STEP] : [],
+        );
         setTrimmedIndices([]);
         setRoundMistakes(0);
         setRoundStatus('playing');
@@ -575,6 +612,16 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     setRoundStatus('timeout');
     setLastPointsDelta(0);
     setRoundResults((prev) => [...prev, summary]);
+    if (difficulty === 'adaptive') {
+      const stepped = stepBrevityAdaptiveStaircase(
+        adaptiveStepRef.current,
+        adaptiveCleanRunRef.current,
+        false,
+      );
+      adaptiveStepRef.current = stepped.nextStep;
+      adaptiveCleanRunRef.current = stepped.nextCleanRun;
+      setAdaptiveStep(stepped.nextStep);
+    }
     setStats((prev) => ({
       ...prev,
       roundsPlayed: prev.roundsPlayed + 1,
@@ -583,7 +630,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       totalAnswerMs: prev.totalAnswerMs + elapsedMs,
     }));
     setPhase('roundFeedback');
-  }, [currentSentence, roundMistakes, session, trimmedIndices.length]);
+  }, [currentSentence, difficulty, roundMistakes, session, trimmedIndices.length]);
 
   const roundResetKey = `${sessionId ?? 'idle'}:${roundIndex}`;
   const timerActive = phase === 'playing' && !paused && currentSentence !== null;
@@ -591,14 +638,14 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   useGameDeadlineTimeout(
     timerActive,
     handleRoundTimeout,
-    params.roundBudgetMs,
+    activeRoundBudgetMs,
     clock,
     roundResetKey,
   );
 
   const countdownDeadlineMs = useWindowDeadline(
     timerActive,
-    params.roundBudgetMs,
+    activeRoundBudgetMs,
     clock,
     roundResetKey,
   );
@@ -614,6 +661,16 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       clearTimeout(wrongFlashTimerRef.current);
       wrongFlashTimerRef.current = null;
     }
+    if (difficulty === 'adaptive' && adaptivePoolsRef.current !== null) {
+      const nextStep = adaptiveStepRef.current;
+      const nextSentence = drawNextAdaptiveSentence(
+        adaptivePoolsRef.current,
+        adaptiveCursorsRef.current,
+        getBrevityAdaptiveStep(nextStep).tier,
+      );
+      setDeck((prev) => [...prev, nextSentence]);
+      setAdaptiveStepHistory((prev) => [...prev, nextStep]);
+    }
     roundStartElapsedRef.current = session.elapsedMs();
     setRoundIndex((idx) => idx + 1);
     setTrimmedIndices([]);
@@ -622,7 +679,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     setWrongFlashIndex(null);
     setLastPointsDelta(0);
     setPhase('playing');
-  }, [roundIndex, session, totalRounds]);
+  }, [difficulty, roundIndex, session, totalRounds]);
 
   // Quick auto-advance after a cleared sentence; pauses cleanly when paused.
   useGameTimeout(
@@ -652,11 +709,22 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
           const elapsedMs = Math.max(0, session.elapsedMs() - roundStartElapsedRef.current);
           const remainingFraction = Math.max(
             0,
-            Math.min(1, (params.roundBudgetMs - elapsedMs) / params.roundBudgetMs),
+            Math.min(1, (activeRoundBudgetMs - elapsedMs) / activeRoundBudgetMs),
           );
           const bonus = computeClearSpeedBonus(remainingFraction, roundMistakes);
           const earned = basePoints + bonus;
           const clean = roundMistakes === 0;
+
+          if (difficulty === 'adaptive') {
+            const stepped = stepBrevityAdaptiveStaircase(
+              adaptiveStepRef.current,
+              adaptiveCleanRunRef.current,
+              clean,
+            );
+            adaptiveStepRef.current = stepped.nextStep;
+            adaptiveCleanRunRef.current = stepped.nextCleanRun;
+            setAdaptiveStep(stepped.nextStep);
+          }
 
           const summary: RoundResultSummary = {
             sentenceId: currentSentence.id,
@@ -717,8 +785,9 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       }
     },
     [
+      activeRoundBudgetMs,
       currentSentence,
-      params.roundBudgetMs,
+      difficulty,
       paused,
       phase,
       roundMistakes,
@@ -761,6 +830,11 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
           : computeNormalizedScore(stats, roundResults, totalRounds);
 
     const currentSid = sessionId;
+    const settledAdaptiveCfg = getBrevityAdaptiveStep(adaptiveStep);
+    const resolvedChallengeRating =
+      difficulty === 'adaptive'
+        ? computeBrevityAdaptiveChallengeRating(adaptiveStep, adaptiveStepHistory)
+        : challengeRatingForDifficulty(difficulty);
     void persistStudioGameSession({
       sessionId: currentSid,
       gameId: GAME_ID,
@@ -768,12 +842,21 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       generatorVersion: GENERATOR_VERSION,
       scoringVersion: SCORING_VERSION,
       difficulty,
-      challengeRating: challengeRatingForDifficulty(difficulty),
-      difficultyParams: {
-        rounds: totalRounds,
-        roundBudgetMs: params.roundBudgetMs,
-        contentVersion: CONTENT_VERSION,
-      },
+      challengeRating: resolvedChallengeRating,
+      difficultyParams:
+        difficulty === 'adaptive'
+          ? {
+              rounds: totalRounds,
+              roundBudgetMs: settledAdaptiveCfg.roundBudgetMs,
+              settledTier: settledAdaptiveCfg.tier,
+              adaptiveStep: settledAdaptiveCfg.step,
+              contentVersion: CONTENT_VERSION,
+            }
+          : {
+              rounds: totalRounds,
+              roundBudgetMs: params.roundBudgetMs,
+              contentVersion: CONTENT_VERSION,
+            },
       seed,
       normalizedResult: computedNormalized,
       rawMetrics: {
@@ -807,6 +890,8 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       }
     });
   }, [props.persistSession, 
+    adaptiveStep,
+    adaptiveStepHistory,
     difficulty,
     forcedOutcome,
     params.roundBudgetMs,
@@ -853,6 +938,12 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
   const handleForceOutcome = useCallback(
     (outcome: 'win' | 'lose') => {
       assertDevOnly();
+      if (difficulty === 'adaptive') {
+        const forcedStep = outcome === 'win' ? BREVITY_ADAPTIVE_STEPS.length - 1 : 0;
+        adaptiveStepRef.current = forcedStep;
+        setAdaptiveStep(forcedStep);
+        setAdaptiveStepHistory([forcedStep]);
+      }
       if (phase === 'intro') {
         const resolvedSeed = resolveSessionSeed(sessionSeed);
         session.beginIfIdle((identity) => {
@@ -882,7 +973,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       setPersistState('started');
       setPhase('results');
     },
-    [phase, session, sessionSeed, totalRounds],
+    [difficulty, phase, session, sessionSeed, totalRounds],
   );
 
   const remainingCuts = currentSentence
@@ -1035,7 +1126,7 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
             <Countdown
               key={`${roundResetKey}:${countdownDeadlineMs}`}
               deadlineMs={countdownDeadlineMs}
-              windowMs={params.roundBudgetMs}
+              windowMs={activeRoundBudgetMs}
               clock={clock}
               label="Time left"
               testID={testId(GAME_ID, 'countdown')}

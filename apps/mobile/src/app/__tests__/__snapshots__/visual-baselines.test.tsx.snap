@@ -1021,7 +1021,9 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 [
                   {
                     "alignItems": "center",
+                    "borderColor": "transparent",
                     "borderRadius": 13,
+                    "borderWidth": 1,
                     "height": 30,
                     "justifyContent": "center",
                     "width": 44,
@@ -1029,7 +1031,6 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   {
                     "backgroundColor": "rgba(198, 61, 39, 0.12)",
                     "borderColor": "rgba(198, 61, 39, 0.26)",
-                    "borderWidth": 1,
                   },
                 ]
               }
@@ -1209,7 +1210,9 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 [
                   {
                     "alignItems": "center",
+                    "borderColor": "transparent",
                     "borderRadius": 13,
+                    "borderWidth": 1,
                     "height": 30,
                     "justifyContent": "center",
                     "width": 44,
@@ -1369,7 +1372,9 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 [
                   {
                     "alignItems": "center",
+                    "borderColor": "transparent",
                     "borderRadius": 13,
+                    "borderWidth": 1,
                     "height": 30,
                     "justifyContent": "center",
                     "width": 44,
@@ -1573,7 +1578,9 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 [
                   {
                     "alignItems": "center",
+                    "borderColor": "transparent",
                     "borderRadius": 13,
+                    "borderWidth": 1,
                     "height": 30,
                     "justifyContent": "center",
                     "width": 44,
@@ -1801,7 +1808,9 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 [
                   {
                     "alignItems": "center",
+                    "borderColor": "transparent",
                     "borderRadius": 13,
+                    "borderWidth": 1,
                     "height": 30,
                     "justifyContent": "center",
                     "width": 44,

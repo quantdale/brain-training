@@ -223,7 +223,7 @@ describe('workout lifecycle (real db + real registry)', () => {
     expect(relaunched.result.current.progress).toEqual({ current: 2, total: ids.length });
   });
 
-  it('reroll after partial completion: prefix immutable, played game excluded, first free then escalating', async () => {
+  it('reroll after partial completion: prefix immutable, played game excluded, all daily shuffles free', async () => {
     await getDb().ledger.append({ amount: 1_000, reason: 'seed' });
     const { result } = await renderHook(() =>
       useWorkout({ domainRatings: [], recentGameIds: [], balance: 1_000 }),
@@ -231,7 +231,7 @@ describe('workout lifecycle (real db + real registry)', () => {
     await waitFor(() => expect(result.current.instance).not.toBeNull());
     const ids = result.current.instance!.gameIds;
 
-    // Complete game 1, then take the FREE first reroll.
+    // Complete game 1, then take the first free shuffle.
     await act(async () => {
       await playLeg(ids[0]!, result.current.instance!.date, 0);
       result.current.refresh();
@@ -243,22 +243,22 @@ describe('workout lifecycle (real db + real registry)', () => {
     expect(inst.rerollAttempt).toBe(1);
     expect(inst.gameIds[0]).toBe(ids[0]); // completed prefix immutable
     expect(inst.gameIds.slice(1)).not.toContain(ids[0]); // never reintroduced
-    expect(await getDb().ledger.getBalance()).toBe(1_000); // first reroll free
+    expect(await getDb().ledger.getBalance()).toBe(1_000); // free shuffle
 
-    // Second reroll costs 25 coins, atomically debited with the transition.
+    // Second shuffle is also free (0 coins debited).
     await act(async () => {
       await result.current.reroll();
     });
     inst = result.current.instance!;
     expect(inst.rerollAttempt).toBe(2);
-    expect(await getDb().ledger.getBalance()).toBe(975);
+    expect(await getDb().ledger.getBalance()).toBe(1_000);
     // Persisted, not just local state.
     const persisted = await getDb().workouts.getByDate(localDateString());
     expect(persisted?.rerollAttempt).toBe(2);
     expect(persisted?.gameIds[0]).toBe(ids[0]);
   });
 
-  it('reroll respects the daily cap and stops debiting at the cap', async () => {
+  it('reroll respects the daily cap and charges zero coins across all attempts', async () => {
     await getDb().ledger.append({ amount: 10_000, reason: 'seed' });
     const { result } = await renderHook(() =>
       useWorkout({ domainRatings: [], recentGameIds: [], balance: 10_000 }),
@@ -271,15 +271,14 @@ describe('workout lifecycle (real db + real registry)', () => {
       });
     }
     expect(result.current.instance!.rerollAttempt).toBe(MAX_REROLLS_PER_DAY);
-    // Free + 25 + 50 + 75 + 100 = 250 total debited.
-    expect(await getDb().ledger.getBalance()).toBe(10_000 - 250);
+    expect(await getDb().ledger.getBalance()).toBe(10_000);
 
     // Cap reached: further calls are no-ops (no attempt bump, no debit).
     await act(async () => {
       await result.current.reroll();
     });
     expect(result.current.instance!.rerollAttempt).toBe(MAX_REROLLS_PER_DAY);
-    expect(await getDb().ledger.getBalance()).toBe(10_000 - 250);
+    expect(await getDb().ledger.getBalance()).toBe(10_000);
   });
 
   it('reroll is REFUSED on a completed workout (no attempt bump, no debit)', async () => {

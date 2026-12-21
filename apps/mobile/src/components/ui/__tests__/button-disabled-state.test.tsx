@@ -25,6 +25,7 @@ import { describe, expect, it } from '@jest/globals';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
+import { BRIO_DARK, BRIO_LIGHT } from '@/brio/theme';
 import { Button } from '@/components/ui';
 import { Colors, type ColorTheme } from '@/theme/tokens';
 
@@ -140,12 +141,17 @@ describe('Button disabled treatment (076-f D3)', () => {
     expect(contrast(slot(Colors.dark, 'textSecondary'), slot(Colors.dark, 'backgroundElement'))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('leaves the enabled primary button completely unchanged', async () => {
+  it('renders enabled primary buttons with crisp #FFFFFF ink over WCAG-AA terracotta in both themes', async () => {
     await render(<Button label="GO" testID="go-enabled" onPress={() => {}} />);
     const flat = flatten('go-enabled');
     expect(flat.opacity).toBeUndefined();
-    expect(flat.backgroundColor).toBe(T.accent);
-    expect(findLabelProps(screen.getByTestId('go-enabled'))).toBe('accentOn');
+    expect(flat.backgroundColor).toBe(BRIO_LIGHT.primary);
+    expect(StyleSheet.flatten(screen.getByText('GO').props.style)).toMatchObject({
+      color: '#FFFFFF',
+    });
+    // WCAG AA >= 4.5:1 contrast for crisp white ink on terracotta fill in both modes.
+    expect(contrast(BRIO_LIGHT.primaryOn, BRIO_LIGHT.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(BRIO_DARK.primaryOn, BRIO_DARK.primary)).toBeGreaterThanOrEqual(4.5);
     // The pressed-key lip is still present on an actionable filled button.
     expect(flat.marginBottom).toBe(4);
   });
@@ -176,7 +182,7 @@ describe('Button disabled treatment (076-f D3)', () => {
     // fill and its pressed-key lip, with no opacity dilution. Separating the
     // two appearances is the whole point of the D3 repair — before it, `loading`
     // and `disabled` shared one code path.
-    expect(flat.backgroundColor).toBe(T.accent);
+    expect(flat.backgroundColor).toBe(BRIO_LIGHT.primary);
     expect(flat.marginBottom).toBe(4);
     expect(flat.opacity).toBeUndefined();
     const btn = screen.getByTestId('go-loading');

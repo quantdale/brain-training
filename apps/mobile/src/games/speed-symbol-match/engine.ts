@@ -22,8 +22,8 @@ import type { GameResultsPersistState } from '@/components/game-host';
 export const GAME_ID = 'speed-symbol-match' as const;
 export const GAME_DESCRIPTION =
   'Judge at lightning speed whether each carved reef emblem matches the one shown right before it to build huge streaks.' as const;
-export const GAME_VERSION = '1.0.1' as const;
-export const GENERATOR_VERSION = '1.0.0' as const;
+export const GAME_VERSION = '1.1.0' as const;
+export const GENERATOR_VERSION = '1.1.0' as const;
 export { SCORING_VERSION } from './versions';
 
 /** First card preview duration before auto-sliding into the live sprint (ms). */
@@ -217,9 +217,136 @@ export function resolveDifficultyConfig(level: DifficultyLevel): CurrentMatchDif
   }
 }
 
+export interface CurrentMatchAdaptiveTierConfig {
+  readonly tier: number;
+  readonly symbolCount: number;
+  readonly matchProbability: number;
+  readonly partialDecoys: boolean;
+  readonly decoyProbability: number;
+  readonly parCorrect: number;
+  readonly targetPaceMs: number;
+  readonly challengeRating: number;
+}
+
+/** Number of judged cards per rolling-accuracy adaptive evaluation window. */
+export const CURRENT_MATCH_ADAPTIVE_WINDOW = 6;
+/** Starting adaptive tier (5 emblems, clean shape+color before decoys unlock). */
+export const CURRENT_MATCH_ADAPTIVE_START_TIER = 1;
+
+/**
+ * 5-tier rolling-accuracy adaptive curve for Current Match:
+ *  - Tiers 0–1: no color decoys; 4–5 emblems.
+ *  - Tiers 2–4: color decoys unlock & pace tightens only when rolling accuracy >= 80%;
+ *    drops back down whenever rolling accuracy < 65%.
+ */
+export const CURRENT_MATCH_ADAPTIVE_TIERS: readonly CurrentMatchAdaptiveTierConfig[] = Object.freeze([
+  {
+    tier: 0,
+    symbolCount: 4,
+    matchProbability: 0.46,
+    partialDecoys: false,
+    decoyProbability: 0,
+    parCorrect: 26,
+    targetPaceMs: 1600,
+    challengeRating: 0.2,
+  },
+  {
+    tier: 1,
+    symbolCount: 5,
+    matchProbability: 0.45,
+    partialDecoys: false,
+    decoyProbability: 0,
+    parCorrect: 32,
+    targetPaceMs: 1300,
+    challengeRating: 0.4,
+  },
+  {
+    tier: 2,
+    symbolCount: 5,
+    matchProbability: 0.45,
+    partialDecoys: true,
+    decoyProbability: 0.3,
+    parCorrect: 36,
+    targetPaceMs: 1120,
+    challengeRating: 0.62,
+  },
+  {
+    tier: 3,
+    symbolCount: 6,
+    matchProbability: 0.44,
+    partialDecoys: true,
+    decoyProbability: 0.44,
+    parCorrect: 40,
+    targetPaceMs: 980,
+    challengeRating: 0.82,
+  },
+  {
+    tier: 4,
+    symbolCount: 6,
+    matchProbability: 0.44,
+    partialDecoys: true,
+    decoyProbability: 0.56,
+    parCorrect: 44,
+    targetPaceMs: 860,
+    challengeRating: 1.0,
+  },
+]);
+
+export function getAdaptiveTierConfig(tier: number): CurrentMatchAdaptiveTierConfig {
+  const clamped = Math.max(0, Math.min(CURRENT_MATCH_ADAPTIVE_TIERS.length - 1, Math.round(tier)));
+  return CURRENT_MATCH_ADAPTIVE_TIERS[clamped];
+}
+
+/**
+ * Step the adaptive tier from a 6-card rolling accuracy window:
+ *  - accuracy >= 80% -> step up (+1; unlocks color decoys at tier >= 2)
+ *  - accuracy < 65%  -> step down (-1; relaxes pace / disables decoys below tier 2)
+ *  - otherwise       -> hold steady
+ */
+export function nextAdaptiveTierForWindow(
+  currentTier: number,
+  windowCorrect: number,
+  windowTotal: number,
+): number {
+  const clamped = Math.max(0, Math.min(CURRENT_MATCH_ADAPTIVE_TIERS.length - 1, Math.round(currentTier)));
+  if (windowTotal <= 0) return clamped;
+  const accuracy = windowCorrect / windowTotal;
+  if (accuracy >= 0.8) {
+    return Math.min(CURRENT_MATCH_ADAPTIVE_TIERS.length - 1, clamped + 1);
+  }
+  if (accuracy < 0.65) {
+    return Math.max(0, clamped - 1);
+  }
+  return clamped;
+}
+
+export function computeAdaptiveChallengeRating(
+  settledTier: number,
+  tierHistory: readonly number[] = [],
+): number {
+  const settled = getAdaptiveTierConfig(settledTier).challengeRating;
+  if (tierHistory.length === 0) return clamp01(settled);
+  const avg =
+    tierHistory.reduce((sum, t) => sum + getAdaptiveTierConfig(t).challengeRating, 0) /
+    tierHistory.length;
+  return clamp01(Math.round((settled * 0.65 + avg * 0.35) * 1000) / 1000);
+}
+
 export function difficultyParamsRecord(
   config: CurrentMatchDifficultyConfig,
+  adaptiveTier?: number,
 ): Record<string, number | string | boolean> {
+  if (config.level === 'adaptive' && adaptiveTier !== undefined) {
+    const tierCfg = getAdaptiveTierConfig(adaptiveTier);
+    return {
+      durationMs: config.durationMs,
+      symbolCount: tierCfg.symbolCount,
+      partialDecoys: tierCfg.partialDecoys,
+      parCorrect: tierCfg.parCorrect,
+      targetPaceMs: tierCfg.targetPaceMs,
+      adaptiveTier: tierCfg.tier,
+    };
+  }
   return {
     durationMs: config.durationMs,
     symbolCount: config.symbolCount,
@@ -318,8 +445,7 @@ export function generateCardBatch(
     // Non-match: always pick a strictly different emblem silhouette.
     const previous = prev;
     const candidates = pool.filter((item) => item.id !== previous.emblemId);
-    const adaptiveDecoyUnlocked = difficulty === 'adaptive' && index >= 16;
-    const allowDecoy = config.partialDecoys || adaptiveDecoyUnlocked;
+    const allowDecoy = config.partialDecoys;
     const makeDecoy = allowDecoy && rng.next() < config.decoyProbability;
 
     let chosen: ReefEmblemSpec;
@@ -345,6 +471,86 @@ export function generateCardBatch(
   }
 
   return out;
+}
+
+/**
+ * Deterministically generate the next card for a live `adaptive` sprint using
+ * the active rolling-accuracy tier (decoy unlock & symbol pool respond
+ * immediately on every evaluation window).
+ */
+export function generateNextAdaptiveCard(
+  seed: string,
+  existing: readonly EmblemCard[],
+  adaptiveTier: number,
+): EmblemCard {
+  const tierCfg = getAdaptiveTierConfig(adaptiveTier);
+  const pool = REEF_EMBLEMS.slice(0, tierCfg.symbolCount);
+  const index = existing.length;
+  const rng = createRng(
+    `${seed}::adaptive::${GENERATOR_VERSION}::card-${index}-t${tierCfg.tier}`,
+  );
+  const prev = index > 0 ? existing[index - 1] : null;
+
+  if (prev === null) {
+    const first = rng.pick(pool);
+    return {
+      index,
+      emblemId: first.id,
+      tintEmblemId: first.id,
+      isMatch: false,
+      isDecoy: false,
+    };
+  }
+
+  let sameRun = 0;
+  let diffRun = 0;
+  for (let i = existing.length - 1; i >= 1; i -= 1) {
+    if (existing[i].isMatch) {
+      if (diffRun > 0) break;
+      sameRun += 1;
+    } else {
+      if (sameRun > 0) break;
+      diffRun += 1;
+    }
+  }
+
+  let wantMatch: boolean;
+  if (sameRun >= 3) {
+    wantMatch = false;
+  } else if (diffRun >= 4) {
+    wantMatch = true;
+  } else {
+    wantMatch = rng.next() < tierCfg.matchProbability;
+  }
+
+  if (wantMatch) {
+    return {
+      index,
+      emblemId: prev.emblemId,
+      tintEmblemId: prev.tintEmblemId,
+      isMatch: true,
+      isDecoy: false,
+    };
+  }
+
+  const candidates = pool.filter((item) => item.id !== prev.emblemId);
+  const makeDecoy = tierCfg.partialDecoys && rng.next() < tierCfg.decoyProbability;
+  let chosen: ReefEmblemSpec;
+  if (makeDecoy) {
+    const partnerId = REEF_EMBLEM_MAP[prev.emblemId].decoyPartner;
+    const partner = candidates.find((item) => item.id === partnerId);
+    chosen = partner && rng.next() < 0.65 ? partner : rng.pick(candidates);
+  } else {
+    chosen = rng.pick(candidates);
+  }
+
+  return {
+    index,
+    emblemId: chosen.id,
+    tintEmblemId: makeDecoy ? prev.tintEmblemId : chosen.id,
+    isMatch: false,
+    isDecoy: makeDecoy,
+  };
 }
 
 /** Streak-driven multiplier (`×1` → `×2` → `×3` → `×4` → `×5` every 5 streak). */
@@ -376,12 +582,17 @@ export function computeNormalizedResult(params: {
   readonly correctCount: number;
   readonly wrongCount: number;
   readonly difficulty: DifficultyLevel;
+  readonly adaptiveTier?: number;
 }): number {
-  const { correctCount, wrongCount, difficulty } = params;
+  const { correctCount, wrongCount, difficulty, adaptiveTier } = params;
   if (correctCount <= 0) return 0;
   const config = resolveDifficultyConfig(difficulty);
+  const parCorrect =
+    difficulty === 'adaptive' && adaptiveTier !== undefined
+      ? getAdaptiveTierConfig(adaptiveTier).parCorrect
+      : config.parCorrect;
   const accuracy = computeAccuracy(correctCount, wrongCount);
-  const throughput = clamp01(correctCount / Math.max(1, config.parCorrect));
+  const throughput = clamp01(correctCount / Math.max(1, parCorrect));
   const raw = (throughput * 0.65 + accuracy * 0.35) * (0.25 + 0.75 * accuracy);
   return clamp01(raw);
 }
@@ -421,6 +632,10 @@ export interface CurrentMatchState {
   readonly totalResponseMs: number;
   readonly fastestResponseMs: number | null;
   readonly lastJudgement: JudgementFeedback | null;
+  readonly adaptiveTier: number;
+  readonly adaptiveWindowCorrect: number;
+  readonly adaptiveWindowCount: number;
+  readonly adaptiveTierHistory: readonly number[];
   readonly forced: boolean;
   readonly persistState: GameResultsPersistState;
   readonly lastError: string | null;
@@ -477,6 +692,10 @@ export function createInitialState(difficulty: DifficultyLevel = 'normal'): Curr
     totalResponseMs: 0,
     fastestResponseMs: null,
     lastJudgement: null,
+    adaptiveTier: CURRENT_MATCH_ADAPTIVE_START_TIER,
+    adaptiveWindowCorrect: 0,
+    adaptiveWindowCount: 0,
+    adaptiveTierHistory: [],
     forced: false,
     persistState: 'idle',
     lastError: null,
@@ -502,7 +721,22 @@ export function currentMatchReducer(
 
     case 'START_SESSION': {
       const config = resolveDifficultyConfig(state.difficulty);
-      const cards = generateCardBatch(action.seed, state.difficulty, [], STREAM_BATCH_SIZE);
+      let cards: EmblemCard[];
+      if (state.difficulty === 'adaptive') {
+        const firstCard = generateNextAdaptiveCard(
+          action.seed,
+          [],
+          CURRENT_MATCH_ADAPTIVE_START_TIER,
+        );
+        const secondCard = generateNextAdaptiveCard(
+          action.seed,
+          [firstCard],
+          CURRENT_MATCH_ADAPTIVE_START_TIER,
+        );
+        cards = [firstCard, secondCard];
+      } else {
+        cards = generateCardBatch(action.seed, state.difficulty, [], STREAM_BATCH_SIZE);
+      }
       return {
         ...createInitialState(state.difficulty),
         phase: 'priming',
@@ -513,6 +747,11 @@ export function currentMatchReducer(
         remainingMs: config.durationMs,
         cards,
         cardIndex: 0,
+        adaptiveTier: CURRENT_MATCH_ADAPTIVE_START_TIER,
+        adaptiveWindowCorrect: 0,
+        adaptiveWindowCount: 0,
+        adaptiveTierHistory:
+          state.difficulty === 'adaptive' ? [CURRENT_MATCH_ADAPTIVE_START_TIER] : [],
       };
     }
 
@@ -584,13 +823,41 @@ export function currentMatchReducer(
       const streakMilestone = isCorrect && nextMultiplier > prevMultiplier;
 
       const nextCardIndex = state.cardIndex + 1;
+
+      let nextAdaptiveTier = state.adaptiveTier;
+      let nextWindowCorrect = state.adaptiveWindowCorrect;
+      let nextWindowCount = state.adaptiveWindowCount;
+      let nextTierHistory = state.adaptiveTierHistory;
+
+      if (state.difficulty === 'adaptive') {
+        nextWindowCount += 1;
+        if (isCorrect) nextWindowCorrect += 1;
+        if (nextWindowCount >= CURRENT_MATCH_ADAPTIVE_WINDOW) {
+          nextAdaptiveTier = nextAdaptiveTierForWindow(
+            state.adaptiveTier,
+            nextWindowCorrect,
+            nextWindowCount,
+          );
+          nextTierHistory = [...state.adaptiveTierHistory, nextAdaptiveTier];
+          nextWindowCorrect = 0;
+          nextWindowCount = 0;
+        }
+      }
+
       const cards =
-        nextCardIndex + 24 >= state.cards.length
-          ? [
-              ...state.cards,
-              ...generateCardBatch(state.seed, state.difficulty, state.cards, STREAM_BATCH_SIZE),
-            ]
-          : state.cards;
+        state.difficulty === 'adaptive'
+          ? nextCardIndex >= state.cards.length
+            ? [
+                ...state.cards,
+                generateNextAdaptiveCard(state.seed, state.cards, nextAdaptiveTier),
+              ]
+            : state.cards
+          : nextCardIndex + 24 >= state.cards.length
+            ? [
+                ...state.cards,
+                ...generateCardBatch(state.seed, state.difficulty, state.cards, STREAM_BATCH_SIZE),
+              ]
+            : state.cards;
 
       const fastestResponseMs = isCorrect
         ? state.fastestResponseMs === null
@@ -613,6 +880,10 @@ export function currentMatchReducer(
         decoyCorrectCount: state.decoyCorrectCount + (currentCard.isDecoy && isCorrect ? 1 : 0),
         totalResponseMs: state.totalResponseMs + responseMs,
         fastestResponseMs,
+        adaptiveTier: nextAdaptiveTier,
+        adaptiveWindowCorrect: nextWindowCorrect,
+        adaptiveWindowCount: nextWindowCount,
+        adaptiveTierHistory: nextTierHistory,
         lastJudgement: {
           id: (state.lastJudgement?.id ?? 0) + 1,
           correct: isCorrect,
@@ -640,7 +911,11 @@ export function currentMatchReducer(
     case 'QA_FORCE': {
       const config = resolveDifficultyConfig(state.difficulty);
       if (action.outcome === 'win') {
-        const correct = config.parCorrect;
+        const forcedTier = CURRENT_MATCH_ADAPTIVE_TIERS.length - 1;
+        const correct =
+          state.difficulty === 'adaptive'
+            ? getAdaptiveTierConfig(forcedTier).parCorrect
+            : config.parCorrect;
         return {
           ...state,
           phase: 'results',
@@ -653,6 +928,8 @@ export function currentMatchReducer(
           score: correct * BASE_POINTS * 3,
           totalResponseMs: correct * 540,
           fastestResponseMs: 390,
+          adaptiveTier: state.difficulty === 'adaptive' ? forcedTier : state.adaptiveTier,
+          adaptiveTierHistory: state.difficulty === 'adaptive' ? [forcedTier] : state.adaptiveTierHistory,
           forced: true,
         };
       }
@@ -668,6 +945,8 @@ export function currentMatchReducer(
         score: 150,
         totalResponseMs: 17 * 1400,
         fastestResponseMs: 920,
+        adaptiveTier: state.difficulty === 'adaptive' ? 0 : state.adaptiveTier,
+        adaptiveTierHistory: state.difficulty === 'adaptive' ? [0] : state.adaptiveTierHistory,
         forced: true,
       };
     }

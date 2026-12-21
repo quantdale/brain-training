@@ -25,7 +25,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -49,6 +49,7 @@ import {
   TactileButton,
   TactileCard,
   ThemeSwitchPill,
+  useSafeIsFocused,
 } from '@/brio/components';
 import { useBrioJournal } from '@/brio/data';
 import { BrioJournalReadState } from '@/brio/journal-read-state';
@@ -63,6 +64,7 @@ import { showToast } from '@/components/ui/toast';
 import { getAllGameDefinitions, getPlayableGames } from '@/registry/registry';
 import type { GameDefinition } from '@/sdk';
 import { effectiveCurrent, reconstructStreak } from '@/streaks';
+import type { DailyRitualLength } from '@/workout/templates';
 import { localDateString } from '@/workout/today';
 import { useWorkout } from '@/workout/use-workout';
 
@@ -120,11 +122,12 @@ function hashDateString(dateStr: string): number {
  * Automatically honors the reduced-motion accessibility setting.
  */
 function TodayPulseRing({ color, size }: { color: string; size: number }) {
+  const isFocused = useSafeIsFocused();
   const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !isFocused) {
       pulse.setValue(0.35);
       return;
     }
@@ -146,7 +149,7 @@ function TodayPulseRing({ color, size }: { color: string; size: number }) {
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse, reduced]);
+  }, [isFocused, pulse, reduced]);
 
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.24] });
   const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0.14] });
@@ -236,54 +239,19 @@ export default function BrioTodayScreen() {
 
   const handleLaunchWorkout = useCallback(() => {
     if (!inst) return;
-    router.push(('/workout/' + encodeURIComponent(inst.date)) as Href);
+    router.push(
+      `/workout/${encodeURIComponent(inst.date)}?difficulty=adaptive` as Href,
+    );
   }, [inst]);
 
   const [rerolling, setRerolling] = useState(false);
-  const [rerollArmed, setRerollArmed] = useState(false);
-  const canArmPaidReroll = w.rerollCostNow > 0 && w.canReroll && !isCompleted;
-  const [previousArmable, setPreviousArmable] = useState(canArmPaidReroll);
-  // Reset the confirmation in the render that loses eligibility, before it
-  // can paint as armed; the effect below only owns external timer cleanup.
-  if (previousArmable !== canArmPaidReroll) {
-    setPreviousArmable(canArmPaidReroll);
-    setRerollArmed(false);
-  }
-  const rerollArmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearRerollArmTimer = useCallback(() => {
-    if (rerollArmTimerRef.current !== null) {
-      clearTimeout(rerollArmTimerRef.current);
-      rerollArmTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => clearRerollArmTimer();
-  }, [clearRerollArmTimer]);
-
-  useEffect(() => {
-    if (!canArmPaidReroll) {
-      clearRerollArmTimer();
-    }
-  }, [canArmPaidReroll, clearRerollArmTimer]);
+  const [resizing, setResizing] = useState(false);
 
   const handleReroll = useCallback(async () => {
-    if (rerolling || !w.canReroll || isCompleted) return;
+    if (rerolling || resizing || !w.canReroll || isCompleted) return;
     if (hapticsEnabled && Platform.OS !== 'web') {
       void Haptics.selectionAsync().catch(() => {});
     }
-    if (w.rerollCostNow > 0 && !rerollArmed) {
-      setRerollArmed(true);
-      clearRerollArmTimer();
-      rerollArmTimerRef.current = setTimeout(() => {
-        rerollArmTimerRef.current = null;
-        setRerollArmed(false);
-      }, 4000);
-      return;
-    }
-    clearRerollArmTimer();
-    setRerollArmed(false);
     setRerolling(true);
     try {
       await w.reroll();
@@ -294,7 +262,29 @@ export default function BrioTodayScreen() {
     } finally {
       setRerolling(false);
     }
-  }, [clearRerollArmTimer, hapticsEnabled, isCompleted, j, rerollArmed, rerolling, w]);
+  }, [hapticsEnabled, isCompleted, j, rerolling, resizing, w]);
+
+  const handleSelectRitualLength = useCallback(
+    async (nextLength: DailyRitualLength) => {
+      if (resizing || rerolling || !w.canChangeRitualLength || w.ritualLength === nextLength) {
+        return;
+      }
+      if (hapticsEnabled && Platform.OS !== 'web') {
+        void Haptics.selectionAsync().catch(() => {});
+      }
+      setResizing(true);
+      try {
+        await w.setRitualLength(nextLength);
+        j.refresh?.();
+      } catch {
+        j.refresh?.();
+        showToast({ title: "Couldn't update quest length", tone: 'danger' });
+      } finally {
+        setResizing(false);
+      }
+    },
+    [hapticsEnabled, j, rerolling, resizing, w],
+  );
 
   const activeStageNumber = Math.min(currentIndex + 1, totalStops);
   const activeStop = !isCompleted ? stops[currentIndex] : undefined;
@@ -357,8 +347,6 @@ export default function BrioTodayScreen() {
       })),
     [cxLeft, cxRight, stops],
   );
-
-  const isPaidRerollArmed = rerollArmed && w.rerollCostNow > 0;
 
   return (
     <BrioScreen scene="world">
@@ -615,50 +603,96 @@ export default function BrioTodayScreen() {
                 {w.canReroll && !isCompleted ? (
                   <Pressable
                     testID="home-reroll-button"
-                    disabled={rerolling}
+                    disabled={rerolling || resizing}
                     hitSlop={8}
                     accessibilityRole="button"
                     onPress={handleReroll}
-                    accessibilityLabel={
-                      isPaidRerollArmed
-                        ? `Tap to spend ${w.rerollCostNow} coins and shuffle daily quest`
-                        : "Shuffle today's daily quest"
-                    }
+                    accessibilityLabel="Shuffle today's daily quest"
                     style={({ pressed }) => [
                       styles.shufflePill,
                       {
-                        backgroundColor: isPaidRerollArmed
-                          ? t.amberSoft
-                          : t.surfaceAlt,
-                        borderColor: isPaidRerollArmed ? t.amber : t.border,
-                        borderBottomColor: isPaidRerollArmed
-                          ? t.amberLip
-                          : t.cardLip,
+                        backgroundColor: t.surfaceAlt,
+                        borderColor: t.border,
+                        borderBottomColor: t.cardLip,
                       },
                       pressed && styles.pressedFade,
                     ]}>
                     <Compass
                       size={13}
-                      color={isPaidRerollArmed ? t.amberText : t.ink}
+                      color={t.ink}
                       strokeWidth={2.2}
                     />
                     <Text
                       style={[
                         styles.shuffleText,
                         {
-                          color: isPaidRerollArmed ? t.amberText : t.ink,
+                          color: t.ink,
                           fontFamily: BrioFonts.sans,
                         },
                       ]}>
-                      {w.rerollCostNow === 0
-                        ? 'Shuffle'
-                        : isPaidRerollArmed
-                          ? `Tap to spend ${w.rerollCostNow}`
-                          : `Shuffle · ${w.rerollCostNow}`}
+                      Shuffle
                     </Text>
                   </Pressable>
                 ) : null}
               </View>
+
+              {w.canChangeRitualLength ? (
+                <View
+                  testID="home-ritual-length-toggle"
+                  style={[
+                    styles.ritualLengthTrack,
+                    {
+                      backgroundColor: t.surfaceAlt,
+                      borderColor: t.border,
+                    },
+                  ]}>
+                  {(
+                    [
+                      { id: 'short' as const, label: 'Quick (2)' },
+                      { id: 'standard' as const, label: 'Classic (4)' },
+                    ] as const
+                  ).map((option) => {
+                    const active = w.ritualLength === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        testID={`home-ritual-length-${option.id}`}
+                        disabled={resizing || rerolling}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected: active,
+                          disabled: resizing || rerolling,
+                        }}
+                        accessibilityLabel={`${option.label} daily quest`}
+                        onPress={() => void handleSelectRitualLength(option.id)}
+                        style={[
+                          styles.ritualLengthSegment,
+                          active
+                            ? {
+                                backgroundColor: t.cardGlassStrong,
+                                borderColor: hexAlpha(t.primary, t.dark ? 0.52 : 0.36),
+                              }
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                              },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.ritualLengthLabel,
+                            {
+                              color: active ? t.ink : t.inkSecondary,
+                              fontFamily: active ? BrioFonts.semibold : BrioFonts.sans,
+                            },
+                          ]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
 
               <View style={styles.questProgressWrap}>
                 <ShinyProgressBar
@@ -1301,7 +1335,7 @@ export default function BrioTodayScreen() {
                     )}
                     onPress={() =>
                       router.push(
-                        `/game/${spotlightGame.id}?difficulty=normal&skipIntro=1` as Href,
+                        `/game/${spotlightGame.id}?difficulty=adaptive&skipIntro=1` as Href,
                       )
                     }
                     accessibilityLabel={`Daily pick: ${spotlightGame.name}, ${spotlightWorld.realmTitle}`}
@@ -1377,7 +1411,7 @@ export default function BrioTodayScreen() {
                         backgroundColor={t.cardGlass}
                         onPress={() =>
                           router.push(
-                            `/game/${game.id}?difficulty=normal&skipIntro=1` as Href,
+                            `/game/${game.id}?difficulty=adaptive&skipIntro=1` as Href,
                           )
                         }
                         accessibilityLabel={`Play recent game ${game.name}`}
@@ -1578,6 +1612,30 @@ const styles = StyleSheet.create({
   shuffleText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  ritualLengthTrack: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 4,
+  },
+  ritualLengthSegment: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  ritualLengthLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   pressedFade: {
     opacity: 0.78,

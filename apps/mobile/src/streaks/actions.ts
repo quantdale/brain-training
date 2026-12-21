@@ -18,7 +18,7 @@
  */
 import type { AppDatabase } from '@/db';
 import type { StreakItemKind, StreakState } from './types';
-import { reconstructStreak } from './reconstruct';
+import { logicalDateKey, reconstructStreak } from './reconstruct';
 import {
   applyFreezeToSettings,
   applyRecoveryToSettings,
@@ -33,7 +33,6 @@ import {
   readClaimedMilestones,
   type StreakMilestone,
 } from './milestones';
-import { localDateString } from '@/workout/today';
 
 export type StreakApplyResult = 'applied' | 'not-allowed' | 'no-item';
 
@@ -71,7 +70,7 @@ export async function applyOwnedStreakItem(
     const activityDates = await db.sessions.getDistinctActivityDates(nowMs, txn);
     const state = reconstructStreak(
       activityDates,
-      localDateString(now),
+      logicalDateKey(now),
       readCoveredDates(settings0),
     );
 
@@ -146,7 +145,7 @@ export async function claimStreakMilestoneReward(
     const activityDates = await db.sessions.getDistinctActivityDates(nowMs, txn);
     const verifiedBestStreak = reconstructStreak(
       activityDates,
-      localDateString(now),
+      logicalDateKey(now),
       readCoveredDates(settings),
     ).longest;
     if (verifiedBestStreak < milestone.days) {

@@ -2,9 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 import {
   daysBetween,
   effectiveCurrent,
+  logicalDateKey,
   nextDate,
   previousDate,
   reconstructStreak,
+  streakRhythmStatus,
   toUtcDate,
 } from '../reconstruct';
 
@@ -175,5 +177,89 @@ describe('date helpers', () => {
       expect(toUtcDate(bad)).toBeNull();
     }
     expect(toUtcDate('2026-08-16')).not.toBeNull();
+  });
+
+  it('logicalDateKey applies 3:00 AM rollover so late-night play counts for the evening day', () => {
+    // 12:15 AM and 2:59 AM still belong to the previous calendar evening.
+    expect(logicalDateKey(new Date(2026, 7, 16, 0, 15, 0))).toBe('2026-08-15');
+    expect(logicalDateKey(new Date(2026, 7, 16, 2, 59, 59))).toBe('2026-08-15');
+    // 3:00 AM starts the new logical training day.
+    expect(logicalDateKey(new Date(2026, 7, 16, 3, 0, 0))).toBe('2026-08-16');
+    // Cross-year and leap-year rollover boundaries.
+    expect(logicalDateKey(new Date(2026, 0, 1, 1, 30, 0))).toBe('2025-12-31');
+    expect(logicalDateKey(new Date(2024, 2, 1, 2, 0, 0))).toBe('2024-02-29');
+    // Custom rollover hour supported and validated.
+    expect(logicalDateKey(new Date(2026, 7, 16, 3, 30, 0), 4)).toBe('2026-08-15');
+    expect(logicalDateKey(new Date(2026, 7, 16, 0, 15, 0), 0)).toBe('2026-08-16');
+    expect(() => logicalDateKey(new Date(Number.NaN))).toThrow(/valid safe-integer Date/);
+    expect(() => logicalDateKey(new Date(2026, 7, 16, 12), 24)).toThrow(/rolloverHour/);
+  });
+});
+
+describe('Compassionate Rhythm — Automatic Earned Grace Day', () => {
+  it('automatically bridges a single missed day after >=3 consecutive active days without resetting to 0', () => {
+    // Active 12th, 13th, 14th (3 consecutive); missed 15th; checking on 16th.
+    const state = reconstructStreak(['2026-08-12', '2026-08-13', '2026-08-14'], TODAY);
+    expect(state).toEqual({
+      current: 3,
+      longest: 3,
+      lastActiveDate: '2026-08-14',
+      atRisk: true,
+      frozenDays: 0,
+      graceUsed: true,
+    });
+    expect(effectiveCurrent(state, TODAY)).toBe(3);
+    expect(streakRhythmStatus(state, TODAY)).toBe('grace');
+  });
+
+  it('continues the streak seamlessly when resuming the day after an earned grace day', () => {
+    // Active 12th, 13th, 14th; missed 15th (earned grace); active again on 16th.
+    const state = reconstructStreak(
+      ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-16'],
+      TODAY,
+    );
+    expect(state).toMatchObject({
+      current: 4,
+      longest: 4,
+      lastActiveDate: TODAY,
+      atRisk: false,
+      graceUsed: true,
+    });
+    expect(effectiveCurrent(state, TODAY)).toBe(4);
+    expect(streakRhythmStatus(state, TODAY)).toBe('active');
+  });
+
+  it('requires rebuilding >=3 consecutive active days before earning another automatic grace day', () => {
+    // Earned grace on 15th, played 16th (only 1 day after grace), missed 17th -> resets on 18th.
+    const dates = ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-16'];
+    const state = reconstructStreak(dates, '2026-08-18');
+    expect(state.graceUsed).toBeUndefined();
+    expect(effectiveCurrent(state, '2026-08-18')).toBe(0);
+    expect(streakRhythmStatus(state, '2026-08-18')).toBe('fresh-start');
+
+    // Rebuilding 3 consecutive days (16th, 17th, 18th) earns a fresh grace day for 19th.
+    const rebuilt = reconstructStreak(
+      ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-16', '2026-08-17', '2026-08-18'],
+      '2026-08-20',
+    );
+    expect(rebuilt.graceUsed).toBe(true);
+    expect(effectiveCurrent(rebuilt, '2026-08-20')).toBe(6);
+  });
+
+  it('does not bridge a single missed day when fewer than 3 consecutive active days preceded it', () => {
+    const state = reconstructStreak(['2026-08-13', '2026-08-14'], TODAY);
+    expect(state.graceUsed).toBeUndefined();
+    expect(state.atRisk).toBe(false);
+    expect(effectiveCurrent(state, TODAY)).toBe(0);
+    expect(streakRhythmStatus(state, TODAY)).toBe('fresh-start');
+  });
+
+  it('still gently resets to fresh-start on two consecutive missed days even after >=3 active days', () => {
+    // Active 11th, 12th, 13th; missed 14th AND 15th; checking on 16th.
+    const state = reconstructStreak(['2026-08-11', '2026-08-12', '2026-08-13'], TODAY);
+    expect(state.graceUsed).toBeUndefined();
+    expect(state.atRisk).toBe(false);
+    expect(effectiveCurrent(state, TODAY)).toBe(0);
+    expect(streakRhythmStatus(state, TODAY)).toBe('fresh-start');
   });
 });

@@ -33,6 +33,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { useBrioTheme, type BrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Fonts, Radii, Spacing, Typography, type ColorTheme, type ThemeColor, Depth } from '@/theme/tokens';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
@@ -106,11 +107,19 @@ const LABEL_TYPE: Record<ButtonSize, 'bodySmall' | 'body' | 'bodyLarge'> = {
   lg: 'bodyLarge',
 };
 
-/** Colour slots per variant: fill, border (optional) and label colour. */
-function resolveVariant(variant: ButtonVariant, theme: ColorTheme) {
+/** Colour slots per variant: fill, border (optional), label slot, and optional explicit ink override. */
+function resolveVariant(variant: ButtonVariant, theme: ColorTheme, brio: BrioTheme) {
   switch (variant) {
     case 'primary':
-      return { background: theme.accent, border: 'transparent', label: 'accentOn' as ThemeColor };
+      // WCAG AA terracotta fill (#C63D27 light / #C9402A dark) with crisp #FFFFFF ink
+      // (>= 4.94:1 in both modes) instead of black text on orange.
+      return {
+        background: brio.primary,
+        pressedBackground: brio.primaryLip,
+        border: 'transparent',
+        label: 'accentOn' as ThemeColor,
+        labelInk: brio.primaryOn,
+      };
     case 'secondary':
       // Change 076 (lock section 5): secondary = bordered neutral action. The
       // red-tinted fill would read as CTA-adjacent on the stage chrome.
@@ -122,7 +131,13 @@ function resolveVariant(variant: ButtonVariant, theme: ColorTheme) {
     case 'success':
       return { background: theme.success, border: 'transparent', label: 'successOn' as ThemeColor };
     default:
-      return { background: theme.accent, border: 'transparent', label: 'accentOn' as ThemeColor };
+      return {
+        background: brio.primary,
+        pressedBackground: brio.primaryLip,
+        border: 'transparent',
+        label: 'accentOn' as ThemeColor,
+        labelInk: brio.primaryOn,
+      };
   }
 }
 
@@ -222,7 +237,8 @@ export const Button = forwardRef<React.ComponentRef<typeof Pressable>, ButtonCom
   ref,
 ) {
   const theme = useTheme();
-  const colors = resolveVariant(variant, theme);
+  const brio = useBrioTheme();
+  const colors = resolveVariant(variant, theme, brio);
   // Disabled and loading are separate states with separate appearances: only a
   // DISABLED button gets the explicit muted treatment (076-f D3). A loading
   // button keeps its enabled fill and shows a spinner, so the two are not
@@ -232,6 +248,8 @@ export const Button = forwardRef<React.ComponentRef<typeof Pressable>, ButtonCom
   const disabledColors = resolveDisabled(variant, theme);
   const background = inactive ? disabledColors.background : colors.background;
   const labelColor = inactive ? disabledColors.label : colors.label;
+  const labelInkOverride = !inactive && colors.labelInk ? { color: colors.labelInk } : undefined;
+  const spinnerColor = colors.labelInk ?? theme[colors.label];
   const hasLip = variant === 'primary' || variant === 'danger' || variant === 'success';
   // Hide the disabled shadow while retaining the same native layout cell and
   // four-dp face clearance. Becoming actionable must not move the tap target.
@@ -272,22 +290,29 @@ export const Button = forwardRef<React.ComponentRef<typeof Pressable>, ButtonCom
         hasLip && fillCellHeight && styles.lipFillHeight,
         faceStyle,
       ]}
-      pressedStyle={variant === 'primary' ? { backgroundColor: theme.accentStrong } : { opacity: 0.86 }}
+      pressedStyle={
+        variant === 'primary'
+          ? { backgroundColor: colors.pressedBackground ?? theme.accentStrong }
+          : { opacity: 0.86 }
+      }
       {...rest}>
       {busy ? (
-        <ActivityIndicator color={theme[colors.label]} size="small" />
+        <ActivityIndicator color={spinnerColor} size="small" />
       ) : (
         <>
           {icon ? <View style={styles.icon}>{icon}</View> : null}
           <View style={styles.labels}>
-            <ThemedText type={LABEL_TYPE[size]} themeColor={labelColor} style={styles.label}>
+            <ThemedText
+              type={LABEL_TYPE[size]}
+              themeColor={labelColor}
+              style={[styles.label, labelInkOverride]}>
               {label}
             </ThemedText>
             {sublabel ? (
               <ThemedText
                 type="caption"
                 themeColor={labelColor}
-                style={styles.sublabel}>
+                style={[styles.sublabel, labelInkOverride]}>
                 {sublabel}
               </ThemedText>
             ) : null}

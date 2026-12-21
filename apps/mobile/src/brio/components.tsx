@@ -11,6 +11,7 @@
  *  - `<ShinyProgressBar>`: glowing rounded energy meter with top glass gleam.
  */
 import * as Haptics from 'expo-haptics';
+import { useIsFocused } from 'expo-router';
 import { Moon, Sun } from 'lucide-react-native';
 import {
   useEffect,
@@ -54,6 +55,21 @@ import {
 } from './theme';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+/**
+ * Safe wrapper around `expo-router`'s `useIsFocused` that falls back to `true`
+ * when rendered outside a NavigationContainer (e.g. standalone unit tests).
+ * Inside a navigator, tracks live tab/screen focus so continuous `Animated.loop`
+ * effects pause when a tab is unfocused (fixing Android UiAutomator idle
+ * timeouts and saving battery).
+ */
+export function useSafeIsFocused(): boolean {
+  try {
+    return useIsFocused();
+  } catch {
+    return true;
+  }
+}
 
 export type WorldScene = 'world' | 'arcade' | 'observatory' | 'realm';
 
@@ -104,11 +120,12 @@ export function WorldBackdrop({
   tintColor?: string;
 }) {
   const t = useBrioTheme();
+  const isFocused = useSafeIsFocused();
   const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !isFocused) {
       pulse.setValue(0.5);
       return;
     }
@@ -130,7 +147,7 @@ export function WorldBackdrop({
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse, reduced]);
+  }, [isFocused, pulse, reduced]);
 
   const source = useMemo<ImageSourcePropType>(() => {
     if (scene === 'realm' && realmArt) return realmArt;
@@ -686,11 +703,12 @@ export function FloatingBob({
   duration?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const isFocused = useSafeIsFocused();
   const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [y] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !isFocused) {
       y.setValue(0);
       return;
     }
@@ -712,7 +730,7 @@ export function FloatingBob({
     );
     loop.start();
     return () => loop.stop();
-  }, [amplitude, duration, reduced, y]);
+  }, [amplitude, duration, isFocused, reduced, y]);
 
   return (
     <Animated.View style={[style, { transform: [{ translateY: y }] }]}>

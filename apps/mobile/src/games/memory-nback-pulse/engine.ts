@@ -10,8 +10,8 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'memory-nback-pulse';
-export const GAME_VERSION = '1.0.1';
-export const GENERATOR_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
+export const GENERATOR_VERSION = '1.1.0';
 export { SCORING_VERSION } from './versions';
 
 export const GRID_SIZE = 3;
@@ -96,6 +96,76 @@ export function getEchoPulseConfig(difficulty: DifficultyLevel): EchoPulseDiffic
   }
 }
 
+export interface EchoPulseAdaptiveLevelConfig {
+  readonly level: number;
+  readonly nBack: 1 | 2 | 3;
+  readonly beatWindowMs: number;
+  readonly lureRate: number;
+  readonly challengeRating: number;
+}
+
+/** Number of scored beats per dynamic adaptive evaluation block. */
+export const ECHO_PULSE_ADAPTIVE_BLOCK_SIZE = 4;
+/** Starting level in the 0..5 adaptive staircase (2-Back midpoint). */
+export const ECHO_PULSE_ADAPTIVE_START_LEVEL = 2;
+
+/**
+ * 6-step dynamic N-Back adaptive staircase spanning 1-Back ↔ 2-Back ↔ 3-Back,
+ * pacing window, and near-lag lure density (`challengeRating` in [0.15, 1.0]).
+ */
+export const ECHO_PULSE_ADAPTIVE_LEVELS: readonly EchoPulseAdaptiveLevelConfig[] = Object.freeze([
+  { level: 0, nBack: 1, beatWindowMs: 2900, lureRate: 0.0, challengeRating: 0.15 },
+  { level: 1, nBack: 1, beatWindowMs: 2500, lureRate: 0.12, challengeRating: 0.30 },
+  { level: 2, nBack: 2, beatWindowMs: 2650, lureRate: 0.16, challengeRating: 0.50 },
+  { level: 3, nBack: 2, beatWindowMs: 2250, lureRate: 0.32, challengeRating: 0.68 },
+  { level: 4, nBack: 3, beatWindowMs: 2550, lureRate: 0.22, challengeRating: 0.85 },
+  { level: 5, nBack: 3, beatWindowMs: 2150, lureRate: 0.36, challengeRating: 1.0 },
+]);
+
+export function getEchoPulseAdaptiveLevel(level: number): EchoPulseAdaptiveLevelConfig {
+  const clamped = Math.max(0, Math.min(ECHO_PULSE_ADAPTIVE_LEVELS.length - 1, Math.round(level)));
+  return ECHO_PULSE_ADAPTIVE_LEVELS[clamped];
+}
+
+/**
+ * Step the adaptive N-Back level after a 4-beat block targeting ~75–85% accuracy:
+ *  - block accuracy > 85% (4/4) -> step up (+1)
+ *  - block accuracy in [75%, 85%] (3/4) -> hold steady
+ *  - block accuracy < 75% (<=2/4) -> step down (-1)
+ */
+export function nextEchoPulseAdaptiveLevel(
+  currentLevel: number,
+  blockOutcomes: readonly EchoPulseBeatOutcome[],
+): number {
+  const clamped = Math.max(0, Math.min(ECHO_PULSE_ADAPTIVE_LEVELS.length - 1, Math.round(currentLevel)));
+  if (blockOutcomes.length === 0) return clamped;
+  const correct = blockOutcomes.filter((o) => o.correct).length;
+  const accuracy = correct / blockOutcomes.length;
+  if (accuracy > 0.85) {
+    return Math.min(ECHO_PULSE_ADAPTIVE_LEVELS.length - 1, clamped + 1);
+  }
+  if (accuracy < 0.75) {
+    return Math.max(0, clamped - 1);
+  }
+  return clamped;
+}
+
+/** Settled adaptive challengeRating in [0.15, 1.0] from block history and final level. */
+export function computeEchoPulseAdaptiveChallengeRating(
+  settledLevel: number,
+  blockLevels: readonly number[] = [],
+): number {
+  const settledRating = getEchoPulseAdaptiveLevel(settledLevel).challengeRating;
+  if (blockLevels.length === 0) {
+    return clamp01(Math.max(0.15, settledRating));
+  }
+  const avgBlockRating =
+    blockLevels.reduce((sum, lvl) => sum + getEchoPulseAdaptiveLevel(lvl).challengeRating, 0) /
+    blockLevels.length;
+  const blended = settledRating * 0.65 + avgBlockRating * 0.35;
+  return clamp01(Math.max(0.15, Math.round(blended * 1000) / 1000));
+}
+
 export interface EchoPulseBeat {
   /** Zero-based index across the full stream (warmup + scored). */
   readonly index: number;
@@ -111,6 +181,12 @@ export interface EchoPulseBeat {
   readonly isLure: boolean;
   /** Cell index from N steps ago (`null` during warmup). */
   readonly referenceCell: number | null;
+  /** Live N-back lag active on this beat (dynamic in adaptive mode). */
+  readonly nBack: number;
+  /** Response window active on this beat in milliseconds. */
+  readonly beatWindowMs: number;
+  /** Near-lag lure probability active on this beat. */
+  readonly lureRate: number;
 }
 
 export type EchoPulseChoice = 'match' | 'different';
@@ -171,6 +247,162 @@ function smoothMatchFlags(flags: boolean[]): boolean[] {
   return result;
 }
 
+function appendScoredBeats(params: {
+  readonly rng: ReturnType<typeof createRng>;
+  readonly cells: number[];
+  readonly beats: EchoPulseBeat[];
+  readonly count: number;
+  readonly startScoredIndex: number;
+  readonly nBack: number;
+  readonly beatWindowMs: number;
+  readonly lureRate: number;
+}): void {
+  const { rng, cells, beats, count, startScoredIndex, nBack, beatWindowMs, lureRate } = params;
+  // Target ~40% true N-back matches (e.g. 2/4 per block, 6/14, 6/16, 8/20) for balanced play.
+  const targetMatches = Math.max(1, Math.round(count * 0.4));
+  const rawFlags: boolean[] = Array.from({ length: count }, (_, idx) => idx < targetMatches);
+  const matchFlags = smoothMatchFlags(rng.shuffle(rawFlags));
+
+  for (let offset = 0; offset < count; offset += 1) {
+    const index = cells.length;
+    const effectiveLag = Math.min(nBack, index);
+    const referenceCell = cells[index - effectiveLag];
+    const wantsMatch = matchFlags[offset];
+
+    let cell: number;
+    let isLure = false;
+
+    if (wantsMatch) {
+      cell = referenceCell;
+    } else {
+      const lureCandidates: number[] = [];
+      if (lureRate > 0) {
+        const nearLags = [effectiveLag - 1, effectiveLag + 1];
+        for (const lag of nearLags) {
+          if (lag >= 1 && index - lag >= 0) {
+            const candidate = cells[index - lag];
+            if (candidate !== referenceCell && !lureCandidates.includes(candidate)) {
+              lureCandidates.push(candidate);
+            }
+          }
+        }
+      }
+
+      if (lureCandidates.length > 0 && rng.next() < lureRate) {
+        cell = rng.pick(lureCandidates);
+        isLure = true;
+      } else {
+        const prevCell = index > 0 ? cells[index - 1] : -1;
+        const preferred = ALL_CELLS.filter(
+          (c) => c !== referenceCell && (effectiveLag < 2 || c !== prevCell),
+        );
+        const fallback = ALL_CELLS.filter((c) => c !== referenceCell);
+        cell = rng.pick(preferred.length > 0 ? preferred : fallback);
+        // Track whether a random draw happened to land on a near-lag lure.
+        if (
+          effectiveLag >= 2 &&
+          (cell === cells[index - (effectiveLag - 1)] ||
+            (index - (effectiveLag + 1) >= 0 && cell === cells[index - (effectiveLag + 1)]))
+        ) {
+          isLure = true;
+        }
+      }
+    }
+
+    cells.push(cell);
+    beats.push({
+      index,
+      scoredIndex: startScoredIndex + offset,
+      cell,
+      isWarmup: false,
+      isMatch: cell === referenceCell,
+      isLure: cell !== referenceCell && isLure,
+      referenceCell,
+      nBack: effectiveLag,
+      beatWindowMs,
+      lureRate,
+    });
+  }
+}
+
+/**
+ * Generate the opening adaptive Echo Pulse sequence: initial 2-Back warmup
+ * beats plus the first 4-beat adaptive block at `startLevel`.
+ */
+export function generateEchoPulseInitialAdaptiveSequence(
+  seed: string | number,
+  startLevel: number = ECHO_PULSE_ADAPTIVE_START_LEVEL,
+): readonly EchoPulseBeat[] {
+  const levelCfg = getEchoPulseAdaptiveLevel(startLevel);
+  const rng = createRng(`${GAME_ID}::${GENERATOR_VERSION}::adaptive::${String(seed)}`);
+  const beats: EchoPulseBeat[] = [];
+  const cells: number[] = [];
+
+  const warmupPool = rng.shuffle(ALL_CELLS);
+  for (let i = 0; i < levelCfg.nBack; i += 1) {
+    const cell = warmupPool[i % warmupPool.length];
+    cells.push(cell);
+    beats.push({
+      index: i,
+      scoredIndex: null,
+      cell,
+      isWarmup: true,
+      isMatch: false,
+      isLure: false,
+      referenceCell: null,
+      nBack: levelCfg.nBack,
+      beatWindowMs: levelCfg.beatWindowMs,
+      lureRate: levelCfg.lureRate,
+    });
+  }
+
+  appendScoredBeats({
+    rng: rng.fork('block-0'),
+    cells,
+    beats,
+    count: ECHO_PULSE_ADAPTIVE_BLOCK_SIZE,
+    startScoredIndex: 0,
+    nBack: levelCfg.nBack,
+    beatWindowMs: levelCfg.beatWindowMs,
+    lureRate: levelCfg.lureRate,
+  });
+
+  return beats;
+}
+
+/**
+ * Append the next deterministic 4-beat adaptive block to `existingBeats` using
+ * the updated adaptive level's `nBack`, `beatWindowMs`, and `lureRate`.
+ */
+export function generateEchoPulseAdaptiveBlock(
+  seed: string | number,
+  blockIndex: number,
+  existingBeats: readonly EchoPulseBeat[],
+  level: number,
+  count: number = ECHO_PULSE_ADAPTIVE_BLOCK_SIZE,
+): readonly EchoPulseBeat[] {
+  const levelCfg = getEchoPulseAdaptiveLevel(level);
+  const rng = createRng(
+    `${GAME_ID}::${GENERATOR_VERSION}::adaptive::${String(seed)}::block-${blockIndex}-lvl-${levelCfg.level}`,
+  );
+  const cells = existingBeats.map((b) => b.cell);
+  const beats = existingBeats.slice();
+  const scoredSoFar = existingBeats.filter((b) => !b.isWarmup).length;
+
+  appendScoredBeats({
+    rng,
+    cells,
+    beats,
+    count,
+    startScoredIndex: scoredSoFar,
+    nBack: levelCfg.nBack,
+    beatWindowMs: levelCfg.beatWindowMs,
+    lureRate: levelCfg.lureRate,
+  });
+
+  return beats;
+}
+
 /**
  * Deterministically generate the full Echo Pulse sequence (N warmup beats +
  * `scoredBeats` decision beats) from a canonical seed and difficulty.
@@ -180,13 +412,8 @@ export function generateEchoPulseSequence(
   difficulty: DifficultyLevel,
 ): readonly EchoPulseBeat[] {
   const config = getEchoPulseConfig(difficulty);
-  const { nBack, scoredBeats, lureRate } = config;
+  const { nBack, scoredBeats, beatWindowMs, lureRate } = config;
   const rng = createRng(`${GAME_ID}::${GENERATOR_VERSION}::${difficulty}::${String(seed)}`);
-
-  // Target ~40% true N-back matches (6/14, 6/16, 8/20) for balanced play.
-  const targetMatches = Math.round(scoredBeats * 0.4);
-  const rawFlags: boolean[] = Array.from({ length: scoredBeats }, (_, idx) => idx < targetMatches);
-  const matchFlags = smoothMatchFlags(rng.shuffle(rawFlags));
 
   const beats: EchoPulseBeat[] = [];
   const cells: number[] = [];
@@ -204,62 +431,23 @@ export function generateEchoPulseSequence(
       isMatch: false,
       isLure: false,
       referenceCell: null,
+      nBack,
+      beatWindowMs,
+      lureRate,
     });
   }
 
   // 2. Scored beats: honor exact match schedule and inject near-lag lure traps.
-  for (let s = 0; s < scoredBeats; s += 1) {
-    const index = nBack + s;
-    const referenceCell = cells[index - nBack];
-    const wantsMatch = matchFlags[s];
-
-    let cell: number;
-    let isLure = false;
-
-    if (wantsMatch) {
-      cell = referenceCell;
-    } else {
-      const lureCandidates: number[] = [];
-      if (lureRate > 0) {
-        const nearLags = [nBack - 1, nBack + 1];
-        for (const lag of nearLags) {
-          if (lag >= 1 && index - lag >= 0) {
-            const candidate = cells[index - lag];
-            if (candidate !== referenceCell && !lureCandidates.includes(candidate)) {
-              lureCandidates.push(candidate);
-            }
-          }
-        }
-      }
-
-      if (lureCandidates.length > 0 && rng.next() < lureRate) {
-        cell = rng.pick(lureCandidates);
-        isLure = true;
-      } else {
-        const prevCell = index > 0 ? cells[index - 1] : -1;
-        const preferred = ALL_CELLS.filter(
-          (c) => c !== referenceCell && (nBack < 2 || c !== prevCell),
-        );
-        const fallback = ALL_CELLS.filter((c) => c !== referenceCell);
-        cell = rng.pick(preferred.length > 0 ? preferred : fallback);
-        // Track whether a random draw happened to land on a near-lag lure.
-        if (nBack >= 2 && (cell === cells[index - (nBack - 1)] || (index - (nBack + 1) >= 0 && cell === cells[index - (nBack + 1)]))) {
-          isLure = true;
-        }
-      }
-    }
-
-    cells.push(cell);
-    beats.push({
-      index,
-      scoredIndex: s,
-      cell,
-      isWarmup: false,
-      isMatch: cell === referenceCell,
-      isLure: cell !== referenceCell && isLure,
-      referenceCell,
-    });
-  }
+  appendScoredBeats({
+    rng,
+    cells,
+    beats,
+    count: scoredBeats,
+    startScoredIndex: 0,
+    nBack,
+    beatWindowMs,
+    lureRate,
+  });
 
   return beats;
 }
@@ -359,16 +547,26 @@ export function summarizeEchoPulseSession(
     }
   }
 
-  const scoredBeats = config.scoredBeats;
+  const scoredBeats = Math.max(config.scoredBeats, scoredBeatList.length);
   const correctCount = hits + correctRejections;
   const accuracy = scoredBeats > 0 ? clamp01(correctCount / scoredBeats) : 0;
   const avgReactionMs = rtCount > 0 ? Math.round(rtSum / rtCount) : null;
+  const effectiveWindowMs =
+    scoredBeatList.length > 0
+      ? Math.round(
+          scoredBeatList.reduce((sum, b) => sum + b.beatWindowMs, 0) / scoredBeatList.length,
+        )
+      : config.beatWindowMs;
+  const settledNBack =
+    scoredBeatList.length > 0
+      ? scoredBeatList[scoredBeatList.length - 1].nBack
+      : config.nBack;
 
   // Honest normalized score: 85% accuracy core + up to 15% speed/composure
   // scaled by accuracy so fast guessing is never rewarded.
   const speedFactor =
     avgReactionMs !== null
-      ? clamp01(1 - (avgReactionMs - 450) / Math.max(800, config.beatWindowMs - 450))
+      ? clamp01(1 - (avgReactionMs - 450) / Math.max(800, effectiveWindowMs - 450))
       : 0;
   const streakFactor = clamp01(bestStreak / Math.max(4, Math.ceil(scoredBeats * 0.6)));
   const normalizedResult =
@@ -377,7 +575,7 @@ export function summarizeEchoPulseSession(
       : clamp01(accuracy * 0.85 + accuracy * (speedFactor * 0.1 + streakFactor * 0.05));
 
   return {
-    nBack: config.nBack,
+    nBack: settledNBack,
     scoredBeats,
     totalMatches,
     hits,
@@ -419,7 +617,7 @@ export function buildForcedEchoPulseOutcomes(
       response,
       kind === 'win' ? 680 : 1950,
       streak,
-      config.beatWindowMs,
+      beat.beatWindowMs || config.beatWindowMs,
     );
     streak = outcome.streakAfter;
     outcomes.push(outcome);

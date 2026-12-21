@@ -9,8 +9,8 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'language-brevity-trim' as const;
-export const GAME_VERSION = '1.0.1' as const;
-export const GENERATOR_VERSION = '1.0.0' as const;
+export const GAME_VERSION = '1.1.0' as const;
+export const GENERATOR_VERSION = '1.1.0' as const;
 export const CONTENT_VERSION = '1.0.0' as const;
 export { SCORING_VERSION } from './versions';
 
@@ -440,6 +440,102 @@ export function paramsForDifficulty(level: DifficultyLevel): BrevityDifficultyPa
     default:
       return { level: 'adaptive', rounds: 10, roundBudgetMs: 14_000, tiers: [1, 2, 3] };
   }
+}
+
+export interface BrevityAdaptiveStepConfig {
+  readonly step: number;
+  readonly tier: BrevityTier;
+  readonly roundBudgetMs: number;
+  readonly challengeRating: number;
+}
+
+export const BREVITY_ADAPTIVE_START_STEP = 2;
+
+/**
+ * 6-step 2-up / 1-down dynamic adaptive staircase spanning T1 ↔ T2 ↔ T3
+ * sentences and tightening/relaxing the per-round time budget.
+ */
+export const BREVITY_ADAPTIVE_STEPS: readonly BrevityAdaptiveStepConfig[] = Object.freeze([
+  { step: 0, tier: 1, roundBudgetMs: 18_000, challengeRating: 0.2 },
+  { step: 1, tier: 1, roundBudgetMs: 15_500, challengeRating: 0.36 },
+  { step: 2, tier: 2, roundBudgetMs: 14_000, challengeRating: 0.52 },
+  { step: 3, tier: 2, roundBudgetMs: 12_500, challengeRating: 0.7 },
+  { step: 4, tier: 3, roundBudgetMs: 11_000, challengeRating: 0.86 },
+  { step: 5, tier: 3, roundBudgetMs: 9_500, challengeRating: 1.0 },
+]);
+
+export function getBrevityAdaptiveStep(step: number): BrevityAdaptiveStepConfig {
+  const clamped = Math.max(0, Math.min(BREVITY_ADAPTIVE_STEPS.length - 1, Math.round(step)));
+  return BREVITY_ADAPTIVE_STEPS[clamped];
+}
+
+/** 2-up / 1-down adaptive transition based on whether the sentence was cleared cleanly. */
+export function stepBrevityAdaptiveStaircase(
+  currentStep: number,
+  currentCleanRun: number,
+  clearedCleanly: boolean,
+): { readonly nextStep: number; readonly nextCleanRun: number } {
+  const clamped = Math.max(0, Math.min(BREVITY_ADAPTIVE_STEPS.length - 1, Math.round(currentStep)));
+  if (clearedCleanly) {
+    const nextRun = currentCleanRun + 1;
+    if (nextRun >= 2) {
+      return {
+        nextStep: Math.min(BREVITY_ADAPTIVE_STEPS.length - 1, clamped + 1),
+        nextCleanRun: 0,
+      };
+    }
+    return { nextStep: clamped, nextCleanRun: nextRun };
+  }
+  return {
+    nextStep: Math.max(0, clamped - 1),
+    nextCleanRun: 0,
+  };
+}
+
+export function computeBrevityAdaptiveChallengeRating(
+  settledStep: number,
+  stepHistory: readonly number[] = [],
+): number {
+  const settled = getBrevityAdaptiveStep(settledStep).challengeRating;
+  if (stepHistory.length === 0) return clamp01(settled);
+  const avg =
+    stepHistory.reduce((sum, s) => sum + getBrevityAdaptiveStep(s).challengeRating, 0) /
+    stepHistory.length;
+  return clamp01(Math.round((settled * 0.65 + avg * 0.35) * 1000) / 1000);
+}
+
+export interface AdaptiveSentencePools {
+  readonly 1: readonly BrevitySentence[];
+  readonly 2: readonly BrevitySentence[];
+  readonly 3: readonly BrevitySentence[];
+}
+
+export interface AdaptiveSentenceCursors {
+  1: number;
+  2: number;
+  3: number;
+}
+
+/** Deterministically shuffle per-tier pools for dynamic adaptive drawing. */
+export function createAdaptiveSentencePools(seed: string): AdaptiveSentencePools {
+  const rng = createRng(`${seed}::${GENERATOR_VERSION}::adaptive`);
+  return {
+    1: rng.fork('tier-1').shuffle(TIER_1_POOL),
+    2: rng.fork('tier-2').shuffle(TIER_2_POOL),
+    3: rng.fork('tier-3').shuffle(TIER_3_POOL),
+  };
+}
+
+/** Draw the next non-repeating sentence from the requested tier pool. */
+export function drawNextAdaptiveSentence(
+  pools: AdaptiveSentencePools,
+  cursors: AdaptiveSentenceCursors,
+  tier: BrevityTier,
+): BrevitySentence {
+  const pool = pools[tier];
+  const idx = cursors[tier];
+  cursors[tier] = idx + 1;
+  return pool[idx % pool.length];
 }
 
 /**

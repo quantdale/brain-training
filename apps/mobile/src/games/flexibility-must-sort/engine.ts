@@ -13,8 +13,8 @@ import { createRng, type DifficultyLevel } from '@/sdk';
 import { clamp01 } from '@/components/game-host/studio-persist';
 
 export const GAME_ID = 'flexibility-must-sort' as const;
-export const GAME_VERSION = '1.0.1' as const;
-export const GENERATOR_VERSION = '1.0.0' as const;
+export const GAME_VERSION = '1.1.0' as const;
+export const GENERATOR_VERSION = '1.1.0' as const;
 export { SCORING_VERSION } from './versions';
 
 export type PrismRule = 'color' | 'shape' | 'count';
@@ -122,6 +122,122 @@ export interface PrismDifficultyConfig {
   readonly switchMin: number;
   readonly switchMax: number;
   readonly speedTargetMs: number;
+  /** Per-card timeout guardrail so stalling indefinitely cannot farm accuracy. */
+  readonly cardTimeoutMs: number;
+}
+
+export interface PrismAdaptiveLevelConfig {
+  readonly level: number;
+  readonly rules: readonly PrismRule[];
+  readonly switchMin: number;
+  readonly switchMax: number;
+  readonly speedTargetMs: number;
+  readonly cardTimeoutMs: number;
+  readonly challengeRating: number;
+}
+
+export const PRISM_ADAPTIVE_START_LEVEL = 2;
+
+/**
+ * 6-step 3-up / 1-down dynamic adaptive staircase for Prism Sort.
+ * Dynamically adapts rule-switch cadence, active rule count, target response
+ * window, and per-card timeout guardrail.
+ */
+export const PRISM_ADAPTIVE_LEVELS: readonly PrismAdaptiveLevelConfig[] = Object.freeze([
+  {
+    level: 0,
+    rules: ['color', 'shape'],
+    switchMin: 5,
+    switchMax: 6,
+    speedTargetMs: 2400,
+    cardTimeoutMs: 6500,
+    challengeRating: 0.18,
+  },
+  {
+    level: 1,
+    rules: ['color', 'shape'],
+    switchMin: 4,
+    switchMax: 5,
+    speedTargetMs: 2050,
+    cardTimeoutMs: 5500,
+    challengeRating: 0.34,
+  },
+  {
+    level: 2,
+    rules: ['color', 'shape', 'count'],
+    switchMin: 3,
+    switchMax: 4,
+    speedTargetMs: 1750,
+    cardTimeoutMs: 4800,
+    challengeRating: 0.5,
+  },
+  {
+    level: 3,
+    rules: ['color', 'shape', 'count'],
+    switchMin: 3,
+    switchMax: 3,
+    speedTargetMs: 1500,
+    cardTimeoutMs: 4200,
+    challengeRating: 0.68,
+  },
+  {
+    level: 4,
+    rules: ['color', 'shape', 'count'],
+    switchMin: 2,
+    switchMax: 3,
+    speedTargetMs: 1300,
+    cardTimeoutMs: 3600,
+    challengeRating: 0.85,
+  },
+  {
+    level: 5,
+    rules: ['color', 'shape', 'count'],
+    switchMin: 1,
+    switchMax: 2,
+    speedTargetMs: 1120,
+    cardTimeoutMs: 3100,
+    challengeRating: 1.0,
+  },
+]);
+
+export function getPrismAdaptiveLevel(level: number): PrismAdaptiveLevelConfig {
+  const clamped = Math.max(0, Math.min(PRISM_ADAPTIVE_LEVELS.length - 1, Math.round(level)));
+  return PRISM_ADAPTIVE_LEVELS[clamped];
+}
+
+/** 3-up / 1-down staircase step on each sorted/timed-out adaptive card. */
+export function stepPrismAdaptiveStaircase(
+  currentLevel: number,
+  currentCorrectRun: number,
+  isCorrect: boolean,
+): { readonly nextLevel: number; readonly nextCorrectRun: number } {
+  const clamped = Math.max(0, Math.min(PRISM_ADAPTIVE_LEVELS.length - 1, Math.round(currentLevel)));
+  if (isCorrect) {
+    const nextRun = currentCorrectRun + 1;
+    if (nextRun >= 3) {
+      return {
+        nextLevel: Math.min(PRISM_ADAPTIVE_LEVELS.length - 1, clamped + 1),
+        nextCorrectRun: 0,
+      };
+    }
+    return { nextLevel: clamped, nextCorrectRun: nextRun };
+  }
+  return {
+    nextLevel: Math.max(0, clamped - 1),
+    nextCorrectRun: 0,
+  };
+}
+
+export function computePrismAdaptiveChallengeRating(
+  settledLevel: number,
+  levelHistory: readonly number[] = [],
+): number {
+  const settled = getPrismAdaptiveLevel(settledLevel).challengeRating;
+  if (levelHistory.length === 0) return clamp01(settled);
+  const avg =
+    levelHistory.reduce((sum, lvl) => sum + getPrismAdaptiveLevel(lvl).challengeRating, 0) /
+    levelHistory.length;
+  return clamp01(Math.round((settled * 0.65 + avg * 0.35) * 1000) / 1000);
 }
 
 export function getDifficultyConfig(level: DifficultyLevel): PrismDifficultyConfig {
@@ -134,6 +250,7 @@ export function getDifficultyConfig(level: DifficultyLevel): PrismDifficultyConf
         switchMin: 4,
         switchMax: 5,
         speedTargetMs: 2200,
+        cardTimeoutMs: 6500,
       };
     case 'normal':
       return {
@@ -143,6 +260,7 @@ export function getDifficultyConfig(level: DifficultyLevel): PrismDifficultyConf
         switchMin: 3,
         switchMax: 4,
         speedTargetMs: 1750,
+        cardTimeoutMs: 5200,
       };
     case 'hard':
       return {
@@ -152,6 +270,7 @@ export function getDifficultyConfig(level: DifficultyLevel): PrismDifficultyConf
         switchMin: 3,
         switchMax: 4,
         speedTargetMs: 1500,
+        cardTimeoutMs: 4400,
       };
     case 'expert':
       return {
@@ -161,17 +280,21 @@ export function getDifficultyConfig(level: DifficultyLevel): PrismDifficultyConf
         switchMin: 2,
         switchMax: 3,
         speedTargetMs: 1250,
+        cardTimeoutMs: 3600,
       };
     case 'adaptive':
-    default:
+    default: {
+      const start = getPrismAdaptiveLevel(PRISM_ADAPTIVE_START_LEVEL);
       return {
         level: 'adaptive',
         totalCards: 20,
-        rules: ['color', 'shape', 'count'],
-        switchMin: 3,
-        switchMax: 4,
-        speedTargetMs: 1650,
+        rules: start.rules,
+        switchMin: start.switchMin,
+        switchMax: start.switchMax,
+        speedTargetMs: start.speedTargetMs,
+        cardTimeoutMs: start.cardTimeoutMs,
       };
+    }
   }
 }
 
@@ -305,6 +428,109 @@ export function generatePrismDeck(
   return deck;
 }
 
+/**
+ * Deterministically generate the next adaptive Prism card using the live
+ * staircase level's rule set and rule-switch cadence.
+ */
+export function generateNextAdaptivePrismCard(params: {
+  readonly seed: string;
+  readonly existingDeck: readonly PrismCard[];
+  readonly adaptiveLevel: number;
+  readonly cardsUntilFlip: number;
+}): { readonly card: PrismCard; readonly nextCardsUntilFlip: number } {
+  const { seed, existingDeck, adaptiveLevel, cardsUntilFlip } = params;
+  const levelCfg = getPrismAdaptiveLevel(adaptiveLevel);
+  const index = existingDeck.length;
+  const rng = createRng(
+    `${seed}::${GAME_ID}::${GENERATOR_VERSION}::adaptive::c${index}-lvl${levelCfg.level}`,
+  );
+  const prevCard = index > 0 ? existingDeck[index - 1] : null;
+
+  let activeRule: PrismRule;
+  let previousRule: PrismRule | null = null;
+  let ruleJustFlipped = false;
+  let nextCountdown: number;
+
+  if (prevCard === null) {
+    activeRule = rng.pick(levelCfg.rules);
+    nextCountdown = rng.nextIntRange(levelCfg.switchMin, levelCfg.switchMax + 1) - 1;
+  } else {
+    const prevRuleStillAllowed = levelCfg.rules.includes(prevCard.rule);
+    if (!prevRuleStillAllowed || cardsUntilFlip <= 0) {
+      const otherRules = levelCfg.rules.filter((r) => r !== prevCard.rule);
+      previousRule = prevCard.rule;
+      activeRule = rng.pick(otherRules.length > 0 ? otherRules : levelCfg.rules);
+      ruleJustFlipped = activeRule !== prevCard.rule;
+      nextCountdown = rng.nextIntRange(levelCfg.switchMin, levelCfg.switchMax + 1) - 1;
+    } else {
+      activeRule = prevCard.rule;
+      nextCountdown = Math.min(cardsUntilFlip, levelCfg.switchMax) - 1;
+    }
+  }
+
+  // Prevent >3 identical consecutive expected sides.
+  let sameSideRun = 0;
+  const lastSide = prevCard?.expectedSide ?? null;
+  for (let i = existingDeck.length - 1; i >= 0 && lastSide !== null; i -= 1) {
+    if (existingDeck[i].expectedSide === lastSide) {
+      sameSideRun += 1;
+    } else {
+      break;
+    }
+  }
+  const forcedSide: SanctuarySide | null =
+    sameSideRun >= 3 && lastSide !== null ? (lastSide === 'left' ? 'right' : 'left') : null;
+  const wantConflict = ruleJustFlipped && previousRule !== null && rng.next() < 0.72;
+
+  let chosenColor: PrismColorId = rng.pick(PRISM_COLORS);
+  let chosenShape: PrismShapeId = rng.pick(PRISM_SHAPES);
+  let chosenCount: PrismCount = rng.pick(PRISM_COUNTS);
+
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const color = rng.pick(PRISM_COLORS);
+    const shape = rng.pick(PRISM_SHAPES);
+    const count = rng.pick(PRISM_COUNTS);
+    const expected = evaluatePrismSide({ color, shape, count }, activeRule);
+
+    const sameAsPrev =
+      prevCard !== null &&
+      prevCard.color === color &&
+      prevCard.shape === shape &&
+      prevCard.count === count;
+    if (sameAsPrev) continue;
+    if (forcedSide !== null && expected !== forcedSide) continue;
+    if (wantConflict && previousRule !== null) {
+      const oldExpected = evaluatePrismSide({ color, shape, count }, previousRule);
+      if (oldExpected === expected) continue;
+    }
+
+    chosenColor = color;
+    chosenShape = shape;
+    chosenCount = count;
+    break;
+  }
+
+  const expectedSide = evaluatePrismSide(
+    { color: chosenColor, shape: chosenShape, count: chosenCount },
+    activeRule,
+  );
+
+  return {
+    card: {
+      index,
+      id: `prism-${index + 1}`,
+      color: chosenColor,
+      shape: chosenShape,
+      count: chosenCount,
+      rule: activeRule,
+      previousRule,
+      ruleJustFlipped,
+      expectedSide,
+    },
+    nextCardsUntilFlip: nextCountdown,
+  };
+}
+
 /** Deterministic tutorial sample card (Coral Star under SORT BY COLOR → LEFT / Warm). */
 export const TUTORIAL_SAMPLE_CARD: Readonly<PrismCard> = Object.freeze({
   index: 0,
@@ -379,6 +605,7 @@ export interface PrismSortStats {
   readonly score: number;
   readonly correct: number;
   readonly wrong: number;
+  readonly timeouts: number;
   readonly totalAnswered: number;
   readonly streak: number;
   readonly bestStreak: number;
@@ -394,6 +621,7 @@ export const INITIAL_STATS: PrismSortStats = Object.freeze({
   score: 0,
   correct: 0,
   wrong: 0,
+  timeouts: 0,
   totalAnswered: 0,
   streak: 0,
   bestStreak: 0,
@@ -466,7 +694,8 @@ export function computeSessionSummary(
 export interface PrismSortFeedback {
   readonly cardIndex: number;
   readonly correct: boolean;
-  readonly chosenSide: SanctuarySide;
+  readonly timedOut?: boolean;
+  readonly chosenSide: SanctuarySide | null;
   readonly pointsEarned: number;
   readonly streak: number;
   readonly multiplier: number;
@@ -484,7 +713,12 @@ export interface PrismSortState {
   readonly seed: string;
   readonly startedAtMs: number | null;
   readonly deck: readonly PrismCard[];
+  readonly totalCards: number;
   readonly currentIndex: number;
+  readonly adaptiveLevel: number;
+  readonly adaptiveCorrectRun: number;
+  readonly adaptiveCardsUntilFlip: number;
+  readonly adaptiveLevelHistory: readonly number[];
   readonly stats: PrismSortStats;
   readonly feedback: PrismSortFeedback | null;
   readonly forced: boolean;
@@ -506,7 +740,12 @@ export function createInitialPrismSortState(
     seed: '',
     startedAtMs: null,
     deck: [],
+    totalCards: getDifficultyConfig(initialDifficulty).totalCards,
     currentIndex: 0,
+    adaptiveLevel: PRISM_ADAPTIVE_START_LEVEL,
+    adaptiveCorrectRun: 0,
+    adaptiveCardsUntilFlip: 0,
+    adaptiveLevelHistory: [],
     stats: INITIAL_STATS,
     feedback: null,
     forced: false,
@@ -529,6 +768,7 @@ export type PrismSortAction =
       difficulty: DifficultyLevel;
     }
   | { type: 'answer'; side: SanctuarySide; reactionMs: number }
+  | { type: 'card-timeout' }
   | { type: 'advance' }
   | { type: 'pause' }
   | { type: 'resume' }
@@ -545,7 +785,11 @@ export function prismSortReducer(
   switch (action.type) {
     case 'select-difficulty':
       if (state.phase !== 'intro') return state;
-      return { ...state, difficulty: action.difficulty };
+      return {
+        ...state,
+        difficulty: action.difficulty,
+        totalCards: getDifficultyConfig(action.difficulty).totalCards,
+      };
 
     case 'tutorial-open':
       return { ...state, tutorialOpen: true };
@@ -554,7 +798,21 @@ export function prismSortReducer(
       return { ...state, tutorialOpen: false };
 
     case 'start-session': {
-      const deck = generatePrismDeck(action.seed, action.difficulty);
+      const config = getDifficultyConfig(action.difficulty);
+      let deck: readonly PrismCard[];
+      let adaptiveCardsUntilFlip = 0;
+      if (action.difficulty === 'adaptive') {
+        const first = generateNextAdaptivePrismCard({
+          seed: action.seed,
+          existingDeck: [],
+          adaptiveLevel: PRISM_ADAPTIVE_START_LEVEL,
+          cardsUntilFlip: 0,
+        });
+        deck = [first.card];
+        adaptiveCardsUntilFlip = first.nextCardsUntilFlip;
+      } else {
+        deck = generatePrismDeck(action.seed, action.difficulty);
+      }
       return {
         ...state,
         phase: 'playing',
@@ -565,7 +823,13 @@ export function prismSortReducer(
         seed: action.seed,
         startedAtMs: action.startedAtMs,
         deck,
+        totalCards: config.totalCards,
         currentIndex: 0,
+        adaptiveLevel: PRISM_ADAPTIVE_START_LEVEL,
+        adaptiveCorrectRun: 0,
+        adaptiveCardsUntilFlip,
+        adaptiveLevelHistory:
+          action.difficulty === 'adaptive' ? [PRISM_ADAPTIVE_START_LEVEL] : [],
         stats: INITIAL_STATS,
         feedback: null,
         forced: false,
@@ -584,18 +848,32 @@ export function prismSortReducer(
       if (!card) return state;
 
       const config = getDifficultyConfig(state.difficulty);
+      const activeSpeedTargetMs =
+        state.difficulty === 'adaptive'
+          ? getPrismAdaptiveLevel(state.adaptiveLevel).speedTargetMs
+          : config.speedTargetMs;
       const outcome = evaluateSortAction(
         card,
         action.side,
         action.reactionMs,
         state.stats.streak,
-        config.speedTargetMs,
+        activeSpeedTargetMs,
       );
+
+      const stepped =
+        state.difficulty === 'adaptive'
+          ? stepPrismAdaptiveStaircase(
+              state.adaptiveLevel,
+              state.adaptiveCorrectRun,
+              outcome.correct,
+            )
+          : { nextLevel: state.adaptiveLevel, nextCorrectRun: state.adaptiveCorrectRun };
 
       const nextStats: PrismSortStats = {
         score: state.stats.score + outcome.pointsEarned,
         correct: state.stats.correct + (outcome.correct ? 1 : 0),
         wrong: state.stats.wrong + (outcome.correct ? 0 : 1),
+        timeouts: state.stats.timeouts,
         totalAnswered: state.stats.totalAnswered + 1,
         streak: outcome.nextStreak,
         bestStreak: Math.max(state.stats.bestStreak, outcome.nextStreak),
@@ -611,10 +889,13 @@ export function prismSortReducer(
 
       return {
         ...state,
+        adaptiveLevel: stepped.nextLevel,
+        adaptiveCorrectRun: stepped.nextCorrectRun,
         stats: nextStats,
         feedback: {
           cardIndex: state.currentIndex,
           correct: outcome.correct,
+          timedOut: false,
           chosenSide: outcome.chosenSide,
           pointsEarned: outcome.pointsEarned,
           streak: outcome.nextStreak,
@@ -624,13 +905,81 @@ export function prismSortReducer(
       };
     }
 
+    case 'card-timeout': {
+      if (state.phase !== 'playing' || state.paused || state.feedback !== null) {
+        return state;
+      }
+      const card = state.deck[state.currentIndex];
+      if (!card) return state;
+
+      const config = getDifficultyConfig(state.difficulty);
+      const timeoutMs =
+        state.difficulty === 'adaptive'
+          ? getPrismAdaptiveLevel(state.adaptiveLevel).cardTimeoutMs
+          : config.cardTimeoutMs;
+      const stepped =
+        state.difficulty === 'adaptive'
+          ? stepPrismAdaptiveStaircase(state.adaptiveLevel, state.adaptiveCorrectRun, false)
+          : { nextLevel: state.adaptiveLevel, nextCorrectRun: state.adaptiveCorrectRun };
+
+      const nextStats: PrismSortStats = {
+        score: state.stats.score,
+        correct: state.stats.correct,
+        wrong: state.stats.wrong + 1,
+        timeouts: state.stats.timeouts + 1,
+        totalAnswered: state.stats.totalAnswered + 1,
+        streak: 0,
+        bestStreak: state.stats.bestStreak,
+        multiplier: 1,
+        switchAttempts: state.stats.switchAttempts + (card.ruleJustFlipped ? 1 : 0),
+        switchCorrect: state.stats.switchCorrect,
+        totalReactionMs: state.stats.totalReactionMs + timeoutMs,
+        correctReactionMs: state.stats.correctReactionMs,
+        lastReactionMs: timeoutMs,
+      };
+
+      return {
+        ...state,
+        adaptiveLevel: stepped.nextLevel,
+        adaptiveCorrectRun: stepped.nextCorrectRun,
+        stats: nextStats,
+        feedback: {
+          cardIndex: state.currentIndex,
+          correct: false,
+          timedOut: true,
+          chosenSide: null,
+          pointsEarned: 0,
+          streak: 0,
+          multiplier: 1,
+          reactionMs: timeoutMs,
+        },
+      };
+    }
+
     case 'advance': {
       if (state.phase !== 'playing' || state.paused) return state;
       const nextIndex = state.currentIndex + 1;
-      if (nextIndex >= state.deck.length) {
+      const totalPlanned = state.totalCards || state.deck.length;
+      if (nextIndex >= totalPlanned) {
         return {
           ...state,
           phase: 'results',
+          feedback: null,
+        };
+      }
+      if (state.difficulty === 'adaptive' && nextIndex >= state.deck.length) {
+        const nextGen = generateNextAdaptivePrismCard({
+          seed: state.seed,
+          existingDeck: state.deck,
+          adaptiveLevel: state.adaptiveLevel,
+          cardsUntilFlip: state.adaptiveCardsUntilFlip,
+        });
+        return {
+          ...state,
+          deck: [...state.deck, nextGen.card],
+          adaptiveCardsUntilFlip: nextGen.nextCardsUntilFlip,
+          adaptiveLevelHistory: [...state.adaptiveLevelHistory, state.adaptiveLevel],
+          currentIndex: nextIndex,
           feedback: null,
         };
       }
@@ -657,23 +1006,32 @@ export function prismSortReducer(
     case 'force-finish': {
       if (state.phase !== 'playing') return state;
       const config = getDifficultyConfig(state.difficulty);
-      const total = Math.max(1, state.deck.length || config.totalCards);
+      const total = Math.max(1, state.totalCards || state.deck.length || config.totalCards);
       const switchCount = Math.max(
         1,
         state.deck.filter((card) => card.ruleJustFlipped).length,
       );
       if (action.outcome === 'win') {
-        const fastRt = Math.round(config.speedTargetMs * 0.48);
+        const forcedLvl = PRISM_ADAPTIVE_LEVELS.length - 1;
+        const speedTarget =
+          state.difficulty === 'adaptive'
+            ? getPrismAdaptiveLevel(forcedLvl).speedTargetMs
+            : config.speedTargetMs;
+        const fastRt = Math.round(speedTarget * 0.48);
         return {
           ...state,
           phase: 'results',
           paused: false,
           feedback: null,
+          adaptiveLevel: state.difficulty === 'adaptive' ? forcedLvl : state.adaptiveLevel,
+          adaptiveLevelHistory:
+            state.difficulty === 'adaptive' ? [forcedLvl] : state.adaptiveLevelHistory,
           forced: true,
           stats: {
             score: total * 340,
             correct: total,
             wrong: 0,
+            timeouts: 0,
             totalAnswered: total,
             streak: total,
             bestStreak: total,
@@ -692,11 +1050,15 @@ export function prismSortReducer(
         phase: 'results',
         paused: false,
         feedback: null,
+        adaptiveLevel: state.difficulty === 'adaptive' ? 0 : state.adaptiveLevel,
+        adaptiveLevelHistory:
+          state.difficulty === 'adaptive' ? [0] : state.adaptiveLevelHistory,
         forced: true,
         stats: {
           score: 0,
           correct: 0,
           wrong: total,
+          timeouts: total,
           totalAnswered: total,
           streak: 0,
           bestStreak: 0,

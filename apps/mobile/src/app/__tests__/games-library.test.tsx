@@ -17,6 +17,7 @@ import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-lib
 import GamesScreen from '@/app/(tabs)/games';
 import { TILE_LONG_PRESS_MS } from '@/brio/game-cartridge-tile';
 import type { AppDatabase } from '@/db';
+import type { MasteryInput } from '@/mastery/engine';
 import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { registerGameDefinitions, type GameDefinition } from '@/registry/registry';
 import { expectConsoleNoise } from '@/test-utils';
@@ -71,7 +72,11 @@ const GAMES: GameDefinition[] = [
   makeGame('logic-duo', 'Logic Duo', 'Logic & Problem Solving'),
 ];
 
-function makeFakeDb(favoriteIds: readonly string[] = []): AppDatabase {
+function makeFakeDb(
+  favoriteIds: readonly string[] = [],
+  masteryInputs: readonly MasteryInput[] = [],
+  gameCounts: Record<string, number> = {},
+): AppDatabase {
   return {
     ratings: {
       getRatings: async () => [],
@@ -82,13 +87,13 @@ function makeFakeDb(favoriteIds: readonly string[] = []): AppDatabase {
     sessions: {
       listRecent: async () => [],
       getCount: async () => 0,
-      getGameIdCounts: async () => ({}),
+      getGameIdCounts: async () => ({ ...gameCounts }),
       getDailySessionCounts: async () => [],
       getTotalXp: async () => 0,
       getDistinctActivityDates: async () => [],
       getAggregates: async () => [],
       listSummaries: async () => [],
-      getMasteryInputs: async () => [],
+      getMasteryInputs: async () => [...masteryInputs],
       countSessions: async () => 0,
     },
     ledger: {
@@ -126,6 +131,19 @@ function GameLaunchStub() {
   );
 }
 
+function WorkoutPackLaunchStub() {
+  const { key, games, title } = useLocalSearchParams<{
+    key?: string;
+    games?: string;
+    title?: string;
+  }>();
+  return (
+    <Text testID="launched-pack-route">
+      {`${String(key ?? '')}|${String(games ?? '')}|${String(title ?? '')}`}
+    </Text>
+  );
+}
+
 async function renderLibrary() {
   // renderRouter enables fake timers internally; switch back to real timers so
   // RNTL's findBy* waits behave normally.
@@ -133,6 +151,7 @@ async function renderLibrary() {
     {
       games: LibraryScreen,
       'game/[id]': GameLaunchStub,
+      'workout/[key]': WorkoutPackLaunchStub,
     },
     { initialUrl: '/games' },
   );
@@ -218,18 +237,18 @@ describe('games library', () => {
     expect(screen.queryByTestId('games-search-clear')).toBeNull();
   });
 
-  it('launches a game directly when tapping its cartridge tile', async () => {
+  it('launches a game directly at adaptive difficulty when tapping its cartridge tile', async () => {
     await renderLibrary();
 
     await screen.findByTestId('games-tile-grid');
     await fireEvent.press(screen.getByTestId('game-card-speed-sprint'));
 
     expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
-      'speed-sprint|normal|1',
+      'speed-sprint|adaptive|1',
     );
   });
 
-  it('launches a realm-scoped random game when pressing Surprise Me', async () => {
+  it('launches a realm-scoped random game at adaptive difficulty when pressing Surprise Me', async () => {
     await renderLibrary();
 
     await screen.findByTestId('games-tile-grid');
@@ -237,8 +256,59 @@ describe('games library', () => {
     await fireEvent.press(screen.getByTestId('games-surprise-me-btn'));
 
     expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
-      'speed-sprint|normal|1',
+      'speed-sprint|adaptive|1',
     );
+  });
+
+  it('launches Curated Quest Packs as multi-leg /workout/pack-<id>?games=... routes', async () => {
+    await renderLibrary();
+
+    await screen.findByTestId('collection-card-peak-agility');
+    await fireEvent.press(screen.getByTestId('collection-card-peak-agility'));
+
+    expect(await screen.findByTestId('launched-pack-route')).toHaveTextContent(
+      'pack-peak-agility|flexibility-must-sort,speed-symbol-match,attention-flanker-arrows|Peak Agility',
+    );
+  });
+
+  it('renders real computeMastery() stars on cartridge tiles and GamePreviewModal instead of min(5, sessions)', async () => {
+    // 5 normal sessions with low bestNormalized (< 0.5) => real rank 1 (learning), NOT fake 5 stars!
+    // 10 sessions with 2 strong expert clears and 0.88 best => real rank 5 (mastered).
+    mockDbState.db = makeFakeDb(
+      [],
+      [
+        {
+          gameId: 'memory-alpha',
+          sessions: 5,
+          bestNormalized: 0.42,
+          avgNormalized: 0.35,
+          hardStrong: 0,
+          expertStrong: 0,
+          lastCompletedAt: 1_700_000_000_000,
+        },
+        {
+          gameId: 'speed-sprint',
+          sessions: 10,
+          bestNormalized: 0.88,
+          avgNormalized: 0.81,
+          hardStrong: 4,
+          expertStrong: 2,
+          lastCompletedAt: 1_700_000_000_000,
+        },
+      ],
+      { 'memory-alpha': 5, 'speed-sprint': 10 },
+    );
+    await renderLibrary();
+
+    const alphaMastery = await screen.findByTestId('game-card-mastery-memory-alpha');
+    expect(alphaMastery.props.accessibilityLabel).toBe('Mastery 1 of 5 stars');
+
+    const speedMastery = screen.getByTestId('game-card-mastery-speed-sprint');
+    expect(speedMastery.props.accessibilityLabel).toBe('Mastery 5 of 5 stars');
+
+    await fireEvent.press(screen.getByTestId('game-card-info-memory-alpha'));
+    const modalMastery = await screen.findByTestId('game-preview-mastery');
+    expect(modalMastery.props.accessibilityLabel).toBe('Mastery 1 of 5 stars, learning');
   });
 
   it('recovers from no-results with Clear filters', async () => {
@@ -282,7 +352,7 @@ describe('games library', () => {
     expect(await screen.findByTestId('games-tile-grid')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('game-card-memory-alpha'));
     expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
-      'memory-alpha|normal|1',
+      'memory-alpha|adaptive|1',
     );
   });
 

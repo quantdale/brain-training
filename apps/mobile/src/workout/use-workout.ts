@@ -12,15 +12,12 @@
  * removed).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SQLiteAdapter } from "@/db/adapter";
 import {
   getDb,
   type AppDatabase,
-  WorkoutRepository,
   WorkoutWriteConflictError,
   type WorkoutInstance,
 } from "@/db";
-import { InsufficientFundsError, paidReroll } from "@/db/economy";
 import { emitWorkoutChanged, onWorkoutChanged } from "./events";
 import {
   createWorkoutMetadata,
@@ -30,7 +27,7 @@ import {
 import type { DomainRating } from "@/workout/personalize";
 import {
   buildWorkoutV3Context,
-  orderDailyBySignals,
+  explainSignalOrder,
   selectWeightedDailyWorkout,
 } from "./v3";
 import { eligibleGameIds, eligibleGames } from "@/workout/reconcile";
@@ -39,13 +36,29 @@ import {
   skipsRemaining as countSkipsRemaining,
   skipUnavailableReason,
 } from "@/workout/skip";
+import {
+  DAILY_RITUAL_LENGTH_SETTING_KEY,
+  isDailyRitualLength,
+  type DailyRitualLength,
+} from "@/workout/templates";
 import { localDateString, previousDate } from "@/workout/today";
 import {
-  canAffordReroll,
+  canShuffleWorkout,
   MAX_REROLLS_PER_DAY,
-  nextWorkoutAfterReroll,
-  rerollCost,
+  selectWeightedRerollWorkout,
+  shuffleCost,
 } from "@/workout/reroll";
+
+/** Bounded recent-session window read for 7-day rolling domain exposure spacing. */
+const RECENT_SESSIONS_EVIDENCE_LIMIT = 60;
+
+function inferDailyRitualLength(
+  instance: WorkoutInstance | null,
+  fallback: DailyRitualLength,
+): DailyRitualLength {
+  if (!instance) return fallback;
+  return instance.gameIds.length <= 2 ? "short" : "standard";
+}
 
 /**
  * Explicit workout load state union (PR-06).
@@ -100,12 +113,18 @@ export interface UseWorkoutResult {
   status: "loading" | "active" | "completed";
   /** True when the load-or-create pass failed (instance stays null). */
   loadFailed: boolean;
-  /** Coin cost of the next reroll (0 = first/free). */
+  /** Coin cost of the next shuffle (always 0 — daily shuffle is free). */
   rerollCostNow: number;
   canReroll: boolean;
   rerollExhausted: boolean;
-  /** Apply a reroll (persisted + currency-debited when paid). */
+  /** Apply a free Engine V4 shuffle (persisted, zero coin debit). */
   reroll: () => Promise<RerollReceipt | null>;
+  /** Current daily ritual length: `short` (Quick · 2 games) or `standard` (Classic · 4 games). */
+  ritualLength: DailyRitualLength;
+  /** True when the player can still switch between Quick (2) and Classic (4) today. */
+  canChangeRitualLength: boolean;
+  /** Switch an unstarted daily workout between Quick (2) and Classic (4) and remember preference. */
+  setRitualLength: (nextLength: DailyRitualLength) => Promise<WorkoutInstance | null>;
   /**
    * Skip the current leg (free, persisted as `skipped`, no rewards). Refuses
    * when the allowance is exhausted or the last leg is current — see
@@ -147,6 +166,8 @@ export function useWorkout(args: {
     instance: null,
     generation: 0,
   });
+  const [preferredLength, setPreferredLength] =
+    useState<DailyRitualLength>("standard");
   const [reloadKey, setReloadKey] = useState(0);
   const date = localDateString();
   const evidenceReady = args.evidenceReady ?? true;
@@ -223,13 +244,30 @@ export function useWorkout(args: {
       // stable for the rest of the day.
       const nowMs = Date.now();
       // Workout V4 evidence (ADR-0009): lifetime per-game aggregates plus a
-      // bounded page of recent normalized sessions feed weighted domain
-      // membership selection and signal-ranked ordering.
-      const [aggregates, recentSessions, yesterdayWorkout] = await Promise.all([
-        db.sessions.getAggregates(nowMs),
-        db.sessions.listSummaries({ limit: 20, toMs: nowMs }),
-        db.workouts.getByDate(previousDate(date)).catch(() => null),
-      ]);
+      // bounded page of recent normalized sessions (covering the 7-day rolling
+      // exposure window) feed weighted domain membership selection and signal-
+      // ranked ordering.
+      const [aggregates, recentSessions, yesterdayWorkout, profile] =
+        await Promise.all([
+          db.sessions.getAggregates(nowMs),
+          db.sessions.listSummaries({
+            limit: RECENT_SESSIONS_EVIDENCE_LIMIT,
+            toMs: nowMs,
+          }),
+          db.workouts.getByDate(previousDate(date)).catch(() => null),
+          typeof db.profile?.get === "function"
+            ? db.profile.get().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+      const savedLengthRaw = (
+        profile?.settings as Record<string, unknown> | undefined
+      )?.[DAILY_RITUAL_LENGTH_SETTING_KEY];
+      const targetLength: DailyRitualLength = isDailyRitualLength(savedLengthRaw)
+        ? savedLengthRaw
+        : "standard";
+      if (!cancelled) {
+        setPreferredLength(targetLength);
+      }
       const v3Context = buildWorkoutV3Context({
         ratings: domainRatings,
         aggregates,
@@ -237,18 +275,19 @@ export function useWorkout(args: {
         nowMs,
       });
       // Workout Engine v4 (PR-08 / ADR-0009): select weighted daily members
-      // reflecting weak/undertrained/stale domains and avoid yesterday's
-      // actual persisted workout rather than an unweighted fallback.
+      // reflecting weak/undertrained/stale domains + 7-day exposure spacing
+      // and avoid yesterday's actual persisted workout in O(1).
       const pool = eligibleGames();
       const poolById = new Map(pool.map((g) => [g.id, g]));
-      const previousGames = yesterdayWorkout?.gameIds
+      const previousGames = (yesterdayWorkout?.gameIds ?? [])
         .map((id) => poolById.get(id))
         .filter((g): g is NonNullable<typeof g> => g !== undefined);
       const weighted = selectWeightedDailyWorkout({
         games: pool,
         date,
         context: v3Context,
-        ...(previousGames && previousGames.length > 0 ? { previousGames } : {}),
+        previousGames,
+        length: targetLength,
       });
       const seed = weighted.games;
       const reasons = weighted.reasons;
@@ -264,7 +303,7 @@ export function useWorkout(args: {
         createWorkoutMetadata({
           kind: "daily",
           templateId: "daily-mix",
-          length: "standard",
+          length: targetLength,
           focus: null,
           inputs: {
             domainRatings: Object.fromEntries(
@@ -368,10 +407,12 @@ export function useWorkout(args: {
   const loadFailed = loadState.status === "error";
 
   const rerollAttempt = instance?.rerollAttempt ?? 0;
-  const rerollCostNow = rerollCost(rerollAttempt);
-  const rerollExhausted = rerollAttempt >= MAX_REROLLS_PER_DAY;
-  const canReroll =
-    !rerollExhausted && canAffordReroll(args.balance, rerollAttempt);
+  const rerollCostNow = shuffleCost(rerollAttempt);
+  const rerollExhausted = !canShuffleWorkout(rerollAttempt);
+  const canReroll = !rerollExhausted;
+  const ritualLength = inferDailyRitualLength(instance, preferredLength);
+  const canChangeRitualLength =
+    instance !== null && instance.status === "active" && instance.currentIndex === 0;
 
   // 073 §3 — skip is free and bounded by `workout/skip.ts`. The allowance is
   // derived from the same persisted instance the screen renders, so the
@@ -427,9 +468,7 @@ export function useWorkout(args: {
     const { domainRatings, recentGameIds } = argsRef.current;
     const current = await db.workouts.getByDate(date);
     // Refuse when the day is exhausted (cap) or the workout is already
-    // completed: rerolling a completed instance would replace nothing (the
-    // whole list is the completed prefix) yet still debit coins — defense in
-    // depth beyond the Home screen's disabled button.
+    // completed: rerolling a completed instance would replace nothing.
     if (
       !current ||
       current.status !== "active" ||
@@ -438,151 +477,264 @@ export function useWorkout(args: {
       return null;
     }
     const nextAttempt = current.rerollAttempt + 1;
-    // Exclude the already-completed prefix so a reroll after partial
-    // completion never reintroduces a game the player has already finished
-    // (Queue A: reroll replacing already-played games).
+    // Exclude the already-completed prefix so a shuffle after partial
+    // completion never reintroduces a game the player has already finished.
     const completedPrefix = current.gameIds.slice(0, current.currentIndex);
     const nowMs = Date.now();
-    const selectionBase = nextWorkoutAfterReroll(
-      eligibleGames(),
-      date,
-      domainRatings,
-      recentGameIds,
-      current.rerollAttempt,
-      completedPrefix,
-      { nowMs },
-    );
-    // V3: rank the fresh members by current evidence so a paid reroll buys
-    // the most relevant remaining games first (same signals as creation).
-    const [aggregates, recentSessions] = await Promise.all([
+    const currentLength = inferDailyRitualLength(current, preferredLength);
+    // Engine V4 shuffle: gather full V4 evidence + yesterday's actual workout
+    // and select via deterministic reroll salt (`${date}#reroll-${nextAttempt}`).
+    const [aggregates, recentSessions, yesterdayWorkout] = await Promise.all([
       db.sessions.getAggregates(nowMs),
-      db.sessions.listSummaries({ limit: 20, toMs: nowMs }),
-    ]);
-    const selection = orderDailyBySignals(
-      selectionBase,
-      buildWorkoutV3Context({
-        ratings: domainRatings,
-        aggregates,
-        recentSessions,
-        nowMs,
+      db.sessions.listSummaries({
+        limit: RECENT_SESSIONS_EVIDENCE_LIMIT,
+        toMs: nowMs,
       }),
-    );
-    // `applyReroll` is POSITION-based: it keeps game_ids [0, currentIndex)
-    // verbatim and replaces [currentIndex, len) with
-    // `newGameIds.slice(currentIndex)` (006R task 6.6). The reroll selector
-    // returns FRESH games only (the played prefix went in as `exclude`), so
-    // feed it the positional form — the played prefix as placeholders plus the
-    // fresh selection truncated to the remaining slots. Passing the bare
-    // fresh list would slice off its first `currentIndex` games on every
-    // post-completion reroll (campaign 011 W07 regression).
+      db.workouts.getByDate(previousDate(date)).catch(() => null),
+    ]);
+    const v3Context = buildWorkoutV3Context({
+      ratings: domainRatings,
+      aggregates,
+      recentSessions,
+      nowMs,
+    });
+    const pool = eligibleGames();
+    const poolById = new Map(pool.map((g) => [g.id, g]));
+    const previousGames = (yesterdayWorkout?.gameIds ?? [])
+      .map((id) => poolById.get(id))
+      .filter((g): g is NonNullable<typeof g> => g !== undefined);
+    const weighted = selectWeightedRerollWorkout({
+      games: pool,
+      date,
+      attemptsUsed: current.rerollAttempt,
+      context: v3Context,
+      exclude: completedPrefix,
+      previousGames,
+      length: currentLength,
+    });
+    // `applyReroll` is POSITION-based: keep [0, currentIndex) immutable and
+    // replace [currentIndex, len) with the freshly selected V4 suffix.
     const playedSet = new Set(completedPrefix);
     const remainingSlots = Math.max(
       0,
       current.gameIds.length - current.currentIndex,
     );
-    const freshIds = selection
+    const freshIds = weighted.games
       .map((game) => game.id)
       .filter((id) => !playedSet.has(id))
       .slice(0, remainingSlots);
-    const ids = [...current.gameIds.slice(0, current.currentIndex), ...freshIds];
-    const cost = rerollCost(current.rerollAttempt);
-    // 059: the CAS baseline is the row this reroll selected from, so a
-    // concurrent advance/reroll between selection and write loses loudly.
+    const ids = [...completedPrefix, ...freshIds];
+    const mergedGames = ids
+      .map((id) => poolById.get(id))
+      .filter((g): g is NonNullable<typeof g> => g !== undefined);
+    const updatedReasons = explainSignalOrder(
+      mergedGames,
+      v3Context,
+      (id) => playedSet.has(id),
+    );
+    const updatedMetadata = createWorkoutMetadata({
+      kind: "daily",
+      templateId: "daily-mix",
+      length: currentLength,
+      focus: null,
+      inputs: {
+        domainRatings: Object.fromEntries(
+          domainRatings.map((entry) => [entry.domain, entry.rating]),
+        ),
+        recentGameIds: [...recentGameIds],
+        seed: dailySelectionSeed(weighted.seedKey, nextAttempt),
+        aggregates: aggregates.map(
+          ({ gameId, count, avgNormalized, bestNormalized, lastCompletedAt }) => ({
+            gameId,
+            count,
+            avgNormalized,
+            bestNormalized,
+            lastCompletedAt,
+          }),
+        ),
+        recentSessions: recentSessions.map(
+          ({ gameId, normalizedResult, completedAt }) => ({
+            gameId,
+            normalizedResult,
+            completedAt,
+          }),
+        ),
+        nowMs,
+      },
+      selectionVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
+      reasons: updatedReasons,
+    });
+    // 059: the CAS baseline is the row this shuffle selected from, so a
+    // concurrent advance/shuffle between selection and write loses loudly.
     const baseline = {
       rerollAttempt: current.rerollAttempt,
       currentIndex: current.currentIndex,
       gameIds: current.gameIds,
     };
 
-    // 059 / PR-07: a concurrent advance/reroll between our read and the write
-    // loses loudly (WorkoutWriteConflictError). For paid rerolls, return the
-    // committed durable receipt directly from the write and reconcile by
-    // `intentId` on uncertain errors so we never falsely claim "Your coins were
-    // not spent" after a committed debit.
-    const intentId = cost > 0 ? `workout-reroll:${date}:${nextAttempt}` : null;
     try {
-      if (cost > 0) {
-        const receipt = await paidReroll<WorkoutInstance>(db, {
-          cost,
-          reason: "workout-reroll",
-          operationId: intentId,
-          mutateWorkout: (txn: SQLiteAdapter) =>
-            new WorkoutRepository(txn).applyReroll(date, ids, nextAttempt, baseline),
-        });
-        const committed =
-          receipt.instance ?? (await db.workouts.getByDate(date).catch(() => null));
-        const gen = nextGeneration();
-        if (committed) {
-          commitIfCurrent(gen, {
-            status: "present",
-            instance: committed,
-            generation: gen,
-          });
-        }
-        emitWorkoutChanged();
-        return {
-          intentId: receipt.intentId,
-          chargedCoins: receipt.chargedCoins,
-          instance: committed,
-        };
-      }
       const committed = await db.workouts.applyReroll(
         date,
         ids,
         nextAttempt,
         baseline,
       );
+      const committedWithMetadata: WorkoutInstance = {
+        ...committed,
+        metadata: updatedMetadata,
+      };
       const gen = nextGeneration();
       commitIfCurrent(gen, {
         status: "present",
-        instance: committed,
+        instance: committedWithMetadata,
         generation: gen,
       });
       emitWorkoutChanged();
       return {
         intentId: null,
         chargedCoins: 0,
-        instance: committed,
+        instance: committedWithMetadata,
       };
     } catch (error) {
       if (error instanceof WorkoutWriteConflictError) {
         refresh();
         throw error;
       }
-      if (error instanceof InsufficientFundsError) {
-        throw error;
-      }
-      if (intentId) {
-        // PR-07: reconcile by intentId before surfacing an error. If the
-        // ledger already carries this operation, the debit committed and
-        // coins WERE spent.
-        const committedLedger = await db.ledger
-          .getByOperation(intentId)
-          .catch(() => null);
-        if (committedLedger) {
-          const chargedCoins = Math.abs(committedLedger.amount);
-          const fresh = await db.workouts.getByDate(date).catch(() => null);
-          const gen = nextGeneration();
-          if (fresh) {
-            commitIfCurrent(gen, {
-              status: "present",
-              instance: fresh,
-              generation: gen,
-            });
-            emitWorkoutChanged();
-            return {
-              intentId,
-              chargedCoins,
-              instance: fresh,
-            };
-          }
-          emitWorkoutChanged();
-          throw new RerollReconciliationError(intentId, chargedCoins, error);
-        }
-      }
       throw error;
     }
-  }, [date, refresh, nextGeneration, commitIfCurrent]);
+  }, [date, preferredLength, refresh, nextGeneration, commitIfCurrent]);
+
+  const setRitualLength = useCallback(
+    async (nextLength: DailyRitualLength): Promise<WorkoutInstance | null> => {
+      setPreferredLength(nextLength);
+      const db = getDb();
+      if (typeof db.profile?.update === "function") {
+        void db.profile
+          .update({ settings: { [DAILY_RITUAL_LENGTH_SETTING_KEY]: nextLength } })
+          .catch(() => {});
+      }
+      const current = await db.workouts.getByDate(date);
+      if (!current || current.status !== "active" || current.currentIndex > 0) {
+        return null;
+      }
+      const currentLength = inferDailyRitualLength(current, preferredLength);
+      if (currentLength === nextLength && current.gameIds.length === (nextLength === "short" ? 2 : 4)) {
+        return current;
+      }
+      const { domainRatings, recentGameIds } = argsRef.current;
+      const nowMs = Date.now();
+      const [aggregates, recentSessions, yesterdayWorkout] = await Promise.all([
+        db.sessions.getAggregates(nowMs),
+        db.sessions.listSummaries({
+          limit: RECENT_SESSIONS_EVIDENCE_LIMIT,
+          toMs: nowMs,
+        }),
+        db.workouts.getByDate(previousDate(date)).catch(() => null),
+      ]);
+      const v3Context = buildWorkoutV3Context({
+        ratings: domainRatings,
+        aggregates,
+        recentSessions,
+        nowMs,
+      });
+      const pool = eligibleGames();
+      const poolById = new Map(pool.map((g) => [g.id, g]));
+      const previousGames = (yesterdayWorkout?.gameIds ?? [])
+        .map((id) => poolById.get(id))
+        .filter((g): g is NonNullable<typeof g> => g !== undefined);
+      const rerollWeighted =
+        current.rerollAttempt > 0
+          ? selectWeightedRerollWorkout({
+              games: pool,
+              date,
+              attemptsUsed: current.rerollAttempt - 1,
+              context: v3Context,
+              previousGames,
+              length: nextLength,
+            })
+          : null;
+      const weighted =
+        rerollWeighted ??
+        selectWeightedDailyWorkout({
+          games: pool,
+          date,
+          context: v3Context,
+          previousGames,
+          length: nextLength,
+        });
+      const ids = weighted.games.map((g) => g.id);
+      if (ids.length === 0) {
+        return null;
+      }
+      const seedStr = rerollWeighted
+        ? dailySelectionSeed(rerollWeighted.seedKey, current.rerollAttempt)
+        : dailySelectionSeed(date, 0);
+      const updatedMetadata = createWorkoutMetadata({
+        kind: "daily",
+        templateId: "daily-mix",
+        length: nextLength,
+        focus: null,
+        inputs: {
+          domainRatings: Object.fromEntries(
+            domainRatings.map((entry) => [entry.domain, entry.rating]),
+          ),
+          recentGameIds: [...recentGameIds],
+          seed: seedStr,
+          aggregates: aggregates.map(
+            ({ gameId, count, avgNormalized, bestNormalized, lastCompletedAt }) => ({
+              gameId,
+              count,
+              avgNormalized,
+              bestNormalized,
+              lastCompletedAt,
+            }),
+          ),
+          recentSessions: recentSessions.map(
+            ({ gameId, normalizedResult, completedAt }) => ({
+              gameId,
+              normalizedResult,
+              completedAt,
+            }),
+          ),
+          nowMs,
+        },
+        selectionVersion: weighted.engineVersion ?? WORKOUT_SELECTION_SEED_VERSION,
+        reasons: weighted.reasons,
+      });
+      const baseline = {
+        rerollAttempt: current.rerollAttempt,
+        currentIndex: current.currentIndex,
+        gameIds: current.gameIds,
+      };
+      try {
+        const committed = await db.workouts.applyReroll(
+          date,
+          ids,
+          current.rerollAttempt,
+          baseline,
+        );
+        const committedWithMetadata: WorkoutInstance = {
+          ...committed,
+          metadata: updatedMetadata,
+        };
+        const gen = nextGeneration();
+        commitIfCurrent(gen, {
+          status: "present",
+          instance: committedWithMetadata,
+          generation: gen,
+        });
+        emitWorkoutChanged();
+        return committedWithMetadata;
+      } catch (error) {
+        if (error instanceof WorkoutWriteConflictError) {
+          refresh();
+          throw error;
+        }
+        throw error;
+      }
+    },
+    [date, preferredLength, refresh, nextGeneration, commitIfCurrent],
+  );
 
   // Re-read the instance when another screen changes it (e.g. the result screen
   // advances the workout after a completed session). Router-free + synchronous so
@@ -606,6 +758,9 @@ export function useWorkout(args: {
     canReroll,
     rerollExhausted,
     reroll,
+    ritualLength,
+    canChangeRitualLength,
+    setRitualLength,
     skipCurrentLeg,
     jumpToLeg,
     skipsRemaining,

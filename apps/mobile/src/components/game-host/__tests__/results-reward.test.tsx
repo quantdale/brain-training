@@ -10,8 +10,8 @@
  * Announcement is live-region driven, so a plain re-render stays silent;
  * only a state transition changes the region's content.
  */
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen, within } from '@testing-library/react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { expectConsoleNoise } from '@/test-utils';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
@@ -166,5 +166,134 @@ describe('GameResults in-session announcements', () => {
       screen.getByTestId('memory.workout-advance-error').props
         .accessibilityLiveRegion,
     ).toBe('polite');
+  });
+});
+
+describe('GameResults Peak-End unification and Retry Save (Packet 1B-4)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('renders +XP and +coins exactly once with zero duplicate reward cards', async () => {
+    await render(
+      <GameResults
+        gameId="demo"
+        normalizedResult={0.84}
+        persistState="succeeded"
+        reward={{ xp: 40, coins: 8 }}
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+
+    expect(screen.getAllByText('+40 XP')).toHaveLength(1);
+    expect(screen.getAllByText('+8 coins')).toHaveLength(1);
+    expect(screen.getByText('Score')).toBeTruthy();
+  });
+
+  it('shows In the Challenge Zone badge for Adaptive runs in the 72-88% learning band', async () => {
+    const utils = await render(
+      <GameResults
+        gameId="demo"
+        difficulty="adaptive"
+        normalizedResult={0.8}
+        persistState="succeeded"
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+
+    expect(screen.getByTestId('demo.challenge-zone-badge')).toHaveTextContent(
+      'In the Challenge Zone',
+    );
+
+    // Outside the 72-88% band or non-adaptive difficulty omits the badge.
+    await utils.rerender(
+      <GameResults
+        gameId="demo"
+        difficulty="adaptive"
+        normalizedResult={0.95}
+        persistState="succeeded"
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+    expect(screen.queryByTestId('demo.challenge-zone-badge')).toBeNull();
+
+    await utils.rerender(
+      <GameResults
+        gameId="demo"
+        difficulty="normal"
+        normalizedResult={0.8}
+        persistState="succeeded"
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+    expect(screen.queryByTestId('demo.challenge-zone-badge')).toBeNull();
+  });
+
+  it('shows warm off-day encouragement and honest Personal Best / Mastery step', async () => {
+    const utils = await render(
+      <GameResults
+        gameId="demo"
+        normalizedResult={0.2}
+        persistState="succeeded"
+        masteryStep="Learning · Play 4 more sessions to leave the basics"
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+
+    expect(screen.getByTestId('demo.off-day-copy')).toHaveTextContent(/warming up/i);
+    expect(screen.getByTestId('demo.mastery-step')).toHaveTextContent(
+      /Play 4 more sessions/,
+    );
+    expect(screen.queryByTestId('demo.personal-best-badge')).toBeNull();
+
+    await utils.rerender(
+      <GameResults
+        gameId="demo"
+        normalizedResult={0.92}
+        isPersonalBest
+        persistState="succeeded"
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+    expect(screen.getByTestId('demo.personal-best-badge')).toHaveTextContent(
+      'Personal Best',
+    );
+    expect(screen.queryByTestId('demo.off-day-copy')).toBeNull();
+  });
+
+  it('provides an explicit Retry Save button when primary DB persistence fails', async () => {
+    const onRetrySave = jest.fn<() => void>();
+    await render(
+      <GameResults
+        gameId="demo"
+        persistState="failed"
+        lastError="disk busy"
+        onRetrySave={onRetrySave}
+        onRestart={() => {}}
+        onQuit={() => {}}>
+        <></>
+      </GameResults>,
+    );
+
+    const retryBtn = screen.getByTestId('demo.persist-retry');
+    expect(retryBtn).toHaveTextContent('Retry Save');
+    await fireEvent.press(retryBtn);
+    expect(onRetrySave).toHaveBeenCalledTimes(1);
   });
 });

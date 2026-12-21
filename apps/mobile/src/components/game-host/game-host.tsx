@@ -107,13 +107,69 @@ export function useWorkoutRunnerHost(): WorkoutRunnerHostConfig | null {
   return useContext(WorkoutRunnerHostContext);
 }
 
+/** Context payload shared from `<GameHost>` down to `<GameResults>` (difficulty & session identity). */
+export interface GameHostResultsContextValue {
+  readonly difficulty: DifficultyLevel | null;
+  readonly sessionId: string | null;
+}
+
+const GameHostResultsContext = createContext<GameHostResultsContextValue | null>(null);
+
+export function useGameHostResultsContext(): GameHostResultsContextValue | null {
+  return useContext(GameHostResultsContext);
+}
+
 interface ExtractedResultsProps {
   readonly hasPersistState: boolean;
   readonly persistState?: 'idle' | 'started' | 'succeeded' | 'failed';
   readonly normalizedResult?: number;
+  /** True accuracy percentage (0..100) only when explicitly reported, never fabricated from composite score. */
+  readonly accuracy?: number | null;
   readonly xp?: number;
   readonly currency?: number;
   readonly lastError?: string | null;
+  readonly onRetrySave?: () => void | Promise<void>;
+}
+
+/**
+ * Search `<GameResults>` children for a genuine `<StatRow label="Accuracy" value="...%" />`
+ * so workout leg summaries report true accuracy instead of mislabeling composite
+ * `normalizedResult` as Accuracy.
+ */
+function extractAccuracyFromChildren(node: ReactNode): number | null {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement(child)) continue;
+    const props = child.props as Record<string, unknown> | null;
+    if (!props) continue;
+    if (
+      typeof props.label === 'string' &&
+      props.label.trim().toLowerCase() === 'accuracy' &&
+      typeof props.value === 'string'
+    ) {
+      const match = /(\d+(?:\.\d+)?)\s*%/.exec(props.value);
+      if (match) {
+        const parsed = Number(match[1]);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) {
+          return Math.round(parsed);
+        }
+      }
+    }
+    if (props.children !== undefined) {
+      const nested = extractAccuracyFromChildren(props.children as ReactNode);
+      if (nested !== null) return nested;
+    }
+  }
+  return null;
+}
+
+function normalizeExplicitAccuracy(raw: unknown): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
+    return null;
+  }
+  if (raw <= 1) {
+    return Math.round(raw * 100);
+  }
+  return Math.round(Math.min(100, raw));
 }
 
 /**
@@ -131,6 +187,13 @@ function extractGameResultsProps(node: ReactNode): ExtractedResultsProps {
       (props.reward !== null && typeof props.reward === 'object')
     ) {
       const reward = props.reward as { xp?: unknown; coins?: unknown } | undefined;
+      const explicitAccuracy = normalizeExplicitAccuracy(props.accuracy);
+      const childAccuracy =
+        explicitAccuracy !== null
+          ? explicitAccuracy
+          : props.children !== undefined
+            ? extractAccuracyFromChildren(props.children as ReactNode)
+            : null;
       return {
         hasPersistState: typeof props.persistState === 'string',
         persistState: props.persistState as ExtractedResultsProps['persistState'],
@@ -138,12 +201,17 @@ function extractGameResultsProps(node: ReactNode): ExtractedResultsProps {
           typeof props.normalizedResult === 'number' && Number.isFinite(props.normalizedResult)
             ? props.normalizedResult
             : undefined,
+        accuracy: childAccuracy,
         xp: typeof reward?.xp === 'number' && Number.isFinite(reward.xp) ? reward.xp : undefined,
         currency:
           typeof reward?.coins === 'number' && Number.isFinite(reward.coins)
             ? reward.coins
             : undefined,
         lastError: typeof props.lastError === 'string' ? props.lastError : null,
+        onRetrySave:
+          typeof props.onRetrySave === 'function'
+            ? (props.onRetrySave as () => void | Promise<void>)
+            : undefined,
       };
     }
     if (props.children !== undefined) {
@@ -305,40 +373,68 @@ export function GameHost({
   const effectiveOnWorkoutExit = onWorkoutExit ?? runnerContext?.onWorkoutExit;
   const externalPaused = runnerContext?.externalPaused ?? false;
 
+  // iOS has no hardware back: its edge swipe would pop a live session past the
+  // guard above. Read from context because bare harnesses have no navigator.
+  const navigation = useContext(NavigationContext);
+
   // Apply validated route launch preferences (?difficulty=...&skipIntro=1)
-  // once per mount while preserving first-play tutorials. Defer `onStart()`
-  // to a cancellable microtask so parent game screens' own mount `useEffect`
-  // (which opens first-play tutorials) commits and cancels auto-start first.
+  // once per mount while preserving first-play tutorials. Standalone routed
+  // launches default unspecified `initialDifficulty` to `'adaptive'` while
+  // honoring explicit `?difficulty=` overrides (bare unit test harnesses
+  // without NavigationContext or skipIntro preserve their reducer default).
+  // Defer `onStart()` to a cancellable microtask so parent game screens' own
+  // mount `useEffect` (which opens first-play tutorials) commits and cancels
+  // auto-start first.
+  const effectiveInitialDifficulty: DifficultyLevel | undefined =
+    launchParams.initialDifficulty ??
+    (!isWorkoutMode && (navigation !== undefined || launchParams.skipIntro)
+      ? 'adaptive'
+      : undefined);
+
   const appliedLaunchDifficultyRef = useRef(false);
   const appliedSkipIntroRef = useRef(false);
+  const tutorialWasOpenInWorkoutRef = useRef(false);
   useEffect(() => {
     appliedLaunchDifficultyRef.current = false;
     appliedSkipIntroRef.current = false;
+    tutorialWasOpenInWorkoutRef.current = false;
   }, [gameId]);
 
   useEffect(() => {
-    if (view !== 'intro') return;
+    if (view !== 'intro') {
+      tutorialWasOpenInWorkoutRef.current = false;
+      return;
+    }
+    if (isWorkoutMode && tutorialOpen) {
+      tutorialWasOpenInWorkoutRef.current = true;
+    }
     if (
       !appliedLaunchDifficultyRef.current &&
-      launchParams.initialDifficulty !== undefined
+      effectiveInitialDifficulty !== undefined
     ) {
       appliedLaunchDifficultyRef.current = true;
-      if (difficulty !== launchParams.initialDifficulty) {
-        onSelectDifficulty(launchParams.initialDifficulty);
+      if (difficulty !== effectiveInitialDifficulty) {
+        onSelectDifficulty(effectiveInitialDifficulty);
         return;
       }
     }
+    // Eliminate the redundant Leg-1 `Tutorial -> Begin Leg 1` double-gate in
+    // workout mode: once a player completes or skips a tutorial, transition
+    // straight into play without requiring an extra Begin tap.
+    const shouldAutoStartAfterWorkoutTutorial =
+      isWorkoutMode && !tutorialOpen && tutorialWasOpenInWorkoutRef.current;
     if (
       !appliedSkipIntroRef.current &&
-      launchParams.skipIntro &&
+      (launchParams.skipIntro || shouldAutoStartAfterWorkoutTutorial) &&
       !tutorialOpen &&
-      (launchParams.initialDifficulty === undefined ||
-        difficulty === launchParams.initialDifficulty)
+      (effectiveInitialDifficulty === undefined ||
+        difficulty === effectiveInitialDifficulty)
     ) {
       let cancelled = false;
       queueMicrotask(() => {
         if (cancelled || appliedSkipIntroRef.current) return;
         appliedSkipIntroRef.current = true;
+        tutorialWasOpenInWorkoutRef.current = false;
         onStart();
       });
       return () => {
@@ -347,9 +443,10 @@ export function GameHost({
     }
   }, [
     view,
+    isWorkoutMode,
     difficulty,
     tutorialOpen,
-    launchParams.initialDifficulty,
+    effectiveInitialDifficulty,
     launchParams.skipIntro,
     onSelectDifficulty,
     onStart,
@@ -410,9 +507,6 @@ export function GameHost({
     return () => subscription.remove();
   }, [interceptBack]));
 
-  // iOS has no hardware back: its edge swipe would pop a live session past the
-  // guard above. Read from context because bare harnesses have no navigator.
-  const navigation = useContext(NavigationContext);
   useLayoutEffect(() => {
     navigation?.setOptions({ gestureEnabled: !interceptBack });
   }, [navigation, interceptBack]);
@@ -494,15 +588,122 @@ export function GameHost({
     isWorkoutMode && view === 'results'
       ? extractGameResultsProps(children)
       : { hasPersistState: false };
+  const workoutRetryKey = `${view}:${sessionId ?? ''}`;
+  const [workoutRetrySnapshot, setWorkoutRetrySnapshot] = useState<{
+    readonly key: string;
+    readonly status: 'idle' | 'retrying' | 'succeeded' | 'failed';
+    readonly error: string | null;
+    readonly reward: { xp?: number; currency?: number } | null;
+  } | null>(null);
+  const activeWorkoutRetry =
+    view === 'results' &&
+    workoutRetrySnapshot !== null &&
+    workoutRetrySnapshot.key === workoutRetryKey
+      ? workoutRetrySnapshot
+      : null;
+  const workoutRetryState = activeWorkoutRetry?.status ?? 'idle';
+  const workoutRetryError = activeWorkoutRetry?.error ?? null;
+  const workoutRetryReward = activeWorkoutRetry?.reward ?? null;
+
+  const effectiveWorkoutPersistState =
+    extractedResults.persistState === 'failed' && workoutRetryState === 'succeeded'
+      ? 'succeeded'
+      : extractedResults.persistState;
+
   const workoutLegReadyToReport =
     isWorkoutMode &&
     view === 'results' &&
-    (!extractedResults.hasPersistState || extractedResults.persistState === 'succeeded');
+    (!extractedResults.hasPersistState || effectiveWorkoutPersistState === 'succeeded');
   const reportedWorkoutSessionRef = useRef<string | null>(null);
   const onWorkoutLegCompleteRef = useRef(effectiveOnWorkoutLegComplete);
   useEffect(() => {
     onWorkoutLegCompleteRef.current = effectiveOnWorkoutLegComplete;
   });
+
+  const extractedOnRetrySave = extractedResults.onRetrySave;
+  const extractedNormalizedResult = extractedResults.normalizedResult;
+  const extractedXp = extractedResults.xp;
+  const extractedCurrency = extractedResults.currency;
+
+  const handleRetryWorkoutLegSave = useCallback(() => {
+    if (workoutRetryState === 'retrying') return;
+    setWorkoutRetrySnapshot({
+      key: workoutRetryKey,
+      status: 'retrying',
+      error: null,
+      reward: null,
+    });
+    void (async () => {
+      try {
+        if (extractedOnRetrySave) {
+          await extractedOnRetrySave();
+          setWorkoutRetrySnapshot({
+            key: workoutRetryKey,
+            status: 'idle',
+            error: null,
+            reward: null,
+          });
+          return;
+        }
+        if (!sessionId) {
+          throw new Error('Session identity unavailable for retry');
+        }
+        const now = Date.now();
+        const normalized = Math.max(0, Math.min(1, extractedNormalizedResult ?? 0));
+        const optimisticXp = Math.max(0, Math.round(extractedXp ?? 0));
+        const result = await getDb().sessions.completeSession({
+          session: {
+            id: sessionId,
+            gameId,
+            gameVersion: 1,
+            generatorVersion: 1,
+            scoringVersion: 1,
+            seed: 0,
+            difficulty: {
+              level: difficulty ?? 'normal',
+              challengeRating: 0.5,
+              parameters: {},
+            },
+            rawResult: {
+              retriedFromHost: true,
+              normalizedResult: normalized,
+            },
+            normalizedResult: normalized,
+            xp: optimisticXp,
+            startedAt: now,
+            completedAt: now,
+            durationMs: 0,
+          },
+        });
+        setWorkoutRetrySnapshot({
+          key: workoutRetryKey,
+          status: 'succeeded',
+          error: null,
+          reward: {
+            xp: result.completionOutcome?.xp ?? result.session.xp ?? optimisticXp,
+            currency: result.completionOutcome?.currency ?? extractedCurrency ?? 0,
+          },
+        });
+      } catch (error: unknown) {
+        setWorkoutRetrySnapshot({
+          key: workoutRetryKey,
+          status: 'failed',
+          error: error instanceof Error ? error.message : String(error),
+          reward: null,
+        });
+      }
+    })();
+  }, [
+    difficulty,
+    extractedCurrency,
+    extractedNormalizedResult,
+    extractedOnRetrySave,
+    extractedXp,
+    gameId,
+    sessionId,
+    workoutRetryKey,
+    workoutRetryState,
+  ]);
 
   useEffect(() => {
     if (!isWorkoutMode || view !== 'results') {
@@ -521,13 +722,17 @@ export function GameHost({
     onWorkoutLegCompleteRef.current?.({
       sessionId: sessionId ?? '',
       normalizedResult: normalized,
-      xp: extractedResults.xp ?? 0,
-      currency: extractedResults.currency ?? 0,
-      scoreLabel: score !== undefined ? formatHudScore(score) : undefined,
-      accuracy:
-        extractedResults.normalizedResult !== undefined
-          ? Math.round(extractedResults.normalizedResult * 100)
-          : null,
+      xp: workoutRetryReward?.xp ?? extractedResults.xp ?? 0,
+      currency: workoutRetryReward?.currency ?? extractedResults.currency ?? 0,
+      scoreLabel:
+        score !== undefined
+          ? formatHudScore(score)
+          : extractedResults.normalizedResult !== undefined
+            ? `Score ${Math.round(extractedResults.normalizedResult * 100)}%`
+            : undefined,
+      // Only report true accuracy when explicitly supplied; never mislabel
+      // composite `normalizedResult` as Accuracy.
+      accuracy: extractedResults.accuracy ?? null,
     });
   }, [
     isWorkoutMode,
@@ -536,8 +741,10 @@ export function GameHost({
     gameId,
     sessionId,
     extractedResults.normalizedResult,
+    extractedResults.accuracy,
     extractedResults.xp,
     extractedResults.currency,
+    workoutRetryReward,
     score,
   ]);
 
@@ -699,7 +906,7 @@ export function GameHost({
                   Difficulty
                 </ThemedText>
                 <ThemedText type="numeral" themeColor="text">
-                  {difficulty ? DIFFICULTY_LABEL[difficulty] : 'Normal'}
+                  {difficulty ? DIFFICULTY_LABEL[difficulty] : 'Adaptive'}
                 </ThemedText>
               </View>
               {rewardHint !== undefined ? (
@@ -803,18 +1010,30 @@ export function GameHost({
           </View>
         ) : null}
 
-        {view === 'results' && !isWorkoutMode ? children : null}
+        {view === 'results' && !isWorkoutMode ? (
+          <GameHostResultsContext.Provider
+            value={{ difficulty, sessionId: sessionId ?? null }}>
+            {children}
+          </GameHostResultsContext.Provider>
+        ) : null}
         {view === 'results' && isWorkoutMode ? (
-          extractedResults.persistState === 'failed' ? (
+          effectiveWorkoutPersistState === 'failed' ? (
             <Card variant="outlined" padding="lg" style={styles.legReadyCard} testID="workout-leg-save-error">
               <ThemedText type="headline" themeColor="dangerText">
                 Could not save leg
               </ThemedText>
-              {extractedResults.lastError ? (
+              {workoutRetryError ?? extractedResults.lastError ? (
                 <ThemedText type="bodySmall" themeColor="textSecondary">
-                  {extractedResults.lastError}
+                  {workoutRetryError ?? extractedResults.lastError}
                 </ThemedText>
               ) : null}
+              <Button
+                testID="workout-leg-retry-save"
+                label={workoutRetryState === 'retrying' ? 'Saving…' : 'Retry Save'}
+                disabled={workoutRetryState === 'retrying'}
+                size="md"
+                onPress={handleRetryWorkoutLegSave}
+              />
               <Button
                 label="Exit workout"
                 variant="secondary"

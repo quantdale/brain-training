@@ -21,12 +21,12 @@ import {
   useState,
   type ComponentType,
 } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getBrioWorldByCategory } from '@/brio/artwork';
 import { BrioScreen } from '@/brio/components';
-import { useBrioTheme } from '@/brio/theme';
+import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 
 import { ErrorBoundary } from '@/components/error-boundary';
 import {
@@ -56,7 +56,18 @@ import { getGameDefinition, getValidatedGameModule } from '@/registry/registry';
 import { gameScreenLoaders } from '@/registry/registry.generated';
 import { finishWorkout } from '@/routing/finish-workout';
 import type { GameScreenProps } from '@/sdk';
+import {
+  effectiveCurrent,
+  logicalDateKey,
+  readCoveredDates,
+  reconstructStreak,
+} from '@/streaks';
 import { emitWorkoutChanged } from '@/workout/events';
+import {
+  GOLDEN_TRIO_GAME_IDS,
+  GOLDEN_TRIO_WELCOME_PILL,
+  shouldUseGoldenTrio,
+} from '@/workout/golden-trio';
 import { advanceWorkoutForSession } from '@/workout/session-advance';
 import { WorkoutSessionLaunchProvider } from '@/workout/session-launch-context';
 import type { WorkoutSessionProvenance } from '@/workout/session-provenance';
@@ -118,6 +129,9 @@ function getLazyGameComponent(
   return LazyComponent;
 }
 
+const BARE_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_PACK_GAMES = 12;
+
 function decodeWorkoutKey(raw: string | string[] | undefined): string | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== 'string') return null;
@@ -129,6 +143,51 @@ function decodeWorkoutKey(raw: string | string[] | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+function parsePackGameIds(raw: string | string[] | undefined): string[] {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return [];
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of decoded.split(',')) {
+    const id = part.trim();
+    if (id.length === 0 || seen.has(id)) continue;
+    if (gameScreenLoaders[id] === undefined && getGameDefinition(id) === undefined) {
+      continue;
+    }
+    seen.add(id);
+    result.push(id);
+    if (result.length >= MAX_PACK_GAMES) break;
+  }
+  return result;
+}
+
+function parsePackTitle(raw: string | string[] | undefined): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  try {
+    const decoded = decodeURIComponent(trimmed).trim();
+    return decoded.length > 0 ? decoded : null;
+  } catch {
+    return trimmed;
+  }
+}
+
+function hasAllGoldenTrioLoaders(): boolean {
+  return GOLDEN_TRIO_GAME_IDS.every((id) => gameScreenLoaders[id] !== undefined);
+}
+
+function sameGameIdList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, idx) => id === b[idx]);
 }
 
 interface CompletedLegRecord {
@@ -170,16 +229,30 @@ function buildFallbackSummary(
 export default function ContinuousWorkoutScreen() {
   const theme = useTheme();
   const bt = useBrioTheme();
-  const { key: rawKey } = useLocalSearchParams<{ key?: string | string[] }>();
+  const {
+    key: rawKey,
+    games: rawGames,
+    title: rawTitle,
+  } = useLocalSearchParams<{
+    key?: string | string[];
+    games?: string | string[];
+    title?: string | string[];
+  }>();
   const instanceKey = useMemo(() => decodeWorkoutKey(rawKey), [rawKey]);
+  const hasGamesParam = rawGames !== undefined;
+  const packGameIds = useMemo(() => parsePackGameIds(rawGames), [rawGames]);
+  const packTitle = useMemo(() => parsePackTitle(rawTitle), [rawTitle]);
+  const isQuestPack = hasGamesParam && packGameIds.length > 0;
 
   const [phase, setPhase] = useState<RunnerPhase>(() =>
-    instanceKey === null ? 'not-found' : 'loading',
+    instanceKey === null && !isQuestPack ? 'not-found' : 'loading',
   );
   const [instance, setInstance] = useState<WorkoutInstance | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [isGoldenTrio, setIsGoldenTrio] = useState(false);
+  const [streakDays, setStreakDays] = useState<number | null>(null);
 
   const [completedLegs, setCompletedLegs] = useState<CompletedLegRecord[]>([]);
   const [pendingBeat, setPendingBeat] = useState<PendingBeat | null>(null);
@@ -219,11 +292,45 @@ export default function ContinuousWorkoutScreen() {
     };
   }, []);
 
+  const loadLiveStreakDays = useCallback(
+    async (hadInSessionCompletion: boolean): Promise<number | null> => {
+      try {
+        const db = getDb();
+        if (typeof db.sessions?.getDistinctActivityDates !== 'function') {
+          return null;
+        }
+        const now = new Date();
+        const todayKey = logicalDateKey(now);
+        const [activityDates, profile] = await Promise.all([
+          db.sessions.getDistinctActivityDates(now.getTime()),
+          typeof db.profile?.get === 'function'
+            ? db.profile.get().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        const settings = (profile?.settings ?? {}) as Record<string, unknown>;
+        const covered = readCoveredDates(settings);
+        const dates =
+          hadInSessionCompletion && !activityDates.includes(todayKey)
+            ? [...activityDates, todayKey]
+            : activityDates;
+        const state = reconstructStreak(dates, todayKey, covered);
+        const current = effectiveCurrent(state, todayKey);
+        return current > 0 ? current : null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
   const loadSummaryFor = useCallback(
     async (
       targetInstance: WorkoutInstance,
       inSessionRecords: readonly CompletedLegRecord[],
     ): Promise<WorkoutCompletionSummary> => {
+      if (isQuestPack) {
+        return buildFallbackSummary(targetInstance, inSessionRecords);
+      }
       try {
         const dbSummary = await getDb().workouts.getWorkoutSummary(targetInstance.date);
         if (dbSummary) {
@@ -234,7 +341,7 @@ export default function ContinuousWorkoutScreen() {
       }
       return buildFallbackSummary(targetInstance, inSessionRecords);
     },
-    [],
+    [isQuestPack],
   );
 
   useEffect(() => {
@@ -244,9 +351,49 @@ export default function ContinuousWorkoutScreen() {
     completingLegRef.current = false;
 
     (async () => {
+      // Multi-leg Quest Pack path (`?games=<csv>&title=<label>`): run all
+      // requested games sequentially without overwriting the Daily Workout row.
+      if (hasGamesParam) {
+        if (packGameIds.length === 0) {
+          if (!cancelled) {
+            setInstance(null);
+            setIsGoldenTrio(false);
+            setPhase('not-found');
+          }
+          return;
+        }
+        const now = Date.now();
+        const packInstance: WorkoutInstance = {
+          date: instanceKey ?? `pack-${now}`,
+          gameIds: [...packGameIds],
+          status: 'active',
+          currentIndex: 0,
+          rerollAttempt: 0,
+          seedVersion: 1,
+          createdAt: now,
+          updatedAt: now,
+          skippedIndices: [],
+        };
+        if (!cancelled) {
+          setLoadError(null);
+          setPendingBeat(null);
+          setCompletedLegs([]);
+          completedLegsRef.current = [];
+          setExitConfirmOpen(false);
+          setSkipping(false);
+          setAutoStartLeg(false);
+          setIsGoldenTrio(false);
+          setStreakDays(null);
+          setInstance(packInstance);
+          setPhase('active-leg');
+        }
+        return;
+      }
+
       if (instanceKey === null) {
         if (!cancelled) {
           setInstance(null);
+          setIsGoldenTrio(false);
           setPhase('not-found');
         }
         return;
@@ -257,22 +404,83 @@ export default function ContinuousWorkoutScreen() {
       setExitConfirmOpen(false);
       setSkipping(false);
       setAutoStartLeg(false);
+      setIsGoldenTrio(false);
+      setStreakDays(null);
       try {
-        const loaded = await getDb().workouts.getByDate(instanceKey);
+        const db = getDb();
+        let loaded = await db.workouts.getByDate(instanceKey);
         if (cancelled) return;
+
+        // Day-1 Golden Trio: for brand-new users (0 lifetime sessions) launching
+        // an unstarted Daily Workout for the first time, present the curated
+        // 3-game Golden Trio (`Beacon Drift` -> `Grid Recall` -> `Deal Hunter`).
+        let goldenTrioActive = false;
+        if (BARE_DATE_KEY_RE.test(instanceKey) && hasAllGoldenTrioLoaders()) {
+          const totalSessions =
+            typeof db.sessions?.getCount === 'function'
+              ? await db.sessions.getCount().catch(() => null)
+              : null;
+          if (cancelled) return;
+          if (totalSessions !== null && shouldUseGoldenTrio(totalSessions)) {
+            if (!loaded && typeof db.workouts.getOrCreate === 'function') {
+              loaded = await db.workouts.getOrCreate(instanceKey, {
+                gameIds: [...GOLDEN_TRIO_GAME_IDS],
+                seedVersion: 1,
+              });
+              if (cancelled) return;
+              goldenTrioActive = true;
+            } else if (
+              loaded &&
+              loaded.status === 'active' &&
+              loaded.currentIndex === 0 &&
+              loaded.rerollAttempt === 0 &&
+              loaded.skippedIndices.length === 0
+            ) {
+              if (!sameGameIdList(loaded.gameIds, GOLDEN_TRIO_GAME_IDS)) {
+                if (typeof db.workouts.applyReroll === 'function') {
+                  try {
+                    loaded = await db.workouts.applyReroll(
+                      instanceKey,
+                      [...GOLDEN_TRIO_GAME_IDS],
+                      0,
+                      {
+                        rerollAttempt: 0,
+                        currentIndex: 0,
+                        gameIds: loaded.gameIds,
+                      },
+                    );
+                    emitWorkoutChanged();
+                  } catch {
+                    loaded = { ...loaded, gameIds: [...GOLDEN_TRIO_GAME_IDS] };
+                  }
+                } else {
+                  loaded = { ...loaded, gameIds: [...GOLDEN_TRIO_GAME_IDS] };
+                }
+                if (cancelled) return;
+              }
+              goldenTrioActive = true;
+            }
+          }
+        }
+
         if (!loaded || loaded.gameIds.length === 0) {
           setInstance(null);
           setPhase('not-found');
           return;
         }
+        setIsGoldenTrio(goldenTrioActive);
         setInstance(loaded);
         if (
           loaded.status === 'completed' ||
           loaded.currentIndex >= loaded.gameIds.length
         ) {
-          const loadedSummary = await loadSummaryFor(loaded, []);
+          const [loadedSummary, liveStreak] = await Promise.all([
+            loadSummaryFor(loaded, []),
+            loadLiveStreakDays(false),
+          ]);
           if (cancelled) return;
           setSummary(loadedSummary);
+          setStreakDays(liveStreak);
           setPhase('summary');
         } else {
           setPhase('active-leg');
@@ -288,7 +496,14 @@ export default function ContinuousWorkoutScreen() {
       cancelled = true;
       opEpochRef.current += 1;
     };
-  }, [instanceKey, reloadNonce, loadSummaryFor]);
+  }, [
+    hasGamesParam,
+    instanceKey,
+    packGameIds,
+    reloadNonce,
+    loadLiveStreakDays,
+    loadSummaryFor,
+  ]);
 
   const activeLegIndex = instance?.currentIndex ?? 0;
   const activeGameId =
@@ -308,8 +523,10 @@ export default function ContinuousWorkoutScreen() {
       : undefined,
   );
 
+  // Quest Pack runs leave `legProvenance` null so each game persists its session
+  // normally without overwriting or advancing the main Daily Workout record.
   const legProvenance = useMemo<WorkoutSessionProvenance | null>(() => {
-    if (!instance || !activeGameId || instance.status !== 'active') {
+    if (isQuestPack || !instance || !activeGameId || instance.status !== 'active') {
       return null;
     }
     return {
@@ -317,7 +534,7 @@ export default function ContinuousWorkoutScreen() {
       legIndex: activeLegIndex,
       gameId: activeGameId,
     };
-  }, [instance, activeGameId, activeLegIndex]);
+  }, [isQuestPack, instance, activeGameId, activeLegIndex]);
 
   const handleLegComplete = useCallback(
     (outcome: WorkoutLegOutcome) => {
@@ -350,25 +567,27 @@ export default function ContinuousWorkoutScreen() {
       void (async () => {
         try {
           let updatedInstance: WorkoutInstance | null = null;
-          try {
-            const advanceResult = await advanceWorkoutForSession({
-              gameId: finishedGameId,
-              workoutProvenance: provenance,
-            });
-            updatedInstance = advanceResult.instance;
-          } catch {
-            // If atomic commit already advanced or DB is mocked, re-read or derive next position.
+          if (!isQuestPack) {
             try {
-              updatedInstance = await getDb().workouts.getByDate(instance.date);
+              const advanceResult = await advanceWorkoutForSession({
+                gameId: finishedGameId,
+                workoutProvenance: provenance,
+              });
+              updatedInstance = advanceResult.instance;
             } catch {
-              updatedInstance = null;
+              // If atomic commit already advanced or DB is mocked, re-read or derive next position.
+              try {
+                updatedInstance = await getDb().workouts.getByDate(instance.date);
+              } catch {
+                updatedInstance = null;
+              }
             }
+            // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
+            // SessionRepository.completeSession advances the workout atomically in-tx,
+            // so the follow-up advanceWorkoutForSession call idempotently returns
+            // advanced: false and would otherwise leave Home stale.
+            emitWorkoutChanged();
           }
-          // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
-          // SessionRepository.completeSession advances the workout atomically in-tx,
-          // so the follow-up advanceWorkoutForSession call idempotently returns
-          // advanced: false and would otherwise leave Home stale.
-          emitWorkoutChanged();
 
           if (!mountedRef.current || opEpochRef.current !== startEpoch) {
             return;
@@ -390,11 +609,15 @@ export default function ContinuousWorkoutScreen() {
             resolvedInstance.status === 'completed' ||
             resolvedInstance.currentIndex >= resolvedInstance.gameIds.length
           ) {
-            const finalSummary = await loadSummaryFor(resolvedInstance, mergedRecords);
+            const [finalSummary, liveStreak] = await Promise.all([
+              loadSummaryFor(resolvedInstance, mergedRecords),
+              loadLiveStreakDays(true),
+            ]);
             if (!mountedRef.current || opEpochRef.current !== startEpoch) {
               return;
             }
             setSummary(finalSummary);
+            setStreakDays(liveStreak);
             setPendingBeat(null);
             setPhase('summary');
             return;
@@ -414,7 +637,7 @@ export default function ContinuousWorkoutScreen() {
         }
       })();
     },
-    [instance, activeGameId, activeLegIndex, loadSummaryFor],
+    [instance, activeGameId, activeLegIndex, isQuestPack, loadLiveStreakDays, loadSummaryFor],
   );
 
   const handleSkipLeg = useCallback(() => {
@@ -427,26 +650,46 @@ export default function ContinuousWorkoutScreen() {
     setAutoStartLeg(false);
     void (async () => {
       try {
-        const updated = await getDb().workouts.skipToLeg(
-          instance.date,
-          instance.currentIndex + 1,
-        );
+        let updated: WorkoutInstance | null = null;
+        if (isQuestPack) {
+          const targetIndex = instance.currentIndex + 1;
+          const skipped = new Set(instance.skippedIndices);
+          skipped.add(instance.currentIndex);
+          updated = {
+            ...instance,
+            currentIndex: targetIndex,
+            skippedIndices: [...skipped].sort((a, b) => a - b),
+            status: targetIndex >= instance.gameIds.length ? 'completed' : 'active',
+            updatedAt: Date.now(),
+          };
+        } else {
+          updated = await getDb().workouts.skipToLeg(
+            instance.date,
+            instance.currentIndex + 1,
+          );
+        }
         if (!mountedRef.current || opEpochRef.current !== startEpoch) {
           return;
         }
         if (updated) {
           setInstance(updated);
-          emitWorkoutChanged();
+          if (!isQuestPack) {
+            emitWorkoutChanged();
+          }
           const currentBeat = pendingBeatRef.current;
           if (
             updated.status === 'completed' ||
             updated.currentIndex >= updated.gameIds.length
           ) {
-            const finalSummary = await loadSummaryFor(updated, completedLegsRef.current);
+            const [finalSummary, liveStreak] = await Promise.all([
+              loadSummaryFor(updated, completedLegsRef.current),
+              loadLiveStreakDays(completedLegsRef.current.length > 0),
+            ]);
             if (!mountedRef.current || opEpochRef.current !== startEpoch) {
               return;
             }
             setSummary(finalSummary);
+            setStreakDays(liveStreak);
             setPendingBeat(null);
             setPhase('summary');
           } else if (currentBeat) {
@@ -469,7 +712,7 @@ export default function ContinuousWorkoutScreen() {
         }
       }
     })();
-  }, [instance, loadSummaryFor]);
+  }, [instance, isQuestPack, loadLiveStreakDays, loadSummaryFor]);
 
   const handleDirectExit = useCallback(() => {
     opEpochRef.current += 1;
@@ -637,10 +880,33 @@ export default function ContinuousWorkoutScreen() {
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}>
+            {isQuestPack && packTitle ? (
+              <View style={styles.bannerWrap}>
+                <View
+                  testID="workout-pack-title"
+                  style={[
+                    styles.contextPill,
+                    {
+                      backgroundColor: bt.cardGlassStrong,
+                      borderColor: bt.border,
+                    },
+                  ]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.contextPillText,
+                      { color: bt.ink, fontFamily: BrioFonts.display },
+                    ]}>
+                    {packTitle}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
             <WorkoutCompletionCard
               mode="unified"
               summary={summary}
               totalCoins={totalSessionCoins}
+              streakDays={streakDays}
               resolveGameName={resolveGameName}
               resolveGameDomain={resolveDomainInfo}
               onDone={handleDirectExit}
@@ -673,6 +939,52 @@ export default function ContinuousWorkoutScreen() {
         onExit={() => setExitConfirmOpen(true)}
       />
 
+      {isQuestPack && packTitle ? (
+        <View style={styles.runnerBannerWrap}>
+          <View
+            testID="workout-pack-title"
+            style={[
+              styles.contextPill,
+              {
+                backgroundColor: bt.cardGlassStrong,
+                borderColor: bt.border,
+              },
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.contextPillText,
+                { color: bt.ink, fontFamily: BrioFonts.display },
+              ]}>
+              {packTitle}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {isGoldenTrio && phase === 'active-leg' && activeLegIndex === 0 ? (
+        <View style={styles.runnerBannerWrap}>
+          <View
+            testID="workout-golden-trio-pill"
+            style={[
+              styles.contextPill,
+              {
+                backgroundColor: bt.cardGlassStrong,
+                borderColor: hexAlpha(bt.mint, bt.dark ? 0.48 : 0.34),
+              },
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.contextPillText,
+                { color: bt.mintText, fontFamily: BrioFonts.sans },
+              ]}>
+              {GOLDEN_TRIO_WELCOME_PILL}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       {phase === 'leg-beat' && pendingBeat ? (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -682,12 +994,8 @@ export default function ContinuousWorkoutScreen() {
               resolveGameName(pendingBeat.completedGameId) ?? pendingBeat.completedGameId
             }
             scoreLabel={pendingBeat.outcome.scoreLabel}
-            accuracyPercent={
-              pendingBeat.outcome.accuracy !== undefined &&
-              pendingBeat.outcome.accuracy !== null
-                ? pendingBeat.outcome.accuracy
-                : Math.round(pendingBeat.outcome.normalizedResult * 100)
-            }
+            accuracyPercent={pendingBeat.outcome.accuracy ?? null}
+            normalizedResult={pendingBeat.outcome.normalizedResult}
             xp={pendingBeat.outcome.xp}
             currency={pendingBeat.outcome.currency}
             nextGameName={
@@ -823,5 +1131,27 @@ const styles = StyleSheet.create({
   },
   recoveryCard: {
     gap: Spacing.three,
+  },
+  bannerWrap: {
+    alignItems: 'center',
+    marginBottom: Spacing.two,
+  },
+  runnerBannerWrap: {
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.one,
+  },
+  contextPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: '100%',
+  },
+  contextPillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.15,
+    textAlign: 'center',
   },
 });

@@ -33,6 +33,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import { ConfettiBurst, TactileButton } from '@/brio/components';
@@ -70,6 +71,8 @@ import {
 } from '@/sdk';
 
 import {
+  CONNECTIONS_ADAPTIVE_PROFILES,
+  CONNECTIONS_ADAPTIVE_START_LEVEL,
   CONTENT_VERSION,
   GAME_ID,
   GAME_VERSION,
@@ -77,10 +80,13 @@ import {
   GROUP_SIZE,
   SCORING_VERSION,
   TIER_LABELS,
+  adaptiveLevelFromRating,
   buildConnectionsBoard,
+  computeAdaptiveConnectionsChallengeRating,
   computeSessionScore,
   difficultyConfigFor,
   evaluateSubmission,
+  nextAdaptiveConnectionsLevel,
   pointsForSolvedGroup,
   shuffleRemainingTiles,
   type BoardGroup,
@@ -169,6 +175,8 @@ interface ConnectionsState {
   readonly shuffleCount: number;
   readonly scorePoints: number;
   readonly normalizedResult: number | null;
+  readonly adaptiveLevel: number;
+  readonly adaptiveLifelineGranted: boolean;
   readonly toast: BannerToast | null;
   readonly shakeTrigger: number;
   readonly confettiTrigger: number;
@@ -205,7 +213,7 @@ type ConnectionsAction =
     }
   | { readonly type: 'persist-failed'; readonly xp: number; readonly error: string };
 
-function createInitialState(): ConnectionsState {
+function createInitialState(initialAdaptiveLevel: number = CONNECTIONS_ADAPTIVE_START_LEVEL): ConnectionsState {
   return {
     phase: 'intro',
     difficulty: 'normal',
@@ -226,6 +234,8 @@ function createInitialState(): ConnectionsState {
     shuffleCount: 0,
     scorePoints: 0,
     normalizedResult: null,
+    adaptiveLevel: initialAdaptiveLevel,
+    adaptiveLifelineGranted: false,
     toast: null,
     shakeTrigger: 0,
     confettiTrigger: 0,
@@ -252,7 +262,7 @@ function connectionsReducer(
       return { ...state, tutorialOpen: false };
 
     case 'start-session': {
-      const board = buildConnectionsBoard(action.seed, state.difficulty);
+      const board = buildConnectionsBoard(action.seed, state.difficulty, state.adaptiveLevel);
       return {
         ...state,
         phase: 'playing',
@@ -273,6 +283,7 @@ function connectionsReducer(
         shuffleCount: 0,
         scorePoints: 0,
         normalizedResult: null,
+        adaptiveLifelineGranted: false,
         toast: null,
         shakeTrigger: 0,
         confettiTrigger: 0,
@@ -387,7 +398,27 @@ function connectionsReducer(
       }
 
       // Wrong or One away!
-      const nextMistakes = Math.max(0, state.mistakesRemaining - 1);
+      let nextMistakes = Math.max(0, state.mistakesRemaining - 1);
+      let nextMaxMistakes = state.maxMistakes;
+      let nextLifelineGranted = state.adaptiveLifelineGranted;
+      let grantedLifelineNow = false;
+
+      // Adaptive support: if a player struggles with 2 early misses before
+      // solving any group on a mid/lower adaptive board, grant +1 recovery life.
+      if (
+        state.difficulty === 'adaptive' &&
+        !state.adaptiveLifelineGranted &&
+        state.solvedGroups.length === 0 &&
+        state.adaptiveLevel <= 2 &&
+        nextMaxMistakes < 5 &&
+        state.previousWrongKeys.length + 1 >= 2
+      ) {
+        nextMistakes += 1;
+        nextMaxMistakes += 1;
+        nextLifelineGranted = true;
+        grantedLifelineNow = true;
+      }
+
       const outOfLives = nextMistakes === 0;
       const nextWrongKeys = [...state.previousWrongKeys, outcome.combinationKey];
       const nextOneAway =
@@ -396,13 +427,15 @@ function connectionsReducer(
         solvedGroups: state.solvedGroups,
         totalGroups: state.board.groups.length,
         mistakesRemaining: nextMistakes,
-        maxMistakes: state.maxMistakes,
+        maxMistakes: nextMaxMistakes,
       });
 
       return {
         ...state,
         phase: outOfLives ? 'revealed' : 'playing',
         mistakesRemaining: nextMistakes,
+        maxMistakes: nextMaxMistakes,
+        adaptiveLifelineGranted: nextLifelineGranted,
         attempts: state.attempts + 1,
         oneAwayCount: nextOneAway,
         previousWrongKeys: nextWrongKeys,
@@ -410,8 +443,9 @@ function connectionsReducer(
         remainingTiles: outOfLives ? [] : state.remainingTiles,
         normalizedResult: outOfLives ? summary.normalizedResult : state.normalizedResult,
         shakeTrigger: state.shakeTrigger + 1,
-        toast:
-          outcome.kind === 'one-away'
+        toast: grantedLifelineNow
+          ? { kind: 'one-away', text: 'Adaptive +1 life' }
+          : outcome.kind === 'one-away'
             ? { kind: 'one-away', text: 'One away!' }
             : { kind: 'wrong', text: 'Not a group' },
       };
@@ -425,17 +459,36 @@ function connectionsReducer(
         mistakesRemaining: state.mistakesRemaining,
         maxMistakes: state.maxMistakes,
       });
+      const totalGroups = state.board.groups.length;
+      const nextAdaptiveLvl =
+        state.difficulty === 'adaptive'
+          ? nextAdaptiveConnectionsLevel(state.adaptiveLevel, {
+              won: state.solvedGroups.length >= totalGroups,
+              mistakesUsed: state.maxMistakes - state.mistakesRemaining,
+              maxMistakes: state.maxMistakes,
+              groupsSolved: state.solvedGroups.length,
+              totalGroups,
+            })
+          : state.adaptiveLevel;
       return {
         ...state,
         phase: 'results',
+        adaptiveLevel: nextAdaptiveLvl,
         scorePoints: summary.scorePoints,
         normalizedResult: summary.normalizedResult,
       };
     }
 
     case 'force-end': {
+      const forcedAdaptiveLevel =
+        state.difficulty === 'adaptive'
+          ? action.won
+            ? CONNECTIONS_ADAPTIVE_PROFILES.length - 1
+            : 0
+          : state.adaptiveLevel;
       const board =
-        state.board ?? buildConnectionsBoard(state.seed || 'qa-seed', state.difficulty);
+        state.board ??
+        buildConnectionsBoard(state.seed || 'qa-seed', state.difficulty, forcedAdaptiveLevel);
       const solvedGroups = action.won ? board.groups : [];
       const mistakesRemaining = action.won ? board.maxMistakes : 0;
       const summary = computeSessionScore({
@@ -449,6 +502,7 @@ function connectionsReducer(
         phase: 'results',
         paused: false,
         board,
+        adaptiveLevel: forcedAdaptiveLevel,
         solvedGroups,
         remainingTiles: [],
         selectedTileIds: [],
@@ -482,10 +536,21 @@ function connectionsReducer(
   }
 }
 
-function tileFontSize(word: string): number {
-  if (word.length <= 5) return 12.5;
-  if (word.length === 6) return 11.5;
-  return 10.5;
+/** Scale tile word typography by both character count and viewport width so 7+ letter words never truncate at 360px. */
+function tileFontSize(word: string, viewportWidth: number): number {
+  const narrow = viewportWidth <= 380;
+  const len = word.length;
+  if (narrow) {
+    if (len <= 4) return 12;
+    if (len === 5) return 11;
+    if (len === 6) return 10;
+    if (len === 7) return 9;
+    return 8.5;
+  }
+  if (len <= 5) return 12.5;
+  if (len === 6) return 11.5;
+  if (len === 7) return 10;
+  return 9;
 }
 
 function chunkIntoRows<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
@@ -582,12 +647,14 @@ function WordTile({
   selected,
   disabled,
   shakeX,
+  viewportWidth,
   onPress,
 }: {
   readonly tile: BoardTile;
   readonly selected: boolean;
   readonly disabled: boolean;
   readonly shakeX: Animated.Value;
+  readonly viewportWidth: number;
   readonly onPress: (tileId: string) => void;
 }) {
   const bt = useBrioTheme();
@@ -663,10 +730,13 @@ function WordTile({
         ) : null}
         <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
           style={[
             styles.tileWord,
             {
-              fontSize: tileFontSize(tile.word),
+              fontSize: tileFontSize(tile.word, viewportWidth),
+              letterSpacing: tile.word.length >= 7 ? 0 : 0.25,
               color: selected ? '#FFFFFF' : bt.ink,
               fontFamily: BrioFonts.display,
             },
@@ -873,14 +943,21 @@ export interface FourfoldLinksScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
   /** Optional deterministic seed override for QA / replay tests. */
   readonly sessionSeed?: string;
+  /** Optional warm-start adaptive challenge rating in [0, 1]. */
+  readonly adaptiveRating?: number;
 }
 
 export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}) {
-  const { tutorialStore, sessionSeed } = props;
+  const { tutorialStore, sessionSeed, adaptiveRating } = props;
   const bt = useBrioTheme();
+  const { width: viewportWidth } = useWindowDimensions();
   const reducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
-  const [state, dispatch] = useReducer(connectionsReducer, undefined, createInitialState);
+  const [state, dispatch] = useReducer(
+    connectionsReducer,
+    adaptiveLevelFromRating(adaptiveRating),
+    createInitialState,
+  );
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -974,7 +1051,18 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
       mistakesRemaining: state.mistakesRemaining,
       maxMistakes: state.maxMistakes,
     });
-    const config = difficultyConfigFor(state.difficulty);
+    const config = difficultyConfigFor(state.difficulty, state.board.adaptiveLevel ?? state.adaptiveLevel);
+    const resolvedChallengeRating =
+      state.difficulty === 'adaptive'
+        ? computeAdaptiveConnectionsChallengeRating({
+            adaptiveLevel: state.board.adaptiveLevel ?? state.adaptiveLevel,
+            board: state.board,
+            solvedGroups: state.solvedGroups,
+            mistakesRemaining: state.mistakesRemaining,
+            maxMistakes: state.maxMistakes,
+            lifelineGranted: state.adaptiveLifelineGranted,
+          })
+        : challengeRatingForDifficulty(state.difficulty);
     const sessionId = state.sessionId;
 
     dispatch({ type: 'persist-started' });
@@ -985,10 +1073,13 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
       generatorVersion: GENERATOR_VERSION,
       scoringVersion: SCORING_VERSION,
       difficulty: state.difficulty,
-      challengeRating: challengeRatingForDifficulty(state.difficulty),
+      challengeRating: resolvedChallengeRating,
       difficultyParams: {
         groupCount: config.groupCount,
-        maxMistakes: config.maxMistakes,
+        maxMistakes: state.maxMistakes,
+        ...(state.difficulty === 'adaptive'
+          ? { adaptiveLevel: state.board.adaptiveLevel ?? state.adaptiveLevel }
+          : {}),
         contentVersion: CONTENT_VERSION,
       },
       seed: state.seed,
@@ -1028,6 +1119,8 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
     });
   }, [props.persistSession, 
     session,
+    state.adaptiveLevel,
+    state.adaptiveLifelineGranted,
     state.attempts,
     state.board,
     state.difficulty,
@@ -1223,7 +1316,7 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
       onResume={handleResume}
       onQuit={handleQuit}
       interceptBack={inSession}
-      header={inSession ? `Links ${solvedCount}/${totalGroups}` : undefined}
+      header={inSession ? `Groups ${solvedCount}/${totalGroups}` : undefined}
       score={inSession ? String(state.scorePoints) : undefined}
       roundProgress={inSession ? { value: solvedCount, total: totalGroups } : undefined}
       qaPanel={
@@ -1243,6 +1336,32 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
       {inSession ? (
         <View style={styles.stageWrap} testID={testId(GAME_ID, 'board')}>
           <ConfettiBurst trigger={state.confettiTrigger} count={18} radius={92} />
+
+          {/* Compact board HUD: Groups X/4 indicator */}
+          <View style={styles.boardHudRow}>
+            <View
+              testID={testId(GAME_ID, 'groups-hud')}
+              accessibilityLabel={`Groups ${solvedCount} of ${totalGroups} solved`}
+              style={[
+                styles.groupsHudPill,
+                {
+                  backgroundColor: solvedCount >= totalGroups ? bt.mintSoft : bt.surfaceAlt,
+                  borderColor:
+                    solvedCount >= totalGroups ? hexAlpha(bt.mint, 0.5) : bt.border,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.groupsHudText,
+                  {
+                    color: solvedCount >= totalGroups ? bt.mintText : bt.ink,
+                    fontFamily: BrioFonts.monoBold,
+                  },
+                ]}>
+                Groups {solvedCount}/{totalGroups}
+              </Text>
+            </View>
+          </View>
 
           {/* Solved Category Banners */}
           {state.solvedGroups.length > 0 || unsolvedRevealedGroups.length > 0 ? (
@@ -1268,6 +1387,7 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
                       selected={state.selectedTileIds.includes(tile.id)}
                       disabled={state.paused}
                       shakeX={shakeX}
+                      viewportWidth={viewportWidth}
                       onPress={handleToggleTile}
                     />
                   ))}
@@ -1530,6 +1650,22 @@ const styles = StyleSheet.create({
     position: 'relative',
     width: '100%',
     gap: 12,
+  },
+  boardHudRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupsHudPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  groupsHudText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   solvedStack: {
     width: '100%',

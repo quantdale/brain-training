@@ -10,6 +10,11 @@ import { useCallback, useState } from 'react';
 
 import type { AppDatabase, DomainRating } from '@/db';
 import { useDbData } from '@/hooks/use-db-data';
+import {
+  computeMastery,
+  type MasteryInput,
+  type MasterySummary,
+} from '@/mastery/engine';
 import { refreshProgression } from '@/progression';
 import {
   progressionFocusSyncDue,
@@ -46,6 +51,7 @@ export interface BrioJournalData {
   readonly claimableCount: number;
   readonly streakInventory: StreakInventory;
   readonly favoriteGameIds?: readonly string[];
+  readonly masteryByGame?: Readonly<Record<string, MasterySummary>>;
 }
 
 const EMPTY_JOURNAL: BrioJournalData = {
@@ -66,6 +72,7 @@ const EMPTY_JOURNAL: BrioJournalData = {
   claimableCount: 0,
   streakInventory: { freeze: 0, shield: 0, recovery: 0 },
   favoriteGameIds: [],
+  masteryByGame: {},
 };
 
 function readNumberSetting(settings: Record<string, unknown> | undefined, key: string): number {
@@ -88,6 +95,7 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     dates,
     profile,
     favoriteGameIds,
+    masteryInputs,
   ] = await Promise.all([
     db.ratings.getRatings(),
     db.sessions.listRecent(60, now),
@@ -106,7 +114,15 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     typeof db.favorites?.listFavoriteGameIds === 'function'
       ? db.favorites.listFavoriteGameIds().catch(() => [] as string[])
       : Promise.resolve([] as string[]),
+    typeof db.sessions?.getMasteryInputs === 'function'
+      ? db.sessions.getMasteryInputs(now).catch(() => [] as MasteryInput[])
+      : Promise.resolve([] as MasteryInput[]),
   ]);
+
+  const masteryByGame: Record<string, MasterySummary> = {};
+  for (const input of masteryInputs) {
+    masteryByGame[input.gameId] = computeMastery(input);
+  }
 
   const fingerprint = progressionInputFingerprint(recent[0] ?? null);
   if (progressionFocusSyncDue(now, fingerprint)) {
@@ -150,6 +166,7 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     claimableCount: inbox.length,
     streakInventory: readInventory(profileSettings),
     favoriteGameIds,
+    masteryByGame,
   };
 }
 

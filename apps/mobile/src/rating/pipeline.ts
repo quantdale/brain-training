@@ -55,6 +55,17 @@ export const DIFFICULTY_RATING_ANCHOR: Readonly<Record<string, number>> = {
  adaptive: 1100,
 };
 
+/**
+ * Fixed-difficulty upside ceilings so farming Easy, Normal, or Hard cannot
+ * inflate domain ratings past their calibrated tier. `expert` and `adaptive`
+ * remain uncapped (adaptive earns higher anchors dynamically via its staircase).
+ */
+export const DIFFICULTY_RATING_CEILING: Readonly<Record<string, number>> = {
+ easy: 950,
+ normal: 1150,
+ hard: 1400,
+};
+
 /** Early-session sensitivity (higher recency responsiveness when evidence is sparse). */
 export const RATING_K_INITIAL = 32;
 
@@ -63,6 +74,12 @@ export const RATING_K_FLOOR = 16;
 
 /** Sessions at which confidence-weighted K reaches the midpoint between initial and floor. */
 export const RATING_K_HALF_LIFE_SESSIONS = 10;
+
+/** Inactive days before K-factor starts widening smoothly for faster recalibration. */
+export const RATING_INACTIVITY_GRACE_DAYS = 14;
+
+/** Excess inactive days beyond the grace window at which K recovers halfway back to `RATING_K_INITIAL`. */
+export const RATING_INACTIVITY_HALF_LIFE_DAYS = 30;
 
 /** XP multiplier per difficulty level (Adaptive sits between Normal and Hard). */
 export const DIFFICULTY_XP_MULTIPLIER: Readonly<Record<string, number>> = {
@@ -163,19 +180,54 @@ export function computeExpectedPerformance(
 }
 
 /**
+ * Compute elapsed inactive days between a domain's last `updatedAt` timestamp
+ * and the current session timestamp. Non-finite or reversed timestamps return 0.
+ */
+export function computeInactiveDays(
+ lastUpdatedAtMs?: number,
+ nowMs?: number,
+): number {
+ if (
+  typeof lastUpdatedAtMs !== "number" ||
+  !Number.isFinite(lastUpdatedAtMs) ||
+  typeof nowMs !== "number" ||
+  !Number.isFinite(nowMs) ||
+  nowMs <= lastUpdatedAtMs
+ ) {
+  return 0;
+ }
+ return (nowMs - lastUpdatedAtMs) / 86_400_000;
+}
+
+/**
  * Bounded confidence-weighted K-factor (ADR-0009): higher sensitivity for
  * early sessions, decaying smoothly toward {@link RATING_K_FLOOR} as lifetime
- * domain sessions accumulate.
+ * domain sessions accumulate. After {@link RATING_INACTIVITY_GRACE_DAYS}
+ * inactive days, K widens smoothly back toward {@link RATING_K_INITIAL} so
+ * returning players recalibrate faster without needing separate uncertainty tables.
  */
-export function computeConfidenceK(sessionsPlayed = 0): number {
+export function computeConfidenceK(
+ sessionsPlayed = 0,
+ inactiveDays = 0,
+): number {
  const sessions = Number.isFinite(sessionsPlayed)
   ? Math.max(0, sessionsPlayed)
   : 0;
- return (
+ const baseK =
   RATING_K_FLOOR +
   (RATING_K_INITIAL - RATING_K_FLOOR) /
-   (1 + sessions / RATING_K_HALF_LIFE_SESSIONS)
- );
+   (1 + sessions / RATING_K_HALF_LIFE_SESSIONS);
+ const days =
+  typeof inactiveDays === "number" && Number.isFinite(inactiveDays)
+   ? Math.max(0, inactiveDays)
+   : 0;
+ if (days <= RATING_INACTIVITY_GRACE_DAYS) {
+  return baseK;
+ }
+ const excessDays = days - RATING_INACTIVITY_GRACE_DAYS;
+ const recencyRecovery =
+  excessDays / (excessDays + RATING_INACTIVITY_HALF_LIFE_DAYS);
+ return baseK + (RATING_K_INITIAL - baseK) * recencyRecovery;
 }
 
 /**
@@ -275,14 +327,21 @@ export function computeXp(normalized: number, difficultyLevel: string): number {
 export interface RatingCalibrationContext {
  currentRating?: number;
  sessionsPlayed?: number;
+ /** Unix epoch ms of the domain's previous session (`domain_ratings.updated_at`). */
+ lastUpdatedAtMs?: number;
+ /** Unix epoch ms of the session being scored (`session.completedAt`). */
+ nowMs?: number;
+ /** Optional explicit inactive days; takes precedence over timestamp diff when finite. */
+ inactiveDays?: number;
 }
 
 /**
  * Rating delta for one domain (Rating Engine v2, ADR-0009):
- * `confidenceK(sessionsPlayed) * (normalized - expected) * weight`, where
- * `expected = sigmoid((currentRating - difficultyAnchor) / RATING_SCALE)`,
+ * `confidenceK(sessionsPlayed, inactiveDays) * (normalized - expected) * weight`,
+ * where `expected = sigmoid((currentRating - difficultyAnchor) / RATING_SCALE)`,
  * rounded and capped at ±MAX_RATING_DELTA_PER_SESSION. Manual Easy never
- * produces a positive delta.
+ * produces a positive delta, and fixed difficulties cap upside at
+ * {@link DIFFICULTY_RATING_CEILING}.
  */
 export function computeRatingDelta(
  normalized: number,
@@ -301,17 +360,31 @@ export function computeRatingDelta(
   Number.isFinite(context.sessionsPlayed)
    ? context.sessionsPlayed
    : 0;
+ const inactiveDays =
+  typeof context?.inactiveDays === "number" &&
+  Number.isFinite(context.inactiveDays)
+   ? Math.max(0, context.inactiveDays)
+   : computeInactiveDays(context?.lastUpdatedAtMs, context?.nowMs);
  const expected = computeExpectedPerformance(
   currentRating,
   difficultyLevel,
   challengeRating,
  );
- const k = computeConfidenceK(sessionsPlayed);
+ const k = computeConfidenceK(sessionsPlayed, inactiveDays);
  const raw = k * (clamp01(normalized) - expected) * weight;
  const rounded = Math.round(raw);
- // Constitution §9: manual Easy may earn XP but must not inflate a rating. A
- // high baseline alone still let perfect Easy runs add points without limit.
- const ceiling = difficultyLevel === "easy" ? 0 : MAX_RATING_DELTA_PER_SESSION;
+ // Constitution §9: manual Easy may earn XP but must not inflate a rating.
+ // Fixed-difficulty ceilings also stop farming Easy/Normal/Hard past their
+ // calibrated tier (`expert` and `adaptive` remain uncapped).
+ const difficultyCeiling = DIFFICULTY_RATING_CEILING[difficultyLevel];
+ const maxGainToCeiling =
+  typeof difficultyCeiling === "number"
+   ? Math.max(0, Math.floor(difficultyCeiling - currentRating))
+   : MAX_RATING_DELTA_PER_SESSION;
+ const ceiling =
+  difficultyLevel === "easy"
+   ? 0
+   : Math.min(MAX_RATING_DELTA_PER_SESSION, maxGainToCeiling);
  return Math.max(-MAX_RATING_DELTA_PER_SESSION, Math.min(ceiling, rounded));
 }
 
@@ -372,16 +445,25 @@ export function computeRatingOutcome(
    seen.add(domain);
    return true;
   })
-  .map((domain, index) => ({
-   domain,
-   delta: computeRatingDelta(
-    normalized,
-    level,
-    index === 0 ? 1 : SECONDARY_DOMAIN_WEIGHT,
-    challengeRating,
-    getDomainContext?.(domain),
-   ),
-  }));
+  .map((domain, index) => {
+   const domainContext = getDomainContext?.(domain);
+   const resolvedContext =
+    domainContext &&
+    domainContext.nowMs === undefined &&
+    domainContext.lastUpdatedAtMs !== undefined
+     ? { ...domainContext, nowMs: session.completedAt }
+     : domainContext;
+   return {
+    domain,
+    delta: computeRatingDelta(
+     normalized,
+     level,
+     index === 0 ? 1 : SECONDARY_DOMAIN_WEIGHT,
+     challengeRating,
+     resolvedContext,
+    ),
+   };
+  });
 
  return { xp, currency: computeCurrency(xp), deltas };
 }

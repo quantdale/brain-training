@@ -8,6 +8,7 @@ import {
   explainSignalOrder,
   orderDailyBySignals,
   selectWeightedDailyWorkout,
+  WEEKLY_DOMAIN_EXPOSURE_THRESHOLD,
 } from "../v3";
 import { WORKOUT_ENGINE_VERSION } from "../metadata";
 import { dailyWorkout, MAX_OVERLAP_WITH_YESTERDAY, previousDate, WORKOUT_SIZE } from "../today";
@@ -278,5 +279,93 @@ describe("Workout Engine v4 weighted daily membership (ADR-0009)", () => {
   it("stays neutral for a brand-new player with no ratings", () => {
     const ctx = buildWorkoutV3Context({ nowMs: 1_700_000_000_000 });
     expect(computeDomainMembershipWeights(EIGHT_DOMAIN_CATALOG, ctx).size).toBe(0);
+  });
+
+  it("damps domains played ≥3× in the trailing 7 days (2–3×/week spacing)", () => {
+    const nowMs = 1_700_000_000_000;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const ctx = buildWorkoutV3Context({
+      nowMs,
+      ratings: ALL_DOMAINS.map((domain) => ({
+        domain,
+        rating: 1050,
+        sessions: 6,
+        updatedAt: nowMs - dayMs,
+      })),
+      recentSessions: [
+        // Memory played 4× in the past 7 days → damped below neutral (< 1)
+        { gameId: "mem-1", normalizedResult: 0.75, completedAt: nowMs - 1 * dayMs },
+        { gameId: "mem-2", normalizedResult: 0.78, completedAt: nowMs - 2 * dayMs },
+        { gameId: "mem-1", normalizedResult: 0.8, completedAt: nowMs - 4 * dayMs },
+        { gameId: "mem-2", normalizedResult: 0.72, completedAt: nowMs - 6 * dayMs },
+        // Speed played 3× MORE than 7 days ago → outside rolling window, NOT damped
+        { gameId: "spd-1", normalizedResult: 0.75, completedAt: nowMs - 9 * dayMs },
+        { gameId: "spd-2", normalizedResult: 0.75, completedAt: nowMs - 10 * dayMs },
+        { gameId: "spd-1", normalizedResult: 0.75, completedAt: nowMs - 11 * dayMs },
+        // Attention played 2× in the past 7 days → below threshold (3), NOT damped
+        { gameId: "att-1", normalizedResult: 0.75, completedAt: nowMs - 1 * dayMs },
+        { gameId: "att-2", normalizedResult: 0.75, completedAt: nowMs - 3 * dayMs },
+      ],
+    });
+
+    expect(WEEKLY_DOMAIN_EXPOSURE_THRESHOLD).toBe(3);
+    const weights = computeDomainMembershipWeights(EIGHT_DOMAIN_CATALOG, ctx);
+    expect(weights.get("Memory")).toBeDefined();
+    expect(weights.get("Memory")!).toBeGreaterThan(0);
+    expect(weights.get("Memory")!).toBeLessThan(1);
+    expect(weights.has("Speed")).toBe(false);
+    expect(weights.has("Attention")).toBe(false);
+
+    // Overexposed Memory yields to under-exposed domains across dates.
+    const result = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date: "2026-08-23",
+      context: ctx,
+      previousGames: [],
+    });
+    expect(result.games).toHaveLength(WORKOUT_SIZE);
+    expect(result.games.some((g) => g.primaryCategory === "Memory")).toBe(false);
+  });
+
+  it("supports Quick (2 games), Classic (4 games), and Extended (6 games) ritual lengths", () => {
+    const ctx = buildWorkoutV3Context({
+      nowMs: 1_700_000_000_000,
+      ratings: [
+        { domain: "Memory", rating: 820, sessions: 8, updatedAt: 1_700_000_000_000 },
+        { domain: "Spatial", rating: 850, sessions: 8, updatedAt: 1_700_000_000_000 },
+      ],
+    });
+    const quick = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date: "2026-08-24",
+      context: ctx,
+      previousGames: [],
+      length: "short",
+    });
+    expect(quick.games).toHaveLength(2);
+    expect(quick.reasons).toHaveLength(2);
+    expect(new Set(quick.games.map((g) => g.primaryCategory)).size).toBe(2);
+    expect(quick.reasons.map((r) => r.gameId)).toEqual(quick.games.map((g) => g.id));
+
+    const classic = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date: "2026-08-24",
+      context: ctx,
+      previousGames: [],
+      length: "standard",
+    });
+    expect(classic.games).toHaveLength(4);
+    expect(classic.reasons).toHaveLength(4);
+
+    const extended = selectWeightedDailyWorkout({
+      games: EIGHT_DOMAIN_CATALOG,
+      date: "2026-08-24",
+      context: ctx,
+      previousGames: [],
+      length: "extended",
+    });
+    expect(extended.games).toHaveLength(6);
+    expect(extended.reasons).toHaveLength(6);
+    expect(new Set(extended.games.map((g) => g.id)).size).toBe(6);
   });
 });

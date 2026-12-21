@@ -16,6 +16,10 @@ export type {
   StreakSettings,
 } from './types';
 export {
+  DEFAULT_LOGICAL_DAY_ROLLOVER_HOUR,
+  EARNED_GRACE_MIN_RUN,
+  logicalDateKey,
+  streakRhythmStatus,
   reconstructStreak,
   effectiveCurrent,
   previousDate,
@@ -23,6 +27,7 @@ export {
   daysBetween,
   toUtcDate,
 } from './reconstruct';
+export type { StreakRhythmStatus } from './reconstruct';
 export {
   readInventory,
   isStreakItemKind,

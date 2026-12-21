@@ -470,6 +470,7 @@ function CompassKeycap({
   t: BrioTheme;
 }) {
   const [pressY] = useState(() => new Animated.Value(0));
+  const handledPressInRef = useRef(false);
 
   const palette = useMemo(() => {
     if (tone === 'correct') {
@@ -511,15 +512,24 @@ function CompassKeycap({
       accessibilityLabel={`Direction ${directionLabel(direction)}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={() => onPress(direction)}
       onPressIn={() => {
         if (disabled) return;
+        handledPressInRef.current = true;
         Animated.spring(pressY, {
           toValue: 3,
           stiffness: 560,
           damping: 26,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
+        onPress(direction);
+      }}
+      onPress={() => {
+        if (disabled) return;
+        if (handledPressInRef.current) {
+          handledPressInRef.current = false;
+          return;
+        }
+        onPress(direction);
       }}
       onPressOut={() => {
         Animated.spring(pressY, {
@@ -1314,6 +1324,13 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
               label="Flanker accuracy"
               value={`${Math.round(summary.incongruentAccuracy * 100)}%`}
               testID={testId(GAME_ID, 'result-flanker-accuracy')}
+            />
+          ) : null}
+          {summary.flankerEffectMs !== null ? (
+            <StatRow
+              label="Flanker effect"
+              value={`${summary.flankerEffectMs >= 0 ? '+' : ''}${summary.flankerEffectMs} ms`}
+              testID={testId(GAME_ID, 'result-flanker-effect')}
             />
           ) : null}
           <StatRow

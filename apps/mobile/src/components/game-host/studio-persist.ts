@@ -23,7 +23,11 @@ export interface StudioSessionCommitInput {
   readonly generatorVersion?: string | null;
   readonly scoringVersion?: string;
   readonly difficulty: DifficultyLevel;
-  readonly challengeRating: number;
+  /**
+   * Optional live adaptive/session challenge estimate in `[0, 1]`.
+   * When omitted, falls back to `challengeRatingForDifficulty(difficulty)`.
+   */
+  readonly challengeRating?: number;
   readonly difficultyParams: Record<string, number | string | boolean>;
   readonly seed: string;
   readonly normalizedResult: number;
@@ -66,8 +70,14 @@ export async function persistStudioGameSession(
   const optimisticXp = computeXp(normalized, input.difficulty);
   // Refuse unit mistakes before any progress write. Valid adaptive estimates
   // remain unchanged; clamping an incompatible value would silently award
-  // maximum-challenge ratings again.
-  if (!Number.isFinite(input.challengeRating) || input.challengeRating < 0 || input.challengeRating > 1) {
+  // maximum-challenge ratings again. When omitted, fall back to the canonical
+  // difficulty mapping for backward compatibility.
+  if (
+    input.challengeRating !== undefined &&
+    (!Number.isFinite(input.challengeRating) ||
+      input.challengeRating < 0 ||
+      input.challengeRating > 1)
+  ) {
     return {
       ok: false,
       xp: optimisticXp,
@@ -104,7 +114,7 @@ export async function persistStudioGameSession(
       seed: canonicalSeedToNumber(input.seed),
       difficulty: {
         level: input.difficulty,
-        challengeRating: input.challengeRating,
+        challengeRating: input.challengeRating ?? challengeRatingForDifficulty(input.difficulty),
         parameters: { ...input.difficultyParams },
       },
       rawResult: {

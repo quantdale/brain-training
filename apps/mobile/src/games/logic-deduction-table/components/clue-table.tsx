@@ -9,6 +9,7 @@ import { memo, useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { testId } from "@/sdk";
+import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { ThemedText } from "@/components/themed-text";
 import { Radii, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     minHeight: 34,
-    minWidth: 44,
+    minWidth: MIN_TOUCH_TARGET,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.two,

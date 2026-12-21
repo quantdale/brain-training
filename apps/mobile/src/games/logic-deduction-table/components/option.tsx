@@ -24,6 +24,7 @@ import { Pressable, StyleSheet } from "react-native";
 import type { GestureResponderEvent, StyleProp, ViewStyle } from "react-native";
 
 import { testId } from "@/sdk";
+import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { ThemedText } from "@/components/themed-text";
 import { Radii, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.twoHalf,
-    minHeight: 44,
+    minHeight: MIN_TOUCH_TARGET,
   },
   label: {
     fontWeight: "600",

@@ -10,7 +10,9 @@ import {
   ArrowRight,
   Check,
   Flame,
+  Snowflake,
   Sparkles,
+  Sun,
   Timer,
   X,
   Zap,
@@ -41,6 +43,7 @@ import {
   GameHost,
   GameResults,
   resolveSessionSeed,
+  useGameDeadlineTimeout,
   useGameSession,
   type GameHostView,
 } from '@/components/game-host';
@@ -77,9 +80,11 @@ import {
   RULE_DESCRIPTORS,
   SCORING_VERSION,
   TUTORIAL_SAMPLE_CARD,
+  computePrismAdaptiveChallengeRating,
   computeSessionSummary,
   createInitialPrismSortState,
   getDifficultyConfig,
+  getPrismAdaptiveLevel,
   prismSortReducer,
   type PrismCard,
   type PrismColorId,
@@ -284,10 +289,15 @@ function BinPreviewIcons({
   inkColor: string;
 }) {
   if (rule === 'color') {
-    const leftColors = side === 'left' ? ['#E65E47', '#E09A24'] : ['#149EB0', '#865CE6'];
+    const swatches = side === 'left' ? ['#E65E47', '#E09A24'] : ['#149EB0', '#865CE6'];
     return (
       <View style={styles.binIconRow}>
-        {leftColors.map((hex) => (
+        {side === 'left' ? (
+          <Sun size={15} color={inkColor} strokeWidth={2.4} />
+        ) : (
+          <Snowflake size={15} color={inkColor} strokeWidth={2.4} />
+        )}
+        {swatches.map((hex) => (
           <View
             key={hex}
             style={[
@@ -370,6 +380,7 @@ function SanctuaryBinButton({
 }) {
   const t = useBrioTheme();
   const [pressY] = useState(() => new Animated.Value(0));
+  const handledPressInRef = useRef(false);
   const descriptor = RULE_DESCRIPTORS[rule];
   const title = side === 'left' ? descriptor.leftTitle : descriptor.rightTitle;
   const hint = side === 'left' ? descriptor.leftHint : descriptor.rightHint;
@@ -422,15 +433,24 @@ function SanctuaryBinButton({
       accessibilityLabel={`${side === 'left' ? 'Left' : 'Right'} sanctuary: ${title} (${hint})`}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
       onPressIn={() => {
         if (disabled) return;
+        handledPressInRef.current = true;
         Animated.spring(pressY, {
           toValue: 3,
           stiffness: 560,
           damping: 28,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
+        onPress();
+      }}
+      onPress={() => {
+        if (disabled) return;
+        if (handledPressInRef.current) {
+          handledPressInRef.current = false;
+          return;
+        }
+        onPress();
       }}
       onPressOut={() => {
         Animated.spring(pressY, {
@@ -774,6 +794,30 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     return () => anim.stop();
   }, [prefersReducedMotion, state.phase, state.stats.streak, streakPopAnim]);
 
+  // Per-card pause-safe timeout guardrail so stalling indefinitely cannot farm accuracy.
+  const activeCardTimeoutMs =
+    state.difficulty === 'adaptive'
+      ? getPrismAdaptiveLevel(state.adaptiveLevel).cardTimeoutMs
+      : getDifficultyConfig(state.difficulty).cardTimeoutMs;
+
+  const handleCardTimeout = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'playing' || current.paused || current.feedback !== null) {
+      return;
+    }
+    liveAudioHaptics.feedback('wrong');
+    dispatch({ type: 'card-timeout' });
+  }, []);
+
+  useGameDeadlineTimeout(
+    state.phase === 'playing' && !state.paused && !state.tutorialOpen && state.feedback === null && activeCard !== null,
+    handleCardTimeout,
+    activeCardTimeoutMs,
+    clock,
+    `${state.sessionId ?? 'idle'}:${state.currentIndex}`,
+    `${state.sessionId ?? 'idle'}:${state.currentIndex}:card`,
+  );
+
   // Auto-advance after crisp feedback flash (automatically frozen while paused).
   useEffect(() => {
     if (
@@ -813,8 +857,15 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     const pausedDurationMs = session.pausedDurationMs();
     const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
     const config = getDifficultyConfig(state.difficulty);
-    const totalCards = Math.max(1, state.deck.length || config.totalCards);
-    const summary = computeSessionSummary(state.stats, totalCards, config.speedTargetMs);
+    const activeAdaptiveCfg = getPrismAdaptiveLevel(state.adaptiveLevel);
+    const totalCards = Math.max(1, state.totalCards || state.deck.length || config.totalCards);
+    const effectiveSpeedTargetMs =
+      state.difficulty === 'adaptive' ? activeAdaptiveCfg.speedTargetMs : config.speedTargetMs;
+    const summary = computeSessionSummary(state.stats, totalCards, effectiveSpeedTargetMs);
+    const resolvedChallengeRating =
+      state.difficulty === 'adaptive'
+        ? computePrismAdaptiveChallengeRating(state.adaptiveLevel, state.adaptiveLevelHistory)
+        : challengeRatingForDifficulty(state.difficulty);
 
     dispatch({ type: 'persist-start' });
 
@@ -825,20 +876,33 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
       generatorVersion: GENERATOR_VERSION,
       scoringVersion: SCORING_VERSION,
       difficulty: state.difficulty,
-      challengeRating: challengeRatingForDifficulty(state.difficulty),
-      difficultyParams: {
-        totalCards,
-        ruleCount: config.rules.length,
-        switchMin: config.switchMin,
-        switchMax: config.switchMax,
-        speedTargetMs: config.speedTargetMs,
-      },
+      challengeRating: resolvedChallengeRating,
+      difficultyParams:
+        state.difficulty === 'adaptive'
+          ? {
+              totalCards,
+              ruleCount: activeAdaptiveCfg.rules.length,
+              switchMin: activeAdaptiveCfg.switchMin,
+              switchMax: activeAdaptiveCfg.switchMax,
+              speedTargetMs: activeAdaptiveCfg.speedTargetMs,
+              cardTimeoutMs: activeAdaptiveCfg.cardTimeoutMs,
+              adaptiveLevel: activeAdaptiveCfg.level,
+            }
+          : {
+              totalCards,
+              ruleCount: config.rules.length,
+              switchMin: config.switchMin,
+              switchMax: config.switchMax,
+              speedTargetMs: config.speedTargetMs,
+              cardTimeoutMs: config.cardTimeoutMs,
+            },
       seed: state.seed,
       normalizedResult: summary.normalizedResult,
       rawMetrics: {
         score: summary.score,
         correct: summary.correct,
         wrong: summary.wrong,
+        timeouts: state.stats.timeouts,
         totalCards: summary.totalCards,
         accuracy: summary.accuracy,
         switchAccuracy: summary.switchAccuracy,
@@ -866,6 +930,8 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     });
   }, [
     session,
+    state.adaptiveLevel,
+    state.adaptiveLevelHistory,
     state.deck.length,
     state.difficulty,
     state.forced,
@@ -874,6 +940,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     state.sessionId,
     state.startedAtMs,
     state.stats,
+    state.totalCards,
     props.persistSession,
   ]);
 
@@ -996,10 +1063,14 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     state.phase === 'playing' ? 'session' : state.phase === 'results' ? 'results' : 'intro';
 
   const config = getDifficultyConfig(state.difficulty);
-  const totalCards = Math.max(1, state.deck.length || config.totalCards);
+  const effectiveSpeedTargetMs =
+    state.difficulty === 'adaptive'
+      ? getPrismAdaptiveLevel(state.adaptiveLevel).speedTargetMs
+      : config.speedTargetMs;
+  const totalCards = Math.max(1, state.totalCards || state.deck.length || config.totalCards);
   const summary = useMemo(
-    () => computeSessionSummary(state.stats, totalCards, config.speedTargetMs),
-    [config.speedTargetMs, state.stats, totalCards],
+    () => computeSessionSummary(state.stats, totalCards, effectiveSpeedTargetMs),
+    [effectiveSpeedTargetMs, state.stats, totalCards],
   );
 
   const activeRuleDescriptor = activeCard ? RULE_DESCRIPTORS[activeCard.rule] : RULE_DESCRIPTORS.color;
@@ -1269,6 +1340,26 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 compact={compactViewport}
               />
 
+              {/* Subtle non-color Warm/Cool temperature cue for CVD clarity on Color rules */}
+              {activeCard.rule === 'color' ? (
+                <View
+                  testID={testId(GAME_ID, 'cvd-temp-cue')}
+                  style={[
+                    styles.cvdTempCorner,
+                    {
+                      backgroundColor: hexAlpha(cardColorSpec.hex, t.dark ? 0.24 : 0.14),
+                      borderColor: hexAlpha(cardColorSpec.hex, 0.42),
+                      pointerEvents: 'none',
+                    },
+                  ]}>
+                  {cardColorSpec.group === 'warm' ? (
+                    <Sun size={13} color={cardColorSpec.hex} strokeWidth={2.5} />
+                  ) : (
+                    <Snowflake size={13} color={cardColorSpec.hex} strokeWidth={2.5} />
+                  )}
+                </View>
+              ) : null}
+
               {/* Instant Emerald / Coral Feedback Overlay */}
               {state.feedback !== null ? (
                 <View
@@ -1302,7 +1393,9 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                       ]}>
                       {state.feedback.correct
                         ? `+${state.feedback.pointsEarned}`
-                        : 'Wrong bin'}
+                        : state.feedback.timedOut
+                          ? "Time's up"
+                          : 'Wrong bin'}
                     </Text>
                   </View>
                 </View>
@@ -1524,6 +1617,17 @@ const styles = StyleSheet.create({
     width: 176,
     height: 176,
     borderRadius: 88,
+  },
+  cvdTempCorner: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   clusterCenter: {
     alignItems: 'center',

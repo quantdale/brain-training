@@ -67,6 +67,22 @@ export const WORKOUT_LENGTHS: readonly WorkoutLengthSpec[] = [
   { id: "extended", gameCount: 6, label: "Extended", estimatedMinutes: 12 },
 ];
 
+/** Daily ritual length choices exposed on Quest Home (Quick = 2, Classic = 4). */
+export type DailyRitualLength = "short" | "standard";
+
+export const DAILY_RITUAL_LENGTHS: readonly DailyRitualLength[] = [
+  "short",
+  "standard",
+];
+
+/** Profile settings key storing the player's preferred daily ritual length. */
+export const DAILY_RITUAL_LENGTH_SETTING_KEY = "dailyRitualLength";
+
+/** Type guard for persisted daily ritual length preferences. */
+export function isDailyRitualLength(value: unknown): value is DailyRitualLength {
+  return value === "short" || value === "standard";
+}
+
 export const DEFAULT_WORKOUT_LENGTH: WorkoutLength = "standard";
 
 /** Spec for a length id (throws on unknown ids — programmer error). */
@@ -147,7 +163,7 @@ export const DAILY_MIX_TEMPLATE: WorkoutTemplate = {
   description: "The balanced daily mix across all domains.",
   kind: "daily",
   focus: null,
-  lengths: ["standard"],
+  lengths: ["short", "standard"],
 };
 
 /**

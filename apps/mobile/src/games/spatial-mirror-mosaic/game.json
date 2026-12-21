@@ -5,8 +5,8 @@
   "secondaryDomains": ["Memory", "Attention"],
   "description": "Complete the reflected architectural mosaic across the glowing golden mirror axis before the stone courtyard seals.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.0.1",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "1.1.0",
+  "generatorVersion": "1.1.0",
   "contentVersion": null,
   "hasTutorial": true
 }

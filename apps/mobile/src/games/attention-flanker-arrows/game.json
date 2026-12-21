@@ -5,8 +5,8 @@
   "secondaryDomains": ["Speed", "Flexibility"],
   "description": "Lock onto the center sky-glider in a shifting flock and tap the direction it points while ignoring distracting flankers.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.0.1",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "1.1.0",
+  "generatorVersion": "1.1.0",
   "contentVersion": null,
   "hasTutorial": true
 }

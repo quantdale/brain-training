@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
+import * as ExpoRouter from 'expo-router';
+import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
 
-import { TactileButton } from '@/brio/components';
+import { FloatingBob, TactileButton, WorldBackdrop } from '@/brio/components';
 import { BRIO_LIGHT } from '@/brio/theme';
 import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motion';
 import { DifficultySelector } from '@/components/game-ui/difficulty-selector';
@@ -100,5 +101,47 @@ describe('responsive reading controls', () => {
     }
     await fireEvent.press(screen.getByTestId('logic-order-path.difficulty.expert'));
     expect(onSelect).toHaveBeenCalledWith('expert');
+  });
+
+  it('pauses continuous WorldBackdrop and FloatingBob Animated.loop effects when a tab is unfocused', async () => {
+    resetReducedMotionStoreForTests();
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    const loopSpy = jest.spyOn(Animated, 'loop');
+    const isFocusedSpy = jest.spyOn(ExpoRouter, 'useIsFocused').mockReturnValue(false);
+
+    // 1. Unfocused tab: continuous ambient loops are paused (0 Animated.loop calls).
+    await render(
+      <>
+        <WorldBackdrop scene="world" />
+        <FloatingBob>
+          <Text>Floating Island</Text>
+        </FloatingBob>
+      </>,
+    );
+
+    expect(screen.getByText('Floating Island')).toBeOnTheScreen();
+    expect(loopSpy).not.toHaveBeenCalled();
+
+    // 2. Focused tab: ambient loops start normally.
+    isFocusedSpy.mockReturnValue(true);
+    await render(
+      <FloatingBob>
+        <Text>Focused Island</Text>
+      </FloatingBob>,
+    );
+    expect(loopSpy).toHaveBeenCalled();
+
+    // 3. Outside NavigationContainer (useIsFocused throws): degrades safely to focused=true without crashing.
+    loopSpy.mockClear();
+    isFocusedSpy.mockImplementation(() => {
+      throw new Error("Couldn't find a navigation object");
+    });
+    await render(
+      <FloatingBob>
+        <Text>Standalone Island</Text>
+      </FloatingBob>,
+    );
+    expect(screen.getByText('Standalone Island')).toBeOnTheScreen();
+    expect(loopSpy).toHaveBeenCalled();
   });
 });

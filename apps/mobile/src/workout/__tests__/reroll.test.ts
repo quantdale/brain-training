@@ -1,15 +1,22 @@
 import { describe, expect, it } from '@jest/globals';
 import type { GameDefinition } from '@/sdk';
-import { personalizedWorkout } from '../personalize';
+import { WORKOUT_ENGINE_VERSION } from '../metadata';
 import {
   canAffordReroll,
+  canShuffleWorkout,
   MAX_REROLLS_PER_DAY,
   nextWorkoutAfterReroll,
   REROLL_COST_COINS,
   REROLL_FIRST_FREE,
   rerollCost,
+  rerollSeedKey,
+  selectWeightedRerollWorkout,
+  shuffleCost,
+  WORKOUT_SHUFFLE_FREE,
 } from '../reroll';
 import type { DomainRating } from '../personalize';
+import { buildWorkoutV3Context, selectWeightedDailyWorkout } from '../v3';
+import { MAX_OVERLAP_WITH_YESTERDAY } from '../today';
 
 const CATEGORIES: GameDefinition['primaryCategory'][] = [
   'Memory',
@@ -47,31 +54,50 @@ function ids(games: readonly GameDefinition[]): string[] {
 }
 
 describe('reroll constants', () => {
-  it('pins the reroll economics constants (constitution §14)', () => {
+  it('pins free daily shuffle and legacy reroll economics constants', () => {
     expect(REROLL_FIRST_FREE).toBe(true);
+    expect(WORKOUT_SHUFFLE_FREE).toBe(true);
     expect(REROLL_COST_COINS).toBe(25);
     expect(MAX_REROLLS_PER_DAY).toBe(5);
   });
 });
 
-describe('rerollCost', () => {
+describe('free daily shuffle helpers', () => {
+  it('always costs 0 coins for every shuffle attempt', () => {
+    expect(shuffleCost(0)).toBe(0);
+    expect(shuffleCost(1)).toBe(0);
+    expect(shuffleCost(4)).toBe(0);
+  });
+
+  it('allows shuffles up to MAX_REROLLS_PER_DAY regardless of coin balance', () => {
+    expect(canShuffleWorkout(0)).toBe(true);
+    expect(canShuffleWorkout(4)).toBe(true);
+    expect(canShuffleWorkout(MAX_REROLLS_PER_DAY)).toBe(false);
+    expect(canShuffleWorkout(MAX_REROLLS_PER_DAY + 1)).toBe(false);
+  });
+
+  it('formats deterministic V4 reroll salt keys', () => {
+    expect(rerollSeedKey('2026-08-16', 1)).toBe('2026-08-16#reroll-1');
+    expect(rerollSeedKey('2026-08-16', 3)).toBe('2026-08-16#reroll-3');
+  });
+});
+
+describe('legacy rerollCost / canAffordReroll', () => {
   it('is free when no reroll has been used yet (first-free)', () => {
     expect(rerollCost(0)).toBe(0);
   });
 
   it('charges escalating coins from the second reroll on', () => {
-    expect(rerollCost(1)).toBe(25); // 2nd reroll of the day
-    expect(rerollCost(2)).toBe(50); // 3rd
-    expect(rerollCost(3)).toBe(75); // 4th
-    expect(rerollCost(4)).toBe(100); // 5th
+    expect(rerollCost(1)).toBe(25);
+    expect(rerollCost(2)).toBe(50);
+    expect(rerollCost(3)).toBe(75);
+    expect(rerollCost(4)).toBe(100);
   });
 
   it('treats negative attemptsUsed as no rerolls used (free)', () => {
     expect(rerollCost(-1)).toBe(0);
   });
-});
 
-describe('canAffordReroll', () => {
   it('declines when the daily reroll cap is exhausted', () => {
     expect(canAffordReroll(10_000, MAX_REROLLS_PER_DAY)).toBe(false);
     expect(canAffordReroll(10_000, MAX_REROLLS_PER_DAY + 1)).toBe(false);
@@ -81,27 +107,53 @@ describe('canAffordReroll', () => {
     expect(canAffordReroll(0, 0)).toBe(true);
   });
 
-  it('requires the exact coin cost for paid rerolls', () => {
+  it('requires the exact coin cost for legacy paid rerolls', () => {
     expect(canAffordReroll(24, 1)).toBe(false);
     expect(canAffordReroll(25, 1)).toBe(true);
     expect(canAffordReroll(49, 2)).toBe(false);
     expect(canAffordReroll(50, 2)).toBe(true);
   });
-
-  it('is pure: does not mutate its inputs', () => {
-    canAffordReroll(0, 0);
-    canAffordReroll(25, 1);
-    expect(MAX_REROLLS_PER_DAY).toBe(5);
-  });
 });
 
-describe('nextWorkoutAfterReroll', () => {
-  const games = makeGames(8);
+describe('V4 selectWeightedRerollWorkout & nextWorkoutAfterReroll', () => {
+  const games = makeGames(16);
   const recent = ['game-2', 'game-5'];
 
-  it('returns the next attempt variant of the personalized workout', () => {
+  it('runs Engine V4 with deterministic reroll salt and aligned reasons', () => {
+    const ctx = buildWorkoutV3Context({
+      ratings: [
+        { domain: 'Memory', rating: 810, sessions: 8, updatedAt: 1_700_000_000_000 },
+        { domain: 'Spatial', rating: 840, sessions: 8, updatedAt: 1_700_000_000_000 },
+      ],
+      nowMs: 1_700_000_000_000,
+    });
+    const result = selectWeightedRerollWorkout({
+      games,
+      date: '2026-08-16',
+      attemptsUsed: 0,
+      context: ctx,
+      previousGames: [],
+    });
+    expect(result.seedKey).toBe('2026-08-16#reroll-1');
+    expect(result.engineVersion).toBe(WORKOUT_ENGINE_VERSION);
+    expect(result.games).toHaveLength(4);
+    expect(result.reasons.map((r) => r.gameId)).toEqual(ids(result.games));
+    // Weak domains stay prioritized inside V4 shuffle (no V1/V2 downgrade).
+    const domains = new Set(result.games.map((g) => g.primaryCategory));
+    expect(domains.has('Memory')).toBe(true);
+    expect(domains.has('Spatial')).toBe(true);
+  });
+
+  it('matches selectWeightedDailyWorkout for the same reroll salt key', () => {
+    const ctx = buildWorkoutV3Context({ ratings: RATINGS });
     const next = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 1);
-    const expected = personalizedWorkout(games, '2026-08-16', RATINGS, recent, 2);
+    const expected = selectWeightedDailyWorkout({
+      games,
+      date: '2026-08-16#reroll-2',
+      context: ctx,
+      attempt: 2,
+      previousGames: [],
+    }).games;
     expect(ids(next)).toEqual(ids(expected));
   });
 
@@ -111,9 +163,17 @@ describe('nextWorkoutAfterReroll', () => {
     expect(ids(a)).toEqual(ids(b));
   });
 
-  it('produces a distinct selection from the current one', () => {
-    const current = personalizedWorkout(games, '2026-08-16', RATINGS, recent, 1);
-    const next = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 1);
+  it('produces a distinct selection from the prior attempt and honors yesterday avoidance', () => {
+    const yesterday = games.slice(0, 4);
+    const yesterdayIds = new Set(ids(yesterday));
+    const current = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 0, [], {
+      previousGames: yesterday,
+    });
+    const next = nextWorkoutAfterReroll(games, '2026-08-16', RATINGS, recent, 1, [], {
+      previousGames: yesterday,
+    });
     expect(ids(next)).not.toEqual(ids(current));
+    const overlap = next.filter((g) => yesterdayIds.has(g.id)).length;
+    expect(overlap).toBeLessThanOrEqual(MAX_OVERLAP_WITH_YESTERDAY);
   });
 });

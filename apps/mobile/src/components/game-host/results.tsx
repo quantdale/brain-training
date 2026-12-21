@@ -12,7 +12,7 @@
  * SessionResultRewardCard display, perf instrumentation, and testIDs.
  */
 import { router } from 'expo-router';
-import { ArrowRight, Coins, Sparkles, Zap } from 'lucide-react-native';
+import { ArrowRight, Coins, Compass, Sparkles, Trophy, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -34,9 +34,11 @@ import { ThemedText } from '@/components/themed-text';
 import { AnimatedNumber } from '@/components/ui';
 import { launchAnimation } from '@/components/ui/motion';
 import { Motion, Spacing } from '@/constants/theme';
+import { getDb } from '@/db';
+import { computeMastery, type MasteryTier } from '@/mastery';
 import { getGameDefinition } from '@/registry/registry';
 import { finishWorkout } from '@/routing/finish-workout';
-import { liveAudioHaptics, testId } from '@/sdk';
+import { liveAudioHaptics, testId, type DifficultyLevel } from '@/sdk';
 import { trackSessionPersist } from '@/sdk/perf';
 import type { PerfMeasure } from '@/sdk/perf';
 import { emitWorkoutChanged } from '@/workout/events';
@@ -47,7 +49,24 @@ import {
 } from '@/workout/session-advance';
 import { useWorkoutSessionLaunch } from '@/workout/session-launch-context';
 import type { WorkoutSessionProvenance } from '@/workout/session-provenance';
-import { SessionResultRewardCard } from './session-result-summary';
+import { useGameHostResultsContext } from './game-host';
+
+const MASTERY_TIER_LABEL: Record<MasteryTier, string> = {
+  unplayed: 'Unplayed',
+  learning: 'Learning',
+  developing: 'Developing',
+  proficient: 'Proficient',
+  advanced: 'Advanced',
+  mastered: 'Mastered',
+};
+
+/** Warm, non-punitive encouragement copy for off-day / warm-up runs (< 50%). */
+function offDayEncouragement(normalizedResult: number): string {
+  if (normalizedResult < 0.25) {
+    return 'Every run builds the habit — your brain is warming up.';
+  }
+  return 'Solid practice — steady reps build lasting sharpness.';
+}
 
 /** Persistence lifecycle mirrored from the game reducers' `persistState`. */
 export type GameResultsPersistState = 'idle' | 'started' | 'succeeded' | 'failed';
@@ -95,6 +114,16 @@ export interface GameResultsProps {
   readonly persistState?: GameResultsPersistState;
   /** Persistence failure detail (shown alongside the error line). */
   readonly lastError?: string | null;
+  /** Explicit retry callback when primary DB session persistence fails. */
+  readonly onRetrySave?: () => void | Promise<void>;
+  /** Optional difficulty level (auto-inherited from `<GameHost>` when omitted). */
+  readonly difficulty?: DifficultyLevel | null;
+  /** Optional true accuracy (0..1 or 0..100) for workout handoff without mislabeling composite score. */
+  readonly accuracy?: number | null;
+  /** Optional override indicating this run set or raised the Personal Best. */
+  readonly isPersonalBest?: boolean;
+  /** Optional override for the Mastery next-step line. */
+  readonly masteryStep?: string | null;
   /** Authoritative XP/coin outcome for the reward moment. */
   readonly reward?: GameResultsReward;
   /**
@@ -116,6 +145,10 @@ export function GameResults({
   forced = false,
   persistState = 'idle',
   lastError = null,
+  onRetrySave,
+  difficulty: difficultyProp,
+  isPersonalBest: isPersonalBestProp,
+  masteryStep: masteryStepProp,
   reward,
   workout,
   onRestart,
@@ -124,14 +157,137 @@ export function GameResults({
 }: GameResultsProps) {
   const t = useBrioTheme();
   const mintOn = (t as { mintOn?: string }).mintOn ?? '#FFFFFF';
+  const hostContext = useGameHostResultsContext();
+  const effectiveDifficulty = difficultyProp ?? hostContext?.difficulty ?? null;
   const definition = getGameDefinition(gameId);
   const world = getBrioWorldByCategory(definition?.primaryCategory);
+
+  // Explicit Retry Save recovery state when primary DB persistence fails.
+  // Keyed by session identity + persistState so a new session or state reset
+  // discards stale retry state by derivation without setState-in-effect.
+  const hostSessionId = hostContext?.sessionId ?? null;
+  const retryScopeKey = `${gameId}:${hostSessionId ?? 'standalone'}:${persistState}`;
+  const [retrySnapshot, setRetrySnapshot] = useState<{
+    readonly key: string;
+    readonly status: 'idle' | 'retrying' | 'succeeded' | 'failed';
+    readonly error: string | null;
+    readonly reward: GameResultsReward | null;
+  } | null>(null);
+  const activeRetry =
+    persistState === 'failed' &&
+    retrySnapshot !== null &&
+    retrySnapshot.key === retryScopeKey
+      ? retrySnapshot
+      : null;
+  const retryState = activeRetry?.status ?? 'idle';
+  const retryError = activeRetry?.error ?? null;
+  const retryReward = activeRetry?.reward ?? null;
+
+  const effectivePersistState: GameResultsPersistState =
+    persistState === 'failed' && retryState === 'succeeded'
+      ? 'succeeded'
+      : persistState === 'failed' && retryState === 'retrying'
+        ? 'started'
+        : persistState;
+  const effectiveError = retryError ?? lastError;
+
+  const inputRewardXp = reward?.xp;
+  const inputRewardCoins = reward?.coins;
+
+  const handleRetrySave = useCallback(() => {
+    if (retryState === 'retrying') return;
+    setRetrySnapshot({
+      key: retryScopeKey,
+      status: 'retrying',
+      error: null,
+      reward: null,
+    });
+    void (async () => {
+      try {
+        if (onRetrySave) {
+          await onRetrySave();
+          setRetrySnapshot({
+            key: retryScopeKey,
+            status: 'idle',
+            error: null,
+            reward: null,
+          });
+          return;
+        }
+        if (!hostSessionId) {
+          setRetrySnapshot({
+            key: retryScopeKey,
+            status: 'failed',
+            error: 'Unable to retry automatically — play another round or try again.',
+            reward: null,
+          });
+          return;
+        }
+        const now = Date.now();
+        const normalized =
+          normalizedResult !== undefined && Number.isFinite(normalizedResult)
+            ? Math.max(0, Math.min(1, normalizedResult))
+            : 0;
+        const optimisticXp = Math.max(0, Math.round(inputRewardXp ?? 0));
+        const res = await getDb().sessions.completeSession({
+          session: {
+            id: hostSessionId,
+            gameId,
+            gameVersion: 1,
+            generatorVersion: 1,
+            scoringVersion: 1,
+            seed: 0,
+            difficulty: {
+              level: effectiveDifficulty ?? 'normal',
+              challengeRating: 0.5,
+              parameters: {},
+            },
+            rawResult: {
+              retriedFromResults: true,
+              normalizedResult: normalized,
+            },
+            normalizedResult: normalized,
+            xp: optimisticXp,
+            startedAt: now,
+            completedAt: now,
+            durationMs: 0,
+          },
+        });
+        setRetrySnapshot({
+          key: retryScopeKey,
+          status: 'succeeded',
+          error: null,
+          reward: {
+            xp: res.completionOutcome?.xp ?? res.session.xp ?? optimisticXp,
+            coins: res.completionOutcome?.currency ?? inputRewardCoins ?? 0,
+          },
+        });
+      } catch (error: unknown) {
+        setRetrySnapshot({
+          key: retryScopeKey,
+          status: 'failed',
+          error: error instanceof Error ? error.message : String(error),
+          reward: null,
+        });
+      }
+    })();
+  }, [
+    effectiveDifficulty,
+    gameId,
+    hostSessionId,
+    inputRewardCoins,
+    inputRewardXp,
+    normalizedResult,
+    onRetrySave,
+    retryScopeKey,
+    retryState,
+  ]);
 
   // Dev-only perf seam (campaign 010, debt D4): bracket the session-completion
   // DB write as observed through the persistence lifecycle.
   const persistMeasureRef = useRef<PerfMeasure | null>(null);
   useEffect(() => {
-    if (persistState === 'started') {
+    if (effectivePersistState === 'started') {
       if (persistMeasureRef.current === null) {
         persistMeasureRef.current = trackSessionPersist(gameId);
       }
@@ -140,21 +296,26 @@ export function GameResults({
     const open = persistMeasureRef.current;
     if (open !== null) {
       persistMeasureRef.current = null;
-      open.end({ outcome: persistState === 'idle' ? 'superseded' : persistState });
+      open.end({
+        outcome: effectivePersistState === 'idle' ? 'superseded' : effectivePersistState,
+      });
     }
-  }, [persistState, gameId]);
+  }, [effectivePersistState, gameId]);
 
-  // ---- Campaign 023 reward moment.
+  // ---- Campaign 023 / 081 unified Peak-End reward moment (single render, no duplicate cards).
   const prefersReducedMotion = usePrefersReducedMotion();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const rewardFiredRef = useRef(false);
 
-  const rewardXp = reward?.xp ?? 0;
-  const rewardCoins = reward?.coins ?? 0;
+  const effectiveReward = retryReward ?? reward;
+  const rewardXp = effectiveReward?.xp ?? 0;
+  const rewardCoins = effectiveReward?.coins ?? 0;
   const showReward =
-    persistState === 'succeeded' && reward !== undefined && (rewardXp > 0 || rewardCoins > 0);
+    effectivePersistState === 'succeeded' &&
+    effectiveReward !== undefined &&
+    (rewardXp > 0 || rewardCoins > 0);
 
-  // ---- Campaign 055 honest result logic.
+  // ---- Campaign 055 / 081 honest Peak-End outcome logic.
   const hasScore = normalizedResult !== undefined && Number.isFinite(normalizedResult);
   const band = hasScore ? performanceBand(normalizedResult) : null;
   const headline = title ?? band?.label ?? 'Session complete';
@@ -162,9 +323,61 @@ export function GameResults({
     band !== null && (band.label === 'Outstanding' || band.label === 'Strong run');
   const isCelebrate = hasScore && normalizedResult >= 0.72;
   const weakOutcome = band !== null && !strongOutcome && band.label !== 'Session complete';
+  const isOffDay = hasScore && normalizedResult < 0.5;
+  const inChallengeZone =
+    effectiveDifficulty === 'adaptive' &&
+    hasScore &&
+    normalizedResult >= 0.72 &&
+    normalizedResult <= 0.88;
+
+  // Lightweight read of real Mastery progress & Personal Best after save succeeds.
+  const [dbProgress, setDbProgress] = useState<{
+    readonly isPersonalBest: boolean;
+    readonly masteryStep: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (persistState === 'idle' || persistState === 'started') {
+    if (
+      effectivePersistState !== 'succeeded' ||
+      (isPersonalBestProp !== undefined && masteryStepProp !== undefined)
+    ) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const db = getDb();
+        if (typeof db?.sessions?.getMasteryInputByGame !== 'function') {
+          return;
+        }
+        const input = await db.sessions.getMasteryInputByGame(gameId);
+        if (cancelled || !input) return;
+        const summary = computeMastery(input);
+        const tierLabel = MASTERY_TIER_LABEL[summary.tier];
+        const masteryStep =
+          summary.nextMilestone !== null
+            ? `${tierLabel} · ${summary.nextMilestone}`
+            : `${tierLabel} · Top tier reached`;
+        const isPb =
+          hasScore &&
+          normalizedResult >= 0.5 &&
+          input.sessions >= 1 &&
+          normalizedResult >= input.bestNormalized - 1e-6;
+        setDbProgress({ isPersonalBest: isPb, masteryStep });
+      } catch {
+        // Bare test harness or unavailable DB: omit optional mastery readout silently.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectivePersistState, gameId, hasScore, isPersonalBestProp, masteryStepProp, normalizedResult]);
+
+  const showPersonalBest = isPersonalBestProp ?? dbProgress?.isPersonalBest ?? false;
+  const resolvedMasteryStep = masteryStepProp !== undefined ? masteryStepProp : dbProgress?.masteryStep ?? null;
+
+  useEffect(() => {
+    if (effectivePersistState === 'idle' || effectivePersistState === 'started') {
       rewardFiredRef.current = false;
       entrance.setValue(0);
       return;
@@ -186,7 +399,7 @@ export function GameResults({
         useNativeDriver: Platform.OS !== 'web',
       }),
     );
-  }, [persistState, showReward, prefersReducedMotion, entrance, weakOutcome]);
+  }, [effectivePersistState, showReward, prefersReducedMotion, entrance, weakOutcome]);
 
   const rewardAnimatedStyle = useMemo(
     () => ({
@@ -216,7 +429,7 @@ export function GameResults({
     if (workout !== undefined || !launchOwnsThisGame) {
       return;
     }
-    if (persistState !== 'succeeded') {
+    if (effectivePersistState !== 'succeeded') {
       advancedLaunchRef.current = null;
       return;
     }
@@ -249,7 +462,7 @@ export function GameResults({
     return () => {
       cancelled = true;
     };
-  }, [persistState, workout, launchOwnsThisGame, workoutLaunch, gameId, advanceAttempt]);
+  }, [effectivePersistState, workout, launchOwnsThisGame, workoutLaunch, gameId, advanceAttempt]);
 
   const retryWorkoutAdvance = useCallback(() => {
     if (advanceError === null) return;
@@ -258,7 +471,7 @@ export function GameResults({
     setAdvanceAttempt((attempt) => attempt + 1);
   }, [advanceError]);
 
-  const succeeded = persistState === 'succeeded';
+  const succeeded = effectivePersistState === 'succeeded';
   const nextGameId =
     workout !== undefined
       ? workout.nextGameId
@@ -279,11 +492,8 @@ export function GameResults({
   const nextWorld = nextGameDef ? getBrioWorldByCategory(nextGameDef.primaryCategory) : null;
   const scorePercent = hasScore ? Math.round(normalizedResult * 100) : 0;
   const heroArt = isCelebrate ? BRIO_ART.heroVictoryChest : world.art;
-  const showConfetti =
-    isCelebrate ||
-    strongOutcome ||
-    showWorkoutComplete ||
-    (!hasScore && persistState !== 'failed');
+  // Single honest confetti burst gated strictly to strong runs (>= 72%) or workout completion.
+  const showConfetti = isCelebrate || strongOutcome || showWorkoutComplete;
 
   const nextPosition = nextProvenance ? nextProvenance.legIndex + 1 : null;
   const workoutTotalGames =
@@ -329,11 +539,13 @@ export function GameResults({
               : '0 10px 28px rgba(56, 40, 24, 0.10)',
           },
         ]}>
-        <ConfettiBurst
-          trigger={showConfetti ? 1 : 0}
-          count={18}
-          radius={96}
-        />
+        {showConfetti ? (
+          <ConfettiBurst
+            trigger={1}
+            count={18}
+            radius={96}
+          />
+        ) : null}
 
         {/* Painted realm emblem header banner */}
         <View
@@ -428,72 +640,193 @@ export function GameResults({
                 themeColor="text"
                 testID={testId(gameId, 'result-performance')}
               />
+              <Text
+                style={[
+                  styles.scoreLabelCaption,
+                  { color: t.inkMuted, fontFamily: BrioFonts.display },
+                ]}>
+                Score
+              </Text>
+            </View>
+          ) : null}
+
+          {isOffDay && hasScore ? (
+            <View
+              testID={testId(gameId, 'off-day-copy')}
+              style={[
+                styles.offDayCard,
+                {
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.offDayText,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                {offDayEncouragement(normalizedResult)}
+              </Text>
+            </View>
+          ) : null}
+
+          {inChallengeZone || showPersonalBest ? (
+            <View style={styles.highlightBadgesRow}>
+              {inChallengeZone ? (
+                <View
+                  testID={testId(gameId, 'challenge-zone-badge')}
+                  style={[
+                    styles.highlightPill,
+                    {
+                      backgroundColor: t.mintSoft,
+                      borderColor: hexAlpha(t.mint, t.dark ? 0.5 : 0.36),
+                    },
+                  ]}>
+                  <Compass size={13} color={t.mintText} strokeWidth={2.4} />
+                  <Text
+                    style={[
+                      styles.highlightPillText,
+                      { color: t.mintText, fontFamily: BrioFonts.display },
+                    ]}>
+                    In the Challenge Zone
+                  </Text>
+                </View>
+              ) : null}
+              {showPersonalBest ? (
+                <View
+                  testID={testId(gameId, 'personal-best-badge')}
+                  style={[
+                    styles.highlightPill,
+                    {
+                      backgroundColor: t.amberSoft,
+                      borderColor: hexAlpha(t.amber, t.dark ? 0.5 : 0.36),
+                    },
+                  ]}>
+                  <Trophy size={13} color={t.amberText} strokeWidth={2.4} />
+                  <Text
+                    style={[
+                      styles.highlightPillText,
+                      { color: t.amberText, fontFamily: BrioFonts.display },
+                    ]}>
+                    Personal Best
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {resolvedMasteryStep ? (
+            <View
+              testID={testId(gameId, 'mastery-step')}
+              style={[
+                styles.masteryStepPill,
+                {
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.border,
+                },
+              ]}>
+              <Sparkles size={13} color={world.accent} strokeWidth={2.3} />
+              <Text
+                style={[
+                  styles.masteryStepText,
+                  { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                ]}>
+                {resolvedMasteryStep}
+              </Text>
             </View>
           ) : null}
 
           {showReward ? (
-            <View style={styles.rewardPillsRow}>
-              {rewardXp > 0 ? (
-                <View
-                  style={[
-                    styles.rewardPill,
-                    {
-                      backgroundColor: t.violetSoft,
-                      borderColor: hexAlpha(t.violet, t.dark ? 0.52 : 0.36),
-                      borderBottomColor: hexAlpha(t.violetLip, t.dark ? 0.65 : 0.42),
-                    },
-                  ]}>
-                  <Zap size={14} color={t.violetText} strokeWidth={2.4} />
-                  <Text
+            <Animated.View
+              testID={testId(gameId, 'reward')}
+              accessibilityLiveRegion="polite"
+              style={[styles.unifiedRewardBlock, rewardAnimatedStyle]}>
+              <Text
+                style={[
+                  styles.eyebrowText,
+                  { color: t.inkMuted, fontFamily: BrioFonts.display },
+                ]}>
+                Reward
+              </Text>
+              <View style={styles.rewardPillsRow}>
+                {rewardXp > 0 ? (
+                  <View
                     style={[
-                      styles.rewardPillText,
-                      { color: t.violetText, fontFamily: BrioFonts.monoBold },
+                      styles.rewardPill,
+                      {
+                        backgroundColor: t.violetSoft,
+                        borderColor: hexAlpha(t.violet, t.dark ? 0.52 : 0.36),
+                        borderBottomColor: hexAlpha(t.violetLip, t.dark ? 0.65 : 0.42),
+                      },
                     ]}>
-                    +{Math.round(rewardXp)} XP
-                  </Text>
-                </View>
-              ) : null}
-              {rewardCoins > 0 ? (
-                <View
-                  style={[
-                    styles.rewardPill,
-                    {
-                      backgroundColor: t.amberSoft,
-                      borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.38),
-                      borderBottomColor: hexAlpha(t.amberLip, t.dark ? 0.65 : 0.42),
-                    },
-                  ]}>
-                  <Coins size={14} color={t.amberText} strokeWidth={2.4} />
-                  <Text
+                    <Zap size={14} color={t.violetText} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.rewardPillText,
+                        { color: t.violetText, fontFamily: BrioFonts.monoBold },
+                      ]}>
+                      +{Math.round(rewardXp)} XP
+                    </Text>
+                  </View>
+                ) : null}
+                {rewardCoins > 0 ? (
+                  <View
                     style={[
-                      styles.rewardPillText,
-                      { color: t.amberText, fontFamily: BrioFonts.monoBold },
+                      styles.rewardPill,
+                      {
+                        backgroundColor: t.amberSoft,
+                        borderColor: hexAlpha(t.amber, t.dark ? 0.52 : 0.38),
+                        borderBottomColor: hexAlpha(t.amberLip, t.dark ? 0.65 : 0.42),
+                      },
                     ]}>
-                    +{Math.round(rewardCoins)} coins
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+                    <Coins size={14} color={t.amberText} strokeWidth={2.4} />
+                    <Text
+                      style={[
+                        styles.rewardPillText,
+                        { color: t.amberText, fontFamily: BrioFonts.monoBold },
+                      ]}>
+                      +{Math.round(rewardCoins)} coin{Math.round(rewardCoins) === 1 ? '' : 's'}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                style={[
+                  styles.rewardSavedCaption,
+                  { color: t.inkMuted, fontFamily: BrioFonts.sans },
+                ]}>
+                Progress saved
+              </Text>
+            </Animated.View>
           ) : null}
 
           {badge ? <View style={styles.badgeSlot}>{badge}</View> : null}
         </View>
       </View>
 
-      {persistState === 'failed' ? (
+      {effectivePersistState === 'failed' ? (
         <TactileCard
           backgroundColor={t.coralSoft}
           borderColor={hexAlpha(t.coral, 0.38)}
           lipColor={hexAlpha(t.coralLip, 0.36)}
           padding={14}
-          radius={18}>
+          radius={18}
+          style={styles.persistErrorCard}>
           <ThemedText
             type="small"
             themeColor="dangerText"
             testID={testId(gameId, 'persist-error')}
             accessibilityLiveRegion="polite">
-            Your session could not be saved. {lastError ?? ''}
+            Your session could not be saved. {effectiveError ?? ''}
           </ThemedText>
+          <TactileButton
+            testID={testId(gameId, 'persist-retry')}
+            label={retryState === 'retrying' ? 'Saving…' : 'Retry Save'}
+            tone="primary"
+            compact
+            disabled={retryState === 'retrying'}
+            onPress={handleRetrySave}
+          />
         </TactileCard>
       ) : null}
 
@@ -541,22 +874,6 @@ export function GameResults({
             This workout is saved. Nice work.
           </Text>
         </View>
-      ) : null}
-
-      {showReward ? (
-        <SessionResultRewardCard
-          testID={testId(gameId, 'reward')}
-          reward={{
-            xp: rewardXp,
-            coins: rewardCoins,
-            caption: 'Progress saved',
-            tone: strongOutcome ? 'success' : 'neutral',
-            animatedStyle: rewardAnimatedStyle,
-            celebrate: strongOutcome,
-            confettiSeed: `reward-${gameId}`,
-            confettiCount: 14,
-          }}
-        />
       ) : null}
 
       {showNextGame ? (
@@ -788,13 +1105,82 @@ const styles = StyleSheet.create({
   scoreBlock: {
     alignItems: 'center',
     marginTop: 2,
+    gap: 2,
+  },
+  scoreLabelCaption: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
+  offDayCard: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 4,
+    maxWidth: '100%',
+  },
+  offDayText: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  highlightBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  highlightPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  highlightPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  masteryStepPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 2,
+    maxWidth: '100%',
+  },
+  masteryStepText: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  unifiedRewardBlock: {
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  rewardSavedCaption: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  persistErrorCard: {
+    gap: 10,
   },
   rewardPillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 9,
-    marginTop: 6,
   },
   rewardPill: {
     flexDirection: 'row',

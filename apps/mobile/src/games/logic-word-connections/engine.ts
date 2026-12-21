@@ -11,8 +11,8 @@
 import { createRng, type DifficultyLevel } from '@/sdk';
 
 export const GAME_ID = 'logic-word-connections';
-export const GAME_VERSION = '1.0.1';
-export const GENERATOR_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
+export const GENERATOR_VERSION = '1.1.0';
 export const CONTENT_VERSION = '1.0.0';
 export { SCORING_VERSION } from './versions';
 export const GROUP_SIZE = 4;
@@ -56,6 +56,102 @@ export interface ConnectionsBoard {
   readonly groups: readonly BoardGroup[];
   readonly tiles: readonly BoardTile[];
   readonly maxMistakes: number;
+  readonly adaptiveLevel?: number;
+}
+
+export interface AdaptiveConnectionsProfile {
+  readonly level: number;
+  readonly groupCount: number;
+  readonly maxMistakes: number;
+  readonly tierPlan: readonly CategoryTier[];
+  readonly challengeRating: number;
+}
+
+export const CONNECTIONS_ADAPTIVE_START_LEVEL = 2;
+
+/**
+ * 5-step adaptive category-tier & mistake-budget ladder for Fourfold Links.
+ * Distinct from fixed `normal` ([0,1,2,3], 4 mistakes) and adapts smoothly
+ * from supportive 5-mistake boards up to tight 3-mistake Wordplay boards.
+ */
+export const CONNECTIONS_ADAPTIVE_PROFILES: readonly AdaptiveConnectionsProfile[] = Object.freeze([
+  { level: 0, groupCount: 4, maxMistakes: 5, tierPlan: [0, 0, 1, 1], challengeRating: 0.22 },
+  { level: 1, groupCount: 4, maxMistakes: 5, tierPlan: [0, 1, 1, 2], challengeRating: 0.38 },
+  { level: 2, groupCount: 4, maxMistakes: 4, tierPlan: [0, 1, 2, 2], challengeRating: 0.54 },
+  { level: 3, groupCount: 4, maxMistakes: 4, tierPlan: [1, 2, 2, 3], challengeRating: 0.74 },
+  { level: 4, groupCount: 4, maxMistakes: 3, tierPlan: [2, 2, 3, 3], challengeRating: 0.94 },
+]);
+
+export function getAdaptiveConnectionsProfile(level: number): AdaptiveConnectionsProfile {
+  const clamped = Math.max(
+    0,
+    Math.min(CONNECTIONS_ADAPTIVE_PROFILES.length - 1, Math.round(level)),
+  );
+  return CONNECTIONS_ADAPTIVE_PROFILES[clamped];
+}
+
+export function adaptiveLevelFromRating(rating: number | undefined): number {
+  if (rating === undefined || !Number.isFinite(rating)) {
+    return CONNECTIONS_ADAPTIVE_START_LEVEL;
+  }
+  const clamped = Math.max(0, Math.min(1, rating));
+  return Math.round(clamped * (CONNECTIONS_ADAPTIVE_PROFILES.length - 1));
+}
+
+export function nextAdaptiveConnectionsLevel(
+  currentLevel: number,
+  params: {
+    readonly won: boolean;
+    readonly mistakesUsed: number;
+    readonly maxMistakes: number;
+    readonly groupsSolved: number;
+    readonly totalGroups: number;
+  },
+): number {
+  const clamped = Math.max(
+    0,
+    Math.min(CONNECTIONS_ADAPTIVE_PROFILES.length - 1, Math.round(currentLevel)),
+  );
+  if (params.won && params.mistakesUsed <= 1) {
+    return Math.min(CONNECTIONS_ADAPTIVE_PROFILES.length - 1, clamped + 1);
+  }
+  if (!params.won || params.groupsSolved < Math.max(1, params.totalGroups - 1)) {
+    return Math.max(0, clamped - 1);
+  }
+  return clamped;
+}
+
+export function computeAdaptiveConnectionsChallengeRating(params: {
+  readonly adaptiveLevel: number;
+  readonly board: ConnectionsBoard;
+  readonly solvedGroups: readonly BoardGroup[];
+  readonly mistakesRemaining: number;
+  readonly maxMistakes: number;
+  readonly lifelineGranted: boolean;
+}): number {
+  const profile = getAdaptiveConnectionsProfile(params.adaptiveLevel);
+  const avgTierNorm =
+    params.board.groups.length > 0
+      ? params.board.groups.reduce((sum, g) => sum + g.tier, 0) /
+        (params.board.groups.length * 3)
+      : 0.5;
+  const totalGroups = Math.max(1, params.board.groups.length);
+  const won = params.solvedGroups.length >= totalGroups;
+  const mistakesUsed = Math.max(0, params.maxMistakes - params.mistakesRemaining);
+  const performanceDelta = won
+    ? mistakesUsed === 0
+      ? 0.08
+      : mistakesUsed === 1
+        ? 0.04
+        : 0
+    : -0.08;
+  const lifelinePenalty = params.lifelineGranted ? -0.06 : 0;
+  const blended =
+    profile.challengeRating * 0.65 +
+    avgTierNorm * 0.35 +
+    performanceDelta +
+    lifelinePenalty;
+  return Math.max(0.15, Math.min(1, Math.round(blended * 1000) / 1000));
 }
 
 export type SubmissionOutcome =
@@ -383,7 +479,10 @@ export const CATEGORY_LIBRARY: readonly CategoryDefinition[] = [
   },
 ];
 
-export function difficultyConfigFor(difficulty: DifficultyLevel): DifficultyConfig {
+export function difficultyConfigFor(
+  difficulty: DifficultyLevel,
+  adaptiveLevel: number = CONNECTIONS_ADAPTIVE_START_LEVEL,
+): DifficultyConfig {
   switch (difficulty) {
     case 'easy':
       return {
@@ -409,14 +508,16 @@ export function difficultyConfigFor(difficulty: DifficultyLevel): DifficultyConf
         maxMistakes: 3,
         tierPlan: [2, 2, 3, 3],
       };
-    case 'adaptive':
+    case 'adaptive': {
+      const profile = getAdaptiveConnectionsProfile(adaptiveLevel);
       return {
         level: 'adaptive',
         label: 'Adaptive',
-        groupCount: 4,
-        maxMistakes: 4,
-        tierPlan: [0, 1, 2, 3],
+        groupCount: profile.groupCount,
+        maxMistakes: profile.maxMistakes,
+        tierPlan: profile.tierPlan,
       };
+    }
     case 'normal':
     default:
       return {
@@ -452,9 +553,14 @@ function hasAnyPreGroupedRow(tiles: readonly BoardTile[]): boolean {
 export function buildConnectionsBoard(
   seed: string,
   difficulty: DifficultyLevel,
+  adaptiveLevel: number = CONNECTIONS_ADAPTIVE_START_LEVEL,
 ): ConnectionsBoard {
-  const config = difficultyConfigFor(difficulty);
-  const rng = createRng(`${seed}::${difficulty}::${GENERATOR_VERSION}`);
+  const config = difficultyConfigFor(difficulty, adaptiveLevel);
+  const resolvedAdaptiveLevel =
+    difficulty === 'adaptive' ? getAdaptiveConnectionsProfile(adaptiveLevel).level : undefined;
+  const rng = createRng(
+    `${seed}::${difficulty}${resolvedAdaptiveLevel !== undefined ? `::lvl${resolvedAdaptiveLevel}` : ''}::${GENERATOR_VERSION}`,
+  );
 
   const chosen: CategoryDefinition[] = [];
   const usedCategoryIds = new Set<string>();
@@ -538,6 +644,7 @@ export function buildConnectionsBoard(
     groups,
     tiles: shuffledTiles,
     maxMistakes: config.maxMistakes,
+    adaptiveLevel: resolvedAdaptiveLevel,
   };
 }
 

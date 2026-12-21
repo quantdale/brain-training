@@ -2,7 +2,7 @@
  * Brain Training — Celestial Observatory & Mind Atlas Screen.
  *
  * Monument Valley × Alto's Odyssey inspired celestial observatory combining
- * the Brain Index hero medallion, an 8-axis glowing Celestial Astrolabe radar
+ * the Skill Rating hero medallion, an 8-axis glowing Celestial Astrolabe radar
  * with interactive realm spotlighting, 7-day luminous energy towers, a 12-week
  * jewel consistency mosaic, and recent expeditions — backed by the canonical
  * local SQLite journal.
@@ -14,17 +14,21 @@ import {
   Calendar,
   Compass,
   Flame,
+  Info,
   Layers,
   Sparkles,
+  X,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +45,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import {
+  computeComposite,
   levelForXp,
   levelProgress,
   xpForNextLevel,
@@ -74,14 +79,16 @@ import {
   useBrioTheme,
 } from '../theme';
 
-const RADAR_SIZE = 296;
-const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_MAX_R = 86;
-const RADAR_LABEL_R = 114;
+const RADAR_BASE_SIZE = 296;
+const RADAR_MIN_SIZE = 220;
+const RADAR_BASE_MAX_R = 86;
+const RADAR_BASE_LABEL_R = 114;
+const RADAR_PILL_HEIGHT = 32;
 const RADAR_RINGS = [0.25, 0.5, 0.75, 1] as const;
 const ASTROLABE_TICKS = 16;
 const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 const BAR_TRACK_HEIGHT = 76;
+const ATLAS_DOMAINS: readonly string[] = BRIO_WORLDS.map((world) => world.category);
 
 interface HeatmapCell {
   readonly key: string;
@@ -106,17 +113,22 @@ function normalizeRatingRadius(rating: number | null): number {
   return Math.max(0.24, Math.min(1, 0.24 + ratio * 0.76));
 }
 
-function polarPoint(index: number, total: number, radius: number): { x: number; y: number } {
+function polarPoint(
+  index: number,
+  total: number,
+  radius: number,
+  center: number,
+): { x: number; y: number } {
   const angle = -Math.PI / 2 + (index * 2 * Math.PI) / total;
   return {
-    x: RADAR_CENTER + Math.cos(angle) * radius,
-    y: RADAR_CENTER + Math.sin(angle) * radius,
+    x: center + Math.cos(angle) * radius,
+    y: center + Math.sin(angle) * radius,
   };
 }
 
-function octagonPoints(radius: number): string {
+function octagonPoints(radius: number, center: number): string {
   return Array.from({ length: 8 }, (_, idx) => {
-    const pt = polarPoint(idx, 8, radius);
+    const pt = polarPoint(idx, 8, radius, center);
     return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
   }).join(' ');
 }
@@ -174,6 +186,7 @@ function formatRelativeDate(timestamp: number, nowMs: number): string {
 export default function BrioStatsScreen() {
   const t = useBrioTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const hapticsEnabled = useBrioHapticsEnabled();
   const journal = useBrioJournal();
   const d = journal.data;
@@ -181,6 +194,17 @@ export default function BrioStatsScreen() {
 
   const [selectedDomainKey, setSelectedDomainKey] = useState<DomainName>('memory');
   const [selectedCellKey, setSelectedCellKey] = useState<string | null>(null);
+  const [ratingInfoVisible, setRatingInfoVisible] = useState(false);
+
+  const radarSize = Math.max(
+    RADAR_MIN_SIZE,
+    Math.min(RADAR_BASE_SIZE, Math.floor(windowWidth - 76)),
+  );
+  const radarCenter = radarSize / 2;
+  const radarScale = radarSize / RADAR_BASE_SIZE;
+  const radarMaxR = Math.round(RADAR_BASE_MAX_R * radarScale);
+  const radarLabelR = Math.round(RADAR_BASE_LABEL_R * radarScale);
+  const radarPillWidth = Math.max(56, Math.round(68 * radarScale));
 
   const nowMs = useMemo(() => {
     const latest = d.recent[0]?.completedAt ?? 0;
@@ -217,23 +241,29 @@ export default function BrioStatsScreen() {
     return map;
   }, [d.ratings]);
 
-  const { brainIndex, ratedCount } = useMemo(() => {
-    let sum = 0;
+  const { skillRating, ratedCount } = useMemo(() => {
     let count = 0;
 
     for (const world of BRIO_WORLDS) {
       const entry = ratingByCategory.get(world.category);
       if (entry && entry.sessions > 0) {
-        sum += entry.rating;
         count += 1;
       }
     }
 
+    if (count === 0) {
+      return {
+        skillRating: null,
+        ratedCount: 0,
+      };
+    }
+
+    const canonical = computeComposite(d.ratings, ATLAS_DOMAINS, nowMs);
     return {
-      brainIndex: count > 0 ? Math.round(sum / count) : null,
+      skillRating: canonical.composite,
       ratedCount: count,
     };
-  }, [ratingByCategory]);
+  }, [d.ratings, nowMs, ratingByCategory]);
 
   const radarVertices = useMemo(
     () =>
@@ -242,9 +272,9 @@ export default function BrioStatsScreen() {
         const rated = entry !== undefined && entry.sessions > 0;
         const ratingValue = rated ? Math.round(entry.rating) : null;
         const ratio = normalizeRatingRadius(ratingValue);
-        const point = polarPoint(index, BRIO_WORLDS.length, ratio * RADAR_MAX_R);
-        const outer = polarPoint(index, BRIO_WORLDS.length, RADAR_MAX_R);
-        const labelPos = polarPoint(index, BRIO_WORLDS.length, RADAR_LABEL_R);
+        const point = polarPoint(index, BRIO_WORLDS.length, ratio * radarMaxR, radarCenter);
+        const outer = polarPoint(index, BRIO_WORLDS.length, radarMaxR, radarCenter);
+        const labelPos = polarPoint(index, BRIO_WORLDS.length, radarLabelR, radarCenter);
         return {
           world,
           rating: ratingValue,
@@ -254,7 +284,7 @@ export default function BrioStatsScreen() {
           labelPos,
         };
       }),
-    [ratingByCategory],
+    [radarCenter, radarLabelR, radarMaxR, ratingByCategory],
   );
 
   const polygonPoints = useMemo(
@@ -263,19 +293,19 @@ export default function BrioStatsScreen() {
   );
 
   const ringPolygons = useMemo(
-    () => RADAR_RINGS.map((ring) => ({ ring, points: octagonPoints(RADAR_MAX_R * ring) })),
-    [],
+    () => RADAR_RINGS.map((ring) => ({ ring, points: octagonPoints(radarMaxR * ring, radarCenter) })),
+    [radarCenter, radarMaxR],
   );
 
   const astrolabeTicks = useMemo(
     () =>
       Array.from({ length: ASTROLABE_TICKS }, (_, idx) => {
         const major = idx % 2 === 0;
-        const inner = polarPoint(idx, ASTROLABE_TICKS, RADAR_MAX_R + 3.5);
-        const outer = polarPoint(idx, ASTROLABE_TICKS, RADAR_MAX_R + (major ? 8.5 : 6));
+        const inner = polarPoint(idx, ASTROLABE_TICKS, radarMaxR + 3.5, radarCenter);
+        const outer = polarPoint(idx, ASTROLABE_TICKS, radarMaxR + (major ? 8.5 : 6), radarCenter);
         return { idx, major, inner, outer };
       }),
-    [],
+    [radarCenter, radarMaxR],
   );
 
   const selectedVertex = useMemo(
@@ -489,7 +519,7 @@ export default function BrioStatsScreen() {
             <ThemeSwitchPill />
           </View>
 
-          {/* 2. Hero Celestial Index Card */}
+          {/* 2. Hero Skill Rating Card */}
           <TactileCard
             padding={20}
             radius={24}
@@ -512,14 +542,33 @@ export default function BrioStatsScreen() {
                         fontFamily: BrioFonts.sans,
                       },
                     ]}>
-                    BRAIN INDEX
+                    Skill Rating
                   </Text>
+                  <Pressable
+                    onPress={() => {
+                      fireSelectionHaptic();
+                      setRatingInfoVisible(true);
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="How Practice and Ratings Work"
+                    testID="brio-rating-info-btn"
+                    style={({ pressed }) => [
+                      styles.ratingInfoPill,
+                      {
+                        backgroundColor: t.surfaceAlt,
+                        borderColor: t.border,
+                      },
+                      pressed && styles.pressedFade,
+                    ]}>
+                    <Info size={12} color={t.inkSecondary} strokeWidth={2.2} />
+                  </Pressable>
                 </View>
 
                 <View style={styles.heroScoreLine} testID="brio-index-value">
-                  {brainIndex !== null ? (
+                  {skillRating !== null ? (
                     <AnimatedScore
-                      value={brainIndex}
+                      value={skillRating}
                       style={[
                         styles.heroScoreNum,
                         { color: heroScoreColor, fontFamily: BrioFonts.monoBold },
@@ -637,7 +686,7 @@ export default function BrioStatsScreen() {
                     styles.metricLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Sessions
+                  {d.totalSessions === 1 ? 'Session' : 'Sessions'}
                 </Text>
               </View>
 
@@ -666,7 +715,7 @@ export default function BrioStatsScreen() {
                     styles.metricLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
                   ]}>
-                  Active Days
+                  {activeDays === 1 ? 'Active Day' : 'Active Days'}
                 </Text>
               </View>
 
@@ -734,13 +783,15 @@ export default function BrioStatsScreen() {
               </View>
             </View>
 
-            {/* 296×296 Glowing Celestial Astrolabe */}
+            {/* Responsive Glowing Celestial Astrolabe */}
             <View style={styles.radarHost} testID="brio-mind-map-radar">
-              <View style={styles.radarStage}>
+              <View
+                style={[styles.radarStage, { width: radarSize, height: radarSize }]}
+                testID="brio-mind-map-stage">
                 <Svg
-                  width={RADAR_SIZE}
-                  height={RADAR_SIZE}
-                  viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}>
+                  width={radarSize}
+                  height={radarSize}
+                  viewBox={`0 0 ${radarSize} ${radarSize}`}>
                   <Defs>
                     <RadialGradient
                       id="astrolabeCoreGlow"
@@ -797,25 +848,25 @@ export default function BrioStatsScreen() {
 
                   {/* Soft Celestial Nebula Halo */}
                   <Circle
-                    cx={RADAR_CENTER}
-                    cy={RADAR_CENTER}
-                    r={RADAR_MAX_R + 6}
+                    cx={radarCenter}
+                    cy={radarCenter}
+                    r={radarMaxR + 6}
                     fill="url(#astrolabeCoreGlow)"
                   />
 
                   {/* Outer Engraved Golden Astrolabe Bezel + Calibration Ticks */}
                   <Circle
-                    cx={RADAR_CENTER}
-                    cy={RADAR_CENTER}
-                    r={RADAR_MAX_R + 3.5}
+                    cx={radarCenter}
+                    cy={radarCenter}
+                    r={radarMaxR + 3.5}
                     fill="none"
                     stroke={goldRingOuter}
                     strokeWidth={1.1}
                   />
                   <Circle
-                    cx={RADAR_CENTER}
-                    cy={RADAR_CENTER}
-                    r={RADAR_MAX_R * 0.62}
+                    cx={radarCenter}
+                    cy={radarCenter}
+                    r={radarMaxR * 0.62}
                     fill="none"
                     stroke={goldRing}
                     strokeWidth={0.9}
@@ -839,9 +890,9 @@ export default function BrioStatsScreen() {
                   {RADAR_RINGS.map((ring) => (
                     <Circle
                       key={`c-ring-${ring}`}
-                      cx={RADAR_CENTER}
-                      cy={RADAR_CENTER}
-                      r={RADAR_MAX_R * ring}
+                      cx={radarCenter}
+                      cy={radarCenter}
+                      r={radarMaxR * ring}
                       fill="none"
                       stroke={ring === 1 ? goldRingOuter : goldRing}
                       strokeWidth={ring === 1 ? 1.15 : 0.85}
@@ -867,8 +918,8 @@ export default function BrioStatsScreen() {
                     return (
                       <Line
                         key={`spoke-${v.world.key}`}
-                        x1={RADAR_CENTER}
-                        y1={RADAR_CENTER}
+                        x1={radarCenter}
+                        y1={radarCenter}
                         x2={v.outer.x}
                         y2={v.outer.y}
                         stroke={isSelected ? rayAccent : starRay}
@@ -880,8 +931,8 @@ export default function BrioStatsScreen() {
 
                   {/* Central Astrolabe Pivot Star */}
                   <Circle
-                    cx={RADAR_CENTER}
-                    cy={RADAR_CENTER}
+                    cx={radarCenter}
+                    cy={radarCenter}
                     r={3.2}
                     fill={t.dark ? '#FFD166' : t.amber}
                     opacity={0.7}
@@ -957,7 +1008,7 @@ export default function BrioStatsScreen() {
                     <Pressable
                       key={`hit-l-${v.world.key}`}
                       onPress={() => handleSelectDomain(v.world)}
-                      hitSlop={4}
+                      hitSlop={6}
                       accessibilityRole="button"
                       accessibilityLabel={`Select ${v.world.name}`}
                       accessibilityState={{ selected: isSelected }}
@@ -965,8 +1016,10 @@ export default function BrioStatsScreen() {
                       style={({ pressed }) => [
                         styles.radarPerimeterBtn,
                         {
-                          left: v.labelPos.x - 34,
-                          top: v.labelPos.y - 14,
+                          width: radarPillWidth,
+                          height: RADAR_PILL_HEIGHT,
+                          left: v.labelPos.x - radarPillWidth / 2,
+                          top: v.labelPos.y - RADAR_PILL_HEIGHT / 2,
                           backgroundColor: isSelected ? swatch.soft : t.surfaceAlt,
                           borderColor: isSelected ? swatch.accent : t.border,
                         },
@@ -1267,7 +1320,7 @@ export default function BrioStatsScreen() {
                       <Pressable
                         key={cell.key}
                         onPress={() => handleSelectCell(cell.key)}
-                        hitSlop={3}
+                        hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel={`${cell.dateLabel}, ${
                           cell.practiced
@@ -1469,6 +1522,114 @@ export default function BrioStatsScreen() {
           </BrioJournalReadState>
         </View>
       </ScrollView>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={ratingInfoVisible}
+        onRequestClose={() => setRatingInfoVisible(false)}>
+        <View style={styles.infoModalOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close rating info"
+            onPress={() => setRatingInfoVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.infoModalCard,
+              {
+                backgroundColor: t.surface,
+                borderColor: t.border,
+              },
+            ]}
+            testID="brio-rating-info-modal">
+            <View style={styles.infoModalHeader}>
+              <Text
+                style={[
+                  styles.infoModalTitle,
+                  { color: t.ink, fontFamily: BrioFonts.display },
+                ]}
+                testID="brio-rating-info-title">
+                How Practice &amp; Ratings Work
+              </Text>
+              <Pressable
+                onPress={() => setRatingInfoVisible(false)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                testID="brio-rating-info-x"
+                style={[
+                  styles.infoModalCloseIcon,
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
+                ]}>
+                <X size={16} color={t.inkSecondary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <View style={styles.infoModalBody}>
+              <View style={styles.infoPoint}>
+                <Text
+                  style={[
+                    styles.infoPointHeading,
+                    { color: t.ink, fontFamily: BrioFonts.semibold },
+                  ]}>
+                  Task proficiency, not IQ
+                </Text>
+                <Text
+                  style={[
+                    styles.infoPointCopy,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Ratings track your skill on these specific exercises across 8 domains (starting from 1,000). They are not medical, diagnostic, or general IQ scores.
+                </Text>
+              </View>
+
+              <View style={styles.infoPoint}>
+                <Text
+                  style={[
+                    styles.infoPointHeading,
+                    { color: t.ink, fontFamily: BrioFonts.semibold },
+                  ]}>
+                  Adaptive challenge zone
+                </Text>
+                <Text
+                  style={[
+                    styles.infoPointCopy,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Adaptive mode adjusts difficulty step by step to keep runs rewarding and well-matched. Fixed easier modes cap rating upside so higher ratings reflect harder play.
+                </Text>
+              </View>
+
+              <View style={styles.infoPoint}>
+                <Text
+                  style={[
+                    styles.infoPointHeading,
+                    { color: t.ink, fontFamily: BrioFonts.semibold },
+                  ]}>
+                  Balanced across all 8 realms
+                </Text>
+                <Text
+                  style={[
+                    styles.infoPointCopy,
+                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Your Skill Rating averages all 8 realms (unplayed realms count at 1,000), so exploring a new realm never penalizes your score, and breaks never decay your ratings.
+                </Text>
+              </View>
+            </View>
+
+            <TactileButton
+              label="Got it"
+              tone="primary"
+              compact
+              onPress={() => setRatingInfoVisible(false)}
+              testID="brio-rating-info-close"
+            />
+          </View>
+        </View>
+      </Modal>
     </BrioScreen>
   );
 }
@@ -1534,6 +1695,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.3,
+    textTransform: 'uppercase',
+  },
+  ratingInfoPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 2,
   },
   heroScoreLine: {
     flexDirection: 'row',
@@ -1561,7 +1732,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   detailsTactileBtn: {
-    height: 36,
+    minHeight: 40,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -1648,14 +1819,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   radarStage: {
-    width: RADAR_SIZE,
-    height: RADAR_SIZE,
     position: 'relative',
   },
   radarPerimeterBtn: {
     position: 'absolute',
     width: 68,
-    height: 28,
+    height: RADAR_PILL_HEIGHT,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 5,
@@ -1835,7 +2004,7 @@ const styles = StyleSheet.create({
   heatmapCell: {
     width: '100%',
     aspectRatio: 1,
-    maxWidth: 20,
+    maxWidth: 22,
     borderRadius: 5,
   },
 
@@ -1853,8 +2022,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.35,
   },
   seeAllBtn: {
+    minHeight: 40,
     paddingVertical: 4,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
   seeAllText: {
     fontSize: 13.5,
@@ -1935,5 +2106,56 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+
+  /* How Practice & Ratings Work Modal */
+  infoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 14, 24, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  infoModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 20,
+    gap: 16,
+  },
+  infoModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  infoModalTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  infoModalCloseIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoModalBody: {
+    gap: 12,
+  },
+  infoPoint: {
+    gap: 3,
+  },
+  infoPointHeading: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  infoPointCopy: {
+    fontSize: 13,
+    lineHeight: 19,
   },
 });

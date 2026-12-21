@@ -7,8 +7,8 @@
   ],
   "description": "Watch lanterns illuminate one by one on the garden grid and judge whether each pulse matches the lantern from N steps ago.",
   "sdkVersion": "0.1.0",
-  "gameVersion": "1.0.1",
-  "generatorVersion": "1.0.0",
+  "gameVersion": "1.1.0",
+  "generatorVersion": "1.1.0",
   "contentVersion": null,
   "hasTutorial": true
 }

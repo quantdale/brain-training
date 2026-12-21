@@ -176,7 +176,7 @@ export default function BrioGamesScreen() {
   }, [allGames, favoriteSet, favoritesOnly, hasQuery, normalizedQuery, selectedCategory]);
 
   const launchGame = useCallback((gameId: string) => {
-    router.push(`/game/${gameId}?difficulty=normal&skipIntro=1` as Href);
+    router.push(`/game/${gameId}?difficulty=adaptive&skipIntro=1` as Href);
   }, []);
 
   const openGameDetail = useCallback((gameId: string) => {
@@ -208,14 +208,12 @@ export default function BrioGamesScreen() {
 
   const handleLaunchCollection = useCallback(
     (collection: BrioCollection) => {
-      const target =
-        collection.gameIds
-          .map((id) => getGameDefinition(id))
-          .find((g): g is GameDefinition => Boolean(g)) ?? allGames[0];
-      if (!target) return;
-      launchGame(target.id);
+      if (collection.gameIds.length === 0) return;
+      router.push(
+        `/workout/pack-${collection.id}?games=${collection.gameIds.join(',')}&title=${encodeURIComponent(collection.title)}` as Href,
+      );
     },
-    [allGames, launchGame],
+    [],
   );
 
   const clearFilters = useCallback(() => {
@@ -258,6 +256,10 @@ export default function BrioGamesScreen() {
     if (typeof lifetime === 'number') return lifetime;
     return recentCountByGame.get(previewState.game.id) ?? 0;
   }, [journal.data.gameCounts, previewState, recentCountByGame]);
+
+  const previewMastery = previewState
+    ? (journal.data.masteryByGame?.[previewState.game.id] ?? null)
+    : null;
 
   const previewRealmRating = previewState
     ? ratingByCategory.get(previewState.game.primaryCategory)
@@ -980,6 +982,7 @@ export default function BrioGamesScreen() {
                       key={game.id}
                       game={game}
                       playedSessions={playedSessions}
+                      masteryRank={journal.data.masteryByGame?.[game.id]?.rank ?? 0}
                       width={tileWidth}
                       isFavorite={favoriteSet.has(game.id)}
                       isPreviewOpen={previewState?.game.id === game.id}
@@ -999,6 +1002,7 @@ export default function BrioGamesScreen() {
         game={previewState?.game ?? null}
         originRect={previewState?.originRect ?? null}
         playedSessions={previewPlayedSessions}
+        mastery={previewMastery}
         realmRating={previewRealmRating}
         onClose={handleClosePreview}
         onPlay={handlePlayFromPreview}

@@ -193,7 +193,7 @@ describe('Progress overview — W09 additions', () => {
     await result;
 
     expect(screen.queryByTestId('brio-stats-empty')).toBeNull();
-    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?040/);
+    expect(screen.getByTestId('brio-index-value')).toHaveTextContent(/1,?005/);
     expect(screen.getByTestId('brio-mind-map-card')).toHaveTextContent(/1\/8 realms/);
     expect(screen.getByTestId('brio-spotlight-rating')).toHaveTextContent(/1,?040/);
     expect(screen.getByTestId('brio-domain-spotlight')).toHaveTextContent(/3 sessions/);

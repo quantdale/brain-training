@@ -54,7 +54,11 @@ export function computeComposite(
   nowMs: number,
   staleThresholdDays: number = 30,
 ): CompositeResult {
-  const staleThresholdMs = staleThresholdDays * 24 * 60 * 60 * 1000;
+  const safeThresholdDays =
+    Number.isFinite(staleThresholdDays) && staleThresholdDays > 0
+      ? staleThresholdDays
+      : 30;
+  const staleThresholdMs = safeThresholdDays * 24 * 60 * 60 * 1000;
 
   // Build a map of domain -> rating
   const ratingMap = new Map<string, DomainRatingWithStaleness>();
@@ -62,9 +66,16 @@ export function computeComposite(
     ratingMap.set(rating.domain, rating);
   }
 
-  // Membership set so the "ratings absent from knownDomains" fallback below
-  // stays O(1) per entry instead of O(n) `includes` (quadratic worst case).
-  const knownSet = new Set<string>(knownDomains);
+  // De-duplicate knownDomains preserving order so a caller passing duplicate
+  // names cannot double-weight any domain, and keep O(1) membership checks.
+  const knownSet = new Set<string>();
+  const uniqueKnownDomains: string[] = [];
+  for (const domain of knownDomains) {
+    if (!knownSet.has(domain)) {
+      knownSet.add(domain);
+      uniqueKnownDomains.push(domain);
+    }
+  }
 
   let totalRating = 0;
   let domainCount = 0;
@@ -72,10 +83,10 @@ export function computeComposite(
   const domains: string[] = [];
 
   // Include all known domains
-  for (const domain of knownDomains) {
+  for (const domain of uniqueKnownDomains) {
     const rating = ratingMap.get(domain);
 
-    if (rating && Number.isFinite(rating.rating)) {
+    if (rating && Number.isFinite(rating.rating) && rating.sessions > 0) {
       // Domain has been played
       // A non-finite updatedAt cannot be compared meaningfully; report it as
       // stale rather than assuming the domain is current.

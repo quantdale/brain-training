@@ -4,6 +4,7 @@ import {
   computeConfidenceK,
   computeCurrency,
   computeExpectedPerformance,
+  computeInactiveDays,
   computeRatingDelta,
   computeRatingOutcome,
   computeXp,
@@ -11,10 +12,12 @@ import {
   difficultyAnchorFromChallenge,
   DIFFICULTY_EXPECTED_PERFORMANCE,
   DIFFICULTY_RATING_ANCHOR,
+  DIFFICULTY_RATING_CEILING,
   DIFFICULTY_XP_MULTIPLIER,
   expectedPerformanceFromChallenge,
   MAX_RATING_DELTA_PER_SESSION,
   RATING_ENGINE_VERSION,
+  RATING_INACTIVITY_GRACE_DAYS,
   RATING_INITIAL_ANCHOR,
   RATING_K_FLOOR,
   RATING_K_INITIAL,
@@ -127,6 +130,92 @@ describe('computeRatingDelta', () => {
     expect(difficultyAnchorFromChallenge(0.8)).toBe(DIFFICULTY_RATING_ANCHOR.hard);
     expect(difficultyAnchorFromChallenge(0.95)).toBe(DIFFICULTY_RATING_ANCHOR.expert);
     expect(sigmoid((1200 - 1000) / RATING_SCALE)).toBeGreaterThan(0.5);
+  });
+
+  it('caps fixed-difficulty upside so farming Normal or Hard cannot inflate past calibrated ceilings', () => {
+    expect(DIFFICULTY_RATING_CEILING.easy).toBe(950);
+    expect(DIFFICULTY_RATING_CEILING.normal).toBe(1150);
+    expect(DIFFICULTY_RATING_CEILING.hard).toBe(1400);
+    expect(DIFFICULTY_RATING_CEILING.expert).toBeUndefined();
+    expect(DIFFICULTY_RATING_CEILING.adaptive).toBeUndefined();
+
+    // Farming 100% Normal for 200 sessions stops at 1150 (never inflates to 1687).
+    let normalRating = RATING_INITIAL_ANCHOR;
+    for (let s = 0; s < 200; s++) {
+      normalRating += computeRatingDelta(1, 'normal', 1, undefined, {
+        currentRating: normalRating,
+        sessionsPlayed: s,
+      });
+    }
+    expect(normalRating).toBe(1150);
+
+    // Farming 100% Hard stops cleanly at 1400.
+    let hardRating = RATING_INITIAL_ANCHOR;
+    for (let s = 0; s < 200; s++) {
+      hardRating += computeRatingDelta(1, 'hard', 1, undefined, {
+        currentRating: hardRating,
+        sessionsPlayed: s,
+      });
+    }
+    expect(hardRating).toBe(1400);
+
+    // Expert and high-challenge Adaptive remain uncapped above 1400.
+    expect(
+      computeRatingDelta(1, 'expert', 1, undefined, {
+        currentRating: 1450,
+        sessionsPlayed: 50,
+      }),
+    ).toBeGreaterThan(0);
+    expect(
+      computeRatingDelta(1, 'adaptive', 1, 0.95, {
+        currentRating: 1450,
+        sessionsPlayed: 50,
+      }),
+    ).toBeGreaterThan(0);
+
+    // Poor play above a fixed-difficulty ceiling still loses rating normally.
+    expect(
+      computeRatingDelta(0.1, 'normal', 1, undefined, {
+        currentRating: 1300,
+        sessionsPlayed: 30,
+      }),
+    ).toBeLessThan(0);
+  });
+
+  it('widens K-factor smoothly after >14 inactive days using updatedAt timestamps', () => {
+    const DAY_MS = 86_400_000;
+    expect(RATING_INACTIVITY_GRACE_DAYS).toBe(14);
+    expect(computeInactiveDays(T0 - 20 * DAY_MS, T0)).toBeCloseTo(20, 6);
+    expect(computeInactiveDays(T0, T0 - 5 * DAY_MS)).toBe(0);
+    expect(computeInactiveDays(undefined, T0)).toBe(0);
+
+    // Within 14 days: identical to baseline K.
+    const kActive = computeConfidenceK(50, 0);
+    expect(computeConfidenceK(50, 14)).toBe(kActive);
+
+    // Past 14 days: smoothly widens toward RATING_K_INITIAL without exceeding it.
+    const k21 = computeConfidenceK(50, 21);
+    const k44 = computeConfidenceK(50, 44);
+    const k180 = computeConfidenceK(50, 180);
+    expect(k21).toBeGreaterThan(kActive);
+    expect(k44).toBeGreaterThan(k21);
+    expect(k180).toBeGreaterThan(k44);
+    expect(k180).toBeLessThanOrEqual(RATING_K_INITIAL);
+
+    // Returning player after 60 inactive days recalibrates faster than an active veteran.
+    const activeDelta = computeRatingDelta(0.85, 'adaptive', 1, 0.7, {
+      currentRating: 1000,
+      sessionsPlayed: 100,
+      lastUpdatedAtMs: T0 - 2 * DAY_MS,
+      nowMs: T0,
+    });
+    const returningDelta = computeRatingDelta(0.85, 'adaptive', 1, 0.7, {
+      currentRating: 1000,
+      sessionsPlayed: 100,
+      lastUpdatedAtMs: T0 - 60 * DAY_MS,
+      nowMs: T0,
+    });
+    expect(returningDelta).toBeGreaterThan(activeDelta);
   });
 });
 

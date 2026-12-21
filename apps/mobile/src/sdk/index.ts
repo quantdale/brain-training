@@ -12,6 +12,19 @@ export { SDK_VERSION, RNG_ALGORITHM_VERSION } from './version';
 export { createRng, normalizeSeed, canonicalSeedToNumber } from './rng';
 export type { Rng } from './rng';
 export { canonicalClamp01 } from './numeric';
+export {
+  createStaircaseState,
+  stepStaircase,
+  computeAdaptiveChallengeRating,
+  readLastChallengeRating,
+} from './adaptive';
+export type {
+  StaircaseRule,
+  StaircaseConfig,
+  ResolvedStaircaseConfig,
+  StaircaseState,
+  AdaptiveChallengeHistoryDb,
+} from './adaptive';
 export { systemClock, createFakeClock, createMonotonicClock, Stopwatch } from './timing';
 export type { Clock, FakeClock } from './timing';
 export {

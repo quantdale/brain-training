@@ -64,10 +64,12 @@ import {
   SCORING_VERSION,
   STREAK_PER_TIER,
   computeAccuracy,
+  computeAdaptiveChallengeRating,
   computeNormalizedResult,
   createInitialState,
   currentMatchReducer,
   difficultyParamsRecord,
+  getAdaptiveTierConfig,
   multiplierForStreak,
   resolveDifficultyConfig,
   tierProgressForStreak,
@@ -693,7 +695,12 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
       correctCount: state.correctCount,
       wrongCount: state.wrongCount,
       difficulty: state.difficulty,
+      adaptiveTier: state.difficulty === 'adaptive' ? state.adaptiveTier : undefined,
     });
+    const resolvedChallengeRating =
+      state.difficulty === 'adaptive'
+        ? computeAdaptiveChallengeRating(state.adaptiveTier, state.adaptiveTierHistory)
+        : challengeRatingForDifficulty(state.difficulty);
     const judgedCount = state.correctCount + state.wrongCount;
     const accuracy = computeAccuracy(state.correctCount, state.wrongCount);
     const avgResponseMs = judgedCount > 0 ? Math.round(state.totalResponseMs / judgedCount) : null;
@@ -708,8 +715,11 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
       generatorVersion: GENERATOR_VERSION,
       scoringVersion: SCORING_VERSION,
       difficulty: state.difficulty,
-      challengeRating: challengeRatingForDifficulty(state.difficulty),
-      difficultyParams: difficultyParamsRecord(config),
+      challengeRating: resolvedChallengeRating,
+      difficultyParams: difficultyParamsRecord(
+        config,
+        state.difficulty === 'adaptive' ? state.adaptiveTier : undefined,
+      ),
       seed: state.seed,
       normalizedResult: normalized,
       rawMetrics: {
@@ -751,6 +761,8 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     state.phase,
     state.sessionId,
     state.difficulty,
+    state.adaptiveTier,
+    state.adaptiveTierHistory,
     state.correctCount,
     state.wrongCount,
     state.score,
@@ -839,8 +851,13 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     correctCount: state.correctCount,
     wrongCount: state.wrongCount,
     difficulty: state.difficulty,
+    adaptiveTier: state.difficulty === 'adaptive' ? state.adaptiveTier : undefined,
   });
   const activeConfig = resolveDifficultyConfig(state.difficulty);
+  const decoysActive =
+    state.difficulty === 'adaptive'
+      ? getAdaptiveTierConfig(state.adaptiveTier).partialDecoys
+      : activeConfig.partialDecoys;
 
   const popupTranslateY = popupProgress.interpolate({
     inputRange: [0, 1],
@@ -929,6 +946,13 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
             value={state.fastestResponseMs !== null ? `${state.fastestResponseMs} ms` : '—'}
             testID={testId(GAME_ID, 'result-fastest')}
           />
+          {state.decoyTotalCount > 0 ? (
+            <StatRow
+              label="Decoys dodged"
+              value={`${state.decoyCorrectCount} / ${state.decoyTotalCount}`}
+              testID={testId(GAME_ID, 'result-decoys')}
+            />
+          ) : null}
         </GameResults>
       ) : (
         <View style={styles.playStage}>
@@ -1168,7 +1192,7 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
                 ]}>
                 {state.phase === 'priming'
                   ? 'Remember this emblem'
-                  : activeConfig.partialDecoys
+                  : decoysActive
                     ? 'Match the carved shape'
                     : 'Same as previous?'}
               </Text>
