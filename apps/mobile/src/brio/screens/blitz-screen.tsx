@@ -48,8 +48,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { enqueuePreferenceWrite } from '@/components/settings/profile-preferences';
-import { useOptionalSettings } from '@/components/settings/settings-provider';
 import { getDb } from '@/db';
 import { liveAudioHaptics } from '@/sdk';
 import type { DomainName } from '@/theme/tokens';
@@ -103,39 +103,39 @@ const ARCADE = {
   ink: '#F6F8FF',
   inkSecondary: '#C2CEF0',
   inkMuted: '#96A8D6',
-  // Sunset Coral (Hero CTA & active flare)
-  coral: '#E65E47',
-  coralLip: '#A63522',
+  // Sunset Coral (Hero CTA & active flare — >= 4.9:1 vs #FFFFFF)
+  coral: '#C9402A',
+  coralLip: '#922818',
   coralSoft: 'rgba(84, 30, 36, 0.86)',
   coralBorder: 'rgba(255, 160, 145, 0.48)',
   coralText: '#FFB0A1',
-  // Crystal Turquoise (Beacon glow & Endless highlight)
-  teal: '#14B8C4',
-  tealLip: '#097882',
+  // Crystal Turquoise (Beacon glow & Endless highlight — >= 4.9:1 vs #FFFFFF)
+  teal: '#0A7B8A',
+  tealLip: '#065863',
   tealSoft: 'rgba(12, 54, 68, 0.86)',
   tealBorder: 'rgba(132, 238, 247, 0.45)',
   tealText: '#84EEF7',
-  // Luminous Mint (Success & Correct feedback)
-  mint: '#1CA37A',
-  mintLip: '#0F6B4E',
+  // Luminous Mint (Success & Correct feedback — >= 5.3:1 vs #FFFFFF)
+  mint: '#0F7A58',
+  mintLip: '#09573E',
   mintSoft: 'rgba(14, 58, 50, 0.88)',
   mintBorder: 'rgba(124, 242, 202, 0.46)',
   mintText: '#7CF2CA',
-  // Radiant Amber Gold (Trophies & Combo crown)
-  amber: '#D98A24',
-  amberLip: '#9E5D0E',
+  // Radiant Amber Gold (Trophies & Combo crown — >= 5.0:1 vs #FFFFFF)
+  amber: '#A85C0B',
+  amberLip: '#783F04',
   amberSoft: 'rgba(66, 44, 16, 0.88)',
   amberBorder: 'rgba(255, 214, 130, 0.46)',
   amberText: '#FFD682',
-  // Aurora Violet (Zen Practice)
-  violet: '#8E64EB',
-  violetLip: '#5C37B3',
+  // Aurora Violet (Zen Practice — >= 6.1:1 vs #FFFFFF)
+  violet: '#7045CF',
+  violetLip: '#4C299B',
   violetSoft: 'rgba(46, 28, 86, 0.86)',
   violetBorder: 'rgba(212, 194, 255, 0.44)',
   violetText: '#D4C2FF',
-  // Danger Rose-Coral (Errors & False starts)
-  danger: '#D94B62',
-  dangerLip: '#992639',
+  // Danger Rose-Coral (Errors & False starts — >= 5.4:1 vs #FFFFFF)
+  danger: '#C42E45',
+  dangerLip: '#8E1B2D',
   dangerSoft: 'rgba(78, 22, 38, 0.88)',
   dangerBorder: 'rgba(255, 166, 180, 0.48)',
   dangerText: '#FFA6B4',
@@ -668,8 +668,7 @@ function ShapeGlyph({
 
 export default function BrioBlitzScreen() {
   const hapticsEnabled = useBrioHapticsEnabled();
-  const settingsCtx = useOptionalSettings();
-  const reducedMotion = Boolean(settingsCtx?.reduceAnimationsOverride);
+  const { reduceAnimations: reducedMotion } = useReducedMotionSetting();
   const insets = useSafeAreaInsets();
   const journal = useBrioJournal();
   const journalRefreshRef = useRef(journal.refresh);
@@ -1618,7 +1617,7 @@ export default function BrioBlitzScreen() {
 
   const popupTranslateY = popupAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [8, -32],
+    outputRange: reducedMotion ? [0, 0] : [8, -32],
   });
   const popupOpacity = popupAnim.interpolate({
     inputRange: [0, 0.2, 0.78, 1],

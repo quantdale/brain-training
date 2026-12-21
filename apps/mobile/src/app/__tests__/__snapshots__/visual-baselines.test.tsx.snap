@@ -738,7 +738,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                         "alignItems": "center",
                         "paddingBottom": 118,
                         "paddingHorizontal": 16,
-                        "paddingTop": 10,
+                        "paddingTop": 6,
                       }
                     }
                     showsVerticalScrollIndicator={false}
@@ -747,7 +747,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                       <View
                         style={
                           {
-                            "gap": 16,
+                            "gap": 11,
                             "maxWidth": 520,
                             "width": "100%",
                           }
@@ -828,15 +828,10 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                               onResponderTerminationRequest={[Function]}
                               onStartShouldSetResponder={[Function]}
                               style={
-                                [
-                                  {
-                                    "opacity": 1,
-                                  },
-                                  {
-                                    "alignSelf": "flex-start",
-                                    "minWidth": 96,
-                                  },
-                                ]
+                                {
+                                  "alignSelf": "flex-start",
+                                  "minWidth": 96,
+                                }
                               }
                               testID="home-error-action"
                             >
@@ -967,7 +962,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 "width": "100%",
               },
               {
-                "backgroundColor": "rgba(255, 250, 241, 0.93)",
+                "backgroundColor": "rgba(255, 250, 241, 0.94)",
                 "borderBottomColor": "#D9C3AA",
                 "borderColor": "rgba(214, 192, 168, 0.78)",
                 "boxShadow": "0 10px 26px rgba(48, 34, 18, 0.14)",
@@ -1014,7 +1009,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   "flex": 1,
                   "gap": 3,
                   "justifyContent": "center",
-                  "minHeight": 46,
+                  "minHeight": 48,
                 },
                 null,
               ]
@@ -1032,8 +1027,8 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "width": 44,
                   },
                   {
-                    "backgroundColor": "rgba(222, 84, 62, 0.14)",
-                    "borderColor": "rgba(222, 84, 62, 0.24)",
+                    "backgroundColor": "rgba(198, 61, 39, 0.12)",
+                    "borderColor": "rgba(198, 61, 39, 0.26)",
                     "borderWidth": 1,
                   },
                 ]
@@ -1051,7 +1046,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 meetOrSlice={0}
                 minX={0}
                 minY={0}
-                stroke="#C43E29"
+                stroke="#A8311E"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={2.4}
@@ -1086,7 +1081,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   }
                   stroke={
                     {
-                      "payload": 4291051049,
+                      "payload": 4289212702,
                       "type": 0,
                     }
                   }
@@ -1110,7 +1105,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     r="10"
                     stroke={
                       {
-                        "payload": 4291051049,
+                        "payload": 4289212702,
                         "type": 0,
                       }
                     }
@@ -1132,7 +1127,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4291051049,
+                        "payload": 4289212702,
                         "type": 0,
                       }
                     }
@@ -1153,7 +1148,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "letterSpacing": 0.05,
                   },
                   {
-                    "color": "#C43E29",
+                    "color": "#A8311E",
                     "fontFamily": "Manrope",
                     "fontWeight": "700",
                   },
@@ -1202,7 +1197,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   "flex": 1,
                   "gap": 3,
                   "justifyContent": "center",
-                  "minHeight": 46,
+                  "minHeight": 48,
                 },
                 null,
               ]
@@ -1235,7 +1230,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 meetOrSlice={0}
                 minX={0}
                 minY={0}
-                stroke="#6B6380"
+                stroke="#5C5470"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={1.9}
@@ -1270,7 +1265,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   }
                   stroke={
                     {
-                      "payload": 4285227904,
+                      "payload": 4284241008,
                       "type": 0,
                     }
                   }
@@ -1292,7 +1287,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1313,7 +1308,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "letterSpacing": 0.05,
                   },
                   {
-                    "color": "#6B6380",
+                    "color": "#5C5470",
                     "fontFamily": "Manrope",
                     "fontWeight": "600",
                   },
@@ -1362,7 +1357,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   "flex": 1,
                   "gap": 3,
                   "justifyContent": "center",
-                  "minHeight": 46,
+                  "minHeight": 48,
                 },
                 null,
               ]
@@ -1395,7 +1390,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 meetOrSlice={0}
                 minX={0}
                 minY={0}
-                stroke="#6B6380"
+                stroke="#5C5470"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={1.9}
@@ -1430,7 +1425,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   }
                   stroke={
                     {
-                      "payload": 4285227904,
+                      "payload": 4284241008,
                       "type": 0,
                     }
                   }
@@ -1452,7 +1447,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1474,7 +1469,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1496,7 +1491,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1517,7 +1512,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "letterSpacing": 0.05,
                   },
                   {
-                    "color": "#6B6380",
+                    "color": "#5C5470",
                     "fontFamily": "Manrope",
                     "fontWeight": "600",
                   },
@@ -1566,7 +1561,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   "flex": 1,
                   "gap": 3,
                   "justifyContent": "center",
-                  "minHeight": 46,
+                  "minHeight": 48,
                 },
                 null,
               ]
@@ -1599,7 +1594,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 meetOrSlice={0}
                 minX={0}
                 minY={0}
-                stroke="#6B6380"
+                stroke="#5C5470"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={1.9}
@@ -1634,7 +1629,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   }
                   stroke={
                     {
-                      "payload": 4285227904,
+                      "payload": 4284241008,
                       "type": 0,
                     }
                   }
@@ -1656,7 +1651,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1678,7 +1673,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1700,7 +1695,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1724,7 +1719,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     r="2"
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1745,7 +1740,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "letterSpacing": 0.05,
                   },
                   {
-                    "color": "#6B6380",
+                    "color": "#5C5470",
                     "fontFamily": "Manrope",
                     "fontWeight": "600",
                   },
@@ -1794,7 +1789,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   "flex": 1,
                   "gap": 3,
                   "justifyContent": "center",
-                  "minHeight": 46,
+                  "minHeight": 48,
                 },
                 null,
               ]
@@ -1827,7 +1822,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                 meetOrSlice={0}
                 minX={0}
                 minY={0}
-                stroke="#6B6380"
+                stroke="#5C5470"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={1.9}
@@ -1862,7 +1857,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                   }
                   stroke={
                     {
-                      "payload": 4285227904,
+                      "payload": 4284241008,
                       "type": 0,
                     }
                   }
@@ -1884,7 +1879,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     }
                     stroke={
                       {
-                        "payload": 4285227904,
+                        "payload": 4284241008,
                         "type": 0,
                       }
                     }
@@ -1905,7 +1900,7 @@ exports[`visual baselines (canary set) (tabs) shell — integrated NativeTabs na
                     "letterSpacing": 0.05,
                   },
                   {
-                    "color": "#6B6380",
+                    "color": "#5C5470",
                     "fontFamily": "Manrope",
                     "fontWeight": "600",
                   },
@@ -2565,7 +2560,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
             "bottom": "off",
             "left": "off",
             "right": "off",
-            "top": "additive",
+            "top": "off",
           }
         }
         style={
@@ -2579,10 +2574,16 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
       >
         <RCTScrollView
           contentContainerStyle={
-            {
-              "alignItems": "center",
-              "paddingBottom": 118,
-            }
+            [
+              {
+                "alignItems": "center",
+                "paddingBottom": 118,
+              },
+              {
+                "paddingBottom": 118,
+                "paddingTop": 12,
+              },
+            ]
           }
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -2609,7 +2610,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     "justifyContent": "space-between",
                     "paddingBottom": 14,
                     "paddingHorizontal": 20,
-                    "paddingTop": 10,
+                    "paddingTop": 2,
                   }
                 }
               >
@@ -2998,14 +2999,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
                   style={
-                    [
-                      {
-                        "opacity": 1,
-                      },
-                      {
-                        "flexShrink": 0,
-                      },
-                    ]
+                    {
+                      "flexShrink": 0,
+                    }
                   }
                   testID="games-surprise-me-btn"
                 >
@@ -3026,7 +3022,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                             "right": 0,
                           },
                           {
-                            "backgroundColor": "#AC3624",
+                            "backgroundColor": "#942817",
                             "borderRadius": 14,
                             "top": 3,
                           },
@@ -3038,7 +3034,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                       style={
                         {
                           "alignItems": "center",
-                          "backgroundColor": "#DE543E",
+                          "backgroundColor": "#C63D27",
                           "borderColor": "rgba(255, 255, 255, 0.24)",
                           "borderRadius": 14,
                           "borderWidth": 1,
@@ -3208,7 +3204,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "textAlign": "center",
                               },
                               {
-                                "color": "#050408",
+                                "color": "#FFFFFF",
                                 "fontFamily": "Manrope",
                               },
                             ]
@@ -3226,6 +3222,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                   {
                     "alignItems": "center",
                     "flexDirection": "row",
+                    "flexWrap": "wrap",
+                    "gap": 8,
                     "justifyContent": "space-between",
                     "marginBottom": 10,
                     "paddingHorizontal": 20,
@@ -3250,120 +3248,106 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                   REALM PORTALS
                 </Text>
                 <View
-                  accessibilityLabel="All Realms"
-                  accessibilityRole="button"
-                  accessibilityState={
+                  style={
                     {
-                      "busy": undefined,
-                      "checked": undefined,
-                      "disabled": false,
-                      "expanded": undefined,
-                      "selected": undefined,
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "gap": 8,
                     }
                   }
-                  accessibilityValue={
-                    {
-                      "max": undefined,
-                      "min": undefined,
-                      "now": undefined,
-                      "text": undefined,
-                    }
-                  }
-                  accessible={true}
-                  collapsable={false}
-                  focusable={true}
-                  onBlur={[Function]}
-                  onClick={[Function]}
-                  onFocus={[Function]}
-                  onResponderGrant={[Function]}
-                  onResponderMove={[Function]}
-                  onResponderRelease={[Function]}
-                  onResponderTerminate={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  testID="games-world-reset-all"
                 >
                   <View
-                    collapsable={false}
-                    style={
+                    accessibilityLabel="Favorites"
+                    accessibilityRole="button"
+                    accessibilityState={
                       {
-                        "alignItems": "center",
-                        "backgroundColor": "#DE543E",
-                        "borderBottomColor": "#AC3624",
-                        "borderBottomWidth": 3,
-                        "borderColor": "rgba(255, 255, 255, 0.28)",
-                        "borderRadius": 999,
-                        "borderWidth": 1,
-                        "boxShadow": "0 4px 12px rgba(222, 84, 62, 0.26)",
-                        "flexDirection": "row",
-                        "gap": 5,
-                        "paddingHorizontal": 12,
-                        "paddingVertical": 6,
-                        "transform": [
-                          {
-                            "scale": 1,
-                          },
-                        ],
+                        "busy": undefined,
+                        "checked": undefined,
+                        "disabled": false,
+                        "expanded": undefined,
+                        "selected": false,
                       }
                     }
-                  >
-                    <RNSVGSvgView
-                      align="xMidYMid"
-                      aria-hidden="true"
-                      bbHeight={12}
-                      bbWidth={12}
-                      className="lucide lucide-sparkles lucide-stars"
-                      fill="none"
-                      focusable={false}
-                      height={12}
-                      meetOrSlice={0}
-                      minX={0}
-                      minY={0}
-                      stroke="#FFFFFF"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2.3}
-                      style={
-                        [
-                          {
-                            "backgroundColor": "transparent",
-                            "borderWidth": 0,
-                          },
-                          {
-                            "flex": 0,
-                            "height": 12,
-                            "width": 12,
-                          },
-                        ]
+                    accessibilityValue={
+                      {
+                        "max": undefined,
+                        "min": undefined,
+                        "now": undefined,
+                        "text": undefined,
                       }
-                      vbHeight={24}
-                      vbWidth={24}
-                      width={12}
-                      xmlns="http://www.w3.org/2000/svg"
+                    }
+                    accessible={true}
+                    collapsable={false}
+                    focusable={true}
+                    onBlur={[Function]}
+                    onClick={[Function]}
+                    onFocus={[Function]}
+                    onResponderGrant={[Function]}
+                    onResponderMove={[Function]}
+                    onResponderRelease={[Function]}
+                    onResponderTerminate={[Function]}
+                    onResponderTerminationRequest={[Function]}
+                    onStartShouldSetResponder={[Function]}
+                    testID="games-favorites-filter"
+                  >
+                    <View
+                      collapsable={false}
+                      style={
+                        {
+                          "alignItems": "center",
+                          "backgroundColor": "rgba(255, 252, 246, 0.95)",
+                          "borderBottomColor": "#D9C3AA",
+                          "borderBottomWidth": 3,
+                          "borderColor": "rgba(214, 192, 168, 0.72)",
+                          "borderRadius": 999,
+                          "borderWidth": 1,
+                          "flexDirection": "row",
+                          "gap": 5,
+                          "paddingHorizontal": 12,
+                          "paddingVertical": 6,
+                          "transform": [
+                            {
+                              "scale": 1,
+                            },
+                          ],
+                        }
+                      }
                     >
-                      <RNSVGGroup
-                        fill={null}
-                        propList={
+                      <RNSVGSvgView
+                        align="xMidYMid"
+                        aria-hidden="true"
+                        bbHeight={12}
+                        bbWidth={12}
+                        className="lucide lucide-heart"
+                        fill="none"
+                        focusable={false}
+                        height={12}
+                        meetOrSlice={0}
+                        minX={0}
+                        minY={0}
+                        stroke="#C12B42"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2.3}
+                        style={
                           [
-                            "fill",
-                            "stroke",
-                            "strokeWidth",
-                            "strokeLinecap",
-                            "strokeLinejoin",
+                            {
+                              "backgroundColor": "transparent",
+                              "borderWidth": 0,
+                            },
+                            {
+                              "flex": 0,
+                              "height": 12,
+                              "width": 12,
+                            },
                           ]
                         }
-                        stroke={
-                          {
-                            "payload": 4294967295,
-                            "type": 0,
-                          }
-                        }
-                        strokeLinecap={1}
-                        strokeLinejoin={1}
-                        strokeWidth={2.3}
+                        vbHeight={24}
+                        vbWidth={24}
+                        width={12}
+                        xmlns="http://www.w3.org/2000/svg"
                       >
-                        <RNSVGPath
-                          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+                        <RNSVGGroup
                           fill={null}
                           propList={
                             [
@@ -3376,101 +3360,280 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                           }
                           stroke={
                             {
-                              "payload": 4294967295,
+                              "payload": 4290849602,
                               "type": 0,
                             }
                           }
                           strokeLinecap={1}
                           strokeLinejoin={1}
                           strokeWidth={2.3}
-                        />
-                        <RNSVGPath
-                          d="M20 2v4"
-                          fill={null}
-                          propList={
-                            [
-                              "fill",
-                              "stroke",
-                              "strokeWidth",
-                              "strokeLinecap",
-                              "strokeLinejoin",
-                            ]
-                          }
-                          stroke={
+                        >
+                          <RNSVGPath
+                            d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+                            fill={null}
+                            propList={
+                              [
+                                "fill",
+                                "stroke",
+                                "strokeWidth",
+                                "strokeLinecap",
+                                "strokeLinejoin",
+                              ]
+                            }
+                            stroke={
+                              {
+                                "payload": 4290849602,
+                                "type": 0,
+                              }
+                            }
+                            strokeLinecap={1}
+                            strokeLinejoin={1}
+                            strokeWidth={2.3}
+                          />
+                        </RNSVGGroup>
+                      </RNSVGSvgView>
+                      <Text
+                        style={
+                          [
                             {
-                              "payload": 4294967295,
-                              "type": 0,
-                            }
-                          }
-                          strokeLinecap={1}
-                          strokeLinejoin={1}
-                          strokeWidth={2.3}
-                        />
-                        <RNSVGPath
-                          d="M22 4h-4"
-                          fill={null}
-                          propList={
-                            [
-                              "fill",
-                              "stroke",
-                              "strokeWidth",
-                              "strokeLinecap",
-                              "strokeLinejoin",
-                            ]
-                          }
-                          stroke={
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": -0.1,
+                            },
                             {
-                              "payload": 4294967295,
-                              "type": 0,
-                            }
-                          }
-                          strokeLinecap={1}
-                          strokeLinejoin={1}
-                          strokeWidth={2.3}
-                        />
-                        <RNSVGCircle
-                          cx="4"
-                          cy="20"
-                          fill={null}
-                          propList={
-                            [
-                              "fill",
-                              "stroke",
-                              "strokeWidth",
-                              "strokeLinecap",
-                              "strokeLinejoin",
-                            ]
-                          }
-                          r="2"
-                          stroke={
-                            {
-                              "payload": 4294967295,
-                              "type": 0,
-                            }
-                          }
-                          strokeLinecap={1}
-                          strokeLinejoin={1}
-                          strokeWidth={2.3}
-                        />
-                      </RNSVGGroup>
-                    </RNSVGSvgView>
-                    <Text
+                              "color": "#1F1B2E",
+                              "fontFamily": "Manrope",
+                            },
+                          ]
+                        }
+                      >
+                        Favorites
+                      </Text>
+                    </View>
+                  </View>
+                  <View
+                    accessibilityLabel="All Realms"
+                    accessibilityRole="button"
+                    accessibilityState={
+                      {
+                        "busy": undefined,
+                        "checked": undefined,
+                        "disabled": false,
+                        "expanded": undefined,
+                        "selected": true,
+                      }
+                    }
+                    accessibilityValue={
+                      {
+                        "max": undefined,
+                        "min": undefined,
+                        "now": undefined,
+                        "text": undefined,
+                      }
+                    }
+                    accessible={true}
+                    collapsable={false}
+                    focusable={true}
+                    onBlur={[Function]}
+                    onClick={[Function]}
+                    onFocus={[Function]}
+                    onResponderGrant={[Function]}
+                    onResponderMove={[Function]}
+                    onResponderRelease={[Function]}
+                    onResponderTerminate={[Function]}
+                    onResponderTerminationRequest={[Function]}
+                    onStartShouldSetResponder={[Function]}
+                    testID="games-world-reset-all"
+                  >
+                    <View
+                      collapsable={false}
                       style={
-                        [
-                          {
-                            "fontSize": 12,
-                            "fontWeight": "700",
-                            "letterSpacing": -0.1,
-                          },
-                          {
-                            "color": "#FFFFFF",
-                            "fontFamily": "Manrope",
-                          },
-                        ]
+                        {
+                          "alignItems": "center",
+                          "backgroundColor": "#C63D27",
+                          "borderBottomColor": "#942817",
+                          "borderBottomWidth": 3,
+                          "borderColor": "rgba(255, 255, 255, 0.28)",
+                          "borderRadius": 999,
+                          "borderWidth": 1,
+                          "boxShadow": "0 4px 12px rgba(198, 61, 39, 0.26)",
+                          "flexDirection": "row",
+                          "gap": 5,
+                          "paddingHorizontal": 12,
+                          "paddingVertical": 6,
+                          "transform": [
+                            {
+                              "scale": 1,
+                            },
+                          ],
+                        }
                       }
                     >
-                      All Realms
-                    </Text>
+                      <RNSVGSvgView
+                        align="xMidYMid"
+                        aria-hidden="true"
+                        bbHeight={12}
+                        bbWidth={12}
+                        className="lucide lucide-sparkles lucide-stars"
+                        fill="none"
+                        focusable={false}
+                        height={12}
+                        meetOrSlice={0}
+                        minX={0}
+                        minY={0}
+                        stroke="#FFFFFF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2.3}
+                        style={
+                          [
+                            {
+                              "backgroundColor": "transparent",
+                              "borderWidth": 0,
+                            },
+                            {
+                              "flex": 0,
+                              "height": 12,
+                              "width": 12,
+                            },
+                          ]
+                        }
+                        vbHeight={24}
+                        vbWidth={24}
+                        width={12}
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <RNSVGGroup
+                          fill={null}
+                          propList={
+                            [
+                              "fill",
+                              "stroke",
+                              "strokeWidth",
+                              "strokeLinecap",
+                              "strokeLinejoin",
+                            ]
+                          }
+                          stroke={
+                            {
+                              "payload": 4294967295,
+                              "type": 0,
+                            }
+                          }
+                          strokeLinecap={1}
+                          strokeLinejoin={1}
+                          strokeWidth={2.3}
+                        >
+                          <RNSVGPath
+                            d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+                            fill={null}
+                            propList={
+                              [
+                                "fill",
+                                "stroke",
+                                "strokeWidth",
+                                "strokeLinecap",
+                                "strokeLinejoin",
+                              ]
+                            }
+                            stroke={
+                              {
+                                "payload": 4294967295,
+                                "type": 0,
+                              }
+                            }
+                            strokeLinecap={1}
+                            strokeLinejoin={1}
+                            strokeWidth={2.3}
+                          />
+                          <RNSVGPath
+                            d="M20 2v4"
+                            fill={null}
+                            propList={
+                              [
+                                "fill",
+                                "stroke",
+                                "strokeWidth",
+                                "strokeLinecap",
+                                "strokeLinejoin",
+                              ]
+                            }
+                            stroke={
+                              {
+                                "payload": 4294967295,
+                                "type": 0,
+                              }
+                            }
+                            strokeLinecap={1}
+                            strokeLinejoin={1}
+                            strokeWidth={2.3}
+                          />
+                          <RNSVGPath
+                            d="M22 4h-4"
+                            fill={null}
+                            propList={
+                              [
+                                "fill",
+                                "stroke",
+                                "strokeWidth",
+                                "strokeLinecap",
+                                "strokeLinejoin",
+                              ]
+                            }
+                            stroke={
+                              {
+                                "payload": 4294967295,
+                                "type": 0,
+                              }
+                            }
+                            strokeLinecap={1}
+                            strokeLinejoin={1}
+                            strokeWidth={2.3}
+                          />
+                          <RNSVGCircle
+                            cx="4"
+                            cy="20"
+                            fill={null}
+                            propList={
+                              [
+                                "fill",
+                                "stroke",
+                                "strokeWidth",
+                                "strokeLinecap",
+                                "strokeLinejoin",
+                              ]
+                            }
+                            r="2"
+                            stroke={
+                              {
+                                "payload": 4294967295,
+                                "type": 0,
+                              }
+                            }
+                            strokeLinecap={1}
+                            strokeLinejoin={1}
+                            strokeWidth={2.3}
+                          />
+                        </RNSVGGroup>
+                      </RNSVGSvgView>
+                      <Text
+                        style={
+                          [
+                            {
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": -0.1,
+                            },
+                            {
+                              "color": "#FFFFFF",
+                              "fontFamily": "Manrope",
+                            },
+                          ]
+                        }
+                      >
+                        All Realms
+                      </Text>
+                    </View>
                   </View>
                 </View>
               </View>
@@ -3529,7 +3692,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(166, 45, 73, 0.48)",
+                            "borderBottomColor": "rgba(142, 31, 58, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -3736,7 +3899,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(173, 87, 25, 0.48)",
+                            "borderBottomColor": "rgba(133, 61, 11, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -3943,7 +4106,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(8, 114, 128, 0.48)",
+                            "borderBottomColor": "rgba(6, 88, 99, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -4150,7 +4313,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(35, 68, 163, 0.48)",
+                            "borderBottomColor": "rgba(30, 60, 150, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -4357,7 +4520,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(19, 110, 80, 0.48)",
+                            "borderBottomColor": "rgba(10, 87, 61, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -4564,7 +4727,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(18, 90, 102, 0.48)",
+                            "borderBottomColor": "rgba(13, 78, 89, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -4771,7 +4934,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(89, 53, 168, 0.48)",
+                            "borderBottomColor": "rgba(76, 41, 155, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -4978,7 +5141,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         collapsable={false}
                         style={
                           {
-                            "borderBottomColor": "rgba(52, 65, 161, 0.48)",
+                            "borderBottomColor": "rgba(45, 59, 150, 0.48)",
                             "borderBottomWidth": 3,
                             "borderColor": "rgba(255, 255, 255, 0.78)",
                             "borderRadius": 20,
@@ -5160,6 +5323,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     {
                       "alignItems": "center",
                       "flexDirection": "row",
+                      "flexWrap": "wrap",
+                      "gap": 8,
                       "justifyContent": "space-between",
                       "marginBottom": 10,
                       "paddingHorizontal": 20,
@@ -5238,9 +5403,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(89, 53, 168, 0.46)",
+                            "borderBottomColor": "rgba(76, 41, 155, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(124, 82, 217, 0.34)",
+                            "borderColor": "rgba(109, 66, 204, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -5363,8 +5528,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#7C52D9",
-                                    "borderBottomColor": "#5935A8",
+                                    "backgroundColor": "#6D42CC",
+                                    "borderBottomColor": "#4C299B",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -5504,7 +5669,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(124, 82, 217, 0.24)",
+                                "borderBottomColor": "rgba(109, 66, 204, 0.24)",
                               },
                             ]
                           }
@@ -5577,8 +5742,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(124, 82, 217, 0.14)",
-                                  "borderColor": "rgba(124, 82, 217, 0.32)",
+                                  "backgroundColor": "rgba(109, 66, 204, 0.14)",
+                                  "borderColor": "rgba(109, 66, 204, 0.32)",
                                 },
                               ]
                             }
@@ -5595,7 +5760,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#7C52D9"
+                              stroke="#6D42CC"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -5630,7 +5795,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4286337753,
+                                    "payload": 4285350604,
                                     "type": 0,
                                   }
                                 }
@@ -5652,7 +5817,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4286337753,
+                                      "payload": 4285350604,
                                       "type": 0,
                                     }
                                   }
@@ -5705,9 +5870,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(19, 110, 80, 0.46)",
+                            "borderBottomColor": "rgba(10, 87, 61, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(29, 150, 110, 0.34)",
+                            "borderColor": "rgba(17, 122, 87, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -5830,8 +5995,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#1D966E",
-                                    "borderBottomColor": "#136E50",
+                                    "backgroundColor": "#117A57",
+                                    "borderBottomColor": "#0A573D",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -5971,7 +6136,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(29, 150, 110, 0.24)",
+                                "borderBottomColor": "rgba(17, 122, 87, 0.24)",
                               },
                             ]
                           }
@@ -6044,8 +6209,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(29, 150, 110, 0.14)",
-                                  "borderColor": "rgba(29, 150, 110, 0.32)",
+                                  "backgroundColor": "rgba(17, 122, 87, 0.14)",
+                                  "borderColor": "rgba(17, 122, 87, 0.32)",
                                 },
                               ]
                             }
@@ -6062,7 +6227,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#1D966E"
+                              stroke="#117A57"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -6097,7 +6262,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4280129134,
+                                    "payload": 4279335511,
                                     "type": 0,
                                   }
                                 }
@@ -6119,7 +6284,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4280129134,
+                                      "payload": 4279335511,
                                       "type": 0,
                                     }
                                   }
@@ -6172,9 +6337,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(52, 65, 161, 0.46)",
+                            "borderBottomColor": "rgba(45, 59, 150, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(78, 94, 209, 0.34)",
+                            "borderColor": "rgba(68, 84, 199, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -6297,8 +6462,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#4E5ED1",
-                                    "borderBottomColor": "#3441A1",
+                                    "backgroundColor": "#4454C7",
+                                    "borderBottomColor": "#2D3B96",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -6438,7 +6603,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(78, 94, 209, 0.24)",
+                                "borderBottomColor": "rgba(68, 84, 199, 0.24)",
                               },
                             ]
                           }
@@ -6511,8 +6676,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(78, 94, 209, 0.14)",
-                                  "borderColor": "rgba(78, 94, 209, 0.32)",
+                                  "backgroundColor": "rgba(68, 84, 199, 0.14)",
+                                  "borderColor": "rgba(68, 84, 199, 0.32)",
                                 },
                               ]
                             }
@@ -6529,7 +6694,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#4E5ED1"
+                              stroke="#4454C7"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -6564,7 +6729,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4283326161,
+                                    "payload": 4282668231,
                                     "type": 0,
                                   }
                                 }
@@ -6586,7 +6751,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4283326161,
+                                      "payload": 4282668231,
                                       "type": 0,
                                     }
                                   }
@@ -6639,9 +6804,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(173, 87, 25, 0.46)",
+                            "borderBottomColor": "rgba(133, 61, 11, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(224, 122, 47, 0.34)",
+                            "borderColor": "rgba(179, 87, 20, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -6764,8 +6929,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#E07A2F",
-                                    "borderBottomColor": "#AD5719",
+                                    "backgroundColor": "#B35714",
+                                    "borderBottomColor": "#853D0B",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -6905,7 +7070,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(224, 122, 47, 0.24)",
+                                "borderBottomColor": "rgba(179, 87, 20, 0.24)",
                               },
                             ]
                           }
@@ -6978,8 +7143,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(224, 122, 47, 0.14)",
-                                  "borderColor": "rgba(224, 122, 47, 0.32)",
+                                  "backgroundColor": "rgba(179, 87, 20, 0.14)",
+                                  "borderColor": "rgba(179, 87, 20, 0.32)",
                                 },
                               ]
                             }
@@ -6996,7 +7161,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#E07A2F"
+                              stroke="#B35714"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -7031,7 +7196,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4292901423,
+                                    "payload": 4289943316,
                                     "type": 0,
                                   }
                                 }
@@ -7053,7 +7218,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4292901423,
+                                      "payload": 4289943316,
                                       "type": 0,
                                     }
                                   }
@@ -7106,9 +7271,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(8, 114, 128, 0.46)",
+                            "borderBottomColor": "rgba(6, 88, 99, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(15, 158, 176, 0.34)",
+                            "borderColor": "rgba(10, 123, 138, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -7231,8 +7396,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#0F9EB0",
-                                    "borderBottomColor": "#087280",
+                                    "backgroundColor": "#0A7B8A",
+                                    "borderBottomColor": "#065863",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -7372,7 +7537,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(15, 158, 176, 0.24)",
+                                "borderBottomColor": "rgba(10, 123, 138, 0.24)",
                               },
                             ]
                           }
@@ -7445,8 +7610,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(15, 158, 176, 0.14)",
-                                  "borderColor": "rgba(15, 158, 176, 0.32)",
+                                  "backgroundColor": "rgba(10, 123, 138, 0.14)",
+                                  "borderColor": "rgba(10, 123, 138, 0.32)",
                                 },
                               ]
                             }
@@ -7463,7 +7628,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#0F9EB0"
+                              stroke="#0A7B8A"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -7498,7 +7663,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4279213744,
+                                    "payload": 4278877066,
                                     "type": 0,
                                   }
                                 }
@@ -7520,7 +7685,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4279213744,
+                                      "payload": 4278877066,
                                       "type": 0,
                                     }
                                   }
@@ -7573,9 +7738,9 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                         style={
                           {
                             "backgroundColor": "rgba(255, 252, 246, 0.95)",
-                            "borderBottomColor": "rgba(18, 90, 102, 0.46)",
+                            "borderBottomColor": "rgba(13, 78, 89, 0.46)",
                             "borderBottomWidth": 3,
-                            "borderColor": "rgba(30, 126, 140, 0.34)",
+                            "borderColor": "rgba(21, 112, 126, 0.34)",
                             "borderRadius": 20,
                             "borderWidth": 1,
                             "boxShadow": "0 8px 24px rgba(56, 40, 24, 0.08)",
@@ -7698,8 +7863,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                     "paddingVertical": 4,
                                   },
                                   {
-                                    "backgroundColor": "#1E7E8C",
-                                    "borderBottomColor": "#125A66",
+                                    "backgroundColor": "#15707E",
+                                    "borderBottomColor": "#0D4E59",
                                     "borderColor": "rgba(255, 255, 255, 0.36)",
                                   },
                                 ]
@@ -7839,7 +8004,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 "width": "100%",
                               },
                               {
-                                "borderBottomColor": "rgba(30, 126, 140, 0.24)",
+                                "borderBottomColor": "rgba(21, 112, 126, 0.24)",
                               },
                             ]
                           }
@@ -7912,8 +8077,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   "width": 28,
                                 },
                                 {
-                                  "backgroundColor": "rgba(30, 126, 140, 0.14)",
-                                  "borderColor": "rgba(30, 126, 140, 0.32)",
+                                  "backgroundColor": "rgba(21, 112, 126, 0.14)",
+                                  "borderColor": "rgba(21, 112, 126, 0.32)",
                                 },
                               ]
                             }
@@ -7930,7 +8095,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                               meetOrSlice={0}
                               minX={0}
                               minY={0}
-                              stroke="#1E7E8C"
+                              stroke="#15707E"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2.5}
@@ -7965,7 +8130,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                 }
                                 stroke={
                                   {
-                                    "payload": 4280188556,
+                                    "payload": 4279595134,
                                     "type": 0,
                                   }
                                 }
@@ -7987,7 +8152,7 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                                   }
                                   stroke={
                                     {
-                                      "payload": 4280188556,
+                                      "payload": 4279595134,
                                       "type": 0,
                                     }
                                   }
@@ -8010,6 +8175,8 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     {
                       "alignItems": "center",
                       "flexDirection": "row",
+                      "flexWrap": "wrap",
+                      "gap": 8,
                       "justifyContent": "space-between",
                       "marginBottom": 10,
                       "paddingHorizontal": 20,
@@ -8085,24 +8252,6 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                     </Text>
                   </View>
                 </View>
-                <Text
-                  numberOfLines={1}
-                  style={
-                    [
-                      {
-                        "fontSize": 11,
-                        "fontWeight": "400",
-                        "letterSpacing": 0.05,
-                      },
-                      {
-                        "color": "#6A627E",
-                        "fontFamily": "Manrope",
-                      },
-                    ]
-                  }
-                >
-                  Tap to play · Hold 1s to preview
-                </Text>
               </View>
               <View
                 style={
@@ -8220,14 +8369,6 @@ exports[`visual baselines (canary set) Games — empty catalog snapshot 1`] = `
                       onResponderTerminate={[Function]}
                       onResponderTerminationRequest={[Function]}
                       onStartShouldSetResponder={[Function]}
-                      style={
-                        [
-                          {
-                            "opacity": 1,
-                          },
-                          undefined,
-                        ]
-                      }
                       testID="games-clear-filters-btn"
                     >
                       <View
@@ -8984,7 +9125,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
               "alignItems": "center",
               "paddingBottom": 118,
               "paddingHorizontal": 16,
-              "paddingTop": 10,
+              "paddingTop": 6,
             }
           }
           showsVerticalScrollIndicator={false}
@@ -8993,7 +9134,7 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
             <View
               style={
                 {
-                  "gap": 16,
+                  "gap": 11,
                   "maxWidth": 520,
                   "width": "100%",
                 }
@@ -9074,15 +9215,10 @@ exports[`visual baselines (canary set) Home — db-unavailable recovery snapshot
                     onResponderTerminationRequest={[Function]}
                     onStartShouldSetResponder={[Function]}
                     style={
-                      [
-                        {
-                          "opacity": 1,
-                        },
-                        {
-                          "alignSelf": "flex-start",
-                          "minWidth": 96,
-                        },
-                      ]
+                      {
+                        "alignSelf": "flex-start",
+                        "minWidth": 96,
+                      }
                     }
                     testID="home-error-action"
                   >
@@ -10098,15 +10234,10 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                     onResponderTerminationRequest={[Function]}
                     onStartShouldSetResponder={[Function]}
                     style={
-                      [
-                        {
-                          "opacity": 1,
-                        },
-                        {
-                          "alignSelf": "flex-start",
-                          "minWidth": 96,
-                        },
-                      ]
+                      {
+                        "alignSelf": "flex-start",
+                        "minWidth": 96,
+                      }
                     }
                     testID="profile-error-action"
                   >
@@ -10359,7 +10490,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         meetOrSlice={0}
                         minX={0}
                         minY={0}
-                        stroke="#D47E1E"
+                        stroke="#A45A0A"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth={2.2}
@@ -10394,7 +10525,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                           }
                           stroke={
                             {
-                              "payload": 4292115998,
+                              "payload": 4288961034,
                               "type": 0,
                             }
                           }
@@ -10418,7 +10549,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             r="4"
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10440,7 +10571,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10462,7 +10593,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10484,7 +10615,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10506,7 +10637,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10528,7 +10659,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10550,7 +10681,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10572,7 +10703,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -10594,7 +10725,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                             }
                             stroke={
                               {
-                                "payload": 4292115998,
+                                "payload": 4288961034,
                                 "type": 0,
                               }
                             }
@@ -11015,7 +11146,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         },
                         {
                           "backgroundColor": "rgba(254, 236, 232, 0.94)",
-                          "borderColor": "rgba(222, 84, 62, 0.28)",
+                          "borderColor": "rgba(198, 61, 39, 0.28)",
                         },
                       ]
                     }
@@ -11206,8 +11337,8 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                           "width": 46,
                         },
                         {
-                          "backgroundColor": "#DE543E",
-                          "borderColor": "#AC3624",
+                          "backgroundColor": "#C63D27",
+                          "borderColor": "#942817",
                         },
                       ]
                     }
@@ -11263,7 +11394,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         },
                         {
                           "backgroundColor": "rgba(254, 243, 224, 0.94)",
-                          "borderColor": "rgba(212, 126, 30, 0.28)",
+                          "borderColor": "rgba(164, 90, 10, 0.28)",
                         },
                       ]
                     }
@@ -11458,8 +11589,8 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                           "width": 46,
                         },
                         {
-                          "backgroundColor": "#DE543E",
-                          "borderColor": "#AC3624",
+                          "backgroundColor": "#C63D27",
+                          "borderColor": "#942817",
                         },
                       ]
                     }
@@ -11515,7 +11646,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         },
                         {
                           "backgroundColor": "rgba(241, 236, 254, 0.94)",
-                          "borderColor": "rgba(120, 79, 212, 0.28)",
+                          "borderColor": "rgba(109, 66, 204, 0.28)",
                         },
                       ]
                     }
@@ -11776,25 +11907,30 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                       </RNSVGGroup>
                     </RNSVGSvgView>
                   </View>
-                  <Text
+                  <View
                     style={
-                      [
-                        {
-                          "fontSize": 15,
-                          "fontWeight": "600",
-                        },
-                        {
-                          "flex": 1,
-                        },
-                        {
-                          "color": "#1F1B2E",
-                          "fontFamily": "Manrope",
-                        },
-                      ]
+                      {
+                        "flex": 1,
+                      }
                     }
                   >
-                    Reduce Motion
-                  </Text>
+                    <Text
+                      style={
+                        [
+                          {
+                            "fontSize": 15,
+                            "fontWeight": "600",
+                          },
+                          {
+                            "color": "#1F1B2E",
+                            "fontFamily": "Manrope",
+                          },
+                        ]
+                      }
+                    >
+                      Reduce Motion
+                    </Text>
+                  </View>
                   <View
                     accessibilityLabel="Reduce Motion"
                     accessibilityRole="switch"
@@ -11928,7 +12064,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         },
                         {
                           "backgroundColor": "rgba(229, 248, 250, 0.94)",
-                          "borderColor": "rgba(14, 151, 168, 0.28)",
+                          "borderColor": "rgba(11, 123, 138, 0.28)",
                         },
                       ]
                     }
@@ -12225,7 +12361,7 @@ exports[`visual baselines (canary set) Profile — db-unavailable fallback snaps
                         },
                         {
                           "backgroundColor": "rgba(230, 248, 240, 0.94)",
-                          "borderColor": "rgba(25, 148, 110, 0.28)",
+                          "borderColor": "rgba(15, 122, 88, 0.28)",
                         },
                       ]
                     }
@@ -13220,15 +13356,10 @@ exports[`visual baselines (canary set) Progress — db-unavailable fallback snap
                     onResponderTerminationRequest={[Function]}
                     onStartShouldSetResponder={[Function]}
                     style={
-                      [
-                        {
-                          "opacity": 1,
-                        },
-                        {
-                          "alignSelf": "flex-start",
-                          "minWidth": 96,
-                        },
-                      ]
+                      {
+                        "alignSelf": "flex-start",
+                        "minWidth": 96,
+                      }
                     }
                     testID="progress-error-action"
                   >

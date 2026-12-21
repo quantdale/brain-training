@@ -223,4 +223,35 @@ describe("LogicDeductionScreen verdict language", () => {
       `${entity} ${attr.label} ${val}: blank`,
     );
   });
+
+  it("preserves scratchpad marks and keeps clues visible across question -> roundResult verdict", async () => {
+    const seed = "verdict-preserve-marks";
+    await renderScreen(seed);
+    await fireEvent.press(screen.getByTestId(testId(GAME_ID, "start")));
+    const first = firstRound(seed);
+    const attr = first.attributes.find((a) => a.id === first.question.attribute)!;
+    const entity = first.entities[0];
+    const val = attr.values[0];
+    const cellId = testId(GAME_ID, "grid-cell", `${attr.id}-${entity}-${val}`);
+
+    // Mark a cell as eliminated during the question phase.
+    await fireEvent.press(screen.getByTestId(cellId));
+    expect(screen.getByTestId(cellId)).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: eliminated`,
+    );
+
+    // Answer the round to transition to roundResult.
+    await fireEvent.press(
+      screen.getByTestId(testId(GAME_ID, "option", String(first.correctIndex))),
+    );
+    expect(screen.getByTestId(testId(GAME_ID, "round-verdict"))).toBeOnTheScreen();
+
+    // Scratchpad mark survives (ClueTable was NOT remounted) and clues remain visible.
+    expect(screen.getByTestId(cellId)).toHaveProp(
+      "accessibilityLabel",
+      `${entity} ${attr.label} ${val}: eliminated`,
+    );
+    expect(screen.getByTestId(testId(GAME_ID, "clue", "0"))).toBeOnTheScreen();
+  });
 });

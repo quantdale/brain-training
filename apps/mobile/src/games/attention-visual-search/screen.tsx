@@ -46,7 +46,8 @@ import {
 import type { GameHostView } from '@/components/game-host';
 import { useSafeBack } from '@/components/ui';
 
-import { ConjunctionGlyph, describeConjunctionItem } from './components/conjunction-glyph';
+import { describeConjunctionItem } from './components/conjunction-glyph';
+import { ConjunctionGlyph } from './components/conjunction-glyph-view';
 import { TileGrid } from './components/grid';
 import type { TileVisualState } from './components/tile';
 import { QaPanel } from './components/qa-panel';

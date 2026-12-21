@@ -7,8 +7,15 @@
  */
 import { describe, expect, it } from '@jest/globals';
 import { render } from '@testing-library/react-native';
+import { processColor } from 'react-native';
 import { testId } from '@/sdk';
 
+import {
+  ConjunctionGlyph,
+  TONE_PALETTE_LIGHT,
+  isDarkSurface,
+} from '../components/conjunction-glyph-view';
+import { computeConjunctionGlyphSize } from '../components/grid';
 import { Tile } from '../components/tile';
 import { GAME_ID } from '../types';
 
@@ -61,5 +68,40 @@ describe('VisualSearch Tile accessibility (no answer leak)', () => {
     const el = getByTestId(testId(GAME_ID, 'tile', '0'));
     expect(el.props.accessibilityRole).toBe('button');
     expect(el.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('activates Light Mode palette on Atelier Light (#FFFDF9), clips magenta stripes, scales glyphs, and keeps Svg DOM-clean', async () => {
+    // Luminance-based light/dark detection fixes the dead Light Mode palette.
+    expect(isDarkSurface('#FFFDF9')).toBe(false);
+    expect(isDarkSurface('#141D3D')).toBe(true);
+
+    // Responsive glyph sizing stays ~55-62% of tile size (never stuck at 32dp inside 155dp tiles).
+    const glyph2x2 = computeConjunctionGlyphSize(324, 2);
+    expect(glyph2x2).toBeGreaterThanOrEqual(80);
+    expect(glyph2x2).toBeLessThanOrEqual(96);
+
+    // Light Mode amber renders high-contrast #D97706 (not dark-mode #FBBF24) and Svg omits importantForAccessibility.
+    const amber = await render(<ConjunctionGlyph item={{ shape: 'circle', tone: 'amber' }} size={64} />);
+    const amberRoot = amber.root;
+    if (!amberRoot) throw new Error('Expected amber ConjunctionGlyph root to mount');
+    const amberSvg = amberRoot.queryAll((node) => node.type.startsWith('RNSVGSvgView'))[0];
+    expect(amberSvg).toBeDefined();
+    expect(amberSvg.props.importantForAccessibility).toBeUndefined();
+    const amberCircle = amberRoot.queryAll((node) => node.type === 'RNSVGCircle')[0];
+    expect(amberCircle.props.fill).toEqual({
+      type: 0,
+      payload: processColor(TONE_PALETTE_LIGHT.amber.fill),
+    });
+
+    // Magenta triangle clips diagonal stripes via ClipPath so stripes never protrude outside.
+    const magenta = await render(<ConjunctionGlyph item={{ shape: 'triangle', tone: 'magenta' }} size={64} />);
+    const magentaRoot = magenta.root;
+    if (!magentaRoot) throw new Error('Expected magenta ConjunctionGlyph root to mount');
+    const clipPaths = magentaRoot.queryAll((node) => node.type === 'RNSVGClipPath');
+    expect(clipPaths.length).toBeGreaterThanOrEqual(1);
+    const clippedGroups = magentaRoot.queryAll(
+      (node) => node.type === 'RNSVGGroup' && typeof node.props.clipPath === 'string',
+    );
+    expect(clippedGroups.length).toBeGreaterThanOrEqual(1);
   });
 });

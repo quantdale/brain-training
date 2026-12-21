@@ -215,7 +215,7 @@ describe('real engine (expo-audio + expo-haptics, mocked)', () => {
     const engine = createAudioHaptics({ sfxAssets: ASSETS });
     await engine.prepare();
     expect(audio.setAudioModeAsync).toHaveBeenCalledWith({
-      playsInSilentMode: true,
+      playsInSilentMode: false,
       interruptionMode: 'mixWithOthers',
     });
     // All canonical assets have a player created during preload.

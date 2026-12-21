@@ -13,7 +13,7 @@
  */
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 import { act, within } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { router, Stack, type Href } from 'expo-router';
 import { expectConsoleNoise } from '@/test-utils';
 import { countLocalData ,
@@ -1314,5 +1314,29 @@ describe('data-management honest read states (072)', () => {
     expect(screen.getByTestId('data-advanced-json-toggle').props.accessibilityState?.expanded).toBe(true);
     expect(screen.getByTestId('data-import-input')).toBeOnTheScreen();
     expect(screen.getByTestId('data-export-output')).toBeOnTheScreen();
+  });
+
+  it('uses an accurate Back navigation label and triggers browser download on web export', async () => {
+    const originalOs = Platform.OS;
+    transport.__resetStore();
+    mockedShareBackupFile.mockClear();
+    mockedShareBackupFile.mockResolvedValue(true);
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    try {
+      await renderScreen();
+      const back = screen.getByTestId('data-management-back');
+      expect(back.props.accessibilityLabel).toBe('Go back');
+      expect(screen.queryByText('Profile')).toBeNull();
+
+      await fireEvent.press(await screen.findByTestId('data-export-button'));
+      await waitFor(() =>
+        expect(mockedShareBackupFile).toHaveBeenCalledWith('backup-test.json'),
+      );
+      expect(await screen.findByTestId('data-message')).toHaveTextContent(
+        /Downloaded backup-test\.json and saved in this browser/,
+      );
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOs, configurable: true });
+    }
   });
 });

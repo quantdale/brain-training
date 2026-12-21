@@ -27,7 +27,15 @@ import {
   type SemanticName,
   type TypographyName,
 } from '@/theme/tokens';
-import { auditPalette, contrastRatio, formatFailure, paletteFailures } from '@/theme/contrast';
+import {
+  auditBrioPalette,
+  auditPalette,
+  compositeOver,
+  contrastRatio,
+  formatFailure,
+  paletteFailures,
+} from '@/theme/contrast';
+import { BRIO_COLLECTIONS, BRIO_WORLDS } from '@/brio/artwork';
 import { BRIO_DARK, BRIO_LIGHT } from '@/brio/theme';
 
 import { LAYOUT_HOOKS, PENDING_RESPONSIVE_CONSUMERS } from './responsive-consumers';
@@ -138,19 +146,50 @@ describe('palette contrast', () => {
 });
 
 describe('rendered game-world control palette', () => {
-  it.each([BRIO_LIGHT, BRIO_DARK])('keeps the actual tactile control/domain ink readable (dark=$dark)', (theme) => {
-    for (const [fill, ink] of [
-      [theme.primary, theme.primaryOn],
-      [theme.mint, theme.mintOn],
-      [theme.amber, theme.amberOn],
-      [theme.coral, theme.coralOn],
-      ...Object.values(theme.domains).map((domain) => [domain.accent, domain.onAccent]),
-    ]) {
-      expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+  it('audits every Brio CTA, disabled button, realm accent, and floating dock pairing', () => {
+    const brioChecks = auditBrioPalette();
+    expect(brioChecks.length).toBeGreaterThanOrEqual(36);
+    expect(brioChecks.filter((c) => !c.pass).map(formatFailure)).toEqual([]);
+  });
+
+  it.each([BRIO_LIGHT, BRIO_DARK])(
+    'keeps white CTA/domain ink, disabled buttons, and floating dock >= 4.5:1 (dark=$dark)',
+    (theme) => {
+      // Primary & semantic CTAs all pair crisp #FFFFFF ink with >= 4.5:1 contrast.
+      for (const [fill, ink] of [
+        [theme.primary, theme.primaryOn],
+        [theme.mint, theme.mintOn],
+        [theme.amber, theme.amberOn],
+        [theme.coral, theme.coralOn],
+        ...Object.values(theme.domains).map((domain) => [domain.accent, domain.onAccent]),
+      ]) {
+        expect(ink).toBe('#FFFFFF');
+        expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+      }
+
+      // Disabled tactile buttons use explicit high-legibility tokens (no opacity: 0.5).
+      expect(contrastRatio(theme.disabledInk, theme.disabledFill)).toBeGreaterThanOrEqual(4.5);
+
+      // Floating dock active & idle labels over composited dock surface and active pill.
+      const dockBg = compositeOver(theme.navBg, theme.canvas);
+      const dockActiveBg = compositeOver(theme.navActiveBg, dockBg);
+      expect(contrastRatio(theme.navActiveInk, dockBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(theme.navActiveInk, dockActiveBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(theme.navIdleInk, dockBg)).toBeGreaterThanOrEqual(4.5);
+
+      for (const ink of [theme.ink, theme.inkSecondary, theme.inkMuted]) {
+        expect(contrastRatio(ink, theme.surface)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(ink, theme.canvas)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
+  it('keeps every Worlds realm and collection CTA accent readable with white ink', () => {
+    for (const world of BRIO_WORLDS) {
+      expect(contrastRatio('#FFFFFF', world.accent)).toBeGreaterThanOrEqual(4.5);
     }
-    for (const ink of [theme.ink, theme.inkSecondary, theme.inkMuted]) {
-      expect(contrastRatio(ink, theme.surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(ink, theme.canvas)).toBeGreaterThanOrEqual(4.5);
+    for (const collection of BRIO_COLLECTIONS) {
+      expect(contrastRatio('#FFFFFF', collection.accent)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

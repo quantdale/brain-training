@@ -1,37 +1,15 @@
-# Execution Prompt — Campaign 080
-
-> **PARKED / DO NOT EXECUTE AUTOMATICALLY (2026-12-15 — owner directive)**
->
-> This repository is **PARKED INDEFINITELY**. Do **NOT** execute this prompt, start Campaign 080, modify product code, or initiate stabilization/redesign work unless the owner explicitly directs resumption.
->
-> Read [`docs/PARKED.md`](../docs/PARKED.md) first for the canonical current state (`main` is now the 43-game game-world UI, not the 42-game UI referenced below) and the owner resumption procedure.
->
-> `**Status:** ACTIVE` and `**Change:** `080-native-product-quality`` are retained below **solely to satisfy `scripts/validate-repo-state.mjs`** (which accepts only an `ACTIVE` campaign or a hardware-`VALIDATED` terminal campaign). They are **not** authorization to execute.
+# Execution Prompt — Campaign 081
 
 **Status:** ACTIVE
-**Change:** `080-native-product-quality`
-**Planned-From:** `f8ae95dd`
-**Planned-At:** 2026-10-21
+**Change:** `081-daily-ritual-trust-rescue`
+**Planned-From:** `a0b9250c`
+**Planned-At:** 2026-12-21
 **Target-Branch:** main
 
-## Historical Campaign 080 prompt body (superseded by 2026-12-15 parking; do not execute without owner resumption)
+Execute Campaign 081 (`081-daily-ritual-trust-rescue`) in **Day Mode** per owner authorization (2026-12-21):
 
-Complete the owner-authorized bounded successor campaign that eliminates the
-achievable product-quality, native-validation, performance, accessibility, and
-release-certification gaps left by Campaign 079. Preserve all 42 game
-identities, gameplay mechanics, persistence, scoring, economy, routes, offline
-guarantees, and prior certified evidence; do not reopen Campaign 078/079 or
-rewrite history. Expand real native gameplay coverage toward the full registry,
-exercise critical journeys (correct/incorrect scoring, Pause/Resume/Quit,
-Workout V3, results/progression, offline), deliver evidence-based performance
-optimization, correct confirmed visual/UX and accessibility defects, and keep
-platform and certification status honest with a final-SHA reconciliation.
+- Phase 1A: Branding/PNG icons, Web SQLite WASM OOB crash & backup transport, global Brio CTA/dock WCAG AA contrast, above-fold Home CTA, OS Reduce Motion, silent-switch respect, 1-tap Worlds preview/Favorites, 6 live game viewport/contrast fixes, and Native Android AVD baseline.
+- Phase 1B: Shared `sdk/adaptive.ts` + cross-session warm start, Rating v2 in-place fixes, 7 fake-adaptive + 8 Studio `0.5` CR fixes, V4 Workout Shuffle + Quick/Classic toggle + Quest Packs + real `computeMastery()`, unified Peak-End Results, Compassionate Rhythm, and Day-1 Golden Trio onboarding.
+- Phase 1C: Staged catalog prune (`43 → 30`: 3 merges + 10 retirements via `retired.ts`), P0 scoring exploit/CVD/dead-generator fixes, verbal bank expansion (`Brevity Trim`, `Fourfold Links`) + seen-item LRU, and colocated Jest suites for all kept Studio games.
 
-Root owns CI workflows, validator scripts, governance state, dependency
-lockfiles, GitHub settings, the single dedicated emulator, native runtime QA,
-and final certification; delegated packets own isolated read-only audits or
-explicitly assigned disjoint write surfaces. No host-input automation. Record
-BLOCKED / NOT VALIDATED wherever a gate cannot actually run; never fabricate
-native execution, convert skips into passes, or impersonate owner acceptance.
-Unqualified GO is not claimed unless all mandatory release criteria, including
-external ones, are genuinely satisfied.
+Preserve SQLite Schema v16 compatibility, keep local gates green before every push (`check-fast`, `typecheck`, `lint`, targeted/full Jest, `validate-provenance`, `openspec validate --all --strict`), enforce disjoint swarm ownership, and never hijack host mouse/keyboard/focus.

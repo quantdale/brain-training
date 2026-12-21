@@ -13,6 +13,7 @@ import { createFakeClock, createInMemoryTutorialStore, createRng, testId } from 
 import type { CompleteSessionInput } from '@/db';
 import { computeXp } from '@/rating/pipeline';
 
+import { responsiveShapeCanvasSize } from '../components/block-shape';
 import { TUTORIAL_DEMO_SEED, buildDemoRound } from '../components/tutorial';
 import { SPATIAL_DIFFICULTY_PARAMS, spatialParamsForLevel } from '../difficulty';
 import { generateRound } from '../generator';
@@ -384,5 +385,17 @@ describe('SpatialScreen', () => {
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-done'))).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
     expect(screen.getByTestId(testId(GAME_ID, 'start'))).toBeOnTheScreen();
+  });
+
+  it('computes side-by-side responsive BlockShape canvas sizes on 360px and 390px viewports', () => {
+    const size360 = responsiveShapeCanvasSize(360);
+    const size390 = responsiveShapeCanvasSize(390);
+    const sizeTablet = responsiveShapeCanvasSize(768);
+    expect(size360).toBeGreaterThanOrEqual(112);
+    expect(size360).toBeLessThanOrEqual(130);
+    // Two tablets (canvas + 21px horizontal chrome each) + 8px gap fit inside 294px stage width.
+    expect(size360 * 2 + 50).toBeLessThanOrEqual(294);
+    expect(size390 * 2 + 50).toBeLessThanOrEqual(324);
+    expect(sizeTablet).toBe(180);
   });
 });

@@ -17,6 +17,7 @@ import { forwardRef, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, useBrioTheme } from '@/brio/theme';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 
 const DESTINATIONS = [
   { name: 'index', href: '/' as const, label: 'Quest', id: 'tab-home', Icon: Compass },
@@ -33,6 +34,7 @@ const NavTrigger = forwardRef<
   TabTriggerSlotProps & { label: string; Icon: IconComp; testID: string }
 >(function NavTrigger({ isFocused, label, Icon, testID, ...rest }, ref) {
   const t = useBrioTheme();
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   return (
     <Pressable
       ref={ref}
@@ -43,7 +45,11 @@ const NavTrigger = forwardRef<
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.tabItem,
-        pressed ? { opacity: 0.78, transform: [{ scale: 0.94 }] } : null,
+        pressed
+          ? reduced
+            ? { opacity: 0.84 }
+            : { opacity: 0.78, transform: [{ scale: 0.94 }] }
+          : null,
       ]}>
       <View
         style={[
@@ -53,7 +59,7 @@ const NavTrigger = forwardRef<
                 backgroundColor: t.navActiveBg,
                 borderColor: t.dark
                   ? 'rgba(255, 176, 161, 0.30)'
-                  : 'rgba(222, 84, 62, 0.24)',
+                  : 'rgba(198, 61, 39, 0.26)',
                 borderWidth: 1,
               }
             : null,
@@ -147,7 +153,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    minHeight: 46,
+    minHeight: 48,
   },
   iconCapsule: {
     width: 44,

@@ -20,23 +20,51 @@
  * tiles are disabled and announce their rank.
  */
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
 import { AppIcon } from '@/components/ui/app-icon';
 
 import { testId } from '@/sdk';
 import { Spacing } from '@/constants/theme';
-import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { MIN_TOUCH_TARGET, usePrefersReducedMotion } from '@/components/a11y';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID } from '../types';
 import type { RoundOutcome, ValueOrderingRound } from '../types';
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 /** 1-based rank of a tapped tile (order it was tapped in), or null if untapped. */
 export function rankOf(tileId: string, tappedIds: readonly string[]): number | null {
   const index = tappedIds.indexOf(tileId);
   return index === -1 ? null : index + 1;
+}
+
+/**
+ * Choose grid column count: 4-tile boards and any expression-containing board
+ * use a 2-column layout so longer expressions (e.g. "75% of 120") fit cleanly
+ * on Android without truncation; 3-tile plain-number boards keep 3 columns.
+ */
+export function resolveValueGridColumns(
+  round: ValueOrderingRound,
+  explicitColumns?: number,
+): number {
+  if (explicitColumns !== undefined) return explicitColumns;
+  const hasExpressions = round.tiles.some((tile) => tile.kind === 'expression');
+  return round.tiles.length === 4 || hasExpressions ? 2 : 3;
+}
+
+/**
+ * Cross-platform length-based font scaling so expression tiles never depend on
+ * iOS-only `adjustsFontSizeToFit` and never truncate on Android phones.
+ */
+export function tileFontSizeFor(display: string, columns: number): number {
+  const len = display.length;
+  if (len <= 5) return columns <= 2 ? 22 : 20;
+  if (len <= 8) return columns <= 2 ? 18 : 16;
+  if (len <= 11) return columns <= 2 ? 15 : 13;
+  return columns <= 2 ? 13 : 12;
 }
 
 export interface ValueGridProps {
@@ -65,35 +93,45 @@ export function ValueGrid({
   tappedIds,
   disabled = false,
   onTapTile,
-  columns = 3,
+  columns,
   outcome = null,
   mistakeTileId = null,
 }: ValueGridProps) {
   const theme = useTheme();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [revealAnim] = useState(() => new Animated.Value(outcome !== null ? 1 : 0));
 
   useEffect(() => {
     if (outcome !== null) {
+      if (prefersReducedMotion) {
+        revealAnim.setValue(1);
+        return;
+      }
       revealAnim.setValue(0);
-      Animated.timing(revealAnim, {
+      const anim = Animated.timing(revealAnim, {
         toValue: 1,
         duration: 220,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      revealAnim.setValue(0);
+        useNativeDriver: USE_NATIVE_DRIVER,
+      });
+      anim.start();
+      return () => anim.stop();
     }
-  }, [outcome, revealAnim]);
+    revealAnim.setValue(0);
+  }, [outcome, prefersReducedMotion, revealAnim]);
 
   const flipScaleY = revealAnim.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: [0.85, 1.04, 1],
   });
 
+  const resolvedColumns = resolveValueGridColumns(round, columns);
   // Leave slack for the inter-tile gaps so wrapped rows never overflow. The
   // percentage template stays inline so TS contextually types it as
   // `${number}%` (DimensionValue).
-  const tileColumns = Math.floor(100 / columns) - 2;
+  const tileColumns =
+    resolvedColumns === 2 ? 47 : Math.floor(100 / resolvedColumns) - 2;
+  const tileAspectRatio =
+    resolvedColumns === 2 ? (round.tiles.length >= 5 ? 1.55 : 1.35) : 1;
 
   return (
     <View style={styles.grid} testID={testId(GAME_ID, 'value-grid')}>
@@ -149,6 +187,7 @@ export function ValueGrid({
               styles.tile,
               {
                 width: `${tileColumns}%`,
+                aspectRatio: tileAspectRatio,
                 borderColor,
                 borderWidth: verdictIcon !== null ? 2 : 1,
               },
@@ -159,9 +198,16 @@ export function ValueGrid({
               },
             ]}>
             <Text
-              style={[styles.tileText, { color: theme.text }]}
+              style={[
+                styles.tileText,
+                {
+                  color: theme.text,
+                  fontSize: tileFontSizeFor(tile.display, resolvedColumns),
+                },
+              ]}
               adjustsFontSizeToFit
-              numberOfLines={1}>
+              minimumFontScale={0.75}
+              numberOfLines={2}>
               {tile.display}
             </Text>
             {outcome !== null && tile.kind === 'expression' ? (
@@ -173,7 +219,7 @@ export function ValueGrid({
                   {
                     backgroundColor: theme.backgroundElement,
                     opacity: revealAnim,
-                    transform: [{ scaleY: flipScaleY }],
+                    ...(prefersReducedMotion ? {} : { transform: [{ scaleY: flipScaleY }] }),
                   },
                 ]}>
                 <Text style={[styles.evalText, { color: theme.textSecondary }]}>
@@ -216,7 +262,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   tile: {
-    aspectRatio: 1,
     // Campaign 065 touch-target guard: width is a percentage of the grid, so
     // declare the shared vertical floor for narrow viewports.
     minHeight: MIN_TOUCH_TARGET,
@@ -224,12 +269,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
     gap: 4,
   },
   tileText: {
     fontSize: 20,
     fontWeight: '600',
+    textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   evalReveal: {

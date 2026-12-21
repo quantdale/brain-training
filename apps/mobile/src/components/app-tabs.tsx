@@ -12,6 +12,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrioFonts, useBrioTheme } from '@/brio/theme';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { useSettings } from '@/components/settings/settings-provider';
 
 const DESTINATIONS = [
@@ -43,6 +44,7 @@ interface DockTabBarProps {
 function GameFloatingDock({ state, descriptors, navigation }: DockTabBarProps) {
   const t = useBrioTheme();
   const { settings } = useSettings();
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const insets = useSafeAreaInsets();
 
   return (
@@ -97,7 +99,11 @@ function GameFloatingDock({ state, descriptors, navigation }: DockTabBarProps) {
               onPress={onPress}
               style={({ pressed }) => [
                 styles.tabItem,
-                pressed ? { opacity: 0.78, transform: [{ scale: 0.94 }] } : null,
+                pressed
+                  ? reduced
+                    ? { opacity: 0.84 }
+                    : { opacity: 0.78, transform: [{ scale: 0.94 }] }
+                  : null,
               ]}>
               <View
                 style={[
@@ -107,7 +113,7 @@ function GameFloatingDock({ state, descriptors, navigation }: DockTabBarProps) {
                         backgroundColor: t.navActiveBg,
                         borderColor: t.dark
                           ? 'rgba(255, 176, 161, 0.30)'
-                          : 'rgba(222, 84, 62, 0.24)',
+                          : 'rgba(198, 61, 39, 0.26)',
                         borderWidth: 1,
                       }
                     : null,
@@ -191,7 +197,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    minHeight: 46,
+    minHeight: 48,
   },
   iconCapsule: {
     width: 44,

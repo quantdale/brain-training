@@ -4,7 +4,7 @@
  * Exercises the real `HomeScreen` (`/(tabs)/index`) with `@/db` mocked to verify:
  * - Quest HUD, 7-day cadence strip, Daily Quest map, and hero CTA routing to `/workout/[key]`
  * - Stage stop medallion launch to `/workout/[key]`
- * - In-progress (`Play Stage N`) and completed (`Play Again`) CTA state transitions
+ * - In-progress (`Play Stage N`) and completed (`Done for today`) CTA state transitions
  * - Disabled CTA guard while the daily workout instance is still loading
  * - Quick Portals routing (`60s Blitz Arena` -> `/(tabs)/flow`, Daily Pick -> `/game/[id]`)
  */
@@ -197,8 +197,8 @@ describe('Quest home workout launch and portals', () => {
     );
 
     expect(within(screen.getByTestId('brio-daily-workout-card')).getByText('4 of 4 complete')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('home-hero-cta')).getByText('Play Again')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('home-hero-cta')).getByText('Review your cleared stages')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('home-hero-cta')).getByText('Done for today')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('home-hero-cta')).getByText('View summary')).toBeOnTheScreen();
   });
 
   it('keeps the hero CTA disabled while the workout instance has not loaded yet', async () => {

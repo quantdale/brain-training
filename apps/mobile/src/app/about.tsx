@@ -41,7 +41,7 @@ const SECTIONS = [
   {
     key: "control",
     title: "You're in control",
-    body: "Export or permanently delete everything from Backups & data in Profile.",
+    body: "Export or permanently delete everything from Backups & data in Camp.",
     tone: "amber" as const,
   },
   {
@@ -93,7 +93,7 @@ export default function AboutScreen() {
             <Pressable
               testID="about-back"
               accessibilityRole="button"
-              accessibilityLabel="Back to Profile"
+              accessibilityLabel="Go back"
               onPress={goBack}
               style={({ pressed }) => [
                 styles.backPill,
@@ -109,7 +109,7 @@ export default function AboutScreen() {
                   styles.backLabel,
                   { color: t.ink, fontFamily: BrioFonts.display },
                 ]}>
-                Profile
+                Back
               </Text>
             </Pressable>
           </View>

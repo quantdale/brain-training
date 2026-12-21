@@ -1,5 +1,5 @@
 /**
- * Option — one answer card of the Deduction Table question.
+ * Option — one answer pill of the Deduction Table question.
  *
  * Visual states: `idle` (question phase), `correct` (the true answer, after
  * scoring), `wrong` (the player's own wrong pick, after scoring), `muted`
@@ -21,7 +21,7 @@
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import type { GestureResponderEvent } from "react-native";
+import type { GestureResponderEvent, StyleProp, ViewStyle } from "react-native";
 
 import { testId } from "@/sdk";
 import { ThemedText } from "@/components/themed-text";
@@ -39,6 +39,7 @@ export interface OptionProps {
   /** True only for the player's own picked card (never the bare answer). */
   selected?: boolean;
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
   onPressOption?: (index: number, event?: GestureResponderEvent) => void;
 }
 
@@ -48,6 +49,7 @@ export const Option = memo(function Option({
   visual,
   selected = false,
   disabled = false,
+  style,
   onPressOption,
 }: OptionProps) {
   const theme = useTheme();
@@ -86,11 +88,15 @@ export const Option = memo(function Option({
           // Verdicts stay vivid behind the result panel; only muted dims.
           opacity: pressed ? 0.6 : visual === "muted" ? 0.5 : 1,
         },
+        style,
       ]}>
       {isVerdict ? (
-        <AppIcon name={visual === "correct" ? 'check' : 'close'} color={foregroundColor} size={20} />
+        <AppIcon name={visual === "correct" ? 'check' : 'close'} color={foregroundColor} size={16} />
       ) : null}
-      <ThemedText type="bodyLarge" style={{ color: foregroundColor, textAlign: "center" }}>
+      <ThemedText
+        type="body"
+        numberOfLines={1}
+        style={[styles.label, { color: foregroundColor }]}>
         {label}
       </ThemedText>
     </Pressable>
@@ -99,15 +105,20 @@ export const Option = memo(function Option({
 
 const styles = StyleSheet.create({
   option: {
-    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.two,
-    borderRadius: Radii.medium,
+    gap: Spacing.oneHalf,
+    borderRadius: Radii.pill,
     borderWidth: 1.5,
-    paddingVertical: Spacing.twoHalf,
-    paddingHorizontal: Spacing.three,
-    minHeight: 52,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.twoHalf,
+    minHeight: 44,
+  },
+  label: {
+    fontWeight: "600",
+    fontSize: 15,
+    lineHeight: 20,
+    textAlign: "center",
   },
 });

@@ -45,6 +45,7 @@ export interface BrioJournalData {
   readonly blitzEndlessBest: number;
   readonly claimableCount: number;
   readonly streakInventory: StreakInventory;
+  readonly favoriteGameIds?: readonly string[];
 }
 
 const EMPTY_JOURNAL: BrioJournalData = {
@@ -64,6 +65,7 @@ const EMPTY_JOURNAL: BrioJournalData = {
   blitzEndlessBest: 0,
   claimableCount: 0,
   streakInventory: { freeze: 0, shield: 0, recovery: 0 },
+  favoriteGameIds: [],
 };
 
 function readNumberSetting(settings: Record<string, unknown> | undefined, key: string): number {
@@ -85,6 +87,7 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     awards,
     dates,
     profile,
+    favoriteGameIds,
   ] = await Promise.all([
     db.ratings.getRatings(),
     db.sessions.listRecent(60, now),
@@ -100,6 +103,9 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     db.xpAwards.getTotalAwardedXp(now),
     db.sessions.getDistinctActivityDates(now),
     db.profile.get(),
+    typeof db.favorites?.listFavoriteGameIds === 'function'
+      ? db.favorites.listFavoriteGameIds().catch(() => [] as string[])
+      : Promise.resolve([] as string[]),
   ]);
 
   const fingerprint = progressionInputFingerprint(recent[0] ?? null);
@@ -143,6 +149,7 @@ async function loadBrioJournal(db: AppDatabase): Promise<BrioJournalData> {
     blitzEndlessBest,
     claimableCount: inbox.length,
     streakInventory: readInventory(profileSettings),
+    favoriteGameIds,
   };
 }
 

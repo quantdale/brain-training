@@ -1,22 +1,19 @@
-# Campaign 080 — native product-quality, gameplay acceptance, performance & release convergence
+# Campaign 081 — Daily Ritual, Trust & First-Impression Rescue
 
-**Campaign id:** `080-native-product-quality`
+**Campaign id:** `081-daily-ritual-trust-rescue`
 **Status:** ACTIVE
 **Mode:** day
-**Starting SHA:** `f8ae95dd`
-**Change:** `openspec/changes/080-native-product-quality`
+**Starting SHA:** `a0b9250c`
+**Change:** `openspec/changes/081-daily-ritual-trust-rescue`
 
-> **PARKED INDEFINITELY (2026-12-15) — owner directive.**
-> `Status: ACTIVE` is retained **solely to satisfy `scripts/validate-repo-state.mjs`** (which only permits an `ACTIVE` campaign or a hardware-`VALIDATED` terminal campaign). It is **not** authorization to execute work.
-> Canonical status and resumption procedure: [`docs/PARKED.md`](../docs/PARKED.md).
+## Objective
 
-## Current state vs. Campaign 080 scope
+Rescue Day-1/Day-7 product trust, establish real Native Android runtime ground truth for the Brio UI, deliver real Adaptive difficulty & Mastery progression, and prune the game catalog from 43 to 30 high-integrity games in three sequential swarm phases:
 
-- `main` now carries the **Brain Training game-world implementation** (`apps/mobile/src/brio/`, 43 games), replacing the Atelier (`081`–`087`) UI that Campaign 080's later checkpoints described.
-- Campaign 080's native product-quality, gameplay acceptance, performance, accessibility, and release-certification goals remain **unmet and unvalidated** for the game-world UI on `main`.
-- Hosted CI is currently **FAIL** at parking SHA `40af8eaa` (missing provenance metadata for the 8 new games; stale Atelier-era Jest suites; Repository Integrity `cli-contracts` failure), left unrepaired per owner parking directive.
-- Deliverables and historical certification evidence live under `docs/certification/080-native-product-quality/`.
+- **Phase 1A (COMPLETE — verified on Expo Web + Native Android AVD):** Branding PNG/adaptive icon unification (`1A-1`), Web `wa-sqlite.wasm` P0 crash + backup transport (`1A-2`), global Brio CTA contrast + Home above-fold + OS Reduce Motion + silent-switch + Worlds 1-tap & Favorites (`1A-3`), 6 live game viewport/contrast/SVG fixes (`1A-4`), and Expo Web + Native Android AVD baseline (`1A-5`).
+- **Phase 1B (In Progress):** Shared `sdk/adaptive.ts` + Rating v2 in-place fixes + Attention tag cleanup (`1B-1`), fix 7 fake-adaptive games & 8 Studio `0.5` CR writers (`1B-2`), V4 Workout Shuffle + Quick/Classic toggle + Quest Packs + real `computeMastery()` stars + 4 native Android follow-ups (`1B-3`), and unified Peak-End Results + Compassionate Rhythm + Day-1 Golden Trio (`1B-4`).
+- **Phase 1C (Pending):** Execute 3 merges & 10 retirements (`43 → 30`) + deterministic registry/covers regeneration (`1C-1`), close P0 Speed/Memory/Blitz exploits + Stroop CVD + Card Sort + dead Math generators (`1C-2`), expand `Brevity Trim` & `Fourfold Links` pools with seen-item LRU (`1C-3`), and add colocated Jest suites for all kept Studio games (`1C-4`).
 
 ## Historical checkpoints
 
-All pre-parking Campaign 080 checkpoints (2026-12-08 Atelier `081`–`087` closeout & maintenance freeze, 2026-12-07/04 audits, 2026-11-16 hardening overlay, 2026-10-21..24 native sweep / Workout V3 / adversarial review records, original mandate, and Campaign 079/078 historical notes) are preserved verbatim in [`.agent/archive/CURRENT_CAMPAIGN-history-2026-12.md`](archive/CURRENT_CAMPAIGN-history-2026-12.md).
+Pre-resumption Campaign 080 / 079 / 078 records live in [`.agent/archive/CURRENT_CAMPAIGN-history-2026-12.md`](archive/CURRENT_CAMPAIGN-history-2026-12.md).

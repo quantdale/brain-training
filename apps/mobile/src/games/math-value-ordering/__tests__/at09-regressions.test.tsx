@@ -20,6 +20,7 @@ import {
   sortedValuesOf,
 } from '../generator';
 import { Tutorial } from '../components/tutorial';
+import { resolveValueGridColumns, tileFontSizeFor } from '../components/value-grid';
 import ValueOrderingScreen, { sortedTilesOf } from '../screen';
 import type { SessionPersistence } from '../session';
 import { GAME_ID } from '../types';
@@ -158,5 +159,29 @@ describe('AT-09: Value Order matched bands, flip-to-reveal, and interactive tuto
     expect(screen.getByTestId(testId(GAME_ID, 'tutorial-done'))).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(testId(GAME_ID, 'tutorial-done')));
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses 2 columns for 4-tile and expression boards with cross-platform length-based font scaling', () => {
+    const plain3 = {
+      tiles: [
+        { id: 'a', kind: 'plain' as const, display: '4', value: 4 },
+        { id: 'b', kind: 'plain' as const, display: '9', value: 9 },
+        { id: 'c', kind: 'plain' as const, display: '15', value: 15 },
+      ],
+    };
+    const plain4 = {
+      tiles: [...plain3.tiles, { id: 'd', kind: 'plain' as const, display: '20', value: 20 }],
+    };
+    const hardExpr5 = {
+      tiles: [
+        ...plain4.tiles,
+        { id: 'e', kind: 'expression' as const, display: '75% of 120', value: 90 },
+      ],
+    };
+    expect(resolveValueGridColumns(plain3)).toBe(3);
+    expect(resolveValueGridColumns(plain4)).toBe(2);
+    expect(resolveValueGridColumns(hardExpr5)).toBe(2);
+    expect(tileFontSizeFor('75% of 120', 2)).toBeLessThanOrEqual(15);
+    expect(tileFontSizeFor('12', 2)).toBeGreaterThan(tileFontSizeFor('75% of 120', 2));
   });
 });

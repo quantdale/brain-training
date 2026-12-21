@@ -27,7 +27,7 @@ import { computeXp } from "@/rating/pipeline";
 
 import { TUTORIAL_DEMO_SEED } from "../components/tutorial";
 import { generateTargetCells } from "../generator";
-import GridRecallScreen from "../screen";
+import GridRecallScreen, { computeLanternGridMetrics } from "../screen";
 import { seedToNumber } from "../session";
 import type { SessionPersistence } from "../session";
 import { GAME_ID } from "../types";
@@ -646,5 +646,17 @@ describe("GridRecallScreen verdict language (campaign 025)", () => {
     expect(
       screen.getByTestId(testId(GAME_ID, "score-final")),
     ).toBeOnTheScreen();
+  });
+
+  it("fits 3x3 through 6x6 lantern grids inside stoneTray on 360px and 390px viewports", () => {
+    for (const width of [360, 390, 430]) {
+      const stageWidth = Math.min(356, Math.max(240, width - 66));
+      for (const side of [3, 4, 5, 6]) {
+        const m = computeLanternGridMetrics(width, side);
+        const trayInnerWidth = stageWidth - (m.stagePadH * 2 + 3) - (m.trayPad * 2 + 3);
+        expect(m.gridWidth).toBeLessThanOrEqual(trayInnerWidth);
+        expect(m.tileSize).toBeGreaterThanOrEqual(32);
+      }
+    }
   });
 });

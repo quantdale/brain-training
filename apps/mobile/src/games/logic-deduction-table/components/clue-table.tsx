@@ -10,7 +10,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { testId } from "@/sdk";
 import { ThemedText } from "@/components/themed-text";
-import { MIN_TOUCH_TARGET } from "@/components/a11y";
 import { Radii, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -82,6 +81,7 @@ export const ClueTable = memo(function ClueTable({
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${attr.label} grid`}
+                hitSlop={6}
                 onPress={() => setSelectedAttrId(attr.id)}
                 style={[
                   styles.tab,
@@ -150,6 +150,7 @@ export const ClueTable = memo(function ClueTable({
                 <Pressable
                   key={val}
                   disabled={disabled}
+                  hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }}
                   onPress={() => cycleCell(cellKey)}
                   testID={testId(
                     GAME_ID,
@@ -180,7 +181,7 @@ export const ClueTable = memo(function ClueTable({
 const styles = StyleSheet.create({
   wrapper: {
     alignSelf: "stretch",
-    gap: Spacing.oneHalf,
+    gap: Spacing.one,
   },
   tabs: {
     flexDirection: "row",
@@ -188,8 +189,8 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   tab: {
-    minHeight: MIN_TOUCH_TARGET,
-    minWidth: MIN_TOUCH_TARGET,
+    minHeight: 34,
+    minWidth: 44,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.two,
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   corner: {
-    width: 36,
+    width: 32,
     borderWidth: 1,
     borderTopLeftRadius: Radii.small,
   },
@@ -212,21 +213,21 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: Spacing.one,
+    paddingVertical: 3,
     paddingHorizontal: Spacing.half,
     borderWidth: 1,
   },
   entityCell: {
-    width: 36,
+    width: 32,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: Spacing.one,
+    paddingVertical: 3,
     borderWidth: 1,
   },
   cell: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    minWidth: MIN_TOUCH_TARGET,
+    minHeight: 34,
+    minWidth: 34,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,

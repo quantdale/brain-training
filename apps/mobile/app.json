@@ -40,7 +40,7 @@
     "android": {
       "package": "com.braintraining.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FFF4E4",
+        "backgroundColor": "#14234A",
         "foregroundImage": "./assets/branding/adaptive-foreground.png",
         "monochromeImage": "./assets/branding/adaptive-monochrome.png"
       },

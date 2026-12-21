@@ -22,10 +22,10 @@ import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID } from '../types';
 import {
-  ConjunctionGlyph,
   describeConjunctionItem,
   type ConjunctionItem,
 } from './conjunction-glyph';
+import { ConjunctionGlyph } from './conjunction-glyph-view';
 
 export type TileVisualState = 'idle' | 'target' | 'selected' | 'reveal' | 'error';
 
@@ -38,6 +38,8 @@ export interface TileProps {
   item?: ConjunctionItem;
   visual: TileVisualState;
   disabled?: boolean;
+  /** Responsive glyph size in dp (~55–62% of the rendered tile size). */
+  glyphSize?: number;
   /** Stable tap handler supplied by the grid (avoids per-render closures). */
   onPressTile?: (index: number, event?: GestureResponderEvent) => void;
 }
@@ -47,6 +49,7 @@ export const Tile = memo(function Tile({
   item = FALLBACK_ITEM,
   visual,
   disabled = false,
+  glyphSize = 36,
   onPressTile,
 }: TileProps) {
   const theme = useTheme();
@@ -101,7 +104,7 @@ export const Tile = memo(function Tile({
         },
         pressed && !disabled && styles.dim,
       ]}>
-      <ConjunctionGlyph item={item} size={32} />
+      <ConjunctionGlyph item={item} size={glyphSize} />
       {verdict ? (
         <View
           style={[styles.verdict, { backgroundColor: verdict.backgroundColor }]}

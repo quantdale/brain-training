@@ -15,6 +15,7 @@ import { Text } from 'react-native';
 import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import GamesScreen from '@/app/(tabs)/games';
+import { TILE_LONG_PRESS_MS } from '@/brio/game-cartridge-tile';
 import type { AppDatabase } from '@/db';
 import { resetProgressionFocusSyncForTests } from '@/progression/focus-sync';
 import { registerGameDefinitions, type GameDefinition } from '@/registry/registry';
@@ -70,10 +71,13 @@ const GAMES: GameDefinition[] = [
   makeGame('logic-duo', 'Logic Duo', 'Logic & Problem Solving'),
 ];
 
-function makeFakeDb(): AppDatabase {
+function makeFakeDb(favoriteIds: readonly string[] = []): AppDatabase {
   return {
     ratings: {
       getRatings: async () => [],
+    },
+    favorites: {
+      listFavoriteGameIds: async () => [...favoriteIds],
     },
     sessions: {
       listRecent: async () => [],
@@ -280,5 +284,51 @@ describe('games library', () => {
     expect(await screen.findByTestId('launched-game-route')).toHaveTextContent(
       'memory-alpha|normal|1',
     );
+  });
+
+  it('opens GamePreviewModal in 1 tap via the 44x44 tile info button and exposes accessibilityActions', async () => {
+    expect(TILE_LONG_PRESS_MS).toBe(450);
+    await renderLibrary();
+
+    await screen.findByTestId('games-tile-grid');
+    const card = screen.getByTestId('game-card-speed-sprint');
+    expect(card.props.accessibilityActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'activate' }),
+        expect.objectContaining({ name: 'preview' }),
+      ]),
+    );
+
+    const infoBtn = screen.getByTestId('game-card-info-speed-sprint');
+    expect(infoBtn.props.accessibilityRole).toBe('button');
+    expect(infoBtn.props.accessibilityLabel).toBe('Preview and options for Speed Sprint');
+
+    await fireEvent.press(infoBtn);
+    expect(await screen.findByTestId('game-preview-modal')).toBeOnTheScreen();
+    expect(screen.getByTestId('game-preview-details-btn')).toBeOnTheScreen();
+  });
+
+  it('wires saved favorites into the Favorites filter chip, heart badge, and empty-state guidance', async () => {
+    mockDbState.db = makeFakeDb(['memory-alpha']);
+    await renderLibrary();
+
+    await screen.findByTestId('games-tile-grid');
+    expect(await screen.findByTestId('game-card-fav-memory-alpha')).toBeOnTheScreen();
+    expect(screen.queryByTestId('game-card-fav-speed-sprint')).toBeNull();
+
+    const favChip = screen.getByTestId('games-favorites-filter');
+    expect(favChip).toHaveTextContent('Favorites (1)');
+    await fireEvent.press(favChip);
+
+    expect(screen.getByTestId('game-card-memory-alpha')).toBeOnTheScreen();
+    expect(screen.queryByTestId('game-card-speed-sprint')).toBeNull();
+
+    await screen.unmount();
+    mockDbState.db = makeFakeDb([]);
+    await renderLibrary();
+    await screen.findByTestId('games-tile-grid');
+    await fireEvent.press(screen.getByTestId('games-favorites-filter'));
+    expect(await screen.findByTestId('games-empty-state')).toBeOnTheScreen();
+    expect(screen.getByText('No favorites yet')).toBeOnTheScreen();
   });
 });

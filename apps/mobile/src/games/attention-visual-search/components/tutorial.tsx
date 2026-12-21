@@ -16,7 +16,8 @@ import { useTheme } from '@/hooks/use-theme';
 
 import { generateConjunctionRound, type ConjunctionRound } from '../generator';
 import { GAME_ID } from '../types';
-import { ConjunctionGlyph, describeConjunctionItem } from './conjunction-glyph';
+import { describeConjunctionItem } from './conjunction-glyph';
+import { ConjunctionGlyph } from './conjunction-glyph-view';
 import { TileGrid } from './grid';
 import type { TileVisualState } from './tile';
 

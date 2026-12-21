@@ -146,7 +146,7 @@ describe('Quest home plan copy and stage launches (073 §3/§4)', () => {
       expect(doneStop.props.accessibilityLabel).toContain(', completed');
     }
 
-    expect(within(screen.getByTestId('home-hero-cta')).getByText('Play Again')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('home-hero-cta')).getByText('Done for today')).toBeOnTheScreen();
   });
 
   it('renders a skipped stage as Skipped, never as Cleared, on an active plan', async () => {
@@ -182,10 +182,19 @@ describe('Quest home plan copy and stage launches (073 §3/§4)', () => {
     expect(within(screen.getByTestId('brio-workout-stop-1')).getByText('NEXT')).toBeOnTheScreen();
   });
 
-  it('routes tapping a stage stop to /workout/[key] without mutating skipped legs from Home', async () => {
+  it('routes tapping the active stage stop to /workout/[key] and disables locked future stops', async () => {
     await renderQuestHome(makeInstance({ skippedIndices: [] }));
 
-    await fireEvent.press(screen.getByTestId('brio-workout-stop-2'));
+    // Stage 2 is locked while Stage 1 is current: disabled, clear accessible label, no navigation.
+    const lockedStop = screen.getByTestId('brio-workout-stop-2');
+    expect(lockedStop).toBeDisabled();
+    expect(lockedStop.props.accessibilityLabel).toContain(', locked');
+    await fireEvent.press(lockedStop);
+    expect(screen.queryByTestId('workout-runner-route')).toBeNull();
+    expect(mockDbState.skipCalls).toEqual([]);
+
+    // Stage 1 is current: launches /workout/[key] cleanly without mutating skipped legs.
+    await fireEvent.press(screen.getByTestId('brio-workout-stop-1'));
     expect(await screen.findByTestId('workout-runner-route')).toHaveTextContent('2026-09-30');
     expect(mockDbState.skipCalls).toEqual([]);
   });

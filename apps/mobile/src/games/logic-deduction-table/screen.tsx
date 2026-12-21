@@ -15,7 +15,7 @@
  */
 import { AppIcon } from '@/components/ui/app-icon';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import type { GestureResponderEvent } from "react-native";
 
 import { isDevBuild, liveAudioHaptics, systemClock, testId } from "@/sdk";
@@ -84,6 +84,7 @@ export default function LogicDeductionScreen(
   } = props;
   const goBack = useSafeBack('/games');
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [state, dispatchReducer] = useReducer(
     logicDeductionReducer,
     undefined,
@@ -451,34 +452,48 @@ export default function LogicDeductionScreen(
           onSkip={isDevBuild() ? skipTutorial : undefined}
         />
       }>
-      {inSession ? (
-        <>
-          {state.phase === "question" && state.round !== null ? (
-            <View style={styles.section}>
-              <ClueTable
-                key={`grid:${state.sessionId}:${state.roundIndex}`}
-                round={state.round}
-                testID={testId(GAME_ID, "clue-table")}
-              />
-              <View style={styles.clues}>
-                {state.round.clues.map((clue, i) => (
-                  <ThemedText
-                    key={i}
-                    type="small"
-                    themeColor="textSecondary"
-                    testID={testId(GAME_ID, "clue", String(i))}
-                  >
-                    • {clue.text}
-                  </ThemedText>
-                ))}
-              </View>
+      {inSession && state.round !== null ? (
+        <View
+          style={styles.section}
+          testID={
+            state.phase === "roundResult"
+              ? testId(GAME_ID, "round-result")
+              : undefined
+          }
+        >
+          {/* Single persistent ClueTable across question → roundResult so the
+              player's scratchpad marks and selected attribute tab survive the
+              verdict reveal instead of wiping on remount. */}
+          <ClueTable
+            key={`grid:${state.sessionId}:${state.roundIndex}`}
+            round={state.round}
+            disabled={state.phase === "roundResult"}
+            testID={testId(GAME_ID, "clue-table")}
+          />
+          <View style={styles.clues}>
+            {state.round.clues.map((clue, i) => (
               <ThemedText
-                type="headline"
-                testID={testId(GAME_ID, "question")}
-                accessibilityLabel={state.round.question.text}
+                key={i}
+                type="small"
+                themeColor="textSecondary"
+                style={styles.clueText}
+                testID={testId(GAME_ID, "clue", String(i))}
               >
-                {state.round.question.text}
+                • {clue.text}
               </ThemedText>
+            ))}
+          </View>
+          <ThemedText
+            type="bodyLarge"
+            style={styles.questionText}
+            testID={testId(GAME_ID, "question")}
+            accessibilityLabel={state.round.question.text}
+          >
+            {state.round.question.text}
+          </ThemedText>
+
+          {state.phase === "question" ? (
+            <View style={styles.timerGroup}>
               <ThemedText
                 type="caption"
                 themeColor="textSecondary"
@@ -498,54 +513,30 @@ export default function LogicDeductionScreen(
                   testID={testId(GAME_ID, "countdown")}
                 />
               ) : null}
-              <View style={styles.options}>
-                {state.round.options.map((value, index) => (
-                  <Option
-                    key={index}
-                    index={index}
-                    label={value}
-                    visual={visualFor(index)}
-                    onPressOption={handleAnswer}
-                  />
-                ))}
-              </View>
             </View>
           ) : null}
 
-          {state.phase === "roundResult" && state.round !== null ? (
-            <View style={styles.section} testID={testId(GAME_ID, "round-result")}>
-              <ClueTable
-                key={`${state.sessionId}:${state.roundIndex}:result`}
-                round={state.round}
-                disabled
-                testID={testId(GAME_ID, "clue-table")}
-              />
-              <ThemedText
-                type="headline"
-                testID={testId(GAME_ID, "question")}
-                accessibilityLabel={state.round.question.text}
-              >
-                {state.round.question.text}
-              </ThemedText>
-              <View
-                style={[
-                  styles.verdict,
-                  {
-                    backgroundColor:
-                      state.roundOutcome === "correct"
-                        ? theme.successSoft
-                        : state.roundOutcome === "timeout"
-                          ? theme.warningSoft
-                          : theme.dangerSoft,
-                    borderColor:
-                      state.roundOutcome === "correct"
-                        ? theme.success
-                        : state.roundOutcome === "timeout"
-                          ? theme.warning
-                          : theme.danger,
-                  },
-                ]}
-                testID={testId(GAME_ID, "round-verdict")}>
+          {state.phase === "roundResult" ? (
+            <View
+              style={[
+                styles.verdict,
+                {
+                  backgroundColor:
+                    state.roundOutcome === "correct"
+                      ? theme.successSoft
+                      : state.roundOutcome === "timeout"
+                        ? theme.warningSoft
+                        : theme.dangerSoft,
+                  borderColor:
+                    state.roundOutcome === "correct"
+                      ? theme.success
+                      : state.roundOutcome === "timeout"
+                        ? theme.warning
+                        : theme.danger,
+                },
+              ]}
+              testID={testId(GAME_ID, "round-verdict")}>
+              <View style={styles.verdictHeader}>
                 <View
                   style={[
                     styles.badge,
@@ -560,14 +551,18 @@ export default function LogicDeductionScreen(
                   ]}
                   importantForAccessibility="no-hide-descendants"
                   testID={testId(GAME_ID, "round-verdict-glyph")}>
-                  <AppIcon name={state.roundOutcome === "correct" ? 'check' : state.roundOutcome === "timeout" ? 'time' : 'close'} color={state.roundOutcome === "correct"
-                          ? theme.successOn
-                          : state.roundOutcome === "timeout"
-                            ? theme.warningOn
-                            : theme.dangerOn} size={20} />
+                  <AppIcon
+                    name={state.roundOutcome === "correct" ? 'check' : state.roundOutcome === "timeout" ? 'time' : 'close'}
+                    color={state.roundOutcome === "correct"
+                      ? theme.successOn
+                      : state.roundOutcome === "timeout"
+                        ? theme.warningOn
+                        : theme.dangerOn}
+                    size={16}
+                  />
                 </View>
                 <ThemedText
-                  type="headline"
+                  type="bodyLarge"
                   themeColor={
                     state.roundOutcome === "correct"
                       ? "successText"
@@ -586,39 +581,51 @@ export default function LogicDeductionScreen(
                 >
                   {roundResultMessage}
                 </ThemedText>
-                {state.roundOutcome !== "correct" ? (
-                  <ThemedText
-                    type="small"
-                    themeColor="textSecondary"
-                    testID={testId(GAME_ID, "round-answer-reveal")}
-                  >
-                    The answer was {state.round.answer}
-                  </ThemedText>
-                ) : null}
               </View>
-              <View style={styles.options}>
-                {state.round.options.map((value, index) => (
-                  <Option
-                    key={index}
-                    index={index}
-                    label={value}
-                    visual={visualFor(index)}
-                    selected={index === state.lastAnswerIndex}
-                    disabled
-                    onPressOption={handleAnswer}
-                  />
-                ))}
-              </View>
-              <GameButton
-                testID={testId(GAME_ID, "next-round")}
-                label={isLastRound ? "See results" : "Next round"}
-                onPress={() => {
-                  if (ownsRenderedInput()) dispatch({ type: 'next-round', nowMs: clock.now() });
-                }}
-              />
+              {state.roundOutcome !== "correct" ? (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  testID={testId(GAME_ID, "round-answer-reveal")}
+                >
+                  The answer was {state.round.answer}
+                </ThemedText>
+              ) : null}
             </View>
           ) : null}
-        </>
+
+          <View style={styles.options}>
+            {state.round.options.map((value, index) => (
+              <Option
+                key={index}
+                index={index}
+                label={value}
+                visual={visualFor(index)}
+                selected={
+                  state.phase === "roundResult" &&
+                  index === state.lastAnswerIndex
+                }
+                disabled={state.phase === "roundResult"}
+                style={
+                  state.round!.options.length <= 3 && windowWidth >= 380
+                    ? styles.optionPillThreeCol
+                    : styles.optionPillTwoCol
+                }
+                onPressOption={handleAnswer}
+              />
+            ))}
+          </View>
+
+          {state.phase === "roundResult" ? (
+            <GameButton
+              testID={testId(GAME_ID, "next-round")}
+              label={isLastRound ? "See results" : "Next round"}
+              onPress={() => {
+                if (ownsRenderedInput()) dispatch({ type: 'next-round', nowMs: clock.now() });
+              }}
+            />
+          ) : null}
+        </View>
       ) : null}
 
       {state.phase === "results" ? (
@@ -686,28 +693,54 @@ export default function LogicDeductionScreen(
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   clues: {
+    gap: 2,
+  },
+  clueText: {
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  questionText: {
+    lineHeight: 22,
+  },
+  timerGroup: {
     gap: Spacing.one,
   },
   options: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.two,
+  },
+  optionPillThreeCol: {
+    flexGrow: 1,
+    flexBasis: "30%",
+  },
+  optionPillTwoCol: {
+    flexGrow: 1,
+    flexBasis: "46%",
   },
   // Round verdict: soft verdict fill + verdict border + opaque glyph badge,
   // so the outcome reads on the dense board without leaning on hue.
   verdict: {
-    gap: Spacing.three,
+    gap: Spacing.one,
     alignItems: "center",
-    borderRadius: Radii.large,
+    borderRadius: Radii.medium,
     borderWidth: 2,
-    padding: Spacing.four,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  verdictHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
   },
   // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
   },
   finalScore: {
     alignItems: "center",

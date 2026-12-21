@@ -19,6 +19,7 @@ import {
   Compass,
   Flame,
   Gift,
+  Lock,
   Play,
   Shield,
   Sparkles,
@@ -57,7 +58,7 @@ import {
   useBrioHapticsEnabled,
   useBrioTheme,
 } from '@/brio/theme';
-import { useOptionalSettings } from '@/components/settings/settings-provider';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { showToast } from '@/components/ui/toast';
 import { getAllGameDefinitions, getPlayableGames } from '@/registry/registry';
 import type { GameDefinition } from '@/sdk';
@@ -67,10 +68,10 @@ import { useWorkout } from '@/workout/use-workout';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-const NODE_SIZE = 74;
-const ROW_HEIGHT = 118;
-const TRAIL_TOP_PAD = 18;
-const TRAIL_BOTTOM_PAD = 14;
+const NODE_SIZE = 66;
+const ROW_HEIGHT = 102;
+const TRAIL_TOP_PAD = 14;
+const TRAIL_BOTTOM_PAD = 10;
 
 interface StreakDayCell {
   readonly key: string;
@@ -78,13 +79,6 @@ interface StreakDayCell {
   readonly practiced: boolean;
   readonly covered: boolean;
   readonly isToday: boolean;
-}
-
-function timeOfDayGreeting(now: Date = new Date()): string {
-  const hour = now.getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
 }
 
 function buildSevenDayStrip(
@@ -126,8 +120,7 @@ function hashDateString(dateStr: string): number {
  * Automatically honors the reduced-motion accessibility setting.
  */
 function TodayPulseRing({ color, size }: { color: string; size: number }) {
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -182,7 +175,6 @@ export default function BrioTodayScreen() {
   const [mountedAt] = useState(Date.now);
   const nowMs = j.data.loadedAt && j.data.loadedAt > 0 ? j.data.loadedAt : mountedAt;
   const today = useMemo(() => localDateString(new Date(nowMs)), [nowMs]);
-  const greeting = useMemo(() => timeOfDayGreeting(new Date(nowMs)), [nowMs]);
 
   const w = useWorkout({
     domainRatings: j.data.ratings,
@@ -307,13 +299,14 @@ export default function BrioTodayScreen() {
   const activeStageNumber = Math.min(currentIndex + 1, totalStops);
   const activeStop = !isCompleted ? stops[currentIndex] : undefined;
   const ctaLabel = isCompleted
-    ? 'Play Again'
+    ? 'Done for today'
     : currentIndex > 0
       ? `Play Stage ${activeStageNumber}`
       : 'Begin Daily Quest';
   const ctaSublabel = isCompleted
-    ? 'Review your cleared stages'
+    ? 'View summary'
     : activeStop?.name;
+  const ctaIconColor = !inst ? t.disabledInk : '#FFFFFF';
 
   // Deterministic Daily Pick from playable catalog keyed by `today`
   const spotlightGame = useMemo<GameDefinition | null>(() => {
@@ -403,14 +396,6 @@ export default function BrioTodayScreen() {
                     ]}>
                     Brain Training
                   </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.greetingText,
-                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                    ]}>
-                    {greeting}
-                  </Text>
                 </View>
               </View>
             </View>
@@ -479,8 +464,8 @@ export default function BrioTodayScreen() {
           {/* ── 2. Translucent 7-Day Cadence Orb Strip ─────────────────────── */}
           <TactileCard
             testID="brio-streak-strip"
-            padding={13}
-            radius={20}
+            padding={10}
+            radius={18}
             backgroundColor={t.cardGlass}
             borderColor={t.border}
             onPress={() => router.push('/(tabs)/progress' as Href)}
@@ -496,7 +481,7 @@ export default function BrioTodayScreen() {
                       {day.isToday ? (
                         <TodayPulseRing
                           color={day.practiced ? t.amber : t.primary}
-                          size={36}
+                          size={32}
                         />
                       ) : null}
                       <View
@@ -585,9 +570,9 @@ export default function BrioTodayScreen() {
 
           {/* ── 3. THE WINDING 3D STEPPING-STONE DAILY QUEST MAP ───────────── */}
           <View testID="brio-daily-workout-card" style={styles.questSection}>
-            {/* Translucent Quest Header Banner */}
+            {/* Translucent Quest Hero Card — Primary CTA stays above the fold */}
             <TactileCard
-              padding={15}
+              padding={14}
               radius={22}
               backgroundColor={t.cardGlassStrong}
               borderColor={t.border}>
@@ -680,6 +665,30 @@ export default function BrioTodayScreen() {
                   progress={workoutProgress}
                   color={isCompleted ? t.mint : t.primary}
                   height={8}
+                />
+              </View>
+
+              {/* Above-the-fold 3D Primary Daily Quest CTA */}
+              <View style={styles.questCtaWrap}>
+                <TactileButton
+                  testID="home-hero-cta"
+                  label={ctaLabel}
+                  sublabel={ctaSublabel}
+                  tone={isCompleted ? 'mint' : 'primary'}
+                  disabled={!inst}
+                  onPress={handleLaunchWorkout}
+                  leftIcon={
+                    isCompleted ? (
+                      <Check size={18} color={ctaIconColor} strokeWidth={2.8} />
+                    ) : (
+                      <Play
+                        size={16}
+                        color={ctaIconColor}
+                        fill={ctaIconColor}
+                        strokeWidth={2}
+                      />
+                    )
+                  }
                 />
               </View>
             </TactileCard>
@@ -849,7 +858,17 @@ export default function BrioTodayScreen() {
                     const skipped =
                       (isCompleted || idx < currentIndex) && skippedSet.has(idx);
                     const isCurrent = !isCompleted && idx === currentIndex;
+                    const isLocked = !isCompleted && idx > currentIndex;
                     const isLeft = idx % 2 === 0;
+                    const stopDisabled = !inst || isLocked;
+                    const handleStopPress = () => {
+                      if (!inst || isLocked) return;
+                      if (isCurrent || isCompleted) {
+                        handleLaunchWorkout();
+                        return;
+                      }
+                      router.push(`/game-detail/${encodeURIComponent(stop.id)}` as Href);
+                    };
 
                     const ringColor = isCurrent
                       ? t.primary
@@ -1022,10 +1041,10 @@ export default function BrioTodayScreen() {
                       <BrioPressable
                         key={`${stop.id}-${idx}`}
                         testID={`brio-workout-stop-${idx}`}
-                        haptic="light"
-                        disabled={!inst}
-                        onPress={handleLaunchWorkout}
-                        accessibilityLabel={`Stage ${idx + 1}: ${stop.name}, ${world.realmTitle}, ${world.name}${done ? ', completed' : skipped ? ', skipped' : isCurrent ? ', play next' : ''}`}
+                        haptic={stopDisabled ? 'none' : 'light'}
+                        disabled={stopDisabled}
+                        onPress={handleStopPress}
+                        accessibilityLabel={`Stage ${idx + 1}: ${stop.name}, ${world.realmTitle}, ${world.name}${done ? ', completed' : skipped ? ', skipped' : isCurrent ? ', play next' : ', locked until earlier stages are complete'}`}
                         style={[
                           styles.trailRow,
                           {
@@ -1127,8 +1146,8 @@ export default function BrioTodayScreen() {
                                 />
                               </View>
                             ) : (
-                              <ChevronRight
-                                size={14}
+                              <Lock
+                                size={13}
                                 color={t.inkMuted}
                                 strokeWidth={2.2}
                               />
@@ -1165,28 +1184,6 @@ export default function BrioTodayScreen() {
                 </View>
               </View>
             )}
-
-            {/* Physical 3D Anchor CTA below the Winding Quest Path */}
-            <TactileButton
-              testID="home-hero-cta"
-              label={ctaLabel}
-              sublabel={ctaSublabel}
-              tone={isCompleted ? 'mint' : 'primary'}
-              disabled={!inst}
-              onPress={handleLaunchWorkout}
-              leftIcon={
-                isCompleted ? (
-                  <Check size={18} color="#FFFFFF" strokeWidth={2.8} />
-                ) : (
-                  <Play
-                    size={16}
-                    color="#FFFFFF"
-                    fill="#FFFFFF"
-                    strokeWidth={2}
-                  />
-                )
-              }
-            />
           </View>
 
           {/* ── 4. Honest Rewards Banner (only when claimableCount > 0) ────── */}
@@ -1440,14 +1437,14 @@ export default function BrioTodayScreen() {
 const styles = StyleSheet.create({
   scrollOuter: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 6,
     paddingBottom: 118,
     alignItems: 'center',
   },
   scrollInner: {
     width: '100%',
     maxWidth: 520,
-    gap: 16,
+    gap: 11,
   },
   topBar: {
     flexDirection: 'row',
@@ -1483,11 +1480,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.4,
   },
-  greetingText: {
-    fontSize: 12,
-    fontWeight: '400',
-    letterSpacing: -0.1,
-  },
   statusPills: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1516,18 +1508,18 @@ const styles = StyleSheet.create({
   },
   streakDayCol: {
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   streakOrbHost: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   streakOrb: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1549,9 +1541,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   relicMedallion: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     borderWidth: 1.5,
     borderBottomWidth: 3,
     overflow: 'hidden',
@@ -1591,6 +1583,9 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   questProgressWrap: {
+    marginTop: 10,
+  },
+  questCtaWrap: {
     marginTop: 12,
   },
   loadFallback: {

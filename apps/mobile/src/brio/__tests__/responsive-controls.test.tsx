@@ -1,8 +1,10 @@
-import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { TactileButton } from '@/brio/components';
+import { BRIO_LIGHT } from '@/brio/theme';
+import { resetReducedMotionStoreForTests } from '@/components/a11y/reduced-motion';
 import { DifficultySelector } from '@/components/game-ui/difficulty-selector';
 
 interface StyledNode {
@@ -20,6 +22,11 @@ function stylesAbove(node: StyledNode): Record<string, unknown>[] {
   }
   return styles;
 }
+
+afterEach(() => {
+  resetReducedMotionStoreForTests();
+  jest.restoreAllMocks();
+});
 
 describe('responsive reading controls', () => {
   it('lets a tactile action and its sublabel wrap without suppressing user text scaling', async () => {
@@ -40,6 +47,43 @@ describe('responsive reading controls', () => {
     await render(<TactileButton compact label="Retry" onPress={() => {}} />);
     const face = stylesAbove(screen.getByText('Retry')).find((style) => style.minHeight !== undefined);
     expect(Number(face?.minHeight)).toBeGreaterThanOrEqual(48);
+  });
+
+  it('renders crisp white ink on primary CTAs and explicit high-legibility tokens (no opacity: 0.5) when disabled', async () => {
+    const view = await render(
+      <TactileButton testID="cta-btn" label="Begin Daily Quest" sublabel="Memory Grid" onPress={() => {}} />,
+    );
+    expect(StyleSheet.flatten(screen.getByText('Begin Daily Quest').props.style)).toMatchObject({
+      color: '#FFFFFF',
+    });
+    expect(StyleSheet.flatten(screen.getByText('Memory Grid').props.style)).toMatchObject({
+      color: '#FFFFFF',
+    });
+
+    await view.rerender(
+      <TactileButton testID="cta-btn" label="Begin Daily Quest" sublabel="Memory Grid" disabled onPress={() => {}} />,
+    );
+    const rootStyle = StyleSheet.flatten(screen.getByTestId('cta-btn').props.style) ?? {};
+    expect(rootStyle.opacity).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByText('Begin Daily Quest').props.style)).toMatchObject({
+      color: BRIO_LIGHT.disabledInk,
+    });
+    const face = stylesAbove(screen.getByText('Begin Daily Quest')).find(
+      (style) => style.backgroundColor === BRIO_LIGHT.disabledFill,
+    );
+    expect(face).toBeDefined();
+  });
+
+  it('honors OS Reduce Motion in TactileButton without running spring press animations', async () => {
+    resetReducedMotionStoreForTests();
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const springSpy = jest.spyOn(Animated, 'spring');
+    await render(<TactileButton testID="cta-motion" label="Play" onPress={() => {}} />);
+    await waitFor(() => expect(AccessibilityInfo.isReduceMotionEnabled).toHaveBeenCalled());
+    const btn = screen.getByTestId('cta-motion');
+    await fireEvent(btn, 'pressIn');
+    await fireEvent(btn, 'pressOut');
+    expect(springSpy).not.toHaveBeenCalled();
   });
 
   it('reflows intrinsic difficulty keys instead of shrinking five labels into a fixed row', async () => {

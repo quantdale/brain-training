@@ -22,7 +22,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { plural } from "@/analytics/format";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { ScreenShell } from "@/components/screen-shell";
 import { DEVICE_BACKUP_NOTE } from "@/components/shell/privacy";
@@ -109,6 +109,7 @@ async function loadCounts(): Promise<LocalDataCounts> {
 }
 
 export default function DataManagementScreen() {
+  const isWeb = Platform.OS === "web";
   const theme = useTheme();
   const preferences = useOptionalSettings();
   const reconcilePreferences = preferences?.reconcilePreferences;
@@ -320,17 +321,33 @@ export default function DataManagementScreen() {
       setExportText(text);
       setLastExportName(name);
       refresh();
-      setMessage(
-        `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. Saved on this phone as ${name}.`,
-      );
+      if (isWeb) {
+        let downloaded = false;
+        try {
+          downloaded = await shareBackupFile(name);
+        } catch {
+          downloaded = false;
+        }
+        setMessage(
+          `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. ${
+            downloaded
+              ? `Downloaded ${name} and saved in this browser.`
+              : `Saved in this browser as ${name}.`
+          }`,
+        );
+      } else {
+        setMessage(
+          `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. Saved on this phone as ${name}.`,
+        );
+      }
     } catch (e) {
       setMessage(`Export failed: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
-  }, [backupName, busy, refresh, savedBackups]);
+  }, [backupName, busy, isWeb, refresh, savedBackups]);
 
-  /** Offer the fresh/saved export to the system share sheet when present. */
+  /** Offer the fresh/saved export to the system share sheet (or browser download on web). */
   const onShareBackup = useCallback(async (name: string, target: 'export' | 'backups' = 'backups') => {
     if (busy) {
       return;
@@ -340,17 +357,25 @@ export default function DataManagementScreen() {
     setMessage(null);
     try {
       const shared = await shareBackupFile(name);
-      setMessage(
-        shared
-          ? `Backup "${name}" handed to the system share sheet.`
-          : `Sharing isn't available on this device. Use your file manager to copy "${name}" out of this app's backups folder.`,
-      );
+      if (isWeb) {
+        setMessage(
+          shared
+            ? `Downloaded backup "${name}".`
+            : `Browser downloads aren't available here. Open "Advanced: JSON text" to copy "${name}".`,
+        );
+      } else {
+        setMessage(
+          shared
+            ? `Backup "${name}" handed to the system share sheet.`
+            : `Sharing isn't available on this device. Use your file manager to copy "${name}" out of this app's backups folder.`,
+        );
+      }
     } catch (e) {
-      setMessage(`Share failed: ${(e as Error).message}`);
+      setMessage(`${isWeb ? "Download" : "Share"} failed: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
-  }, [busy]);
+  }, [busy, isWeb]);
 
   const onLoadBackup = useCallback(
     async (name: string, hidden = false) => {
@@ -642,8 +667,8 @@ export default function DataManagementScreen() {
           fallback a cold deep-link landing needs. */}
       <BackLink
         testID="data-management-back"
-        label="Profile"
-        accessibilityLabel="Back to Profile"
+        label="Back"
+        accessibilityLabel="Go back"
         onPress={goBack}
       />
       {preferences?.preferenceHydrationError ? (
@@ -778,14 +803,20 @@ export default function DataManagementScreen() {
         <Card testID="data-export-card" style={styles.card}>
           <CardHeader title="Export Backup" soft="infoSoft" ink="infoText" />
           <ThemedText type="caption" themeColor="textSecondary">
-            Save your full history and settings as a checked JSON file. Use Share to keep a copy outside this app. Nothing is uploaded by the app.
+            {isWeb
+              ? "Save your full history and settings as a checked JSON file downloaded to your computer and kept in this browser. Nothing is uploaded."
+              : "Save your full history and settings as a checked JSON file. Use Share to keep a copy outside this app. Nothing is uploaded by the app."}
           </ThemedText>
           <TextField
             label="Backup name"
             value={backupName}
             onChangeText={setBackupName}
             placeholder="Optional"
-            hint="Leave blank for an automatic name. Saved in this app's backups folder on your phone."
+            hint={
+              isWeb
+                ? "Leave blank for an automatic name. Downloaded as JSON and saved in this browser."
+                : "Leave blank for an automatic name. Saved in this app's backups folder on your phone."
+            }
             onClear={() => setBackupName("")}
             testID="data-export-name"
           />
@@ -798,17 +829,25 @@ export default function DataManagementScreen() {
               loading={busy}
               testID="data-export-button"
               accessibilityLabel="Export backup to JSON"
-              accessibilityHint="Saves a backup file on this phone"
+              accessibilityHint={
+                isWeb
+                  ? "Downloads a backup JSON file and saves a copy in this browser"
+                  : "Saves a backup file on this phone"
+              }
               onPress={() => void onExport()}
             />
             {lastExportName && !busy ? (
               <Button
-                label="Share…"
+                label={isWeb ? "Download…" : "Share…"}
                 variant="secondary"
                 size="md"
                 fullWidth={false}
                 testID={`data-export-share-${lastExportName}`}
-                accessibilityLabel={`Share the exported backup ${lastExportName}`}
+                accessibilityLabel={
+                  isWeb
+                    ? `Download the exported backup ${lastExportName}`
+                    : `Share the exported backup ${lastExportName}`
+                }
                 onPress={() => void onShareBackup(lastExportName, 'export')}
               />
             ) : null}
@@ -844,9 +883,9 @@ export default function DataManagementScreen() {
             ink="accentText"
           />
           <ThemedText type="caption" themeColor="textSecondary">
-            Plain JSON files in this app&apos;s backups folder on your phone.
-            They survive restarts and are NOT removed by deleting your training
-            data below. For real safety keep a copy outside the device (Share).
+            {isWeb
+              ? "Plain JSON backups saved in this browser. They survive reloads and are NOT removed by deleting your training data below. Download a copy to keep outside this browser."
+              : "Plain JSON files in this app's backups folder on your phone. They survive restarts and are NOT removed by deleting your training data below. For real safety keep a copy outside the device (Share)."}
           </ThemedText>
           {operationMessage('backups')}
           {/* 072: four distinct outcomes. The pre-fix ternary had no failure
@@ -920,12 +959,16 @@ export default function DataManagementScreen() {
                       onPress={() => void onLoadBackup(name)}
                     />
                     <Button
-                      label="Share"
+                      label={isWeb ? "Download" : "Share"}
                       variant="ghost"
                       size="sm"
                       fullWidth={false}
                       testID={`data-backup-share-${name}`}
-                      accessibilityLabel={`Share saved backup ${name}`}
+                      accessibilityLabel={
+                        isWeb
+                          ? `Download saved backup ${name}`
+                          : `Share saved backup ${name}`
+                      }
                       disabled={busy}
                       onPress={() => void onShareBackup(name)}
                     />

@@ -1,8 +1,20 @@
-# Brain Training — PARKED (2026-12-15)
+# Brain Training — Operational Status (RESUMED 2026-12-21)
 
-> **Status: PARKED indefinitely by owner directive.** No active development, no
-> successor campaign, no automatic resumption. Agents must not start work here
-> unless the owner explicitly says to resume.
+> **Status: ACTIVE — Campaign `081-daily-ritual-trust-rescue` (Day Mode).**
+> Resumed on **2026-12-21** by explicit owner directive following the Product
+> Rediscovery & Development Roadmap review.
+
+### Owner-Locked Product Decisions (2026-12-21)
+
+1. **Brand & Creative Direction:** Direction B — Curated Tactile Game-World (**Brio**: keep Monument Valley gouache art & isometric fortress mark; drop RPG jargon and F2P bribe bloat).
+2. **Catalog Strategy:** Staged prune **43 → 30** in Campaign 1C (10 retirements + 3 merges via `retired.ts` tombstones), then revisit a tighter ~20–22 flagship cut before Campaign 3.
+3. **Navigation, Blitz & Domains:** Target 3 tabs (`Today · Games · Progress`) + Settings gear and demote Blitz to a wired sprint (IA collapse in Campaign 2); keep 8 realms in Campaign 1 while stripping `Attention` secondary-tag skew (revisit 6-Pillar Hexagon pre-v1.0).
+4. **Motivation & Collectibility:** Warm Keepsakes + Daily Stamp Archive (Compassionate Rhythm & real Mastery stars in Campaign 1B; full coin/XP/cosmetic UI purge & archive in Campaign 2).
+5. **Active Campaign:** Full Campaign 1 (`081-daily-ritual-trust-rescue`, Phases 1A + 1B + 1C) in **Day Mode**.
+
+---
+
+## Historical Parking Record (2026-12-15 — Superseded by 2026-12-21 Resumption)
 
 This file is the single entry point for the parked state. It supersedes the
 2026-12-08 Atelier freeze notes wherever they disagree.

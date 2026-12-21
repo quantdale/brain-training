@@ -11,7 +11,7 @@
  * `usePrefersReducedMotion()` and `useNativeDriver: Platform.OS !== 'web'`.
  */
 import { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Line, Polygon, Rect } from 'react-native-svg';
 
 import { useBrioTheme } from '@/brio/theme';
@@ -52,14 +52,20 @@ const DARK_BLOCK_SWATCHES: readonly SculptedBlockSwatch[] = [
   { face: '#C98F55', edge: '#996838', rim: 'rgba(255, 255, 255, 0.28)' }, // Muted Ochre Stone
 ];
 
-/** Default canvas size in px (shapes scale to fit). */
-export const SHAPE_CANVAS = 200;
+/** Legacy default canvas size constant (kept exported for compatibility). */
+export const SHAPE_CANVAS = 180;
+
+/**
+ * Compute a responsive square canvas size so Target and Candidate tablets fit
+ * side-by-side above the fold on 360×640 through tablet viewports.
+ */
+export function responsiveShapeCanvasSize(windowWidth: number, chromeBudget = 118): number {
+  const usable = Math.min(windowWidth, 560) - chromeBudget;
+  return Math.max(112, Math.min(180, Math.floor(usable / 2)));
+}
 
 /** Max block cell size in px (shapes with few blocks don't become huge tiles). */
 const MAX_CELL = 44;
-
-/** Canvas padding in px. */
-const PAD = 14;
 
 /** Gap between adjacent block cells in px. */
 const CELL_GAP = 3;
@@ -150,11 +156,13 @@ function renderMotif(colorIndex: number, cx: number, cy: number, tileSize: numbe
 export const BlockShape = memo(function BlockShape({
   blocks,
   kind,
-  size = SHAPE_CANVAS,
+  size,
   spinBackDegrees = 0,
   animateSpinBack = false,
 }: BlockShapeProps) {
   const t = useBrioTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const resolvedSize = size ?? responsiveShapeCanvasSize(windowWidth);
   const reducedMotion = usePrefersReducedMotion();
   const spinAnim = useRef(new Animated.Value(0)).current;
 
@@ -192,10 +200,11 @@ export const BlockShape = memo(function BlockShape({
   }
   const spanX = maxX - minX + 1;
   const spanY = maxY - minY + 1;
-  const cell = Math.min(MAX_CELL, Math.floor((size - 2 * PAD) / Math.max(spanX, spanY)));
+  const pad = Math.max(8, Math.round(resolvedSize * 0.07));
+  const cell = Math.min(MAX_CELL, Math.floor((resolvedSize - 2 * pad) / Math.max(spanX, spanY)));
   const tile = Math.max(12, cell - CELL_GAP);
-  const offsetX = (size - spanX * cell) / 2 + CELL_GAP / 2;
-  const offsetY = (size - spanY * cell) / 2 + CELL_GAP / 2 - 1;
+  const offsetX = (resolvedSize - spanX * cell) / 2 + CELL_GAP / 2;
+  const offsetY = (resolvedSize - spanY * cell) / 2 + CELL_GAP / 2 - 1;
   const rx = Math.min(7, Math.round(tile * 0.18));
   const extrudeY = 1.5;
 
@@ -216,16 +225,16 @@ export const BlockShape = memo(function BlockShape({
   const swatches = t.dark ? DARK_BLOCK_SWATCHES : LIGHT_BLOCK_SWATCHES;
   const motifInk = '#FFFFFF';
   const dotGridCount = 7;
-  const dotStep = size / (dotGridCount + 1);
-  const half = size / 2;
+  const dotStep = resolvedSize / (dotGridCount + 1);
+  const half = resolvedSize / 2;
 
   return (
     <View
       style={[
         styles.canvas,
         {
-          width: size,
-          height: size,
+          width: resolvedSize,
+          height: resolvedSize,
           backgroundColor: t.surface,
           borderColor: kind === 'target' ? spatial.softBorder : t.border,
         },
@@ -236,7 +245,7 @@ export const BlockShape = memo(function BlockShape({
       accessibilityLabel={description}>
       {/* Subtle architectural drafting dot grid + origin pip */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
-        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Svg width={resolvedSize} height={resolvedSize} viewBox={`0 0 ${resolvedSize} ${resolvedSize}`}>
           {Array.from({ length: dotGridCount }, (_, row) =>
             Array.from({ length: dotGridCount }, (_, col) => (
               <Circle
@@ -265,7 +274,7 @@ export const BlockShape = memo(function BlockShape({
           styles.svgWrap,
           animateSpinBack && spinBackDegrees !== 0 ? { transform: [{ rotate }] } : null,
         ]}>
-        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Svg width={resolvedSize} height={resolvedSize} viewBox={`0 0 ${resolvedSize} ${resolvedSize}`}>
           {blocks.map((block, index) => {
             const x = offsetX + (block.x - minX) * cell;
             const y = offsetY + (block.y - minY) * cell;

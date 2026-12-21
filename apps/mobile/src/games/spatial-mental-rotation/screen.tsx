@@ -17,7 +17,7 @@
  * hidden from the accessibility tree while paused.
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { assertDevOnly, isDevBuild, liveAudioHaptics, systemClock, testId } from '@/sdk';
 import type { Clock, TutorialStore, XpRatingHook } from '@/sdk';
@@ -35,7 +35,7 @@ import {
   useGameSession,
 } from '@/components/game-host';
 
-import { BlockShape } from './components/block-shape';
+import { BlockShape, responsiveShapeCanvasSize } from './components/block-shape';
 import { AnswerButton, type AnswerVerdict } from './components/button';
 import { QaPanel } from './components/qa-panel';
 import { TimerBar } from './components/timer-bar';
@@ -191,6 +191,7 @@ function CitadelStoneTablet({
           <ThemedText
             type="caption"
             themeColor="textSecondary"
+            numberOfLines={1}
             style={[
               styles.tabletLabel,
               (isCandidate || verdictTone) && {
@@ -244,6 +245,9 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   } = props;
   const goBack = useSafeBack('/games');
   const bt = useBrioTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const shapeCanvasSize = responsiveShapeCanvasSize(windowWidth);
+  const candidateBadgeText = windowWidth < 390 ? 'ROT?' : 'ROTATED?';
   const [state, reactDispatch] = useReducer(spatialGameReducer, undefined, createInitialSpatialState);
 
   const stateRef = useRef(state);
@@ -627,12 +631,12 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
               <View style={styles.shapesRow}>
                 <View style={styles.shapeSlot}>
                   <CitadelStoneTablet label="Target" role="target" badgeText="REF">
-                    <BlockShape blocks={state.target} kind="target" />
+                    <BlockShape blocks={state.target} kind="target" size={shapeCanvasSize} />
                   </CitadelStoneTablet>
                 </View>
                 <View style={styles.shapeSlot}>
-                  <CitadelStoneTablet label="Candidate" role="candidate" badgeText="ROTATED?">
-                    <BlockShape blocks={state.candidate} kind="candidate" />
+                  <CitadelStoneTablet label="Candidate" role="candidate" badgeText={candidateBadgeText}>
+                    <BlockShape blocks={state.candidate} kind="candidate" size={shapeCanvasSize} />
                   </CitadelStoneTablet>
                 </View>
               </View>
@@ -739,7 +743,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
               <View style={styles.shapesRow}>
                 <View style={styles.shapeSlot}>
                   <CitadelStoneTablet label="Target" role="target" badgeText="REF">
-                    <BlockShape blocks={state.target} kind="target" />
+                    <BlockShape blocks={state.target} kind="target" size={shapeCanvasSize} />
                   </CitadelStoneTablet>
                 </View>
                 <View style={styles.shapeSlot}>
@@ -751,6 +755,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                     <BlockShape
                       blocks={state.candidate}
                       kind="candidate"
+                      size={shapeCanvasSize}
                       spinBackDegrees={spinBackDegrees}
                       animateSpinBack
                     />
@@ -828,28 +833,28 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
 
 const styles = StyleSheet.create({
   section: {
-    gap: Spacing.three,
+    gap: Spacing.twoHalf,
     width: '100%',
   },
   timerPlinth: {
     alignSelf: 'stretch',
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderBottomWidth: 3,
     paddingHorizontal: Spacing.three,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   promptPlaque: {
     alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    borderRadius: 18,
+    gap: 8,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderBottomWidth: 3,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 10,
+    paddingHorizontal: Spacing.twoHalf,
+    paddingVertical: 8,
   },
   promptOrnament: {
     width: 8,
@@ -865,30 +870,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: Spacing.three,
+    gap: Spacing.two,
+    width: '100%',
   },
   shapeSlot: {
+    flex: 1,
     alignItems: 'center',
   },
   stoneTablet: {
     position: 'relative',
-    borderRadius: 22,
+    alignSelf: 'stretch',
+    borderRadius: 18,
     borderWidth: 1.5,
     borderBottomWidth: 4,
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    paddingBottom: 12,
+    paddingHorizontal: 6,
+    paddingTop: 10,
+    paddingBottom: 8,
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
     overflow: 'hidden',
   },
   tabletCornice: {
     position: 'absolute',
     top: 0,
-    left: 24,
-    right: 24,
-    height: 3.5,
+    left: 20,
+    right: 20,
+    height: 3,
     borderBottomLeftRadius: 4,
     borderBottomRightRadius: 4,
   },
@@ -897,41 +904,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 4,
     paddingHorizontal: 2,
   },
   tabletLabelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    flexShrink: 1,
   },
   architectDiamond: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: 1.5,
     transform: [{ rotate: '45deg' }],
   },
   tabletLabel: {
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
+    flexShrink: 1,
   },
   tabletBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
     borderRadius: 999,
     borderWidth: 1,
   },
   tabletBadgeText: {
     fontFamily: BrioFonts.mono,
-    fontSize: 9.5,
+    fontSize: 8.5,
     fontWeight: '700',
-    letterSpacing: 1.1,
+    letterSpacing: 0.6,
     fontVariant: ['tabular-nums'],
   },
   tabletRecess: {
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 4,
+    padding: 2,
   },
   verdictPlaque: {
     alignSelf: 'stretch',

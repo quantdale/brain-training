@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "canonicalBranch": "main",
-  "activeCampaign": "080-native-product-quality",
-  "lastCampaign": "079-stabilization-acceptance-certification",
+  "activeCampaign": "081-daily-ritual-trust-rescue",
+  "lastCampaign": "080-native-product-quality",
   "lastCampaignStatus": "VALIDATED",
   "lastCampaignVerdict": "CAMPAIGN_079_CONDITIONAL_GO_PENDING_OWNER_ACCEPTANCE",
   "hardening": {

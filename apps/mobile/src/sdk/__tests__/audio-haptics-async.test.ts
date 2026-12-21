@@ -80,9 +80,14 @@ describe('audio-haptics-real async ownership', () => {
     await disposed.prepare();
     expect(audio.createAudioPlayer).not.toHaveBeenCalled();
 
-    // A fresh StrictMode-style setup remains usable after the old cleanup.
+    // A fresh StrictMode-style setup remains usable after the old cleanup and
+    // respects the iOS hardware silent switch (`playsInSilentMode: false`).
     const fresh = createAudioHaptics({ sfxAssets: assets });
     await fresh.prepare();
+    expect(audio.setAudioModeAsync).toHaveBeenLastCalledWith({
+      playsInSilentMode: false,
+      interruptionMode: 'mixWithOthers',
+    });
     expect(audio.createAudioPlayer).toHaveBeenCalledTimes(7);
     fresh.release();
     expect(player.remove).toHaveBeenCalledTimes(7);

@@ -235,6 +235,7 @@ function DemoRound({ onRetry, onDone, onSkip, isCurrentDemo, claimPress }: DemoR
             visual={visualFor(index)}
             selected={answered && index === pickedIndex}
             disabled={answered}
+            style={styles.optionPill}
             onPressOption={handlePick}
           />
         ))}
@@ -260,12 +261,18 @@ function DemoRound({ onRetry, onDone, onSkip, isCurrentDemo, claimPress }: DemoR
 
 const styles = StyleSheet.create({
   body: {
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   clues: {
-    gap: Spacing.one,
+    gap: 2,
   },
   options: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.two,
+  },
+  optionPill: {
+    flexGrow: 1,
+    flexBasis: "30%",
   },
 });

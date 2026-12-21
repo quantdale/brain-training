@@ -25,6 +25,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type GestureResponderEvent,
 } from 'react-native';
 
@@ -778,6 +779,44 @@ const AMBER_GHOST = '#CF8121';
 const TILE_LIP_IDLE = 4;
 const TILE_LIP_PRESSED = 1.5;
 
+export interface LanternGridMetrics {
+  readonly stagePadH: number;
+  readonly trayPad: number;
+  readonly gap: number;
+  readonly tileSize: number;
+  readonly gridWidth: number;
+  readonly hitSlop: number;
+}
+
+/**
+ * Compute responsive lantern tile geometry from viewport width and grid side
+ * (3..6) so 5×5 and 6×6 boards never overflow `stoneTray` on 360px/390px
+ * Android phones while maximizing tap target size.
+ */
+export function computeLanternGridMetrics(
+  windowWidth: number,
+  side: number,
+): LanternGridMetrics {
+  const safeSide = Math.max(1, side);
+  const stageWidth = Math.min(356, Math.max(240, windowWidth - 66));
+  const stagePadH = safeSide >= 5 ? 10 : 12;
+  const trayPad = safeSide >= 5 ? 6 : 8;
+  // Account for 1.5px borders on both lanternStage (3px) and stoneTray (3px).
+  const innerWidth = stageWidth - (stagePadH * 2 + 3) - (trayPad * 2 + 3);
+  const gap = safeSide >= 6 ? 4 : safeSide === 5 ? 5 : 8;
+  const tileSize = Math.max(
+    32,
+    Math.min(92, Math.floor((innerWidth - (safeSide - 1) * gap) / safeSide)),
+  );
+  const gridWidth = safeSide * tileSize + (safeSide - 1) * gap;
+  const neededSlop = Math.ceil((MIN_TOUCH_TARGET - tileSize) / 2);
+  const hitSlop =
+    tileSize < MIN_TOUCH_TARGET
+      ? Math.min(neededSlop, Math.max(2, Math.ceil(gap / 2)))
+      : 0;
+  return { stagePadH, trayPad, gap, tileSize, gridWidth, hitSlop };
+}
+
 interface LanternBoardProps {
   readonly gridSize: number;
   readonly testID: string;
@@ -796,13 +835,16 @@ const LanternBoard = memo(function LanternBoard({
   phaseBadge,
 }: LanternBoardProps) {
   const t = useBrioTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const side = Math.round(Math.sqrt(gridSize));
+  const metrics = computeLanternGridMetrics(windowWidth, side);
 
   return (
     <View
       style={[
         styles.lanternStage,
         {
+          paddingHorizontal: metrics.stagePadH,
           backgroundColor: t.cardGlass,
           borderColor: t.dark
             ? 'rgba(255, 168, 188, 0.24)'
@@ -830,6 +872,7 @@ const LanternBoard = memo(function LanternBoard({
         style={[
           styles.stoneTray,
           {
+            padding: metrics.trayPad,
             backgroundColor: t.surfaceAlt,
             borderColor: t.dark
               ? 'rgba(168, 200, 255, 0.22)'
@@ -842,19 +885,25 @@ const LanternBoard = memo(function LanternBoard({
         testID={testID}
         accessibilityLabel="Grid Recall board"
       >
-        <View style={styles.grid}>
+        <View
+          style={[
+            styles.grid,
+            {
+              width: metrics.gridWidth,
+              gap: metrics.gap,
+            },
+          ]}
+        >
           {Array.from({ length: gridSize }, (_, index) => (
-            <View
+            <LanternTile
               key={index}
-              style={[styles.cellWrap, { width: `${100 / side}%` }]}
-            >
-              <LanternTile
-                index={index}
-                visual={visualFor(index)}
-                disabled={disabled}
-                onPressCell={onPressCell}
-              />
-            </View>
+              index={index}
+              visual={visualFor(index)}
+              disabled={disabled}
+              tileSize={metrics.tileSize}
+              hitSlop={metrics.hitSlop}
+              onPressCell={onPressCell}
+            />
           ))}
         </View>
       </View>
@@ -866,6 +915,8 @@ interface LanternTileProps {
   readonly index: number;
   readonly visual: CellVisualState;
   readonly disabled?: boolean;
+  readonly tileSize: number;
+  readonly hitSlop: number;
   readonly onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 
@@ -873,6 +924,8 @@ const LanternTile = memo(function LanternTile({
   index,
   visual,
   disabled = false,
+  tileSize,
+  hitSlop,
   onPressCell,
 }: LanternTileProps) {
   const t = useBrioTheme();
@@ -1008,11 +1061,19 @@ const LanternTile = memo(function LanternTile({
             ? `Cell ${index + 1}, highlighted`
             : `Cell ${index + 1}`;
 
+  const compactTile = tileSize < 48;
+  const tileRadius = compactTile ? 11 : 16;
+  const lipIdle = compactTile ? 3 : TILE_LIP_IDLE;
+  const sealSize = compactTile ? 22 : 28;
+  const iconSize = compactTile ? 14 : 17;
+
   return (
     <Animated.View
       style={[
         styles.slot,
         {
+          width: tileSize,
+          height: tileSize,
           transform: [{ translateX: shakeAnim }, { scale: scaleAnim }],
         },
       ]}
@@ -1023,11 +1084,13 @@ const LanternTile = memo(function LanternTile({
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled, selected: visual === 'selected' }}
         disabled={disabled}
+        hitSlop={hitSlop > 0 ? hitSlop : undefined}
         onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
         style={({ pressed }) => {
           const depressed = pressed && !disabled && !isMissed;
           return [
             styles.keycap,
+            { borderRadius: tileRadius },
             isMissed
               ? {
                   backgroundColor: faceBg,
@@ -1040,8 +1103,8 @@ const LanternTile = memo(function LanternTile({
                   borderColor,
                   borderWidth: 1.5,
                   borderBottomColor: lipColor,
-                  borderBottomWidth: depressed ? TILE_LIP_PRESSED : TILE_LIP_IDLE,
-                  marginTop: depressed ? TILE_LIP_IDLE - TILE_LIP_PRESSED : 0,
+                  borderBottomWidth: depressed ? TILE_LIP_PRESSED : lipIdle,
+                  marginTop: depressed ? lipIdle - TILE_LIP_PRESSED : 0,
                 },
           ];
         }}
@@ -1114,13 +1177,15 @@ const LanternTile = memo(function LanternTile({
             style={[
               styles.verdictSeal,
               {
+                width: sealSize,
+                height: sealSize,
                 backgroundColor: 'rgba(255, 255, 255, 0.22)',
                 borderColor: 'rgba(255, 255, 255, 0.56)',
               },
             ]}
             importantForAccessibility="no-hide-descendants"
           >
-            <AppIcon name={verdictIcon} color="#FFFFFF" size={17} />
+            <AppIcon name={verdictIcon} color="#FFFFFF" size={iconSize} />
           </View>
         ) : null}
 
@@ -1132,6 +1197,8 @@ const LanternTile = memo(function LanternTile({
               styles.verdictSeal,
               styles.missedBadge,
               {
+                width: sealSize,
+                height: sealSize,
                 backgroundColor: t.dark
                   ? hexAlpha(AMBER_GHOST, 0.18)
                   : '#FFFDF8',
@@ -1228,24 +1295,18 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1.5,
     padding: 8,
+    alignItems: 'center',
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignSelf: 'stretch',
-  },
-  cellWrap: {
-    padding: 4,
+    alignSelf: 'center',
   },
   slot: {
-    aspectRatio: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    minWidth: MIN_TOUCH_TARGET,
+    flexShrink: 0,
   },
   keycap: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    minWidth: MIN_TOUCH_TARGET,
     position: 'relative',
     borderRadius: 16,
     alignItems: 'center',

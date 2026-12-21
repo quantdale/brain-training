@@ -1,0 +1,16 @@
+{
+  "id": "081-daily-ritual-trust-rescue",
+  "status": "ACTIVE",
+  "validationNote": "Campaign 081 opened 2026-12-21 from baseline a0b9250c following owner approval of the Product Rediscovery & Development Roadmap (Day Mode). Locks Direction B (Curated Tactile Game-World 'Brio' stripped of RPG jargon & F2P bloat), staged catalog prune (43 -> 30 in Campaign 1C), 3-tab target + demoted Blitz + 8 realms in C1, and Warm Keepsakes + Daily Stamp Archive. Executes Phases 1A (Native Android AVD baseline + P0 trust/icon/Web WASM/contrast/fold/viewport rescue), 1B (real Adaptive + Mastery + V4 Shuffle + Peak-End Results + Compassionate Rhythm + Day-1 Golden Trio), and 1C (43 -> 30 prune/merges + anti-exploit + verbal content expansion + Studio Jest tests).",
+  "canonicalBranch": "main",
+  "entrypoint": "EXECUTION.md",
+  "proposal": "proposal.md",
+  "tasks": "tasks.md",
+  "specOrder": [
+    "daily-ritual-trust-rescue"
+  ],
+  "fullHardening": false,
+  "predecessor": "080-native-product-quality",
+  "baselineAuditCommit": "a0b9250c",
+  "newGameModulesAllowed": false
+}

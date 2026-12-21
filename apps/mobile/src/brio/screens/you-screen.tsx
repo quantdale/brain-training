@@ -37,6 +37,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import {
   enqueuePreferenceWrite,
   preferenceChangesBlocked,
@@ -109,8 +110,7 @@ function BrioToggle({
   disabled?: boolean;
 }) {
   const t = useBrioTheme();
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [knob] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
@@ -168,7 +168,10 @@ export default function BrioYouScreen() {
 
   const settings = settingsCtx?.settings ?? DEFAULT_SETTINGS;
   const themeId = settingsCtx?.themeId ?? DEFAULT_THEME_ID;
-  const reduceMotionEnabled = Boolean(settingsCtx?.reduceAnimationsOverride);
+  const {
+    reduceAnimations: reduceMotionEnabled,
+    isOsDefault: isReduceMotionOsDefault,
+  } = useReducedMotionSetting();
   const preferencesUnavailable = Boolean(
     settingsCtx?.preferenceHydrationError || settingsCtx?.preferenceHydrationBusy,
   );
@@ -966,18 +969,33 @@ export default function BrioYouScreen() {
                 ]}>
                 <SlidersHorizontal size={16} color={t.violetText} strokeWidth={2.1} />
               </View>
-              <Text
-                style={[
-                  styles.settingsRowTitle,
-                  styles.flex1,
-                  { color: t.ink, fontFamily: BrioFonts.sans },
-                ]}>
-                Reduce Motion
-              </Text>
+              <View style={styles.flex1}>
+                <Text
+                  style={[
+                    styles.settingsRowTitle,
+                    { color: t.ink, fontFamily: BrioFonts.sans },
+                  ]}>
+                  Reduce Motion
+                </Text>
+                {isReduceMotionOsDefault && reduceMotionEnabled ? (
+                  <Text
+                    testID="settings-reduceAnimations-source"
+                    style={[
+                      styles.settingsRowStatus,
+                      { color: t.inkSecondary, fontFamily: BrioFonts.sans },
+                    ]}>
+                    System setting
+                  </Text>
+                ) : null}
+              </View>
               <BrioToggle
                 value={reduceMotionEnabled}
                 onToggle={toggleReduceMotion}
-                accessibilityLabel="Reduce Motion"
+                accessibilityLabel={
+                  isReduceMotionOsDefault && reduceMotionEnabled
+                    ? 'Reduce Motion, following system setting'
+                    : 'Reduce Motion'
+                }
                 testID="settings-reduceAnimations"
                 disabled={preferencesUnavailable}
               />
@@ -1058,7 +1076,7 @@ export default function BrioYouScreen() {
       <Modal
         visible={inspected !== null}
         transparent
-        animationType="fade"
+        animationType={reduceMotionEnabled ? 'none' : 'fade'}
         statusBarTranslucent
         onRequestClose={closeMilestone}>
         <View
@@ -1560,6 +1578,11 @@ const styles = StyleSheet.create({
   settingsRowTitle: {
     fontSize: 15,
     fontWeight: '600',
+  },
+  settingsRowStatus: {
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 1,
   },
   flex1: {
     flex: 1,

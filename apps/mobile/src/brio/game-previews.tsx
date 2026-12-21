@@ -17,7 +17,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
 
-import { useOptionalSettings } from '@/components/settings/settings-provider';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 
 import { getBrioWorldByCategory, type BrioWorldMeta } from './artwork';
 import { BrioFonts, hexAlpha, useBrioTheme, type BrioTheme } from './theme';
@@ -3052,8 +3052,7 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
 }: GamePreviewStageProps) {
   const theme = useBrioTheme();
   const world = useMemo(() => getBrioWorldByCategory(category), [category]);
-  const settingsCtx = useOptionalSettings();
-  const reduceMotion = settingsCtx?.reduceAnimationsOverride === true;
+  const { reduceAnimations: reduceMotion } = useReducedMotionSetting();
   const shouldAnimate = active && !reduceMotion;
 
   const modal = size === 'modal';

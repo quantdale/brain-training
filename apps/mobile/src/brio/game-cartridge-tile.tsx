@@ -4,13 +4,15 @@
  * Interaction contract:
  *  - Hover (web/pointer): immediately animates the embedded gameplay preview
  *    stage with a gentle luminous lift.
- *  - Short press (< ~950ms): launches the game immediately.
- *  - Long press (~950ms hold): fills a tactile hold-charge seam indicator and
- *    expands the GamePreviewModal directly out of this tile's screen bounds.
+ *  - Short press (< 450ms): launches the game immediately.
+ *  - 1-tap info button (44×44 corner target) OR accessibility action (`preview`)
+ *    OR 450ms hold: expands the GamePreviewModal directly out of this tile's
+ *    screen bounds (exposing Difficulty, Stats, and Favorites to every user).
  *  - Mobile web safe: suppresses text selection and native context-menu popups
- *    on 1-second touch holds and cancels holds if the finger scrolls away.
+ *    on touch holds and cancels holds if the finger scrolls away.
  */
 import * as Haptics from 'expo-haptics';
+import { Heart, Info } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -21,11 +23,12 @@ import {
   StyleSheet,
   Text,
   View,
+  type AccessibilityActionEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { getGameIdentity } from '@/components/discovery/game-identity';
-import { useOptionalSettings } from '@/components/settings/settings-provider';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import type { GameDefinition } from '@/registry/registry';
 import { getBrioWorldByCategory } from './artwork';
 import type { TileOriginRect } from './game-preview-modal';
@@ -42,10 +45,10 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const DISPLAY_WEIGHT = Platform.OS === 'web' ? '400' : '700';
 const SEMIBOLD_WEIGHT = Platform.OS === 'web' ? '400' : '600';
 
-/** Hold threshold (~1 second) before expanding the tile preview modal. */
-export const TILE_LONG_PRESS_MS = 950;
+/** Hold threshold (450ms) before expanding the tile preview modal. */
+export const TILE_LONG_PRESS_MS = 450;
 /** Grace window so quick taps and scroll gestures never flash the hold bar. */
-const CHARGE_GRACE_MS = 140;
+const CHARGE_GRACE_MS = 100;
 const MASTERY_PIP_COUNT = 5;
 
 function TileMasteryStar({
@@ -77,6 +80,7 @@ export interface GameCartridgeTileProps {
   readonly game: GameDefinition;
   readonly playedSessions: number;
   readonly width: number;
+  readonly isFavorite?: boolean;
   readonly isPreviewOpen?: boolean;
   readonly onLaunch: (gameId: string) => void;
   readonly onLongPressPreview: (game: GameDefinition, originRect: TileOriginRect | null) => void;
@@ -86,14 +90,14 @@ export function GameCartridgeTile({
   game,
   playedSessions,
   width,
+  isFavorite = false,
   isPreviewOpen = false,
   onLaunch,
   onLongPressPreview,
 }: GameCartridgeTileProps) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
 
   const world = getBrioWorldByCategory(game.primaryCategory);
   const domainKey = domainKeyForCategory(game.primaryCategory);
@@ -131,13 +135,17 @@ export function GameCartridgeTile({
   const resetVisualHold = useCallback(() => {
     setCharging(false);
     chargeProgress.setValue(0);
+    if (reduced) {
+      pressScale.setValue(1);
+      return;
+    }
     Animated.spring(pressScale, {
       toValue: 1,
       stiffness: 420,
       damping: 22,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
-  }, [chargeProgress, pressScale]);
+  }, [chargeProgress, pressScale, reduced]);
 
   const cancelHold = useCallback(() => {
     clearHoldTimers();
@@ -199,11 +207,19 @@ export function GameCartridgeTile({
         }
       }
       if (typeof node.measureInWindow === 'function') {
+        let settled = false;
+        const finish = (rect: TileOriginRect | null) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(fallbackTimer);
+          resolve(rect);
+        };
+        const fallbackTimer = setTimeout(() => finish(null), 32);
         node.measureInWindow((x, y, w, h) => {
           if (w > 0 && h > 0) {
-            resolve({ x, y, width: w, height: h });
+            finish({ x, y, width: w, height: h });
           } else {
-            resolve(null);
+            finish(null);
           }
         });
         return;
@@ -282,6 +298,28 @@ export function GameCartridgeTile({
     onLaunch(game.id);
   }, [game.id, haptics, onLaunch]);
 
+  const openPreviewNow = useCallback(async () => {
+    clearHoldTimers();
+    pressOriginRef.current = null;
+    if (haptics && Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+    const rect = await measureTileRect();
+    resetVisualHold();
+    onLongPressPreview(game, rect);
+  }, [clearHoldTimers, game, haptics, measureTileRect, onLongPressPreview, resetVisualHold]);
+
+  const handleAccessibilityAction = useCallback(
+    (event: AccessibilityActionEvent) => {
+      if (event.nativeEvent.actionName === 'preview') {
+        void openPreviewNow();
+      } else if (event.nativeEvent.actionName === 'activate') {
+        onLaunch(game.id);
+      }
+    },
+    [game.id, onLaunch, openPreviewNow],
+  );
+
   const previewActive = (hovered || charging) && !isPreviewOpen;
   const accentBorder = t.dark ? world.glowHex : world.accent;
   const chargeWidth = chargeProgress.interpolate({
@@ -301,8 +339,13 @@ export function GameCartridgeTile({
       <Pressable
         testID={`game-card-${game.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${game.name}, ${world.realmTitle} (${world.name}). ${tagline}. Tap to play, or hold one second to preview.`}
-        accessibilityHint="Short press launches immediately; hold for one second to open an animated preview"
+        accessibilityLabel={`${game.name}, ${world.realmTitle} (${world.name})${isFavorite ? ', favorited' : ''}. ${tagline}.`}
+        accessibilityHint="Tap to play, hold to preview, or use the preview button for stats and difficulty"
+        accessibilityActions={[
+          { name: 'activate', label: `Play ${game.name}` },
+          { name: 'preview', label: `Preview ${game.name}, stats and difficulty` },
+        ]}
+        onAccessibilityAction={handleAccessibilityAction}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
@@ -498,6 +541,16 @@ export function GameCartridgeTile({
                     emptyColor={t.track}
                   />
                 ))}
+                {isFavorite ? (
+                  <View testID={`game-card-fav-${game.id}`} style={styles.favPip}>
+                    <Heart
+                      size={11}
+                      color={t.coral}
+                      fill={t.coral}
+                      strokeWidth={2.2}
+                    />
+                  </View>
+                ) : null}
               </View>
 
               <View
@@ -521,6 +574,32 @@ export function GameCartridgeTile({
           </View>
         </Animated.View>
       </Pressable>
+
+      {/* Sibling 44×44 1-tap Preview / Options trigger (no nested buttons on Web) */}
+      <Pressable
+        testID={`game-card-info-${game.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Preview and options for ${game.name}`}
+        onPress={() => void openPreviewNow()}
+        style={({ pressed }) => [
+          styles.infoHitTarget,
+          pressed ? { opacity: 0.78 } : null,
+        ]}>
+        <View
+          style={[
+            styles.infoBadge,
+            {
+              backgroundColor: t.dark
+                ? 'rgba(11, 16, 38, 0.84)'
+                : 'rgba(255, 253, 249, 0.92)',
+              borderColor: t.dark
+                ? 'rgba(205, 224, 255, 0.30)'
+                : 'rgba(31, 27, 46, 0.16)',
+            },
+          ]}>
+          <Info size={13} color={t.dark ? '#F5F7FF' : t.ink} strokeWidth={2.3} />
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -528,6 +607,34 @@ export function GameCartridgeTile({
 const styles = StyleSheet.create({
   tileSlot: {
     flexShrink: 0,
+    position: 'relative',
+  },
+  infoHitTarget: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
+    paddingTop: 6,
+    paddingRight: 6,
+    zIndex: 5,
+  },
+  infoBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favPip: {
+    marginLeft: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tileHoveredLift: {
     transform: [{ translateY: -3 }],
@@ -576,7 +683,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 7,
     left: 7,
-    right: 7,
+    right: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

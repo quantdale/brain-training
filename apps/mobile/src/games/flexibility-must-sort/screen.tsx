@@ -31,6 +31,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, Polygon } from 'react-native-svg';
 
@@ -606,6 +607,8 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
   } = props;
 
   const t = useBrioTheme();
+  const { height: windowHeight } = useWindowDimensions();
+  const compactViewport = windowHeight <= 680;
   const prefersReducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
 
@@ -1196,77 +1199,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 </View>
               ) : null}
             </View>
-
-            {/* High-Contrast LEFT vs RIGHT Mapping Pills */}
-            <View style={styles.ruleMappingRow}>
-              <View
-                style={[
-                  styles.mappingPill,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingSide,
-                    { color: t.inkMuted, fontFamily: BrioFonts.display },
-                  ]}>
-                  ← LEFT
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingLabel,
-                    { color: t.ink, fontFamily: BrioFonts.display },
-                  ]}>
-                  {activeRuleDescriptor.leftTitle}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingSub,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                  ]}>
-                  {activeRuleDescriptor.leftHint}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.mappingPill,
-                  {
-                    backgroundColor: t.surfaceAlt,
-                    borderColor: t.border,
-                  },
-                ]}>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingSide,
-                    { color: t.inkMuted, fontFamily: BrioFonts.display },
-                  ]}>
-                  RIGHT →
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingLabel,
-                    { color: t.ink, fontFamily: BrioFonts.display },
-                  ]}>
-                  {activeRuleDescriptor.rightTitle}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.mappingSub,
-                    { color: t.inkSecondary, fontFamily: BrioFonts.sans },
-                  ]}>
-                  {activeRuleDescriptor.rightHint}
-                </Text>
-              </View>
-            </View>
           </Animated.View>
 
           {/* Center Sculpted Prism Tablet Stage */}
@@ -1334,6 +1266,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 shape={activeCard.shape}
                 color={activeCard.color}
                 count={activeCard.count}
+                compact={compactViewport}
               />
 
               {/* Instant Emerald / Coral Feedback Overlay */}
@@ -1464,8 +1397,8 @@ const styles = StyleSheet.create({
   },
   board: {
     flex: 1,
-    gap: 14,
-    paddingBottom: 6,
+    gap: 10,
+    paddingBottom: 2,
   },
   telemetryRow: {
     flexDirection: 'row',
@@ -1507,12 +1440,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   ruleBanner: {
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderBottomWidth: 4,
+    borderBottomWidth: 3,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
+    paddingVertical: 9,
   },
   ruleHeaderRow: {
     flexDirection: 'row',
@@ -1527,16 +1459,16 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   ruleIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ruleTitle: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   flipPill: {
     paddingHorizontal: 10,
@@ -1549,61 +1481,35 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.6,
   },
-  ruleMappingRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  mappingPill: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 1,
-  },
-  mappingSide: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  mappingLabel: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: -0.1,
-  },
-  mappingSub: {
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
   stageContainer: {
     flex: 1,
-    minHeight: 224,
+    minHeight: 172,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   nextCardStack: {
     position: 'absolute',
     width: '78%',
     maxWidth: 274,
-    height: 190,
-    borderRadius: 24,
+    height: 148,
+    borderRadius: 22,
     borderWidth: 1,
-    transform: [{ translateY: 16 }, { scale: 0.94 }],
+    transform: [{ translateY: 12 }, { scale: 0.94 }],
     opacity: 0.45,
   },
   prismTablet: {
     width: '88%',
     maxWidth: 310,
-    minHeight: 204,
-    borderRadius: 26,
+    minHeight: 160,
+    borderRadius: 24,
     borderWidth: 2,
     borderBottomWidth: 5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    padding: 20,
+    padding: 14,
   },
   tabletSheen: {
     position: 'absolute',
@@ -1668,15 +1574,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   binFace: {
-    minHeight: 104,
-    borderRadius: 20,
+    minHeight: 92,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderBottomWidth: 4,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
   },
   binTopRow: {
     flexDirection: 'row',

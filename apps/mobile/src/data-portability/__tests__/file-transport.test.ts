@@ -15,12 +15,14 @@
  * Real device flows (SAF quirks, permissions) belong to the parent's device
  * pass — per packet W12 this file owns the mocked seam only.
  */
-import { describe, expect, it, jest, beforeEach } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Platform } from 'react-native';
 
 import {
   createFileBackupTransport,
   isInternalBackupArtifact,
   pickBackupFile,
+  resetWebBackupTransportForTests,
   shareBackupFile,
 } from '../file-transport';
 import { MAX_BACKUP_TEXT_LENGTH, parseAndValidateBackup } from '../deserialize';
@@ -829,5 +831,218 @@ describe('shareBackupFile (mocked expo-sharing)', () => {
       'file:///mock-documents/backups/b.json',
       expect.objectContaining({ dialogTitle: 'Send it' }),
     );
+  });
+});
+
+describe('web backup transport (Platform.OS === "web")', () => {
+  const originalPlatformOs = Platform.OS;
+  const originalDocument = globalThis.document;
+  const originalWindow = globalThis.window;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+
+  beforeEach(() => {
+    resetWebBackupTransportForTests();
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+  });
+
+  afterEach(() => {
+    resetWebBackupTransportForTests();
+    Object.defineProperty(Platform, 'OS', { value: originalPlatformOs, configurable: true });
+    Object.defineProperty(globalThis, 'document', {
+      value: originalDocument,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, 'window', {
+      value: originalWindow,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: originalCreateObjectURL,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: originalRevokeObjectURL,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('round-trips backups in browser storage without touching expo-file-system', async () => {
+    const t = createFileBackupTransport();
+    expect(await t.listBackups()).toEqual([]);
+    expect(await t.listStrandedArtifacts?.()).toEqual([]);
+
+    const first = backupText('web-one');
+    const second = backupText('web-two');
+    await expect(t.writeBackup('b1.json', first)).resolves.toBe('b1.json');
+    await expect(t.writeBackup('b1.json', second, { saveNew: true })).resolves.toBe('b1-2.json');
+    await expect(t.writeBackup('b1.json', second)).rejects.toThrow(/already exists/i);
+    expect(await t.listBackups()).toEqual(['b1.json', 'b1-2.json']);
+    expect(await t.readBackup('b1.json')).toBe(first);
+    expect(await t.readBackup('b1-2.json')).toBe(second);
+
+    await t.deleteBackup('b1.json');
+    expect(await t.listBackups()).toEqual(['b1-2.json']);
+    // Native expo-file-system mock store must remain untouched.
+    expect(mockStore.size).toBe(0);
+  });
+
+  it('downloads a saved backup as a JSON Blob via <a download> on web', async () => {
+    const t = createFileBackupTransport();
+    const payload = backupText('download-me');
+    await t.writeBackup('export-run', payload);
+
+    const anchor = {
+      href: '',
+      download: '',
+      rel: '',
+      style: { display: '' },
+      click: jest.fn(),
+      remove: jest.fn(),
+    };
+    const appendChild = jest.fn();
+    Object.defineProperty(globalThis, 'document', {
+      value: {
+        body: { appendChild },
+        createElement: jest.fn(() => anchor),
+      },
+      configurable: true,
+      writable: true,
+    });
+    const createObjectURL = jest.fn((_blob: Blob) => 'blob:mock-backup-url');
+    const revokeObjectURL = jest.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: createObjectURL,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeObjectURL,
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(shareBackupFile('export-run')).resolves.toBe(true);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const createdBlob = createObjectURL.mock.calls[0][0];
+    expect(createdBlob).toBeInstanceOf(Blob);
+    expect(createdBlob.type).toBe('application/json');
+    expect(anchor.href).toBe('blob:mock-backup-url');
+    expect(anchor.download).toBe('export-run.json');
+    expect(anchor.click).toHaveBeenCalledTimes(1);
+    expect(anchor.remove).toHaveBeenCalledTimes(1);
+    expect(mockShareAsync).not.toHaveBeenCalled();
+
+    // Wait one timer tick so URL.revokeObjectURL fires cleanly.
+    await new Promise((r) => setTimeout(r, 5));
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-backup-url');
+  });
+
+  it('picks a JSON file via <input type="file"> on web and enforces size cap before reading', async () => {
+    type Listener = () => void;
+    const makeFakeInput = () => {
+      const listeners = new Map<string, Set<Listener>>();
+      const el = {
+        type: '',
+        accept: '',
+        multiple: true,
+        style: { display: '' },
+        files: null as { name: string; size: number; text: () => Promise<string> }[] | null,
+        addEventListener: jest.fn((event: string, fn: Listener) => {
+          if (!listeners.has(event)) listeners.set(event, new Set());
+          listeners.get(event)!.add(fn);
+        }),
+        removeEventListener: jest.fn((event: string, fn: Listener) => {
+          listeners.get(event)?.delete(fn);
+        }),
+        dispatch: (event: string) => {
+          for (const fn of listeners.get(event) ?? []) fn();
+        },
+        click: jest.fn(),
+        remove: jest.fn(),
+      };
+      return el;
+    };
+
+    const windowListeners = new Map<string, Set<Listener>>();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        addEventListener: jest.fn((event: string, fn: Listener) => {
+          if (!windowListeners.has(event)) windowListeners.set(event, new Set());
+          windowListeners.get(event)!.add(fn);
+        }),
+        removeEventListener: jest.fn((event: string, fn: Listener) => {
+          windowListeners.get(event)?.delete(fn);
+        }),
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    // 1. Successful file selection
+    const input1 = makeFakeInput();
+    input1.click.mockImplementation(() => {
+      input1.files = [
+        {
+          name: 'browser-backup.json',
+          size: 24,
+          text: async () => '{"format":"web-picked"}',
+        },
+      ];
+      input1.dispatch('change');
+    });
+    Object.defineProperty(globalThis, 'document', {
+      value: { body: { appendChild: jest.fn() }, createElement: jest.fn(() => input1) },
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(pickBackupFile()).resolves.toEqual({
+      name: 'browser-backup.json',
+      text: '{"format":"web-picked"}',
+    });
+    expect(input1.type).toBe('file');
+    expect(input1.accept).toBe('.json,application/json');
+    expect(input1.remove).toHaveBeenCalledTimes(1);
+    expect(mockGetDocumentAsync).not.toHaveBeenCalled();
+
+    // 2. Oversized file rejected BEFORE reading text
+    const input2 = makeFakeInput();
+    const readTextSpy = jest.fn(async () => 'should-not-read');
+    input2.click.mockImplementation(() => {
+      input2.files = [
+        {
+          name: 'too-big.json',
+          size: MAX_BACKUP_TEXT_LENGTH + 1,
+          text: readTextSpy,
+        },
+      ];
+      input2.dispatch('change');
+    });
+    Object.defineProperty(globalThis, 'document', {
+      value: { body: { appendChild: jest.fn() }, createElement: jest.fn(() => input2) },
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(pickBackupFile()).rejects.toThrow(/too large/i);
+    expect(readTextSpy).not.toHaveBeenCalled();
+
+    // 3. Cancel resolves null
+    const input3 = makeFakeInput();
+    input3.click.mockImplementation(() => {
+      input3.dispatch('cancel');
+    });
+    Object.defineProperty(globalThis, 'document', {
+      value: { body: { appendChild: jest.fn() }, createElement: jest.fn(() => input3) },
+      configurable: true,
+      writable: true,
+    });
+
+    await expect(pickBackupFile()).resolves.toBeNull();
   });
 });

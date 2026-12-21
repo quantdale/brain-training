@@ -1,27 +1,20 @@
 # Validation Ledger
 
-> **PARKED INDEFINITELY (2026-12-15) — owner directive.** Canonical entry point: [`docs/PARKED.md`](../docs/PARKED.md).
-> No active development or stabilization is authorized unless the owner explicitly resumes work.
+> **Status: ACTIVE — Campaign `081-daily-ritual-trust-rescue` (Day Mode).** Canonical operational record: [`docs/PARKED.md`](../docs/PARKED.md).
 
-## Engineering stabilization closeout — 2026-12-21 (local green; development remains parked)
+## Campaign 081 Phase 1A Checkpoint — 2026-12-21
 
 | Check | Result |
 | --- | --- |
-| Full Jest suite (`npm --prefix apps/mobile run test:ci`) | **PASS** — 701 suites (697 pass / 4 allowlisted skip / 0 fail); 7,866/7,871 tests pass (5 allowlisted skip / 0 fail) |
-| `node scripts/validate-jest-signal.mjs --summary` | **PASS** |
+| `node scripts/check-fast.mjs --all` | **PASS** — 14/14 checks (incl. repo-state, provenance, secrets, CLI contracts, spec-store 150 specs) |
 | `npm --prefix apps/mobile run typecheck` | **PASS** — 0 errors |
-| `npm --prefix apps/mobile run lint` & `cd apps/mobile && npx eslint jest plugins scripts` | **PASS** — 0 errors / 0 warnings |
-| `node scripts/artwork/generate-covers.mjs --check` | **PASS** — 43/43 game covers verified |
-| `node scripts/check-fast.mjs --all` | **PASS** — 14/14 checks (incl. provenance, repo-state, secrets, CLI contracts) |
-| `node scripts/check-fast.mjs --scripts-tests` | **PASS** — 20/20 script suites (354 tests pass) |
-| `openspec@1.9.0` validation | **PASS** — 221/221 |
-| `node scripts/validate-dependency-audit.mjs` | **PASS** |
-| Expo web export (`npx expo export --platform web`) | **PASS** — 3,781 modules bundled |
-| Hosted GitHub Actions (4 required workflows) | **PENDING PUSH** (previously FAIL at parking SHA `40af8eaa`) |
-| Vercel web build of `40af8eaa` | READY (`dpl_DyiKM5AauWznxADbpEpqzaJfPNfn`, Vercel SSO protected; no new deploy) |
-| Codex `gpt-6.3-astra` review / source audit after `8b83c087` | **BLOCKED / NOT DONE** (OpenAI credits exhausted; product parked) |
-| Native Android / iOS runtime of the game-world UI | **NOT VALIDATED** (product parked) |
+| `npm --prefix apps/mobile run lint` | **PASS** — 0 errors / 0 warnings |
+| Affected Jest suites (`expo.web`, `file-transport`, `data-management`, `about`, `contrast`, `brio`, `app-shell`, `home-*`, `games-library`, `profile-layout`, `audio-haptics`, 6 fixed games) | **PASS** — 76/76 targeted suites, 887/887 tests |
+| Live Expo Web verification (`390×844` & `360×640`, Playwright) | **PASS** — 0 console errors; Home CTA above dock (Daylight & Starlight); full 4-leg Daily Workout completed + survived IndexedDB reload (0 `wa-sqlite.wasm` crashes); Worlds 1-tap info & Favorites; `logic-deduction-table` above fold; `attention-visual-search` Light palette; Web `.json` download export |
+| Native Android AVD baseline (`change7api35` API 35 x86_64 headless, `app-release.apk`) | **PASS (with 4 Phase 1B follow-ups)** — cold launch ok, 0 crashes / 0 fatal exceptions / 0 JS errors across Quest, Worlds, Atlas, Camp, and live Grid Recall. Follow-ups queued in Phase 1B: Fabric `iconCapsule` `borderWidth`, Android `mipmap-*` sync, legacy `Button` terracotta contrast, inactive-tab `Animated.loop` idle timeout. |
+| Native iOS runtime / TalkBack / VoiceOver / physical device audio & haptics | **NOT VALIDATED** |
+| External ARTEMIS LLM journeys / Codex review | **BLOCKED** (external `401` provider key / OpenAI credits exhausted) |
 
 ## Historical validation logs
 
-All pre-parking validation records (2026-12-08 Atelier `91f1d5e3` & `081`–`087` qualification, 2026-12-07/04 audits & WP waves, 2026-11 hardening/cleanup/iOS baseline, and 2026-10 Campaign 080 / 079 / 078 / 077 records) are preserved verbatim in [`.agent/archive/VALIDATION-history-2026-12.md`](archive/VALIDATION-history-2026-12.md). They qualify earlier builds (Atelier / Play Lab), not the current game-world `main`.
+Prior stabilization closeout (`a0b9250c`, 701 Jest suites, 221/221 OpenSpec) and all pre-parking validation records (2026-12-08 Atelier `91f1d5e3` & `081`–`087`, Campaign 080/079/078/077) are preserved in [`.agent/archive/VALIDATION-history-2026-12.md`](archive/VALIDATION-history-2026-12.md) and [`docs/PARKED.md`](../docs/PARKED.md).

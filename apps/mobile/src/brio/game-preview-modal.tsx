@@ -31,7 +31,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { getGameIdentity } from '@/components/discovery/game-identity';
-import { useOptionalSettings } from '@/components/settings/settings-provider';
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import type { GameDefinition } from '@/sdk';
 import { getBrioWorldByCategory } from './artwork';
 import { TactileButton } from './components';
@@ -123,8 +123,7 @@ export function GamePreviewModal({
 }: GamePreviewModalProps) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
-  const settingsCtx = useOptionalSettings();
-  const reduced = Boolean(settingsCtx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
   // Keep local snapshots so the modal can animate smoothly back toward its
@@ -626,7 +625,7 @@ export function GamePreviewModal({
                         ? '0 4px 12px rgba(4, 7, 22, 0.48)'
                         : '0 4px 10px rgba(31, 27, 46, 0.14)',
                       opacity: pressed ? 0.78 : 1,
-                      transform: [{ scale: pressed ? 0.92 : 1 }],
+                      transform: [{ scale: pressed && !reduced ? 0.92 : 1 }],
                     },
                   ]}>
                   <X
@@ -855,7 +854,7 @@ export function GamePreviewModal({
                         borderColor: t.border,
                         borderBottomColor: t.cardLip,
                         opacity: pressed ? 0.82 : 1,
-                        transform: [{ scale: pressed ? 0.985 : 1 }],
+                        transform: [{ scale: pressed && !reduced ? 0.985 : 1 }],
                       },
                     ]}>
                     <Text

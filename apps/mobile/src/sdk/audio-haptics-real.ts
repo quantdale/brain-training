@@ -191,13 +191,12 @@ export function createAudioHaptics(options: AudioHapticsEngineOptions): AudioHap
       }
       prepared = true;
       try {
-        // SFX should mix with other audio and play even in silent/ring mode.
-        // Platform notes (campaign009 audit): `playsInSilentMode` is the iOS
-        // mute-switch override; Android ignores it but honors
+        // Respect the iOS hardware silent/mute switch while still mixing with
+        // other audio. Android ignores `playsInSilentMode` and honors
         // `interruptionMode`; on web expo-audio's `setAudioModeAsync` is a
         // no-op stub, so this call is intentionally harmless there rather
         // than branched away (keeps one code path; fail-open via catch).
-        await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' });
+        await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' });
       } catch {
         /* audio session configuration is best-effort */
       }

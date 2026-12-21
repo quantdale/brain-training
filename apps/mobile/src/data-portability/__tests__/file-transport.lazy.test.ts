@@ -61,10 +61,9 @@ describe("file-transport lazy native imports", () => {
     expect(required).toEqual([]);
   });
 
-  it("a stale binary surfaces as a typed diagnostic error, not a crash", async () => {
+  it("a missing native module surfaces as a user-facing error without developer CLI instructions", async () => {
     jest.mock("expo-file-system", () => {
-      // Simulates the exact failure shape of a dev client built before the
-      // dependency existed (autolinking never baked the module in).
+      // Simulates the exact failure shape of a binary built without the native module.
       throw new Error("Cannot find native module 'ExpoFileSystem'");
     });
 
@@ -74,12 +73,18 @@ describe("file-transport lazy native imports", () => {
       mod = require("../file-transport");
     });
     const t = mod!.createFileBackupTransport();
-    await expect(t.listBackups()).rejects.toThrow(
-      /unavailable in this app build .*Rebuild and reinstall the dev client .*ExpoFileSystem/s,
-    );
+    let caught: Error | undefined;
+    try {
+      await t.listBackups();
+    } catch (err) {
+      caught = err as Error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught?.message).toMatch(/unavailable in this app build[\s\S]*ExpoFileSystem/);
+    expect(caught?.message).not.toMatch(/npx expo|dev client|Rebuild and reinstall/i);
   });
 
-  it("picker errors carry the same diagnostic remedy", async () => {
+  it("picker errors surface cleanly without leaking developer CLI commands", async () => {
     jest.mock("expo-document-picker", () => {
       throw new Error("Cannot find native module 'ExpoDocumentPicker'");
     });
@@ -89,8 +94,14 @@ describe("file-transport lazy native imports", () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       mod = require("../file-transport");
     });
-    await expect(mod!.pickBackupFile()).rejects.toThrow(
-      /expo-document-picker[\s\S]*npx expo run:android/,
-    );
+    let caught: Error | undefined;
+    try {
+      await mod!.pickBackupFile();
+    } catch (err) {
+      caught = err as Error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught?.message).toMatch(/expo-document-picker[\s\S]*ExpoDocumentPicker/);
+    expect(caught?.message).not.toMatch(/npx expo|dev client|Rebuild and reinstall/i);
   });
 });

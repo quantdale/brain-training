@@ -5,7 +5,7 @@
  * generic buttons are the shared `GameButton`. Per-game `BlockShape` boards stay local.
  */
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { createRng, testId } from '@/sdk';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +16,7 @@ import { generateRound } from '../generator';
 import type { RotationRound } from '../generator';
 import { GAME_ID } from '../types';
 import type { RoundKind, SpatialDifficultyParams } from '../types';
-import { BlockShape } from './block-shape';
+import { BlockShape, responsiveShapeCanvasSize } from './block-shape';
 
 /** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'spatial-tutorial-demo-v1';
@@ -83,7 +83,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   }, [rounds.length]);
 
   return (
-    <TutorialFrame gameId={GAME_ID}>
+    <TutorialFrame gameId={GAME_ID} scrollable>
       {step === 'intro' ? (
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
@@ -144,6 +144,8 @@ interface DemoCardProps {
 }
 
 function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }: DemoCardProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const canvasSize = responsiveShapeCanvasSize(windowWidth, 96);
   const [wrongAnswer, setWrongAnswer] = useState<RoundKind | null>(null);
   // Synchronous lock prevents rapid double-taps before React commits from
   // firing `onCorrect()` twice and advancing past the end of `rounds` (PR-16).
@@ -172,13 +174,13 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
           <ThemedText type="caption" themeColor="textSecondary">
             Target
           </ThemedText>
-          <BlockShape blocks={round.target} kind="target" />
+          <BlockShape blocks={round.target} kind="target" size={canvasSize} />
         </View>
         <View style={styles.shapeSlot}>
           <ThemedText type="caption" themeColor="textSecondary">
             Candidate
           </ThemedText>
-          <BlockShape blocks={round.candidate} kind="candidate" />
+          <BlockShape blocks={round.candidate} kind="candidate" size={canvasSize} />
         </View>
       </View>
 
@@ -191,11 +193,17 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
       ) : null}
 
       <View style={styles.actions}>
-        <GameButton testID={testId(GAME_ID, 'tutorial-same')} label="Same" onPress={() => handleAnswer('same')} />
+        <GameButton
+          testID={testId(GAME_ID, 'tutorial-same')}
+          label="Same"
+          style={styles.actionButton}
+          onPress={() => handleAnswer('same')}
+        />
         <GameButton
           testID={testId(GAME_ID, 'tutorial-different')}
           label="Different"
           variant="secondary"
+          style={styles.actionButton}
           onPress={() => handleAnswer('different')}
         />
       </View>
@@ -220,14 +228,14 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
 }
 
 const styles = StyleSheet.create({
-  body: { gap: Spacing.three },
+  body: { gap: Spacing.twoHalf },
   shapesRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
-  shapeSlot: { alignItems: 'center', gap: Spacing.two },
+  shapeSlot: { flex: 1, alignItems: 'center', gap: Spacing.oneHalf },
   actions: { flexDirection: 'row', gap: Spacing.two },
+  actionButton: { flex: 1 },
 });

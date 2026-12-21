@@ -34,9 +34,10 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import {
   enqueuePreferenceWrite,
   preferenceChangesBlocked,
@@ -103,8 +104,7 @@ export function WorldBackdrop({
   tintColor?: string;
 }) {
   const t = useBrioTheme();
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -224,6 +224,7 @@ export function BrioScreen({
   realmArt,
   veilOpacity,
   tintColor,
+  edges = ['top'],
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -231,6 +232,7 @@ export function BrioScreen({
   realmArt?: ImageSourcePropType;
   veilOpacity?: number;
   tintColor?: string;
+  edges?: readonly Edge[];
 }) {
   const t = useBrioTheme();
   return (
@@ -241,7 +243,7 @@ export function BrioScreen({
         veilOpacity={veilOpacity}
         tintColor={tintColor}
       />
-      <SafeAreaView edges={['top']} style={[styles.safeFill, style]}>
+      <SafeAreaView edges={edges} style={[styles.safeFill, style]}>
         {children}
       </SafeAreaView>
     </View>
@@ -290,11 +292,20 @@ export function TactileButton({
 }) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [pressY] = useState(() => new Animated.Value(0));
   const lipDepth = compact ? 3 : 4;
   const radius = compact ? 14 : 18;
 
   const colors = useMemo(() => {
+    if (disabled) {
+      return {
+        fill: t.disabledFill,
+        lip: t.disabledBorder,
+        ink: t.disabledInk,
+        border: t.disabledBorder,
+      };
+    }
     if (tone === 'custom' && fillColor) {
       return {
         fill: fillColor,
@@ -308,28 +319,28 @@ export function TactileButton({
         return {
           fill: t.mint,
           lip: lipColor ?? t.mintLip,
-          ink: t.mintOn,
+          ink: inkColor ?? t.mintOn,
           border: 'rgba(255, 255, 255, 0.22)',
         };
       case 'amber':
         return {
           fill: t.amber,
           lip: lipColor ?? t.amberLip,
-          ink: t.amberOn,
+          ink: inkColor ?? t.amberOn,
           border: 'rgba(255, 255, 255, 0.24)',
         };
       case 'coral':
         return {
           fill: t.coral,
           lip: lipColor ?? t.coralLip,
-          ink: t.coralOn,
+          ink: inkColor ?? t.coralOn,
           border: 'rgba(255, 255, 255, 0.22)',
         };
       case 'surface':
         return {
           fill: t.cardGlassStrong,
           lip: lipColor ?? t.cardLip,
-          ink: t.ink,
+          ink: inkColor ?? t.ink,
           border: t.border,
         };
       case 'primary':
@@ -337,11 +348,11 @@ export function TactileButton({
         return {
           fill: t.primary,
           lip: lipColor ?? t.primaryLip,
-          ink: t.primaryOn,
+          ink: inkColor ?? t.primaryOn,
           border: 'rgba(255, 255, 255, 0.24)',
         };
     }
-  }, [fillColor, inkColor, lipColor, t, tone]);
+  }, [disabled, fillColor, inkColor, lipColor, t, tone]);
 
   return (
     <Pressable
@@ -354,6 +365,7 @@ export function TactileButton({
       onPressIn={() => {
         if (disabled) return;
         fireHaptic('light', haptics);
+        if (reduced) return;
         Animated.spring(pressY, {
           toValue: lipDepth - 1,
           stiffness: 520,
@@ -362,6 +374,10 @@ export function TactileButton({
         }).start();
       }}
       onPressOut={() => {
+        if (reduced) {
+          pressY.setValue(0);
+          return;
+        }
         Animated.spring(pressY, {
           toValue: 0,
           stiffness: 420,
@@ -369,7 +385,7 @@ export function TactileButton({
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
-      style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
+      style={style}>
       <View style={{ paddingBottom: lipDepth }}>
         {/* Curved 3D physical bottom shadow lip */}
         {!disabled ? (
@@ -397,7 +413,7 @@ export function TactileButton({
             },
           ]}>
           {/* Delicate top specular edge gleam */}
-          {tone !== 'surface' ? (
+          {!disabled && tone !== 'surface' ? (
             <View
               style={[
                 styles.btnGleam,
@@ -422,7 +438,11 @@ export function TactileButton({
                 style={[
                   styles.btnSublabel,
                   {
-                    color: tone === 'surface' ? t.inkSecondary : 'rgba(255,255,255,0.88)',
+                    color: disabled
+                      ? t.disabledInk
+                      : tone === 'surface'
+                        ? t.inkSecondary
+                        : colors.ink,
                     fontFamily: BrioFonts.sans,
                   },
                 ]}>
@@ -466,6 +486,7 @@ export function TactileCard({
 }) {
   const t = useBrioTheme();
   const haptics = useBrioHapticsEnabled();
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [scale] = useState(() => new Animated.Value(1));
 
   const cardStyle: ViewStyle = {
@@ -499,6 +520,7 @@ export function TactileCard({
         onPress();
       }}
       onPressIn={() => {
+        if (reduced) return;
         Animated.spring(scale, {
           toValue: 0.98,
           stiffness: 440,
@@ -507,6 +529,10 @@ export function TactileCard({
         }).start();
       }}
       onPressOut={() => {
+        if (reduced) {
+          scale.setValue(1);
+          return;
+        }
         Animated.spring(scale, {
           toValue: 1,
           stiffness: 380,
@@ -533,6 +559,7 @@ export function BrioPressable({
   style,
   testID,
   accessibilityLabel,
+  accessibilityState,
 }: {
   children: ReactNode;
   onPress?: () => void;
@@ -542,8 +569,10 @@ export function BrioPressable({
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
+  accessibilityState?: PressableProps['accessibilityState'];
 }) {
   const haptics = useBrioHapticsEnabled();
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [scale] = useState(() => new Animated.Value(1));
 
   return (
@@ -553,11 +582,14 @@ export function BrioPressable({
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, ...accessibilityState }}
       onPress={() => {
+        if (disabled) return;
         if (haptic !== 'none') fireHaptic(haptic, haptics);
         onPress?.();
       }}
       onPressIn={() => {
+        if (disabled || reduced) return;
         Animated.spring(scale, {
           toValue: 0.95,
           stiffness: 460,
@@ -566,6 +598,10 @@ export function BrioPressable({
         }).start();
       }}
       onPressOut={() => {
+        if (reduced) {
+          scale.setValue(1);
+          return;
+        }
         Animated.spring(scale, {
           toValue: 1,
           stiffness: 380,
@@ -650,8 +686,7 @@ export function FloatingBob({
   duration?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [y] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -754,8 +789,7 @@ export function ConfettiBurst({
   count?: number;
   radius?: number;
 }) {
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [anim] = useState(() => new Animated.Value(0));
 
   const particles = useMemo(
@@ -833,8 +867,7 @@ export function AnimatedScore({
   duration?: number;
   style?: StyleProp<TextStyle>;
 }) {
-  const ctx = useOptionalSettings();
-  const reduced = Boolean(ctx?.reduceAnimationsOverride);
+  const { reduceAnimations: reduced } = useReducedMotionSetting();
   const [shown, setShown] = useState(value);
   const prevRef = useRef(value);
 
