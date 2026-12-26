@@ -41,11 +41,11 @@ import { gameScreenLoaders, registry } from '@/registry/registry.generated';
 const GAMES_ROOT = join(__dirname, '..', '..', '..', 'games');
 
 /**
- * Catalog size pinned at Campaign 088's 16-game expansion (46 games). Intentional
+ * Catalog size pinned at Campaign 089's 32-game expansion (78 games). Intentional
  * catalog growth/pruning updates this constant as part of the change; accidental
  * directory loss or a broken scan fails loudly here.
  */
-const EXPECTED_GAME_COUNT = 46;
+const EXPECTED_GAME_COUNT = 78;
 
 /** Files every self-contained game module must ship (constitution §11 layout). */
 const REQUIRED_FILES = [

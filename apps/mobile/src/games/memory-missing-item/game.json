@@ -1,0 +1,12 @@
+{
+  "id": "memory-missing-item",
+  "name": "Vanished Relic",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Attention"],
+  "description": "Study the courtyard tray of sculpted relics before the curtain falls, then spot which single relic vanished when the tray reopens.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

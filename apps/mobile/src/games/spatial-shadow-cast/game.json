@@ -1,0 +1,12 @@
+{
+  "id": "spatial-shadow-cast",
+  "name": "Shadow Cast",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Study each 3D isometric Escher Citadel voxel sculpture and pick the exact 2D shadow silhouette projected from the TOP, FRONT, or SIDE view.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

@@ -1,0 +1,12 @@
+{
+  "id": "memory-word-list",
+  "name": "Scroll Recall",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Language"],
+  "description": "Study the words inscribed on the Blossom Lantern scroll, then judge whether each arriving word was on your list or is a brand-new lure.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

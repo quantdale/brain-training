@@ -1,0 +1,12 @@
+{
+  "id": "math-percent-tip",
+  "name": "Split & Tip",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Speed"],
+  "description": "Calculate practical tips, discounts, bill splits, and totals from crisp café receipts against the clock.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

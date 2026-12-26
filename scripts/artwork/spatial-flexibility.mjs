@@ -292,6 +292,82 @@ function blockCount() {
   return back + leftBase + rightBase + backTop + frontBase + badge;
 }
 
+function sizeValue() {
+  const pill = tile(96, 16, 128, 30, PURPLE, 10);
+  const left = tile(30, 58, 118, 114, PAPER, 14) + rect(30, 58, 118, 114, 'none', 14, `stroke="${PURPLE_EDGE}" stroke-width="3"`);
+  const right = tile(172, 58, 118, 114, LILAC, 14) + rect(172, 58, 118, 114, 'none', 14, `stroke="${PURPLE}" stroke-width="3.5"`);
+  return pill + left + right;
+}
+
+function signSwap() {
+  const banner = tile(62, 16, 196, 36, PURPLE_EDGE, 10);
+  const expr = tile(42, 66, 236, 54, PAPER, 14) + rect(42, 66, 236, 54, 'none', 14, `stroke="${PURPLE}" stroke-width="3.5"`);
+  const ans = tile(54, 134, 94, 42, PURPLE, 10) + tile(172, 134, 94, 42, LILAC, 10);
+  return banner + expr + ans;
+}
+
+function mirrorKeys() {
+  const banner = tile(76, 16, 168, 30, PURPLE_EDGE, 10);
+  const stage = tile(34, 54, 252, 76, PAPER, 14)
+    + line(160, 62, 160, 122, PURPLE, 3, 'stroke-dasharray="5 4"')
+    + disc(96, 92, 22, PURPLE)
+    + actionArrow(122, 92, 206, 92, PURPLE_EDGE, 4);
+  const pads = tile(34, 140, 118, 38, LILAC, 10) + tile(168, 140, 118, 38, PURPLE, 10);
+  return banner + stage + pads;
+}
+
+function categoryShift() {
+  const banner = tile(82, 16, 156, 30, PURPLE, 10);
+  const left = tile(32, 58, 114, 78, PAPER, 12) + rect(32, 58, 114, 78, 'none', 12, `stroke="${PURPLE}" stroke-width="3"`)
+    + symbol('star', 70, 97, 26, PURPLE) + symbol('star', 108, 97, 26, PURPLE);
+  const right = tile(174, 58, 114, 78, PAPER, 12) + rect(174, 58, 114, 78, 'none', 12, `stroke="${PURPLE_EDGE}" stroke-width="3"`)
+    + symbol('star', 231, 97, 28, LILAC);
+  const btns = tile(42, 146, 108, 34, PURPLE, 10) + tile(170, 146, 108, 34, LILAC, 10);
+  return banner + left + right + btns;
+}
+
+function tangramFit() {
+  const frame = tile(36, 28, 136, 136, GREEN_EDGE, 14)
+    + paperCells(48, 40, 3, 3, 37, [0, 1, 2, 3, 5, 8], MINT)
+    + rect(48 + 37 + 3, 40 + 37 + 3, 31, 31, '#1E293B', 4)
+    + rect(48 + 3, 40 + 74 + 3, 31, 31, '#1E293B', 4)
+    + rect(48 + 37 + 3, 40 + 74 + 3, 31, 31, '#1E293B', 4);
+  const piece = blockShape([{ col: 0, row: 0, color: GREEN }, { col: 0, row: 1, color: GREEN }, { col: 1, row: 1, color: GREEN }], 212, 68, 30);
+  const arr = actionArrow(208, 100, 174, 100, GREEN_EDGE, 4);
+  return frame + piece + arr;
+}
+
+function shadowCast() {
+  const tower = tile(42, 38, 112, 124, PAPER, 14)
+    + blockShape([
+      { col: 0, row: 0, color: GREEN }, { col: 0, row: 1, color: GREEN },
+      { col: 1, row: 1, color: MINT }, { col: 0, row: 2, color: GREEN_EDGE }, { col: 1, row: 2, color: GREEN },
+    ], 66, 56, 28);
+  const sun = actionArrow(160, 100, 194, 100, GREEN_EDGE, 4);
+  const shadow = tile(200, 48, 86, 104, '#1E293B', 12)
+    + rect(216, 62, 22, 22, MINT, 3) + rect(216, 88, 22, 22, MINT, 3)
+    + rect(242, 88, 22, 22, MINT, 3) + rect(216, 114, 22, 22, MINT, 3) + rect(242, 114, 22, 22, MINT, 3);
+  return tower + sun + shadow;
+}
+
+function angleMatch() {
+  const dial = disc(122, 102, 64, PAPER)
+    + circle(122, 102, 58, 'none', `stroke="${GREEN_EDGE}" stroke-width="3.5"`)
+    + path('M122 102 L122 48 A54 54 0 0 1 174 86 Z', GREEN, GREEN_EDGE, 2)
+    + disc(122, 102, 6, GREEN_EDGE);
+  const pills = tile(206, 46, 84, 44, GREEN, 10) + tile(206, 110, 84, 44, MINT, 10);
+  return dial + pills;
+}
+
+function pathMirror() {
+  const left = tile(30, 32, 116, 136, PAPER, 12)
+    + action('M56 142 L56 64 L118 64', GREEN, 5);
+  const axis = line(160, 22, 160, 178, '#D97706', 4, 'stroke-dasharray="7 5"');
+  const right = tile(174, 32, 116, 136, MINT, 12)
+    + action('M264 142 L264 64 L202 64', GREEN_EDGE, 5);
+  return left + right + axis;
+}
+
 export const SCENES = {
   'spatial-block-count': {
     domain: 'spatial',
@@ -407,5 +483,85 @@ export const SCENES = {
     concept: 'A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge.',
     svg: simonArrow(),
     labels: [label(160, 33, 'ARROW', 15, PAPER)],
+  },
+  'flexibility-size-value': {
+    domain: 'flexibility',
+    mechanic: 'Pick the numerically greater digit or physically larger digit as the active rule flips between VALUE and SIZE.',
+    interaction: 'Read the VALUE or SIZE rule banner and tap the winning side.',
+    object: 'A tiny 9 competing against a giant 3 beneath a VALUE rule pill.',
+    distinction: 'Numerical-magnitude versus physical-size Stroop conflict, distinct from color-word Stroop.',
+    concept: 'Two opposing plates pit a tiny 9 against a giant 3 beneath an active VALUE rule banner.',
+    svg: sizeValue(),
+    labels: [label(160, 31, 'VALUE', 15, PAPER), label(89, 115, '9', 22, INK), label(231, 115, '3', 56, PURPLE_EDGE)],
+  },
+  'flexibility-sign-swap': {
+    domain: 'flexibility',
+    mechanic: 'Evaluate quick arithmetic while adapting to a swapped operator rule that remaps + and − mid-session.',
+    interaction: 'Apply the active operator swap banner to the equation and tap the true result.',
+    object: 'A + MEANS − swap banner above 9 + 4 = ? with 5 highlighted.',
+    distinction: 'Operator-remapping arithmetic inhibition, distinct from standard Fast Math.',
+    concept: 'An operator-swap rule banner remaps 9 + 4 into 5 above two answer choice tiles.',
+    svg: signSwap(),
+    labels: [label(160, 34, '+ MEANS −', 15, PAPER), label(160, 93, '9 + 4 = ?', 26, INK), label(101, 155, '5', 22, PAPER), label(219, 155, '13', 22, PURPLE_EDGE)],
+  },
+  'flexibility-mirror-keys': {
+    domain: 'flexibility',
+    mechanic: 'Respond on the orb side during SAME rounds and the opposite side during OPPOSITE polarity flips.',
+    interaction: 'Check the SAME or OPPOSITE banner and tap the matching response paddle.',
+    object: 'A left orb crossing a dashed polarity axis toward the RIGHT paddle under an OPPOSITE banner.',
+    distinction: 'Spatial stimulus-response polarity inversion, distinct from directional arrows.',
+    concept: 'A glowing left orb arrows across a dashed polarity axis to the RIGHT paddle under an OPPOSITE cue.',
+    svg: mirrorKeys(),
+    labels: [label(160, 31, 'OPPOSITE', 14, PAPER), label(93, 159, 'LEFT', 16, PURPLE_EDGE), label(227, 159, 'RIGHT', 16, PAPER)],
+  },
+  'flexibility-category-shift': {
+    domain: 'flexibility',
+    mechanic: 'Judge whether two geometric relic cards match by shape, count, or fill as the active facet switches.',
+    interaction: 'Check the active facet banner and tap SAME or DIFF for the two cards.',
+    object: 'Paired relic cards showing two solid stars and one pale star under a MATCH SHAPE banner.',
+    distinction: 'Three-dimension same/different facet switching, distinct from card sorting into bins.',
+    concept: 'Two geometric star relic cards compare shape against count under a MATCH SHAPE banner.',
+    svg: categoryShift(),
+    labels: [label(160, 31, 'SHAPE', 15, PAPER), label(96, 163, 'SAME', 15, PAPER), label(224, 163, 'DIFF', 15, PURPLE_EDGE)],
+  },
+  'spatial-tangram-fit': {
+    domain: 'spatial',
+    mechanic: 'Mentally rotate polyomino tiles to pick the sole shape that seals a recessed stone cavity with zero gaps.',
+    interaction: 'Inspect the cavity silhouette and tap the polyomino piece that fits.',
+    object: 'A sunlit stone frame with a dark L-shaped cavity beside a matching green L-piece.',
+    distinction: 'Negative-space polyomino cavity fitting, distinct from whole-shape rotation matching.',
+    concept: 'A stone tile frame displays a dark recessed L-cavity next to a fitting emerald polyomino.',
+    svg: tangramFit(),
+    labels: [],
+  },
+  'spatial-shadow-cast': {
+    domain: 'spatial',
+    mechanic: 'Project a 3D isometric voxel sculpture onto its top, front, or side orthographic silhouette.',
+    interaction: 'Follow the sunbeam angle and choose the matching 3x3 shadow projection.',
+    object: 'A stepped green block stack casting an orthographic silhouette onto a slate shadow screen.',
+    distinction: '3D-to-2D orthographic shadow projection, distinct from counting total voxel cubes.',
+    concept: 'A stepped 3D block stack projects an orthographic silhouette onto a dark slate shadow grid.',
+    svg: shadowCast(),
+    labels: [],
+  },
+  'spatial-angle-match': {
+    domain: 'spatial',
+    mechanic: 'Estimate uncalibrated compass wedge angles or match an identical wedge at a new orientation.',
+    interaction: 'Gauge the illuminated astrolabe sector and pick the matching degree or wedge.',
+    object: 'An uncalibrated brass astrolabe dial illuminating a 72-degree green wedge beside degree plates.',
+    distinction: 'Continuous angular magnitude estimation and rotation invariance, distinct from grid paths.',
+    concept: 'An uncalibrated compass dial illuminates a crisp geometric sector beside 72° and 90° plates.',
+    svg: angleMatch(),
+    labels: [label(248, 68, '72°', 22, PAPER), label(248, 132, '90°', 22, GREEN_EDGE)],
+  },
+  'spatial-path-mirror': {
+    domain: 'spatial',
+    mechanic: 'Reflect a directed constellation path across a vertical, horizontal, or diagonal mirror axis.',
+    interaction: 'Trace the mirrored path mentally and tap the matching reflected trajectory.',
+    object: 'Two paired boards flanking a golden dashed mirror axis reflecting an emerald elbow path.',
+    distinction: 'Directed polyline reflection across arbitrary axes, distinct from static tile mosaics.',
+    concept: 'An emerald directed elbow trail reflects cleanly across a golden vertical mirror axis.',
+    svg: pathMirror(),
+    labels: [],
   },
 };

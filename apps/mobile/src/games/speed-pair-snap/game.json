@@ -1,0 +1,12 @@
+{
+  "id": "speed-pair-snap",
+  "name": "Snap Pairs",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Attention"],
+  "description": "Compare twin reef code strings at lightning speed and decide whether they are an exact match or hide a subtle single-character mismatch.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

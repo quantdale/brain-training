@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "canonicalBranch": "main",
   "activeCampaign": null,
-  "lastCampaign": "088-catalog-expansion-16-games",
+  "lastCampaign": "089-catalog-expansion-32-games",
   "lastCampaignStatus": "VALIDATED",
-  "lastCampaignVerdict": "CAMPAIGN_088_VALIDATED_46_GAMES",
+  "lastCampaignVerdict": "CAMPAIGN_089_VALIDATED_78_GAMES",
   "hardening": {
     "automaticFullHardening": false,
     "criticalHighRepairRequired": true

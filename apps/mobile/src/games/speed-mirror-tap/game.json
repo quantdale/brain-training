@@ -1,0 +1,12 @@
+{
+  "id": "speed-mirror-tap",
+  "name": "Dual Key",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Flexibility"],
+  "description": "Strike the matching coral emblem lane — or tap both active lanes in rapid sequence on Double-Pearl beats — before the reef beat expires.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

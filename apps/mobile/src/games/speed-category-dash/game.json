@@ -1,0 +1,12 @@
+{
+  "id": "speed-category-dash",
+  "name": "Word Rush",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Language"],
+  "description": "Sort surging words rapidly into opposing semantic bins — like Living vs Object or Land vs Water — as categories shift between blocks.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

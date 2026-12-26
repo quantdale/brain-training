@@ -1,0 +1,14 @@
+{
+  "id": "spatial-tangram-fit",
+  "name": "Silhouette Fit",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": [
+    "Logic & Problem Solving"
+  ],
+  "description": "Inspect the recessed stone cavity in the Escher Citadel courtyard and choose the exact missing polyomino piece that seals it completely.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

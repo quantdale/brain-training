@@ -1,0 +1,3 @@
+# Design — Campaign 089: 32-Game Studio Expansion
+
+All 32 modules implement the consolidated Studio layout (`game.json`, `versions.ts`, `engine.ts`, `screen.tsx`, `index.ts`, optional `content/*.ts`, and colocated `__tests__/engine.test.ts` + `__tests__/screen.test.tsx`) across 5 parallel coder waves (6 + 6 + 7 + 7 + 6 ≤ 7 concurrency ceiling), followed by orchestrator-owned convergence across `game-identity.tsx`, `game-previews.tsx`, `scripts/artwork/*.mjs`, generated registry & 78 deterministic covers, catalog test pins (`46 → 78`), Jest signal floors, and full static/Jest/coverage/export/Playwright live verification.

@@ -22,6 +22,50 @@
     "source": "apps/mobile/src/games/attention-flanker-arrows/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "attention-focus-filter",
+    "name": "Noise Gate",
+    "category": "Attention",
+    "mechanic": "Attend to either the large global shape or the tiny local glyphs while filtering out the other layer.",
+    "interaction": "Read the BIG or SMALL badge and tap the matching shape.",
+    "object": "A global triangle composed of small circular dots under a scope pill.",
+    "distinction": "Hierarchical Navon global-versus-local selective attention, distinct from horizontal flanker arrows.",
+    "concept": "Small circles form a giant dashed triangle under a BIG SHAPE Navon filter badge.",
+    "source": "apps/mobile/src/games/attention-focus-filter/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "attention-letter-cancel",
+    "name": "Glyph Sweep",
+    "category": "Attention",
+    "mechanic": "Scan a dense letter grid and cancel every occurrence of the target letter while skipping decoys.",
+    "interaction": "Tap all matching target letters without false alarms.",
+    "object": "A target badge beside a 3x3 letter-cancellation grid highlighting three matches.",
+    "distinction": "Multi-target selective letter cancellation, distinct from single-target visual search.",
+    "concept": "A target letter E badge guides selective cancellation across a crowded confusable glyph grid.",
+    "source": "apps/mobile/src/games/attention-letter-cancel/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "attention-rapid-count",
+    "name": "Flash Census",
+    "category": "Attention",
+    "mechanic": "Subitize and count target glyphs during a brief flash, then choose the exact count.",
+    "interaction": "Count the target shapes before the flash fades and tap the matching number.",
+    "object": "A dark flash frame holding five stars beside three numeric choice buttons.",
+    "distinction": "Brief-flash visual subitizing and enumeration, distinct from open-ended grid search.",
+    "concept": "Five bright stars flash inside a dark celestial frame beside a numeric count selector.",
+    "source": "apps/mobile/src/games/attention-rapid-count/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "attention-spot-diff",
+    "name": "Twin Murals",
+    "category": "Attention",
+    "mechanic": "Compare two stacked murals side by side and tap every cell that changed on the lower mural.",
+    "interaction": "Inspect both murals carefully and tap each differing cell.",
+    "object": "Paired horizontal geometric murals with one ringed alteration in the bottom band.",
+    "distinction": "Comparative spot-the-difference inspection across twin grids, distinct from single-grid cancellation.",
+    "concept": "Stacked top and bottom geometric murals ring the lone altered triangle cell in the lower strip.",
+    "source": "apps/mobile/src/games/attention-spot-diff/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "attention-sustained-vigilance",
     "name": "Signal Watch",
     "category": "Attention",
@@ -77,6 +121,17 @@
     "source": "apps/mobile/src/games/flexibility-card-sort/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "flexibility-category-shift",
+    "name": "Facet Shift",
+    "category": "Flexibility",
+    "mechanic": "Judge whether two geometric relic cards match by shape, count, or fill as the active facet switches.",
+    "interaction": "Check the active facet banner and tap SAME or DIFF for the two cards.",
+    "object": "Paired relic cards showing two solid stars and one pale star under a MATCH SHAPE banner.",
+    "distinction": "Three-dimension same/different facet switching, distinct from card sorting into bins.",
+    "concept": "Two geometric star relic cards compare shape against count under a MATCH SHAPE banner.",
+    "source": "apps/mobile/src/games/flexibility-category-shift/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "flexibility-color-stroop",
     "name": "Color Stroop",
     "category": "Flexibility",
@@ -86,6 +141,17 @@
     "distinction": "Semantic word-versus-ink conflict, not card attributes or a plain color swatch match.",
     "concept": "A large color word conflicts with its ink; a curved arrow selects the ink-color answer.",
     "source": "apps/mobile/src/games/flexibility-color-stroop/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "flexibility-mirror-keys",
+    "name": "Polarity Swap",
+    "category": "Flexibility",
+    "mechanic": "Respond on the orb side during SAME rounds and the opposite side during OPPOSITE polarity flips.",
+    "interaction": "Check the SAME or OPPOSITE banner and tap the matching response paddle.",
+    "object": "A left orb crossing a dashed polarity axis toward the RIGHT paddle under an OPPOSITE banner.",
+    "distinction": "Spatial stimulus-response polarity inversion, distinct from directional arrows.",
+    "concept": "A glowing left orb arrows across a dashed polarity axis to the RIGHT paddle under an OPPOSITE cue.",
+    "source": "apps/mobile/src/games/flexibility-mirror-keys/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "flexibility-must-sort",
@@ -110,6 +176,17 @@
     "source": "apps/mobile/src/games/flexibility-number-letter/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "flexibility-sign-swap",
+    "name": "Operator Flip",
+    "category": "Flexibility",
+    "mechanic": "Evaluate quick arithmetic while adapting to a swapped operator rule that remaps + and − mid-session.",
+    "interaction": "Apply the active operator swap banner to the equation and tap the true result.",
+    "object": "A + MEANS − swap banner above 9 + 4 = ? with 5 highlighted.",
+    "distinction": "Operator-remapping arithmetic inhibition, distinct from standard Fast Math.",
+    "concept": "An operator-swap rule banner remaps 9 + 4 into 5 above two answer choice tiles.",
+    "source": "apps/mobile/src/games/flexibility-sign-swap/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "flexibility-simon-arrow",
     "name": "Echo Shift",
     "category": "Flexibility",
@@ -119,6 +196,17 @@
     "distinction": "Left/right spatial Simon conflict with ARROW/SIDE rule flips, distinct from 5-glider flanker crowds.",
     "concept": "A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge.",
     "source": "apps/mobile/src/games/flexibility-simon-arrow/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "flexibility-size-value",
+    "name": "Size Clash",
+    "category": "Flexibility",
+    "mechanic": "Pick the numerically greater digit or physically larger digit as the active rule flips between VALUE and SIZE.",
+    "interaction": "Read the VALUE or SIZE rule banner and tap the winning side.",
+    "object": "A tiny 9 competing against a giant 3 beneath a VALUE rule pill.",
+    "distinction": "Numerical-magnitude versus physical-size Stroop conflict, distinct from color-word Stroop.",
+    "concept": "Two opposing plates pit a tiny 9 against a giant 3 beneath an active VALUE rule banner.",
+    "source": "apps/mobile/src/games/flexibility-size-value/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "language-analogy-bridge",
@@ -154,6 +242,50 @@
     "source": "apps/mobile/src/games/language-context-fit/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "language-grammar-polish",
+    "name": "Syntax Craft",
+    "category": "Language",
+    "mechanic": "Identify and repair subject-verb agreement, tense, pronoun, and usage flaws.",
+    "interaction": "Choose the grammatically clean phrasing that corrects the sentence.",
+    "object": "A dashed unpolished sentence banner revising down into a solid corrected plate.",
+    "distinction": "Grammatical syntax correction, distinct from removing redundant filler words.",
+    "concept": "A dashed draft strip transforms downward into a crisp polished grammatical sentence card.",
+    "source": "apps/mobile/src/games/language-grammar-polish/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-idiom-sense",
+    "name": "Proverb Lantern",
+    "category": "Language",
+    "mechanic": "Interpret figurative idioms and proverbs while rejecting literal distractor traps.",
+    "interaction": "Match the highlighted idiom to its true figurative meaning.",
+    "object": "A luminous idiom banner linked to its figurative interpretation card.",
+    "distinction": "Figurative idiom comprehension, distinct from single-word synonyms or analogies.",
+    "concept": "An illuminated proverb card reads BREAK THE ICE above its figurative meaning EASE TENSION.",
+    "source": "apps/mobile/src/games/language-idiom-sense/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-odd-word",
+    "name": "Intruder Word",
+    "category": "Language",
+    "mechanic": "Identify the lone semantic intruder among four words where three share a hidden category.",
+    "interaction": "Tap the word that breaks the group shared by the other three.",
+    "object": "Four word tiles in a 2x2 grid with one highlighted intruder tile.",
+    "distinction": "Four-choice semantic exclusion, distinct from 16-tile four-group Word Connections.",
+    "concept": "A 2x2 lexical grid pairs OAK, PINE, and CEDAR while highlighting the outlier QUARTZ.",
+    "source": "apps/mobile/src/games/language-odd-word/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-root-craft",
+    "name": "Root Weaver",
+    "category": "Language",
+    "mechanic": "Decode classical Latin and Greek morphemes to match meanings and derived vocabulary.",
+    "interaction": "Read the highlighted root or affix and select its exact meaning or derivative.",
+    "object": "A dark classical root plaque branching into meaning and derivative tiles.",
+    "distinction": "Etymological root and morpheme decoding, distinct from synonym or context tasks.",
+    "concept": "A classical root plaque CHRON- branches downward into TIME and derived CLOCK plates.",
+    "source": "apps/mobile/src/games/language-root-craft/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "language-synonym-snap",
     "name": "Word Kin",
     "category": "Language",
@@ -174,6 +306,17 @@
     "distinction": "Symbolic linear-system deduction rather than color-peg guessing or clue tables.",
     "concept": "Two balanced algebraic gem rows equate diamonds and triangles to numbers above a triangle target query.",
     "source": "apps/mobile/src/games/logic-balance-scale/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "logic-circuit-switch",
+    "name": "Relay Forge",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Trace boolean AND, OR, XOR, NOT, and NAND circuits and toggle inputs to light the bulb.",
+    "interaction": "Flip input switches until the circuit evaluates to ON.",
+    "object": "Wired input switches feeding a labeled logic gate and glowing output bulb.",
+    "distinction": "Interactive boolean gate wiring, distinct from verbal Knights or static tables.",
+    "concept": "Two input toggle switches feed wires into an OR gate that illuminates a bright output bulb.",
+    "source": "apps/mobile/src/games/logic-circuit-switch/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "logic-code-cracker",
@@ -198,6 +341,17 @@
     "source": "apps/mobile/src/games/logic-deduction-table/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-matrix-pattern",
+    "name": "Raven Tiles",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Deduce the missing ninth tile of a 3x3 Raven matrix from multi-attribute row and column rules.",
+    "interaction": "Analyze the row/column progression and pick the missing ninth glyph.",
+    "object": "A 3x3 patterned geometric tile board with a prominent bottom-right unknown cell.",
+    "distinction": "Multi-attribute Raven visual matrix induction, distinct from Latin symbol exclusion.",
+    "concept": "A 3x3 Raven geometric grid cycles circles, triangles, and diamonds toward a missing teal bottom-right tile.",
+    "source": "apps/mobile/src/games/logic-matrix-pattern/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "logic-next-sequence",
     "name": "Next in Sequence",
     "category": "Logic & Problem Solving",
@@ -220,6 +374,17 @@
     "source": "apps/mobile/src/games/logic-rule-grid/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-syllogism-check",
+    "name": "Logic Gate",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Evaluate formal categorical syllogisms to judge whether the conclusion necessarily follows.",
+    "interaction": "Read both premises and the conclusion, then tap VALID or INVALID.",
+    "object": "Two stacked formal premise bars above binary validity buttons.",
+    "distinction": "Formal categorical syllogistic validity, distinct from truth-teller character puzzles.",
+    "concept": "Two formal premise strips ALL A ARE B and ALL B ARE C sit above VALID and INVALID verdict plates.",
+    "source": "apps/mobile/src/games/logic-syllogism-check/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "logic-truth-knights",
     "name": "Oracle Gate",
     "category": "Logic & Problem Solving",
@@ -231,6 +396,17 @@
     "source": "apps/mobile/src/games/logic-truth-knights/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-venn-probe",
+    "name": "Set Rings",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Classify items into exact Venn regions or pick the sole candidate belonging to a shaded set zone.",
+    "interaction": "Check both ring rules and select the matching region or candidate.",
+    "object": "Two intersecting circular set rings with a highlighted overlap token.",
+    "distinction": "Set-theory Venn membership and intersection logic, distinct from tabular clues.",
+    "concept": "Two overlapping Venn rings A and B highlight their central intersection with a gleaming 6 token.",
+    "source": "apps/mobile/src/games/logic-venn-probe/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "logic-word-connections",
     "name": "Fourfold Links",
     "category": "Logic & Problem Solving",
@@ -240,6 +416,17 @@
     "distinction": "Set-partitioning semantic categories, rather than deductive tables or linear sequences.",
     "concept": "Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner.",
     "source": "apps/mobile/src/games/logic-word-connections/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-clock-delta",
+    "name": "Chrono Dial",
+    "category": "Math",
+    "mechanic": "Read an analog clock face and add or subtract time deltas across 12-hour boundaries.",
+    "interaction": "Compute the shifted time and tap the matching digital option.",
+    "object": "A circular analog clock face beside a time-delta badge and destination readout.",
+    "distinction": "Modular analog clock arithmetic, distinct from bare calculation or café percentages.",
+    "concept": "A crisp brass analog clock pairs with a +45m interval badge pointing to the shifted 3:45 time.",
+    "source": "apps/mobile/src/games/math-clock-delta/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "math-deal-hunter",
@@ -262,6 +449,17 @@
     "distinction": "Builds the expression itself; Fast Math supplies the expression and Missing Operator omits only an operator.",
     "concept": "Assemble 3 + 4 + 5 on a construction rail to reach the separate target 12.",
     "source": "apps/mobile/src/games/math-equation-builder/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-factor-craft",
+    "name": "Prime Split",
+    "category": "Math",
+    "mechanic": "Select two factor gears whose product hits the target number while obeying prime or pair constraints.",
+    "interaction": "Tap two gear tiles whose product equals the target medallion.",
+    "object": "A target product disc wired to two highlighted factor gears.",
+    "distinction": "Multiplicative factorization and prime pairing, distinct from additive subset Sum Forge.",
+    "concept": "A target product medallion 42 links downward to paired gears 6 and 7 across a three-gear rack.",
+    "source": "apps/mobile/src/games/math-factor-craft/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "math-fast-math",
@@ -308,6 +506,28 @@
     "source": "apps/mobile/src/games/math-number-line-estimation/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "math-percent-tip",
+    "name": "Split & Tip",
+    "category": "Math",
+    "mechanic": "Calculate exact café percentages, tips, discounts, and multi-way bill splits.",
+    "interaction": "Compute the exact receipt total and tap the matching amount.",
+    "object": "A styled paper receipt card with percentage tag above total choice buttons.",
+    "distinction": "Exact café percentage/tip/split computation, distinct from Deal Hunter A-vs-B comparison.",
+    "concept": "A café receipt pairs $40 with a +15% badge above crisp $46 and $44 total choice plates.",
+    "source": "apps/mobile/src/games/math-percent-tip/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-unit-convert",
+    "name": "Measure Craft",
+    "category": "Math",
+    "mechanic": "Convert exact measurements across length, mass, volume, time, and speed units.",
+    "interaction": "Convert the source value into the requested target unit and pick the match.",
+    "object": "Source and converted measurement plaques above a calibrated ruler.",
+    "distinction": "Dimensional unit scaling and conversion, distinct from bare arithmetic or estimation.",
+    "concept": "A conversion arrow turns 2.5 km into 2500 m above a calibrated metric ruler bar.",
+    "source": "apps/mobile/src/games/math-unit-convert/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "math-value-ordering",
     "name": "Value Order",
     "category": "Math",
@@ -341,6 +561,17 @@
     "source": "apps/mobile/src/games/memory-card-flip/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "memory-color-chord",
+    "name": "Chime Sequence",
+    "category": "Memory",
+    "mechanic": "Watch and listen to glowing chime pads, then repeat the growing musical sequence in order.",
+    "interaction": "Tap the numbered chime pads in exact playback order.",
+    "object": "Four bold 2x2 chime pads with glowing sequence links.",
+    "distinction": "Repeat-capable musical Simon pad sequence memory, distinct from grid position jumps.",
+    "concept": "Four sculpted lantern chime pads link in a glowing Simon melody sequence.",
+    "source": "apps/mobile/src/games/memory-color-chord/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "memory-digit-span",
     "name": "Vault Digits",
     "category": "Memory",
@@ -361,6 +592,17 @@
     "distinction": "Recall the set of positions, not an ordered flashing sequence.",
     "concept": "A whole illuminated cell pattern is echoed as an empty remembered arrangement.",
     "source": "apps/mobile/src/games/memory-grid-recall/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-missing-item",
+    "name": "Vanished Relic",
+    "category": "Memory",
+    "mechanic": "Study a tray of courtyard relics, then spot which single relic vanished after the cover lifts.",
+    "interaction": "Tap the name of the relic that disappeared from the tray.",
+    "object": "A five-slot velvet relic board with one dashed empty slot.",
+    "distinction": "Change-detection missing-item recall over a relic set, distinct from pair flipping or sequence memory.",
+    "concept": "A velvet relic tray displays four geometric emblems beside one dashed missing slot.",
+    "source": "apps/mobile/src/games/memory-missing-item/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "memory-nback-pulse",
@@ -385,6 +627,17 @@
     "source": "apps/mobile/src/games/memory-pair-recall/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "memory-path-trace",
+    "name": "Lantern Maze",
+    "category": "Memory",
+    "mechanic": "Memorize a contiguous safe trail through hidden briars, then trace it tile by tile.",
+    "interaction": "Tap adjacent tiles from start to finish without stepping on hidden briars.",
+    "object": "A 4x3 dark stone maze lit by one continuous elbow path.",
+    "distinction": "Contiguous maze path reconstruction with hidden hazards, distinct from disconnected grid flashes.",
+    "concept": "A glowing contiguous safe path threads across a dark briar maze from start to goal.",
+    "source": "apps/mobile/src/games/memory-path-trace/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "memory-prospective-cue",
     "name": "Cue Keeper",
     "category": "Memory",
@@ -394,6 +647,28 @@
     "distinction": "Remember changing prospective intentions; no continuously displayed reminder and no stop-digit withholding.",
     "concept": "A pinned symbol watchlist is retained while an arriving matching star calls for the explicit SIGNAL response.",
     "source": "apps/mobile/src/games/memory-prospective-cue/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-word-list",
+    "name": "Scroll Recall",
+    "category": "Memory",
+    "mechanic": "Study a scroll of words, then pick every remembered word from a mixed grid of lures.",
+    "interaction": "Tap remembered words while avoiding close semantic distractors.",
+    "object": "A three-word vertical scroll paired with three selection pills.",
+    "distinction": "Verbal word-list recognition memory with semantic lures, distinct from digit or spatial recall.",
+    "concept": "A vertical word scroll feeds three remembered word pills beside a distractor card.",
+    "source": "apps/mobile/src/games/memory-word-list/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "spatial-angle-match",
+    "name": "Compass Wedge",
+    "category": "Spatial",
+    "mechanic": "Estimate uncalibrated compass wedge angles or match an identical wedge at a new orientation.",
+    "interaction": "Gauge the illuminated astrolabe sector and pick the matching degree or wedge.",
+    "object": "An uncalibrated brass astrolabe dial illuminating a 72-degree green wedge beside degree plates.",
+    "distinction": "Continuous angular magnitude estimation and rotation invariance, distinct from grid paths.",
+    "concept": "An uncalibrated compass dial illuminates a crisp geometric sector beside 72° and 90° plates.",
+    "source": "apps/mobile/src/games/spatial-angle-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "spatial-block-count",
@@ -462,6 +737,39 @@
     "source": "apps/mobile/src/games/spatial-mirror-mosaic/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "spatial-path-mirror",
+    "name": "Symmetry Trace",
+    "category": "Spatial",
+    "mechanic": "Reflect a directed constellation path across a vertical, horizontal, or diagonal mirror axis.",
+    "interaction": "Trace the mirrored path mentally and tap the matching reflected trajectory.",
+    "object": "Two paired boards flanking a golden dashed mirror axis reflecting an emerald elbow path.",
+    "distinction": "Directed polyline reflection across arbitrary axes, distinct from static tile mosaics.",
+    "concept": "An emerald directed elbow trail reflects cleanly across a golden vertical mirror axis.",
+    "source": "apps/mobile/src/games/spatial-path-mirror/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "spatial-shadow-cast",
+    "name": "Shadow Cast",
+    "category": "Spatial",
+    "mechanic": "Project a 3D isometric voxel sculpture onto its top, front, or side orthographic silhouette.",
+    "interaction": "Follow the sunbeam angle and choose the matching 3x3 shadow projection.",
+    "object": "A stepped green block stack casting an orthographic silhouette onto a slate shadow screen.",
+    "distinction": "3D-to-2D orthographic shadow projection, distinct from counting total voxel cubes.",
+    "concept": "A stepped 3D block stack projects an orthographic silhouette onto a dark slate shadow grid.",
+    "source": "apps/mobile/src/games/spatial-shadow-cast/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "spatial-tangram-fit",
+    "name": "Silhouette Fit",
+    "category": "Spatial",
+    "mechanic": "Mentally rotate polyomino tiles to pick the sole shape that seals a recessed stone cavity with zero gaps.",
+    "interaction": "Inspect the cavity silhouette and tap the polyomino piece that fits.",
+    "object": "A sunlit stone frame with a dark L-shaped cavity beside a matching green L-piece.",
+    "distinction": "Negative-space polyomino cavity fitting, distinct from whole-shape rotation matching.",
+    "concept": "A stone tile frame displays a dark recessed L-cavity next to a fitting emerald polyomino.",
+    "source": "apps/mobile/src/games/spatial-tangram-fit/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "speed-arrow-reflex",
     "name": "Current Compass",
     "category": "Speed",
@@ -473,6 +781,39 @@
     "source": "apps/mobile/src/games/speed-arrow-reflex/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "speed-category-dash",
+    "name": "Word Rush",
+    "category": "Speed",
+    "mechanic": "Sort flashing nouns into one of two semantic buckets as fast as you can.",
+    "interaction": "Tap the matching left or right category bucket before time drains.",
+    "object": "A central word card routing down into two opposing semantic buckets.",
+    "distinction": "Speeded semantic lexical sorting, distinct from non-lexical numbers or symbol emblems.",
+    "concept": "A flashing HAWK word card routes rapidly into a LIVING bin opposite a TOOL bin.",
+    "source": "apps/mobile/src/games/speed-category-dash/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-high-low",
+    "name": "Tide Surge",
+    "category": "Speed",
+    "mechanic": "Chain rapid Higher or Lower comparisons from one tide card directly to the next.",
+    "interaction": "Tap HIGH or LOW based on whether the new card beats the previous card.",
+    "object": "A faded prior card next to a bold active number card with an upward surge arrow.",
+    "distinction": "Continuous chained magnitude comparison sprint, distinct from binary Odd/Even parity.",
+    "concept": "A rising current arrow lifts a crisp 64 card beside a faded 41 predecessor above LOW and HIGH keys.",
+    "source": "apps/mobile/src/games/speed-high-low/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-mirror-tap",
+    "name": "Dual Key",
+    "category": "Speed",
+    "mechanic": "Strike single glowing reef lanes or press paired lanes together on double-pearl combos.",
+    "interaction": "Tap the lit lane pad or both lit pads simultaneously on chord signals.",
+    "object": "Four vertical tap lanes with two glowing linked pearls above bottom strike pads.",
+    "distinction": "Multi-lane motor-speed & simultaneous chord reaction, distinct from directional compass arrows.",
+    "concept": "Four vertical reef lanes light up two linked inner pearls for a simultaneous dual-key strike.",
+    "source": "apps/mobile/src/games/speed-mirror-tap/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "category": "Speed",
@@ -482,6 +823,17 @@
     "distinction": "Simultaneous plain integers, rather than Running Order’s temporal symbols or Value Order’s expressions.",
     "concept": "A sweeping stroke links scattered number tokens from 2 to 5 to 9.",
     "source": "apps/mobile/src/games/speed-order-sweep/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-pair-snap",
+    "name": "Snap Pairs",
+    "category": "Speed",
+    "mechanic": "Compare paired clerical codes at sprint speed to judge whether they match or contain a swap.",
+    "interaction": "Tap SAME or DIFF instantly on each code pair.",
+    "object": "Side-by-side code plaques with one highlighted single-character mismatch.",
+    "distinction": "Clerical side-by-side string verification sprint, distinct from sequential 1-back emblem matching.",
+    "concept": "Two twin alphanumeric code cards compare K7M4 against K7M9 above SAME and DIFF speed keys.",
+    "source": "apps/mobile/src/games/speed-pair-snap/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "speed-parity-dash",

@@ -1,0 +1,12 @@
+{
+  "id": "attention-letter-cancel",
+  "name": "Glyph Sweep",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Speed"],
+  "description": "Scan the canyon tablet of confusable letters and tap every matching target glyph without touching a distractor before time runs out.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

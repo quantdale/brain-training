@@ -1,12 +1,25 @@
 # Durable Project State
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 088).** Campaign `088-catalog-expansion-16-games` expanded the active catalog from **30 → 46 games** (22 classic + 24 studio + 20 retired tombstones). Operational summary: [`docs/PARKED.md`](../docs/PARKED.md).
+> **Status: VALIDATED (2026-12-27, post-Campaign 089).** Campaign `089-catalog-expansion-32-games` (owner-authorized 32-game catalog expansion 46 → 78) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`).
 
 ## Authoritative campaign state
 
 **Active campaign:** none
-**Last campaign:** `088-catalog-expansion-16-games`
+**Last campaign:** `089-catalog-expansion-32-games`
 **Last campaign status:** VALIDATED
+
+## Verified Campaign 089 Expansion (78 Active Games + 20 Retired Tombstones)
+
+- **32 new Studio games added (4 per cognitive realm across all 8 realms, zero tombstone ID collisions; active catalog expanded 46 → 78):**
+  - **Memory (+4 → 11):** `memory-word-list` (Scroll Recall), `memory-missing-item` (Vanished Relic), `memory-color-chord` (Chime Sequence), `memory-path-trace` (Lantern Maze)
+  - **Attention (+4 → 10):** `attention-letter-cancel` (Glyph Sweep), `attention-rapid-count` (Flash Census), `attention-spot-diff` (Twin Murals), `attention-focus-filter` (Noise Gate)
+  - **Speed (+4 → 8):** `speed-pair-snap` (Snap Pairs), `speed-high-low` (Tide Surge), `speed-mirror-tap` (Dual Key), `speed-category-dash` (Word Rush)
+  - **Math (+4 → 11):** `math-percent-tip` (Split & Tip), `math-clock-delta` (Chrono Dial), `math-factor-craft` (Prime Split), `math-unit-convert` (Measure Craft)
+  - **Language (+4 → 8):** `language-odd-word` (Intruder Word), `language-root-craft` (Root Weaver), `language-grammar-polish` (Syntax Craft), `language-idiom-sense` (Proverb Lantern)
+  - **Logic & Problem Solving (+4 → 11):** `logic-venn-probe` (Set Rings), `logic-syllogism-check` (Logic Gate), `logic-matrix-pattern` (Raven Tiles), `logic-circuit-switch` (Relay Forge)
+  - **Flexibility (+4 → 9):** `flexibility-size-value` (Size Clash), `flexibility-sign-swap` (Operator Flip), `flexibility-mirror-keys` (Polarity Swap), `flexibility-category-shift` (Facet Shift)
+  - **Spatial (+4 → 10):** `spatial-tangram-fit` (Silhouette Fit), `spatial-shadow-cast` (Shadow Cast), `spatial-angle-match` (Compass Wedge), `spatial-path-mirror` (Symmetry Trace)
+- **Full convergence & quality bar:** Real dynamic adaptive staircases (`@/sdk/adaptive`), live `challengeRating` persistence via `persistStudioGameSession`, interactive `<TutorialFrame>` tutorials, dev-only `<QaPanelShell>`, 64 new colocated engine/screen Jest suites (448 new module tests; +832 total assertions across full suite), 32 new `GAME_IDENTITIES` entries, 32 new Brio taglines/previews, 32 unique deterministic 512×320 SVG cover PNGs (78 covers, 875.8 KB total), regenerated `registry.generated.ts`, raised Jest signal floors (`668 suites / 7,380 tests`), and live headless Playwright verification of all 32/32 new games (`78 games`, `0` broken covers, `0` console/page errors, `0` horizontal overflow at `360×640` across 8 sampled realms, full `spatial-angle-match` play-to-Results + IndexedDB reload persistence verified).
 
 ## Verified Campaign 088 Expansion (46 Active Games + 20 Retired Tombstones)
 

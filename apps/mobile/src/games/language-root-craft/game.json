@@ -1,0 +1,12 @@
+{
+  "id": "language-root-craft",
+  "name": "Root Weaver",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Memory"],
+  "description": "Decode Latin and Greek word roots, prefixes, and suffixes on the Cloud Pagoda plaque to unlock exact meanings.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

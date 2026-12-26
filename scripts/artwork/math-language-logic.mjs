@@ -468,7 +468,170 @@ function truthKnights() {
   ]);
 }
 
+function percentTip() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const receipt = tile(56, 18, 208, 108, PAPER, 14)
+    + rect(56, 18, 208, 108, 'none', 14, `stroke="${blue}" stroke-width="3.5"`)
+    + line(74, 74, 246, 74, pale, 3)
+    + rect(184, 34, 62, 28, pale, 8);
+  const opts = tile(42, 138, 108, 40, blue, 10) + tile(170, 138, 108, 40, PAPER, 10);
+  return scene(receipt + opts, [
+    label(118, 48, '$40', 26, INK), label(215, 48, '+15%', 16, deep),
+    label(160, 100, 'TOTAL = ?', 20, deep),
+    label(96, 158, '$46', 22, PAPER), label(224, 158, '$44', 22, INK),
+  ]);
+}
+
+function clockDelta() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const face = disc(106, 100, 62, PAPER)
+    + circle(106, 100, 56, 'none', `stroke="${blue}" stroke-width="4"`)
+    + line(106, 100, 106, 60, deep, 5)
+    + line(106, 100, 136, 100, blue, 4)
+    + disc(106, 100, 6, deep);
+  const delta = tile(192, 34, 98, 46, pale, 12);
+  const ans = tile(192, 114, 98, 52, blue, 12);
+  const arr = edgedArrow(241, 84, 241, 110, deep, 4);
+  return scene(face + delta + ans + arr, [
+    label(241, 57, '+45m', 21, deep), label(241, 140, '3:45', 24, PAPER),
+  ]);
+}
+
+function factorCraft() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const target = disc(160, 50, 30, deep);
+  const gears = tile(46, 104, 68, 62, blue, 14)
+    + tile(126, 104, 68, 62, PAPER, 14)
+    + tile(206, 104, 68, 62, blue, 14);
+  const link = edgedPath('M80 102 L144 74 M240 102 L176 74', blue, 3.5);
+  return scene(link + target + gears, [
+    label(160, 50, '42', 28, PAPER),
+    label(80, 135, '6', 28, PAPER), label(160, 135, '5', 28, INK), label(240, 135, '7', 28, PAPER),
+  ]);
+}
+
+function unitConvert() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const left = tile(24, 34, 114, 66, PAPER, 14)
+    + rect(24, 34, 114, 66, 'none', 14, `stroke="${blue}" stroke-width="3.5"`);
+  const right = tile(182, 34, 114, 66, blue, 14);
+  const arr = edgedArrow(142, 67, 178, 67, deep, 4);
+  const ruler = tile(36, 126, 248, 44, pale, 10)
+    + [0, 1, 2, 3, 4, 5].map((i) => line(56 + i * 40, 126, 56 + i * 40, 146, deep, 3)).join('');
+  return scene(left + right + arr + ruler, [
+    label(81, 67, '2.5 km', 22, INK), label(239, 67, '2500 m', 20, PAPER),
+  ]);
+}
+
+function oddWord() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const cards = tile(30, 32, 122, 58, PAPER, 12)
+    + tile(168, 32, 122, 58, PAPER, 12)
+    + tile(30, 110, 122, 58, PAPER, 12)
+    + tile(168, 110, 122, 58, cyan, 12)
+    + rect(168, 110, 122, 58, 'none', 12, `stroke="${deep}" stroke-width="3.5"`);
+  return scene(cards, [
+    label(91, 61, 'OAK', 20, INK), label(229, 61, 'PINE', 20, INK),
+    label(91, 139, 'CEDAR', 19, INK), label(229, 139, 'QUARTZ', 18, PAPER),
+  ]);
+}
+
+function rootCraft() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const root = tile(82, 24, 156, 54, deep, 14);
+  const stem = edgedPath('M160 80 L94 114 M160 80 L226 114', cyan, 3.5);
+  const left = tile(28, 118, 126, 54, pale, 12);
+  const right = tile(166, 118, 126, 54, cyan, 12);
+  return scene(stem + root + left + right, [
+    label(160, 51, 'CHRON-', 23, PAPER),
+    label(91, 145, 'TIME', 20, deep), label(229, 145, 'CLOCK', 19, PAPER),
+  ]);
+}
+
+function grammarPolish() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const draft = tile(28, 26, 264, 58, PAPER, 14)
+    + rect(28, 26, 264, 58, 'none', 14, `stroke="${deep}" stroke-width="2.5" stroke-dasharray="6 4"`);
+  const fix = tile(28, 114, 264, 58, cyan, 14);
+  const arr = edgedArrow(160, 88, 160, 112, deep, 4);
+  return scene(draft + fix + arr, [
+    label(160, 55, 'THEY WAS LATE', 19, deep),
+    label(160, 143, 'THEY WERE LATE', 19, PAPER),
+  ]);
+}
+
+function idiomSense() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const lantern = tile(46, 22, 228, 68, pale, 16)
+    + rect(46, 22, 228, 68, 'none', 16, `stroke="${cyan}" stroke-width="3.5"`);
+  const meaning = tile(46, 118, 228, 56, cyan, 14);
+  const arr = edgedArrow(160, 92, 160, 116, deep, 4);
+  return scene(lantern + meaning + arr, [
+    label(160, 56, 'BREAK THE ICE', 20, deep),
+    label(160, 146, 'EASE TENSION', 19, PAPER),
+  ]);
+}
+
+function vennProbe() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const bg = tile(28, 20, 264, 160, PAPER, 16);
+  const left = circle(124, 100, 56, pale, `stroke="${teal}" stroke-width="4"`);
+  const right = circle(196, 100, 56, 'none', `stroke="${deep}" stroke-width="4"`);
+  const center = disc(160, 100, 18, teal);
+  return scene(bg + left + right + center, [
+    label(96, 100, 'A', 22, deep), label(224, 100, 'B', 22, deep), label(160, 100, '6', 20, PAPER),
+  ]);
+}
+
+function syllogismCheck() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const p1 = tile(30, 20, 260, 38, PAPER, 10);
+  const p2 = tile(30, 68, 260, 38, pale, 10);
+  const gate = tile(44, 128, 106, 46, teal, 12) + tile(170, 128, 106, 46, deep, 12);
+  return scene(p1 + p2 + gate, [
+    label(160, 39, 'ALL A ARE B', 18, INK),
+    label(160, 87, 'ALL B ARE C', 18, deep),
+    label(97, 151, 'VALID', 17, PAPER), label(223, 151, 'INVALID', 16, PAPER),
+  ]);
+}
+
+function matrixPattern() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const board = tile(72, 18, 176, 164, PAPER, 14)
+    + rect(72, 18, 176, 164, 'none', 14, `stroke="${deep}" stroke-width="3"`);
+  const shapes = ['circle', 'triangle', 'diamond', 'triangle', 'diamond', 'circle', 'diamond', 'circle'];
+  let cells = '';
+  for (let i = 0; i < 9; i++) {
+    const x = 86 + (i % 3) * 52;
+    const y = 30 + Math.floor(i / 3) * 48;
+    if (i === 8) {
+      cells += tile(x, y, 42, 40, teal, 8);
+    } else {
+      cells += rect(x, y, 42, 40, pale, 8) + symbol(shapes[i], x + 21, y + 20, 22, i % 2 === 0 ? teal : deep);
+    }
+  }
+  return scene(board + cells, [label(211, 146, '?', 24, PAPER)]);
+}
+
+function circuitSwitch() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const sw1 = tile(26, 42, 54, 38, teal, 10);
+  const sw2 = tile(26, 120, 54, 38, PAPER, 10) + rect(26, 120, 54, 38, 'none', 10, `stroke="${deep}" stroke-width="3"`);
+  const wires = edgedPath('M80 61 H126 V84 M80 139 H126 V116 M192 100 H236', deep, 4);
+  const gate = tile(126, 70, 68, 60, pale, 12) + rect(126, 70, 68, 60, 'none', 12, `stroke="${teal}" stroke-width="3.5"`);
+  const bulb = disc(264, 100, 26, teal) + circle(264, 100, 14, PAPER);
+  return scene(wires + sw1 + sw2 + gate + bulb, [
+    label(53, 61, 'ON', 15, PAPER), label(53, 139, 'OFF', 14, deep), label(160, 100, 'OR', 20, deep),
+  ]);
+}
+
 export const SCENES = {
+  'math-clock-delta': identity('math',
+    'A crisp brass analog clock pairs with a +45m interval badge pointing to the shifted 3:45 time.',
+    'Read an analog clock face and add or subtract time deltas across 12-hour boundaries.',
+    'Compute the shifted time and tap the matching digital option.',
+    'A circular analog clock face beside a time-delta badge and destination readout.',
+    'Modular analog clock arithmetic, distinct from bare calculation or café percentages.', clockDelta()),
   'math-deal-hunter': identity('math',
     'Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value.',
     'Evaluate competing price, bundle and percentage discount tags to choose the lower effective cost.',
@@ -481,6 +644,12 @@ export const SCENES = {
     'Tap supplied number and operator pieces, then submit the constructed equation.',
     'Number pieces on an expression rail beneath a target medallion.',
     'Builds the expression itself; Fast Math supplies the expression and Missing Operator omits only an operator.', equationBuilder()),
+  'math-factor-craft': identity('math',
+    'A target product medallion 42 links downward to paired gears 6 and 7 across a three-gear rack.',
+    'Select two factor gears whose product hits the target number while obeying prime or pair constraints.',
+    'Tap two gear tiles whose product equals the target medallion.',
+    'A target product disc wired to two highlighted factor gears.',
+    'Multiplicative factorization and prime pairing, distinct from additive subset Sum Forge.', factorCraft()),
   'math-fast-math': identity('math',
     'A calculator face presents 7 + 5 = ? above number-entry keys, accompanied by a small stopwatch.',
     'Solve validated exact arithmetic against a round budget.',
@@ -505,12 +674,30 @@ export const SCENES = {
     'Tap or adjust a draft position, then submit the estimate.',
     'Horizontal calibrated ruler and movable position marker.',
     'Continuous spatial interpolation rather than discrete ranking of tiles.', numberLine()),
+  'math-percent-tip': identity('math',
+    'A café receipt pairs $40 with a +15% badge above crisp $46 and $44 total choice plates.',
+    'Calculate exact café percentages, tips, discounts, and multi-way bill splits.',
+    'Compute the exact receipt total and tap the matching amount.',
+    'A styled paper receipt card with percentage tag above total choice buttons.',
+    'Exact café percentage/tip/split computation, distinct from Deal Hunter A-vs-B comparison.', percentTip()),
+  'math-unit-convert': identity('math',
+    'A conversion arrow turns 2.5 km into 2500 m above a calibrated metric ruler bar.',
+    'Convert exact measurements across length, mass, volume, time, and speed units.',
+    'Convert the source value into the requested target unit and pick the match.',
+    'Source and converted measurement plaques above a calibrated ruler.',
+    'Dimensional unit scaling and conversion, distinct from bare arithmetic or estimation.', unitConvert()),
   'math-value-ordering': identity('math',
     'Ascending magnitude steps read 3, 2 × 4, and 12 under a rising ordering arrow.',
     'Rank a shuffled set of distinct numeric values, including expression-disguised values.',
     'Tap every tile from smallest value to largest; a wrong tap ends the round.',
     'A magnitude staircase with an expression-valued middle block.',
     'Expression evaluation plus relative magnitude, unlike Speed’s ordinary number sweep.', valueOrder()),
+  'language-analogy-bridge': identity('language',
+    'Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch.',
+    'Infer the semantic relationship linking a word pair and apply it to complete a second pair.',
+    'Read the A-to-B pair and tap the word completing C-to-?.',
+    'Paired analogy bridge cards joined by directional relation arrows.',
+    'Relational verbal analogy mapping rather than single-sentence gap fill or word trimming.', analogyBridge()),
   'language-brevity-trim': identity('language',
     'Three word pills strike through the middle filler word so the outer two tighten into crisp prose.',
     'Spot and remove redundant filler words from a sentence under time pressure.',
@@ -523,12 +710,30 @@ export const SCENES = {
     'Read the sentence and tap the fitting word option.',
     'Sentence sheet with a word-shaped blank and a semantically fitting word card.',
     'Fills a contextual sentence gap rather than trimming redundant filler words.', contextFit()),
-  'language-analogy-bridge': identity('language',
-    'Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch.',
-    'Infer the semantic relationship linking a word pair and apply it to complete a second pair.',
-    'Read the A-to-B pair and tap the word completing C-to-?.',
-    'Paired analogy bridge cards joined by directional relation arrows.',
-    'Relational verbal analogy mapping rather than single-sentence gap fill or word trimming.', analogyBridge()),
+  'language-grammar-polish': identity('language',
+    'A dashed draft strip transforms downward into a crisp polished grammatical sentence card.',
+    'Identify and repair subject-verb agreement, tense, pronoun, and usage flaws.',
+    'Choose the grammatically clean phrasing that corrects the sentence.',
+    'A dashed unpolished sentence banner revising down into a solid corrected plate.',
+    'Grammatical syntax correction, distinct from removing redundant filler words.', grammarPolish()),
+  'language-idiom-sense': identity('language',
+    'An illuminated proverb card reads BREAK THE ICE above its figurative meaning EASE TENSION.',
+    'Interpret figurative idioms and proverbs while rejecting literal distractor traps.',
+    'Match the highlighted idiom to its true figurative meaning.',
+    'A luminous idiom banner linked to its figurative interpretation card.',
+    'Figurative idiom comprehension, distinct from single-word synonyms or analogies.', idiomSense()),
+  'language-odd-word': identity('language',
+    'A 2x2 lexical grid pairs OAK, PINE, and CEDAR while highlighting the outlier QUARTZ.',
+    'Identify the lone semantic intruder among four words where three share a hidden category.',
+    'Tap the word that breaks the group shared by the other three.',
+    'Four word tiles in a 2x2 grid with one highlighted intruder tile.',
+    'Four-choice semantic exclusion, distinct from 16-tile four-group Word Connections.', oddWord()),
+  'language-root-craft': identity('language',
+    'A classical root plaque CHRON- branches downward into TIME and derived CLOCK plates.',
+    'Decode classical Latin and Greek morphemes to match meanings and derived vocabulary.',
+    'Read the highlighted root or affix and select its exact meaning or derivative.',
+    'A dark classical root plaque branching into meaning and derivative tiles.',
+    'Etymological root and morpheme decoding, distinct from synonym or context tasks.', rootCraft()),
   'language-synonym-snap': identity('language',
     'A parchment scroll presents SWIFT under a SYNONYM badge above four choice cards highlighting RAPID.',
     'Match a headword to its closest synonym or exact antonym under time pressure.',
@@ -541,12 +746,12 @@ export const SCENES = {
     'Solve the equations step by step and pick the target weight.',
     'Stacked algebraic gem equations above a highlighted unknown weight plate.',
     'Symbolic linear-system deduction rather than color-peg guessing or clue tables.', balanceScale()),
-  'logic-truth-knights': identity('logic',
-    'Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques.',
-    'Evaluate statements by Truth-Tellers and Tricksters to identify the unique valid truth assignment.',
-    'Read every keeper statement and select who speaks the truth.',
-    'Paired keeper medallions joined across a central oracle gate.',
-    'Propositional truth-table deduction (Knights & Knaves), distinct from attribute tables or grids.', truthKnights()),
+  'logic-circuit-switch': identity('logic',
+    'Two input toggle switches feed wires into an OR gate that illuminates a bright output bulb.',
+    'Trace boolean AND, OR, XOR, NOT, and NAND circuits and toggle inputs to light the bulb.',
+    'Flip input switches until the circuit evaluates to ON.',
+    'Wired input switches feeding a labeled logic gate and glowing output bulb.',
+    'Interactive boolean gate wiring, distinct from verbal Knights or static tables.', circuitSwitch()),
   'logic-code-cracker': identity('logic',
     'A concealed four-peg code sits above a colored guess and filled versus outline feedback pegs.',
     'Deduce a hidden color code from exact-position and color-only feedback after guesses.',
@@ -559,6 +764,12 @@ export const SCENES = {
     'Read the table and clues, then choose the asked value.',
     'A row-labeled dossier table with pictorial attribute headers and a clue slip.',
     'Entity attributes and external clues; Rule Grid instead applies one Latin row/column rule.', deductionTable()),
+  'logic-matrix-pattern': identity('logic',
+    'A 3x3 Raven geometric grid cycles circles, triangles, and diamonds toward a missing teal bottom-right tile.',
+    'Deduce the missing ninth tile of a 3x3 Raven matrix from multi-attribute row and column rules.',
+    'Analyze the row/column progression and pick the missing ninth glyph.',
+    'A 3x3 patterned geometric tile board with a prominent bottom-right unknown cell.',
+    'Multi-attribute Raven visual matrix induction, distinct from Latin symbol exclusion.', matrixPattern()),
   'logic-next-sequence': identity('logic',
     'A numeric progression 2, 4, 8, ? follows repeated curved continuation arrows.',
     'Infer a numerical pattern and choose its next term.',
@@ -571,6 +782,24 @@ export const SCENES = {
     'Inspect the grid and tap the only symbol fitting the asked cell.',
     'Latin numeral board with one targeted blank and intersecting constraint bands.',
     'Constraint-based symbol deduction, not memory pattern recall or entity-attribute clues.', ruleGrid()),
+  'logic-syllogism-check': identity('logic',
+    'Two formal premise strips ALL A ARE B and ALL B ARE C sit above VALID and INVALID verdict plates.',
+    'Evaluate formal categorical syllogisms to judge whether the conclusion necessarily follows.',
+    'Read both premises and the conclusion, then tap VALID or INVALID.',
+    'Two stacked formal premise bars above binary validity buttons.',
+    'Formal categorical syllogistic validity, distinct from truth-teller character puzzles.', syllogismCheck()),
+  'logic-truth-knights': identity('logic',
+    'Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques.',
+    'Evaluate statements by Truth-Tellers and Tricksters to identify the unique valid truth assignment.',
+    'Read every keeper statement and select who speaks the truth.',
+    'Paired keeper medallions joined across a central oracle gate.',
+    'Propositional truth-table deduction (Knights & Knaves), distinct from attribute tables or grids.', truthKnights()),
+  'logic-venn-probe': identity('logic',
+    'Two overlapping Venn rings A and B highlight their central intersection with a gleaming 6 token.',
+    'Classify items into exact Venn regions or pick the sole candidate belonging to a shaded set zone.',
+    'Check both ring rules and select the matching region or candidate.',
+    'Two intersecting circular set rings with a highlighted overlap token.',
+    'Set-theory Venn membership and intersection logic, distinct from tabular clues.', vennProbe()),
   'logic-word-connections': identity('logic',
     'Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner.',
     'Partition a mixed word grid into hidden four-word thematic groups while avoiding red herrings.',

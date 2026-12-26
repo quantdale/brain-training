@@ -1,0 +1,12 @@
+{
+  "id": "language-idiom-sense",
+  "name": "Proverb Lantern",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Flexibility"],
+  "description": "Read an English idiom or proverb glowing on the Cloud Pagoda lantern and pick its true figurative meaning over clever literal traps.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

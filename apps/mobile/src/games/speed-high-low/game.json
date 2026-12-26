@@ -1,0 +1,12 @@
+{
+  "id": "speed-high-low",
+  "name": "Tide Surge",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Math"],
+  "description": "Compare each surging reef tide number against the previous buoy reading and tap Higher or Lower instantaneously to chain streaks.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

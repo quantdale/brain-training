@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-mirror-keys",
+  "name": "Polarity Swap",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Speed"],
+  "description": "Tap the side where the Aurora orb flashes during SAME SIDE rounds, or instantly strike the opposite paddle when the INVERTED polarity aura activates.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

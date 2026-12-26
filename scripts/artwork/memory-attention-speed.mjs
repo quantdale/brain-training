@@ -496,22 +496,241 @@ function arrowReflex() {
     [label(263, 161, '90°', 19, PAPER), label(56, 161, 'CW', 17, SPEED_DARK)]);
 }
 
+function wordList() {
+  const scroll = tile(36, 22, 134, 152, PAPER, 16)
+    + rect(36, 22, 134, 152, 'none', 16, `stroke="${MEMORY}" stroke-width="3.5"`)
+    + rect(52, 42, 102, 24, MEMORY_LIGHT, 7)
+    + rect(52, 78, 102, 24, MEMORY_LIGHT, 7)
+    + rect(52, 114, 102, 24, MEMORY_LIGHT, 7);
+  const picks = tile(190, 32, 96, 36, MEMORY, 10)
+    + tile(190, 82, 96, 36, PAPER, 10)
+    + tile(190, 132, 96, 36, MEMORY_DARK, 10);
+  const arrowCue = motionArrow(170, 98, 188, 98, MEMORY_DARK, 3.5);
+  return cover('memory', 'A vertical word scroll feeds three remembered word pills beside a distractor card.',
+    'Study a scroll of words, then pick every remembered word from a mixed grid of lures.',
+    'Tap remembered words while avoiding close semantic distractors.', 'A three-word vertical scroll paired with three selection pills.',
+    'Verbal word-list recognition memory with semantic lures, distinct from digit or spatial recall.',
+    scroll + picks + arrowCue,
+    [label(103, 54, 'CEDAR', 15, MEMORY_DARK), label(103, 90, 'FLUTE', 15, MEMORY_DARK), label(103, 126, 'HARBOR', 14, MEMORY_DARK),
+      label(238, 50, 'CEDAR', 14, PAPER), label(238, 100, 'MAPLE', 14, INK), label(238, 150, 'FLUTE', 14, PAPER)]);
+}
+
+function missingItem() {
+  const frame = tile(32, 24, 256, 152, MEMORY_DARK, 18);
+  const slots = tile(48, 40, 68, 56, PAPER, 10)
+    + symbol('star', 82, 68, 30, MEMORY)
+    + tile(126, 40, 68, 56, PAPER, 10)
+    + symbol('diamond', 160, 68, 30, MEMORY_DARK)
+    + tile(204, 40, 68, 56, MEMORY_LIGHT, 10)
+    + rect(204, 40, 68, 56, 'none', 10, `stroke="${PAPER}" stroke-width="3" stroke-dasharray="6 4"`)
+    + tile(86, 108, 68, 56, PAPER, 10)
+    + symbol('circle', 120, 136, 26, MEMORY)
+    + tile(166, 108, 68, 56, PAPER, 10)
+    + symbol('triangle', 200, 136, 28, MEMORY_DARK);
+  return cover('memory', 'A velvet relic tray displays four geometric emblems beside one dashed missing slot.',
+    'Study a tray of courtyard relics, then spot which single relic vanished after the cover lifts.',
+    'Tap the name of the relic that disappeared from the tray.', 'A five-slot velvet relic board with one dashed empty slot.',
+    'Change-detection missing-item recall over a relic set, distinct from pair flipping or sequence memory.',
+    frame + slots,
+    [label(238, 68, '?', 32, MEMORY_DARK)]);
+}
+
+function colorChord() {
+  const pads = tile(52, 26, 98, 68, MEMORY, 14)
+    + tile(170, 26, 98, 68, MEMORY_LIGHT, 14)
+    + tile(52, 106, 98, 68, MEMORY_DARK, 14)
+    + tile(170, 106, 98, 68, PAPER, 14)
+    + rect(170, 106, 98, 68, 'none', 14, `stroke="${MEMORY}" stroke-width="3.5"`);
+  const wave = motion('M150 60 L170 60 M219 94 L219 106 M170 140 L150 140', PAPER, 3.5);
+  return cover('memory', 'Four sculpted lantern chime pads link in a glowing Simon melody sequence.',
+    'Watch and listen to glowing chime pads, then repeat the growing musical sequence in order.',
+    'Tap the numbered chime pads in exact playback order.', 'Four bold 2x2 chime pads with glowing sequence links.',
+    'Repeat-capable musical Simon pad sequence memory, distinct from grid position jumps.',
+    pads + wave,
+    [label(101, 60, '1', 28, PAPER), label(219, 60, '2', 28, MEMORY_DARK), label(219, 140, '3', 28, MEMORY), label(101, 140, '4', 28, PAPER)]);
+}
+
+function pathTrace() {
+  const board = tile(64, 22, 192, 156, MEMORY_DARK, 16)
+    + grid(76, 32, 4, 3, 38, [0, 1, 5, 9, 10, 11], MEMORY_LIGHT, 6);
+  const route = motion('M95 51 L139 51 L139 139 L227 139', MEMORY, 5);
+  const briar = circle(183, 51, 9, MEMORY_DARK) + circle(95, 139, 9, MEMORY_DARK);
+  return cover('memory', 'A glowing contiguous safe path threads across a dark briar maze from start to goal.',
+    'Memorize a contiguous safe trail through hidden briars, then trace it tile by tile.',
+    'Tap adjacent tiles from start to finish without stepping on hidden briars.', 'A 4x3 dark stone maze lit by one continuous elbow path.',
+    'Contiguous maze path reconstruction with hidden hazards, distinct from disconnected grid flashes.',
+    board + route + briar,
+    [label(95, 51, 'S', 20, PAPER), label(227, 139, 'G', 20, PAPER)]);
+}
+
+function letterCancel() {
+  const cue = tile(30, 26, 68, 148, ATTENTION_DARK, 14) + circle(64, 72, 24, ATTENTION_LIGHT);
+  const cells = tile(114, 26, 176, 148, PAPER, 14)
+    + rect(126, 38, 44, 40, ATTENTION, 8)
+    + rect(180, 38, 44, 40, ATTENTION_LIGHT, 8)
+    + rect(234, 38, 44, 40, ATTENTION_LIGHT, 8)
+    + rect(126, 86, 44, 40, ATTENTION_LIGHT, 8)
+    + rect(180, 86, 44, 40, ATTENTION, 8)
+    + rect(234, 86, 44, 40, ATTENTION_LIGHT, 8)
+    + rect(126, 134, 44, 30, ATTENTION_LIGHT, 8)
+    + rect(180, 134, 44, 30, ATTENTION_LIGHT, 8)
+    + rect(234, 134, 44, 30, ATTENTION, 8);
+  return cover('attention', 'A target letter E badge guides selective cancellation across a crowded confusable glyph grid.',
+    'Scan a dense letter grid and cancel every occurrence of the target letter while skipping decoys.',
+    'Tap all matching target letters without false alarms.', 'A target badge beside a 3x3 letter-cancellation grid highlighting three matches.',
+    'Multi-target selective letter cancellation, distinct from single-target visual search.',
+    cue + cells,
+    [label(64, 72, 'E', 28, ATTENTION_DARK), label(64, 130, 'FIND', 13, PAPER),
+      label(148, 58, 'E', 22, PAPER), label(202, 58, 'F', 22, INK), label(256, 58, 'B', 22, INK),
+      label(148, 106, 'P', 22, INK), label(202, 106, 'E', 22, PAPER), label(256, 106, 'F', 22, INK),
+      label(256, 149, 'E', 18, PAPER)]);
+}
+
+function rapidCount() {
+  const sky = tile(30, 22, 186, 156, ATTENTION_DARK, 18);
+  const stars = symbol('star', 72, 62, 28, ATTENTION_LIGHT)
+    + symbol('star', 136, 54, 28, ATTENTION_LIGHT)
+    + symbol('star', 178, 92, 28, ATTENTION_LIGHT)
+    + symbol('star', 92, 126, 28, ATTENTION_LIGHT)
+    + symbol('star', 152, 140, 28, ATTENTION_LIGHT)
+    + circle(68, 102, 9, PAPER) + circle(176, 146, 9, PAPER);
+  const picks = tile(230, 32, 60, 40, PAPER, 10)
+    + tile(230, 82, 60, 40, ATTENTION, 10)
+    + tile(230, 132, 60, 40, PAPER, 10);
+  return cover('attention', 'Five bright stars flash inside a dark celestial frame beside a numeric count selector.',
+    'Subitize and count target glyphs during a brief flash, then choose the exact count.',
+    'Count the target shapes before the flash fades and tap the matching number.', 'A dark flash frame holding five stars beside three numeric choice buttons.',
+    'Brief-flash visual subitizing and enumeration, distinct from open-ended grid search.',
+    sky + stars + picks,
+    [label(260, 52, '4', 22, INK), label(260, 102, '5', 22, PAPER), label(260, 152, '6', 22, INK)]);
+}
+
+function spotDiff() {
+  const top = tile(36, 20, 248, 70, PAPER, 12)
+    + rect(36, 20, 248, 70, 'none', 12, `stroke="${ATTENTION_DARK}" stroke-width="3"`)
+    + symbol('circle', 84, 55, 28, ATTENTION)
+    + symbol('diamond', 160, 55, 28, ATTENTION_DARK)
+    + symbol('star', 236, 55, 28, ATTENTION);
+  const bot = tile(36, 110, 248, 70, PAPER, 12)
+    + rect(36, 110, 248, 70, 'none', 12, `stroke="${ATTENTION}" stroke-width="3"`)
+    + symbol('circle', 84, 145, 28, ATTENTION)
+    + circle(160, 145, 24, ATTENTION_LIGHT, `stroke="${ATTENTION}" stroke-width="3" stroke-dasharray="5 3"`)
+    + symbol('triangle', 160, 145, 24, ATTENTION_DARK)
+    + symbol('star', 236, 145, 28, ATTENTION);
+  const link = motion('M160 88 L160 112', ATTENTION, 3.5);
+  return cover('attention', 'Stacked top and bottom geometric murals ring the lone altered triangle cell in the lower strip.',
+    'Compare two stacked murals side by side and tap every cell that changed on the lower mural.',
+    'Inspect both murals carefully and tap each differing cell.', 'Paired horizontal geometric murals with one ringed alteration in the bottom band.',
+    'Comparative spot-the-difference inspection across twin grids, distinct from single-grid cancellation.',
+    top + bot + link);
+}
+
+function focusFilter() {
+  const pill = tile(96, 16, 128, 30, ATTENTION_DARK, 10);
+  const stage = tile(56, 54, 208, 124, PAPER, 16)
+    + rect(56, 54, 208, 124, 'none', 16, `stroke="${ATTENTION}" stroke-width="3.5"`);
+  // Large triangle silhouette built out of small circles (Navon global vs local)
+  const pts = [[160, 74], [134, 102], [186, 102], [110, 134], [160, 134], [210, 134], [134, 156], [186, 156]];
+  const dots = pts.map(([x, y]) => circle(x, y, 8, ATTENTION)).join('');
+  const outline = path('M160 66 L222 158 L98 158 Z', 'none', ATTENTION_DARK, 2.5, 'stroke-dasharray="5 4"');
+  return cover('attention', 'Small circles form a giant dashed triangle under a BIG SHAPE Navon filter badge.',
+    'Attend to either the large global shape or the tiny local glyphs while filtering out the other layer.',
+    'Read the BIG or SMALL badge and tap the matching shape.', 'A global triangle composed of small circular dots under a scope pill.',
+    'Hierarchical Navon global-versus-local selective attention, distinct from horizontal flanker arrows.',
+    pill + stage + outline + dots,
+    [label(160, 31, 'BIG SHAPE', 14, PAPER)]);
+}
+
+function pairSnap() {
+  const left = tile(24, 34, 126, 78, PAPER, 14)
+    + rect(24, 34, 126, 78, 'none', 14, `stroke="${SPEED}" stroke-width="3.5"`);
+  const right = tile(170, 34, 126, 78, PAPER, 14)
+    + rect(170, 34, 126, 78, 'none', 14, `stroke="${SPEED_DARK}" stroke-width="3.5"`)
+    + rect(240, 48, 30, 50, SPEED_LIGHT, 6);
+  const vs = disc(160, 73, 14, SPEED);
+  const btns = tile(36, 134, 114, 42, SPEED, 12) + tile(170, 134, 114, 42, SPEED_DARK, 12);
+  return cover('speed', 'Two twin alphanumeric code cards compare K7M4 against K7M9 above SAME and DIFF speed keys.',
+    'Compare paired clerical codes at sprint speed to judge whether they match or contain a swap.',
+    'Tap SAME or DIFF instantly on each code pair.', 'Side-by-side code plaques with one highlighted single-character mismatch.',
+    'Clerical side-by-side string verification sprint, distinct from sequential 1-back emblem matching.',
+    left + right + vs + btns,
+    [label(87, 73, 'K7M4', 24, INK), label(233, 73, 'K7M9', 24, INK), label(160, 73, '=', 18, PAPER),
+      label(93, 155, 'SAME', 18, PAPER), label(227, 155, 'DIFF', 18, PAPER)]);
+}
+
+function highLow() {
+  const prev = tile(34, 42, 92, 92, SPEED_LIGHT, 14);
+  const curr = tile(148, 28, 104, 108, PAPER, 16)
+    + rect(148, 28, 104, 108, 'none', 16, `stroke="${SPEED}" stroke-width="4"`);
+  const up = motionArrow(274, 112, 274, 48, SPEED_DARK, 5);
+  const btns = tile(46, 146, 104, 34, SPEED_DARK, 10) + tile(170, 146, 104, 34, SPEED, 10);
+  return cover('speed', 'A rising current arrow lifts a crisp 64 card beside a faded 41 predecessor above LOW and HIGH keys.',
+    'Chain rapid Higher or Lower comparisons from one tide card directly to the next.',
+    'Tap HIGH or LOW based on whether the new card beats the previous card.', 'A faded prior card next to a bold active number card with an upward surge arrow.',
+    'Continuous chained magnitude comparison sprint, distinct from binary Odd/Even parity.',
+    prev + curr + up + btns,
+    [label(80, 88, '41', 28, SPEED_DARK), label(200, 82, '64', 36, INK), label(98, 163, 'LOW', 16, PAPER), label(222, 163, 'HIGH', 16, PAPER)]);
+}
+
+function mirrorTap() {
+  const lanes = [0, 1, 2, 3].map((i) => {
+    const x = 36 + i * 64;
+    const active = i === 1 || i === 2;
+    return tile(x, 24, 54, 152, active ? SPEED_LIGHT : PAPER, 12)
+      + rect(x, 24, 54, 152, 'none', 12, `stroke="${active ? SPEED : SPEED_DARK}" stroke-width="2.5"`)
+      + (active ? disc(x + 27, 74, 18, SPEED) + rect(x + 8, 134, 38, 30, SPEED_DARK, 8) : rect(x + 8, 134, 38, 30, MUTE, 8));
+  }).join('');
+  const chord = line(127, 74, 191, 74, SPEED_DARK, 4);
+  return cover('speed', 'Four vertical reef lanes light up two linked inner pearls for a simultaneous dual-key strike.',
+    'Strike single glowing reef lanes or press paired lanes together on double-pearl combos.',
+    'Tap the lit lane pad or both lit pads simultaneously on chord signals.', 'Four vertical tap lanes with two glowing linked pearls above bottom strike pads.',
+    'Multi-lane motor-speed & simultaneous chord reaction, distinct from directional compass arrows.',
+    lanes + chord,
+    [label(127, 149, '2', 16, PAPER), label(191, 149, '3', 16, PAPER)]);
+}
+
+function categoryDash() {
+  const card = tile(78, 22, 164, 68, PAPER, 16)
+    + rect(78, 22, 164, 68, 'none', 16, `stroke="${SPEED}" stroke-width="4"`);
+  const arrowL = motionArrow(126, 94, 88, 126, SPEED_DARK, 4);
+  const leftBin = tile(28, 130, 122, 46, SPEED_DARK, 12);
+  const rightBin = tile(170, 130, 122, 46, SPEED_LIGHT, 12);
+  return cover('speed', 'A flashing HAWK word card routes rapidly into a LIVING bin opposite a TOOL bin.',
+    'Sort flashing nouns into one of two semantic buckets as fast as you can.',
+    'Tap the matching left or right category bucket before time drains.', 'A central word card routing down into two opposing semantic buckets.',
+    'Speeded semantic lexical sorting, distinct from non-lexical numbers or symbol emblems.',
+    card + arrowL + leftBin + rightBin,
+    [label(160, 56, 'HAWK', 28, INK), label(89, 153, 'LIVING', 17, PAPER), label(231, 153, 'TOOL', 17, SPEED_DARK)]);
+}
+
 export const SCENES = {
   memory: memory(),
   'memory-card-flip': cardFlip(),
+  'memory-color-chord': colorChord(),
   'memory-digit-span': digitSpan(),
   'memory-grid-recall': gridRecall(),
+  'memory-missing-item': missingItem(),
   'memory-nback-pulse': nbackPulse(),
   'memory-pair-recall': pairRecall(),
+  'memory-path-trace': pathTrace(),
   'memory-prospective-cue': cueKeeper(),
+  'memory-word-list': wordList(),
   'attention-dual-signal': dualSignal(),
   'attention-flanker-arrows': flankerArrows(),
+  'attention-focus-filter': focusFilter(),
+  'attention-letter-cancel': letterCancel(),
+  'attention-rapid-count': rapidCount(),
+  'attention-spot-diff': spotDiff(),
   'attention-sustained-vigilance': signalWatch(),
   'attention-symbol-tracker': symbolTracker(),
   'attention-trail-connect': trailConnect(),
   'attention-visual-search': visualSearch(),
   'speed-arrow-reflex': arrowReflex(),
+  'speed-category-dash': categoryDash(),
+  'speed-high-low': highLow(),
+  'speed-mirror-tap': mirrorTap(),
   'speed-order-sweep': orderSweep(),
+  'speed-pair-snap': pairSnap(),
   'speed-parity-dash': parityDash(),
   'speed-symbol-match': symbolMatch(),
 };

@@ -1,0 +1,12 @@
+{
+  "id": "language-odd-word",
+  "name": "Intruder Word",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Read four Cloud Pagoda word tiles and spot the single semantic intruder that does not belong with the other three.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

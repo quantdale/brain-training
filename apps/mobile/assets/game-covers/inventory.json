@@ -59,6 +59,136 @@
       "sha256": "b48d307202f35cdb8029dd4486c53f57ada190eae37aeb416cbeced3598fd99d"
     },
     {
+      "id": "attention-focus-filter",
+      "name": "Noise Gate",
+      "domain": "attention",
+      "concept": "Small circles form a giant dashed triangle under a BIG SHAPE Navon filter badge.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 31,
+          "text": "BIG SHAPE",
+          "size": 14,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 11404,
+      "sha256": "e88421a70ec8912993fe768dc464bc5b1070fd5801a2151b49cd257538e8dae4"
+    },
+    {
+      "id": "attention-letter-cancel",
+      "name": "Glyph Sweep",
+      "domain": "attention",
+      "concept": "A target letter E badge guides selective cancellation across a crowded confusable glyph grid.",
+      "labels": [
+        {
+          "x": 64,
+          "y": 72,
+          "text": "E",
+          "size": 28,
+          "color": "#B54114"
+        },
+        {
+          "x": 64,
+          "y": 130,
+          "text": "FIND",
+          "size": 13,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 148,
+          "y": 58,
+          "text": "E",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 202,
+          "y": 58,
+          "text": "F",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 256,
+          "y": 58,
+          "text": "B",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 148,
+          "y": 106,
+          "text": "P",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 202,
+          "y": 106,
+          "text": "E",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 256,
+          "y": 106,
+          "text": "F",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 256,
+          "y": 149,
+          "text": "E",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 12089,
+      "sha256": "f3e1a54bfbcaca23ad46da2c476e5da814b81e09e8d07521b8f7a37fd48a556b"
+    },
+    {
+      "id": "attention-rapid-count",
+      "name": "Flash Census",
+      "domain": "attention",
+      "concept": "Five bright stars flash inside a dark celestial frame beside a numeric count selector.",
+      "labels": [
+        {
+          "x": 260,
+          "y": 52,
+          "text": "4",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 260,
+          "y": 102,
+          "text": "5",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 260,
+          "y": 152,
+          "text": "6",
+          "size": 22,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 12177,
+      "sha256": "a12d32f1065ee4cf7fb1aae0893bf5056ccf8ce4e77847a09ba957008cfb2aa8"
+    },
+    {
+      "id": "attention-spot-diff",
+      "name": "Twin Murals",
+      "domain": "attention",
+      "concept": "Stacked top and bottom geometric murals ring the lone altered triangle cell in the lower strip.",
+      "labels": [],
+      "bytes": 12479,
+      "sha256": "3cf85df9b6979d663163691ed36363a4cedfcd212eccf93ca8caecff3d742577"
+    },
+    {
       "id": "attention-sustained-vigilance",
       "name": "Signal Watch",
       "domain": "attention",
@@ -155,6 +285,37 @@
       "sha256": "ae51fdfbebd922d4284dce1c8b296c8b1456f339ee41f3a23d45d0c087edfb91"
     },
     {
+      "id": "flexibility-category-shift",
+      "name": "Facet Shift",
+      "domain": "flexibility",
+      "concept": "Two geometric star relic cards compare shape against count under a MATCH SHAPE banner.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 31,
+          "text": "SHAPE",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 96,
+          "y": 163,
+          "text": "SAME",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 224,
+          "y": 163,
+          "text": "DIFF",
+          "size": 15,
+          "color": "#6D28D9"
+        }
+      ],
+      "bytes": 11214,
+      "sha256": "a1902bc19d7ec3c10c3bde37faab9ed269575396976727f4118d20d7d3858f88"
+    },
+    {
       "id": "flexibility-color-stroop",
       "name": "Color Stroop",
       "domain": "flexibility",
@@ -184,6 +345,37 @@
       ],
       "bytes": 7751,
       "sha256": "3b8adbb2c45141dc4e44625b82ffcb57983883c40aff27f63e97679fda0e593d"
+    },
+    {
+      "id": "flexibility-mirror-keys",
+      "name": "Polarity Swap",
+      "domain": "flexibility",
+      "concept": "A glowing left orb arrows across a dashed polarity axis to the RIGHT paddle under an OPPOSITE cue.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 31,
+          "text": "OPPOSITE",
+          "size": 14,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 93,
+          "y": 159,
+          "text": "LEFT",
+          "size": 16,
+          "color": "#6D28D9"
+        },
+        {
+          "x": 227,
+          "y": 159,
+          "text": "RIGHT",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9525,
+      "sha256": "e65d03278800aeeb7439ed3bca6ce3d325097fa46412fda431a386385a03e80b"
     },
     {
       "id": "flexibility-must-sort",
@@ -248,6 +440,44 @@
       "sha256": "2ecffc81845dd8bf986f54d7f18bdfef387c3eae01cf08752cf8c62194d8fd93"
     },
     {
+      "id": "flexibility-sign-swap",
+      "name": "Operator Flip",
+      "domain": "flexibility",
+      "concept": "An operator-swap rule banner remaps 9 + 4 into 5 above two answer choice tiles.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 34,
+          "text": "+ MEANS −",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 93,
+          "text": "9 + 4 = ?",
+          "size": 26,
+          "color": "#111827"
+        },
+        {
+          "x": 101,
+          "y": 155,
+          "text": "5",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 219,
+          "y": 155,
+          "text": "13",
+          "size": 22,
+          "color": "#6D28D9"
+        }
+      ],
+      "bytes": 7440,
+      "sha256": "c0efbc1359274d5b1936bf08de77c0897ae2ff6a38ab7c5e2f466d6f8ad3dfcd"
+    },
+    {
       "id": "flexibility-simon-arrow",
       "name": "Echo Shift",
       "domain": "flexibility",
@@ -263,6 +493,37 @@
       ],
       "bytes": 8462,
       "sha256": "745e6eb253d114879a3f75ed9f5196be5828cd8715c27acc6e987b10dda44dc5"
+    },
+    {
+      "id": "flexibility-size-value",
+      "name": "Size Clash",
+      "domain": "flexibility",
+      "concept": "Two opposing plates pit a tiny 9 against a giant 3 beneath an active VALUE rule banner.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 31,
+          "text": "VALUE",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 89,
+          "y": 115,
+          "text": "9",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 231,
+          "y": 115,
+          "text": "3",
+          "size": 56,
+          "color": "#6D28D9"
+        }
+      ],
+      "bytes": 7650,
+      "sha256": "0807c829691590006fc7a5b51b44208d9102ac65f1753409a1a2e1dbdeda7382"
     },
     {
       "id": "language-analogy-bridge",
@@ -386,6 +647,123 @@
       "sha256": "75ce39f6fc1d12d6d7d265bc0ea196ed0ca62fbe2ae70d2fbc18c44f7823fc27"
     },
     {
+      "id": "language-grammar-polish",
+      "name": "Syntax Craft",
+      "domain": "language",
+      "concept": "A dashed draft strip transforms downward into a crisp polished grammatical sentence card.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 55,
+          "text": "THEY WAS LATE",
+          "size": 19,
+          "color": "#0369A1"
+        },
+        {
+          "x": 160,
+          "y": 143,
+          "text": "THEY WERE LATE",
+          "size": 19,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7192,
+      "sha256": "1299f830584bd29c57b02a75c5953d779dd31adc394fe138a081b0148f2f3896"
+    },
+    {
+      "id": "language-idiom-sense",
+      "name": "Proverb Lantern",
+      "domain": "language",
+      "concept": "An illuminated proverb card reads BREAK THE ICE above its figurative meaning EASE TENSION.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 56,
+          "text": "BREAK THE ICE",
+          "size": 20,
+          "color": "#0369A1"
+        },
+        {
+          "x": 160,
+          "y": 146,
+          "text": "EASE TENSION",
+          "size": 19,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7059,
+      "sha256": "181f274f002e5d75e84640c9b3520f08e306feaf68bd228e8fe2d5aae394a36d"
+    },
+    {
+      "id": "language-odd-word",
+      "name": "Intruder Word",
+      "domain": "language",
+      "concept": "A 2x2 lexical grid pairs OAK, PINE, and CEDAR while highlighting the outlier QUARTZ.",
+      "labels": [
+        {
+          "x": 91,
+          "y": 61,
+          "text": "OAK",
+          "size": 20,
+          "color": "#111827"
+        },
+        {
+          "x": 229,
+          "y": 61,
+          "text": "PINE",
+          "size": 20,
+          "color": "#111827"
+        },
+        {
+          "x": 91,
+          "y": 139,
+          "text": "CEDAR",
+          "size": 19,
+          "color": "#111827"
+        },
+        {
+          "x": 229,
+          "y": 139,
+          "text": "QUARTZ",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7812,
+      "sha256": "8b64fc2e152146517f4b4e1599b043daba1185beb535c074f5629adda151a994"
+    },
+    {
+      "id": "language-root-craft",
+      "name": "Root Weaver",
+      "domain": "language",
+      "concept": "A classical root plaque CHRON- branches downward into TIME and derived CLOCK plates.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 51,
+          "text": "CHRON-",
+          "size": 23,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 91,
+          "y": 145,
+          "text": "TIME",
+          "size": 20,
+          "color": "#0369A1"
+        },
+        {
+          "x": 229,
+          "y": 145,
+          "text": "CLOCK",
+          "size": 19,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8298,
+      "sha256": "9364572ae2073ea509ebf3cff91a9cc5d24d135da1256cab05e8ed30ca045d70"
+    },
+    {
       "id": "language-synonym-snap",
       "name": "Word Kin",
       "domain": "language",
@@ -483,6 +861,37 @@
       "sha256": "2e8046205212de30440a4d5fd456ea660c00cf4343792944fa26898bfc82bb31"
     },
     {
+      "id": "logic-circuit-switch",
+      "name": "Relay Forge",
+      "domain": "logic",
+      "concept": "Two input toggle switches feed wires into an OR gate that illuminates a bright output bulb.",
+      "labels": [
+        {
+          "x": 53,
+          "y": 61,
+          "text": "ON",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 53,
+          "y": 139,
+          "text": "OFF",
+          "size": 14,
+          "color": "#0F766E"
+        },
+        {
+          "x": 160,
+          "y": 100,
+          "text": "OR",
+          "size": 20,
+          "color": "#0F766E"
+        }
+      ],
+      "bytes": 10376,
+      "sha256": "e5db7729f034fff8661b6370eeea0c748bc10ec55cf4e413ef608c3ed449c941"
+    },
+    {
       "id": "logic-code-cracker",
       "name": "Code Cracker",
       "domain": "logic",
@@ -570,6 +979,23 @@
       ],
       "bytes": 9608,
       "sha256": "752616812c62937a123841ae414c69958611696bf491934a61c15c274f525cde"
+    },
+    {
+      "id": "logic-matrix-pattern",
+      "name": "Raven Tiles",
+      "domain": "logic",
+      "concept": "A 3x3 Raven geometric grid cycles circles, triangles, and diamonds toward a missing teal bottom-right tile.",
+      "labels": [
+        {
+          "x": 211,
+          "y": 146,
+          "text": "?",
+          "size": 24,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 13940,
+      "sha256": "c0c70c4a5365fa3714672781a5ce06adfb5bb5e95302b0235a25708850e85352"
     },
     {
       "id": "logic-next-sequence",
@@ -683,6 +1109,44 @@
       "sha256": "c226499e1a3521dc46f0a18647be83960f066d06712fbc993951e54b5d0d9dd2"
     },
     {
+      "id": "logic-syllogism-check",
+      "name": "Logic Gate",
+      "domain": "logic",
+      "concept": "Two formal premise strips ALL A ARE B and ALL B ARE C sit above VALID and INVALID verdict plates.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 39,
+          "text": "ALL A ARE B",
+          "size": 18,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 87,
+          "text": "ALL B ARE C",
+          "size": 18,
+          "color": "#0F766E"
+        },
+        {
+          "x": 97,
+          "y": 151,
+          "text": "VALID",
+          "size": 17,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 223,
+          "y": 151,
+          "text": "INVALID",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 6691,
+      "sha256": "3ec2c8e4b8079ccfe729541e24b2414eb8e05cfd5d8f7ff50ebd4e80e1152c34"
+    },
+    {
       "id": "logic-truth-knights",
       "name": "Oracle Gate",
       "domain": "logic",
@@ -728,6 +1192,37 @@
       "sha256": "48e93ce9f49a5e37a7f6a68c7efe9c4a14610c811bad295c1e4cc24689a92ae9"
     },
     {
+      "id": "logic-venn-probe",
+      "name": "Set Rings",
+      "domain": "logic",
+      "concept": "Two overlapping Venn rings A and B highlight their central intersection with a gleaming 6 token.",
+      "labels": [
+        {
+          "x": 96,
+          "y": 100,
+          "text": "A",
+          "size": 22,
+          "color": "#0F766E"
+        },
+        {
+          "x": 224,
+          "y": 100,
+          "text": "B",
+          "size": 22,
+          "color": "#0F766E"
+        },
+        {
+          "x": 160,
+          "y": 100,
+          "text": "6",
+          "size": 20,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 14341,
+      "sha256": "69e99d66a18e2fa6fd4a7ffbd8cb684b35b6fcd2ac51b0291f7d4c4c34fa76d6"
+    },
+    {
       "id": "logic-word-connections",
       "name": "Fourfold Links",
       "domain": "logic",
@@ -771,6 +1266,30 @@
       ],
       "bytes": 10733,
       "sha256": "66e98ee582acf8d8d195e57de2dec086e155a3d8da2a121a3f91f5db0e0dd8c9"
+    },
+    {
+      "id": "math-clock-delta",
+      "name": "Chrono Dial",
+      "domain": "math",
+      "concept": "A crisp brass analog clock pairs with a +45m interval badge pointing to the shifted 3:45 time.",
+      "labels": [
+        {
+          "x": 241,
+          "y": 57,
+          "text": "+45m",
+          "size": 21,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 241,
+          "y": 140,
+          "text": "3:45",
+          "size": 24,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 15293,
+      "sha256": "7f272303742ee0cadcee2c087bbf341a96a31fd60e1aa114f79576a9fb5082d8"
     },
     {
       "id": "math-deal-hunter",
@@ -875,6 +1394,44 @@
       ],
       "bytes": 8289,
       "sha256": "03c0296e4e317a34043ae46f4196d9976937f37b5d42436394b8fa1425c8fe5b"
+    },
+    {
+      "id": "math-factor-craft",
+      "name": "Prime Split",
+      "domain": "math",
+      "concept": "A target product medallion 42 links downward to paired gears 6 and 7 across a three-gear rack.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 50,
+          "text": "42",
+          "size": 28,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 80,
+          "y": 135,
+          "text": "6",
+          "size": 28,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 135,
+          "text": "5",
+          "size": 28,
+          "color": "#111827"
+        },
+        {
+          "x": 240,
+          "y": 135,
+          "text": "7",
+          "size": 28,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 10830,
+      "sha256": "cdd79cecb4ca4c5c4d8a763488111bc493ac251e9f63ad13831bf1c9b759cfb6"
     },
     {
       "id": "math-fast-math",
@@ -1057,6 +1614,75 @@
       "sha256": "69327858e770776ff874b213b98bc563658db344afdb3935406e063ba515b863"
     },
     {
+      "id": "math-percent-tip",
+      "name": "Split & Tip",
+      "domain": "math",
+      "concept": "A café receipt pairs $40 with a +15% badge above crisp $46 and $44 total choice plates.",
+      "labels": [
+        {
+          "x": 118,
+          "y": 48,
+          "text": "$40",
+          "size": 26,
+          "color": "#111827"
+        },
+        {
+          "x": 215,
+          "y": 48,
+          "text": "+15%",
+          "size": 16,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 160,
+          "y": 100,
+          "text": "TOTAL = ?",
+          "size": 20,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 96,
+          "y": 158,
+          "text": "$46",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 224,
+          "y": 158,
+          "text": "$44",
+          "size": 22,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 7704,
+      "sha256": "a8de9fc33c40602a002f80e98bc0de4b872d6a856e712de359512dc720f074e2"
+    },
+    {
+      "id": "math-unit-convert",
+      "name": "Measure Craft",
+      "domain": "math",
+      "concept": "A conversion arrow turns 2.5 km into 2500 m above a calibrated metric ruler bar.",
+      "labels": [
+        {
+          "x": 81,
+          "y": 67,
+          "text": "2.5 km",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 239,
+          "y": 67,
+          "text": "2500 m",
+          "size": 20,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8140,
+      "sha256": "52abf051ef52e4a810e0f2f8f031d20da82a188725a871720132046aadb6b5ff"
+    },
+    {
       "id": "math-value-ordering",
       "name": "Value Order",
       "domain": "math",
@@ -1128,6 +1754,44 @@
       "sha256": "485417fb8e36cc83d89599df80b09059ec5a4d6cf7507da59151720cee317401"
     },
     {
+      "id": "memory-color-chord",
+      "name": "Chime Sequence",
+      "domain": "memory",
+      "concept": "Four sculpted lantern chime pads link in a glowing Simon melody sequence.",
+      "labels": [
+        {
+          "x": 101,
+          "y": 60,
+          "text": "1",
+          "size": 28,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 219,
+          "y": 60,
+          "text": "2",
+          "size": 28,
+          "color": "#A82257"
+        },
+        {
+          "x": 219,
+          "y": 140,
+          "text": "3",
+          "size": 28,
+          "color": "#C82D6B"
+        },
+        {
+          "x": 101,
+          "y": 140,
+          "text": "4",
+          "size": 28,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9450,
+      "sha256": "d6ac65cfef830f392eec9f0263ace71349af9782cc8180dd4bb1309a13d8dd4a"
+    },
+    {
       "id": "memory-digit-span",
       "name": "Vault Digits",
       "domain": "memory",
@@ -1182,6 +1846,23 @@
       "sha256": "a4f9106eec76bed07f0e06e5bb555a9d9b7c4914f68f0b00765b7c19982d3c32"
     },
     {
+      "id": "memory-missing-item",
+      "name": "Vanished Relic",
+      "domain": "memory",
+      "concept": "A velvet relic tray displays four geometric emblems beside one dashed missing slot.",
+      "labels": [
+        {
+          "x": 238,
+          "y": 68,
+          "text": "?",
+          "size": 32,
+          "color": "#A82257"
+        }
+      ],
+      "bytes": 13075,
+      "sha256": "379f829df341f358dc847ba24c790e8497a0aa4d9166fa5149639970ca43ff73"
+    },
+    {
       "id": "memory-nback-pulse",
       "name": "Echo Pulse",
       "domain": "memory",
@@ -1223,6 +1904,30 @@
       "sha256": "ae2c44913c4f31fb8e816bae519ca3f72d60947b8d38af71eae1d75440ef122a"
     },
     {
+      "id": "memory-path-trace",
+      "name": "Lantern Maze",
+      "domain": "memory",
+      "concept": "A glowing contiguous safe path threads across a dark briar maze from start to goal.",
+      "labels": [
+        {
+          "x": 95,
+          "y": 51,
+          "text": "S",
+          "size": 20,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 227,
+          "y": 139,
+          "text": "G",
+          "size": 20,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 12392,
+      "sha256": "3b36ffc27ea15e08ad717f38e670571f176d81c05ea795a27fe3a6b64420c1af"
+    },
+    {
       "id": "memory-prospective-cue",
       "name": "Cue Keeper",
       "domain": "memory",
@@ -1245,6 +1950,82 @@
       ],
       "bytes": 14118,
       "sha256": "6b83705dbd4543f2125f4e4c4b4617d13740466f59453a73036070deaaf96db6"
+    },
+    {
+      "id": "memory-word-list",
+      "name": "Scroll Recall",
+      "domain": "memory",
+      "concept": "A vertical word scroll feeds three remembered word pills beside a distractor card.",
+      "labels": [
+        {
+          "x": 103,
+          "y": 54,
+          "text": "CEDAR",
+          "size": 15,
+          "color": "#A82257"
+        },
+        {
+          "x": 103,
+          "y": 90,
+          "text": "FLUTE",
+          "size": 15,
+          "color": "#A82257"
+        },
+        {
+          "x": 103,
+          "y": 126,
+          "text": "HARBOR",
+          "size": 14,
+          "color": "#A82257"
+        },
+        {
+          "x": 238,
+          "y": 50,
+          "text": "CEDAR",
+          "size": 14,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 238,
+          "y": 100,
+          "text": "MAPLE",
+          "size": 14,
+          "color": "#111827"
+        },
+        {
+          "x": 238,
+          "y": 150,
+          "text": "FLUTE",
+          "size": 14,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9841,
+      "sha256": "400f497538cfe9f380145a58d360be43b211f358f750eb817fcac13ebb52b56e"
+    },
+    {
+      "id": "spatial-angle-match",
+      "name": "Compass Wedge",
+      "domain": "spatial",
+      "concept": "An uncalibrated compass dial illuminates a crisp geometric sector beside 72° and 90° plates.",
+      "labels": [
+        {
+          "x": 248,
+          "y": 68,
+          "text": "72°",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 248,
+          "y": 132,
+          "text": "90°",
+          "size": 22,
+          "color": "#166534"
+        }
+      ],
+      "bytes": 15283,
+      "sha256": "984619bd7615c9caa1252a3b584cd3f39d9a295f5148ecb10ce1da7a9cda3b47"
     },
     {
       "id": "spatial-block-count",
@@ -1317,6 +2098,33 @@
       "sha256": "78ffaef315defeaf3172b3f25748c87018ec71fb771cb09940dc33ad06f2aedf"
     },
     {
+      "id": "spatial-path-mirror",
+      "name": "Symmetry Trace",
+      "domain": "spatial",
+      "concept": "An emerald directed elbow trail reflects cleanly across a golden vertical mirror axis.",
+      "labels": [],
+      "bytes": 8999,
+      "sha256": "544b6a04a70188849803d5716474734767608367941fe06284bde47457d2e717"
+    },
+    {
+      "id": "spatial-shadow-cast",
+      "name": "Shadow Cast",
+      "domain": "spatial",
+      "concept": "A stepped 3D block stack projects an orthographic silhouette onto a dark slate shadow grid.",
+      "labels": [],
+      "bytes": 10085,
+      "sha256": "3e41c392a8cb5723ef46b8371151ef61d53cd97f1352bb6c72b2cfc78c8d078a"
+    },
+    {
+      "id": "spatial-tangram-fit",
+      "name": "Silhouette Fit",
+      "domain": "spatial",
+      "concept": "A stone tile frame displays a dark recessed L-cavity next to a fitting emerald polyomino.",
+      "labels": [],
+      "bytes": 8929,
+      "sha256": "6286a44b1ce8bac6ede1738fc1dfdf136b91a3bd533b14f3127036e4d10eb23d"
+    },
+    {
       "id": "speed-arrow-reflex",
       "name": "Current Compass",
       "domain": "speed",
@@ -1339,6 +2147,99 @@
       ],
       "bytes": 16601,
       "sha256": "646b16990d80c45b5fd6575ae1ed6f38ca7feadfc3d6a0cffda8149851cc53e2"
+    },
+    {
+      "id": "speed-category-dash",
+      "name": "Word Rush",
+      "domain": "speed",
+      "concept": "A flashing HAWK word card routes rapidly into a LIVING bin opposite a TOOL bin.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 56,
+          "text": "HAWK",
+          "size": 28,
+          "color": "#111827"
+        },
+        {
+          "x": 89,
+          "y": 153,
+          "text": "LIVING",
+          "size": 17,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 231,
+          "y": 153,
+          "text": "TOOL",
+          "size": 17,
+          "color": "#8A5E00"
+        }
+      ],
+      "bytes": 8506,
+      "sha256": "3c59236bfb07fbc00b11e912a82a3c553d9619562d93e6833a5b6bdb7936a0bc"
+    },
+    {
+      "id": "speed-high-low",
+      "name": "Tide Surge",
+      "domain": "speed",
+      "concept": "A rising current arrow lifts a crisp 64 card beside a faded 41 predecessor above LOW and HIGH keys.",
+      "labels": [
+        {
+          "x": 80,
+          "y": 88,
+          "text": "41",
+          "size": 28,
+          "color": "#8A5E00"
+        },
+        {
+          "x": 200,
+          "y": 82,
+          "text": "64",
+          "size": 36,
+          "color": "#111827"
+        },
+        {
+          "x": 98,
+          "y": 163,
+          "text": "LOW",
+          "size": 16,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 222,
+          "y": 163,
+          "text": "HIGH",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9539,
+      "sha256": "b5138b379af919c8da8eaab7ebce5c63b441a6d3ffe87962a34e94bfbfb5dc49"
+    },
+    {
+      "id": "speed-mirror-tap",
+      "name": "Dual Key",
+      "domain": "speed",
+      "concept": "Four vertical reef lanes light up two linked inner pearls for a simultaneous dual-key strike.",
+      "labels": [
+        {
+          "x": 127,
+          "y": 149,
+          "text": "2",
+          "size": 16,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 191,
+          "y": 149,
+          "text": "3",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 14433,
+      "sha256": "21f8408b21d1a67b55d701f6954a151b3489b381eb9d6bcd508382726ddd0835"
     },
     {
       "id": "speed-order-sweep",
@@ -1370,6 +2271,51 @@
       ],
       "bytes": 12543,
       "sha256": "707c67bf465322861588aeeffe15a3f0468e239c031f3df8f775c4b6ddb9f613"
+    },
+    {
+      "id": "speed-pair-snap",
+      "name": "Snap Pairs",
+      "domain": "speed",
+      "concept": "Two twin alphanumeric code cards compare K7M4 against K7M9 above SAME and DIFF speed keys.",
+      "labels": [
+        {
+          "x": 87,
+          "y": 73,
+          "text": "K7M4",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 233,
+          "y": 73,
+          "text": "K7M9",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 73,
+          "text": "=",
+          "size": 18,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 93,
+          "y": 155,
+          "text": "SAME",
+          "size": 18,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 227,
+          "y": 155,
+          "text": "DIFF",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 10505,
+      "sha256": "ec8309b52958a822eee3ba29cd8165872a60fc2ba595278f85305123262de41b"
     },
     {
       "id": "speed-parity-dash",

@@ -1,0 +1,12 @@
+{
+  "id": "language-grammar-polish",
+  "name": "Syntax Craft",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Attention"],
+  "description": "Read a concise sentence with a highlighted usage blank and choose the grammatically pristine word or phrase to polish the prose.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

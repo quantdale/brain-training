@@ -1,0 +1,12 @@
+{
+  "id": "logic-syllogism-check",
+  "name": "Logic Gate",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Language"],
+  "description": "Read two Astrolabe premises and judge whether the conclusion follows with 100% logical certainty — or is not guaranteed.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

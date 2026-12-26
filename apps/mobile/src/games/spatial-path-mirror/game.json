@@ -1,0 +1,14 @@
+{
+  "id": "spatial-path-mirror",
+  "name": "Symmetry Trace",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": [
+    "Memory"
+  ],
+  "description": "Mentally reflect each directed Escher Citadel trail across a vertical, horizontal, or diagonal mirror axis and pick the exact mirrored trajectory.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

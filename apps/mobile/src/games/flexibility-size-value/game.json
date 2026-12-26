@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-size-value",
+  "name": "Size Clash",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Math"],
+  "description": "Compare two numbers of clashing display sizes — tap the higher VALUE or the larger physical SIZE as the Aurora rule flips.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

@@ -1,0 +1,12 @@
+{
+  "id": "memory-path-trace",
+  "name": "Lantern Maze",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Spatial"],
+  "description": "Memorize the hidden briar hazards across the garden courtyard, then step from Start to Shrine along safe tiles from memory.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

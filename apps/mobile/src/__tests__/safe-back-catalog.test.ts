@@ -28,7 +28,7 @@ describe('catalog safe-back guard', () => {
         }
       });
 
-    expect(screenFiles).toHaveLength(46);
+    expect(screenFiles).toHaveLength(78);
     for (const file of screenFiles) {
       const source = readFileSync(file, 'utf8');
       // Positive: the shared empty-stack fallback targets the Games library.

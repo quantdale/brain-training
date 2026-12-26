@@ -15,307 +15,531 @@
   },
   {
     "index": 3,
+    "id": "attention-focus-filter",
+    "name": "Noise Gate",
+    "domain": "attention",
+    "concept": "Small circles form a giant dashed triangle under a BIG SHAPE Navon filter badge."
+  },
+  {
+    "index": 4,
+    "id": "attention-letter-cancel",
+    "name": "Glyph Sweep",
+    "domain": "attention",
+    "concept": "A target letter E badge guides selective cancellation across a crowded confusable glyph grid."
+  },
+  {
+    "index": 5,
+    "id": "attention-rapid-count",
+    "name": "Flash Census",
+    "domain": "attention",
+    "concept": "Five bright stars flash inside a dark celestial frame beside a numeric count selector."
+  },
+  {
+    "index": 6,
+    "id": "attention-spot-diff",
+    "name": "Twin Murals",
+    "domain": "attention",
+    "concept": "Stacked top and bottom geometric murals ring the lone altered triangle cell in the lower strip."
+  },
+  {
+    "index": 7,
     "id": "attention-sustained-vigilance",
     "name": "Signal Watch",
     "domain": "attention",
     "concept": "A stream of digits meets a central stop-digit boundary and a withheld response."
   },
   {
-    "index": 4,
+    "index": 8,
     "id": "attention-symbol-tracker",
     "name": "Symbol Tracker",
     "domain": "attention",
     "concept": "The same ringed star changes position between two boards while decoys surround it."
   },
   {
-    "index": 5,
+    "index": 9,
     "id": "attention-trail-connect",
     "name": "Starlight Trail",
     "domain": "attention",
     "concept": "Four connected constellation nodes trace an alternating 1 to A to 2 to B starlight trail."
   },
   {
-    "index": 6,
+    "index": 10,
     "id": "attention-visual-search",
     "name": "Visual Search",
     "domain": "attention",
     "concept": "A large magnifying lens isolates the single filled tile in a pale tile field."
   },
   {
-    "index": 7,
+    "index": 11,
     "id": "flexibility-card-sort",
     "name": "Card Sort",
     "domain": "flexibility",
     "concept": "An oversized triangle card sorts to a lifted triangle in a four-card fan with color lures."
   },
   {
-    "index": 8,
+    "index": 12,
+    "id": "flexibility-category-shift",
+    "name": "Facet Shift",
+    "domain": "flexibility",
+    "concept": "Two geometric star relic cards compare shape against count under a MATCH SHAPE banner."
+  },
+  {
+    "index": 13,
     "id": "flexibility-color-stroop",
     "name": "Color Stroop",
     "domain": "flexibility",
     "concept": "A large color word conflicts with its ink; a curved arrow selects the ink-color answer."
   },
   {
-    "index": 9,
+    "index": 14,
+    "id": "flexibility-mirror-keys",
+    "name": "Polarity Swap",
+    "domain": "flexibility",
+    "concept": "A glowing left orb arrows across a dashed polarity axis to the RIGHT paddle under an OPPOSITE cue."
+  },
+  {
+    "index": 15,
     "id": "flexibility-must-sort",
     "name": "Prism Sort",
     "domain": "flexibility",
     "concept": "A top COLOR/SHAPE rule pill guides a central faceted prism relic into LEFT or RIGHT sorting bins."
   },
   {
-    "index": 10,
+    "index": 16,
     "id": "flexibility-number-letter",
     "name": "Glyph Shift",
     "domain": "flexibility",
     "concept": "A 2x2 quadrant grid shifts A6 from the top letter rule row down into the bottom number rule row."
   },
   {
-    "index": 11,
+    "index": 17,
+    "id": "flexibility-sign-swap",
+    "name": "Operator Flip",
+    "domain": "flexibility",
+    "concept": "An operator-swap rule banner remaps 9 + 4 into 5 above two answer choice tiles."
+  },
+  {
+    "index": 18,
     "id": "flexibility-simon-arrow",
     "name": "Echo Shift",
     "domain": "flexibility",
     "concept": "A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge."
   },
   {
-    "index": 12,
+    "index": 19,
+    "id": "flexibility-size-value",
+    "name": "Size Clash",
+    "domain": "flexibility",
+    "concept": "Two opposing plates pit a tiny 9 against a giant 3 beneath an active VALUE rule banner."
+  },
+  {
+    "index": 20,
     "id": "language-analogy-bridge",
     "name": "Analogy Arch",
     "domain": "language",
     "concept": "Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch."
   },
   {
-    "index": 13,
+    "index": 21,
     "id": "language-brevity-trim",
     "name": "Brevity Trim",
     "domain": "language",
     "concept": "Three word pills strike through the middle filler word so the outer two tighten into crisp prose."
   },
   {
-    "index": 14,
+    "index": 22,
     "id": "language-context-fit",
     "name": "Context Fit",
     "domain": "language",
     "concept": "A sentence sheet says Birds build their ? while a nests word card approaches the blank."
   },
   {
-    "index": 15,
+    "index": 23,
+    "id": "language-grammar-polish",
+    "name": "Syntax Craft",
+    "domain": "language",
+    "concept": "A dashed draft strip transforms downward into a crisp polished grammatical sentence card."
+  },
+  {
+    "index": 24,
+    "id": "language-idiom-sense",
+    "name": "Proverb Lantern",
+    "domain": "language",
+    "concept": "An illuminated proverb card reads BREAK THE ICE above its figurative meaning EASE TENSION."
+  },
+  {
+    "index": 25,
+    "id": "language-odd-word",
+    "name": "Intruder Word",
+    "domain": "language",
+    "concept": "A 2x2 lexical grid pairs OAK, PINE, and CEDAR while highlighting the outlier QUARTZ."
+  },
+  {
+    "index": 26,
+    "id": "language-root-craft",
+    "name": "Root Weaver",
+    "domain": "language",
+    "concept": "A classical root plaque CHRON- branches downward into TIME and derived CLOCK plates."
+  },
+  {
+    "index": 27,
     "id": "language-synonym-snap",
     "name": "Word Kin",
     "domain": "language",
     "concept": "A parchment scroll presents SWIFT under a SYNONYM badge above four choice cards highlighting RAPID."
   },
   {
-    "index": 16,
+    "index": 28,
     "id": "logic-balance-scale",
     "name": "Brass Scales",
     "domain": "logic",
     "concept": "Two balanced algebraic gem rows equate diamonds and triangles to numbers above a triangle target query."
   },
   {
-    "index": 17,
+    "index": 29,
+    "id": "logic-circuit-switch",
+    "name": "Relay Forge",
+    "domain": "logic",
+    "concept": "Two input toggle switches feed wires into an OR gate that illuminates a bright output bulb."
+  },
+  {
+    "index": 30,
     "id": "logic-code-cracker",
     "name": "Code Cracker",
     "domain": "logic",
     "concept": "A concealed four-peg code sits above a colored guess and filled versus outline feedback pegs."
   },
   {
-    "index": 18,
+    "index": 31,
     "id": "logic-deduction-table",
     "name": "Deduction Table",
     "domain": "logic",
     "concept": "A labeled entity-by-attribute table carries one asked cell and an attached A-not-triangle clue slip."
   },
   {
-    "index": 19,
+    "index": 32,
+    "id": "logic-matrix-pattern",
+    "name": "Raven Tiles",
+    "domain": "logic",
+    "concept": "A 3x3 Raven geometric grid cycles circles, triangles, and diamonds toward a missing teal bottom-right tile."
+  },
+  {
+    "index": 33,
     "id": "logic-next-sequence",
     "name": "Next in Sequence",
     "domain": "logic",
     "concept": "A numeric progression 2, 4, 8, ? follows repeated curved continuation arrows."
   },
   {
-    "index": 20,
+    "index": 34,
     "id": "logic-rule-grid",
     "name": "Rule Grid",
     "domain": "logic",
     "concept": "A valid 3×3 Latin grid highlights the row and column that force its central missing 3."
   },
   {
-    "index": 21,
+    "index": 35,
+    "id": "logic-syllogism-check",
+    "name": "Logic Gate",
+    "domain": "logic",
+    "concept": "Two formal premise strips ALL A ARE B and ALL B ARE C sit above VALID and INVALID verdict plates."
+  },
+  {
+    "index": 36,
     "id": "logic-truth-knights",
     "name": "Oracle Gate",
     "domain": "logic",
     "concept": "Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques."
   },
   {
-    "index": 22,
+    "index": 37,
+    "id": "logic-venn-probe",
+    "name": "Set Rings",
+    "domain": "logic",
+    "concept": "Two overlapping Venn rings A and B highlight their central intersection with a gleaming 6 token."
+  },
+  {
+    "index": 38,
     "id": "logic-word-connections",
     "name": "Fourfold Links",
     "domain": "logic",
     "concept": "Four linked word tiles in a 2x4 grid resolve upward into one solved teal OCEAN category banner."
   },
   {
-    "index": 23,
+    "index": 39,
+    "id": "math-clock-delta",
+    "name": "Chrono Dial",
+    "domain": "math",
+    "concept": "A crisp brass analog clock pairs with a +45m interval badge pointing to the shifted 3:45 time."
+  },
+  {
+    "index": 40,
     "id": "math-deal-hunter",
     "name": "Deal Hunter",
     "domain": "math",
     "concept": "Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value."
   },
   {
-    "index": 24,
+    "index": 41,
     "id": "math-equation-builder",
     "name": "Equation Builder",
     "domain": "math",
     "concept": "Assemble 3 + 4 + 5 on a construction rail to reach the separate target 12."
   },
   {
-    "index": 25,
+    "index": 42,
+    "id": "math-factor-craft",
+    "name": "Prime Split",
+    "domain": "math",
+    "concept": "A target product medallion 42 links downward to paired gears 6 and 7 across a three-gear rack."
+  },
+  {
+    "index": 43,
     "id": "math-fast-math",
     "name": "Fast Math",
     "domain": "math",
     "concept": "A calculator face presents 7 + 5 = ? above number-entry keys, accompanied by a small stopwatch."
   },
   {
-    "index": 26,
+    "index": 44,
     "id": "math-fraction-compare",
     "name": "Ratio Scales",
     "domain": "math",
     "concept": "A tilted brass balance scale weighs 5/8 against 60% to identify the greater rational quantity."
   },
   {
-    "index": 27,
+    "index": 45,
     "id": "math-make-sum",
     "name": "Sum Forge",
     "domain": "math",
     "concept": "A furnace target medallion 15 hovers above a 3x2 ingot grid with 4 and 11 highlighted to sum cleanly."
   },
   {
-    "index": 28,
+    "index": 46,
     "id": "math-number-line-estimation",
     "name": "Number Line",
     "domain": "math",
     "concept": "Place a movable marker for 40 on a calibrated 0–100 ruler."
   },
   {
-    "index": 29,
+    "index": 47,
+    "id": "math-percent-tip",
+    "name": "Split & Tip",
+    "domain": "math",
+    "concept": "A café receipt pairs $40 with a +15% badge above crisp $46 and $44 total choice plates."
+  },
+  {
+    "index": 48,
+    "id": "math-unit-convert",
+    "name": "Measure Craft",
+    "domain": "math",
+    "concept": "A conversion arrow turns 2.5 km into 2500 m above a calibrated metric ruler bar."
+  },
+  {
+    "index": 49,
     "id": "math-value-ordering",
     "name": "Value Order",
     "domain": "math",
     "concept": "Ascending magnitude steps read 3, 2 × 4, and 12 under a rising ordering arrow."
   },
   {
-    "index": 30,
+    "index": 50,
     "id": "memory",
     "name": "Memory",
     "domain": "memory",
     "concept": "Scattered flashing positions carry an ordered 1–2–3 recall sequence."
   },
   {
-    "index": 31,
+    "index": 51,
     "id": "memory-card-flip",
     "name": "Lantern Pairs",
     "domain": "memory",
     "concept": "Two flipped courtyard cards reveal matching crimson stars amidst six facedown memory tiles."
   },
   {
-    "index": 32,
+    "index": 52,
+    "id": "memory-color-chord",
+    "name": "Chime Sequence",
+    "domain": "memory",
+    "concept": "Four sculpted lantern chime pads link in a glowing Simon melody sequence."
+  },
+  {
+    "index": 53,
     "id": "memory-digit-span",
     "name": "Vault Digits",
     "domain": "memory",
     "concept": "Four Art Deco vault digit dials sit above a reverse-order recall arc and numeric keys."
   },
   {
-    "index": 33,
+    "index": 54,
     "id": "memory-grid-recall",
     "name": "Grid Recall",
     "domain": "memory",
     "concept": "A whole illuminated cell pattern is echoed as an empty remembered arrangement."
   },
   {
-    "index": 34,
+    "index": 55,
+    "id": "memory-missing-item",
+    "name": "Vanished Relic",
+    "domain": "memory",
+    "concept": "A velvet relic tray displays four geometric emblems beside one dashed missing slot."
+  },
+  {
+    "index": 56,
     "id": "memory-nback-pulse",
     "name": "Echo Pulse",
     "domain": "memory",
     "concept": "A glowing central lantern on a 3x3 grid links via a return arc to a 2-BACK echo badge."
   },
   {
-    "index": 35,
+    "index": 57,
     "id": "memory-pair-recall",
     "name": "Pair Recall",
     "domain": "memory",
     "concept": "A shape card is linked to its letter partner, with a recall loop beneath."
   },
   {
-    "index": 36,
+    "index": 58,
+    "id": "memory-path-trace",
+    "name": "Lantern Maze",
+    "domain": "memory",
+    "concept": "A glowing contiguous safe path threads across a dark briar maze from start to goal."
+  },
+  {
+    "index": 59,
     "id": "memory-prospective-cue",
     "name": "Cue Keeper",
     "domain": "memory",
     "concept": "A pinned symbol watchlist is retained while an arriving matching star calls for the explicit SIGNAL response."
   },
   {
-    "index": 37,
+    "index": 60,
+    "id": "memory-word-list",
+    "name": "Scroll Recall",
+    "domain": "memory",
+    "concept": "A vertical word scroll feeds three remembered word pills beside a distractor card."
+  },
+  {
+    "index": 61,
+    "id": "spatial-angle-match",
+    "name": "Compass Wedge",
+    "domain": "spatial",
+    "concept": "An uncalibrated compass dial illuminates a crisp geometric sector beside 72° and 90° plates."
+  },
+  {
+    "index": 62,
     "id": "spatial-block-count",
     "name": "Isometric Stacks",
     "domain": "spatial",
     "concept": "A five-cube terraced isometric voxel tower renders sunlit faces beside a numeric count badge."
   },
   {
-    "index": 38,
+    "index": 63,
     "id": "spatial-cube-net",
     "name": "Origami Box",
     "domain": "spatial",
     "concept": "An unfolded six-square cross cube net marks a center star and arcs to its opposite bottom face."
   },
   {
-    "index": 39,
+    "index": 64,
     "id": "spatial-fold-match",
     "name": "Fold Match",
     "domain": "spatial",
     "concept": "One raised paper flap casts a trapezoid shadow; exact mirrored marks merge onto the kept half."
   },
   {
-    "index": 40,
+    "index": 65,
     "id": "spatial-grid-nav",
     "name": "Grid Navigator",
     "domain": "spatial",
     "concept": "A five-by-five navigation board carries one bold continuous two-turn route."
   },
   {
-    "index": 41,
+    "index": 66,
     "id": "spatial-mental-rotation",
     "name": "Mental Rotation",
     "domain": "spatial",
     "concept": "Two identical asymmetric polyominoes preserve three distinct block colors through an exact clockwise quarter-turn."
   },
   {
-    "index": 42,
+    "index": 67,
     "id": "spatial-mirror-mosaic",
     "name": "Mirror Mosaic",
     "domain": "spatial",
     "concept": "A 3x2 emerald and gold left mosaic reflects across a vertical golden mirror axis onto a matching right grid."
   },
   {
-    "index": 43,
+    "index": 68,
+    "id": "spatial-path-mirror",
+    "name": "Symmetry Trace",
+    "domain": "spatial",
+    "concept": "An emerald directed elbow trail reflects cleanly across a golden vertical mirror axis."
+  },
+  {
+    "index": 69,
+    "id": "spatial-shadow-cast",
+    "name": "Shadow Cast",
+    "domain": "spatial",
+    "concept": "A stepped 3D block stack projects an orthographic silhouette onto a dark slate shadow grid."
+  },
+  {
+    "index": 70,
+    "id": "spatial-tangram-fit",
+    "name": "Silhouette Fit",
+    "domain": "spatial",
+    "concept": "A stone tile frame displays a dark recessed L-cavity next to a fitting emerald polyomino."
+  },
+  {
+    "index": 71,
     "id": "speed-arrow-reflex",
     "name": "Current Compass",
     "domain": "speed",
     "concept": "A dashed golden eddy compass surrounds an upward arrow with a 90-degree clockwise turn arc."
   },
   {
-    "index": 44,
+    "index": 72,
+    "id": "speed-category-dash",
+    "name": "Word Rush",
+    "domain": "speed",
+    "concept": "A flashing HAWK word card routes rapidly into a LIVING bin opposite a TOOL bin."
+  },
+  {
+    "index": 73,
+    "id": "speed-high-low",
+    "name": "Tide Surge",
+    "domain": "speed",
+    "concept": "A rising current arrow lifts a crisp 64 card beside a faded 41 predecessor above LOW and HIGH keys."
+  },
+  {
+    "index": 74,
+    "id": "speed-mirror-tap",
+    "name": "Dual Key",
+    "domain": "speed",
+    "concept": "Four vertical reef lanes light up two linked inner pearls for a simultaneous dual-key strike."
+  },
+  {
+    "index": 75,
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "domain": "speed",
     "concept": "A sweeping stroke links scattered number tokens from 2 to 5 to 9."
   },
   {
-    "index": 45,
+    "index": 76,
+    "id": "speed-pair-snap",
+    "name": "Snap Pairs",
+    "domain": "speed",
+    "concept": "Two twin alphanumeric code cards compare K7M4 against K7M9 above SAME and DIFF speed keys."
+  },
+  {
+    "index": 77,
     "id": "speed-parity-dash",
     "name": "Parity Dash",
     "domain": "speed",
     "concept": "A speeding reef card flashes 14 + 9 above crisp ODD and EVEN sprint paddles."
   },
   {
-    "index": 46,
+    "index": 78,
     "id": "speed-symbol-match",
     "name": "Current Match",
     "domain": "speed",

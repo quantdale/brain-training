@@ -1,0 +1,12 @@
+{
+  "id": "math-factor-craft",
+  "name": "Prime Split",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Select the two clockwork gear factors whose exact product builds the target number before the gear train stalls.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

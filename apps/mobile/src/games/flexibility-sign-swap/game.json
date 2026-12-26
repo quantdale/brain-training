@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-sign-swap",
+  "name": "Operator Flip",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Math"],
+  "description": "Solve brisk arithmetic while the Aurora Rule temporarily remaps operators — like making + mean − or × — to test cognitive inhibition.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

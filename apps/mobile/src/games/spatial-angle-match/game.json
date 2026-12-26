@@ -1,0 +1,14 @@
+{
+  "id": "spatial-angle-match",
+  "name": "Compass Wedge",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": [
+    "Math"
+  ],
+  "description": "Judge the exact angular span of each rotated Escher astrolabe wedge — matching its degree measure or congruent rotated twin.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

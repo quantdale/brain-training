@@ -1,0 +1,12 @@
+{
+  "id": "math-unit-convert",
+  "name": "Measure Craft",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Speed"],
+  "description": "Convert metric lengths, weights, volumes, durations, and travel rates accurately on the Clockwork Spire gauge before time runs out.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

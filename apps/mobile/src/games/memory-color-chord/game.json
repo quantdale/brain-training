@@ -1,0 +1,12 @@
+{
+  "id": "memory-color-chord",
+  "name": "Chime Sequence",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Attention"],
+  "description": "Watch the harmonic blossom chime pads illuminate in rhythm — including repeats — then replay the exact chord sequence back.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

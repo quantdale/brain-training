@@ -1,0 +1,12 @@
+{
+  "id": "math-clock-delta",
+  "name": "Chrono Dial",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Spatial"],
+  "description": "Read the sculpted Clockwork Spire analog dial, apply the time shift forward or backward, and select the exact resulting time.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

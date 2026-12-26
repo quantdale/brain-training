@@ -1,0 +1,12 @@
+{
+  "id": "logic-matrix-pattern",
+  "name": "Raven Tiles",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Spatial"],
+  "description": "Inspect the 3×3 Astrolabe geometric matrix, infer the hidden row and column progression rules, and pick the tile that completes the missing corner.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

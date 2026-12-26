@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "lifecycleStatus": "VALIDATED",
-  "change": "088-catalog-expansion-16-games",
-  "description": "Campaign 088 — 16-Game Catalog Expansion (VALIDATED 2026-12-27): 16 new Studio games added (30 -> 46 active games); repository is in terminal validated state with no active parallel coder packets.",
+  "change": "089-catalog-expansion-32-games",
+  "description": "Campaign 089 — 32-Game Catalog Expansion (46 -> 78 active games) completed and validated on 2026-12-27; terminal VALIDATED state with no active parallel coder packets.",
   "orchestratorOnlySurfaces": [
     "openspec/**",
     ".agent/**",

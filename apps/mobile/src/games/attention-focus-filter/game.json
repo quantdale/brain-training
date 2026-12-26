@@ -1,0 +1,12 @@
+{
+  "id": "attention-focus-filter",
+  "name": "Noise Gate",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Flexibility"],
+  "description": "Read the global-local rule banner and tap either the BIG outer shape or the TINY inner shapes that form it while resisting visual interference.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

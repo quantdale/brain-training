@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-category-shift",
+  "name": "Facet Shift",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Attention"],
+  "description": "Compare two Aurora relic cards along ONLY the active dimension — Shape, Count, or Fill Pattern — and adapt smoothly whenever the rule shifts.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

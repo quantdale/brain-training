@@ -28,61 +28,93 @@ const MIRROR_GOLD = '#FFD166';
 const MIRROR_GOLD_DARK = '#B88314';
 
 /**
- * Punchy 4–8 word taglines for all 46 registered Brain Training games.
+ * Punchy 4–8 word taglines for all 78 registered Brain Training games.
  */
 const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
-  // Attention (6)
+  // Attention (10)
   'attention-dual-signal': 'Check both beacons against active rules',
   'attention-flanker-arrows': 'Follow the center glider, ignore flankers',
+  'attention-focus-filter': 'Focus on big outer or tiny inner glyphs',
+  'attention-letter-cancel': 'Cancel target glyphs, skip decoy letters',
+  'attention-rapid-count': 'Count briefly flashed glyphs at a glance',
+  'attention-spot-diff': 'Spot every difference across twin murals',
   'attention-sustained-vigilance': 'Tap GO on signals, hold on stop',
   'attention-symbol-tracker': 'Track glowing orbs, pick where they stop',
   'attention-trail-connect': 'Connect numbers and letters in order',
   'attention-visual-search': 'Find the cue glyph or odd anomaly fast',
-  // Flexibility (5)
+  // Flexibility (9)
   'flexibility-card-sort': 'Sort cards as hidden rules shift',
+  'flexibility-category-shift': 'Judge shape, count, or fill as rules shift',
   'flexibility-color-stroop': 'Match ink color, resist the word',
+  'flexibility-mirror-keys': 'Tap same or opposite side on polarity flip',
   'flexibility-must-sort': 'Sort relics left/right as rules flip',
   'flexibility-number-letter': 'Switch between letter and number rules',
+  'flexibility-sign-swap': 'Solve math under swapped operator rules',
   'flexibility-simon-arrow': 'Follow arrow or side as rules flip',
-  // Language (4)
+  'flexibility-size-value': 'Pick bigger value or size as rules flip',
+  // Language (8)
   'language-analogy-bridge': 'Complete each verbal analogy arch',
   'language-brevity-trim': 'Tap filler words to sharpen sentences',
   'language-context-fit': 'Pick the word that fits best',
+  'language-grammar-polish': 'Pick the crispest grammatical phrase',
+  'language-idiom-sense': 'Match figurative idioms to true meanings',
+  'language-odd-word': 'Spot the one semantic intruder word',
+  'language-root-craft': 'Decode Latin and Greek word roots',
   'language-synonym-snap': 'Snap the closest synonym or opposite',
-  // Logic & Problem Solving (7)
+  // Logic & Problem Solving (11)
   'logic-balance-scale': 'Deduce gem weights from balanced scales',
+  'logic-circuit-switch': 'Toggle logic gates to light the bulb',
   'logic-code-cracker': 'Deduce the hidden jewel code fast',
   'logic-deduction-table': 'Cross-check clues to deduce the answer',
+  'logic-matrix-pattern': 'Deduce the missing ninth Raven glyph',
   'logic-next-sequence': 'Spot the pattern, pick the next number',
   'logic-rule-grid': 'Deduce the missing Latin grid symbol',
+  'logic-syllogism-check': 'Judge if conclusions follow logically',
   'logic-truth-knights': 'Spot Truth-Tellers among temple Tricksters',
+  'logic-venn-probe': 'Place values into exact Venn ring zones',
   'logic-word-connections': 'Group 16 words into 4 hidden sets',
-  // Math (7)
+  // Math (11)
+  'math-clock-delta': 'Shift brass clock hands by exact intervals',
   'math-deal-hunter': 'Spot the better discount or bundle',
   'math-equation-builder': 'Combine numbers and signs to hit target',
+  'math-factor-craft': 'Pick gear pairs whose product hits target',
   'math-fast-math': 'Solve rapid arithmetic against the clock',
   'math-fraction-compare': 'Weigh fractions, percents, and decimals',
   'math-make-sum': 'Pick ingots that sum to target',
   'math-number-line-estimation': 'Pin the target value on the line',
+  'math-percent-tip': 'Calculate exact café tips, discounts, splits',
+  'math-unit-convert': 'Convert length, mass, volume, time, speed',
   'math-value-ordering': 'Tap values from smallest to largest',
-  // Memory (7)
+  // Memory (11)
   memory: 'Trace the glowing constellation path back',
   'memory-card-flip': 'Preview tiles, uncover matching pairs fast',
+  'memory-color-chord': 'Echo the growing lantern chime melody',
   'memory-digit-span': 'Key flashed digits forward or backwards',
   'memory-grid-recall': 'Memorize lit tiles, then rebuild grid',
+  'memory-missing-item': 'Spot which courtyard relic vanished',
   'memory-nback-pulse': 'Match glowing lanterns N steps back',
   'memory-pair-recall': 'Learn shape pairs, recall fresh partners',
+  'memory-path-trace': 'Trace the safe path through hidden briars',
   'memory-prospective-cue': 'Tap SIGNAL whenever remembered emblems appear',
-  // Spatial (6)
+  'memory-word-list': 'Memorize scroll words, dodge close lures',
+  // Spatial (10)
+  'spatial-angle-match': 'Estimate wedge angles or match rotations',
   'spatial-block-count': 'Count every cube in isometric stacks',
   'spatial-cube-net': 'Fold cube nets to spot opposite face',
   'spatial-fold-match': 'Fold the grid, match merged shapes',
   'spatial-grid-nav': 'Trace moves and turns to tap the end tile',
   'spatial-mental-rotation': 'Judge if rotated shapes truly match',
   'spatial-mirror-mosaic': 'Reflect lit tiles across golden mirror',
-  // Speed (4)
+  'spatial-path-mirror': 'Reflect a directed path across a mirror',
+  'spatial-shadow-cast': 'Match 3D block towers to flat shadows',
+  'spatial-tangram-fit': 'Rotate polyomino tiles to seal cavities',
+  // Speed (8)
   'speed-arrow-reflex': 'Steer direct or 90° clockwise fast',
+  'speed-category-dash': 'Sort flashing nouns into buckets fast',
+  'speed-high-low': 'Chain Higher or Lower card calls fast',
+  'speed-mirror-tap': 'Strike glowing lanes and double combos',
   'speed-order-sweep': 'Sweep every number from low to high',
+  'speed-pair-snap': 'Verify twin reef codes at top speed',
   'speed-parity-dash': 'Classify numbers Odd or Even fast',
   'speed-symbol-match': 'Judge if each reef emblem repeats',
 };
@@ -116,43 +148,65 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'memory-pair-recall': 'grid-recall',
   'memory-card-flip': 'grid-recall',
   'memory-digit-span': 'fast-math',
+  'memory-word-list': 'word-connections',
+  'memory-missing-item': 'odd-one-out',
+  'memory-color-chord': 'grid-recall',
+  'memory-path-trace': 'grid-recall',
   // 2. word-connections
   'logic-word-connections': 'word-connections',
+  'language-odd-word': 'word-connections',
+  'language-root-craft': 'word-connections',
+  'speed-category-dash': 'word-connections',
   // 3. prism-sort
   'flexibility-must-sort': 'prism-sort',
   'flexibility-card-sort': 'prism-sort',
   'flexibility-number-letter': 'prism-sort',
   'flexibility-simon-arrow': 'flanker-drift',
+  'flexibility-size-value': 'color-stroop',
+  'flexibility-sign-swap': 'fast-math',
+  'flexibility-mirror-keys': 'flanker-drift',
+  'flexibility-category-shift': 'prism-sort',
   // 4. brevity-trim
   'language-brevity-trim': 'brevity-trim',
   'language-context-fit': 'brevity-trim',
   'language-synonym-snap': 'brevity-trim',
   'language-analogy-bridge': 'word-connections',
+  'language-grammar-polish': 'brevity-trim',
+  'language-idiom-sense': 'brevity-trim',
   // 5. deal-hunter
   'math-deal-hunter': 'deal-hunter',
   'math-value-ordering': 'deal-hunter',
   'math-fraction-compare': 'deal-hunter',
+  'math-percent-tip': 'deal-hunter',
+  'math-unit-convert': 'deal-hunter',
   // 6. flanker-drift
   'attention-flanker-arrows': 'flanker-drift',
   'attention-sustained-vigilance': 'flanker-drift',
   'attention-dual-signal': 'deal-hunter',
+  'attention-focus-filter': 'flanker-drift',
   'speed-arrow-reflex': 'flanker-drift',
   // 7. mirror-mosaic
   'spatial-mirror-mosaic': 'mirror-mosaic',
   'spatial-fold-match': 'mirror-mosaic',
   'spatial-cube-net': 'mirror-mosaic',
+  'spatial-path-mirror': 'mirror-mosaic',
   // 8. symbol-stream
   'speed-symbol-match': 'symbol-stream',
   'speed-parity-dash': 'symbol-stream',
+  'speed-pair-snap': 'symbol-stream',
+  'speed-high-low': 'symbol-stream',
   'memory-prospective-cue': 'symbol-stream',
   // 9. fast-math
   'math-fast-math': 'fast-math',
   'math-equation-builder': 'fast-math',
   'math-make-sum': 'fast-math',
+  'math-clock-delta': 'fast-math',
+  'math-factor-craft': 'fast-math',
   // 10. color-stroop
   'flexibility-color-stroop': 'color-stroop',
   // 11. reaction-beacon
   'speed-order-sweep': 'reaction-beacon',
+  'speed-mirror-tap': 'reaction-beacon',
   'attention-trail-connect': 'reaction-beacon',
   // 12. code-cracker
   'logic-code-cracker': 'code-cracker',
@@ -160,13 +214,23 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'logic-rule-grid': 'code-cracker',
   'logic-balance-scale': 'code-cracker',
   'logic-truth-knights': 'code-cracker',
+  'logic-venn-probe': 'code-cracker',
+  'logic-syllogism-check': 'code-cracker',
+  'logic-matrix-pattern': 'code-cracker',
+  'logic-circuit-switch': 'code-cracker',
   // 13. mental-rotation
   'spatial-mental-rotation': 'mental-rotation',
   'spatial-grid-nav': 'mental-rotation',
   'spatial-block-count': 'mental-rotation',
+  'spatial-tangram-fit': 'mental-rotation',
+  'spatial-shadow-cast': 'mental-rotation',
+  'spatial-angle-match': 'mental-rotation',
   // 14. odd-one-out
   'attention-visual-search': 'odd-one-out',
   'attention-symbol-tracker': 'odd-one-out',
+  'attention-letter-cancel': 'odd-one-out',
+  'attention-rapid-count': 'odd-one-out',
+  'attention-spot-diff': 'odd-one-out',
   // 15. number-line
   'math-number-line-estimation': 'number-line',
   'logic-next-sequence': 'number-line',
@@ -248,6 +312,70 @@ function getStepCaption(gameId: string, archetype: PreviewArchetype, step: numbe
       return ['1. Spot golden ★ face', '2. Fold net into 3D', '3. Pick opposite face', '4. Cube folded!'][s];
     case 'spatial-block-count':
       return ['1. Scan visible layers', '2. Count hidden base', '3. Sum total cubes', '4. Tower counted!'][s];
+    case 'memory-word-list':
+      return ['1. Study scroll words', '2. Words vanish', '3. Pick seen words', '4. Lures dodged!'][s];
+    case 'memory-missing-item':
+      return ['1. Study all relics', '2. Curtain hides set', '3. Spot vanished relic', '4. Relic named!'][s];
+    case 'memory-color-chord':
+      return ['1. Watch chime pads', '2. Hold tone order', '3. Echo melody back', '4. Chord extended!'][s];
+    case 'memory-path-trace':
+      return ['1. Study glowing trail', '2. Briars go dark', '3. Step safe tiles', '4. Maze crossed!'][s];
+    case 'attention-letter-cancel':
+      return ['1. Check target letter', '2. Scan glyph grid', '3. Cancel every match', '4. Grid swept!'][s];
+    case 'attention-rapid-count':
+      return ['1. Watch brief flash', '2. Hold total count', '3. Pick exact number', '4. Census locked!'][s];
+    case 'attention-spot-diff':
+      return ['1. Scan top mural', '2. Compare bottom row', '3. Tap altered cells', '4. Diffs found!'][s];
+    case 'attention-focus-filter':
+      return ['1. Check BIG vs SMALL', '2. Filter decoy layer', '3. Tap active shape', '4. Focus sharp!'][s];
+    case 'speed-pair-snap':
+      return ['1. Scan twin codes', '2. Catch swapped char', '3. Tap SAME or DIFF', '4. Speed streak!'][s];
+    case 'speed-high-low':
+      return ['1. Check prior value', '2. Judge next tide', '3. Tap HIGH or LOW', '4. Chain rolling!'][s];
+    case 'speed-mirror-tap':
+      return ['1. Watch lit lanes', '2. Tap single pearl', '3. Dual pearl: BOTH!', '4. Combo locked!'][s];
+    case 'speed-category-dash':
+      return ['1. Read flashing noun', '2. Match active bucket', '3. Tap left or right', '4. Sprint clean!'][s];
+    case 'math-percent-tip':
+      return ['1. Read café receipt', '2. Apply tip or split', '3. Pick exact total', '4. Bill settled!'][s];
+    case 'math-clock-delta':
+      return ['1. Read analog hands', '2. Add or rewind delta', '3. Pick target time', '4. Dial aligned!'][s];
+    case 'math-factor-craft':
+      return ['1. Read target product', '2. Pick two gears', '3. Match prime rule', '4. Gears forged!'][s];
+    case 'math-unit-convert':
+      return ['1. Read base measure', '2. Convert unit scale', '3. Pick exact value', '4. Scale verified!'][s];
+    case 'language-odd-word':
+      return ['1. Read four words', '2. Spot 3-word bond', '3. Tap the intruder', '4. Outlier caught!'][s];
+    case 'language-root-craft':
+      return ['1. Inspect word root', '2. Recall root sense', '3. Pick exact match', '4. Root decoded!'][s];
+    case 'language-grammar-polish':
+      return ['1. Read sentence draft', '2. Spot usage flaw', '3. Pick clean fix', '4. Prose polished!'][s];
+    case 'language-idiom-sense':
+      return ['1. Read proverb cue', '2. Skip literal trap', '3. Pick true meaning', '4. Idiom solved!'][s];
+    case 'logic-venn-probe':
+      return ['1. Check both ring rules', '2. Place item or probe', '3. Pick exact region', '4. Set verified!'][s];
+    case 'logic-syllogism-check':
+      return ['1. Read both premises', '2. Test conclusion', '3. Tap VALID or NOT', '4. Proof checked!'][s];
+    case 'logic-matrix-pattern':
+      return ['1. Scan row rules', '2. Check column shifts', '3. Pick 9th glyph', '4. Matrix solved!'][s];
+    case 'logic-circuit-switch':
+      return ['1. Trace gate outputs', '2. Flip input toggles', '3. Drive bulb to ON', '4. Circuit lit!'][s];
+    case 'flexibility-size-value':
+      return ['1. Check VALUE vs SIZE', '2. Resist clash cue', '3. Tap winning side', '4. Clash beaten!'][s];
+    case 'flexibility-sign-swap':
+      return ['1. Check operator swap', '2. Apply new rule', '3. Pick exact result', '4. Rule mastered!'][s];
+    case 'flexibility-mirror-keys':
+      return ['1. Check SAME vs OPP', '2. Watch aurora orb', '3. Tap valid paddle', '4. Polarity clean!'][s];
+    case 'flexibility-category-shift':
+      return ['1. Check active facet', '2. Compare two relics', '3. Tap SAME or DIFF', '4. Facet shifted!'][s];
+    case 'spatial-tangram-fit':
+      return ['1. Study stone cavity', '2. Rotate tile in mind', '3. Pick exact piece', '4. Cavity sealed!'][s];
+    case 'spatial-shadow-cast':
+      return ['1. Check light angle', '2. Project 3D stack', '3. Pick flat shadow', '4. Shadow matched!'][s];
+    case 'spatial-angle-match':
+      return ['1. Gauge compass arc', '2. Compare rotation', '3. Pick exact wedge', '4. Angle locked!'][s];
+    case 'spatial-path-mirror':
+      return ['1. Spot mirror axis', '2. Reflect path order', '3. Pick mirrored trail', '4. Symmetry true!'][s];
     default:
       break;
   }

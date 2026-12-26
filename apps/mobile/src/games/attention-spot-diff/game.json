@@ -1,0 +1,12 @@
+{
+  "id": "attention-spot-diff",
+  "name": "Twin Murals",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Spatial"],
+  "description": "Compare two Sunburst Canyon mosaic murals side by side and tap every tile on the right mural that differs from the left.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

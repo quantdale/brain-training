@@ -1,0 +1,12 @@
+{
+  "id": "logic-circuit-switch",
+  "name": "Relay Forge",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Math"],
+  "description": "Trace live ON and OFF signals through Astrolabe AND, OR, XOR, and NOT logic gates to predict whether the final forge lamp lights up.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

@@ -1,0 +1,12 @@
+{
+  "id": "attention-rapid-count",
+  "name": "Flash Census",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Math"],
+  "description": "Count the target emblems flashed briefly across the Sunburst Canyon sky before they vanish, filtering out distractor shapes on higher tiers.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

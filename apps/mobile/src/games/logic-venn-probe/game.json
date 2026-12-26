@@ -1,0 +1,12 @@
+{
+  "id": "logic-venn-probe",
+  "name": "Set Rings",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Spatial"],
+  "description": "Evaluate two overlapping Astrolabe set rings — testing properties like multiples, parity, and thresholds — and place each candidate into its exact Venn region.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}
