@@ -400,16 +400,118 @@ function symbolMatch() {
     [label(90, 165, 'NO', 20, SPEED_DARK), label(228, 165, 'YES', 20, PAPER)]);
 }
 
+function digitSpan() {
+  const vault = tile(42, 22, 236, 86, MEMORY_DARK, 18)
+    + tile(56, 36, 46, 58, PAPER, 10)
+    + tile(110, 36, 46, 58, PAPER, 10)
+    + tile(164, 36, 46, 58, MEMORY_LIGHT, 10)
+    + tile(218, 36, 46, 58, PAPER, 10);
+  const reverseArc = motion('M240 120 Q160 144 80 120 M90 115 L78 120 L88 128', MEMORY, 3.5);
+  const keys = [0, 1, 2, 3, 4].map((i) => tile(52 + i * 44, 146, 36, 32, i === 2 ? MEMORY : PAPER, 8)).join('');
+  return cover('memory', 'Four Art Deco vault digit dials sit above a reverse-order recall arc and numeric keys.',
+    'Watch a sequence of flashing vault digits and key them back forward or in reverse.',
+    'Tap the 0–9 keypad in forward or reverse order.', 'A four-slot vault display, reverse arc, and keypad row.',
+    'Sequential numeral span recall with reverse-order rounds, distinct from spatial tile paths.',
+    vault + reverseArc + keys,
+    [label(79, 65, '7', 28, MEMORY_DARK), label(133, 65, '2', 28, MEMORY_DARK), label(187, 65, '9', 28, PAPER), label(241, 65, '4', 28, MEMORY_DARK), label(160, 162, '9', 18, PAPER)]);
+}
+
+function cardFlip() {
+  const backA = tile(46, 26, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 72, 58, 18, MEMORY_LIGHT);
+  const faceA = tile(108, 26, 52, 64, PAPER, 10) + rect(108, 26, 52, 64, 'none', 10, `stroke="${MEMORY}" stroke-width="3"`) + symbol('star', 134, 58, 28, MEMORY);
+  const backB = tile(170, 26, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 196, 58, 18, MEMORY_LIGHT);
+  const backC = tile(232, 26, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 258, 58, 18, MEMORY_LIGHT);
+  const backD = tile(46, 104, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 72, 136, 18, MEMORY_LIGHT);
+  const backE = tile(108, 104, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 134, 136, 18, MEMORY_LIGHT);
+  const faceB = tile(170, 104, 52, 64, PAPER, 10) + rect(170, 104, 52, 64, 'none', 10, `stroke="${MEMORY}" stroke-width="3"`) + symbol('star', 196, 136, 28, MEMORY);
+  const backF = tile(232, 104, 52, 64, MEMORY_DARK, 10) + symbol('diamond', 258, 136, 18, MEMORY_LIGHT);
+  const link = motion('M152 78 Q168 96 178 112', MEMORY, 3.5);
+  return cover('memory', 'Two flipped courtyard cards reveal matching crimson stars amidst six facedown memory tiles.',
+    'Preview courtyard lantern cards briefly, then flip pairs facedown to match every pair cleanly.',
+    'Tap two facedown cards to uncover matching lantern emblems.', 'An eight-card facedown courtyard with two revealed matching star cards.',
+    'Spatial concentration card-flipping across a full grid, distinct from cued shape-letter recall.',
+    backA + faceA + backB + backC + backD + backE + faceB + backF + link);
+}
+
+function dualSignal() {
+  const leftCard = tile(30, 28, 114, 102, PAPER, 16)
+    + rect(30, 28, 114, 102, 'none', 16, `stroke="${ATTENTION}" stroke-width="3.5"`)
+    + symbol('star', 87, 79, 52, ATTENTION);
+  const rightCard = tile(176, 28, 114, 102, PAPER, 16)
+    + rect(176, 28, 114, 102, 'none', 16, `stroke="${ATTENTION_DARK}" stroke-width="3.5"`)
+    + circle(233, 79, 34, ATTENTION_LIGHT);
+  const join = line(148, 79, 172, 79, ATTENTION_DARK, 4) + disc(160, 79, 10, ATTENTION);
+  const buttons = tile(46, 146, 104, 34, ATTENTION, 10) + tile(170, 146, 104, 34, PAPER, 10);
+  return cover('attention', 'A star emblem beacon and an even number dial link above BOTH and NOT BOTH controls.',
+    'Monitor a shape beacon and a number dial simultaneously to decide if both match active rules.',
+    'Tap BOTH when both beacons satisfy their rules or NOT when either misses.', 'Paired left-emblem and right-dial beacons linked above dual decision bars.',
+    'Divided dual-target rule verification, distinct from single-stream vigilance or directional flankers.',
+    leftCard + rightCard + join + buttons,
+    [label(233, 79, '8', 34, PAPER), label(98, 163, 'BOTH', 17, PAPER), label(222, 163, 'NOT', 17, ATTENTION_DARK)]);
+}
+
+function trailConnect() {
+  const trail = motion('M66 138 L124 54 L196 136 L254 58', ATTENTION_DARK, 4.5);
+  const nodes = [
+    disc(66, 138, 24, ATTENTION),
+    disc(124, 54, 24, ATTENTION_LIGHT),
+    disc(196, 136, 24, ATTENTION),
+    disc(254, 58, 24, PAPER) + circle(254, 58, 24, 'none', `stroke="${ATTENTION_DARK}" stroke-width="3.5" stroke-dasharray="5 4"`),
+  ].join('');
+  return cover('attention', 'Four connected constellation nodes trace an alternating 1 to A to 2 to B starlight trail.',
+    'Connect scattered constellation nodes in ascending or alternating number-letter order.',
+    'Tap each next node in exact 1-A-2-B sequence.', 'Four linked circular star nodes tracing an alternating zigzag trail.',
+    'Alternating number-letter trail making across scattered nodes, distinct from number-only sweeping.',
+    trail + nodes,
+    [label(66, 138, '1', 23, PAPER), label(124, 54, 'A', 23, ATTENTION_DARK), label(196, 136, '2', 23, PAPER), label(254, 58, 'B', 23, ATTENTION_DARK)]);
+}
+
+function parityDash() {
+  const card = tile(72, 22, 176, 98, PAPER, 18)
+    + rect(72, 22, 176, 98, 'none', 18, `stroke="${SPEED}" stroke-width="4"`)
+    + rect(86, 34, 148, 20, SPEED_LIGHT, 6);
+  const streak = line(32, 54, 60, 54, SPEED, 4) + line(22, 72, 56, 72, SPEED_LIGHT, 3.5) + line(260, 54, 290, 54, SPEED, 4);
+  const leftBtn = tile(36, 138, 114, 42, PAPER, 12) + rect(36, 138, 114, 42, 'none', 12, `stroke="${SPEED_DARK}" stroke-width="2.5"`);
+  const rightBtn = tile(170, 138, 114, 42, SPEED_DARK, 12);
+  return cover('speed', 'A speeding reef card flashes 14 + 9 above crisp ODD and EVEN sprint paddles.',
+    'Classify surging numbers and quick expressions as Odd or Even before the sprint timer drains.',
+    'Tap ODD or EVEN instantaneously as each card arrives.', 'A central speed-streaked number card flanked by ODD and EVEN paddles.',
+    'Binary numeric parity classification sprint, distinct from emblem 1-back matching or board sweeping.',
+    streak + card + leftBtn + rightBtn,
+    [label(160, 84, '14 + 9', 30, INK), label(93, 159, 'ODD', 20, SPEED_DARK), label(227, 159, 'EVEN', 20, PAPER)]);
+}
+
+function arrowReflex() {
+  const ring = disc(160, 94, 62, PAPER)
+    + circle(160, 94, 54, 'none', `stroke="${SPEED}" stroke-width="5" stroke-dasharray="10 6"`)
+    + motionArrow(160, 124, 160, 62, SPEED_DARK, 6)
+    + motion('M204 48 C236 68 238 118 206 140 M216 142 L203 141 L209 129', SPEED, 4);
+  const badge = tile(228, 144, 70, 34, SPEED_DARK, 10);
+  const dpad = tile(24, 144, 64, 34, SPEED_LIGHT, 10);
+  return cover('speed', 'A dashed golden eddy compass surrounds an upward arrow with a 90-degree clockwise turn arc.',
+    'Tap the arrow direction on calm rings, or turn 90 degrees clockwise whenever a golden eddy ring appears.',
+    'Press the matching compass direction on the 4-way D-pad at speed.', 'A central dashed eddy compass ring with a clockwise rotation arc.',
+    'Single-compass reflex with 90-degree clockwise eddy twists, distinct from 5-glider flanker crowds.',
+    ring + badge + dpad,
+    [label(263, 161, '90°', 19, PAPER), label(56, 161, 'CW', 17, SPEED_DARK)]);
+}
+
 export const SCENES = {
   memory: memory(),
+  'memory-card-flip': cardFlip(),
+  'memory-digit-span': digitSpan(),
   'memory-grid-recall': gridRecall(),
   'memory-nback-pulse': nbackPulse(),
   'memory-pair-recall': pairRecall(),
   'memory-prospective-cue': cueKeeper(),
+  'attention-dual-signal': dualSignal(),
   'attention-flanker-arrows': flankerArrows(),
   'attention-sustained-vigilance': signalWatch(),
   'attention-symbol-tracker': symbolTracker(),
+  'attention-trail-connect': trailConnect(),
   'attention-visual-search': visualSearch(),
+  'speed-arrow-reflex': arrowReflex(),
   'speed-order-sweep': orderSweep(),
+  'speed-parity-dash': parityDash(),
   'speed-symbol-match': symbolMatch(),
 };

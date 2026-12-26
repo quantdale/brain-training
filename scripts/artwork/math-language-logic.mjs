@@ -373,6 +373,101 @@ function identity(domain, concept, mechanic, interaction, object, distinction, a
   return { domain, concept, mechanic, interaction, object, distinction, ...artwork };
 }
 
+function fractionCompare() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const beam = line(54, 118, 266, 86, deep, 6)
+    + path('M140 168 L160 104 L180 168 Z', blue, deep, 2)
+    + disc(160, 102, 10, pale);
+  const leftPan = tile(30, 48, 86, 62, PAPER, 14) + rect(30, 48, 86, 62, 'none', 14, `stroke="${blue}" stroke-width="3"`);
+  const rightPan = tile(204, 24, 86, 62, pale, 14) + rect(204, 24, 86, 62, 'none', 14, `stroke="${deep}" stroke-width="3"`);
+  return scene(beam + leftPan + rightPan, [
+    label(73, 79, '5/8', 28, INK),
+    label(247, 55, '60%', 25, deep),
+    label(160, 152, '>', 24, PAPER),
+  ]);
+}
+
+function makeSum() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const target = disc(160, 44, 28, deep);
+  const nums = [4, 7, 9, 11, 6, 3];
+  const active = new Set([0, 3]);
+  let tiles = '';
+  const labels = [label(160, 44, '15', 28, PAPER)];
+  nums.forEach((n, idx) => {
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    const x = 58 + col * 72;
+    const y = 88 + row * 48;
+    tiles += tile(x, y, 60, 38, active.has(idx) ? blue : idx === 1 ? pale : PAPER, 10);
+    labels.push(label(x + 30, y + 19, String(n), 22, active.has(idx) ? PAPER : INK));
+  });
+  return scene(target + tiles, labels);
+}
+
+function synonymSnap() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const scroll = tile(46, 22, 228, 74, PAPER, 16)
+    + rect(46, 22, 228, 74, 'none', 16, `stroke="${cyan}" stroke-width="3.5"`)
+    + rect(108, 30, 104, 20, pale, 8);
+  const opts = tile(32, 114, 120, 32, cyan, 10)
+    + tile(168, 114, 120, 32, PAPER, 10)
+    + tile(32, 154, 120, 32, PAPER, 10)
+    + tile(168, 154, 120, 32, PAPER, 10);
+  return scene(scroll + opts, [
+    label(160, 40, 'SYNONYM', 12, deep),
+    label(160, 72, 'SWIFT', 28, INK),
+    label(92, 130, 'RAPID', 16, PAPER),
+    label(228, 130, 'DULL', 16, INK),
+    label(92, 170, 'LATE', 16, INK),
+    label(228, 170, 'WEAK', 16, INK),
+  ]);
+}
+
+function analogyBridge() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const topRow = tile(26, 30, 106, 48, PAPER, 12) + edgedArrow(136, 54, 184, 54, deep, 4) + tile(188, 30, 106, 48, pale, 12);
+  const botRow = tile(26, 118, 106, 48, PAPER, 12) + edgedArrow(136, 142, 184, 142, cyan, 4) + tile(188, 118, 106, 48, cyan, 12);
+  const arch = edgedPath('M79 82 Q160 100 241 82', deep, 3);
+  return scene(topRow + botRow + arch, [
+    label(79, 54, 'KEY', 21, INK),
+    label(241, 54, 'LOCK', 21, deep),
+    label(79, 142, 'OAR', 21, INK),
+    label(241, 142, '?', 28, PAPER),
+  ]);
+}
+
+function balanceScale() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const row1 = tile(28, 26, 264, 44, PAPER, 12)
+    + symbol('diamond', 66, 48, 26, teal)
+    + symbol('diamond', 132, 48, 26, teal);
+  const row2 = tile(28, 82, 264, 44, pale, 12)
+    + symbol('diamond', 66, 104, 26, teal)
+    + symbol('triangle', 132, 104, 26, deep);
+  const ask = tile(78, 138, 164, 42, deep, 12)
+    + symbol('triangle', 124, 159, 26, PAPER);
+  return scene(row1 + row2 + ask, [
+    label(99, 48, '+', 24, INK), label(184, 48, '= 8', 24, INK),
+    label(99, 104, '+', 24, INK), label(184, 104, '= 11', 24, INK),
+    label(184, 159, '= ?', 24, PAPER),
+  ]);
+}
+
+function truthKnights() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const leftKeep = disc(78, 66, 30, teal) + tile(28, 108, 106, 56, PAPER, 12) + rect(28, 108, 106, 56, 'none', 12, `stroke="${teal}" stroke-width="3"`);
+  const rightKeep = disc(242, 66, 30, deep) + tile(186, 108, 106, 56, pale, 12) + rect(186, 108, 106, 56, 'none', 12, `stroke="${deep}" stroke-width="3"`);
+  const gate = line(144, 66, 176, 66, deep, 3.5) + circle(160, 66, 14, PAPER, `stroke="${deep}" stroke-width="3"`);
+  return scene(leftKeep + rightKeep + gate, [
+    label(78, 66, 'A', 26, PAPER),
+    label(242, 66, 'B', 26, PAPER),
+    label(160, 66, '?', 20, deep),
+    label(81, 136, 'TRUTH', 17, teal),
+    label(239, 136, 'TRICK', 17, deep),
+  ]);
+}
+
 export const SCENES = {
   'math-deal-hunter': identity('math',
     'Two facing price tags compare $80 -25% against $70 -10%, with BEST highlighting the better value.',
@@ -392,6 +487,18 @@ export const SCENES = {
     'Type the numeric answer on a number pad and submit.',
     'Calculator display and keypad with a subordinate timing dial.',
     'Produces the numerical answer to a supplied expression rather than selecting a symbol or arranging values.', fastMath()),
+  'math-fraction-compare': identity('math',
+    'A tilted brass balance scale weighs 5/8 against 60% to identify the greater rational quantity.',
+    'Compare exact fractions, percentages, and decimals using cross-multiplication equivalence.',
+    'Choose whether the Left pan, Right pan, or Equal holds the greater value.',
+    'Tilted brass scale beam supporting fraction and percentage weight pans.',
+    'Exact rational proportion comparison across fractions, percents, and decimals, distinct from Deal Hunter discounts.', fractionCompare()),
+  'math-make-sum': identity('math',
+    'A furnace target medallion 15 hovers above a 3x2 ingot grid with 4 and 11 highlighted to sum cleanly.',
+    'Select a subset of two or more grid ingots whose values sum exactly to the target.',
+    'Tap ingots on the grid until their running total equals the furnace target.',
+    'Target sum medallion above a numbered metallic ingot grid.',
+    'Subset-sum selection on a grid rather than operator-expression assembly.', makeSum()),
   'math-number-line-estimation': identity('math',
     'Place a movable marker for 40 on a calibrated 0–100 ruler.',
     'Estimate a target number’s continuous position between labeled endpoints.',
@@ -416,6 +523,30 @@ export const SCENES = {
     'Read the sentence and tap the fitting word option.',
     'Sentence sheet with a word-shaped blank and a semantically fitting word card.',
     'Fills a contextual sentence gap rather than trimming redundant filler words.', contextFit()),
+  'language-analogy-bridge': identity('language',
+    'Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch.',
+    'Infer the semantic relationship linking a word pair and apply it to complete a second pair.',
+    'Read the A-to-B pair and tap the word completing C-to-?.',
+    'Paired analogy bridge cards joined by directional relation arrows.',
+    'Relational verbal analogy mapping rather than single-sentence gap fill or word trimming.', analogyBridge()),
+  'language-synonym-snap': identity('language',
+    'A parchment scroll presents SWIFT under a SYNONYM badge above four choice cards highlighting RAPID.',
+    'Match a headword to its closest synonym or exact antonym under time pressure.',
+    'Check the active synonym/antonym badge and tap the matching word.',
+    'Scroll headword card with a mode badge above four lexical option tiles.',
+    'Direct synonym/antonym precision rather than sentence editing or fill-in-the-blank context.', synonymSnap()),
+  'logic-balance-scale': identity('logic',
+    'Two balanced algebraic gem rows equate diamonds and triangles to numbers above a triangle target query.',
+    'Deduce integer gem weights from simultaneous algebraic balance equations.',
+    'Solve the equations step by step and pick the target weight.',
+    'Stacked algebraic gem equations above a highlighted unknown weight plate.',
+    'Symbolic linear-system deduction rather than color-peg guessing or clue tables.', balanceScale()),
+  'logic-truth-knights': identity('logic',
+    'Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques.',
+    'Evaluate statements by Truth-Tellers and Tricksters to identify the unique valid truth assignment.',
+    'Read every keeper statement and select who speaks the truth.',
+    'Paired keeper medallions joined across a central oracle gate.',
+    'Propositional truth-table deduction (Knights & Knaves), distinct from attribute tables or grids.', truthKnights()),
   'logic-code-cracker': identity('logic',
     'A concealed four-peg code sits above a colored guess and filled versus outline feedback pegs.',
     'Deduce a hidden color code from exact-position and color-only feedback after guesses.',

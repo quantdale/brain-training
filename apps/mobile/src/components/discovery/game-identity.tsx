@@ -260,6 +260,102 @@ export const GAME_IDENTITIES = {
     verb: 'Aim',
     interaction: 'Tap the direction of the center sky-glider while ignoring distracting flankers.',
   },
+  'memory-digit-span': {
+    family: 'memory-recall',
+    motif: 'recall',
+    verb: 'Key',
+    interaction: 'Memorize each flashing digit span, then key it back forward or in reverse.',
+  },
+  'memory-card-flip': {
+    family: 'memory-recall',
+    motif: 'recall',
+    verb: 'Uncover',
+    interaction: 'Preview the courtyard lantern tiles, then uncover matching pairs in minimum flips.',
+  },
+  'attention-dual-signal': {
+    family: 'attention-visual-search',
+    motif: 'search',
+    verb: 'Monitor',
+    interaction: 'Monitor a shape beacon and a number dial at once to judge if both match.',
+  },
+  'attention-trail-connect': {
+    family: 'attention-visual-search',
+    motif: 'search',
+    verb: 'Connect',
+    interaction: 'Connect scattered starlight nodes in ascending or alternating number-letter order.',
+  },
+  'speed-parity-dash': {
+    family: 'speed-reaction',
+    motif: 'reaction',
+    verb: 'Classify',
+    interaction: 'Classify surging numbers and quick expressions as Odd or Even at top speed.',
+  },
+  'speed-arrow-reflex': {
+    family: 'speed-reaction',
+    motif: 'reaction',
+    verb: 'Steer',
+    interaction: 'Tap each arrow heading on calm rings, or turn 90 degrees clockwise on eddy rings.',
+  },
+  'math-fraction-compare': {
+    family: 'math-structured-input',
+    motif: 'input',
+    verb: 'Weigh',
+    interaction: 'Weigh fractions, percentages, and decimals to pick the greater side or Equal.',
+  },
+  'math-make-sum': {
+    family: 'math-structured-input',
+    motif: 'input',
+    verb: 'Forge',
+    interaction: 'Select numbered ingots on the grid whose values sum to the furnace target.',
+  },
+  'language-synonym-snap': {
+    family: 'language-association-context',
+    motif: 'association',
+    verb: 'Match',
+    interaction: 'Pick the closest synonym or exact opposite of each scroll headword before time fades.',
+  },
+  'language-analogy-bridge': {
+    family: 'language-association-context',
+    motif: 'association',
+    verb: 'Bridge',
+    interaction: 'Spot the hidden relationship between paired words to complete each verbal analogy.',
+  },
+  'logic-balance-scale': {
+    family: 'logic-deduction',
+    motif: 'deduction',
+    verb: 'Balance',
+    interaction: 'Deduce each foundry gem weight from balanced equations to solve the target value.',
+  },
+  'logic-truth-knights': {
+    family: 'logic-deduction',
+    motif: 'deduction',
+    verb: 'Judge',
+    interaction: 'Analyze statements from Truth-Tellers and Tricksters to deduce who speaks the truth.',
+  },
+  'flexibility-number-letter': {
+    family: 'flexibility-rule-switching',
+    motif: 'switching',
+    verb: 'Shift',
+    interaction: 'Judge letters in the top row and numbers in the bottom row as pairs hop across quadrants.',
+  },
+  'flexibility-simon-arrow': {
+    family: 'flexibility-rule-switching',
+    motif: 'switching',
+    verb: 'Resist',
+    interaction: 'Tap arrow direction on ARROW rounds or shelf position on SIDE rounds as rules flip.',
+  },
+  'spatial-cube-net': {
+    family: 'spatial-transformation',
+    motif: 'transformation',
+    verb: 'Fold',
+    interaction: 'Fold each unfolded cube net mentally and pick the face opposite the golden star.',
+  },
+  'spatial-block-count': {
+    family: 'spatial-transformation',
+    motif: 'transformation',
+    verb: 'Count',
+    interaction: 'Count every cube in each isometric stack, including hidden supporting base blocks.',
+  },
 } as const satisfies Readonly<Record<string, GameIdentity>>;
 
 const FALLBACK_BY_CATEGORY: Readonly<Record<string, GameIdentity>> = {

@@ -1,0 +1,12 @@
+{
+  "id": "spatial-block-count",
+  "name": "Isometric Stacks",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": ["Math"],
+  "description": "Count every sunlit cube in each Escher Citadel isometric stack — including hidden supporting blocks underneath — before the timer runs out.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

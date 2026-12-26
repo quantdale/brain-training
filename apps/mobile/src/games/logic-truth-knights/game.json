@@ -1,0 +1,12 @@
+{
+  "id": "logic-truth-knights",
+  "name": "Oracle Gate",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": [],
+  "description": "Read statements from temple Truth-Tellers and Tricksters, then deduce who speaks the truth to unlock the Oracle Gate.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

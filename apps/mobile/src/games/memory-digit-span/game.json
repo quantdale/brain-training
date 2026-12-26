@@ -1,0 +1,12 @@
+{
+  "id": "memory-digit-span",
+  "name": "Vault Digits",
+  "primaryCategory": "Memory",
+  "secondaryDomains": [],
+  "description": "Watch the vault dial flash a sequence of digits, then key them back — forward or in reverse — as spans grow longer.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

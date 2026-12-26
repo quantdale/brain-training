@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-simon-arrow",
+  "name": "Echo Shift",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Attention"],
+  "description": "Fight the spatial Simon pull — tap the arrow's direction on ARROW rounds, or the side it sits on during SIDE rounds as rules flip.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

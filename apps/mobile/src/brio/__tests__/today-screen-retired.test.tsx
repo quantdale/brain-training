@@ -179,8 +179,8 @@ describe('BrioTodayScreen — retired prefix leg index preservation', () => {
     expect(within(stop1).queryByText('Skipped')).toBeNull();
   });
 
-  it('renders GamePreviewStage cleanly for all 30 active catalog games', async () => {
-    expect(generatedRegistry.length).toBe(30);
+  it('renders GamePreviewStage cleanly for all 46 active catalog games', async () => {
+    expect(generatedRegistry.length).toBe(46);
     for (const game of generatedRegistry) {
       const { unmount } = await render(
         <GamePreviewStage

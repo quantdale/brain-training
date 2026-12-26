@@ -232,7 +232,87 @@ function mirrorMosaic() {
   return leftBoard + rightBoard + tiles + axis + mirrorArc;
 }
 
+function numberLetter() {
+  const frame = tile(52, 24, 216, 152, PAPER, 16)
+    + rect(52, 24, 216, 76, '#F5F3FF', 16)
+    + line(56, 100, 264, 100, PURPLE_EDGE, 3)
+    + line(160, 28, 160, 172, LILAC, 2)
+    + tile(64, 36, 84, 54, PURPLE, 10)
+    + tile(172, 110, 84, 54, LILAC, 10)
+    + action('M146 66 Q188 76 196 106 M187 98 L197 108 L204 95', PURPLE_EDGE, 3.5);
+  return frame;
+}
+
+function simonArrow() {
+  const stage = tile(30, 56, 260, 110, PAPER, 16)
+    + line(160, 62, 160, 160, LILAC, 3, 'stroke-dasharray="5 5"')
+    + rect(170, 66, 110, 90, '#F5F3FF', 12)
+    + actionArrow(258, 111, 192, 111, PURPLE_EDGE, 7);
+  const pill = tile(96, 18, 128, 30, PURPLE, 15);
+  return stage + pill;
+}
+
+function cubeNet() {
+  const cell = 34;
+  const cells = [
+    [1, 0, PAPER],
+    [0, 1, PAPER],
+    [1, 1, GREEN],
+    [2, 1, PAPER],
+    [1, 2, PAPER],
+    [1, 3, MINT],
+  ];
+  const ox = 98;
+  const oy = 26;
+  const squares = cells.map(([c, r, fill]) =>
+    tile(ox + c * (cell + 4), oy + r * (cell + 4), cell, cell, fill, 6)
+    + rect(ox + c * (cell + 4), oy + r * (cell + 4), cell, cell, 'none', 6, `stroke="${GREEN_EDGE}" stroke-width="1.8"`),
+  ).join('');
+  const star = symbol('star', ox + 1 * (cell + 4) + 17, oy + 1 * (cell + 4) + 17, 20, PAPER);
+  const foldArc = action('M220 76 C252 94 252 142 214 156 M224 161 L211 157 L219 146', GREEN_EDGE, 3.5);
+  return squares + star + foldArc;
+}
+
+function blockCount() {
+  const isoCube = (cx, cy, topCol, leftCol, rightCol) => {
+    const w = 26;
+    const h = 14;
+    const d = 24;
+    const top = path(`M${cx} ${cy - h} L${cx + w} ${cy} L${cx} ${cy + h} L${cx - w} ${cy} Z`, topCol, GREEN_EDGE, 1.8);
+    const left = path(`M${cx - w} ${cy} L${cx} ${cy + h} L${cx} ${cy + h + d} L${cx - w} ${cy + d} Z`, leftCol, GREEN_EDGE, 1.8);
+    const right = path(`M${cx + w} ${cy} L${cx} ${cy + h} L${cx} ${cy + h + d} L${cx + w} ${cy + d} Z`, rightCol, GREEN_EDGE, 1.8);
+    return left + right + top;
+  };
+  const back = isoCube(160, 74, '#DCFCE7', MINT, GREEN);
+  const backTop = isoCube(160, 50, PAPER, '#DCFCE7', GREEN);
+  const leftBase = isoCube(134, 88, '#DCFCE7', MINT, GREEN);
+  const rightBase = isoCube(186, 88, '#DCFCE7', MINT, GREEN);
+  const frontBase = isoCube(160, 102, PAPER, '#DCFCE7', GREEN);
+  const badge = disc(256, 56, 22, GREEN_EDGE);
+  return back + leftBase + rightBase + backTop + frontBase + badge;
+}
+
 export const SCENES = {
+  'spatial-block-count': {
+    domain: 'spatial',
+    mechanic: 'Count every cube in a 3D isometric voxel stack, including hidden base blocks supporting taller columns.',
+    interaction: 'Inspect the terraced isometric tower and tap the exact total cube count.',
+    object: 'A sunlit stepped tower of isometric cubes beside a total-count badge.',
+    distinction: '3D isometric voxel counting with hidden gravity-supported base cubes, distinct from flat rotation.',
+    concept: 'A five-cube terraced isometric voxel tower renders sunlit faces beside a numeric count badge.',
+    svg: blockCount(),
+    labels: [label(256, 56, '5', 24, PAPER)],
+  },
+  'spatial-cube-net': {
+    domain: 'spatial',
+    mechanic: 'Mentally fold a six-face cube hexomino net into a 3D box and identify the face opposite the golden star.',
+    interaction: 'Inspect the unfolded net and tap the letter of the face opposite the star.',
+    object: 'A six-square cross cube net with a starred center face and a 3D fold arc to its opposite face.',
+    distinction: 'Full 3D six-face cube net folding, distinct from 2D single-crease Fold Match.',
+    concept: 'An unfolded six-square cross cube net marks a center star and arcs to its opposite bottom face.',
+    svg: cubeNet(),
+    labels: [label(153, 157, 'E', 18, GREEN_EDGE)],
+  },
   'spatial-fold-match': {
     domain: 'spatial',
     mechanic: 'Study a marked grid, then choose its paper-folded OR-merged result.',
@@ -307,5 +387,25 @@ export const SCENES = {
       label(82, 159, 'LEFT', 17, PURPLE_EDGE),
       label(256, 159, 'RIGHT', 16, PAPER),
     ],
+  },
+  'flexibility-number-letter': {
+    domain: 'flexibility',
+    mechanic: 'Switch between judging the letter (Vowel/Consonant) in the top half and the number (Odd/Even) in the bottom half of a 2x2 grid.',
+    interaction: 'Check which half holds the active pair and tap the matching dual-labeled paddle.',
+    object: 'A 2x2 quadrant grid with A6 shifting from the top letter row to the bottom number row.',
+    distinction: 'Spatial quadrant Rogers-Monsell number-letter switching, distinct from card sorting or word-ink Stroop.',
+    concept: 'A 2x2 quadrant grid shifts A6 from the top letter rule row down into the bottom number rule row.',
+    svg: numberLetter(),
+    labels: [label(106, 63, 'A 6', 24, PAPER), label(214, 137, 'E 7', 24, PURPLE_EDGE)],
+  },
+  'flexibility-simon-arrow': {
+    domain: 'flexibility',
+    mechanic: 'Overcome spatial Simon conflict by tapping arrow direction on ARROW rounds and shelf side on SIDE rounds.',
+    interaction: 'Check the ARROW/SIDE rule badge, resist the opposite spatial pull, and tap Left or Right.',
+    object: 'A split left/right stage with an arrow sitting on the right shelf pointing left beneath an ARROW rule badge.',
+    distinction: 'Left/right spatial Simon conflict with ARROW/SIDE rule flips, distinct from 5-glider flanker crowds.',
+    concept: 'A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge.',
+    svg: simonArrow(),
+    labels: [label(160, 33, 'ARROW', 15, PAPER)],
   },
 };

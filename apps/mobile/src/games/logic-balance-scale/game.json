@@ -1,0 +1,12 @@
+{
+  "id": "logic-balance-scale",
+  "name": "Brass Scales",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Math"],
+  "description": "Deduce the exact weight of each foundry gem from balanced algebraic equations, then solve for the target combination.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

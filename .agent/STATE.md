@@ -1,12 +1,25 @@
 # Durable Project State
 
-> **Status: FORMALLY PARKED (2026-12-21, post-Campaign 1).** Canonical operational record: [`docs/PARKED.md`](../docs/PARKED.md). Do **not** start any successor campaign without explicit owner authorization.
+> **Status: VALIDATED (2026-12-27, post-Campaign 088).** Campaign `088-catalog-expansion-16-games` expanded the active catalog from **30 → 46 games** (22 classic + 24 studio + 20 retired tombstones). Operational summary: [`docs/PARKED.md`](../docs/PARKED.md).
 
 ## Authoritative campaign state
 
 **Active campaign:** none
-**Last campaign:** `081-daily-ritual-trust-rescue`
+**Last campaign:** `088-catalog-expansion-16-games`
 **Last campaign status:** VALIDATED
+
+## Verified Campaign 088 Expansion (46 Active Games + 20 Retired Tombstones)
+
+- **16 new Studio games added (2 per cognitive realm across all 8 realms, zero tombstone ID collisions):**
+  - **Memory (+2 → 7):** `memory-digit-span` (Vault Digits), `memory-card-flip` (Lantern Pairs)
+  - **Attention (+2 → 6):** `attention-dual-signal` (Twin Beacons), `attention-trail-connect` (Starlight Trail)
+  - **Speed (+2 → 4):** `speed-parity-dash` (Parity Dash), `speed-arrow-reflex` (Current Compass)
+  - **Math (+2 → 7):** `math-fraction-compare` (Ratio Scales), `math-make-sum` (Sum Forge)
+  - **Language (+2 → 4):** `language-synonym-snap` (Word Kin, 120 curated items + seen-items LRU), `language-analogy-bridge` (Analogy Arch, 108 curated items + seen-items LRU)
+  - **Logic & Problem Solving (+2 → 7):** `logic-balance-scale` (Brass Scales, Cramer's-rule unique solver), `logic-truth-knights` (Oracle Gate, exhaustive 2^N truth-table verifier)
+  - **Flexibility (+2 → 5):** `flexibility-number-letter` (Glyph Shift, Rogers-Monsell switch-cost telemetry), `flexibility-simon-arrow` (Echo Shift, Simon interference ms)
+  - **Spatial (+2 → 6):** `spatial-cube-net` (Origami Box, all 11 valid 3D cube nets), `spatial-block-count` (Isometric Stacks, gravity/visibility-verified isometric towers)
+- **Full convergence & quality bar:** Real dynamic adaptive staircases (`@/sdk/adaptive`), live `challengeRating` persistence via `persistStudioGameSession`, interactive `<TutorialFrame>` tutorials, dev-only `<QaPanelShell>`, 32 new colocated engine/screen Jest suites (211 new tests), 16 new `GAME_IDENTITIES` entries, 16 new Brio taglines/previews, 16 unique deterministic 512×320 SVG cover PNGs (46 covers, 543 KB total), regenerated `registry.generated.ts`, raised Jest signal floors (`605 suites / 6,550 tests`), and live Playwright verification of all 16/16 new games (`0` console/page errors, `0` broken covers, `0` horizontal overflow at `360×640`, IndexedDB persistence verified).
 
 ## Verified Campaign 081 Baseline (30 Active Games + 20 Retired Tombstones)
 

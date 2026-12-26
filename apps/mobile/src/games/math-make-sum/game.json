@@ -1,0 +1,12 @@
+{
+  "id": "math-make-sum",
+  "name": "Sum Forge",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Speed"],
+  "description": "Select numbered clockwork ingots on the grid whose values add up to the furnace target before the forge cools.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

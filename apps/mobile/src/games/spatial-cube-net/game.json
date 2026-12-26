@@ -1,0 +1,14 @@
+{
+  "id": "spatial-cube-net",
+  "name": "Origami Box",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": [
+    "Logic & Problem Solving"
+  ],
+  "description": "Mentally fold each Escher Citadel cube net into a 3D box and tap the face that lands directly opposite the golden star face.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

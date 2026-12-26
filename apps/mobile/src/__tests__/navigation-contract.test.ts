@@ -106,7 +106,7 @@ describe('navigation contract: no bare back outside the shared helper', () => {
     // match `games/...` rather than an absolute `src/games/...`.
     const sources = scanModuleSources(SRC);
     const gameScreens = sources.filter((f) => /^games[\\/].*[\\/]screen\.tsx$/.test(f.rel));
-    expect(gameScreens.length).toBe(30);
+    expect(gameScreens.length).toBe(46);
     for (const { text } of gameScreens) {
       expect(text).toMatch(/useSafeBack\(\s*['"]\/games['"]\s*\)/);
     }

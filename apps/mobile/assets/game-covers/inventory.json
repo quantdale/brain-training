@@ -4,6 +4,37 @@
   "height": 320,
   "entries": [
     {
+      "id": "attention-dual-signal",
+      "name": "Twin Beacons",
+      "domain": "attention",
+      "concept": "A star emblem beacon and an even number dial link above BOTH and NOT BOTH controls.",
+      "labels": [
+        {
+          "x": 233,
+          "y": 79,
+          "text": "8",
+          "size": 34,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 98,
+          "y": 163,
+          "text": "BOTH",
+          "size": 17,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 222,
+          "y": 163,
+          "text": "NOT",
+          "size": 17,
+          "color": "#B54114"
+        }
+      ],
+      "bytes": 13252,
+      "sha256": "83859db2f57555223df5d6a0424ad75851a91fcd471a5cb4cfbf635bf72442bf"
+    },
+    {
       "id": "attention-flanker-arrows",
       "name": "Beacon Drift",
       "domain": "attention",
@@ -66,6 +97,44 @@
       "labels": [],
       "bytes": 15706,
       "sha256": "5e9cc41b2763e60823fbc2f6094a178450f0b973dd643531bd3c62b896d7f52a"
+    },
+    {
+      "id": "attention-trail-connect",
+      "name": "Starlight Trail",
+      "domain": "attention",
+      "concept": "Four connected constellation nodes trace an alternating 1 to A to 2 to B starlight trail.",
+      "labels": [
+        {
+          "x": 66,
+          "y": 138,
+          "text": "1",
+          "size": 23,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 124,
+          "y": 54,
+          "text": "A",
+          "size": 23,
+          "color": "#B54114"
+        },
+        {
+          "x": 196,
+          "y": 136,
+          "text": "2",
+          "size": 23,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 254,
+          "y": 58,
+          "text": "B",
+          "size": 23,
+          "color": "#B54114"
+        }
+      ],
+      "bytes": 14991,
+      "sha256": "d515c26e55866cbbab88769484ce0130635a7fe1a2761f08aab14390a18527fe"
     },
     {
       "id": "attention-visual-search",
@@ -155,6 +224,85 @@
       "sha256": "53afa8aec5ff356a1c8db08cab1c284c58f19c6cccfb1e85fb8aff8fa6988469"
     },
     {
+      "id": "flexibility-number-letter",
+      "name": "Glyph Shift",
+      "domain": "flexibility",
+      "concept": "A 2x2 quadrant grid shifts A6 from the top letter rule row down into the bottom number rule row.",
+      "labels": [
+        {
+          "x": 106,
+          "y": 63,
+          "text": "A 6",
+          "size": 24,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 214,
+          "y": 137,
+          "text": "E 7",
+          "size": 24,
+          "color": "#6D28D9"
+        }
+      ],
+      "bytes": 9773,
+      "sha256": "2ecffc81845dd8bf986f54d7f18bdfef387c3eae01cf08752cf8c62194d8fd93"
+    },
+    {
+      "id": "flexibility-simon-arrow",
+      "name": "Echo Shift",
+      "domain": "flexibility",
+      "concept": "A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 33,
+          "text": "ARROW",
+          "size": 15,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8462,
+      "sha256": "745e6eb253d114879a3f75ed9f5196be5828cd8715c27acc6e987b10dda44dc5"
+    },
+    {
+      "id": "language-analogy-bridge",
+      "name": "Analogy Arch",
+      "domain": "language",
+      "concept": "Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch.",
+      "labels": [
+        {
+          "x": 79,
+          "y": 54,
+          "text": "KEY",
+          "size": 21,
+          "color": "#111827"
+        },
+        {
+          "x": 241,
+          "y": 54,
+          "text": "LOCK",
+          "size": 21,
+          "color": "#0369A1"
+        },
+        {
+          "x": 79,
+          "y": 142,
+          "text": "OAR",
+          "size": 21,
+          "color": "#111827"
+        },
+        {
+          "x": 241,
+          "y": 142,
+          "text": "?",
+          "size": 28,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 10920,
+      "sha256": "b41ea0c2fb065cd13549ece3160a40e6748359fee8b1066843ff904d1c6a7df8"
+    },
+    {
       "id": "language-brevity-trim",
       "name": "Brevity Trim",
       "domain": "language",
@@ -236,6 +384,103 @@
       ],
       "bytes": 6815,
       "sha256": "75ce39f6fc1d12d6d7d265bc0ea196ed0ca62fbe2ae70d2fbc18c44f7823fc27"
+    },
+    {
+      "id": "language-synonym-snap",
+      "name": "Word Kin",
+      "domain": "language",
+      "concept": "A parchment scroll presents SWIFT under a SYNONYM badge above four choice cards highlighting RAPID.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 40,
+          "text": "SYNONYM",
+          "size": 12,
+          "color": "#0369A1"
+        },
+        {
+          "x": 160,
+          "y": 72,
+          "text": "SWIFT",
+          "size": 28,
+          "color": "#111827"
+        },
+        {
+          "x": 92,
+          "y": 130,
+          "text": "RAPID",
+          "size": 16,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 228,
+          "y": 130,
+          "text": "DULL",
+          "size": 16,
+          "color": "#111827"
+        },
+        {
+          "x": 92,
+          "y": 170,
+          "text": "LATE",
+          "size": 16,
+          "color": "#111827"
+        },
+        {
+          "x": 228,
+          "y": 170,
+          "text": "WEAK",
+          "size": 16,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 8944,
+      "sha256": "34ec1bf9b2e4666d1d53aec3628592d2101617cdbd545bdfd93616c33ee1abf8"
+    },
+    {
+      "id": "logic-balance-scale",
+      "name": "Brass Scales",
+      "domain": "logic",
+      "concept": "Two balanced algebraic gem rows equate diamonds and triangles to numbers above a triangle target query.",
+      "labels": [
+        {
+          "x": 99,
+          "y": 48,
+          "text": "+",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 184,
+          "y": 48,
+          "text": "= 8",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 99,
+          "y": 104,
+          "text": "+",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 184,
+          "y": 104,
+          "text": "= 11",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 184,
+          "y": 159,
+          "text": "= ?",
+          "size": 24,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8962,
+      "sha256": "2e8046205212de30440a4d5fd456ea660c00cf4343792944fa26898bfc82bb31"
     },
     {
       "id": "logic-code-cracker",
@@ -436,6 +681,51 @@
       ],
       "bytes": 11354,
       "sha256": "c226499e1a3521dc46f0a18647be83960f066d06712fbc993951e54b5d0d9dd2"
+    },
+    {
+      "id": "logic-truth-knights",
+      "name": "Oracle Gate",
+      "domain": "logic",
+      "concept": "Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques.",
+      "labels": [
+        {
+          "x": 78,
+          "y": 66,
+          "text": "A",
+          "size": 26,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 242,
+          "y": 66,
+          "text": "B",
+          "size": 26,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 66,
+          "text": "?",
+          "size": 20,
+          "color": "#0F766E"
+        },
+        {
+          "x": 81,
+          "y": 136,
+          "text": "TRUTH",
+          "size": 17,
+          "color": "#0D9488"
+        },
+        {
+          "x": 239,
+          "y": 136,
+          "text": "TRICK",
+          "size": 17,
+          "color": "#0F766E"
+        }
+      ],
+      "bytes": 12073,
+      "sha256": "48e93ce9f49a5e37a7f6a68c7efe9c4a14610c811bad295c1e4cc24689a92ae9"
     },
     {
       "id": "logic-word-connections",
@@ -646,6 +936,96 @@
       "sha256": "febf3c7a06e4c299108a013f1b2b1ca6dec1aaa218fb6034d891b5dd1fba7503"
     },
     {
+      "id": "math-fraction-compare",
+      "name": "Ratio Scales",
+      "domain": "math",
+      "concept": "A tilted brass balance scale weighs 5/8 against 60% to identify the greater rational quantity.",
+      "labels": [
+        {
+          "x": 73,
+          "y": 79,
+          "text": "5/8",
+          "size": 28,
+          "color": "#111827"
+        },
+        {
+          "x": 247,
+          "y": 55,
+          "text": "60%",
+          "size": 25,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 160,
+          "y": 152,
+          "text": ">",
+          "size": 24,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 10006,
+      "sha256": "d8391081d51ec1dcab7056af342f6933bb7d72314f28e975467f46a0e958bbc9"
+    },
+    {
+      "id": "math-make-sum",
+      "name": "Sum Forge",
+      "domain": "math",
+      "concept": "A furnace target medallion 15 hovers above a 3x2 ingot grid with 4 and 11 highlighted to sum cleanly.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 44,
+          "text": "15",
+          "size": 28,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 88,
+          "y": 107,
+          "text": "4",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 107,
+          "text": "7",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 232,
+          "y": 107,
+          "text": "9",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 88,
+          "y": 155,
+          "text": "11",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 155,
+          "text": "6",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 232,
+          "y": 155,
+          "text": "3",
+          "size": 22,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 10733,
+      "sha256": "d309e55413f74b3b89fd3263c44e9c2bcc8da8190d25cba94cd8846a042bb05a"
+    },
+    {
       "id": "math-number-line-estimation",
       "name": "Number Line",
       "domain": "math",
@@ -739,6 +1119,60 @@
       "sha256": "f39048d90eed47b86788e6faa1cbf5a6b60faef95bbed53da075f2690ddb385d"
     },
     {
+      "id": "memory-card-flip",
+      "name": "Lantern Pairs",
+      "domain": "memory",
+      "concept": "Two flipped courtyard cards reveal matching crimson stars amidst six facedown memory tiles.",
+      "labels": [],
+      "bytes": 16860,
+      "sha256": "485417fb8e36cc83d89599df80b09059ec5a4d6cf7507da59151720cee317401"
+    },
+    {
+      "id": "memory-digit-span",
+      "name": "Vault Digits",
+      "domain": "memory",
+      "concept": "Four Art Deco vault digit dials sit above a reverse-order recall arc and numeric keys.",
+      "labels": [
+        {
+          "x": 79,
+          "y": 65,
+          "text": "7",
+          "size": 28,
+          "color": "#A82257"
+        },
+        {
+          "x": 133,
+          "y": 65,
+          "text": "2",
+          "size": 28,
+          "color": "#A82257"
+        },
+        {
+          "x": 187,
+          "y": 65,
+          "text": "9",
+          "size": 28,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 241,
+          "y": 65,
+          "text": "4",
+          "size": 28,
+          "color": "#A82257"
+        },
+        {
+          "x": 160,
+          "y": 162,
+          "text": "9",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 14743,
+      "sha256": "6120459ae2945dbb43087dd8e6fb07ff742210577b11d30f7a5f0401731f871d"
+    },
+    {
       "id": "memory-grid-recall",
       "name": "Grid Recall",
       "domain": "memory",
@@ -813,6 +1247,40 @@
       "sha256": "6b83705dbd4543f2125f4e4c4b4617d13740466f59453a73036070deaaf96db6"
     },
     {
+      "id": "spatial-block-count",
+      "name": "Isometric Stacks",
+      "domain": "spatial",
+      "concept": "A five-cube terraced isometric voxel tower renders sunlit faces beside a numeric count badge.",
+      "labels": [
+        {
+          "x": 256,
+          "y": 56,
+          "text": "5",
+          "size": 24,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9781,
+      "sha256": "93627874ca7a73b9806d07310002f5a103bb8990415698256789bd7db1b88fa2"
+    },
+    {
+      "id": "spatial-cube-net",
+      "name": "Origami Box",
+      "domain": "spatial",
+      "concept": "An unfolded six-square cross cube net marks a center star and arcs to its opposite bottom face.",
+      "labels": [
+        {
+          "x": 153,
+          "y": 157,
+          "text": "E",
+          "size": 18,
+          "color": "#166534"
+        }
+      ],
+      "bytes": 12791,
+      "sha256": "eec5c00b5c69819e58c6b60f98cf3b5e379f1d70a5b73be8c4faa568d0e56e70"
+    },
+    {
       "id": "spatial-fold-match",
       "name": "Fold Match",
       "domain": "spatial",
@@ -849,6 +1317,30 @@
       "sha256": "78ffaef315defeaf3172b3f25748c87018ec71fb771cb09940dc33ad06f2aedf"
     },
     {
+      "id": "speed-arrow-reflex",
+      "name": "Current Compass",
+      "domain": "speed",
+      "concept": "A dashed golden eddy compass surrounds an upward arrow with a 90-degree clockwise turn arc.",
+      "labels": [
+        {
+          "x": 263,
+          "y": 161,
+          "text": "90°",
+          "size": 19,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 56,
+          "y": 161,
+          "text": "CW",
+          "size": 17,
+          "color": "#8A5E00"
+        }
+      ],
+      "bytes": 16601,
+      "sha256": "646b16990d80c45b5fd6575ae1ed6f38ca7feadfc3d6a0cffda8149851cc53e2"
+    },
+    {
       "id": "speed-order-sweep",
       "name": "Order Sweep",
       "domain": "speed",
@@ -878,6 +1370,37 @@
       ],
       "bytes": 12543,
       "sha256": "707c67bf465322861588aeeffe15a3f0468e239c031f3df8f775c4b6ddb9f613"
+    },
+    {
+      "id": "speed-parity-dash",
+      "name": "Parity Dash",
+      "domain": "speed",
+      "concept": "A speeding reef card flashes 14 + 9 above crisp ODD and EVEN sprint paddles.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 84,
+          "text": "14 + 9",
+          "size": 30,
+          "color": "#111827"
+        },
+        {
+          "x": 93,
+          "y": 159,
+          "text": "ODD",
+          "size": 20,
+          "color": "#8A5E00"
+        },
+        {
+          "x": 227,
+          "y": 159,
+          "text": "EVEN",
+          "size": 20,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8272,
+      "sha256": "4311c6fbad4d7a9c66010967346867fd55f07838760efaf69a3c88b213077fb2"
     },
     {
       "id": "speed-symbol-match",

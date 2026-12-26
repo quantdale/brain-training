@@ -1,0 +1,12 @@
+{
+  "id": "language-synonym-snap",
+  "name": "Word Kin",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Speed"],
+  "description": "Read the headword on the Cloud Pagoda scroll and pick its closest synonym — or exact opposite — before the lantern fades.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

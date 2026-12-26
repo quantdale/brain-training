@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "canonicalBranch": "main",
   "activeCampaign": null,
-  "lastCampaign": "081-daily-ritual-trust-rescue",
+  "lastCampaign": "088-catalog-expansion-16-games",
   "lastCampaignStatus": "VALIDATED",
-  "lastCampaignVerdict": "CAMPAIGN_081_VALIDATED_AND_PARKED",
+  "lastCampaignVerdict": "CAMPAIGN_088_VALIDATED_46_GAMES",
   "hardening": {
     "automaticFullHardening": false,
     "criticalHighRepairRequired": true

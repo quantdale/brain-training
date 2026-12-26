@@ -1,0 +1,12 @@
+{
+  "id": "attention-dual-signal",
+  "name": "Twin Beacons",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Flexibility"],
+  "description": "Monitor two canyon beacons at once — a shape emblem and a number dial — and judge whether both match their active rules.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

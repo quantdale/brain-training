@@ -1,0 +1,12 @@
+{
+  "id": "memory-card-flip",
+  "name": "Lantern Pairs",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Spatial"],
+  "description": "Preview the courtyard lantern tiles briefly before they flip facedown, then uncover every matching pair in as few moves as possible.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

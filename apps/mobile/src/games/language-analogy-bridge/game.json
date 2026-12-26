@@ -1,0 +1,12 @@
+{
+  "id": "language-analogy-bridge",
+  "name": "Analogy Arch",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Complete each verbal analogy arch (A is to B as C is to ?) by spotting the exact hidden relationship between paired concepts.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

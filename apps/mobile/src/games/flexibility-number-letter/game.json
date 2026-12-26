@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-number-letter",
+  "name": "Glyph Shift",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Speed"],
+  "description": "Judge the letter (Vowel/Consonant) in the top half or the number (Odd/Even) in the bottom half as each pair hops across the 2×2 Aurora grid.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

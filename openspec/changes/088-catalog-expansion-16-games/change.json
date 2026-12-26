@@ -1,0 +1,16 @@
+{
+  "id": "088-catalog-expansion-16-games",
+  "status": "VALIDATED",
+  "validationNote": "Campaign 088 completed and validated on 2026-12-27. Added 16 original Studio games (2 per cognitive realm across all 8 realms, expanding the active catalog from 30 to 46 games: 22 classic + 24 studio + 20 retired tombstones). Verified locally with check-fast --all --scripts-tests (15/15 + 19 script suites), typecheck (0 errors), expo lint & eslint jest plugins scripts (0 warnings), full Jest suite (606 passed / 4 allowlisted skips / 0 failed; 6,580 passed / 5 allowlisted skips / 0 failed; 5/5 snapshots), validate-jest-signal (pass: true, floors 605/6,550), 6 coverage floors (97/98 suites, 1,158/1,159 tests), openspec validate --all --strict (225/225), Expo Web production export (3,662 modules), and live headless Playwright verification of all 16/16 new games at 390x844 & 360x640 (0 console/page errors, 0 broken covers, 0 horizontal overflow, IndexedDB persistence verified).",
+  "canonicalBranch": "main",
+  "entrypoint": "EXECUTION.md",
+  "proposal": "proposal.md",
+  "tasks": "tasks.md",
+  "specOrder": [
+    "catalog-expansion-16-games"
+  ],
+  "fullHardening": false,
+  "predecessor": "081-daily-ritual-trust-rescue",
+  "baselineAuditCommit": "bd4bdfbd",
+  "newGameModulesAllowed": true
+}

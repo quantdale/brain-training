@@ -1,0 +1,12 @@
+{
+  "id": "speed-parity-dash",
+  "name": "Parity Dash",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Math"],
+  "description": "Classify surging numbers and quick expressions as Odd or Even at top speed to build streaks before the sprint clock ends.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

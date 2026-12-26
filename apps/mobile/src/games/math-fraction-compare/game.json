@@ -1,0 +1,12 @@
+{
+  "id": "math-fraction-compare",
+  "name": "Ratio Scales",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Compare fractions, percentages, and decimals on the brass balance scale and pick which side holds the greater value — or if they are equal.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

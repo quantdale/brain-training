@@ -1,0 +1,12 @@
+{
+  "id": "speed-arrow-reflex",
+  "name": "Current Compass",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Spatial"],
+  "description": "Read each coral current compass at lightning speed — tap the arrow's heading on calm rings, or turn 90° clockwise on golden eddy rings.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

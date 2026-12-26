@@ -1,5 +1,16 @@
 [
   {
+    "id": "attention-dual-signal",
+    "name": "Twin Beacons",
+    "category": "Attention",
+    "mechanic": "Monitor a shape beacon and a number dial simultaneously to decide if both match active rules.",
+    "interaction": "Tap BOTH when both beacons satisfy their rules or NOT when either misses.",
+    "object": "Paired left-emblem and right-dial beacons linked above dual decision bars.",
+    "distinction": "Divided dual-target rule verification, distinct from single-stream vigilance or directional flankers.",
+    "concept": "A star emblem beacon and an even number dial link above BOTH and NOT BOTH controls.",
+    "source": "apps/mobile/src/games/attention-dual-signal/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "attention-flanker-arrows",
     "name": "Beacon Drift",
     "category": "Attention",
@@ -31,6 +42,17 @@
     "distinction": "Track identity through a scramble, rather than recall original positions or follow continuous motion.",
     "concept": "The same ringed star changes position between two boards while decoys surround it.",
     "source": "apps/mobile/src/games/attention-symbol-tracker/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "attention-trail-connect",
+    "name": "Starlight Trail",
+    "category": "Attention",
+    "mechanic": "Connect scattered constellation nodes in ascending or alternating number-letter order.",
+    "interaction": "Tap each next node in exact 1-A-2-B sequence.",
+    "object": "Four linked circular star nodes tracing an alternating zigzag trail.",
+    "distinction": "Alternating number-letter trail making across scattered nodes, distinct from number-only sweeping.",
+    "concept": "Four connected constellation nodes trace an alternating 1 to A to 2 to B starlight trail.",
+    "source": "apps/mobile/src/games/attention-trail-connect/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "attention-visual-search",
@@ -77,6 +99,39 @@
     "source": "apps/mobile/src/games/flexibility-must-sort/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "flexibility-number-letter",
+    "name": "Glyph Shift",
+    "category": "Flexibility",
+    "mechanic": "Switch between judging the letter (Vowel/Consonant) in the top half and the number (Odd/Even) in the bottom half of a 2x2 grid.",
+    "interaction": "Check which half holds the active pair and tap the matching dual-labeled paddle.",
+    "object": "A 2x2 quadrant grid with A6 shifting from the top letter row to the bottom number row.",
+    "distinction": "Spatial quadrant Rogers-Monsell number-letter switching, distinct from card sorting or word-ink Stroop.",
+    "concept": "A 2x2 quadrant grid shifts A6 from the top letter rule row down into the bottom number rule row.",
+    "source": "apps/mobile/src/games/flexibility-number-letter/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "flexibility-simon-arrow",
+    "name": "Echo Shift",
+    "category": "Flexibility",
+    "mechanic": "Overcome spatial Simon conflict by tapping arrow direction on ARROW rounds and shelf side on SIDE rounds.",
+    "interaction": "Check the ARROW/SIDE rule badge, resist the opposite spatial pull, and tap Left or Right.",
+    "object": "A split left/right stage with an arrow sitting on the right shelf pointing left beneath an ARROW rule badge.",
+    "distinction": "Left/right spatial Simon conflict with ARROW/SIDE rule flips, distinct from 5-glider flanker crowds.",
+    "concept": "A split stage places a left-pointing arrow on the right shelf beneath an active ARROW rule badge.",
+    "source": "apps/mobile/src/games/flexibility-simon-arrow/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-analogy-bridge",
+    "name": "Analogy Arch",
+    "category": "Language",
+    "mechanic": "Infer the semantic relationship linking a word pair and apply it to complete a second pair.",
+    "interaction": "Read the A-to-B pair and tap the word completing C-to-?.",
+    "object": "Paired analogy bridge cards joined by directional relation arrows.",
+    "distinction": "Relational verbal analogy mapping rather than single-sentence gap fill or word trimming.",
+    "concept": "Twin verbal analogy rails pair KEY to LOCK above OAR to unknown across a connecting bridge arch.",
+    "source": "apps/mobile/src/games/language-analogy-bridge/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "language-brevity-trim",
     "name": "Brevity Trim",
     "category": "Language",
@@ -97,6 +152,28 @@
     "distinction": "Fills a contextual sentence gap rather than trimming redundant filler words.",
     "concept": "A sentence sheet says Birds build their ? while a nests word card approaches the blank.",
     "source": "apps/mobile/src/games/language-context-fit/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-synonym-snap",
+    "name": "Word Kin",
+    "category": "Language",
+    "mechanic": "Match a headword to its closest synonym or exact antonym under time pressure.",
+    "interaction": "Check the active synonym/antonym badge and tap the matching word.",
+    "object": "Scroll headword card with a mode badge above four lexical option tiles.",
+    "distinction": "Direct synonym/antonym precision rather than sentence editing or fill-in-the-blank context.",
+    "concept": "A parchment scroll presents SWIFT under a SYNONYM badge above four choice cards highlighting RAPID.",
+    "source": "apps/mobile/src/games/language-synonym-snap/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "logic-balance-scale",
+    "name": "Brass Scales",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Deduce integer gem weights from simultaneous algebraic balance equations.",
+    "interaction": "Solve the equations step by step and pick the target weight.",
+    "object": "Stacked algebraic gem equations above a highlighted unknown weight plate.",
+    "distinction": "Symbolic linear-system deduction rather than color-peg guessing or clue tables.",
+    "concept": "Two balanced algebraic gem rows equate diamonds and triangles to numbers above a triangle target query.",
+    "source": "apps/mobile/src/games/logic-balance-scale/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "logic-code-cracker",
@@ -143,6 +220,17 @@
     "source": "apps/mobile/src/games/logic-rule-grid/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-truth-knights",
+    "name": "Oracle Gate",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Evaluate statements by Truth-Tellers and Tricksters to identify the unique valid truth assignment.",
+    "interaction": "Read every keeper statement and select who speaks the truth.",
+    "object": "Paired keeper medallions joined across a central oracle gate.",
+    "distinction": "Propositional truth-table deduction (Knights & Knaves), distinct from attribute tables or grids.",
+    "concept": "Two temple keeper medallions A and B flank an oracle gate above TRUTH and TRICK deduction plaques.",
+    "source": "apps/mobile/src/games/logic-truth-knights/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "logic-word-connections",
     "name": "Fourfold Links",
     "category": "Logic & Problem Solving",
@@ -187,6 +275,28 @@
     "source": "apps/mobile/src/games/math-fast-math/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "math-fraction-compare",
+    "name": "Ratio Scales",
+    "category": "Math",
+    "mechanic": "Compare exact fractions, percentages, and decimals using cross-multiplication equivalence.",
+    "interaction": "Choose whether the Left pan, Right pan, or Equal holds the greater value.",
+    "object": "Tilted brass scale beam supporting fraction and percentage weight pans.",
+    "distinction": "Exact rational proportion comparison across fractions, percents, and decimals, distinct from Deal Hunter discounts.",
+    "concept": "A tilted brass balance scale weighs 5/8 against 60% to identify the greater rational quantity.",
+    "source": "apps/mobile/src/games/math-fraction-compare/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-make-sum",
+    "name": "Sum Forge",
+    "category": "Math",
+    "mechanic": "Select a subset of two or more grid ingots whose values sum exactly to the target.",
+    "interaction": "Tap ingots on the grid until their running total equals the furnace target.",
+    "object": "Target sum medallion above a numbered metallic ingot grid.",
+    "distinction": "Subset-sum selection on a grid rather than operator-expression assembly.",
+    "concept": "A furnace target medallion 15 hovers above a 3x2 ingot grid with 4 and 11 highlighted to sum cleanly.",
+    "source": "apps/mobile/src/games/math-make-sum/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "math-number-line-estimation",
     "name": "Number Line",
     "category": "Math",
@@ -218,6 +328,28 @@
     "distinction": "Arbitrary positional jumps and no repeats, rather than an adjacent path or repeat-capable Simon pads.",
     "concept": "Scattered flashing positions carry an ordered 1–2–3 recall sequence.",
     "source": "apps/mobile/src/games/memory/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-card-flip",
+    "name": "Lantern Pairs",
+    "category": "Memory",
+    "mechanic": "Preview courtyard lantern cards briefly, then flip pairs facedown to match every pair cleanly.",
+    "interaction": "Tap two facedown cards to uncover matching lantern emblems.",
+    "object": "An eight-card facedown courtyard with two revealed matching star cards.",
+    "distinction": "Spatial concentration card-flipping across a full grid, distinct from cued shape-letter recall.",
+    "concept": "Two flipped courtyard cards reveal matching crimson stars amidst six facedown memory tiles.",
+    "source": "apps/mobile/src/games/memory-card-flip/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-digit-span",
+    "name": "Vault Digits",
+    "category": "Memory",
+    "mechanic": "Watch a sequence of flashing vault digits and key them back forward or in reverse.",
+    "interaction": "Tap the 0–9 keypad in forward or reverse order.",
+    "object": "A four-slot vault display, reverse arc, and keypad row.",
+    "distinction": "Sequential numeral span recall with reverse-order rounds, distinct from spatial tile paths.",
+    "concept": "Four Art Deco vault digit dials sit above a reverse-order recall arc and numeric keys.",
+    "source": "apps/mobile/src/games/memory-digit-span/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "memory-grid-recall",
@@ -264,6 +396,28 @@
     "source": "apps/mobile/src/games/memory-prospective-cue/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "spatial-block-count",
+    "name": "Isometric Stacks",
+    "category": "Spatial",
+    "mechanic": "Count every cube in a 3D isometric voxel stack, including hidden base blocks supporting taller columns.",
+    "interaction": "Inspect the terraced isometric tower and tap the exact total cube count.",
+    "object": "A sunlit stepped tower of isometric cubes beside a total-count badge.",
+    "distinction": "3D isometric voxel counting with hidden gravity-supported base cubes, distinct from flat rotation.",
+    "concept": "A five-cube terraced isometric voxel tower renders sunlit faces beside a numeric count badge.",
+    "source": "apps/mobile/src/games/spatial-block-count/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "spatial-cube-net",
+    "name": "Origami Box",
+    "category": "Spatial",
+    "mechanic": "Mentally fold a six-face cube hexomino net into a 3D box and identify the face opposite the golden star.",
+    "interaction": "Inspect the unfolded net and tap the letter of the face opposite the star.",
+    "object": "A six-square cross cube net with a starred center face and a 3D fold arc to its opposite face.",
+    "distinction": "Full 3D six-face cube net folding, distinct from 2D single-crease Fold Match.",
+    "concept": "An unfolded six-square cross cube net marks a center star and arcs to its opposite bottom face.",
+    "source": "apps/mobile/src/games/spatial-cube-net/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "spatial-fold-match",
     "name": "Fold Match",
     "category": "Spatial",
@@ -308,6 +462,17 @@
     "source": "apps/mobile/src/games/spatial-mirror-mosaic/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "speed-arrow-reflex",
+    "name": "Current Compass",
+    "category": "Speed",
+    "mechanic": "Tap the arrow direction on calm rings, or turn 90 degrees clockwise whenever a golden eddy ring appears.",
+    "interaction": "Press the matching compass direction on the 4-way D-pad at speed.",
+    "object": "A central dashed eddy compass ring with a clockwise rotation arc.",
+    "distinction": "Single-compass reflex with 90-degree clockwise eddy twists, distinct from 5-glider flanker crowds.",
+    "concept": "A dashed golden eddy compass surrounds an upward arrow with a 90-degree clockwise turn arc.",
+    "source": "apps/mobile/src/games/speed-arrow-reflex/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "speed-order-sweep",
     "name": "Order Sweep",
     "category": "Speed",
@@ -317,6 +482,17 @@
     "distinction": "Simultaneous plain integers, rather than Running Order’s temporal symbols or Value Order’s expressions.",
     "concept": "A sweeping stroke links scattered number tokens from 2 to 5 to 9.",
     "source": "apps/mobile/src/games/speed-order-sweep/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-parity-dash",
+    "name": "Parity Dash",
+    "category": "Speed",
+    "mechanic": "Classify surging numbers and quick expressions as Odd or Even before the sprint timer drains.",
+    "interaction": "Tap ODD or EVEN instantaneously as each card arrives.",
+    "object": "A central speed-streaked number card flanked by ODD and EVEN paddles.",
+    "distinction": "Binary numeric parity classification sprint, distinct from emblem 1-back matching or board sweeping.",
+    "concept": "A speeding reef card flashes 14 + 9 above crisp ODD and EVEN sprint paddles.",
+    "source": "apps/mobile/src/games/speed-parity-dash/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "speed-symbol-match",
