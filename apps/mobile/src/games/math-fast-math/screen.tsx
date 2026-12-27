@@ -1,20 +1,3 @@
-/**
- * MathScreen — the Fast Math game (validated procedural arithmetic).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Fast-Math-specific — the reducer wiring, the per-problem
- * budget ticker, the scoring/persistence pipeline, and the problem view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Timing model: the reducer never reads a clock. The ticker feeds
- * `problem-tick` actions with the lifecycle's active-only elapsed ms, so
- * paused time is excluded from the per-problem budget exactly — pausing
- * cannot be used to gain thinking time (see reducer.ts docs).
- */
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -60,23 +43,16 @@ import { ownsContinuation, GAME_ID, createInitialMathState } from './types';
 import type { MathAction, MathProblem, MathRoundOutcome } from './types';
 import { SCORING_VERSION } from './versions';
 
-/** Budget ticker granularity in ms (drives both display and timeout checks). */
 export const TIMER_TICK_MS = 100;
 
-/** Crisp auto-advance sprint cadence after feedback (PR-17). */
 export const AUTO_ADVANCE_HIT_MS = 450;
 export const AUTO_ADVANCE_MISS_MS = 1100;
 
 export interface MathScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook for optimistic parity. */
   xpHook?: XpRatingHook;
 }
 
@@ -101,13 +77,10 @@ export default function MathScreen(props: MathScreenProps = {}) {
     deliveredPresses.current.add(payload);
     return true;
   }, []);
-  // Claim lifecycle boundaries synchronously: queued Next callbacks can run
-  // before React commits the pause or continuation dispatch.
   const dispatchContinuation = useCallback((action: MathAction) => {
     stateRef.current = mathGameReducer(stateRef.current, action);
     dispatch(action);
   }, [dispatch]);
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -152,10 +125,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
   const inSession = state.phase === 'problem' || state.phase === 'feedback';
   const isLastProblem = state.problemIndex + 1 >= rounds;
 
-  // ---- Per-problem budget ticker: feeds the reducer with active-only
-  // elapsed ms; the reducer transitions to `timeout` when the budget is
-  // crossed. Pause deactivates the ticker (timers frozen); resume re-schedules
-  // from the current active elapsed (paused segments excluded by lifecycle).
   useEffect(() => {
     if (state.phase !== 'problem' || state.paused || state.tutorialOpen || state.problemBudgetMs <= 0) return;
     let cancelled = false;
@@ -181,9 +150,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
   }, [state.phase, state.paused, state.tutorialOpen, state.problemBudgetMs,
     state.problemStartActiveMs, ownsRenderedInput, readElapsedMs, dispatchContinuation]);
 
-  // ---- Auto-advance sprint cadence: after brief feedback (450ms hit / 1100ms
-  // miss), advance automatically to the next problem or results. Pauses,
-  // tutorial overlays, and manual Next taps cancel the timer cleanly.
   useEffect(() => {
     if (state.phase !== 'feedback' || state.paused || state.tutorialOpen || state.outcome === null) {
       return;
@@ -202,16 +168,12 @@ export default function MathScreen(props: MathScreenProps = {}) {
     };
   }, [state.phase, state.paused, state.tutorialOpen, state.outcome, ownsRenderedInput, handleContinue]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatchContinuation({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatchContinuation]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -252,8 +214,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeMathResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Rating deltas are intentionally empty optimistically; screens render
-    // deltas only from the authoritative completionOutcome.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -268,8 +228,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -310,7 +268,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -350,13 +307,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
     if (current.phase !== 'problem' || current.paused || current.input.length === 0) {
       return;
     }
-    // Feedback follows the authoritative problem outcome, not the submit's
-    // optimism: the reducer owns the budget guard, so resolve the submit
-    // through it first. A correct-looking submit past the budget resolves to
-    // a timeout (both paths converge there by construction) and must stay
-    // silent — sounding "correct" for a problem that scores a timeout is the
-    // Campaign 023 late-tap mismatch. No timing logic is duplicated: this is
-    // the same pure transition the dispatch below commits.
     const action: MathAction = { type: 'submit-answer', atActiveMs: session.elapsedMs() };
     const next = mathGameReducer(current, action);
     stateRef.current = next;
@@ -371,9 +321,7 @@ export default function MathScreen(props: MathScreenProps = {}) {
       liveAudioHaptics.playSfx('math-fast-math-wrong');
       liveAudioHaptics.haptic('warning');
     }
-    // Timeout: the timeout verdict owns the feedback — never correct/wrong.
   }, [session, dispatch, ownsRenderedInput, claimPress]);
-
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -394,7 +342,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     if (stateRef.current.phase !== 'intro') return;
     tutorial.requestReplay(GAME_ID);
@@ -407,7 +354,7 @@ export default function MathScreen(props: MathScreenProps = {}) {
   }, [tutorial, dispatchContinuation]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatchContinuation({ type: 'tutorial-close' });
   }, [tutorial, dispatchContinuation]);
 
@@ -438,7 +385,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
           Problem {state.problemIndex + 1}/{rounds}
         </ThemedText>
       }
-      // R4-N1: rounded to match the results StatRow (same residual class).
       score={String(Math.round(state.stats.score))}
       roundProgress={{ value: state.problemIndex + 1, total: rounds }}
       qaPanel={<QaPanel onForceWin={qaHooks.forceWin} onForceLose={qaHooks.forceLose} />}
@@ -505,8 +451,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
           onQuit={quitToLibrary}>
           <StatRow
             label="Score"
-            // R2 residual: render the rounded integer — a float-valued future
-            // scoring change must not print raw decimals beside the focal band.
             value={String(Math.round(state.stats.score))}
             testID={testId(GAME_ID, 'score')}
           />
@@ -549,7 +493,6 @@ export default function MathScreen(props: MathScreenProps = {}) {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** Clockwork Spire observatory brass & cobalt pigments. */
 const OBSERVATORY_GOLD = '#D9A441';
 const OBSERVATORY_GOLD_SOFT = '#F0C978';
 const SPIRE_COBALT = '#345ED4';
@@ -573,7 +516,6 @@ const PAD_ROWS: readonly (readonly (number | 'backspace' | 'submit')[])[] = [
   ['backspace', 0, 'submit'],
 ];
 
-/** Crisp luminous observatory dial card for the active equation. */
 function ObservatoryEquationCard({
   problem,
   input,
@@ -626,7 +568,6 @@ function ObservatoryEquationCard({
           borderBottomColor: dialLip,
         },
       ]}>
-      {/* Luminous golden-cobalt hairline accent & specular top rim */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[
@@ -651,7 +592,6 @@ function ObservatoryEquationCard({
         ]}
       />
 
-      {/* Observatory brass/cobalt operator dial header */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[styles.dialHeader, { pointerEvents: 'none' }]}>
@@ -692,7 +632,6 @@ function ObservatoryEquationCard({
         />
       </View>
 
-      {/* Generous display tabular JetBrainsMono equation readout */}
       <View style={styles.equationRow} testID={testId(GAME_ID, 'problem-text')} accessible>
         <Text
           style={[styles.operand, { color: t.ink }]}
@@ -751,7 +690,6 @@ function ObservatoryEquationCard({
   );
 }
 
-/** Sculpted miniature 3D clear keycap above the keypad. */
 function ClearKeycap({
   testID,
   hasInput,
@@ -815,7 +753,6 @@ function ClearKeycap({
   );
 }
 
-/** Sculpted 3×4 Clockwork Spire physical 3D keycap keypad. */
 const ClockworkNumberPad = memo(function ClockworkNumberPad({
   onDigit,
   onBackspace,
@@ -916,9 +853,6 @@ const ClockworkKeycap = memo(function ClockworkKeycap({
   const [isPressed, setIsPressed] = useState(false);
   const isBackspace = icon === 'backspace';
 
-  // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
-  // and backspace keys, with an `onPress` fallback when `onPressIn` was not
-  // delivered. Submit (`accent`) keeps authoritative verdict haptics in `handleSubmit`.
   const pressInHapticFired = useRef(false);
 
   const handlePressIn = () => {
@@ -1039,7 +973,6 @@ const ClockworkKeycap = memo(function ClockworkKeycap({
             marginTop: isPressed ? KEYCAP_LIP_IDLE - KEYCAP_LIP_PRESSED : 0,
           },
         ]}>
-        {/* Crisp top specular rim on every sculpted physical keycap */}
         <View
           importantForAccessibility="no-hide-descendants"
           style={[
@@ -1064,7 +997,6 @@ const ClockworkKeycap = memo(function ClockworkKeycap({
   );
 });
 
-/** Sculpted emerald/coral/amber instant verdict dial card. */
 function ClockworkFeedbackCard({
   outcome,
   problem,
@@ -1176,7 +1108,6 @@ function ClockworkFeedbackCard({
         },
       ]}
       testID={testId(GAME_ID, 'feedback')}>
-      {/* Sculpted vibrant verdict header band */}
       <View style={[styles.verdictStage, { backgroundColor: verdict.soft }]}>
         <View
           style={[
@@ -1205,7 +1136,6 @@ function ClockworkFeedbackCard({
         </View>
       </View>
 
-      {/* Recessed tabular equation summary tray */}
       <View
         style={[
           styles.equationStrip,
@@ -1243,7 +1173,6 @@ function ClockworkFeedbackCard({
         ) : null}
       </View>
 
-      {/* Sculpted 3D next-problem keycap */}
       <View style={styles.feedbackActionRow}>
         <Pressable
           testID={testId(GAME_ID, 'next-problem')}
@@ -1287,7 +1216,6 @@ function ClockworkFeedbackCard({
   );
 }
 
-/** Budget countdown bar (rendered only for timed problems). */
 function TimerBar({
   remainingMs,
   totalMs,

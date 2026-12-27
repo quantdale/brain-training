@@ -1,13 +1,3 @@
-/**
- * Lantern Pairs (`memory-card-flip`) — Courtyard Spatial Memory Pair-Matching screen.
- *
- * Tactile stoneware/paper-lantern courtyard tiles:
- *  - Brief illuminated preview peek with countdown bar + "Ready Now" skip control.
- *  - 10 custom botanical & lantern SVG emblems with distinct geometry AND color.
- *  - Sculpted 3D tiles (`borderBottomWidth: 4`, `minHeight >= 44`) with spring press
- *    feedback, emerald lock-in glow on matches, brief coral reveal on mismatches,
- *    and pause-frozen timers via `useGameInterval` / `useGameTimeout`.
- */
 import { Check, Eye, Flame, Layers, Sparkles, Timer, Zap } from 'lucide-react-native';
 import {
   useCallback,
@@ -87,16 +77,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface LanternPairsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * 10 distinct botanical & lantern SVG emblems inside a 36×36 viewBox.
- * Every emblem has an unmistakable silhouette independent of color.
- */
 function LanternEmblemSvg({
   symbolId,
   color,
@@ -249,7 +233,6 @@ function LanternEmblemSvg({
   }
 }
 
-/** Embossed courtyard-lantern filigree shown on facedown tiles. */
 function FacedownLanternPattern({ color }: { color: string }) {
   return (
     <Svg width={32} height={32} viewBox="0 0 32 32">
@@ -325,7 +308,6 @@ function LanternTile({
         lipWidth: 3,
       };
     }
-    // Facedown stoneware/lantern courtyard tile
     return {
       bg: t.dark ? '#18244D' : '#F4E6D2',
       border: t.dark ? 'rgba(176, 206, 255, 0.30)' : '#D5B897',
@@ -417,10 +399,6 @@ const TUTORIAL_CARDS: readonly LanternCard[] = Object.freeze([
   { index: 3, id: 'tut-3', symbolId: 'sun', matched: false },
 ]);
 
-/**
- * Interactive 2×2 guided practice inside `<TutorialFrame>`.
- * Players flip and match both pairs (Sun & Blossom) to complete.
- */
 function LanternPairsTutorial({
   onComplete,
   onSkip,
@@ -455,7 +433,6 @@ function LanternPairsTutorial({
       const card = TUTORIAL_CARDS[cardIndex];
       if (!card || matchedSymbols.includes(card.symbolId)) return;
 
-      // If a mismatch reveal is showing, let the player start a fresh pick right away.
       if (mismatching) {
         setMismatching(false);
         setLastWrong(false);
@@ -663,14 +640,12 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe preview countdown timer.
   useGameInterval(
     state.phase === 'preview' && !state.paused,
     () => {
@@ -690,7 +665,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe board countdown timer during active play.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -710,7 +684,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief 550ms mismatch reveal before flipping both cards facedown.
   useGameTimeout(
     state.phase === 'mismatch' && !state.paused,
     () => {
@@ -723,7 +696,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
     `mismatch-b${state.boardIndex}-f${state.boardFlips}`,
   );
 
-  // Brief celebration/summary beat after board clear or timeout.
   useGameTimeout(
     state.phase === 'board-complete' && !state.paused,
     () => {
@@ -741,7 +713,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
     [state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1017,7 +988,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
       }>
       {inSession && currentBoard !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live courtyard telemetry strip */}
           <View style={styles.telemetryRow}>
             {isPreview ? (
               <View
@@ -1127,7 +1097,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
             </View>
           </View>
 
-          {/* Preview or Board countdown progress bar */}
           <View
             testID={testId(GAME_ID, isPreview ? 'preview-bar' : 'board-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1146,7 +1115,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
             />
           </View>
 
-          {/* Sculpted Lantern Courtyard Card Grid */}
           <Animated.View
             testID={testId(GAME_ID, 'board-grid')}
             style={[
@@ -1202,7 +1170,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
               </View>
             ))}
 
-            {/* Board-complete / Timeout beat pill */}
             {state.phase === 'board-complete' && state.lastBoardOutcome !== null ? (
               <View
                 testID={testId(GAME_ID, 'board-outcome')}
@@ -1226,7 +1193,6 @@ export default function LanternPairsScreen(props: LanternPairsScreenProps = {}) 
             ) : null}
           </Animated.View>
 
-          {/* Optional "Ready Now" skip control during preview */}
           {isPreview ? (
             <Pressable
               testID={testId(GAME_ID, 'ready-now')}

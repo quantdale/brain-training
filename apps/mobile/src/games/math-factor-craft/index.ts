@@ -1,6 +1,3 @@
-/**
- * Prime Split (`math-factor-craft`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

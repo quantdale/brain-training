@@ -1,17 +1,3 @@
-/**
- * Workout Engine V2 — surfacing personalization reasons.
- *
- * The daily path's reasons come straight from the EXISTING personalize seam
- * (`explainPersonalizedWorkout` in `@/workout/personalize`, consumed
- * read-only — that file is owned by W07 and its API is frozen). Template
- * selections are classified locally but reuse the same reason vocabulary and
- * the same weak-domain threshold constant, so UI copy is uniform across both
- * workout kinds and a W07 threshold change flows through automatically.
- *
- * Pure and deterministic: same inputs → same reasons. Reasons never change a
- * selection; they only explain it (constitution §14 "explainable" queue).
- */
-
 import type { GameDefinition } from "@/sdk";
 import {
   STALE_DOMAIN_DAYS,
@@ -22,7 +8,6 @@ import {
 } from "./personalize";
 import type { WorkoutMetadata } from "./metadata";
 
-/** Indexes for fast classification inside {@link explainTemplateWorkout}. */
 function buildRatingIndex(domainRatings: readonly DomainRating[]): {
   ratingByDomain: Map<string, number>;
   updatedAtByDomain: Map<string, number>;
@@ -40,12 +25,6 @@ function buildRatingIndex(domainRatings: readonly DomainRating[]): {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Whether a domain rating is stale under `options`. Mirrors the private rule
- * in personalize.ts (`now - updatedAt > maxAgeDays`, strict inequality) so
- * both paths label identical ratings identically; keep the two aligned when
- * either changes.
- */
 function isStale(
   updatedAt: number | undefined,
   options: PersonalizeOptions,
@@ -57,12 +36,6 @@ function isStale(
   return options.nowMs - updatedAt > maxAgeDays * DAY_MS;
 }
 
-/**
- * Reasons for a TEMPLATE selection, in selection order, using the same
- * vocabulary as the daily explainer: excluded → weak-domain → stale-domain →
- * recency-avoided → selected. The focus template itself guarantees the
- * domain targeting, so reasons describe the PERSONALIZATION layer only.
- */
 export function explainTemplateWorkout(
   selection: readonly GameDefinition[],
   domainRatings: readonly DomainRating[],
@@ -114,15 +87,6 @@ export function explainTemplateWorkout(
   });
 }
 
-/**
- * Recorded creation-time reasons for a persisted instance, surfaced ONLY when
- * they still describe the instance's CURRENT selection: the recorded gameId
- * sequence must match `gameIds` one-for-one. Rerolls (which replace the
- * unplayed tail) and catalog reconciliation (which drops retired ids) change
- * `gameIds` after creation, so their rows degrade to null instead of showing
- * provenance that no longer matches what the player actually sees. Pure and
- * cheap — no db, no clock, no catalog access.
- */
 export function alignedRecordedReasons(
   gameIds: readonly string[],
   metadata: WorkoutMetadata | undefined,

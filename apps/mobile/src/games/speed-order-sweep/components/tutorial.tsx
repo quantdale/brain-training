@@ -1,17 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Order Sweep game.
- *
- * Three steps: a short explanation, a live demo on a real (small) board
- * (four deterministic tokens; a wrong tap replays the demo), and a completion
- * screen. Completion marks the tutorial done via the tutorial lifecycle; a
- * dev-only skip button (rendered by the parent only in dev builds) uses the
- * QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal sweep state without any setState-in-effect cascades
- * (same pattern as the tap-rush tutorial). The demo has no timer on purpose:
- * it teaches the ordering rule, not the time pressure.
- */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,7 +12,6 @@ import type { OrderSweepRound } from '../types';
 import { GameButton } from './button';
 import { TokenGrid } from './token-grid';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'speed-order-sweep-tutorial-demo-v1';
 const DEMO_COUNT = 4;
 const DEMO_COLUMNS = 2;
@@ -36,7 +21,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -105,7 +89,6 @@ interface DemoBoardProps {
   onSkip?: () => void;
 }
 
-/** One demo run: four tokens in ascending order; a wrong tap replays. */
 function DemoBoard({ attempt, onWrong, onDone, onSkip }: DemoBoardProps) {
   const [round] = useState<readonly OrderSweepRound[]>(() => [
     generateRound({
@@ -119,7 +102,6 @@ function DemoBoard({ attempt, onWrong, onDone, onSkip }: DemoBoardProps) {
   const [clearedCount, setClearedCount] = useState(0);
   const board = round[0];
   const completed = clearedCount >= board.order.length;
-  // The whole visible board may be swept in one native batch.
   const cursorRef = useRef({ clearedCount: 0, retired: false });
   useEffect(() => {
     const cursor = cursorRef.current;

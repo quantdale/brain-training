@@ -1,15 +1,3 @@
-/**
- * Pure game state machine for the Code Cracker game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the SDK
- * `SessionLifecycle`, tutorial state, and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -88,7 +76,6 @@ export function codeCrackerGameReducer(
         return state;
       }
       const params = codeCrackerParamsFromProfile(state.profile);
-      // Can't add more colors than the code length.
       if (state.currentGuess.length >= params.codeLength) {
         return state;
       }
@@ -110,11 +97,9 @@ export function codeCrackerGameReducer(
         return state;
       }
       const params = codeCrackerParamsFromProfile(state.profile);
-      // Must have a complete guess.
       if (state.currentGuess.length !== params.codeLength) {
         return state;
       }
-      // Can't exceed the guess budget.
       if (state.guessesUsed >= params.guessBudget) {
         return state;
       }
@@ -125,7 +110,6 @@ export function codeCrackerGameReducer(
       const roundSolved = feedback.exact === params.codeLength;
 
       if (roundSolved) {
-        // Round solved! Score it and move to roundResult.
         const score = state.stats.score + roundScore(params.guessBudget, guessesUsed);
         const streak = state.stats.streak + 1;
         const stats: CodeCrackerStats = {
@@ -151,7 +135,6 @@ export function codeCrackerGameReducer(
         };
       }
 
-      // Check if budget is exhausted.
       if (guessesUsed >= params.guessBudget) {
         const stats: CodeCrackerStats = {
           ...state.stats,
@@ -173,7 +156,6 @@ export function codeCrackerGameReducer(
         };
       }
 
-      // Normal guess: stay in input, clear current guess.
       return {
         ...state,
         roundGuesses: [...state.roundGuesses, entry],
@@ -189,7 +171,6 @@ export function codeCrackerGameReducer(
       const params = codeCrackerParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= params.rounds) {
-        // Last round played: the session finishes.
         return { ...state, phase: 'results', roundOutcome: null };
       }
       const solved = state.roundOutcome === 'solved';
@@ -212,9 +193,6 @@ export function codeCrackerGameReducer(
         ...state,
         phase: 'input',
         roundIndex: nextIndex,
-        // The screen, selection cap and submit guard all consume this profile.
-        // Publish the new round length atomically with its secret, while
-        // retaining the starting generator parameter for session provenance.
         profile: {
           ...state.profile,
           parameters: {
@@ -348,13 +326,6 @@ export function codeCrackerGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'logic-code-cracker');
 
     }

@@ -1,15 +1,3 @@
-/**
- * Tide Surge (`speed-high-low`) — Coral Currents Speed + Math game screen.
- *
- * Continuous rapid relative-magnitude sprint:
- *  - Coral Currents split tide stage shows a faded PREVIOUS buoy on the left
- *    and a bright glowing NOW buoy on the right (including quick 2-term add/sub
- *    expressions on upper tiers).
- *  - Instant `onPressIn` tactile 3D LOWER ↓ / HIGHER ↑ paddles with double-fire
- *    guard and Web arrow-key support.
- *  - Pause-safe per-trial timer bar, live streak flame & mean RT telemetry,
- *    and a real 7-step 3-up/1-down Adaptive staircase.
- */
 import {
   ArrowDown,
   ArrowUp,
@@ -111,16 +99,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface TideSurgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Coral Currents split tide stage showing the faded PREVIOUS buoy on the left
- * and the bright glowing NOW buoy on the right.
- */
 function TideBuoyStage({
   previousValue,
   displayText,
@@ -245,13 +227,11 @@ function TideBuoyStage({
           fill={`url(#${oceanGradId})`}
         />
 
-        {/* Luminous current surge ribbon */}
         <Path
           d="M 0 56 Q 88 34 170 54 T 340 46 L 340 76 Q 252 88 168 68 T 0 82 Z"
           fill={`url(#${crestGradId})`}
         />
 
-        {/* Coral Currents layered tide swells */}
         <Path
           d="M 0 140 Q 80 120 170 138 T 340 130 L 340 184 L 0 184 Z"
           fill={waveBack}
@@ -263,16 +243,13 @@ function TideBuoyStage({
           opacity={t.dark ? 0.55 : 0.24}
         />
 
-        {/* Subtle coral reef bubbles */}
         <Circle cx={30} cy={30} r={5} fill={coralAccent} opacity={t.dark ? 0.26 : 0.22} />
         <Circle cx={48} cy={20} r={2.8} fill="#FFFFFF" opacity={0.45} />
         <Circle cx={308} cy={32} r={6} fill={t.domains.speed.accent} opacity={0.24} />
         <Circle cx={292} cy={20} r={3} fill="#FFFFFF" opacity={0.45} />
       </Svg>
 
-      {/* Split Tide Buoy Stage: Left faded PREVIOUS -> Right bright glowing NOW */}
       <View style={styles.buoySplitRow}>
-        {/* Left Faded PREVIOUS Buoy */}
         <Animated.View
           testID={testId(GAME_ID, compact ? 'tutorial-prev-card' : 'prev-card')}
           style={[
@@ -315,7 +292,6 @@ function TideBuoyStage({
           </Text>
         </Animated.View>
 
-        {/* Surging Tide Connector */}
         <View
           style={[
             styles.flowConnector,
@@ -335,7 +311,6 @@ function TideBuoyStage({
           />
         </View>
 
-        {/* Right Bright Glowing NOW Buoy */}
         <Animated.View
           testID={testId(GAME_ID, compact ? 'tutorial-now-card' : 'now-card')}
           style={[
@@ -403,7 +378,6 @@ function TideBuoyStage({
         </Animated.View>
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -433,9 +407,6 @@ function TideBuoyStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D LOWER ↓ / HIGHER ↑ paddle with instant `onPressIn` and double-fire guard.
- */
 function HighLowPaddle({
   choice,
   onSelect,
@@ -619,11 +590,6 @@ function HighLowPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: prev `34` -> now `51` -> tap HIGHER
- * - Step 1: prev `51` -> now `48` -> tap LOWER
- */
 function TideSurgeTutorial({
   onComplete,
   onSkip,
@@ -782,7 +748,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Beat transition animations: PREVIOUS fades in gently, NOW pops in, miss shakes stage.
   const [prevOpacity] = useState(() => new Animated.Value(0.78));
   const [nowScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
@@ -856,14 +821,12 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -883,7 +846,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before surging in the next buoy reading.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -907,7 +869,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1056,7 +1017,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts: ArrowDown / ArrowLeft = LOWER, ArrowUp / ArrowRight = HIGHER.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1191,7 +1151,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1268,7 +1227,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1285,7 +1243,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
             />
           </View>
 
-          {/* Coral Currents Split Tide Buoy Stage */}
           <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
             <TideBuoyStage
               previousValue={currentTrial.previousValue}
@@ -1302,7 +1259,6 @@ export default function TideSurgeScreen(props: TideSurgeScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Tactile 3D LOWER / HIGHER paddles */}
           <HighLowPaddleRow
             onSelect={handleChoice}
             disabled={state.phase !== 'playing' || state.paused}

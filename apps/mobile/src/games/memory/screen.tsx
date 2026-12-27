@@ -1,16 +1,3 @@
-/**
- * MemoryScreen — flagship Memory game (Path, Reverse, Blind, and Timed modes).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1; upgraded in 084):
- * shared session lifecycle, auto-pause, tutorial/QA gating, intro/pause/results
- * chrome and the Android back-guard live in `@/components/game-host`; this
- * module owns the reducer wiring, committed-onset recall timing, reveal/timed
- * pacing, constellation trail rendering, and scoring/persistence.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels reveal and
- * timed-recall pacing; resuming re-schedules from the frozen remainder. The
- * board is covered by the opaque shared `PauseOverlay` while paused.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -80,17 +67,11 @@ const INPUT_PROMPTS: Readonly<Record<MemoryRoundMode, string>> = {
 };
 
 export interface MemoryScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Optional initial session mode (`mixed` by default). */
   initialMode?: MemorySessionMode;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -114,7 +95,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
 
   const stateRef = useRef(state);
   const deliveredPresses = useRef(new WeakSet<object>());
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -122,8 +102,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
   const applyGameplayAction = useCallback((action: Parameters<typeof memoryGameReducer>[1]) => {
     const current = stateRef.current;
     const next = memoryGameReducer(current, action);
-    // Claim accepted input before React commits, so rapid distinct presses
-    // read the next known slot and duplicate delivery cannot double score.
     stateRef.current = next;
     dispatch(action);
     return next === current ? null : next;
@@ -161,9 +139,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     [state.sequence, state.roundMode],
   );
 
-  // Committed-onset stamp for the recall (`input`) phase: fires synchronously
-  // after React commits the input board so timed-recall budgets never charge
-  // the player for render/layout latency.
   useLayoutEffect(() => {
     if (state.phase === 'input' && !state.paused && state.recallOnsetMs === null) {
       applyGameplayAction({
@@ -174,8 +149,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     }
   }, [state.phase, state.paused, state.recallOnsetMs, clock, renderedWindow, applyGameplayAction]);
 
-  // Wakeups follow the same absolute exposure deadline that the reducer
-  // checks. A queued or cancelled timer cannot advance a new tile early.
   const revealRemainingMs = Math.ceil(Math.max(0, state.revealDeadlineMs - clock.now()));
   useGameDeadlineTimeout(
     state.phase === 'reveal' && !state.paused,
@@ -185,7 +158,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     `reveal:${state.sessionId}:${state.roundIndex}:${state.revealedIndex}:${state.revealDeadlineMs}:${revealRemainingMs}`,
   );
 
-  // Timed recall countdown: pause-safe absolute deadline armed on committed onset.
   const timedRecallActive =
     state.phase === 'input' &&
     !state.paused &&
@@ -203,16 +175,12 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
   );
   useGameInterval(timedRecallActive, () => setTimerTick((tick) => tick + 1), 100);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -265,8 +233,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -309,7 +275,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls.
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -332,8 +297,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
           !isCurrentWindow(current, renderedWindow)) {
         return;
       }
-      // Native payload identity, rather than elapsed time or tile identity,
-      // separates duplicate delivery from a genuinely new physical press.
       const nativePress = event?.nativeEvent;
       if (nativePress == null || deliveredPresses.current.has(nativePress)) return;
       deliveredPresses.current.add(nativePress);
@@ -371,7 +334,6 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -383,12 +345,10 @@ export default function MemoryScreen(props: MemoryScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Tile visuals (see TileVisualState). Stable across per-round renders so
-  // the memoized grid skips tiles whose visual state is unchanged.
   const visualFor = useCallback(
     (index: number): TileVisualState => {
       if (state.phase === 'reveal') {

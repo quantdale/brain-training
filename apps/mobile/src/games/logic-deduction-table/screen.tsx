@@ -1,18 +1,3 @@
-/**
- * LogicDeductionScreen — the Deduction Table game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Deduction-Table-specific — the reducer wiring, the per-round
- * expiry timeout, the scoring/persistence pipeline, and the puzzle view. All
- * gameplay timing comes from the injectable SDK monotonic clock.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels the round
- * deadline; resuming re-arms the remaining budget. The screen is covered by
- * the opaque shared `PauseOverlay` and hidden from the accessibility tree
- * while paused, so the puzzle cannot be studied during a pause.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -60,15 +45,10 @@ import { GAME_ID, createInitialLogicDeductionState, type LogicDeductionAction } 
 import { SCORING_VERSION } from "./versions";
 
 export interface LogicDeductionScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -100,7 +80,6 @@ export default function LogicDeductionScreen(
     deliveredPresses.current.add(payload);
     return true;
   }, []);
-  // Retire rendered callbacks synchronously, before React commits a boundary.
   const dispatch = useCallback((action: LogicDeductionAction) => {
     const current = stateRef.current;
     const next = logicDeductionReducer(current, action);
@@ -118,8 +97,6 @@ export default function LogicDeductionScreen(
     clock,
     canPause: () => {
       const current = stateRef.current;
-      // Pause stays available on the expired-round feedback (roundResult) so
-      // the session header's Pause control is never a dead affordance (F-10a).
       return (current.phase === "question" || current.phase === "roundResult") && !current.paused;
     },
     onPause: () => dispatch({ type: "pause", nowMs: clock.now() }),
@@ -142,7 +119,6 @@ export default function LogicDeductionScreen(
     () => createLogicDeductionTutorialLifecycle(tutorialStore),
     [tutorialStore],
   );
-  // Construct the dev-only adapter inside the event; no state ref is read during render.
   const qaHooks = {
     forceWin: () => createLogicDeductionQaForceStateHooks(dispatch).forceWin(),
     forceLose: () => createLogicDeductionQaForceStateHooks(dispatch).forceLose(),
@@ -157,9 +133,6 @@ export default function LogicDeductionScreen(
   const inSession = state.phase === "question" || state.phase === "roundResult";
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // ---- Per-round expiry timer: fires once at the round deadline. Pausing
-  // deactivates the timeout (effect cleanup) and the reducer freezes the
-  // remaining budget; resuming re-arms a fresh timeout for whatever is left.
   useEffect(() => {
     if (state.phase !== 'question' || state.paused || state.tutorialOpen || state.roundDeadlineMs === null) return;
     let cancelled = false;
@@ -179,16 +152,12 @@ export default function LogicDeductionScreen(
     return () => { cancelled = true; clearTimeout(timer); };
   }, [state.phase, state.paused, state.tutorialOpen, state.roundDeadlineMs, ownsRenderedInput, clock, dispatch]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: "tutorial-open" });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== "results" ||
@@ -206,8 +175,6 @@ export default function LogicDeductionScreen(
     const pausedDurationMs = session.pausedDurationMs();
     const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
     const difficulty = state.difficulty ?? "normal";
-    // `state.params` carries the adaptive escalation applied by the reducer;
-    // the resolved profile is the immutable session-start baseline.
     const resolvedParams =
       state.params ?? logicDeductionParamsFromProfile(state.profile);
     const challengeRating = sessionChallengeRating(
@@ -253,9 +220,6 @@ export default function LogicDeductionScreen(
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // The record's structured difficulty is authoritative for the shared
-      // rating pipeline: it carries the final computed challenge rating and
-      // the params of the final (escalated) adaptive round.
       difficulty: {
         ...state.profile,
         challengeRating,
@@ -313,7 +277,6 @@ export default function LogicDeductionScreen(
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -374,7 +337,6 @@ export default function LogicDeductionScreen(
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     if (stateRef.current.phase !== 'intro') return;
     tutorial.requestReplay(GAME_ID);
@@ -387,13 +349,10 @@ export default function LogicDeductionScreen(
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: "tutorial-close" });
   }, [tutorial, dispatch]);
 
-  // ---- Option visuals. During the question every card is neutral (no hint);
-  // after scoring the true answer lights up, the player's own wrong pick is
-  // marked, and everything else mutes out.
   const visualFor = useCallback(
     (index: number): OptionVisualState => {
       if (state.phase === "question" || state.round === null) return "idle";
@@ -461,9 +420,6 @@ export default function LogicDeductionScreen(
               : undefined
           }
         >
-          {/* Single persistent ClueTable across question → roundResult so the
-              player's scratchpad marks and selected attribute tab survive the
-              verdict reveal instead of wiping on remount. */}
           <ClueTable
             key={`grid:${state.sessionId}:${state.roundIndex}`}
             round={state.round}
@@ -501,8 +457,6 @@ export default function LogicDeductionScreen(
               >
                 Answer within {budgetSeconds}s
               </ThemedText>
-              {/* Display only: the reducer's monotonic deadline (null while
-              paused, so resume remounts the bar at the true fraction). */}
               {!state.paused && state.roundDeadlineMs !== null ? (
                 <Countdown
                   key={`${state.sessionId}:${state.roundIndex}`}
@@ -721,8 +675,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: "46%",
   },
-  // Round verdict: soft verdict fill + verdict border + opaque glyph badge,
-  // so the outcome reads on the dense board without leaning on hue.
   verdict: {
     gap: Spacing.one,
     alignItems: "center",
@@ -736,7 +688,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.two,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.two,

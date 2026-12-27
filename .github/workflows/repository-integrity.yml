@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
@@ -44,9 +46,20 @@ jobs:
           node scripts/validate-secrets.mjs --check
 
       - name: Validate comment hygiene and monotonic ratchet
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          set -eu
           node scripts/validate-comments.mjs --self-test
-          node scripts/validate-comments.mjs --check
+          base="$EVENT_BEFORE"
+          if ! git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1; then
+            base="$PR_BASE_SHA"
+          fi
+          if ! git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          COMMENT_BUDGET_BASE_REF="$base" node scripts/validate-comments.mjs --check
 
       # Shell-hygiene guard for the `yes |` SIGPIPE / `|| true` masking
       # failure class that red-flagged the Android release gate (campaign 021).

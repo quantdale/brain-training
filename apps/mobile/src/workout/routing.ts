@@ -1,7 +1,6 @@
 import type { Href } from "expo-router";
 import type { WorkoutSessionProvenance } from "./session-provenance";
 
-/** Build a game route, carrying exact workout-leg ownership when applicable. */
 export function gameHref(
   gameId: string,
   provenance?: WorkoutSessionProvenance | null,

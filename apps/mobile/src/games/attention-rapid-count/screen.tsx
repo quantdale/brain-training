@@ -1,12 +1,3 @@
-/**
- * Flash Census (`attention-rapid-count`) — Brief-Flash Subitizing & Selective
- * Enumeration game screen.
- *
- * Flashes a non-overlapping constellation of Sunburst Canyon sky emblems inside
- * a sculpted `300×196` SVG canvas, clears the sky for exact-count recall across
- * 4 close numeric choices, then briefly re-illuminates the sky with target rings
- * so the player sees the exact census before the next round.
- */
 import { Check, Eye, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -99,9 +90,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface FlashCensusScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -160,7 +149,6 @@ function paletteForEmblem(kind: EmblemKind, dark: boolean): EmblemPalette {
   }
 }
 
-/** Sculpted SVG emblem centered at (0, 0) with radius ~11 SVG units. */
 function SkyEmblemGlyph({
   emblem,
   dark,
@@ -265,9 +253,6 @@ function SkyEmblemGlyph({
   );
 }
 
-/**
- * Target cue banner stating both shape and color explicitly for colorblind accessibility.
- */
 function TargetCueBanner({
   targetKind,
   distractorKind,
@@ -337,10 +322,6 @@ function TargetCueBanner({
   );
 }
 
-/**
- * Sculpted Sunburst Canyon Sky Canvas (`300×196` viewBox).
- * Displays emblems during `flash` and `feedback`, and clears cleanly during `answer`.
- */
 function CanyonSkyCanvas({
   emblems,
   showEmblems,
@@ -423,7 +404,6 @@ function CanyonSkyCanvas({
             </LinearGradient>
           </Defs>
 
-          {/* Canyon sky backdrop */}
           <Rect
             x={0}
             y={0}
@@ -432,10 +412,8 @@ function CanyonSkyCanvas({
             fill={`url(#${skyGradId})`}
           />
 
-          {/* Subtle horizon sunburst glow */}
           <Circle cx={150} cy={172} r={86} fill={`url(#${sunGlowId})`} />
 
-          {/* Distant canyon mesas */}
           <Path
             d="M 0 196 L 0 174 L 36 168 L 78 175 L 122 167 L 178 174 L 228 166 L 270 173 L 300 169 L 300 196 Z"
             fill={mesaBack}
@@ -445,7 +423,6 @@ function CanyonSkyCanvas({
             fill={mesaFront}
           />
 
-          {/* Non-overlapping flashed sky emblems */}
           {showEmblems
             ? emblems.map((emblem) => (
                 <SkyEmblemGlyph
@@ -459,7 +436,6 @@ function CanyonSkyCanvas({
             : null}
         </Svg>
 
-        {/* Answer-phase cleared sky prompt */}
         {!showEmblems ? (
           <View
             testID={testId(GAME_ID, 'sky-cleared-prompt')}
@@ -492,7 +468,6 @@ function CanyonSkyCanvas({
           </View>
         ) : null}
 
-        {/* Reveal-phase exact count pill */}
         {feedbackKind !== null ? (
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-feedback-pill' : 'round-feedback')}
@@ -527,9 +502,6 @@ function CanyonSkyCanvas({
 
 type OptionButtonTone = 'idle' | 'locked' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Large tactile 3D count choice button (`minHeight: 56`, `onPressIn` with double-fire guard).
- */
 function CountOptionButton({
   value,
   label,
@@ -666,11 +638,6 @@ const TUTORIAL_STEP_1_EMBLEMS: readonly SkyEmblem[] = Object.freeze([
   { id: 'tut1-d2', kind: 'blue-circle', isTarget: false, x: 228, y: 134, rotationDeg: 0 },
 ]);
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`:
- * - Step 0: Count 5 Golden Stars ★.
- * - Step 1: Count 4 Golden Stars ★ while ignoring 3 Blue Circles ●.
- */
 function FlashCensusTutorial({
   onComplete,
   onSkip,
@@ -924,14 +891,12 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe timer driving both `flash` exposure and `answer` response window.
   useGameInterval(
     (state.phase === 'flash' || state.phase === 'answer') && !state.paused,
     () => {
@@ -979,7 +944,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1124,7 +1088,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`..`4` map to the 4 count option slots during answer phase).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'answer' || state.paused || !currentRound) return;
@@ -1253,7 +1216,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Phase indicator + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1342,7 +1304,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
             </View>
           </View>
 
-          {/* Subtle flash / response countdown bar */}
           <View
             testID={testId(GAME_ID, state.phase === 'flash' ? 'flash-bar' : 'answer-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1357,7 +1318,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
             />
           </View>
 
-          {/* Explicit Shape + Color Target Cue Banner */}
           <TargetCueBanner
             targetKind={currentRound.targetKind}
             distractorKind={currentRound.distractorKind}
@@ -1365,7 +1325,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
             t={t}
           />
 
-          {/* Sunburst Canyon Sky Canvas */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1383,7 +1342,6 @@ export default function FlashCensusScreen(props: FlashCensusScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 Close Positive Integer Count Options (2x2 grid, minHeight: 56) */}
           <View
             testID={testId(GAME_ID, 'options')}
             style={styles.optionsGrid}>

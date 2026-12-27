@@ -1,19 +1,6 @@
-/**
- * Visual effects for equipped `accent` and `celebration` cosmetics (Change 081 / PR-21).
- *
- * Every accent palette is WCAG 2.1 AA contrast-verified in both light and dark
- * schemes (`text` ≥ 4.5:1 on surface/background, `base` ≥ 3:1 on surface,
- * `softText` ≥ 4.5:1 on `soft`, `on` ≥ 4.5:1 on `base`), so equipping a paid or
- * earned accent cosmetic visibly tints interactive surfaces without degrading
- * readability.
- *
- * The default accent (`cos-accent-indigo`) leaves the base theme palette
- * untouched so default renders and visual baselines stay identical.
- */
 import type { ColorFamily, ColorTheme } from '@/theme/tokens';
 
 export interface AccentCosmeticPalette extends ColorFamily {
-  /** Pressed/active variant of the accent (`accentStrong`). */
   readonly strong: string;
 }
 
@@ -22,10 +9,6 @@ export interface AccentCosmeticThemePair {
   readonly dark: AccentCosmeticPalette;
 }
 
-/**
- * Contrast-verified accent palettes for non-default `accent` cosmetics.
- * Keys match canonical IDs in `cosmetics/registry.ts`.
- */
 export const ACCENT_COSMETIC_PALETTES: Readonly<Record<string, AccentCosmeticThemePair>> =
   Object.freeze({
     'cos-accent-amber': Object.freeze({
@@ -84,13 +67,6 @@ export const ACCENT_COSMETIC_PALETTES: Readonly<Record<string, AccentCosmeticThe
     }),
   });
 
-/**
- * Apply an equipped `accent` cosmetic to a resolved `ColorTheme`.
- *
- * Returns `baseTheme` by reference when no custom accent is active (default
- * `cos-accent-indigo`, `undefined`, or unknown id), avoiding unnecessary
- * allocations and preserving default visual baselines.
- */
 export function applyAccentCosmetic(
   baseTheme: ColorTheme,
   mode: 'light' | 'dark',
@@ -115,17 +91,12 @@ export function applyAccentCosmetic(
   };
 }
 
-/** Visual presentation descriptor for an equipped `celebration` cosmetic. */
 export interface CelebrationCosmeticStyle {
   readonly id: string;
   readonly name: string;
-  /** Default emoji when a celebration event does not specify one. */
   readonly defaultEmoji: string;
-  /** Accent border color drawn around the dark overlay banner. */
   readonly borderColor: string;
-  /** Decorative flourish motif rendered on non-default celebration styles. */
   readonly flourish: string | null;
-  /** Short accessible badge label for non-default celebration styles. */
   readonly badgeLabel: string | null;
 }
 
@@ -159,7 +130,6 @@ export const CELEBRATION_COSMETIC_STYLES: Readonly<Record<string, CelebrationCos
     }),
   });
 
-/** Resolve the visual celebration style for an equipped `celebration` cosmetic id. */
 export function resolveCelebrationCosmeticStyle(
   celebrationCosmeticId?: string | null,
 ): CelebrationCosmeticStyle {

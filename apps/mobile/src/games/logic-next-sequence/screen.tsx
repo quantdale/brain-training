@@ -1,22 +1,3 @@
-/**
- * LogicScreen — the Next in Sequence game (Logic & Problem Solving).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Next-in-Sequence-specific — the reducer wiring, per-round
- * response-time measurement, the scoring/persistence pipeline, and the
- * puzzle view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer, so a round's
- * response time — measured as lifecycle elapsed time at answer minus the
- * elapsed time when the round began — never includes paused time. The puzzle
- * is covered by the opaque shared PauseOverlay and hidden from the
- * accessibility tree while paused.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -61,15 +42,10 @@ import { GAME_ID, createInitialLogicState } from './types';
 import { SCORING_VERSION } from './versions';
 
 export interface LogicScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -85,10 +61,8 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
   const [state, dispatch] = useReducer(logicGameReducer, undefined, createInitialLogicState);
 
   const stateRef = useRef(state);
-  /** Lifecycle elapsed time (ms) when the current question round began. */
   const roundStartElapsedRef = useRef(0);
 
-  // Keep a ref of the latest state for event handlers (AppState, timers).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -114,16 +88,6 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
   const inSession = state.phase === 'question' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // Capture the round's start time (lifecycle elapsed) whenever a question
-  // round begins. Pausing does not move the lifecycle elapsed time, so
-  // response = elapsed(at answer) - elapsed(at round start) excludes pauses.
-  // Keyed on the phase only (as before the GameHost migration):
-  // - `session` is a per-render object; adding it would re-run on every render
-  //   and reset the baseline mid-round. Its `elapsedMs` is a stable callback,
-  //   so the captured reference stays valid.
-  // - `state.paused` must NOT re-arm the baseline: on resume the lifecycle
-  //   clock continues where it froze, so the delta still covers pre-pause
-  //   thinking time while excluding the paused span itself.
   useEffect(() => {
     if (state.phase === 'question' && !state.paused) {
       roundStartElapsedRef.current = session.elapsedMs();
@@ -131,16 +95,12 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- capture round onset timestamp only on phase transitions
   }, [state.phase]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -178,8 +138,6 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeLogicResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Phase-2 seam: rating deltas are computed but unused while the shared
-    // hook is a no-op.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -194,10 +152,6 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // The record's structured difficulty is authoritative for the shared
-      // rating pipeline, so it must carry the final computed challenge rating
-      // (SDK difficulty contract: adaptive starts at 0.5 and the game adjusts
-      // it during play). The raw result keeps the same value for provenance.
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -238,7 +192,6 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -288,7 +241,6 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -300,13 +252,10 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Option visuals. Two stable resolvers; neither depends on per-tick
-  // state (this game has no tick timer during question/roundResult), so the
-  // memoized option list skips re-rendering when unrelated state changes.
   const idleVisualFor = useCallback((): OptionVisualState => 'idle', []);
   const visualFor = useCallback(
     (index: number): OptionVisualState => {
@@ -474,7 +423,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.two,
   },
-  // Results hero: the animated final score above the metric rows.
   resultsScore: {
     alignItems: 'center',
     gap: Spacing.one,

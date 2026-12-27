@@ -1,6 +1,3 @@
-/**
- * Parity Flip (`flexibility-odd-even-rule`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

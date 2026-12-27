@@ -1,6 +1,3 @@
-/**
- * Brevity Trim game module entry.
- */
 import { parseGameDefinitionJson, type GameDefinition } from '@/sdk';
 
 import gameJson from './game.json';

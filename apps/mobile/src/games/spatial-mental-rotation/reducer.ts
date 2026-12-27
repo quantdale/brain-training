@@ -1,21 +1,3 @@
-/**
- * Pure game state machine for the Mental Rotation game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the round-clock
- * polling, the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * Round timing model: the screen periodically dispatches `clock-tick` with
- * the time remaining in the round's budget, measured against the SDK
- * lifecycle's active (non-paused) elapsed time — pausing freezes the budget
- * automatically because the lifecycle clock freezes. The reducer only records
- * values and transitions on `remainingMs <= 0`; it never reads a clock.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -32,7 +14,6 @@ import type { SpatialAction, SpatialGameState, SpatialStats } from './types';
 
 export { createInitialSpatialState };
 
-/** Round parameters for the upcoming round, given the current state. */
 function nextRoundParams(
   state: SpatialGameState,
 ): { params: ReturnType<typeof spatialParamsFromProfile>; adaptivePosition: number } {
@@ -62,7 +43,6 @@ function nextRoundParams(
   return { params, adaptivePosition: state.adaptivePosition };
 }
 
-/** Generate the next round's content from the session seed (deterministic). */
 function buildRound(
   seed: string,
   roundIndex: number,
@@ -153,7 +133,6 @@ function reduceGameState(
         return state;
       }
       if (action.remainingMs <= 0) {
-        // Time budget expired: the round ends as a timeout without an answer.
         return {
           ...state,
           phase: 'roundResult',
@@ -176,8 +155,6 @@ function reduceGameState(
         return state;
       }
       const correct = action.answer === state.kind;
-      // The live caller supplies the actual input instant, not the last UI
-      // poll. At the exact deadline a tap is a timeout with no scored answer.
       const remaining = Math.min(state.timeBudgetMs, Math.max(0, action.remainingMs ?? state.timeRemainingMs));
       if (remaining <= 0) return spatialGameReducer(state, { type: 'clock-tick', remainingMs: 0 });
       if (correct) {
@@ -224,13 +201,9 @@ function reduceGameState(
       }
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= state.rounds) {
-        // Last round played: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', roundOutcome: null };
       }
       const { params, adaptivePosition } = nextRoundParams(state);
-      // `state.target` is still the PREVIOUS round's target here; the
-      // generator avoids repeating it (near-duplicate avoidance).
       const round = buildRound(state.seed, nextIndex, params, state.target, state.usedTargetKeys);
       return {
         ...state,
@@ -304,7 +277,6 @@ function reduceGameState(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
@@ -335,8 +307,6 @@ function reduceGameState(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // The in-flight round (play) counts as failed; a round already scored
-      // in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === 'roundResult' ? 0 : 1;
       return {
         ...state,
@@ -402,13 +372,6 @@ function reduceGameState(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'spatial-mental-rotation');
 
     }

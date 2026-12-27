@@ -1,11 +1,3 @@
-/**
- * Public entry point for the persistence layer.
- *
- * App startup must call `initDatabase()` exactly once (orchestrator wires
- * this into the app entry / root layout), then every consumer uses `getDb()`.
- * All persistence code lives under src/db; games and the Game SDK interact
- * only through this facade's typed repositories.
- */
 import { Platform } from 'react-native';
 import type { SQLiteAdapter } from './adapter';
 import { AchievementRepository } from './achievements';
@@ -76,9 +68,6 @@ export {
 } from './economy';
 export type { SpendInput, PurchaseStreakItemInput, PaidRerollInput } from './economy';
 
-// --- Repository query and batch helpers -------------------------------------
-// Pure query-building helpers and the safe batch primitive. Free functions
-// over any SQLiteAdapter — the adapter interface itself is unchanged.
 export {
   SQL_VARIABLE_CHUNK,
   DEFAULT_READ_LIMIT,
@@ -107,28 +96,16 @@ export { isValidSessionCursor } from './sessions';
 export type { RatingHistoryQuery } from './rating';
 export type { FavoriteEntry } from './favorites';
 
-// --- Progress read-projection types -----------------------------------------
-// Row shape of `SessionRepository.listProgressProjection` /
-// `listProgressProjectionByGame` (scalar columns + blob-derived metric
-// scalars extracted in SQLite; consumed by `analytics/projections.ts`).
 export type { SessionProgressRow } from './sessions';
 
-/** On-device database file name. */
 export const APP_DATABASE_NAME = 'brain-training.db';
 
 export interface AppDatabaseOptions {
-  /** Injectable clock (Unix epoch ms), used for profile/ledger timestamps. */
   now?: () => number;
-  /** Rating service applied by `completeSession` (see `RatingService`). */
   rating?: RatingService;
-  /**
-   * Injectable adapter opener. Defaults to the Expo native database;
-   * tests inject a disposable adapter to prove failed passes close up.
-   */
   createAdapter?: () => SQLiteAdapter;
 }
 
-/** Typed facade over the 10 repositories, bound to one connection. */
 export class AppDatabase {
   private readonly adapter: SQLiteAdapter;
   readonly profile: ProfileRepository;
@@ -157,38 +134,14 @@ export class AppDatabase {
     this.tutorials = new TutorialRepository(adapter, now);
   }
 
-  /**
-   * Run `fn` inside a single write transaction. `fn` receives the
-   * transaction connection, which every economy/claim repository call must use
-   * so all steps commit together or roll back as one. Transactions do not nest:
-   * calling this while a transaction is open throws a typed
-   * `SQLiteReentrantTransactionError` on BOTH backends rather than
-   * hanging the app on device or silently joining the outer transaction in
-   * tests. The guard is a precondition on the connection, not on this method.
-   */
   transaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
     return this.adapter.transaction(fn);
   }
 
-  /**
-   * Run `fn` inside a read-fenced transaction where concurrent root reads wait
-   * until the transaction commits or rolls back instead of observing
-   * uncommitted writes (e.g. `previewImport` dry runs).
-   */
   readFencedTransaction<T>(fn: (txn: SQLiteAdapter) => Promise<T>): Promise<T> {
     return runReadFencedTransaction(this.adapter, fn);
   }
 
-  /**
-   * Run a statement directly on the underlying connection, outside any
-   * transaction (for example, connection-level diagnostics). Use the supplied
-   * transaction adapter for statements inside a transaction, including DDL.
-   *
-   * This is a connection-level entry point, so reaching it from inside an open
-   * transaction body inherits the adapters' explicit re-entrancy rejection on
-   * both backends rather than deadlocking the write queue on device or
-   * silently joining the transaction in tests.
-   */
   rawExec(sql: string): Promise<void> {
     return this.adapter.exec(sql);
   }
@@ -198,19 +151,6 @@ let instance: AppDatabase | null = null;
 let instanceAdapter: SQLiteAdapter | null = null;
 let initializationPromise: Promise<AppDatabase> | null = null;
 
-/**
- * Open the app database, migrate it to SCHEMA_VERSION and ensure the
- * singleton profile exists. Call once at app startup (e.g. from the root
- * route layout before rendering).
- *
- * Idempotent: once a pass has succeeded the live singleton is returned
- * untouched. Concurrent startup calls share one in-flight pass so React
- * runtime remounts cannot initialize the same native file concurrently, and a
- * retry after a later bootstrap stage failed must never open a SECOND native
- * connection — the first one is still open and owned by `instance`, so
- * re-opening would leak it and split the write queue across two handles for
- * the same file.
- */
 export async function initDatabase(options: AppDatabaseOptions = {}): Promise<AppDatabase> {
   if (instance) {
     return instance;
@@ -218,10 +158,6 @@ export async function initDatabase(options: AppDatabaseOptions = {}): Promise<Ap
 
   if (!initializationPromise) {
     initializationPromise = initializeDatabase(options).catch((error: unknown) => {
-      // Only a rejected pass is retryable: clear the in-flight promise so the
-      // next call opens a fresh adapter (the failed one is closed inside
-      // `initializeDatabase`). A fulfilled promise stays cached behind the
-      // `instance` guard above instead of being cleared.
       initializationPromise = null;
       throw error;
     });
@@ -229,7 +165,6 @@ export async function initDatabase(options: AppDatabaseOptions = {}): Promise<Ap
   return initializationPromise;
 }
 
-/** Perform one startup pass; concurrent callers are coalesced by initDatabase. */
 async function initializeDatabase(options: AppDatabaseOptions): Promise<AppDatabase> {
   const runtime = !options.createAdapter && Platform.OS === 'web' ? 'expo-web' : 'native';
   const adapter = options.createAdapter?.() ??
@@ -237,39 +172,20 @@ async function initializeDatabase(options: AppDatabaseOptions): Promise<AppDatab
   try {
     await initializeConnection(adapter, runtime);
     await runMigrations(adapter);
-    // Self-heal any schema guard lost to a crash during a previous
-    // replace-import/wipe (drop-then-recreate window). No-op on healthy DBs.
     await ensureSchemaGuards(adapter);
-    // Purge definitionally-corrupt empty workout rows (any status) so
-    // `countCompleted` can never include them. No-op on healthy DBs; healthy
-    // rows are never touched.
     await deleteEmptyWorkoutInstances(adapter);
-    // Repair a resume position left behind by a process death between a
-    // session commit and its one-shot leg advance. Walk-forward only over legs
-    // a persisted session or an explicit skip proves are settled, so it can
-    // never skip past work the player owes. Idempotent, reward-free, and a
-    // no-op on healthy rows.
     await reconcileWorkoutPositions(adapter);
     const app = new AppDatabase(adapter, options);
-    await app.profile.ensureExists(); // create-on-first-launch
+    await app.profile.ensureExists();
     instance = app;
     instanceAdapter = adapter;
     return app;
   } catch (error) {
-    // A failed pass must not leak its native connection: bootstrap retry
-    // would otherwise stack connections against the same file.
-    // Best-effort — a half-opened handle may already be unusable.
     await adapter.close().catch(() => {});
     throw error;
   }
 }
 
-/**
- * Test-only reset: closes the singleton connection and clears module state so
- * a suite can build a fresh database per test (the Node in-memory backend is
- * discarded per test). Never call from product code; `initDatabase` is
- * idempotent by design for the app runtime.
- */
 export async function resetDatabaseForTests(): Promise<void> {
   const adapter = instanceAdapter;
   instance = null;
@@ -280,7 +196,6 @@ export async function resetDatabaseForTests(): Promise<void> {
   }
 }
 
-/** Access the initialized database; throws when initDatabase() was not run. */
 export function getDb(): AppDatabase {
   if (!instance) {
     throw new Error('Database not initialized — call initDatabase() once at app startup');

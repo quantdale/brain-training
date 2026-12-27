@@ -1,23 +1,3 @@
-/**
- * SymbolTrackerScreen — the Symbol Tracker game (multiple-object identity
- * tracking variant).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Symbol-Tracker-specific — the reducer wiring, the observe
- * pacing timer, the scoring/persistence pipeline, and the board view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels both
- * windows' pacing; resuming continues each remaining window via active-time
- * accumulation (the observe reveal and the respond budget share the exact
- * same freeze-and-continue convention). The board is covered by the opaque
- * shared PauseOverlay and hidden from the accessibility tree while paused, so
- * the answer cannot be read off the UI during a pause.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -73,19 +53,13 @@ import { freezeWindow, readWindowElapsed } from './observed-window';
 import type { ObservedWindow } from './observed-window';
 
 export interface SymbolTrackerScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Rendering/expiry-notice cadence only; measured exposure owns the budget. */
 const OBSERVE_TICK_MS = 100;
 
 export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}) {
@@ -113,8 +87,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
   const windowRef = useRef<ObservedWindow | null>(null);
   const presentedCueRef = useRef<ResultContinuationStamp | null>(null);
   const deliveredPresses = useRef(new WeakSet<object>());
-  // Claim selection, submit and lifecycle boundaries synchronously while
-  // keeping distinct known-symbol taps valid within one React batch.
   const dispatch = useCallback((action: SymbolTrackerAction) => {
     const current = stateRef.current;
     const next = symbolTrackerGameReducer(current, action);
@@ -182,9 +154,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
   const isLastRound = state.roundIndex + 1 >= rounds;
 
   const respondDeadlineMs = params?.respondDeadlineMs ?? 7000;
-  // Display only: mirrors the respond window's active-time accounting below
-  // (runs while respond is live, frozen across pause/tutorial, reset per
-  // round), so the bar shows the true remaining time after a resume.
   const respondCountdownDeadlineMs = useWindowDeadline(
     state.phase === 'respond' && !state.paused && !state.tutorialOpen,
     respondDeadlineMs,
@@ -194,8 +163,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
   const renderedCue = useMemo<ResultContinuationStamp>(() => ({ sessionId: state.sessionId, roundIndex: state.roundIndex, phase: state.phase, epoch: state.continuationEpoch }), [state.sessionId, state.roundIndex, state.phase, state.continuationEpoch]);
   const readStatus = session.status;
 
-  // The highlighted board and then the scrambled board each receive their
-  // own exposure from display commit, even when the preceding JS task stalls.
   useLayoutEffect(() => {
     if ((state.phase !== 'observe' && state.phase !== 'respond') || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
     const previous = windowRef.current;
@@ -239,7 +206,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     return () => { cancelled = true; clearInterval(interval); };
   }, [state.phase, state.paused, state.tutorialOpen, renderedCue, observeKey, observeMs, respondDeadlineMs, clock, readStatus, dispatch]);
 
-  // Smooth 60fps MOT interpolation during the observe phase (pauses cleanly).
   useEffect(() => {
     if (state.phase !== 'observe' || state.paused || state.tutorialOpen) return;
     const observed = windowRef.current;
@@ -270,14 +236,12 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     };
   }, [state.phase, state.paused, state.tutorialOpen, observeKey, observeMs, clock]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Round outcome audio/haptics (canonical feedback events only).
   useEffect(() => {
     if (state.roundOutcome === 'passed') {
       liveAudioHaptics.feedback('correct');
@@ -286,9 +250,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     }
   }, [state.roundOutcome]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -347,8 +308,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -393,7 +352,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -425,7 +383,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
       dispatch({ type: 'respond-deadline', stamp: renderedCue });
       return;
     }
-    // Empty, stale and duplicate deliveries produce no optimistic tap cue.
     if (dispatch({ type: 'tap-cell', index, stamp: renderedCue }) !== null) liveAudioHaptics.feedback('tap');
   }, [renderedCue, readStatus, clock, respondDeadlineMs, dispatch]);
 
@@ -442,8 +399,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
   const handleStart = useCallback(() => {
     const current = stateRef.current;
     if ((current.phase !== "intro" && current.phase !== "results") || current.paused || current.tutorialOpen) return;
-    // A result may be claimed before its finalization effect commits.
-    // Restart only after the old SDK lifecycle is terminal, never replace it.
     const status = session.status();
     if (status !== null && status !== 'completed' && status !== 'abandoned') return;
     const seed = current.seedOverride ?? resolveSessionSeed(sessionSeed);
@@ -458,7 +413,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -474,9 +428,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Cell visuals. Stable across per-round re-renders; depends only on
-  // round-transition state, never on observe ticks, so the memoized board skips
-  // re-rendering cells whose visual is unchanged.
   const visualFor = useCallback(
     (index: number): CellVisualState => {
       if (state.phase === 'observe') {
@@ -502,7 +453,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
           return 'correct';
         }
         if (isTracked) {
-          // AT-07: missed tracked target uses amber dashed ring, never green ✓.
           return 'missed';
         }
         return 'idle';
@@ -716,7 +666,6 @@ export default function SymbolTrackerScreen(props: SymbolTrackerScreenProps = {}
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Count-up final score beside the existing rows; StatRows stay untouched. */}
           <View
             style={styles.scoreHero}
             accessibilityLabel={`Final score ${state.stats.score}`}>

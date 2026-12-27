@@ -1,19 +1,3 @@
-/**
- * Silhouette Fit (`spatial-tangram-fit`) — 2D Polyomino Cavity Completion &
- * Mental Rotation Fit screen.
- *
- * Inspired by Monument Valley's Escher Citadel stonework:
- *  - Sculpted sunlit sandstone courtyard tiles surround a recessed dark slate
- *    polyomino cavity.
- *  - Below the courtyard, a 2×2 grid of 4 crisp SVG polyomino option cards
- *    (`minHeight >= 74`) invites the player to pick the unique piece that seals
- *    the cavity completely.
- *  - On rotation tiers (Adaptive Tiers 3–6, Normal/Hard/Expert), the matching
- *    piece is rotated 90°/180°/270° with a clear `↻ Rotate mentally to fit` cue,
- *    while all 3 distractors are verified non-congruent under every planar
- *    rotation (including mirror-lure distractors on Level 6 / Expert).
- *  - On feedback, the emerald solution piece snaps directly into the cavity.
- */
 import { Check, Flame, RotateCw, Sparkles, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -98,9 +82,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface SilhouetteFitScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -150,7 +132,6 @@ function resolveOptionVisual(
     };
   }
 
-  // Distinct calm Escher Citadel stone/mineral hues per card slot.
   if (t.dark) {
     switch (slot) {
       case 'A':
@@ -256,9 +237,6 @@ function resolveOptionVisual(
   }
 }
 
-/**
- * Crisp sculpted SVG polyomino preview rendered inside each 2×2 option card.
- */
 function PolyominoOptionSvg({
   cells,
   cols,
@@ -308,7 +286,6 @@ function PolyominoOptionSvg({
               rx={2}
               fill={visual.pieceFill}
             />
-            {/* Top-left sunlit stone bevel */}
             {!hasTop ? (
               <Rect
                 x={x + 1}
@@ -329,7 +306,6 @@ function PolyominoOptionSvg({
                 opacity={0.55}
               />
             ) : null}
-            {/* Bottom-right carved stone lip */}
             {!hasBottom ? (
               <Rect
                 x={x + 1}
@@ -350,7 +326,6 @@ function PolyominoOptionSvg({
                 opacity={0.68}
               />
             ) : null}
-            {/* Subtle tile seam & outer perimeter */}
             <Rect
               x={x + 0.5}
               y={y + 0.5}
@@ -369,11 +344,6 @@ function PolyominoOptionSvg({
   );
 }
 
-/**
- * Sculpted Escher Citadel stone-frame SVG stage displaying sunlit sandstone
- * tiles around the recessed dark slate cavity. On feedback, snaps the emerald
- * solution piece cleanly into the cavity.
- */
 function CourtyardStage({
   round,
   feedbackKind,
@@ -402,7 +372,6 @@ function CourtyardStage({
   const blueprintGrid = t.dark ? 'rgba(148, 178, 255, 0.11)' : 'rgba(65, 86, 155, 0.09)';
   const blueprintCorner = t.dark ? 'rgba(255, 212, 121, 0.48)' : 'rgba(164, 114, 52, 0.45)';
 
-  // Escher Citadel stone & recessed cavity palette
   const plinthFill = t.dark ? '#232C52' : '#D2BC99';
   const plinthStroke = t.dark ? '#43548C' : '#A6885E';
   const stoneFill = t.dark ? '#384673' : '#EFE0C6';
@@ -464,7 +433,6 @@ function CourtyardStage({
           borderWidth: feedbackKind !== null ? 2 : 1.5,
         },
       ]}>
-      {/* Architectural Escher Citadel blueprint backdrop */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 300 240" preserveAspectRatio="none">
           <Rect x={0} y={0} width={300} height={240} fill={blueprintBg} />
@@ -497,7 +465,6 @@ function CourtyardStage({
         </Svg>
       </View>
 
-      {/* Top prompt / mental-rotation cue chip */}
       <View style={[styles.promptChipRow, { pointerEvents: 'none' }]}>
         <View
           testID={testId(
@@ -539,11 +506,9 @@ function CourtyardStage({
         </View>
       </View>
 
-      {/* Centered Sculpted Stone Courtyard with Recessed Cavity */}
       <View style={styles.courtyardCenterStage}>
         <View style={{ width: svgW, height: svgH, position: 'relative' }}>
           <Svg width={svgW} height={svgH} viewBox={`0 0 ${svgW} ${svgH}`}>
-            {/* Outer carved Citadel stone plinth */}
             <Rect
               x={1}
               y={1}
@@ -555,7 +520,6 @@ function CourtyardStage({
               strokeWidth={2}
             />
 
-            {/* Courtyard Grid: Sunlit Sandstone Tiles vs Recessed Dark Slate Cavity */}
             {gridCells.map(({ col, row, cavity }) => {
               const x = framePad + col * cellSize;
               const y = framePad + row * cellSize;
@@ -571,7 +535,6 @@ function CourtyardStage({
                       rx={4}
                       fill={stoneFill}
                     />
-                    {/* Top & left sunlit sandstone bevel */}
                     <Rect
                       x={x + 2}
                       y={y + 2}
@@ -590,7 +553,6 @@ function CourtyardStage({
                       fill={stoneTop}
                       opacity={0.55}
                     />
-                    {/* Bottom & right carved sandstone bevel */}
                     <Rect
                       x={x + 2}
                       y={y + cellSize - 6}
@@ -630,9 +592,7 @@ function CourtyardStage({
 
               return (
                 <G key={`cavity-${col}-${row}`}>
-                  {/* Deep recessed dark slate cavity floor */}
                   <Rect x={x} y={y} width={cellSize} height={cellSize} fill={cavityFill} />
-                  {/* Inner recessed shadow lips along exposed stone walls */}
                   {wallTop ? (
                     <Rect
                       x={x}
@@ -653,7 +613,6 @@ function CourtyardStage({
                       opacity={0.82}
                     />
                   ) : null}
-                  {/* Subtle unit sub-grid lines inside cavity so cell counts read effortlessly */}
                   <Rect
                     x={x + 0.5}
                     y={y + 0.5}
@@ -663,7 +622,6 @@ function CourtyardStage({
                     stroke={cavitySubgrid}
                     strokeWidth={1}
                   />
-                  {/* Crisp golden/slate rim around exterior cavity silhouette */}
                   {wallTop ? (
                     <Line
                       x1={x}
@@ -709,7 +667,6 @@ function CourtyardStage({
             })}
           </Svg>
 
-          {/* Animated emerald solution piece snapping directly into the cavity on feedback */}
           {showSolution ? (
             <Animated.View
               testID={testId(GAME_ID, testIdPrefix, 'cavity-solution')}
@@ -799,7 +756,6 @@ function CourtyardStage({
         </View>
       </View>
 
-      {/* Post-answer feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -835,9 +791,6 @@ function CourtyardStage({
   );
 }
 
-/**
- * Single tactile 3D SVG polyomino option card (`minHeight >= 74`).
- */
 function PolyominoOptionCard({
   option,
   onPress,
@@ -906,7 +859,6 @@ function PolyominoOptionCard({
             transform: [{ translateY: pressY }],
           },
         ]}>
-        {/* Corner slot label */}
         <View
           style={[
             styles.optionSlotBadge,
@@ -921,7 +873,6 @@ function PolyominoOptionCard({
           </Text>
         </View>
 
-        {/* Centered SVG polyomino silhouette */}
         <View style={[styles.optionSvgCenter, { pointerEvents: 'none' }]}>
           <PolyominoOptionSvg
             cells={option.cells}
@@ -932,7 +883,6 @@ function PolyominoOptionCard({
           />
         </View>
 
-        {/* Feedback corner check / X */}
         {tone === 'correct' || tone === 'hint' ? (
           <View
             style={[
@@ -955,9 +905,6 @@ function PolyominoOptionCard({
   );
 }
 
-/**
- * 2×2 grid of 4 crisp SVG polyomino option cards (`A`, `B`, `C`, `D`).
- */
 function OptionCardGrid({
   options,
   onSelectSlot,
@@ -1072,11 +1019,6 @@ const TUTORIAL_Z_SHAPE: readonly PolyominoCell[] = [
   { col: 2, row: 1 },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: L-tetromino cavity unrotated (answer at slot `B`).
- *  - Step 1: L-tetromino cavity rotated 90° clockwise (answer at slot `C`), with mirror-L lure.
- */
 function SilhouetteFitTutorial({
   onComplete,
   onSkip,
@@ -1366,14 +1308,12 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1393,7 +1333,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next courtyard cavity.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1414,7 +1353,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1562,7 +1500,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`A`–`D` or `1`–`4`) for desktop accessibility.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1680,7 +1617,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1729,7 +1665,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1744,7 +1679,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
             />
           </View>
 
-          {/* Escher Citadel Stone-Frame Courtyard Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1759,7 +1693,6 @@ export default function SilhouetteFitScreen(props: SilhouetteFitScreenProps = {}
             />
           </Animated.View>
 
-          {/* 2×2 Grid of 4 Crisp SVG Polyomino Option Cards */}
           <OptionCardGrid
             options={currentRound.options}
             onSelectSlot={handleSelectSlot}

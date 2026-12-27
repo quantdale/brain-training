@@ -1,51 +1,26 @@
-/**
- * Category (domain) comparison for Progress V2: one comparable row per
- * cognitive domain combining what the rating system stored with what the
- * session history shows inside a window.
- *
- * Ratings/movement come straight from `DomainInsight` (already derived from the
- * append-only rating history); session counts, average/best normalized results
- * and last-played come from in-window sessions mapped to their game's primary
- * category — the same single-domain attribution rule as `training-balance`, so
- * the two views always agree. Rows are sorted by in-window sessions desc, then
- * canonical domain order.
- */
-
 import type { GameSessionRecord } from '@/db';
 
 import type { DomainInsight } from './domain-insights';
 import { filterByWindow } from './windows';
 import type { Direction, DomainStatus, TimeWindowKey } from './types';
 
-/** One domain's comparable row. */
 export interface CategoryComparisonRow {
   domain: string;
-  /** Current rating (`null` for an unseen domain). */
   rating: number | null;
   status: DomainStatus;
-  /** Net in-window rating movement (0 when none). */
   movement: number;
   direction: Direction;
-  /** In-window sessions attributed to this domain via its primary category. */
   sessions: number;
-  /** Mean in-window normalized result (`null` when no sessions). */
   avgNormalized: number | null;
-  /** Best in-window normalized result (`null` when no sessions). */
   bestNormalized: number | null;
-  /** Most recent in-window completion (`null` when no sessions). */
   lastCompletedAt: number | null;
 }
 
 export interface CategoryComparison {
   rows: CategoryComparisonRow[];
-  /** Total in-window sessions that could be attributed to any known domain. */
   mappedSessions: number;
 }
 
-/**
- * Build the comparison. `resolveDomain(gameId)` returns the game's primary
- * category or `null` when unknown (registry lookup at the call site).
- */
 export function buildCategoryComparison(args: {
   insights: readonly DomainInsight[];
   sessions: readonly GameSessionRecord[];
@@ -56,7 +31,6 @@ export function buildCategoryComparison(args: {
   const { insights, sessions, resolveDomain, nowMs, windowKey } = args;
   const inWindow = filterByWindow(sessions, nowMs, windowKey);
 
-  // Per-domain session stats from primary-category attribution only.
   const counts = new Map<string, number>();
   const sums = new Map<string, number>();
   const bests = new Map<string, number>();

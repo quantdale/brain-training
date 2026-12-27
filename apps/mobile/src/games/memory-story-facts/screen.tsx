@@ -1,17 +1,3 @@
-/**
- * Chronicle Recall (`memory-story-facts`) — Blossom Lanterns episodic fact-binding screen.
- *
- * - Study phase: presents a structured Blossom Lantern parchment travel log with 1 or 2
- *   traveler cards (crisp bold attribute rows — no prose walls), a countdown bar, and a
- *   `Ready` button to skip remaining study time.
- * - Recall phase: closes the chronicle and asks a targeted binding question with a 2×2
- *   grid of sculpted choice buttons (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- * - Feedback beat: highlights the correct binding (and identifies source-monitoring lures
- *   when the other traveler's attribute was chosen) before advancing automatically.
- * - Interactive 2-step `<TutorialFrame>`:
- *   - Step 0: 1-traveler card (Elena / Kyoto / Brass Compass) -> recall item.
- *   - Step 1: 2-traveler binding card (Kenji vs Nora) -> recall Kenji's city.
- */
 import {
   ArrowRight,
   BookOpen,
@@ -114,15 +100,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ChronicleRecallScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/** Small Blossom Lantern emblem for parchment chronicle headers. */
 function LanternEmblem({ color, glow }: { readonly color: string; readonly glow: string }) {
   return (
     <View
@@ -165,7 +148,6 @@ function AttributeIcon({
   }
 }
 
-/** Structured Blossom Lantern parchment card listing 1 or 2 travelers and crisp fact rows. */
 function ChronicleStudyCard({
   entries,
   compact = false,
@@ -315,7 +297,6 @@ function ChronicleStudyCard({
   );
 }
 
-/** Closed parchment recall prompt card asking the targeted binding question. */
 function ChronicleQuestionCard({
   question,
   targetAttribute,
@@ -468,7 +449,6 @@ function ChronicleQuestionCard({
   );
 }
 
-/** Sculpted 3D recall choice button (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`). */
 function ChoiceButton({
   choice,
   onSelect,
@@ -586,7 +566,6 @@ function ChoiceButton({
   );
 }
 
-/** 2×2 grid of sculpted answer choices. */
 function ChoiceGrid({
   choices,
   onSelectIndex,
@@ -651,11 +630,6 @@ function ChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- * - Step 0: 1-traveler card (Elena / Kyoto / Brass Compass) -> recall item.
- * - Step 1: 2-traveler binding card (Kenji vs Nora) -> recall Kenji's city.
- */
 function ChronicleRecallTutorial({
   onComplete,
   onSkip,
@@ -884,7 +858,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
   const inSession =
     state.phase === 'study' || state.phase === 'recall' || state.phase === 'feedback';
 
-  // Crisp entry spring when a chronicle card or recall prompt appears.
   useEffect(() => {
     if ((state.phase !== 'study' && state.phase !== 'recall') || reducedMotion) {
       cardScale.setValue(1);
@@ -901,7 +874,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
     return () => anim.stop();
   }, [cardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // Subtle horizontal shake on a recall miss.
   useEffect(() => {
     if (!state.lastFeedback || state.lastFeedback.correct || reducedMotion) {
       shakeX.setValue(0);
@@ -931,14 +903,12 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe study countdown timer.
   useGameInterval(
     state.phase === 'study' && !state.paused,
     () => {
@@ -955,7 +925,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next chronicle or results.
   const feedbackDurationMs = state.lastFeedback?.correct
     ? CORRECT_FEEDBACK_MS
     : MISS_FEEDBACK_MS;
@@ -977,7 +946,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
     [state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1128,7 +1096,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts: Enter/Space to skip study; 1-4 to pick recall choices.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.paused) return;
@@ -1257,7 +1224,6 @@ export default function ChronicleRecallScreen(props: ChronicleRecallScreenProps 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}

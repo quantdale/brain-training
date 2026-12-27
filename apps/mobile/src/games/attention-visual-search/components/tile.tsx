@@ -1,16 +1,3 @@
-/**
- * Tile — one grid cell of the Visual Search conjunction board.
- *
- * Visual states:
- * - `idle` / `target`: live play cell on neutral `theme.surface` rendering its
- *   `ConjunctionGlyph` (shape + CVD-safe tone/pattern). Both target and
- *   distractors share identical neutral tile chrome so there is no O(1) color
- *   pop-out (AT-05).
- * - `selected`: correctly tapped target (emerald soft fill + border + ✓ badge).
- * - `reveal`: missed target revealed on a failed/timed-out round (amber soft
- *   fill + border).
- * - `error`: wrongly tapped distractor (danger soft fill + border + ✕ badge).
- */
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -34,17 +21,12 @@ export type TileVisualState = 'idle' | 'target' | 'selected' | 'reveal' | 'error
 const FALLBACK_ITEM: ConjunctionItem = { shape: 'circle', tone: 'cobalt' };
 
 export interface TileProps {
-  /** 0-based tile index; also the stable part of the semantic testID. */
   index: number;
-  /** Conjunction stimulus rendered inside this cell (conjunction rounds). */
   item?: ConjunctionItem;
-  /** Structural anomaly spec rendered inside this cell (anomaly rounds). */
   anomalySpec?: AnomalyGlyphSpec;
   visual: TileVisualState;
   disabled?: boolean;
-  /** Responsive glyph size in dp (~55–62% of the rendered tile size). */
   glyphSize?: number;
-  /** Stable tap handler supplied by the grid (avoids per-render closures). */
   onPressTile?: (index: number, event?: GestureResponderEvent) => void;
 }
 
@@ -86,7 +68,6 @@ export const Tile = memo(function Tile({
         ? { icon: 'close' as const, backgroundColor: theme.danger, color: theme.dangerOn }
         : null;
 
-  // Describe the visible structural features (never classify "target" or "odd").
   const appearance = anomalySpec ? describeAnomalyGlyph(anomalySpec) : describeConjunctionItem(item);
   const verdictSuffix =
     visual === 'error' ? ', incorrect' : visual === 'reveal' ? ', missed match' : '';

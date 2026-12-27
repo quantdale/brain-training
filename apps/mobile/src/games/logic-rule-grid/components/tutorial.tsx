@@ -1,10 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Rule Grid game.
- *
- * Three steps: a short explanation of the Latin-square rule, an interactive
- * 3×3 practice where the player deduces and taps the missing center symbol
- * using row/column crosshairs, and a completion screen.
- */
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -17,7 +10,6 @@ import { generateSquare } from '../generator';
 import { GAME_ID } from '../types';
 import { Grid } from './grid';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'rule-grid-tutorial-demo-v1';
 const DEMO_SIZE = 3;
 
@@ -25,7 +17,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -36,7 +27,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 
   const demo = useMemo(() => {
     const square = generateSquare(DEMO_SIZE, createRng(TUTORIAL_DEMO_SEED));
-    const blankIndex = 4; // center cell
+    const blankIndex = 4;
     const blankRow = Math.floor(blankIndex / DEMO_SIZE);
     const blankCol = blankIndex % DEMO_SIZE;
     const answer = square[blankRow][blankCol];

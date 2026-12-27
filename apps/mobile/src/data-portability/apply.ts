@@ -1,27 +1,3 @@
-/**
- * Import application: write a validated backup into the live database.
- *
- * Two modes (constitution §7: "merge or replace restore with validation/
- * preview"):
- *
- *  - `merge`  — additive and idempotent. Sessions are keyed by id (INSERT OR
- *               IGNORE), economy/rating/xp rows are deduplicated by natural
- *               keys, and conflicted value rows (ratings, progress, unlocks,
- *               workouts) take the "best"/latest value. The profile is always
- *               written under the local singleton id and its cosmetics merge
- *               monotonically (`owned` is unioned — a merge never disowns a
- *               cosmetic the device earned). Re-importing the same backup is a
- *               no-op beyond what it first added.
- *  - `replace`— clears all user data first (append-only triggers are
- *               temporarily disabled for the clear only), then inserts the
- *               entire backup. The whole operation runs in one transaction, so
- *               a failure leaves the database exactly as it was.
- *
- * The clear path temporarily drops the connection's triggers and recreates
- * them in a `finally`, so a half-failed replace never leaves the shared
- * connection without its integrity guards.
- */
-
 import {
   LOCAL_PROFILE_ID,
   type AppDatabase,
@@ -53,21 +29,10 @@ function parseStoredProfileSettings(text: string): NonNullable<BackupData['profi
       return { ...settings };
     }
   } catch {
-    // A malformed local settings cell cannot contribute to the merge.
   }
   return {};
 }
 
-/**
- * Drop within-backup duplicate rows keyed by a stable natural key, keeping the
- * FIRST occurrence. Used to make import resilient to a slightly-corrupt backup
- * (e.g. accidental duplicate entries) and to prevent a replace import from
- * tripping the partial unique index on `currency_ledger.operation_id`.
- *
- * Rows whose key is `null` are always preserved (we never collapse distinct
- * rows that merely share a nullable field), so legitimate data is never
- * over-deduped.
- */
 function dedupeNonNullKey<T>(
   items: readonly T[],
   key: (item: T) => string | null,
@@ -87,11 +52,6 @@ function dedupeNonNullKey<T>(
   return out;
 }
 
-/**
- * Stable identity for XP awards whose producer has a logical one-shot key.
- * Legacy/generic awards intentionally return null: two unrelated system
- * awards may legitimately share source/reason/time and must remain distinct.
- */
 function xpAwardIdentity(
   award: BackupData["xpAwards"][number],
 ): string | null {
@@ -104,7 +64,6 @@ function xpAwardIdentity(
   return stable ? composite(source, award.reason) : null;
 }
 
-/** Structural tuple encoding: input strings may themselves contain delimiters. */
 const composite = (...parts: (string | number | null)[]): string =>
   JSON.stringify(parts);
 
@@ -117,7 +76,6 @@ function occurrenceCounts<T>(items: readonly T[], key: (item: T) => string): Map
   return counts;
 }
 
-/** Consume only pre-import occurrences, never rows inserted by this import. */
 function consumeOccurrence(counts: Map<string, number>, identity: string): boolean {
   const remaining = counts.get(identity) ?? 0;
   if (remaining === 0) return false;
@@ -148,12 +106,6 @@ const PERSONAL_BEST_SETTING_KEYS = [
   "brioEndlessBestStreak",
 ] as const;
 
-/**
- * Inspect per-kind streak item count conflicts between device and incoming
- * backup profile settings using the exact same rules as `mergeStreakSettings`.
- * Returns one entry per item kind (`freeze`, `shield`, `recovery`) whose
- * device and backup counts differ.
- */
 export function analyzeStreakInventoryMerge(
   targetSettings: Record<string, unknown>,
   incomingSettings: Record<string, unknown>,
@@ -187,14 +139,6 @@ export function analyzeStreakInventoryMerge(
   return conflicts;
 }
 
-/**
- * Merge the `settings.streaks` block. Claims and covered days are monotonic, so
- * they are unioned: dropping a claim would let its one-shot XP be paid again.
- * Item counts have no per-item history: with no protection used the larger
- * count wins, and otherwise the smaller, which can cost an item but never
- * restores a spent one. Freeze usage belongs to
- * a calendar month: the later month wins, and one month keeps the higher count.
- */
 function mergeStreakSettings(
   target: Record<string, unknown>,
   incoming: Record<string, unknown>,
@@ -212,8 +156,6 @@ function mergeStreakSettings(
     merged.coveredDates = stringArray(merged.coveredDates).sort();
   }
 
-  // Coverage cannot say which item or how many were spent, so once either side
-  // has used protection the smaller count wins and no spent item can return.
   const anyCoverage =
     stringArray(target.coveredDates).length > 0 ||
     stringArray(incoming.coveredDates).length > 0;
@@ -238,25 +180,11 @@ function mergeStreakSettings(
       ? { ...backupUsage, count: Math.max(deviceUsage.count, backupUsage.count) }
       : deviceUsage.period > backupUsage.period ? deviceUsage : backupUsage;
   } else if (deviceUsage !== null || backupUsage !== null) {
-    // Malformed nested data must not erase a known usage count and reopen a
-    // monthly purchase cap, even when the surrounding streak block is valid.
     merged.freezeUsed = deviceUsage ?? backupUsage;
   }
   return merged;
 }
 
-/**
- * Merge `incoming` (backup) profile settings over `target` (device) settings.
- *
- * Default rule is backup-wins per top-level key. `streaks` has its own rules
- * (see `mergeStreakSettings`). `cosmetics` is also special because ownership
- * is monotonic: a merge must never DISOWN a
- * cosmetic the device legitimately earned just because the backup's `owned`
- * list is older/narrower. So `owned` is unioned (device items first, then
- * backup-only additions), while `equipped` slots resolve per-slot with the
- * backup winning — matching the documented conflict semantics — and slots
- * equipped only on the device survive.
- */
 export function mergeProfileSettings(
   target: Record<string, unknown>,
   incoming: Record<string, unknown>,
@@ -288,7 +216,6 @@ export function mergeProfileSettings(
     const tEquipped = isPlainObject(t.equipped) ? t.equipped : {};
     const iEquipped = isPlainObject(i.equipped) ? i.equipped : {};
     if (t.equipped !== undefined || i.equipped !== undefined) {
-      // Backup wins each slot it names; device-only slots are preserved.
       out.equipped = { ...tEquipped, ...iEquipped };
     }
 
@@ -305,19 +232,6 @@ export function mergeProfileSettings(
   return merged;
 }
 
-/**
- * Replace-import invariant (Change 065): a persisted seed fingerprint only
- * asserts that the PRODUCING database seeded the catalogs it was written
- * with. A replace import clears the local catalogs and may import a profile
- * whose fingerprint matches the current app version while the backup carries
- * NO definition rows; if that fingerprint survived, `ensureProgressionDefinitions`
- * would skip seeding and the next progression sync would insert
- * `quest_progress`/`achievement_unlocks` rows with no parent definition (FK
- * failure -> BootstrapRecovery loop). Dropping the key forces the next seeding
- * pass. Returns a copy — the parsed backup is never mutated. Merge mode is
- * intentionally untouched: it keeps the local profile's merged settings and
- * never clears the local catalogs.
- */
 function stripImportedProgressionFingerprint(
   profile: BackupData["profile"],
 ): BackupData["profile"] {
@@ -338,11 +252,6 @@ async function writeProfile(
   if (!profile) {
     return;
   }
-  // The profile row is a device singleton keyed by LOCAL_PROFILE_ID ('local').
-  // A backup may carry a row written under a different id (foreign/hand-edited
-  // file); writing that id verbatim would create an INVISIBLE second profile
-  // (every read goes through WHERE id = LOCAL_PROFILE_ID), silently dropping
-  // the restored identity/settings/cosmetics. Normalize to the local id.
   const displayName = profile.displayName;
   const settings = profile.settings;
   if (mode === "merge") {
@@ -410,9 +319,6 @@ async function writeSessions(
       s.xp,
       s.startedAt,
       s.completedAt,
-      // Older app versions briefly persisted the monotonic-clock fraction in
-      // this INTEGER-declared column. Preserve those backups while restoring
-      // the current storage invariant at the import boundary.
       Math.round(s.durationMs),
       s.completedLocalDate ?? localDateForTimestamp(s.completedAt),
     ]);
@@ -492,9 +398,6 @@ async function writeLedger(
     }
     return false;
   };
-  // Stable identities reserve their exact row before any legacy fingerprint
-  // matching. Every pre-import occurrence may cover ONE incoming occurrence,
-  // across both pools: a migrated row cannot also swallow a legacy duplicate.
   const ordered = mode === "merge" ? [
     ...ledger.filter((e) => e.operationId !== null),
     ...ledger.filter((e) => e.operationId === null),
@@ -507,8 +410,6 @@ async function writeLedger(
           consumed.add(exact);
           continue;
         }
-        // Schema v8 assigned this identity to an equivalent legacy gameplay
-        // row. Restore does not re-run old migrations, so bridge it here.
         if (canonicalGameplay(e) && consume(legacy, fingerprint(e))) continue;
       } else if (consume(unkeyedMatches, fingerprint(e))) {
         continue;
@@ -557,7 +458,6 @@ async function writeXpAwards(
   }
 }
 
-/** Check the actual deduplicated post-import state before the transaction commits. */
 async function validateImportedEconomy(txn: SQLiteAdapter, mode: ImportMode): Promise<void> {
   let sessionXp: number;
   let awardXp: number;
@@ -571,8 +471,6 @@ async function validateImportedEconomy(txn: SQLiteAdapter, mode: ImportMode): Pr
     ))?.total ?? 0;
     balance = (await txn.get<{ balance: number }>("SELECT balance FROM currency_balance"))?.balance ?? 0;
   } catch (error) {
-    // SQLite SUM itself can overflow its 64-bit accumulator before JS sees a
-    // result. Never replace exact currency/XP arithmetic with floating TOTAL.
     if (error instanceof Error && /integer overflow/i.test(error.message)) {
       throw new BackupDataValidationError(["Import would overflow exact currency or XP totals."]);
     }
@@ -627,7 +525,6 @@ async function writeDomainRatings(
         [d.domain],
       );
       if (ex) {
-        // Preserve the valid best: max rating, max session count, latest update.
         const rating = Math.max(ex.rating, d.rating);
         const sessions = Math.max(ex.sessions, d.sessions);
         const updatedAt = Math.max(ex.updated_at, d.updatedAt);
@@ -665,8 +562,6 @@ async function writeTutorial(
     if (incoming.updatedAt !== existing.updated_at) {
       return incoming.updatedAt > existing.updated_at;
     }
-    // Backups do not carry an origin-device id, so equal timestamps need a
-    // stable value tie-breaker rather than depending on import array order.
     const existingKey = JSON.stringify([
       existing.version,
       existing.completed === 1,
@@ -711,9 +606,6 @@ async function writeTutorial(
               version: current.version,
               updatedAt: current.updated_at,
             };
-        // Completion is monotonic: a stale/hand-edited backup must never make
-        // an already-finished tutorial appear unseen again. The other fields
-        // follow the newer (or deterministic equal-time) row.
         const completed = current.completed === 1 || t.completed;
         await txn.run(
           "UPDATE tutorial_state SET completed = ?, replay_requested = ?, version = ?, updated_at = ? WHERE game_id = ?",
@@ -749,18 +641,12 @@ async function writeWorkouts(
   mode: ImportMode,
   c: ImportCounters,
 ): Promise<void> {
-  // Workout V3 metadata (current schema v12) rides with the row. Null/absent
-  // writes a null cell so an imported legacy row never fabricates provenance.
   const metadataJson = (w: BackupData["workoutInstances"][number]) =>
     w.metadata == null ? null : JSON.stringify(w.metadata);
-  // 073 §3 durable skip record (schema v13). Absent (pre-skip backups) writes
-  // a null cell — "no skips" — never a fabricated empty array row distinction.
   const skippedJson = (w: BackupData["workoutInstances"][number]) =>
     w.skippedIndices == null ? null : JSON.stringify(w.skippedIndices);
   for (const w of workouts) {
     const json = JSON.stringify(w.gameIds);
-    // Legacy writers could move the modification clock before creation. Its
-    // revision floor is local metadata; do not change any session instant.
     const updatedAt = Math.max(w.createdAt, w.updatedAt);
     if (mode === "merge") {
       const ex = await txn.get<{ updated_at: number }>(
@@ -769,7 +655,7 @@ async function writeWorkouts(
       );
       if (ex) {
         if (ex.updated_at >= updatedAt) {
-          continue; // keep the newer/equal existing instance
+          continue;
         }
         await txn.run(
           "UPDATE workout_instances SET game_ids_json = ?, status = ?, current_index = ?, skipped_indices_json = ?, reroll_attempt = ?, seed_version = ?, updated_at = ?, metadata_json = ? WHERE date = ?",
@@ -972,18 +858,12 @@ async function writeAchievementUnlocks(
   }
 }
 
-/** Apply the backup's data within a single transaction. Mutates nothing until committed. */
 export async function applyData(
   txn: SQLiteAdapter,
   data: BackupData,
   mode: ImportMode,
   c: ImportCounters,
 ): Promise<void> {
-  // Defensive within-backup dedup (task C): a corrupt backup may contain
-  // accidental duplicate rows. Collapsing them by natural key before insert
-  // keeps a replace import from tripping the partial unique index on
-  // `currency_ledger.operation_id` and prevents self-collision on the primary
-  // keys of the other tables. Well-formed backups are unaffected (no dups).
   const gameSessions = dedupeNonNullKey(data.gameSessions, (s) => s.id);
   const domainRatings = dedupeNonNullKey(data.domainRatings, (d) => d.domain);
   const ratingHistory = dedupeNonNullKey(data.ratingHistory, (r) =>
@@ -1011,18 +891,12 @@ export async function applyData(
     data.achievementUnlocks,
     (a) => a.achievementId,
   );
-  // Stable reward sources are deduped by their logical identity; generic
-  // awards remain distinct even when their payload fields happen to match.
   const xpAwards = dedupeNonNullKey(data.xpAwards, xpAwardIdentity);
 
   if (mode === "replace") {
     await clearLocalDataInTransaction(txn);
   }
 
-  // A replace clears the definition tables, so an imported fingerprint must
-  // not claim the catalog was re-seeded (see
-  // `stripImportedProgressionFingerprint`). Merge keeps local settings and
-  // catalogs, so the imported value is left to normal merge semantics.
   const sanitizedProfile =
     mode === "replace"
       ? stripImportedProgressionFingerprint(data.profile)
@@ -1062,24 +936,10 @@ function summarizeWritten(c: ImportCounters): number {
   );
 }
 
-/**
- * Apply a parsed (already-validated) backup to the live database. The whole
- * import runs inside one transaction; on any thrown error the database is left
- * exactly as it was. Returns a per-section result.
- */
 export async function applyImport(
   db: AppDatabase,
   parsed: ParsedBackup,
   mode: ImportMode,
-  /**
-   * The preview's forward-compatibility verdict, when the user chose to proceed
-   * with a backup this build does not fully understand (Change 070).
-   *
-   * Passed in rather than recomputed so the RECORD on the result is the same
-   * verdict the user was shown and accepted. Recomputing here would create a
-   * second chance for the two to disagree, and a result that says "nothing lost"
-   * after the user was warned about specific fields is worse than no signal.
-   */
   acknowledgedLossy?: LossyImportRecord,
 ): Promise<ImportResult> {
   const c = emptyCounters(mode);
@@ -1087,21 +947,10 @@ export async function applyImport(
   return {
     ...c,
     totalWritten: summarizeWritten(c),
-    // Present only when the user knowingly proceeded past a forward-compat
-    // warning. Its absence means either the backup was fully understood or the
-    // caller did not supply a verdict — the two are distinguished by whether
-    // the caller had a preview to pass, not by guessing here.
     ...(acknowledgedLossy ? { lossy: acknowledgedLossy } : {}),
   };
 }
 
-/**
- * Build a fully-populated, migrated database from a backup using a fresh
- * adapter factory. Intended for the production "replace" path where the
- * transport swaps the physical database file: the returned adapter is itself
- * built transactionally, so it is never partially written, and the file swap
- * is an atomic OS rename. The caller closes/owns the returned adapter.
- */
 export async function buildDatabaseFromBackup(
   parsed: ParsedBackup,
   makeAdapter: () => Promise<SQLiteAdapter> | SQLiteAdapter,

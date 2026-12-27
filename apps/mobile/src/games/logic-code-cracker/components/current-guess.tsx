@@ -1,10 +1,3 @@
-/**
- * CurrentGuess — Refined Tabletop Active Guess Row for Code Cracker.
- *
- * Clean circular peg wells on a crisp 1px hairline board tray with an inviting
- * active-slot indicator, matte ceramic marbles (`PegSymbol`), and a clean
- * clear action.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -22,13 +15,9 @@ import { GAME_ID } from '../types';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface CurrentGuessProps {
-  /** The colors currently selected (0-based indices). */
   currentGuess: readonly number[];
-  /** Total code length (number of pegs). */
   codeLength: number;
-  /** Whether to show the clear button. */
   showClear?: boolean;
-  /** Callback when clear is pressed. */
   onClear?: () => void;
 }
 

@@ -1,11 +1,3 @@
-/**
- * Balance Point (`math-median-mean`) — Clockwork Spire brass scale tray screen.
- *
- * Displays a sculpted brass scale tray with a bold metric badge
- * (`MEAN (Average)`, `MEDIAN (Middle)`, or `RANGE (High − Low)`), engraved
- * numbered brass stone pills wrapping cleanly at `360×640`, a per-round
- * countdown bar, and a 2×2 grid of sculpted integer answer keycaps.
- */
 import { Check, Flame, Scale, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -96,9 +88,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface BalancePointScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -128,10 +118,6 @@ function metricAccentColors(metric: StatMetric, t: BrioTheme) {
   }
 }
 
-/**
- * Clockwork Spire brass balance beam illustration rendered inside the scale tray.
- * Uses a unique `gradientPrefix` so main stage and tutorial never collide on SVG IDs.
- */
 function ClockworkScaleBackdrop({
   accentColor,
   gradientPrefix,
@@ -170,7 +156,6 @@ function ClockworkScaleBackdrop({
         <Circle cx={306} cy={16} r={3} fill={rivet} />
         <Circle cx={14} cy={154} r={3} fill={rivet} />
         <Circle cx={306} cy={154} r={3} fill={rivet} />
-        {/* Balance beam & fulcrum crest */}
         <Line x1={48} y1={144} x2={272} y2={144} stroke={rivet} strokeWidth={2.5} />
         <Polygon points="150,158 160,144 170,158" fill={rivet} />
         <Circle cx={160} cy={144} r={4.5} fill={accentColor} opacity={0.45} />
@@ -179,11 +164,6 @@ function ClockworkScaleBackdrop({
   );
 }
 
-/**
- * Clockwork Spire brass scale tray showing the target metric badge,
- * engraved brass stones wrapping cleanly at 360×640, countdown timer bar,
- * and post-round arithmetic explanation.
- */
 function BrassScaleTray({
   metric,
   metricBadge,
@@ -252,7 +232,6 @@ function BrassScaleTray({
         t={t}
       />
 
-      {/* Top header: Bold Metric Badge + Balance Point Readout Slot */}
       <View style={styles.trayTopRow}>
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-metric-badge' : 'metric-badge')}
@@ -313,7 +292,6 @@ function BrassScaleTray({
         </View>
       </View>
 
-      {/* Engraved Brass Stones — wraps cleanly on 360×640 screens */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-stones' : 'stones-tray')}
         style={[
@@ -351,7 +329,6 @@ function BrassScaleTray({
         ))}
       </View>
 
-      {/* Per-round Countdown Bar */}
       {timerProgress !== null ? (
         <View
           testID={testId(GAME_ID, 'round-timer-bar')}
@@ -368,7 +345,6 @@ function BrassScaleTray({
         </View>
       ) : null}
 
-      {/* Post-round Arithmetic Shortcut + Outcome Pill */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -424,9 +400,6 @@ function BrassScaleTray({
 
 type OptionButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D sculpted integer answer keycap (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- */
 function IntegerOptionKeycap({
   value,
   index,
@@ -544,9 +517,6 @@ function IntegerOptionKeycap({
   );
 }
 
-/**
- * 2×2 Grid of 4 strictly unique sculpted integer answer keycaps.
- */
 function IntegerOptionsGrid({
   options,
   onSelect,
@@ -619,11 +589,6 @@ function IntegerOptionsGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `[4, 7, 10]` `MEDIAN` -> `7`
- *  - Step 1: `[2, 6, 10]` `MEAN` -> `6`
- */
 function BalancePointTutorial({
   onComplete,
   onSkip,
@@ -845,14 +810,12 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -872,7 +835,6 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next stone set.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -893,7 +855,6 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1136,7 +1097,6 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Mean Correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1191,7 +1151,6 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
             </View>
           </View>
 
-          {/* Clockwork Spire Brass Scale Tray */}
           <Animated.View
             style={{
               transform: [{ scale: trayScale }, { translateX: shakeX }],
@@ -1215,7 +1174,6 @@ export default function BalancePointScreen(props: BalancePointScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 2×2 Sculpted Integer Answer Keycaps */}
           <IntegerOptionsGrid
             options={currentRound.options}
             onSelect={handleSelectOption}

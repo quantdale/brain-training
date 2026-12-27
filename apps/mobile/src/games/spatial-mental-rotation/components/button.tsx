@@ -1,21 +1,3 @@
-/**
- * AnswerButton — the "Same" / "Different" mental-rotation answer control.
- *
- * `memo`ized and value-based (`onPressAnswer` carries the `RoundKind`) so the
- * buttons do not re-render on the 250 ms round-clock ticks — only the timer
- * bar and any genuinely changed state do. The shared `GameButton` already
- * supplies `accessibilityRole="button"` and the neutral `label` text.
- *
- * Verdict mode (`verdict` set, rendered on the round result): the shared
- * verdict language (PATTERNS-PLAY 6, spatial-transform-match canary) — the
- * correct answer gets a success-soft fill plus a ✓ badge, the wrong pick a
- * danger-soft fill plus a ✕ badge, with the verdict border thickened. Badges
- * are decorative for assistive tech; the accessibility label carries the
- * verdict in words. Both states stay visible together while the prompt and
- * both shapes stay mounted (see screen.tsx). The verdict values are derived
- * by the screen from the reducer's resolved outcome (`roundOutcome` + `kind`),
- * never from the tap handler's optimistic guess.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -29,16 +11,10 @@ import { useTheme } from '@/hooks/use-theme';
 
 import { GAME_ID, type RoundKind } from '../types';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
-/** Verdict presentation of an answer button on the round result. */
 export type AnswerVerdict = 'correct' | 'wrong' | 'neutral';
-
 
 export interface AnswerButtonProps extends Omit<GameButtonProps, 'onPress'> {
   answer: RoundKind;
-  /**
-   * Verdict to present. `undefined` renders the interactive answer control
-   * (play phase); set renders the locked verdict readout (round result).
-   */
   verdict?: AnswerVerdict;
   onPressAnswer?: (answer: RoundKind) => void;
 }

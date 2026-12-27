@@ -1,16 +1,3 @@
-/**
- * Tutorial — interactive 4-item practice stream tutorial for Cue Keeper.
- *
- * Three steps:
- *  1. `intro`: concise rules overview + "Practice stream" CTA.
- *  2. `briefing`: memorize one signal (`★` orange star) with no on-screen
- *     reminder once the stream starts.
- *  3. `practice`: live 4-item stream (filler, signal, filler, signal) with
- *     instant coaching feedback on wrong taps and automatic advance on right
- *     taps, completing into "Start playing".
- *
- * Dev-only QA skip (`onSkip`) bypasses immediately.
- */
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -25,20 +12,19 @@ import { GAME_ID, type StreamItem } from "../types";
 import { GlyphChip } from "./briefing-panel";
 import { ResponseControls } from "./response-controls";
 
-const PRACTICE_SIGNAL_ID = 3; // orange star
+const PRACTICE_SIGNAL_ID = 3;
 
 const PRACTICE_STREAM: readonly StreamItem[] = [
-  { glyphId: 1, isSignal: false }, // blue square -> GO
-  { glyphId: PRACTICE_SIGNAL_ID, isSignal: true }, // orange star -> SIGNAL
-  { glyphId: 2, isSignal: false }, // green triangle -> GO
-  { glyphId: PRACTICE_SIGNAL_ID, isSignal: true }, // orange star -> SIGNAL
+  { glyphId: 1, isSignal: false },
+  { glyphId: PRACTICE_SIGNAL_ID, isSignal: true },
+  { glyphId: 2, isSignal: false },
+  { glyphId: PRACTICE_SIGNAL_ID, isSignal: true },
 ];
 
 type TutorialStep = "intro" | "briefing" | "practice" | "done";
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 

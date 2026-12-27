@@ -1,18 +1,3 @@
-/**
- * Pure game state machine for the Deduction Table game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no side
- * effects — so the whole loop (including QA force paths and the per-round
- * deadline math) is unit testable without a UI. The screen owns the side
- * effects: the round-expiry timer, the SDK `SessionLifecycle`, tutorial state,
- * and persistence.
- *
- * Timing model: actions that depend on time carry `nowMs` from the SDK monotonic
- * clock (never `Date.now()`). The reducer stores the round deadline and rebases
- * the answer clock across pauses so answer times never include paused time. QA
- * force actions only reshape state; the screen gates their entry points behind
- * `isDevBuild()` and the hooks call `assertDevOnly()` (see hooks.ts).
- */
 import { canonicalClamp01 as clamp01, createRng, isDifficultyLevel, assertExhaustive } from "@/sdk";
 
 import {
@@ -120,7 +105,7 @@ function reduceLogicDeduction(
         return state;
       }
       if (action.nowMs >= state.roundDeadlineMs) {
-        return state; // late tap: the screen's timer fires the timeout transition
+        return state;
       }
       const correct = action.index === state.round.correctIndex;
       const answerMs = Math.max(0, action.nowMs - state.roundStartedAtMs);
@@ -163,7 +148,7 @@ function reduceLogicDeduction(
         return state;
       }
       if (action.nowMs < state.roundDeadlineMs) {
-        return state; // premature: the round is not expired yet
+        return state;
       }
       const budget = state.params.roundTimeMs;
       return {
@@ -222,9 +207,6 @@ function reduceLogicDeduction(
       if (state.paused) {
         return state;
       }
-      // Pause stays available on the expired-round feedback (roundResult):
-      // the session header's Pause control must never be a dead affordance.
-      // No round timer runs during feedback, so there is nothing to freeze.
       if (state.phase === "roundResult") {
         return { ...state, paused: true };
       }
@@ -245,7 +227,6 @@ function reduceLogicDeduction(
     }
 
     case "resume": {
-      // A feedback-phase pause carries no frozen budget to restore.
       if (state.phase === "roundResult") {
         return state.paused ? { ...state, paused: false } : state;
       }
@@ -382,22 +363,13 @@ function reduceLogicDeduction(
     }
 
     default:
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'logic-deduction-table');
 
   }
 }
 
-/** Re-export the round type for convenience in tests/screens. */
 export type { LogicDeductionRound };
 
-/** Every caller sees the same retirement epoch, including synchronous UI claims. */
 export function logicDeductionReducer(
   state: LogicDeductionState,
   action: LogicDeductionAction,

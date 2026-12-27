@@ -1,15 +1,3 @@
-/**
- * BriefingPanel — the between-rounds intention briefing.
- *
- * NEW signals are shown as glyph+label chips (learn these); RETIRED ones are
- * announced (drop them); surviving intentions are counted but NEVER named —
- * the player must still be holding them, which is the prospective-memory
- * demand. During the stream this panel is gone entirely: no on-screen
- * reminder exists.
- *
- * Entrance animation uses React Native's `Animated` and snaps immediately when
- * `usePrefersReducedMotion()` is enabled.
- */
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
@@ -25,13 +13,10 @@ import { GAME_ID } from "../types";
 import type { ProspectiveRound } from "../types";
 
 export interface BriefingPanelProps {
-  /** The round about to start (new/retired lists come from it). */
   round: ProspectiveRound;
-  /** Previously-active signals that carry over unnamed (count only). */
   survivorIds: readonly number[];
 }
 
-/** One signal glyph chip (briefing + post-round reveal). */
 export function GlyphChip({
   glyphId,
   retired = false,

@@ -1,12 +1,3 @@
-/**
- * FeedbackPegs — Crisp Sage (exact) & Ochre (misplaced) Feedback Pips
- * for Code Cracker tabletop deduction rows.
- *
- * Dual-coded via solid sage ceramic dots vs crisp amber hollow rings AND
- * explicit numeric caption (`N exact · M color only`) so zero-match rows and
- * color-vision-deficient players get unmistakable feedback in both Light and
- * Dark modes.
- */
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, useBrioTheme } from '@/brio/theme';

@@ -1,18 +1,9 @@
-/**
- * Pure achievement evaluation (campaign 003 convergence). No db access: the
- * caller builds the snapshot and decides when to persist unlocks
- * (`achievements.unlock` is INSERT OR IGNORE — idempotent by contract).
- */
 import type {
  AchievementDef,
  AchievementProgress,
  AchievementSnapshot,
 } from "./types";
 
-/**
- * The ids of every achievement whose criteria the snapshot satisfies.
- * Deterministic — same inputs, same result, in definition order.
- */
 export function evaluateAchievements(
  definitions: readonly AchievementDef[],
  snapshot: AchievementSnapshot,
@@ -22,11 +13,6 @@ export function evaluateAchievements(
   .map((definition) => definition.id);
 }
 
-/**
- * Compute presentational progress for one achievement against the snapshot.
- * `ratio` is clamped to 0..1 so the UI can render a progress bar safely even
- * before completion.
- */
 export function evaluateAchievementProgress(
  definition: AchievementDef,
  snapshot: AchievementSnapshot,
@@ -37,7 +23,6 @@ export function evaluateAchievementProgress(
  return { achievementId: definition.id, progress, goal, completed, ratio };
 }
 
-/** Raw (un-clamped) progress toward a definition's goal. */
 function rawProgress(
  definition: AchievementDef,
  snapshot: AchievementSnapshot,
@@ -70,9 +55,6 @@ function rawProgress(
   case "workout-completions":
    return { progress: snapshot.workoutsCompleted ?? 0, goal: criteria.goal };
   default: {
-   // Exhaustiveness guard: when a new criteria type joins AchievementCriteria
-   // (catalog growth), TypeScript forces this branch to be updated instead of
-   // silently evaluating `undefined >= goal` (never met, NaN ratio).
    const unreachable: never = criteria;
    throw new Error(
     `rawProgress: unknown achievement criteria type: ${JSON.stringify(unreachable)}`,

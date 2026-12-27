@@ -1,6 +1,3 @@
-/**
- * Silhouette Fit (`spatial-tangram-fit`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

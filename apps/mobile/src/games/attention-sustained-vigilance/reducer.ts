@@ -1,36 +1,3 @@
-/**
- * Pure game state machine for the Sustained Vigilance game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the stream ticker,
- * the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * Timing model (mirrors math-number-line-estimation / math-fast-math): the
- * reducer never reads a clock. `trial-tick` and `respond` carry `atActiveMs`
- * — the SessionLifecycle's active-only elapsed ms (paused segments are
- * excluded by the lifecycle) — and the reducer derives
- * `trialElapsedMs = atActiveMs − trialStartActiveMs`. Pausing therefore
- * freezes the stream exactly; a player can never gain time, and window/slot
- * boundaries are checked in the reducer so they are fully unit-testable.
- *
- * Trial lifecycle inside one slot of `stimulusOnMs + isiMs` active ms:
- * - A GO tap while `outcome === null` and elapsed < responseWindowMs resolves
- *   the trial immediately (`hit` on go trials, `commission` on targets) with
- *   `rtMs = elapsed`.
- * - If no tap arrives by the response window, the tick resolves the trial as
- *   `omission` (go) or `correct-hold` (target).
- * - After resolution the trial's remaining slot plays out as inline feedback;
- *   at slot end the next trial awaits a display commit. Its measured onset
- *   starts a fresh exposure; missed timer delivery never backdates a digit
- *   the player has not seen. The fixed number of generated trials is retained.
- *
- * Correctness guards: one response per trial (`outcome === null`); taps at or
- * past the response window are ignored (the window has already decided);
- * ticks are ignored while paused. QA force actions (`qa/*`) only reshape
- * state; the screen gates their entry points behind `isDevBuild()` and the
- * hooks call `assertDevOnly()` (see hooks.ts).
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import type { DifficultyProfile } from '@/sdk';
 
@@ -63,25 +30,16 @@ import type {
 
 export { createInitialVigilanceState };
 
-/** Total active-ms occupied by one trial slot (stimulus + blank ISI). */
 export function trialSlotMs(stimulusOnMs: number, isiMs: number): number {
   return stimulusOnMs + isiMs;
 }
 
-/** Exact next phase boundary within an active Vigilance trial. */
 export interface PhaseDeadline {
   readonly phase: 'stimulus-off' | 'response-window' | 'slot-end';
   readonly targetElapsedMs: number;
   readonly delayMs: number;
 }
 
-/**
- * Compute the exact next per-phase deadline for the live trial from its
- * current active-elapsed time (AT-03). Eliminates 250ms polling quantization:
- * - While unresolved and `elapsed < stimulusOnMs < responseWindowMs`: hide digit at `stimulusOnMs`.
- * - While unresolved thereafter: resolve omission / correct-hold at `responseWindowMs`.
- * - Once resolved: advance to the next trial (or results) at `slotMs = stimulusOnMs + isiMs`.
- */
 export function computeNextPhaseDeadline(
   state: Pick<VigilanceGameState, 'outcome' | 'responseWindowMs'>,
   params: Pick<VigilanceDifficultyParams, 'stimulusOnMs' | 'isiMs'>,
@@ -123,12 +81,10 @@ function isCurrentTime(state: VigilanceGameState, atActiveMs: number): boolean {
     atActiveMs >= state.trialStartActiveMs + state.trialElapsedMs;
 }
 
-/** True when the verdict kept the streak alive (a correct trial). */
 function isCleanVerdict(verdict: TrialVerdict): boolean {
   return verdict === 'hit' || verdict === 'correct-hold';
 }
 
-/** Fold one resolved trial into the stats (counting only; score handled by caller). */
 function applyTrialOutcome(
   stats: VigilanceStats,
   verdict: TrialVerdict,
@@ -160,7 +116,6 @@ function applyTrialOutcome(
   };
 }
 
-/** Resolve the live trial against a GO tap (or its absence at window end). */
 function resolveTrial(
   state: VigilanceGameState,
   tapRtMs: number | null,
@@ -280,12 +235,10 @@ export function vigilanceGameReducer(
       const slotMsValue = trialSlotMs(params.stimulusOnMs, params.isiMs);
       const elapsed = action.atActiveMs - state.trialStartActiveMs;
 
-      // 1. Window end without a response resolves the trial.
       if (state.outcome === null && elapsed >= state.responseWindowMs) {
         return resolveTrial(state, null, elapsed, slotMsValue);
       }
 
-      // 2. Slot end after resolution advances to the next trial (or results).
       if (state.outcome !== null && elapsed >= slotMsValue) {
         const nextIndex = state.trialIndex + 1;
         if (nextIndex >= state.stream.length) {
@@ -303,8 +256,6 @@ export function vigilanceGameReducer(
           trialIndex: nextIndex,
           inputEpoch: state.inputEpoch + 1,
           trialPresented: false,
-          // This is only a lower bound. The screen records the actual display
-          // commit before any timer/input may act on this newly drawn cue.
           trialStartActiveMs: action.atActiveMs,
           responseWindowMs,
           trialElapsedMs: 0,
@@ -332,8 +283,6 @@ export function vigilanceGameReducer(
       const params = vigilanceParamsFromProfile(state.profile);
       const slotMsValue = trialSlotMs(params.stimulusOnMs, params.isiMs);
       const elapsed = action.atActiveMs - state.trialStartActiveMs;
-      // At/after the window the trial has already been decided; late taps are
-      // ignored rather than stolen from the next trial.
       if (elapsed >= state.responseWindowMs) {
         return state;
       }
@@ -392,17 +341,12 @@ export function vigilanceGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
       const params = vigilanceParamsFromProfile(state.profile);
       const targetCount = state.stream.filter((trial) => trial.isTarget).length;
       const goTrials = state.stream.length - targetCount;
-      // Synthetic QA session: every go trial hit at exactly rtTargetMs (speed
-      // factor 1 → 150 points each) and every target held. The normalizer
-      // produces exactly 1.0 and the record stays fully deterministic (and
-      // flagged `forced`).
       const stats: VigilanceStats = {
         score: perfectSessionScore(params, targetCount),
         trialsPlayed: state.stream.length,
@@ -434,8 +378,6 @@ export function vigilanceGameReducer(
       }
       const targetCount = state.stream.filter((trial) => trial.isTarget).length;
       const goTrials = state.stream.length - targetCount;
-      // Synthetic QA session: every go trial omitted, every target commissioned
-      // (normalized 0).
       const stats: VigilanceStats = {
         ...INITIAL_STATS,
         trialsPlayed: state.stream.length,
@@ -468,13 +410,6 @@ export function vigilanceGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'attention-sustained-vigilance');
 
     }

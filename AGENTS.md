@@ -241,7 +241,7 @@ Dangerous QA controls must be disabled/unavailable in production builds.
 ## Architecture rules
 
 - React Native + Expo + TypeScript is the preferred stack unless a documented ADR demonstrates a serious blocker; SQLite is canonical local persistence.
-- Offline-first network bans, deterministic RNG (`createRng`), ADR-0008 motion/Skia bans, self-contained game/pure-logic isolation, and pure `src/sdk/` leaf boundaries are enforced deterministically by `apps/mobile/eslint.config.js` and `scripts/validate-offline.mjs`.
+- Offline-first network bans, deterministic RNG (`createRng` across games, SDK, and core domain engines), pure game-logic wall-clock bans (`Date.now()`/`new Date()`), canonical `expo-sqlite` adapter boundaries, `@typescript-eslint/no-explicit-any`, `no-console`, ADR-0008 Skia bans, alias + relative module boundaries (`guardrails/module-boundaries`), and zero-sleep test rules are enforced deterministically by `apps/mobile/eslint.config.js`, `apps/mobile/plugins/eslint-guardrails.js`, and `scripts/validate-offline.mjs`.
 - For mobile-specific navigation (5-tab Brio shell), the 94-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
 - Do not introduce Swift/Kotlin native modules without demonstrated need and an ADR for substantial native architecture.
 - Maximize independently editable modules and minimize shared-file hotspots to support swarm development.
@@ -272,15 +272,15 @@ Do not update durable state after every trivial edit; checkpoint at meaningful r
 
 ## Deterministic Guardrails & No-Comment Discipline
 
-- **No comment permission slips:** Never explain obvious code or justify workarounds with comments — refactor into clear names/types or fix the root cause.
+- **No comment permission slips:** Never explain obvious code or justify workarounds with comments — refactor into clear names/types or fix the root cause. Single source of truth: `scripts/comment-policy.cjs` (shared by `scripts/validate-comments.mjs` and `apps/mobile/plugins/eslint-guardrails.js`).
 - **Exact comment allowlist (count = 0):**
-  - `// INVARIANT: <why>` and `// SAFETY: <why>`
-  - Scoped, reasoned directives: `// eslint-disable-next-line <rule> -- <reason>`, `// @ts-expect-error -- <reason>`, `/* istanbul ignore ... -- <reason> */`, `/// <reference ... />`
+  - `// INVARIANT: <why>` and `// SAFETY: <why>` (max 3 consecutive lines, substantive explanation)
+  - Line-scoped, reasoned directives: `// eslint-disable-next-line <rule> -- <reason>`, `// @ts-expect-error -- <reason>`, `/* istanbul ignore ... -- <reason> */`, `/// <reference ... />`
   - Auto-generated banners (`@generated`) and standard shebangs (`#!/usr/bin/env node`)
   - Exported public API JSDoc (`/** ... */` immediately preceding `export`) inside `apps/mobile/src/sdk/**`
-- **Hard-banned escape hatches (zero budget everywhere):** `@ts-ignore`, `@ts-nocheck`, bare/unreasoned `eslint-disable`, unreasoned `@ts-expect-error`, raw `TODO`/`FIXME`/`HACK`/`XXX` (without a tracked ID like `TODO(campaign-NNN): ...`), and commented-out code.
-- **Inverse Trust Pyramid (Prose → Lint):** When a mistake or review finding recurs, do **not** add another paragraph to `AGENTS.md`. Encode it as a deterministic rule in `apps/mobile/eslint.config.js` or a check in `scripts/check-fast.mjs` whose error message instructs agents on the exact fix, then delete redundant prose.
-- **Monotonic ratchet (`.agent/comment-budget.json`):** New files must have `0` disallowed comments; legacy files may never exceed their recorded budget. After cleaning comments, run `node scripts/validate-comments.mjs --ratchet` to lower the ceiling permanently. Do **not** edit untouched game challenge-identity files purely for comment cleanup — let them burn down on the next versioned gameplay edit so `scripts/validate-provenance.mjs` stays honest.
+- **Hard-banned escape hatches (zero budget everywhere):** `@ts-ignore`, `@ts-nocheck`, file- or block-wide `eslint-disable`, suppressing guardrail/security/boundary rules (`guardrails/*`, `no-restricted-*`, `no-eval`, `no-debugger`, `no-console`, `@typescript-eslint/no-explicit-any`), bare/unreasoned directives, raw `TODO`/`FIXME`/`HACK`/`XXX` (without a tracked ID like `TODO(campaign-NNN): ...`), and commented-out code.
+- **Inverse Trust Pyramid (Prose → Lint):** When a mistake or review finding recurs, do **not** add another paragraph to `AGENTS.md`. Encode it as a deterministic rule in `apps/mobile/eslint.config.js` / `apps/mobile/plugins/eslint-guardrails.js` or a check in `scripts/check-fast.mjs` whose error message instructs agents on the exact fix, add a unit test in `apps/mobile/tests/unit/guardrails.test.ts`, and delete redundant prose.
+- **Monotonic ratchet (`.agent/comment-budget.json`):** Every non-provenance file in the repo has a hard budget of `0`. Only untouched provenance-protected game challenge-identity files remain in `.agent/comment-budget.json`; CI rejects any manual budget increase via `COMMENT_BUDGET_BASE_REF`. After cleaning comments during a versioned gameplay edit, run `node scripts/validate-comments.mjs --ratchet` to lower the ceiling permanently. Do **not** edit untouched challenge-identity files purely for comment cleanup so `scripts/validate-provenance.mjs` stays honest.
 
 ## Success contract for a normal goal session
 

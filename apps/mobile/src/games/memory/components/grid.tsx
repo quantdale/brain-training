@@ -1,10 +1,3 @@
-/**
- * TileGrid — responsive square grid hosting `Tile`s with an optional
- * constellation glow trail connecting consecutive revealed nodes.
- *
- * The grid is always square (`gridSize` tiles, side = sqrt(gridSize)); cell
- * padding keeps the aspect-ratio tiles flush without overflowing the row.
- */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -18,16 +11,13 @@ import type { TileVisualState } from './tile';
 
 export interface TileGridProps {
   gridSize: number;
-  /** Semantic testID of the grid container. */
   testID: string;
   visualFor: (index: number) => TileVisualState;
-  /** Optional ordered tile indices to connect with a constellation glow trail. */
   trail?: readonly number[];
   disabled?: boolean;
   onPressTile: (index: number, event: GestureResponderEvent) => void;
 }
 
-/** Normalized center (0..100) of `tileIndex` on a `side × side` grid. */
 function tileCenter(tileIndex: number, side: number): { x: number; y: number } {
   const row = Math.floor(tileIndex / side);
   const col = tileIndex % side;

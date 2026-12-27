@@ -1,21 +1,3 @@
-/**
- * VigilanceScreen — the Sustained Vigilance (Signal Watch) game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Vigilance-specific — the reducer wiring, the stream ticker,
- * the sensory outcome feedback, the scoring/persistence pipeline, and the
- * stimulus stage view.
- *
- * Timing contract (constitution §20): the reducer never reads a clock; ticks
- * and GO taps carry `atActiveMs` from the lifecycle, so paused time is
- * excluded from the response window, the slot cadence, and every reaction
- * time — pausing can never buy or lose time.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -63,7 +45,6 @@ import { GAME_ID, createInitialVigilanceState } from './types';
 import type { TrialVerdict, VigilanceAction } from './types';
 import { SCORING_VERSION } from './versions';
 
-/** Sonify a claimed reducer outcome, including resolutions batched with advance. */
 function playTrialFeedback(outcome: TrialVerdict) {
   if (outcome === 'hit') {
     liveAudioHaptics.feedback('correct');
@@ -77,15 +58,10 @@ function playTrialFeedback(outcome: TrialVerdict) {
 }
 
 export interface VigilanceScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -110,9 +86,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     stateRef.current = state;
   });
 
-  // Native events and timer callbacks can share a React batch. Claim accepted
-  // actions synchronously, so the second delivery sees the first verdict and
-  // stale trial callbacks cannot consume a digit that has not rendered yet.
   const applyGameplayAction = useCallback((action: VigilanceAction) => {
     const current = stateRef.current;
     const next = vigilanceGameReducer(current, action);
@@ -144,9 +117,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
   const trials = params?.trials ?? 30;
   const inStream = state.phase === 'stream';
 
-  // A queued timer is not proof that the next stimulus was visible. Record
-  // its onset at the display commit, even when rendering itself was delayed.
-  // A resume retains an already presented trial's original active-ms onset.
   useLayoutEffect(() => {
     if (!inStream || state.paused || state.trialPresented || sessionStatus() !== 'active') return;
     applyGameplayAction({
@@ -156,10 +126,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     });
   }, [inStream, state.paused, state.trialPresented, state.sessionId, state.trialIndex, state.inputEpoch, sessionStatus, sessionElapsedMs, applyGameplayAction]);
 
-  // Schedule an exact per-phase timeout for the current trial's next boundary
-  // (stimulus-off → response-window → slot-end; AT-03). Captures the trial and
-  // pause epoch instead of routing through a latest-callback ref, reschedules
-  // early wakes deterministically, and freezes cleanly on pause without drift.
   useEffect(() => {
     if (!inStream || state.paused || !state.trialPresented || params === null) return;
     const trial = {
@@ -226,16 +192,12 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     applyGameplayAction,
   ]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -292,8 +254,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -335,14 +295,11 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
 
   const resumeSession = useCallback(() => {
-    // `resumeIfPaused()` only acts from 'paused', so a double-tapped Resume
-    // (or resume after finish) is dropped instead of throwing.
     if (session.resumeIfPaused()) {
       applyGameplayAction({ type: 'resume' });
     }
@@ -358,14 +315,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     if (sessionStatus() !== 'active' || current.phase !== 'stream' || current.paused || current.outcome !== null) {
       return;
     }
-    // Feedback follows the authoritative trial outcome, not the tap's
-    // optimism: the reducer owns the response-window guard, so resolve the
-    // tap through it first. A tap past the window is a no-op here (the
-    // pending tick owns the miss resolution) and must stay silent — sounding
-    // or showing success for a trial that scores a miss is the Campaign 023
-    // late-tap mismatch. No timing logic is duplicated: this is the same
-    // pure transition the dispatch below commits. Identity comes from the
-    // rendered control, so an old native callback cannot answer a newer digit.
     const next = applyGameplayAction({
       type: 'respond',
       atActiveMs: sessionElapsedMs(),
@@ -393,7 +342,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -405,7 +353,7 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -413,12 +361,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
     state.phase === 'intro' ? 'intro' : state.phase === 'results' ? 'results' : 'session';
 
   const trial = state.stream[state.trialIndex];
-  // The digit is visible only until the trial resolves: an in-window GO tap
-  // (or the deadline) ends the stimulus immediately and the rest of the slot
-  // plays out as blank feedback time. The Campaign 023 audit found the digit
-  // lingering after an early tap because visibility only tracked the
-  // stimulus-on segment; gating on the reducer's authoritative `outcome`
-  // (never on the tap) hides it at the resolution instant.
   const digitVisible =
     inStream &&
     trial !== undefined &&
@@ -483,7 +425,6 @@ export default function VigilanceScreen(props: VigilanceScreenProps = {}) {
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Count-up final score beside the existing rows; StatRows stay untouched. */}
           <View
             style={styles.scoreHero}
             accessibilityLabel={`Final score ${state.stats.score}`}>

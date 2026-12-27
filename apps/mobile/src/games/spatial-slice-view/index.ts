@@ -1,6 +1,3 @@
-/**
- * Cross Section (`spatial-slice-view`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

@@ -1,14 +1,3 @@
-/**
- * Lantern Maze (`memory-path-trace`) — Hidden-Hazard Spatial Navigation Memory screen.
- *
- * Stone garden courtyard grid (`4×4` or `5×5`):
- *  - Brief illuminated study window showing crimson-thorn briar hazards with a
- *    countdown bar and "Ready Now" skip control.
- *  - Hazards vanish during navigation; player taps orthogonally adjacent tiles
- *    to step from the glowing Lantern Start to the Shrine Gate along safe tiles.
- *  - Safe steps light a warm golden lantern breadcrumb trail; hidden briars flash
- *    crimson, reveal themselves, and allow 1 recovery mistake before round fail.
- */
 import { Eye, Flame, Footprints, Heart, Sparkles, Timer, Zap } from 'lucide-react-native';
 import {
   useCallback,
@@ -89,13 +78,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface LanternMazeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/** Warm glowing garden lantern representing the player's current position / Start. */
 function LanternGlyphSvg({ color, glow, size }: { color: string; glow: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 36 36">
@@ -116,7 +102,6 @@ function LanternGlyphSvg({ color, glow, size }: { color: string; glow: string; s
   );
 }
 
-/** Garden Shrine archway goal emblem. */
 function ShrineGateSvg({ color, accent, size }: { color: string; accent: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 36 36">
@@ -132,7 +117,6 @@ function ShrineGateSvg({ color, accent, size }: { color: string; accent: string;
   );
 }
 
-/** Crimson-thorn briar hazard emblem. */
 function BriarThornSvg({ color, core, size }: { color: string; core: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 36 36">
@@ -145,7 +129,6 @@ function BriarThornSvg({ color, core, size }: { color: string; core: string; siz
   );
 }
 
-/** Golden lantern breadcrumb glow on previously stepped safe tiles. */
 function BreadcrumbGlowSvg({ color, size }: { color: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 28 28">
@@ -343,11 +326,6 @@ const TUTORIAL_GRID: readonly (readonly boolean[])[] = Object.freeze([
 const TUTORIAL_START: GridCoord = Object.freeze({ row: 2, col: 0 });
 const TUTORIAL_GOAL: GridCoord = Object.freeze({ row: 0, col: 2 });
 
-/**
- * Interactive 3×3 courtyard guided practice inside `<TutorialFrame>`.
- * Shows 2 briar hazards at `(1, 0)` and `(1, 2)`; players memorize them and
- * step from bottom-left Start `(2, 0)` to top-right Shrine `(0, 2)`.
- */
 function LanternMazeTutorial({
   onComplete,
   onSkip,
@@ -373,7 +351,6 @@ function LanternMazeTutorial({
       const target: GridCoord = { row, col };
       if (!isOrthogonallyAdjacent(pos, target)) return;
 
-      // Stepping straight from study hides the remaining briars automatically.
       if (studying) {
         setStudying(false);
       }
@@ -607,14 +584,12 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastStepFeedback?.kind, state.lastStepFeedback?.seq]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe study countdown timer.
   useGameInterval(
     state.phase === 'study' && !state.paused,
     () => {
@@ -634,7 +609,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief full-board reveal beat after clearing or failing a round.
   useGameTimeout(
     state.phase === 'feedback' && !state.paused,
     () => {
@@ -652,7 +626,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
     [state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -922,7 +895,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live courtyard telemetry strip */}
           <View style={styles.telemetryRow}>
             {isStudy ? (
               <View
@@ -1036,7 +1008,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Study countdown progress bar */}
           {isStudy ? (
             <View
               testID={testId(GAME_ID, 'study-bar')}
@@ -1053,7 +1024,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
             </View>
           ) : null}
 
-          {/* Sculpted Courtyard Grid */}
           <Animated.View
             testID={testId(GAME_ID, 'maze-grid')}
             style={[
@@ -1127,7 +1097,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
               </View>
             ))}
 
-            {/* Round-complete / Failed overlay banner */}
             {isFeedback && state.lastRoundOutcome !== null ? (
               <View
                 testID={testId(GAME_ID, 'round-outcome')}
@@ -1153,7 +1122,6 @@ export default function LanternMazeScreen(props: LanternMazeScreenProps = {}) {
             ) : null}
           </Animated.View>
 
-          {/* Optional "Ready Now" skip control during study */}
           {isStudy ? (
             <Pressable
               testID={testId(GAME_ID, 'ready-now')}

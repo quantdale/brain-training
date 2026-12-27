@@ -1,6 +1,3 @@
-/**
- * Lantern Order (`memory-spatial-order`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

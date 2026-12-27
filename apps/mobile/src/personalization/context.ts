@@ -1,15 +1,3 @@
-/**
- * Context builder for Advanced Personalization V2.
- *
- * Pure aggregation of ALREADY-PERSISTED rows into the immutable
- * {@link PersonalizationContext} the signal/scoring pipeline consumes. No db
- * access here either — callers pass repository results (e.g.
- * `db.ratings.getRatings()`, `db.sessions.getAggregates()`,
- * `db.sessions.listRecent(...)`) and an injected clock. Malformed inputs are
- * tolerated defensively (non-finite numbers are ignored) so one corrupt row
- * cannot poison a whole recommendation pass.
- */
-
 import type {
   DomainRatingView,
   GameAggregateView,
@@ -18,20 +6,11 @@ import type {
 } from './types';
 import { STALE_DOMAIN_DAYS } from './signals';
 
-/** Arguments for {@link buildPersonalizationContext}; every field optional. */
 export interface PersonalizationContextArgs {
-  /** Current domain-rating rows (`db.ratings.getRatings()`). */
   ratings?: readonly DomainRatingView[];
-  /** Lifetime per-game aggregates (`db.sessions.getAggregates()`). */
   aggregates?: readonly GameAggregateView[];
-  /**
-   * Recent sessions across all games, NEWEST FIRST
-   * (`db.sessions.listRecent(...)` convention).
-   */
   recentSessions?: readonly RecentSessionView[];
-  /** Injected clock enabling clock-dependent signals (staleness). */
   nowMs?: number;
-  /** Staleness horizon override in days. */
   staleDays?: number;
 }
 
@@ -39,7 +18,6 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Defensive row filter: keeps only well-formed rating rows. */
 function sanitizeRatings(
   ratings: readonly DomainRatingView[] | undefined,
 ): DomainRatingView[] {
@@ -54,7 +32,6 @@ function sanitizeRatings(
   );
 }
 
-/** Defensive row filter: keeps only well-formed aggregate rows. */
 function sanitizeAggregates(
   aggregates: readonly GameAggregateView[] | undefined,
 ): GameAggregateView[] {
@@ -71,11 +48,6 @@ function sanitizeAggregates(
   );
 }
 
-/**
- * Defensive session filter: keeps only well-formed sessions and clamps their
- * normalized result into [0, 1] (the canonical scale) so a corrupt payload
- * cannot distort form/trend/fit signals. Order is preserved (newest first).
- */
 function sanitizeRecentSessions(
   sessions: readonly RecentSessionView[] | undefined,
 ): RecentSessionView[] {
@@ -101,11 +73,6 @@ function sanitizeRecentSessions(
   return out;
 }
 
-/**
- * Build the immutable evidence snapshot. Deterministic: the same inputs (with
- * the same injected `nowMs`) always build an equal context; omitting `nowMs`
- * yields `nowMs: null` and disables staleness downstream.
- */
 export function buildPersonalizationContext(
   args: PersonalizationContextArgs = {},
 ): PersonalizationContext {

@@ -1,16 +1,3 @@
-/**
- * Echo Shift — Spatial Simon Interference + Rule-Switching screen.
- *
- * Aurora Peaks visual craft:
- *  - Top Rule Banner pairs distinct shape, color, and text for 100% colorblind
- *    accessibility: Amethyst circle-arrow badge for `ARROW` ("Tap the direction
- *    the arrow POINTS") and Amber split-frame badge for `SIDE` ("Tap which SIDE
- *    the arrow sits on").
- *  - Sculpted SVG Split Stage divides LEFT and RIGHT canyon shelves across a
- *    luminous aurora meridian, hosting an oversized beveled glowing arrow.
- *  - Wide 3D tactile LEFT / RIGHT side paddles (`minHeight: 68`) with instant
- *    `onPressIn` response, double-fire guard, and Web Left/Right arrow keys.
- */
 import {
   ArrowLeft,
   ArrowRight,
@@ -111,16 +98,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface EchoShiftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Distinct geometric glyph for the active rule badge so color is never the
- * sole cue (circular arrow emblem for ARROW; dual split-frame for SIDE).
- */
 function RuleGlyphIcon({ rule, color }: { rule: SimonRule; color: string }) {
   if (rule === 'arrow') {
     return (
@@ -170,9 +151,6 @@ function RuleGlyphIcon({ rule, color }: { rule: SimonRule; color: string }) {
   );
 }
 
-/**
- * Top Aurora Peaks Rule Banner: distinct pill shape, emblem, color, and cue text.
- */
 function AuroraRuleBanner({
   rule,
   isRuleSwitch,
@@ -270,11 +248,6 @@ function AuroraRuleBanner({
   );
 }
 
-/**
- * Sculpted Aurora Peaks SVG Split Stage:
- * LEFT canyon shelf | glowing aurora meridian | RIGHT canyon shelf,
- * with an oversized beveled SVG arrow sitting clearly on one shelf.
- */
 function AuroraSplitStage({
   rule,
   position,
@@ -303,7 +276,6 @@ function AuroraSplitStage({
   const accentColor = isArrowRule ? t.domains.flexibility.accent : t.amber;
   const accentLip = isArrowRule ? t.domains.flexibility.lip : t.amberLip;
 
-  // Aurora Peaks twilight / alpine dawn sky palette
   const skyTop = t.dark ? '#11163A' : '#1E2554';
   const skyMid = t.dark ? '#1E2356' : '#313470';
   const skyLow = t.dark ? '#2E2A64' : '#4E3E82';
@@ -330,7 +302,6 @@ function AuroraSplitStage({
         ? t.coralLip
         : accentLip;
 
-  // Arrow center coordinates on left vs right shelf
   const arrowCx = position === 'left' ? 78 : 222;
   const arrowCy = 92;
   const arrowScaleX = arrowDirection === 'right' ? 1 : -1;
@@ -380,7 +351,6 @@ function AuroraSplitStage({
           </LinearGradient>
         </Defs>
 
-        {/* Alpine twilight sky backdrop */}
         <Rect
           x={0}
           y={0}
@@ -389,7 +359,6 @@ function AuroraSplitStage({
           fill={`url(#${skyGradId})`}
         />
 
-        {/* Subtle starfield specks */}
         <Circle cx={34} cy={22} r={1.2} fill="#FFFFFF" opacity={0.55} />
         <Circle cx={116} cy={18} r={1} fill="#FFFFFF" opacity={0.4} />
         <Circle cx={194} cy={24} r={1.3} fill="#FFFFFF" opacity={0.5} />
@@ -397,13 +366,11 @@ function AuroraSplitStage({
         <Circle cx={246} cy={40} r={0.9} fill="#FFFFFF" opacity={0.35} />
         <Circle cx={62} cy={38} r={0.9} fill="#FFFFFF" opacity={0.35} />
 
-        {/* Flowing Aurora ribbon waves */}
         <Path
           d="M 0 54 Q 75 18 150 48 T 300 36 L 300 72 Q 225 46 150 76 T 0 84 Z"
           fill={`url(#${auroraGradId})`}
         />
 
-        {/* Distant Aurora Peaks mountain silhouettes */}
         <Path
           d="M 0 188 L 0 142 L 42 106 L 86 138 L 130 98 L 174 134 L 222 102 L 268 136 L 300 116 L 300 188 Z"
           fill={peakBack}
@@ -415,7 +382,6 @@ function AuroraSplitStage({
           opacity={0.86}
         />
 
-        {/* LEFT canyon shelf plinth */}
         <Rect
           x={14}
           y={24}
@@ -433,7 +399,6 @@ function AuroraSplitStage({
           strokeWidth={shelfLeftActive && !isArrowRule ? 2.4 : 1.4}
         />
 
-        {/* RIGHT canyon shelf plinth */}
         <Rect
           x={160}
           y={24}
@@ -451,7 +416,6 @@ function AuroraSplitStage({
           strokeWidth={shelfRightActive && !isArrowRule ? 2.4 : 1.4}
         />
 
-        {/* Center Aurora Meridian Divider */}
         <Line
           x1={150}
           y1={14}
@@ -469,7 +433,6 @@ function AuroraSplitStage({
           opacity={0.92}
         />
 
-        {/* Luminous aura halo behind the active arrow */}
         <Circle
           cx={arrowCx}
           cy={arrowCy}
@@ -488,16 +451,13 @@ function AuroraSplitStage({
           opacity={0.78}
         />
 
-        {/* Oversized sculpted beveled SVG Arrow (base geometry points RIGHT; mirrored when LEFT) */}
         <G transform={`translate(${arrowCx}, ${arrowCy}) scale(${arrowScaleX}, 1)`}>
-          {/* Grounded shadow */}
           <Path
             d="M -30 -11 L 4 -11 L 4 -24 L 34 0 L 4 24 L 4 11 L -30 11 Z"
             fill="#090C24"
             opacity={0.38}
             transform="translate(0, 4)"
           />
-          {/* Main beveled arrow body */}
           <Path
             d="M -30 -11 L 4 -11 L 4 -24 L 34 0 L 4 24 L 4 11 L -30 11 Z"
             fill={`url(#${arrowGradId})`}
@@ -505,13 +465,11 @@ function AuroraSplitStage({
             strokeWidth={2.2}
             strokeLinejoin="round"
           />
-          {/* Lower facet shading for crisp 3D depth */}
           <Path
             d="M -30 0 L 34 0 L 4 24 L 4 11 L -30 11 Z"
             fill={arrowStroke}
             opacity={0.14}
           />
-          {/* Inner glowing directional chevron */}
           <Path
             d="M -14 -4.5 L 7 -4.5 L 7 -11.5 L 22 0 L 7 11.5 L 7 4.5 L -14 4.5 Z"
             fill={arrowCore}
@@ -520,7 +478,6 @@ function AuroraSplitStage({
         </G>
       </Svg>
 
-      {/* Crisp shelf labels anchored to LEFT and RIGHT halves */}
       <View style={[styles.shelfLabelsRow, { pointerEvents: 'none' }]}>
         <View style={styles.shelfLabelSlot}>
           <Text
@@ -548,7 +505,6 @@ function AuroraSplitStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -582,9 +538,6 @@ function AuroraSplitStage({
 
 type PaddleTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D side paddle (`minHeight: 68`, `onPressIn` + double-fire guard).
- */
 function SidePaddleButton({
   side,
   onPress,
@@ -715,9 +668,6 @@ function SidePaddleButton({
   );
 }
 
-/**
- * Dual-paddle row below the Aurora Split Stage.
- */
 function SidePaddleDeck({
   onSelectSide,
   disabled,
@@ -773,11 +723,6 @@ function SidePaddleDeck({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: ARROW rule, arrow sits on Right shelf pointing Left -> tap Left.
- *  - Step 1: SIDE rule, arrow sits on Right shelf pointing Left -> tap Right.
- */
 function EchoShiftTutorial({
   onComplete,
   onSkip,
@@ -1004,14 +949,12 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1031,7 +974,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -1054,7 +996,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1208,7 +1149,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right arrow & A/D shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1333,7 +1273,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1386,7 +1325,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1405,7 +1343,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
             />
           </View>
 
-          {/* Top Aurora Peaks Rule Banner */}
           <AuroraRuleBanner
             rule={currentRound.rule}
             isRuleSwitch={currentRound.isRuleSwitch}
@@ -1413,7 +1350,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
             t={t}
           />
 
-          {/* Sculpted SVG Split Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1429,7 +1365,6 @@ export default function EchoShiftScreen(props: EchoShiftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Wide tactile 3D LEFT / RIGHT side paddles */}
           <SidePaddleDeck
             onSelectSide={handleSelectSide}
             disabled={state.phase !== 'playing' || state.paused}

@@ -1,16 +1,3 @@
-/**
- * Isometric Stacks — 3D Voxel-Tower Spatial Counting game screen.
- *
- * Inspired by Monument Valley's Escher Citadel:
- *  - Sculpted alabaster-and-indigo isometric voxel towers rendered in strict
- *    back-to-front painter's order on a grounded architectural plinth.
- *  - Every elevated cube is solid to the plinth and weakly terraced back-to-front
- *    so the total cube count (including hidden supporting blocks underneath) is
- *    100% deducible with zero optical ambiguity.
- *  - Ergonomic 2x2 tactile 3D count keypad (`minHeight: 58`, `borderBottomWidth: 4`),
- *    pause-frozen countdown timer, streak badge, live adaptive 2-up/1-down staircase,
- *    and interactive 2-step tutorial.
- */
 import {
   Box,
   Check,
@@ -120,13 +107,10 @@ const TUTORIAL_STEP_1_CHOICES: readonly number[] = [5, 6, 7, 8];
 
 export interface SpatialBlockCountScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/** Sunlit cream-lavender top tone subtly brightens with vertical elevation `z`. */
 function topFaceFillForElevation(z: number, dark: boolean): string {
   const lightPalette = ['#F9EFE2', '#FDF5E9', '#FFF9F0', '#FFFDF8'];
   const darkPalette = ['#E3D4FF', '#ECE0FF', '#F4ECFF', '#FBF7FF'];
@@ -134,10 +118,6 @@ function topFaceFillForElevation(z: number, dark: boolean): string {
   return palette[Math.max(0, Math.min(palette.length - 1, z))];
 }
 
-/**
- * Custom SVG Escher Citadel Isometric Voxel-Tower stage.
- * Uses unique `gradientPrefix` so gameplay and tutorial never share SVG gradient ids.
- */
 function IsometricTowerStage({
   heights,
   feedbackKind,
@@ -163,7 +143,6 @@ function IsometricTowerStage({
   const skyGradId = `${gradientPrefix}-sky`;
   const glowGradId = `${gradientPrefix}-glow`;
 
-  // Monument Valley Escher Citadel atmosphere: alabaster-lavender daylight, royal-indigo starlight.
   const skyTop = t.dark ? '#111536' : '#F4EFFF';
   const skyMid = t.dark ? '#1D2254' : '#E5DCFA';
   const skyLow = t.dark ? '#2D2B6A' : '#D2C4F2';
@@ -227,7 +206,6 @@ function IsometricTowerStage({
           </LinearGradient>
         </Defs>
 
-        {/* Escher Citadel sky wash */}
         <Rect
           x={0}
           y={0}
@@ -236,17 +214,14 @@ function IsometricTowerStage({
           fill={`url(#${skyGradId})`}
         />
 
-        {/* Soft zenith sunlight / moonlight halo behind the sculpture */}
         <Circle cx={160} cy={112} r={96} fill={`url(#${glowGradId})`} />
 
-        {/* Distant stepped Escher citadel silhouettes */}
         <Path
           d="M 0 218 L 28 218 L 28 190 L 42 178 L 56 190 L 56 210 L 92 210 L 92 224 L 228 224 L 228 206 L 258 206 L 258 182 L 274 168 L 290 182 L 290 214 L 320 214 L 320 240 L 0 240 Z"
           fill={citadelSilhouette}
           opacity={t.dark ? 0.45 : 0.28}
         />
 
-        {/* Grounded isometric plinth grid (z = 0) */}
         <G>
           {geometry.plinthTiles.map((tile) => (
             <Polygon
@@ -260,7 +235,6 @@ function IsometricTowerStage({
           ))}
         </G>
 
-        {/* Isometric voxel cubes rendered in strict painter's algorithm back-to-front order */}
         <G>
           {geometry.cubes.map((cube) => (
             <G key={cube.key}>
@@ -299,7 +273,6 @@ function IsometricTowerStage({
         </G>
       </Svg>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -333,9 +306,6 @@ function IsometricTowerStage({
 
 type ChoiceTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Physical 3D Count Choice Keycap (`minHeight: 58`, `borderBottomWidth: 4`).
- */
 function CountChoiceButton({
   value,
   onPress,
@@ -441,9 +411,6 @@ function CountChoiceButton({
   );
 }
 
-/**
- * 2x2 Tactile Count Choice Grid.
- */
 function CountChoiceGrid({
   choices,
   onSelect,
@@ -514,11 +481,6 @@ function CountChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- *  - Step 0: 2x2 stack `[[2,1],[1,0]]` = 4 cubes (1 hidden base support block).
- *  - Step 1: 2x2 taller stack `[[3,1],[2,1]]` = 7 cubes (multi-layer hidden supports).
- */
 function IsometricStacksTutorial({
   onComplete,
   onSkip,
@@ -733,14 +695,12 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -760,7 +720,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next isometric stack.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -781,7 +740,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -927,7 +885,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for rapid desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1043,7 +1000,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Countdown + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1118,7 +1074,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1133,7 +1088,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
             />
           </View>
 
-          {/* Escher Citadel Isometric Voxel-Tower Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stackScale }, { translateX: shakeX }],
@@ -1148,7 +1102,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
             />
           </Animated.View>
 
-          {/* 2x2 Tactile Count Choice Keypad */}
           <CountChoiceGrid
             choices={currentRound.choices}
             onSelect={handleSelectCount}
@@ -1160,7 +1113,6 @@ export default function SpatialBlockCountScreen(props: SpatialBlockCountScreenPr
             t={t}
           />
 
-          {/* Compact mean-RT status readout (accessible for telemetry) */}
           {liveMeanRt !== null ? (
             <View style={styles.meanRtFooter} testID={testId(GAME_ID, 'mean-rt')}>
               <Text

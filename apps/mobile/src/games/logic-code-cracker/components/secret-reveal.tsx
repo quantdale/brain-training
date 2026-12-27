@@ -1,10 +1,3 @@
-/**
- * SecretReveal — Calm Ceramic Code Reveal Bar for Code Cracker.
- *
- * Shown during the roundResult phase to present the secret code as matte
- * ceramic marbles (`PegSymbol`) nestled inside a crisp 1px hairline tabletop
- * tray.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -21,7 +14,6 @@ import { GAME_ID } from '../types';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface SecretRevealProps {
-  /** The secret code to reveal. */
   secretCode: readonly number[];
 }
 
@@ -70,13 +62,11 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
         },
       ]}
       testID={testId(GAME_ID, 'secret-reveal')}>
-      {/* Quiet amber top hairline accent */}
       <View
         style={[styles.topBand, { pointerEvents: 'none', backgroundColor: t.amber }]}
         importantForAccessibility="no-hide-descendants"
       />
 
-      {/* Quiet pill badge header */}
       <View
         style={[
           styles.headerBadge,
@@ -94,7 +84,6 @@ export function SecretReveal({ secretCode }: SecretRevealProps) {
         </Text>
       </View>
 
-      {/* Recessed marble showcase cradle */}
       <View
         style={[
           styles.showcase,

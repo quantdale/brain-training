@@ -1,34 +1,14 @@
-/**
- * Reward history feed (engagement V2, campaign 010 / W12).
- *
- * Projects the two append-only reward records — `xp_awards` and the currency
- * ledger — into one unified, newest-first feed so players can see HOW and
- * WHEN every XP/coin grant happened (constitution §17: append-only ledger;
- * unlock provenance). Pure projection: nothing here mutates state.
- */
 import type { AppDatabase, LedgerEntry, XpAward } from '@/db';
 
-/** One merged reward-history entry. */
 export interface RewardHistoryEntry {
-  /** Stable id (`xp:<rowId>` / `coins:<rowId>`). */
   id: string;
-  /** Unix epoch ms the reward was recorded. */
   at: number;
-  /** XP granted (xp_awards rows only). */
   xp?: number;
-  /** Coins granted/spent (ledger rows; negative = spend). */
   coins?: number;
-  /** Human-readable source label ("Quest reward", "Cosmetic purchase", …). */
   label: string;
-  /** Optional detail line (source/operation identifier). */
   detail?: string;
 }
 
-/**
- * Map an xp_award onto a label. `source` values follow the `<kind>:<id>`
- * convention used by the claim flows (`quest:qd3:2026-08-30`, `achievement:ach-first`,
- * `milestone:mil-7`).
- */
 export function describeXpSource(source: string): { label: string; detail?: string } {
   const [kind, ...rest] = source.split(':');
   const id = rest.join(':');
@@ -55,11 +35,6 @@ export function describeXpSource(source: string): { label: string; detail?: stri
   }
 }
 
-/**
- * Map a ledger reason onto a label. Reasons are the short tokens written by
- * the economy/claim flows (`gameplay`, `quest`, `achievement`,
- * `streak-milestone`, `cosmetic`, `reroll`, `streak-item-<kind>`).
- */
 export function describeLedgerReason(reason: string): { label: string; detail?: string } {
   if (reason.startsWith('streak-item')) {
     return { label: 'Streak item', detail: reason.slice('streak-item-'.length) || undefined };
@@ -88,11 +63,6 @@ export function describeLedgerReason(reason: string): { label: string; detail?: 
   }
 }
 
-/**
- * Merge xp awards + ledger entries into one newest-first feed. Ties break by
- * the namespaced id string descending for total determinism. Returns at most
- * `limit` entries.
- */
 export function mergeRewardHistory(
   xpAwards: readonly XpAward[],
   ledgerEntries: readonly LedgerEntry[],
@@ -125,7 +95,6 @@ export function mergeRewardHistory(
   return merged.slice(0, Math.max(0, limit));
 }
 
-/** Load the merged reward history from the db (newest first). */
 export async function loadRewardHistory(
   db: AppDatabase,
   limit = 20,

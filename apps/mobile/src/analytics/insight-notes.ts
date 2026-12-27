@@ -1,15 +1,3 @@
-/**
- * Explainability captions for Progress metrics (mirrors the transparency
- * pattern of `composite-explainer`): every number shown on a Progress screen
- * can be traced back to stored evidence via one of these fixed derivations.
- *
- * The strings are pure presentation constants — they never restate a value,
- * only *how* the value is derived — so screens render them as static captions
- * next to the metric they explain. Wording is neutral by design: these are
- * records of training activity, not medical or cognitive-efficacy claims.
- */
-
-/** Keys for every explainable Progress metric. */
 export type ProgressMetricKey =
   | 'composite'
   | 'domain-rating'
@@ -27,7 +15,6 @@ export type ProgressMetricKey =
   | 'activity-calendar'
   | 'recency'
   | 'recent-vs-lifetime'
-  // Progress V2 (campaign 010) additions:
   | 'trend-summary'
   | 'volume'
   | 'accuracy-trend'
@@ -105,7 +92,6 @@ const NOTES: Readonly<Record<ProgressMetricKey, string>> = {
     'Compares this window\u2019s average with your lifetime average; all time compares your first and latest results.',
 };
 
-/** The fixed derivation sentence for a metric (deterministic, testable). */
 export function explainMetric(key: ProgressMetricKey): string {
   return NOTES[key];
 }

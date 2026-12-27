@@ -1,9 +1,3 @@
-/**
- * Pure game state machine for the Color Stroop game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop is unit testable without a UI.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -72,10 +66,6 @@ export function colorStroopGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -100,8 +90,6 @@ export function colorStroopGameReducer(
 
       const correct = action.answer === trial.correctAnswer;
       const isPostFlip = trial.isFlipPoint && state.trialsSinceFlip <= 1;
-      // Speed bonus is normalized against the trial's active stimulus window
-      // (live-adjusted in adaptive mode) so scoring stays comparable across difficulties.
       const points = correct
         ? trialScore(responseTimeMs, state.currentStimulusMs, isPostFlip)
         : 0;
@@ -168,19 +156,14 @@ export function colorStroopGameReducer(
       const newTrialsSinceFlip = state.trialsSinceFlip + 1;
 
       if (nextIndex >= params.trials) {
-        // Session complete.
         return { ...state, phase: 'results' };
       }
 
-      // Check if we need a rule flip (only when not at the end).
       const needsFlip = newTrialsSinceFlip >= params.flipFrequency;
       const nextRule = needsFlip
         ? (state.currentRule === 'ink' ? 'word' : 'ink')
         : state.currentRule;
 
-      // Live Adaptive scaling (PR-13): step incongruent ratio and response
-      // window dynamically from rolling recent accuracy, then regenerate the
-      // incoming trial deterministically under the updated ratio.
       let nextIncongruentRatio = state.currentIncongruentRatio;
       let nextStimulusMs = state.currentStimulusMs;
       let nextTrials = state.trials;
@@ -238,8 +221,6 @@ export function colorStroopGameReducer(
     }
 
     case 'trial-timeout': {
-      // A timeout counts as wrong, but is not a correct-response timing sample.
-      // Full-window feedback remains visible without entering the speed metrics.
       if (state.phase !== 'stimulus' || state.paused || state.profile === null ||
           !isCurrentInput(state, action.stamp) || !Number.isFinite(action.nowMs) || action.nowMs < state.deadlineMs) {
         return state;
@@ -338,8 +319,6 @@ export function colorStroopGameReducer(
         return state;
       }
       const params = colorStroopParamsFromProfile(state.profile);
-      // Perfect run: every trial correct and instant, including every
-      // rule-flip trial (counted from the actual generated sequence).
       const totalFlips = state.trials.filter((t) => t.isFlipPoint).length;
       const forcedStats: ColorStroopStats = {
         ...state.stats,
@@ -349,8 +328,6 @@ export function colorStroopGameReducer(
         bestStreak: params.trials,
         streak: params.trials,
         postFlipCorrect: totalFlips,
-        // A perfect run is wholly instant: any response times accrued before
-        // the force hook must not leak into the recorded speed diagnostic.
         correctResponseSamples: params.trials,
         totalResponseTimeMs: 0,
         fastestResponseMs: 0,
@@ -373,8 +350,6 @@ export function colorStroopGameReducer(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // Only a stimulus in flight is an answerable trial; feedback (already
-      // counted) and the flip cue (nothing answerable on screen) count zero.
       const currentTrialCounted = state.phase === 'stimulus' ? 1 : 0;
       return {
         ...state,
@@ -404,13 +379,6 @@ export function colorStroopGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'flexibility-color-stroop');
 
     }

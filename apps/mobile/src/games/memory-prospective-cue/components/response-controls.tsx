@@ -1,12 +1,3 @@
-/**
- * ResponseControls — the two stream-phase actions: GO (ongoing task for every
- * non-signal item) and SIGNAL (the prospective response for held intentions).
- *
- * Accessibility: both are labeled buttons; neither reveals correctness.
- * The screen checks measured exposure at press time, so delayed timer delivery
- * cannot reopen an expired item. Rendered cue stamps and native payload identity
- * keep stale/duplicate presses from leaking into the next unseen item.
- */
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
 import { testId } from "@/sdk";
@@ -17,7 +8,6 @@ import { GAME_ID } from "../types";
 
 export interface ResponseControlsProps {
   disabled?: boolean;
-  /** Handler owns the rendered item; native identity distinguishes redelivery. */
   onRespond: (kind: "go" | "signal", event?: GestureResponderEvent) => void;
 }
 

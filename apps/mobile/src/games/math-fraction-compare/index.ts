@@ -1,6 +1,3 @@
-/**
- * Ratio Scales (`math-fraction-compare`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

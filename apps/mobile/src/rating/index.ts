@@ -1,8 +1,3 @@
-/**
- * Rating engine (WP-2H): XP/level curve and the rating/currency pipeline.
- * The db layer consumes this through the `RatingService` seam
- * (`@/db` -> `AppDatabaseOptions.rating`) and applies outcomes atomically.
- */
 export {
   computeConfidenceK,
   computeCurrency,

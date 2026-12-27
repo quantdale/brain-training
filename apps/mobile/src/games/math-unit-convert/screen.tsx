@@ -1,11 +1,3 @@
-/**
- * Measure Craft (`math-unit-convert`) — Clockwork Spire brass conversion gauge screen.
- *
- * Presents exact metric, duration, and travel-rate conversions inside a sculpted
- * SVG brass dial card (`[ 2.5 hr ] -> [ ? min ]`) paired with 4 plausible tactile
- * option keycaps. On resolution, reveals the exact conversion rule before
- * advancing to the next round.
- */
 import { ArrowRight, Check, Flame, Gauge, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -97,18 +89,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface MeasureCraftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Clockwork Spire Brass Gauge conversion card displaying:
- *   - Domain pill (`TIME` / `LENGTH` / `WEIGHT` / `VOLUME` / `TRAVEL RATE`)
- *   - `[ 2.5 hr ]  ->  [ ? min ]` (or revealed answer `[ 150 min ]` on feedback)
- *   - Exact conversion rule pill during feedback
- */
 function BrassConversionGaugeCard({
   round,
   revealAnswer,
@@ -196,7 +180,6 @@ function BrassConversionGaugeCard({
           </LinearGradient>
         </Defs>
 
-        {/* Clockwork Spire chamber backdrop */}
         <Rect
           x={0}
           y={0}
@@ -205,7 +188,6 @@ function BrassConversionGaugeCard({
           fill={`url(#${bgGradId})`}
         />
 
-        {/* Engraved brass gauge dial arcs */}
         <Circle cx={160} cy={104} r={82} fill="none" stroke={gearStroke} strokeWidth={1.2} />
         <Circle
           cx={160}
@@ -219,7 +201,6 @@ function BrassConversionGaugeCard({
         <Circle cx={38} cy={38} r={20} fill="none" stroke={gearStroke} strokeWidth={1.1} />
         <Circle cx={282} cy={38} r={20} fill="none" stroke={gearStroke} strokeWidth={1.1} />
 
-        {/* Upper graduated gauge arc */}
         <Path
           d="M 86 42 A 84 84 0 0 1 234 42"
           fill="none"
@@ -232,13 +213,11 @@ function BrassConversionGaugeCard({
         <Line x1={116} y1={22} x2={120} y2={29} stroke={brassMid} strokeWidth={1.4} />
         <Line x1={204} y1={22} x2={200} y2={29} stroke={brassMid} strokeWidth={1.4} />
 
-        {/* Corner brass rivets */}
         <Circle cx={14} cy={14} r={3} fill={brassLight} stroke={brassDark} strokeWidth={1} />
         <Circle cx={306} cy={14} r={3} fill={brassLight} stroke={brassDark} strokeWidth={1} />
         <Circle cx={14} cy={174} r={3} fill={brassLight} stroke={brassDark} strokeWidth={1} />
         <Circle cx={306} cy={174} r={3} fill={brassLight} stroke={brassDark} strokeWidth={1} />
 
-        {/* Subtle horizontal brass calibration rail */}
         <Rect
           x={28}
           y={94}
@@ -250,9 +229,7 @@ function BrassConversionGaugeCard({
         />
       </Svg>
 
-      {/* Overlay: Domain Pill + Conversion Plates + Feedback Rule */}
       <View style={[styles.stageOverlay, { pointerEvents: 'none' }]}>
-        {/* Top Domain Pill */}
         <View style={styles.domainRow}>
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-domain-pill' : 'domain-pill')}
@@ -276,7 +253,6 @@ function BrassConversionGaugeCard({
           </View>
         </View>
 
-        {/* Brass Conversion Plates: [ Source ] -> [ ? targetUnit ] */}
         <View style={[styles.conversionRow, compact ? styles.conversionRowCompact : null]}>
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-source-value' : 'source-value')}
@@ -357,7 +333,6 @@ function BrassConversionGaugeCard({
           </View>
         </View>
 
-        {/* Bottom Feedback Rule Bar */}
         <View style={styles.feedbackSlot}>
           {feedbackKind !== null ? (
             <View
@@ -416,9 +391,6 @@ function BrassConversionGaugeCard({
 
 type OptionButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D option keycap (`minHeight: 58`, `borderBottomWidth: 4`).
- */
 function OptionChoiceButton({
   index,
   option,
@@ -535,9 +507,6 @@ function OptionChoiceButton({
   );
 }
 
-/**
- * 2x2 grid of 4 conversion answer choices (`minHeight: 56+` each).
- */
 function OptionChoiceGrid({
   options,
   onSelect,
@@ -613,11 +582,6 @@ function OptionChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `2.5 km -> ? m` -> `2,500 m`
- *  - Step 1: `1.5 hr -> ? min` -> `90 min`
- */
 function MeasureCraftTutorial({
   onComplete,
   onSkip,
@@ -810,14 +774,12 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -837,7 +799,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing conversion rule before next round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -858,7 +819,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -999,7 +959,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`..`4`) select options 0..3.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1119,7 +1078,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier badge + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1189,7 +1147,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1204,7 +1161,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
             />
           </View>
 
-          {/* Clockwork Spire Brass Gauge Card */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1219,7 +1175,6 @@ export default function MeasureCraftScreen(props: MeasureCraftScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 4 Plausible Conversion Options */}
           <OptionChoiceGrid
             options={currentRound.options}
             onSelect={handleSelectOption}

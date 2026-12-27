@@ -1,17 +1,3 @@
-/**
- * Relay Forge (`logic-circuit-switch`) — Visual Boolean Logic-Gate Circuit Evaluation screen.
- *
- * Astrolabe Foundry craft:
- *  - Sculpted 300x192 SVG circuit board flowing left-to-right from live input
- *    switches (A, B, C) through beveled AND / OR / XOR / NOT / NAND gate blocks
- *    to the Output Forge Lamp (?).
- *  - Live energized (gold/emerald) vs dim copper wire traces for inputs, with
- *    full intermediate wire values & forge lamp illumination revealed on feedback.
- *  - Two wide tactile 3D switches below (minHeight: 64, instant `onPressIn` with
- *    double-fire guard): `LAMP ON (1)` vs `LAMP OFF (0)`.
- *  - Interactive 2-step tutorial, dev-only QA controls, pause-safe countdown,
- *    and real 2-up/1-down adaptive staircase persistence.
- */
 import { Check, Cpu, Flame, Power, Timer, X, Zap } from 'lucide-react-native';
 import {
   useCallback,
@@ -108,9 +94,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface RelayForgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -175,10 +159,6 @@ function gateAccentColor(type: GateType, dark: boolean): string {
   }
 }
 
-/**
- * Computes clean, non-crossing orthogonal coordinates for any Relay Forge
- * circuit inside the 300x192 SVG viewBox.
- */
 function computeBoardGeometry(circuit: CircuitDefinition): BoardGeometry {
   const inputX = 10;
   const inputW = 48;
@@ -278,7 +258,6 @@ function computeBoardGeometry(circuit: CircuitDefinition): BoardGeometry {
       if (srcInput) {
         const startX = srcInput.outX;
         const startY = srcInput.cy;
-        // Bypass wires heading directly to Layer 2 route cleanly past Layer 1 at x=156.
         const isBypass = gateLayout.gate.layer === 2;
         const midX = isBypass ? 156 : Math.round((startX + targetPin.x) / 2);
         const path =
@@ -315,7 +294,6 @@ function computeBoardGeometry(circuit: CircuitDefinition): BoardGeometry {
     });
   }
 
-  // Add brass junction solder dots wherever an input fans out to 2 gates (e.g. diamond center B).
   const junctions: { readonly x: number; readonly y: number; readonly fromId: string }[] = [];
   for (const inp of inputs) {
     if ((fanOutCount.get(inp.id) ?? 0) >= 2) {
@@ -349,9 +327,6 @@ function computeBoardGeometry(circuit: CircuitDefinition): BoardGeometry {
   };
 }
 
-/**
- * Sculpted 300x192 SVG Astrolabe Foundry Boolean Circuit Board.
- */
 function AstrolabeCircuitBoard({
   circuit,
   trace,
@@ -479,10 +454,8 @@ function AstrolabeCircuitBoard({
             </LinearGradient>
           </Defs>
 
-          {/* Foundry PCB plate background */}
           <Rect x={0} y={0} width={BOARD_VIEWBOX_W} height={BOARD_VIEWBOX_H} fill={`url(#${bgGradId})`} />
 
-          {/* Subtle etched astrolabe blueprint rails */}
           <Line
             x1={10}
             y1={16}
@@ -500,7 +473,6 @@ function AstrolabeCircuitBoard({
             strokeWidth={1}
           />
 
-          {/* Corner brass rivets */}
           {[
             [11, 11],
             [289, 11],
@@ -516,7 +488,6 @@ function AstrolabeCircuitBoard({
             />
           ))}
 
-          {/* Signal wire traces (inputs always live; gate outputs revealed on feedback) */}
           {geom.wires.map((wire) => {
             const isKnown = wire.isInputWire || revealTrace;
             const isHigh = Boolean(trace[wire.fromId]);
@@ -546,7 +517,6 @@ function AstrolabeCircuitBoard({
             );
           })}
 
-          {/* Fan-out solder junction dots */}
           {geom.junctions.map((j, idx) => {
             const isHigh = Boolean(trace[j.fromId]);
             return (
@@ -562,7 +532,6 @@ function AstrolabeCircuitBoard({
             );
           })}
 
-          {/* Final wire from output gate into Forge Lamp */}
           {(() => {
             const props = wireStrokeProps(revealTrace, outputValue);
             return (
@@ -588,7 +557,6 @@ function AstrolabeCircuitBoard({
             );
           })()}
 
-          {/* Left column: Input Switches (A, B, C) */}
           {geom.inputs.map((inp) => {
             const badgeBg = inp.value
               ? t.dark
@@ -658,7 +626,6 @@ function AstrolabeCircuitBoard({
                   fill="#FFFFFF">
                   {inp.value ? '1' : '0'}
                 </SvgText>
-                {/* Output terminal pin */}
                 <Circle
                   cx={inp.outX}
                   cy={inp.cy}
@@ -669,12 +636,10 @@ function AstrolabeCircuitBoard({
             );
           })}
 
-          {/* Middle layer(s): Beveled SVG Gate Blocks */}
           {geom.gates.map((gl) => {
             const accent = gateAccentColor(gl.gate.type, t.dark);
             return (
               <G key={gl.gate.id}>
-                {/* 3D bevel lip */}
                 <Rect
                   x={gl.x}
                   y={gl.y + 3}
@@ -683,7 +648,6 @@ function AstrolabeCircuitBoard({
                   rx={9}
                   fill={gateShadow}
                 />
-                {/* Main gate body */}
                 <Rect
                   x={gl.x}
                   y={gl.y}
@@ -694,7 +658,6 @@ function AstrolabeCircuitBoard({
                   stroke={gateStroke}
                   strokeWidth={1.6}
                 />
-                {/* Top gate-type color accent bar */}
                 <Rect
                   x={gl.x + 8}
                   y={gl.y + 3.5}
@@ -703,7 +666,6 @@ function AstrolabeCircuitBoard({
                   rx={1.5}
                   fill={accent}
                 />
-                {/* Input solder pins */}
                 {gl.inPins.map((pin, idx) => (
                   <Circle
                     key={idx}
@@ -713,7 +675,6 @@ function AstrolabeCircuitBoard({
                     fill={t.dark ? '#E5B454' : '#B47B2B'}
                   />
                 ))}
-                {/* Output solder pin or classic logic inversion bubble for NOT / NAND */}
                 {gl.hasBubble ? (
                   <Circle
                     cx={gl.bubbleCx}
@@ -731,7 +692,6 @@ function AstrolabeCircuitBoard({
                     fill={t.dark ? '#E5B454' : '#B47B2B'}
                   />
                 )}
-                {/* Crisp gate operator label */}
                 <SvgText
                   x={gl.x + gl.w / 2}
                   y={gl.cy + 5.5}
@@ -746,7 +706,6 @@ function AstrolabeCircuitBoard({
             );
           })}
 
-          {/* Revealed intermediate wire value pills during feedback */}
           {revealTrace
             ? geom.wires
                 .filter((w) => w.isIntermediateGateWire)
@@ -776,7 +735,6 @@ function AstrolabeCircuitBoard({
                 })
             : null}
 
-          {/* Right endpoint: Output Forge Lamp (?) */}
           <G>
             {revealTrace && outputValue ? (
               <Circle
@@ -786,7 +744,6 @@ function AstrolabeCircuitBoard({
                 fill="rgba(16, 185, 129, 0.28)"
               />
             ) : null}
-            {/* Outer brass bezel */}
             <Circle
               cx={geom.lampCx}
               cy={geom.lampCy}
@@ -801,7 +758,6 @@ function AstrolabeCircuitBoard({
               stroke={lampRing}
               strokeWidth={2.5}
             />
-            {/* Glass specular glint */}
             <Circle
               cx={geom.lampCx - 6}
               cy={geom.lampCy - 7}
@@ -844,7 +800,6 @@ function AstrolabeCircuitBoard({
         </Svg>
       </View>
 
-      {/* Instant feedback badge overlaid at top-center without shifting layout */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, 'round-feedback')}
@@ -877,10 +832,6 @@ function AstrolabeCircuitBoard({
 
 type SwitchTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D relay switch (`LAMP ON (1)` or `LAMP OFF (0)`) with
- * `minHeight: 64` and instant `onPressIn` protected by a double-fire guard.
- */
 function RelaySwitchButton({
   value,
   onSelect,
@@ -1114,9 +1065,6 @@ const TUTORIAL_STEPS: readonly TutorialStepSpec[] = [
   },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function RelayForgeTutorial({
   onComplete,
   onSkip,
@@ -1306,14 +1254,12 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Auto-open interactive tutorial on first launch.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1353,7 +1299,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1492,7 +1437,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts: 1 / ArrowLeft -> LAMP ON (1), 0 / 2 / ArrowRight -> LAMP OFF (0).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1607,7 +1551,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier badge + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1669,7 +1612,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1684,7 +1626,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
             />
           </View>
 
-          {/* Sculpted SVG Astrolabe Foundry Circuit Board */}
           <Animated.View
             style={[
               styles.boardWrap,
@@ -1702,7 +1643,6 @@ export default function RelayForgeScreen(props: RelayForgeScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Wide Tactile 3D Switches: LAMP ON (1) vs LAMP OFF (0) */}
           <RelaySwitchPair
             onSelect={handleSelectChoice}
             disabled={state.phase !== 'playing' || state.paused}

@@ -1,15 +1,3 @@
-/**
- * Progression bootstrap — orchestrator convergence seam (campaign 003).
- *
- * Seeds the versioned quest + achievement definitions into the db and syncs
- * current progress/unlocks from persisted history. Called once at app
- * startup after `initDatabase()`; the Profile screen also re-syncs on focus
- * so newly completed sessions update quests/achievements without a restart.
- *
- * All persistence goes through the `AppDatabase` facade; nothing here can
- * touch the network (offline-first, constitution §5 — enforced by the
- * offline-boundary suite).
- */
 import type { AppDatabase } from '@/db';
 import { ACHIEVEMENT_DEFINITIONS_V1, toDbAchievementDefinition } from '@/achievements';
 import {
@@ -19,23 +7,11 @@ import {
 } from '@/quests';
 import { syncAchievements, syncQuestProgress } from './sync';
 
-/**
- * Settings key holding the fingerprint of the last applied definition seed.
- * Exported so the replace-import boundary (`data-portability/apply.ts`) can
- * drop an imported fingerprint without duplicating the literal.
- */
 export const PROGRESSION_SEED_VERSION_KEY = 'progressionSeedVersion';
 
 const CANONICAL_QUEST_IDS = QUEST_DEFINITIONS_V1.map(({ id }) => id);
 const CANONICAL_ACHIEVEMENT_IDS = ACHIEVEMENT_DEFINITIONS_V1.map(({ id }) => id);
 
-/**
- * Deterministic fingerprint of the versioned definition catalogs. Bumping any
- * definition's `version` (or adding/removing one) changes the fingerprint and
- * forces the upsert pass; a steady-state boot skips the ~50 upserts and only
- * reads the fingerprint (Campaign 027 startup work). Fail-closed: an
- * unreadable/corrupt settings value runs the full seeding path.
- */
 export function progressionSeedVersion(
   quests: readonly QuestDefinition[] = QUEST_DEFINITIONS_V1,
   achievements: readonly { id: string; version: number }[] = ACHIEVEMENT_DEFINITIONS_V1,
@@ -45,15 +21,6 @@ export function progressionSeedVersion(
   return `q${quests.length}[${questKey}]a${achievements.length}[${achievementKey}]`;
 }
 
-/**
- * Shared read-path refresh: seed the versioned definitions (fingerprint-gated)
- * and re-evaluate quest/achievement progress from persisted history. Every
- * surface that displays claimable rewards (Profile, Home, Rewards) calls this
- * before reading rows, so a session completed in this process updates without
- * a Profile detour; the Data Management call site uses it to restore a usable
- * empty catalog in-process after a wipe/replace. Returns the quest snapshot it
- * evaluated so Profile derives its rows from the same bounded sample.
- */
 export async function refreshProgression(
   db: AppDatabase,
   now: Date = new Date(),
@@ -64,7 +31,6 @@ export async function refreshProgression(
   return questSnapshot;
 }
 
-/** Seed versioned definitions (idempotent upserts) + sync current state. */
 export async function initializeProgression(
   db: AppDatabase,
   now: Date = new Date(),
@@ -72,20 +38,14 @@ export async function initializeProgression(
   await refreshProgression(db, now);
 }
 
-/** Fingerprint-gated definition seeding; shared by bootstrap and read paths. */
 async function ensureProgressionDefinitions(db: AppDatabase): Promise<void> {
   const target = progressionSeedVersion();
   let stored: unknown;
   try {
     stored = (await db.profile.ensureExists()).settings[PROGRESSION_SEED_VERSION_KEY];
   } catch {
-    // Fail-closed: an unreadable profile must not skip the seed pass.
     stored = undefined;
   }
-  // A matching fingerprint does not prove this database has every parent
-  // required by the current evaluator. Even a nonempty imported catalog can
-  // lack active IDs, causing a foreign-key failure during bootstrap. Check the
-  // small, canonical ID sets; unrelated historical definitions are preserved.
   let catalogsPresent = false;
   if (stored === target) {
     try {
@@ -93,7 +53,6 @@ async function ensureProgressionDefinitions(db: AppDatabase): Promise<void> {
         (await db.quests.hasAllDefinitionIds(CANONICAL_QUEST_IDS)) &&
         (await db.achievements.hasAllDefinitionIds(CANONICAL_ACHIEVEMENT_IDS));
     } catch {
-      // Fail-closed: an unreadable catalog must not skip the seed pass.
       catalogsPresent = false;
     }
   }

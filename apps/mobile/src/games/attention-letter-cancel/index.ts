@@ -1,6 +1,3 @@
-/**
- * Glyph Sweep (`attention-letter-cancel`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

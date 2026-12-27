@@ -1,19 +1,3 @@
-/**
- * Parity Flip — Monsell/Meiran Bivalent Numerical Task-Switching screen.
- *
- * Aurora Peaks visual craft:
- *  - Top Rule Banner pairs distinct color, icon, border style, and text for
- *    colorblind accessibility:
- *      • `'magnitude'`: Amber solid-border badge (`⚖ SIZE vs 50`)
- *      • `'parity'`: Violet dashed-border badge (`◒ ODD / EVEN`)
- *    plus a `SWITCH` chip whenever the rule flips from the prior trial.
- *  - Sculpted SVG Aurora Peaks Numeral Stage frames a crisp 2-digit number
- *    (`11..99`, never `50`, `tabular-nums`) inside a rule-matched border.
- *  - Wide 3D tactile dual-labeled bivalent paddles (`< 50 / ODD` and `> 50 / EVEN`,
- *    `minHeight: Math.max(MIN_TOUCH_TARGET, 66)`) illuminate the active rule's
- *    label, fire on `onPressIn` with double-fire guard, and support Web
- *    `ArrowLeft`/`ArrowRight`/`A`/`D` shortcuts.
- */
 import { Check, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -108,17 +92,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ParityFlipScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Colorblind-safe geometric emblem for the active rule:
- *  - `'magnitude'`: balanced beam scale icon (`⚖`)
- *  - `'parity'`: split half-filled disc (`◒`)
- */
 function RuleGlyphIcon({
   rule,
   color,
@@ -189,12 +166,6 @@ function RuleGlyphIcon({
   );
 }
 
-/**
- * Top Aurora Peaks Rule Banner:
- *  - `'magnitude'`: Amber solid-border badge (`⚖ SIZE vs 50`)
- *  - `'parity'`: Violet dashed-border badge (`◒ ODD / EVEN`)
- *  - Displays a crisp `SWITCH` chip whenever the rule flips.
- */
 function AuroraRuleBanner({
   rule,
   isRuleSwitch,
@@ -287,12 +258,6 @@ function AuroraRuleBanner({
   );
 }
 
-/**
- * Sculpted SVG Aurora Peaks Numeral Stage:
- * Amber solid-framed alpine glow for `'magnitude'` (`SIZE vs 50`),
- * Violet dashed-framed aurora glow for `'parity'` (`ODD / EVEN`),
- * centering a crisp tabular 2-digit numeral.
- */
 function AuroraNumeralStage({
   rule,
   value,
@@ -395,7 +360,6 @@ function AuroraNumeralStage({
             </LinearGradient>
           </Defs>
 
-          {/* Aurora sky backdrop */}
           <Rect
             x={0}
             y={0}
@@ -404,7 +368,6 @@ function AuroraNumeralStage({
             fill={`url(#${skyGradId})`}
           />
 
-          {/* Subtle starfield */}
           <Circle cx={28} cy={22} r={1.2} fill="#FFFFFF" opacity={0.55} />
           <Circle cx={94} cy={16} r={1} fill="#FFFFFF" opacity={0.42} />
           <Circle cx={208} cy={20} r={1.3} fill="#FFFFFF" opacity={0.52} />
@@ -412,13 +375,11 @@ function AuroraNumeralStage({
           <Circle cx={48} cy={46} r={0.9} fill="#FFFFFF" opacity={0.35} />
           <Circle cx={252} cy={44} r={0.9} fill="#FFFFFF" opacity={0.35} />
 
-          {/* Flowing Aurora ribbon */}
           <Path
             d="M 0 46 Q 75 12 150 42 T 300 32 L 300 72 Q 225 46 150 74 T 0 82 Z"
             fill={`url(#${auroraGradId})`}
           />
 
-          {/* Alpine peak silhouettes */}
           <Path
             d="M 0 188 L 0 144 L 46 108 L 90 138 L 132 102 L 176 134 L 220 104 L 266 136 L 300 118 L 300 188 Z"
             fill={peakBack}
@@ -430,7 +391,6 @@ function AuroraNumeralStage({
             opacity={0.86}
           />
 
-          {/* Sculpted central numeral plaque */}
           <Rect
             x={72}
             y={28}
@@ -455,7 +415,6 @@ function AuroraNumeralStage({
         </Svg>
       </View>
 
-      {/* Crisp tabular 2-digit stimulus numeral */}
       <View style={styles.numeralCenterWrap}>
         <Text
           testID={testId(GAME_ID, compact ? 'tutorial-stimulus' : 'stimulus-number')}
@@ -470,7 +429,6 @@ function AuroraNumeralStage({
         </Text>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -508,12 +466,6 @@ function AuroraNumeralStage({
 
 type PaddleTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D dual-labeled bivalent paddle (`minHeight: Math.max(MIN_TOUCH_TARGET, 66)`):
- *  - Left paddle: `< 50` / `ODD`
- *  - Right paddle: `> 50` / `EVEN`
- * Illuminates the label belonging to the currently active rule.
- */
 function BivalentPaddleButton({
   side,
   activeRule,
@@ -680,9 +632,6 @@ function BivalentPaddleButton({
   );
 }
 
-/**
- * Shared dual-labeled bivalent paddle row below the Aurora numeral stage.
- */
 function ParityPaddleDeck({
   activeRule,
   onSelectSide,
@@ -736,11 +685,6 @@ function ParityPaddleDeck({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `SIZE vs 50` with `24` -> tap Left (`< 50 / ODD`).
- *  - Step 1: `ODD / EVEN` with `24` (same incongruent number!) -> tap Right (`> 50 / EVEN`).
- */
 function ParityFlipTutorial({
   onComplete,
   onSkip,
@@ -961,14 +905,12 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -988,7 +930,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -1012,7 +953,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1169,7 +1109,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right arrow & A/D shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1294,7 +1233,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1347,7 +1285,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1366,7 +1303,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
             />
           </View>
 
-          {/* Top Aurora Peaks Rule Banner */}
           <AuroraRuleBanner
             rule={currentRound.rule}
             isRuleSwitch={currentRound.isRuleSwitch}
@@ -1374,7 +1310,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
             t={t}
           />
 
-          {/* Sculpted SVG Aurora Peaks Numeral Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1389,7 +1324,6 @@ export default function ParityFlipScreen(props: ParityFlipScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Shared Dual-Labeled Bivalent Paddles */}
           <ParityPaddleDeck
             activeRule={currentRound.rule}
             onSelectSide={handleSelectSide}

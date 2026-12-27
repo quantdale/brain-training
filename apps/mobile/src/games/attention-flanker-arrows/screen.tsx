@@ -1,15 +1,3 @@
-/**
- * Beacon Drift — Attention Flanker game screen.
- *
- * Inspired by Lost in Migration & Peak Focus Flanker:
- *  - Sculpted Sunburst Canyon sky frame with custom SVG 5-glider formations
- *    (Row, Column, Cross, V-Formation, Diagonal) that shift across the sky.
- *  - Center leader glider wears a warm golden beacon halo (or a ruby diamond
- *    "OPPOSITE DIRECTION!" badge on Hard/Expert inverse trials).
- *  - Ergonomic 3D Directional Compass D-Pad below the sky frame with sculpted
- *    58px+ keycaps, instant emerald/coral feedback, streak flame, live mean RT,
- *    and pause-frozen round countdown.
- */
 import {
   ArrowDown,
   ArrowLeft,
@@ -112,9 +100,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface BeaconDriftScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -139,10 +125,6 @@ function DirectionArrowIcon({
   }
 }
 
-/**
- * Custom SVG Canyon Sky-Glider + Sunburst Canyon atmospheric backdrop.
- * Uses unique `gradientPrefix` so main stage and tutorial never share SVG ids.
- */
 function CanyonSkyStage({
   gliders,
   leaderPos,
@@ -165,7 +147,6 @@ function CanyonSkyStage({
   const skyGradId = `${gradientPrefix}-sky`;
   const sunGradId = `${gradientPrefix}-sun`;
 
-  // Sunburst Canyon palette: sunlit apricot-terracotta in daylight, twilight rose-indigo at night.
   const skyTop = t.dark ? '#171C44' : '#FCE5C2';
   const skyMid = t.dark ? '#2B2759' : '#F6BA7E';
   const skyLow = t.dark ? '#5D3652' : '#E3834E';
@@ -207,7 +188,6 @@ function CanyonSkyStage({
   const haloGold = t.dark ? '#FFD479' : '#FFF5D6';
   const haloRing = t.dark ? '#F59E0B' : '#B45309';
 
-  // Ruby diamond vertices centered on the leader for Crimson Inverse rounds.
   const diamondSize = 27;
   const diamondPoints = [
     `${leaderPos.x},${leaderPos.y - diamondSize}`,
@@ -254,13 +234,10 @@ function CanyonSkyStage({
           </LinearGradient>
         </Defs>
 
-        {/* Sunburst Canyon sky gradient */}
         <Rect x={0} y={0} width={SKY_VIEWBOX_WIDTH} height={SKY_VIEWBOX_HEIGHT} fill={`url(#${skyGradId})`} />
 
-        {/* Soft canyon sun glow */}
         <Circle cx={150} cy={144} r={62} fill={`url(#${sunGradId})`} />
 
-        {/* Subtle crimson atmospheric wash during inverse trials */}
         {isInverse ? (
           <Rect
             x={0}
@@ -272,13 +249,11 @@ function CanyonSkyStage({
           />
         ) : null}
 
-        {/* Gentle canyon wind-stream filaments */}
         <Line x1={18} y1={34} x2={72} y2={34} stroke={windStroke} strokeWidth={1.5} strokeLinecap="round" />
         <Line x1={226} y1={42} x2={278} y2={42} stroke={windStroke} strokeWidth={1.5} strokeLinecap="round" />
         <Line x1={32} y1={146} x2={92} y2={146} stroke={windStroke} strokeWidth={1.2} strokeLinecap="round" />
         <Line x1={212} y1={138} x2={268} y2={138} stroke={windStroke} strokeWidth={1.2} strokeLinecap="round" />
 
-        {/* Distant sandstone canyon mesas */}
         <Path
           d="M 0 174 L 24 174 L 36 154 L 78 154 L 90 170 L 136 170 L 148 158 L 194 158 L 208 172 L 246 172 L 258 150 L 300 150 L 300 196 L 0 196 Z"
           fill={mesaBack}
@@ -290,7 +265,6 @@ function CanyonSkyStage({
           opacity={t.dark ? 0.56 : 0.28}
         />
 
-        {/* Center leader beacon halo (golden circle normally, ruby diamond for inverse) */}
         {isInverse ? (
           <G>
             <Polygon
@@ -338,7 +312,6 @@ function CanyonSkyStage({
           </G>
         )}
 
-        {/* 5-Glider Flock (flankers first, leader rendered on top) */}
         {gliders.map((glider) => {
           const deg = directionRotationDeg(glider.direction);
           const scale = glider.isLeader ? 1.15 : 0.94;
@@ -349,14 +322,12 @@ function CanyonSkyStage({
             <G
               key={glider.id}
               transform={`translate(${glider.x}, ${glider.y}) rotate(${deg}) scale(${scale})`}>
-              {/* Soft glider drop shadow */}
               <Path
                 d="M 0 -15 L 14 11 L 0 5 L -14 11 Z"
                 fill="#0A0E1E"
                 opacity={0.18}
                 transform="translate(0, 3)"
               />
-              {/* Left sunlit swept wing */}
               <Path
                 d="M 0 -17 L -14.5 11.5 L 0 4.5 Z"
                 fill={leftFill}
@@ -364,7 +335,6 @@ function CanyonSkyStage({
                 strokeWidth={1.25}
                 strokeLinejoin="round"
               />
-              {/* Right shaded swept wing */}
               <Path
                 d="M 0 -17 L 14.5 11.5 L 0 4.5 Z"
                 fill={rightFill}
@@ -372,13 +342,11 @@ function CanyonSkyStage({
                 strokeWidth={1.25}
                 strokeLinejoin="round"
               />
-              {/* Crisp nose chevron so direction is unmistakable at speed */}
               <Path
                 d="M 0 -17 L 4.4 -4.5 L 0 -7.2 L -4.4 -4.5 Z"
                 fill={glider.isLeader ? leaderCore : t.dark ? '#FFFFFF' : '#E0F2FE'}
                 opacity={glider.isLeader ? 1 : 0.85}
               />
-              {/* Tail keel line */}
               <Line
                 x1={0}
                 y1={-7}
@@ -393,7 +361,6 @@ function CanyonSkyStage({
         })}
       </Svg>
 
-      {/* Crimson Inverse Rule Badge — unmistakable shape + text */}
       {isInverse ? (
         <View
           style={[styles.inverseBannerWrap, { pointerEvents: 'none' }]}
@@ -415,7 +382,6 @@ function CanyonSkyStage({
         </View>
       ) : null}
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -449,9 +415,6 @@ function CanyonSkyStage({
 
 type KeycapFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Physical 3D Directional Compass Keycap (`borderBottomWidth: 4`, 78×58px+).
- */
 function CompassKeycap({
   direction,
   onPress,
@@ -557,9 +520,6 @@ function CompassKeycap({
   );
 }
 
-/**
- * Sculpted 3D Directional Compass D-Pad (`UP`, `LEFT`, `RIGHT`, `DOWN`).
- */
 function CompassDPad({
   onDirection,
   disabled,
@@ -658,9 +618,6 @@ function CompassDPad({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function BeaconDriftTutorial({
   onComplete,
   onSkip,
@@ -678,7 +635,6 @@ function BeaconDriftTutorial({
 
   const demo = useMemo(() => {
     if (step === 0) {
-      // Classic incongruent flanker: flankers point Left, center leader points Right.
       const built = buildGliderSlots('row', 'right', 'left', 0, 0);
       return {
         ...built,
@@ -687,7 +643,6 @@ function BeaconDriftTutorial({
         prompt: 'Tap the direction the CENTER golden-halo glider points.',
       };
     }
-    // Crimson Inverse glider: center points Up inside ruby diamond -> tap Down!
     const built = buildGliderSlots('cross', 'up', 'up', 0, 0);
     return {
       ...built,
@@ -818,7 +773,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle flock entrance & miss-shake animations (native driver disabled on web).
   const [flockScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -881,14 +835,12 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -908,7 +860,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before flying in the next glider flock.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -929,7 +880,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1072,7 +1022,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard arrow / WASD shortcut support for crisp desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1188,7 +1137,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1242,7 +1190,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1261,7 +1208,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
             />
           </View>
 
-          {/* Sunburst Canyon Sky Frame with 5-glider flock */}
           <Animated.View
             style={{
               transform: [{ scale: flockScale }, { translateX: shakeX }],
@@ -1277,7 +1223,6 @@ export default function BeaconDriftScreen(props: BeaconDriftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 3D Directional Compass D-Pad */}
           <CompassDPad
             onDirection={handleDirection}
             disabled={state.phase !== 'playing' || state.paused}

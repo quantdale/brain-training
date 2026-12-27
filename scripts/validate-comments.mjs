@@ -1,22 +1,30 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import commentPolicy from './comment-policy.cjs';
+
+const { ACTIONABLE_DISALLOWED_GUIDANCE, GENERATED_FILE_RE, classifyComments } = commentPolicy;
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGET_PATH = path.join(REPO_ROOT, '.agent', 'comment-budget.json');
+const GAMES_DIR = path.join(REPO_ROOT, 'apps', 'mobile', 'src', 'games');
 
 const SCAN_ROOTS = [
   { dir: 'apps/mobile/src', exts: new Set(['.ts', '.tsx']) },
   { dir: 'apps/mobile/tests', exts: new Set(['.ts', '.tsx']) },
+  { dir: 'apps/mobile/plugins', exts: new Set(['.js', '.mjs', '.cjs', '.ts']) },
+  { dir: 'apps/mobile/scripts', exts: new Set(['.js', '.mjs', '.cjs', '.ts']) },
   { dir: 'scripts', exts: new Set(['.mjs', '.js', '.cjs']) },
 ];
 
-const IGNORED_DIRS = new Set(['node_modules', 'dist', '.expo', '.git', 'build', 'android', 'ios']);
-const GENERATED_FILE_RE = /\.generated\.(?:ts|tsx|js|mjs|cjs)$/;
+const EXTRA_SINGLE_FILES = [
+  'apps/mobile/eslint.config.js',
+  'apps/mobile/metro.config.js',
+];
 
-const ACTIONABLE_DISALLOWED_GUIDANCE =
-  'Do not explain code or excuse workarounds with comments. Refactor into clear names/types, encode the constraint as a lint rule or test, or use an explicit `// INVARIANT:` / `// SAFETY:` tag.';
+const IGNORED_DIRS = new Set(['node_modules', 'dist', '.expo', '.git', 'build', 'android', 'ios']);
 
 const REGEX_PRECEDING_KEYWORDS = new Set([
   'return',
@@ -66,29 +74,6 @@ const REGEX_PRECEDING_PUNCT = new Set([
   '...',
   '/',
 ]);
-
-const VALID_ESLINT_DISABLE_RE =
-  /^\s*eslint-disable(?:-next-line|-line)?\s+([a-zA-Z0-9_@/-]+(?:\s*,\s*[a-zA-Z0-9_@/-]+)*)\s+--\s+\S/;
-const ANY_ESLINT_DISABLE_RE = /^\s*eslint-disable(?:-next-line|-line)?(?:\s|$)/;
-const VALID_ESLINT_ENABLE_RE = /^\s*eslint-enable(?:\s+[a-zA-Z0-9_@/-]+(?:\s*,\s*[a-zA-Z0-9_@/-]+)*)?\s*$/;
-const VALID_TS_EXPECT_ERROR_RE = /^\s*@ts-expect-error\s+--\s+\S/;
-const ANY_TS_EXPECT_ERROR_RE = /^\s*@ts-expect-error(?:\s|$)/;
-const VALID_ISTANBUL_RE = /^\s*istanbul\s+ignore\s+\S[\s\S]*?\s+--\s+\S/;
-const ANY_ISTANBUL_RE = /^\s*istanbul\s+ignore\b/;
-const TRACKED_TODO_RE = /\b(?:TODO|FIXME|HACK|XXX)\s*\((?:#\d+|campaign-\d+|\d{3}[A-Z]?)\)\s*:\s*\S/;
-const RAW_TODO_RE = /\b(?:TODO|FIXME|HACK|XXX)\b/;
-const TRIPLE_SLASH_REF_RE = /^\/\/\/\s*<reference\s+[^>]+\/>\s*$/;
-const GENERATED_BANNER_RE = /@generated\b|\bAUTO-GENERATED\b/;
-
-const COMMENTED_CODE_LINE_PATTERNS = [
-  /^(?:import|export)\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+['"]/,
-  /^(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*(?::[^=]+)?=\s*[^`]+;\s*$/,
-  /^(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{/,
-  /^(?:if|for|while|switch)\s*\([^)]+\)\s*\{/,
-  /^return\s+[^`;]+;\s*$/,
-  /^(?:console\.(?:log|warn|error|debug)|throw\s+new\s+\w+)\s*\(/,
-  /^<[A-Z][A-Za-z0-9]*(?:\s+[^>]*)?(?:\/>|>)\s*$/,
-];
 
 const CHALLENGE_IDENTITY_REL_RE =
   /^(?:generator\.ts|engine\.ts|difficulty\.ts|scoring\.ts|content-validation\.ts|content\/.+\.ts)$/;
@@ -416,232 +401,11 @@ export function extractComments(source, { isTsx = false } = {}) {
   return comments;
 }
 
-function normalizedCommentLines(comment) {
-  if (comment.kind === 'line') {
-    return [comment.text.trim()];
-  }
-  return comment.text
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^\s*\*?\s?/, '').trim())
-    .filter((l) => l.length > 0);
-}
-
-function isCommentedOutCode(comment) {
-  if (comment.kind === 'block' && comment.raw.startsWith('/**')) {
-    return false;
-  }
-  const lines = normalizedCommentLines(comment);
-  if (lines.length === 0) return false;
-  for (const line of lines) {
-    if (COMMENTED_CODE_LINE_PATTERNS.some((re) => re.test(line))) {
-      return true;
-    }
-  }
-  if (comment.kind === 'block' && lines.length >= 2) {
-    const codeLikeCount = lines.filter((l) =>
-      /[;{}]$/.test(l) && !/^(?:Note|Example|Usage|See|Warning)\b/i.test(l),
-    ).length;
-    if (codeLikeCount >= 2 && codeLikeCount / lines.length >= 0.75) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function immediatelyPrecedesExport(source, commentEnd) {
-  const rest = source.slice(commentEnd);
-  const match = /^\s*(export\b)/.exec(rest);
-  return Boolean(match);
-}
-
-function firstNonEmptyLine(comment) {
-  const lines = normalizedCommentLines(comment);
-  return lines[0] ?? '';
-}
-
 export function classifyFileComments(relPath, source) {
   const normPath = toPosix(relPath);
   const isTsx = normPath.endsWith('.tsx');
-  const isSdkSource =
-    normPath.startsWith('apps/mobile/src/sdk/') && !/\.(?:test|spec)\./.test(normPath);
   const rawComments = extractComments(source, { isTsx });
-
-  const results = [];
-  let prevTagContinuation = null;
-
-  for (const comment of rawComments) {
-    if (comment.kind === 'shebang') {
-      prevTagContinuation = null;
-      results.push({ comment, status: 'allowlisted', reason: 'shebang' });
-      continue;
-    }
-
-    const body = comment.text;
-    const trimmed = body.trim();
-    const head = firstNonEmptyLine(comment);
-
-    // INVARIANT: Hard-banned escape hatches run before allowlist checks so no tag can smuggle them.
-    if (/@ts-ignore\b/.test(body)) {
-      prevTagContinuation = null;
-      results.push({
-        comment,
-        status: 'hard-ban',
-        code: 'ts-ignore',
-        message:
-          'Banned `@ts-ignore`. Fix the underlying type error or, if genuinely unavoidable, use `// @ts-expect-error -- <reason>`.',
-      });
-      continue;
-    }
-
-    if (/@ts-nocheck\b/.test(body)) {
-      prevTagContinuation = null;
-      results.push({
-        comment,
-        status: 'hard-ban',
-        code: 'ts-nocheck',
-        message: 'Banned `@ts-nocheck`. Fix the file type errors instead of disabling TypeScript.',
-      });
-      continue;
-    }
-
-    if (ANY_ESLINT_DISABLE_RE.test(trimmed)) {
-      prevTagContinuation = null;
-      if (VALID_ESLINT_DISABLE_RE.test(trimmed)) {
-        results.push({ comment, status: 'allowlisted', reason: 'directive' });
-      } else {
-        results.push({
-          comment,
-          status: 'hard-ban',
-          code: 'eslint-disable',
-          message:
-            'Unscoped or unreasoned `eslint-disable`. Fix the underlying lint issue, or scope to an exact rule with a reason: `// eslint-disable-next-line <rule> -- <reason>`.',
-        });
-      }
-      continue;
-    }
-
-    if (VALID_ESLINT_ENABLE_RE.test(trimmed)) {
-      prevTagContinuation = null;
-      results.push({ comment, status: 'allowlisted', reason: 'directive' });
-      continue;
-    }
-
-    if (ANY_TS_EXPECT_ERROR_RE.test(trimmed)) {
-      prevTagContinuation = null;
-      if (VALID_TS_EXPECT_ERROR_RE.test(trimmed)) {
-        results.push({ comment, status: 'allowlisted', reason: 'directive' });
-      } else {
-        results.push({
-          comment,
-          status: 'hard-ban',
-          code: 'ts-expect-error',
-          message:
-            'Unreasoned `@ts-expect-error`. Fix the type or provide a concrete reason: `// @ts-expect-error -- <reason>`.',
-        });
-      }
-      continue;
-    }
-
-    if (ANY_ISTANBUL_RE.test(trimmed)) {
-      prevTagContinuation = null;
-      if (VALID_ISTANBUL_RE.test(trimmed)) {
-        results.push({ comment, status: 'allowlisted', reason: 'directive' });
-      } else {
-        results.push({
-          comment,
-          status: 'disallowed',
-          message:
-            'Unreasoned `istanbul ignore` is disallowed. Provide an explicit reason: `/* istanbul ignore next -- <reason> */`.',
-        });
-      }
-      continue;
-    }
-
-    if (RAW_TODO_RE.test(body) && !TRACKED_TODO_RE.test(body)) {
-      prevTagContinuation = null;
-      results.push({
-        comment,
-        status: 'hard-ban',
-        code: 'todo-escape',
-        message:
-          'Raw `TODO`/`FIXME`/`HACK`/`XXX` escape hatch is forbidden. Resolve it now, delete stale prose, or reference a tracked issue/campaign ID (`TODO(campaign-NNN): <why>`).',
-      });
-      continue;
-    }
-
-    if (comment.kind === 'line' && TRIPLE_SLASH_REF_RE.test(comment.raw.trim())) {
-      prevTagContinuation = null;
-      results.push({ comment, status: 'allowlisted', reason: 'directive' });
-      continue;
-    }
-
-    if (GENERATED_BANNER_RE.test(body)) {
-      prevTagContinuation = null;
-      results.push({ comment, status: 'allowlisted', reason: 'generated' });
-      continue;
-    }
-
-    if (/^INVARIANT:\s*\S/.test(head)) {
-      prevTagContinuation =
-        comment.kind === 'line' && !comment.hasCodeBeforeOnLine
-          ? { kind: 'invariant', line: comment.line, column: comment.column }
-          : null;
-      results.push({ comment, status: 'allowlisted', reason: 'invariant' });
-      continue;
-    }
-
-    if (/^SAFETY:\s*\S/.test(head)) {
-      prevTagContinuation =
-        comment.kind === 'line' && !comment.hasCodeBeforeOnLine
-          ? { kind: 'safety', line: comment.line, column: comment.column }
-          : null;
-      results.push({ comment, status: 'allowlisted', reason: 'safety' });
-      continue;
-    }
-
-    if (
-      prevTagContinuation &&
-      comment.kind === 'line' &&
-      !comment.hasCodeBeforeOnLine &&
-      comment.line === prevTagContinuation.line + 1 &&
-      comment.column === prevTagContinuation.column
-    ) {
-      prevTagContinuation = { ...prevTagContinuation, line: comment.line };
-      results.push({ comment, status: 'allowlisted', reason: prevTagContinuation.kind });
-      continue;
-    }
-
-    prevTagContinuation = null;
-
-    if (
-      isSdkSource &&
-      comment.kind === 'block' &&
-      comment.raw.startsWith('/**') &&
-      immediatelyPrecedesExport(source, comment.end)
-    ) {
-      results.push({ comment, status: 'allowlisted', reason: 'sdk-jsdoc' });
-      continue;
-    }
-
-    if (isCommentedOutCode(comment)) {
-      results.push({
-        comment,
-        status: 'hard-ban',
-        code: 'commented-code',
-        message:
-          'Commented-out code is forbidden (Git preserves history). Delete dead code instead of commenting it out.',
-      });
-      continue;
-    }
-
-    results.push({
-      comment,
-      status: 'disallowed',
-      message: ACTIONABLE_DISALLOWED_GUIDANCE,
-    });
-  }
-
-  return results;
+  return classifyComments(normPath, source, rawComments);
 }
 
 function isInScopePath(relPath) {
@@ -650,6 +414,7 @@ function isInScopePath(relPath) {
   for (const seg of norm.split('/')) {
     if (IGNORED_DIRS.has(seg)) return false;
   }
+  if (EXTRA_SINGLE_FILES.includes(norm)) return true;
   const ext = path.extname(norm);
   return SCAN_ROOTS.some(
     (root) => (norm === root.dir || norm.startsWith(`${root.dir}/`)) && root.exts.has(ext),
@@ -675,6 +440,11 @@ function collectInScopeFiles(rootDir = REPO_ROOT) {
   };
   for (const { dir, exts } of SCAN_ROOTS) {
     walk(path.join(rootDir, ...dir.split('/')), exts);
+  }
+  for (const single of EXTRA_SINGLE_FILES) {
+    if (fs.existsSync(path.join(rootDir, ...single.split('/')))) {
+      files.push(single);
+    }
   }
   return files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -717,6 +487,84 @@ function loadBudget(budgetPath = BUDGET_PATH) {
   return { exists: true, data: parsed };
 }
 
+export function validateBudgetIntegrity(budgetFiles, inScopeSet = null) {
+  const issues = [];
+  const keys = Object.keys(budgetFiles);
+  let prev = null;
+  for (const key of keys) {
+    if (prev !== null && key < prev) {
+      issues.push(`Budget keys are not lexicographically sorted near '${key}' (run --ratchet)`);
+    }
+    prev = key;
+    const count = budgetFiles[key];
+    if (!Number.isInteger(count) || count <= 0) {
+      issues.push(`Budget entry '${key}' must be a positive integer, got ${JSON.stringify(count)}`);
+    }
+    if (!isInScopePath(key)) {
+      issues.push(`Budget entry '${key}' is outside comment-check scope or generated`);
+    }
+    if (inScopeSet && !inScopeSet.has(key)) {
+      issues.push(`Stale budget entry '${key}' references a deleted file (run --ratchet)`);
+    }
+  }
+  return issues;
+}
+
+export function compareMonotonicBudget(baseFiles, currentFiles) {
+  const regressions = [];
+  for (const [file, currentCount] of Object.entries(currentFiles)) {
+    const hasBase = Object.prototype.hasOwnProperty.call(baseFiles, file);
+    const baseCount = hasBase ? baseFiles[file] : 0;
+    if (currentCount > baseCount) {
+      regressions.push({
+        file,
+        baseBudget: baseCount,
+        currentBudget: currentCount,
+        isAdded: !hasBase,
+      });
+    }
+  }
+  return regressions;
+}
+
+// SAFETY: Read base commit files via execFileSync without invoking a shell.
+function readBudgetAtGitRef(baseRef) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', `${baseRef}^{commit}`], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Unable to resolve comment-budget base ref ${JSON.stringify(baseRef)}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+  let raw;
+  try {
+    raw = execFileSync('git', ['show', `${baseRef}:.agent/comment-budget.json`], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  } catch {
+    return { ok: true, missingAtBase: true, files: {} };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) {
+      return { ok: false, error: `Malformed .agent/comment-budget.json at base ref ${JSON.stringify(baseRef)}` };
+    }
+    return { ok: true, missingAtBase: false, files: parsed.files };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Unparseable .agent/comment-budget.json at base ref ${JSON.stringify(baseRef)}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
 function writeBudget(filesMap, budgetPath = BUDGET_PATH) {
   const sortedEntries = Object.entries(filesMap)
     .filter(([, count]) => count > 0)
@@ -731,15 +579,104 @@ function writeBudget(filesMap, budgetPath = BUDGET_PATH) {
   return payload;
 }
 
-function isProvenanceProtectedGameFile(relPath) {
-  const m = /^apps\/mobile\/src\/games\/[^/]+\/(.+)$/.exec(relPath);
-  if (!m) return false;
-  return CHALLENGE_IDENTITY_REL_RE.test(m[1]);
+function extractRelativeImports(sourceText) {
+  const imports = [];
+  const pattern = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/g;
+  let match;
+  while ((match = pattern.exec(sourceText)) !== null) {
+    imports.push(match[1]);
+  }
+  return imports;
 }
 
-function bucketForPath(relPath) {
+function buildTransitiveProvenanceCache() {
+  const cache = new Map();
+  if (!fs.existsSync(GAMES_DIR)) return cache;
+  const VERSION_METADATA_FILES = new Set(['versions.ts', 'game.json']);
+
+  for (const entry of fs.readdirSync(GAMES_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const gameId = entry.name;
+    const gameDir = path.join(GAMES_DIR, gameId);
+    const readRel = (relPath) => {
+      const full = path.join(gameDir, ...relPath.split('/'));
+      return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
+    };
+    const resolveImportTarget = (fromRel, spec) => {
+      const fromDir = path.dirname(fromRel);
+      const joined = (fromDir === '.' ? spec : `${fromDir}/${spec}`).replaceAll('\\', '/');
+      const segs = [];
+      for (const part of joined.split('/')) {
+        if (part === '' || part === '.') continue;
+        if (part === '..') {
+          if (segs.length === 0) return null;
+          segs.pop();
+        } else {
+          segs.push(part);
+        }
+      }
+      const base = segs.join('/');
+      for (const cand of [
+        base,
+        `${base}.ts`,
+        `${base}.tsx`,
+        `${base}.json`,
+        `${base}/index.ts`,
+        `${base}/index.tsx`,
+      ]) {
+        if (readRel(cand) !== null) return cand;
+      }
+      return null;
+    };
+
+    const entries = [
+      'generator.ts',
+      'difficulty.ts',
+      'scoring.ts',
+      'engine.ts',
+      'content/pack.json',
+      'content-validation.ts',
+    ];
+    const contentDir = path.join(gameDir, 'content');
+    if (fs.existsSync(contentDir)) {
+      for (const f of fs.readdirSync(contentDir)) {
+        if (f.endsWith('.ts')) entries.push(`content/${f}`);
+      }
+    }
+
+    const visited = new Set();
+    const queue = [...entries];
+    while (queue.length > 0) {
+      const rel = queue.shift();
+      if (visited.has(rel)) continue;
+      const content = readRel(rel);
+      if (content === null) continue;
+      visited.add(rel);
+      if (rel.endsWith('.json')) continue;
+      for (const spec of extractRelativeImports(content)) {
+        const target = resolveImportTarget(rel, spec);
+        if (target && !VERSION_METADATA_FILES.has(target) && !visited.has(target)) {
+          queue.push(target);
+        }
+      }
+    }
+    cache.set(gameId, visited);
+  }
+  return cache;
+}
+
+function isProvenanceProtectedGameFile(relPath, transitiveCache) {
+  const m = /^apps\/mobile\/src\/games\/([^/]+)\/(.+)$/.exec(relPath);
+  if (!m) return false;
+  const [, gameId, rel] = m;
+  if (CHALLENGE_IDENTITY_REL_RE.test(rel)) return true;
+  const transitiveSet = transitiveCache?.get(gameId);
+  return Boolean(transitiveSet && transitiveSet.has(rel));
+}
+
+function bucketForPath(relPath, transitiveCache) {
   if (relPath.startsWith('apps/mobile/src/games/')) {
-    return isProvenanceProtectedGameFile(relPath)
+    return isProvenanceProtectedGameFile(relPath, transitiveCache)
       ? 'src/games (provenance-protected)'
       : 'src/games (non-provenance)';
   }
@@ -749,11 +686,14 @@ function bucketForPath(relPath) {
   if (relPath.startsWith('apps/mobile/src/sdk/')) return 'src/sdk';
   if (relPath.startsWith('apps/mobile/src/')) return 'src/other';
   if (relPath.startsWith('apps/mobile/tests/')) return 'tests';
+  if (relPath.startsWith('apps/mobile/plugins/') || relPath.startsWith('apps/mobile/scripts/') || EXTRA_SINGLE_FILES.includes(relPath)) {
+    return 'mobile-tooling';
+  }
   if (relPath.startsWith('scripts/')) return 'scripts';
   return 'other';
 }
 
-export function evaluateFiles(fileEntries, budgetFiles) {
+export function evaluateFiles(fileEntries, budgetFiles, { transitiveCache = null } = {}) {
   const hardBans = [];
   const budgetExceeded = [];
   const ratchetOpportunities = [];
@@ -771,7 +711,7 @@ export function evaluateFiles(fileEntries, budgetFiles) {
   for (const { relPath, source } of fileEntries) {
     telemetry.filesScanned += 1;
     const classified = classifyFileComments(relPath, source);
-    const bucket = bucketForPath(relPath);
+    const bucket = bucketForPath(relPath, transitiveCache);
     if (!telemetry.byBucket[bucket]) {
       telemetry.byBucket[bucket] = {
         files: 0,
@@ -847,15 +787,15 @@ export function evaluateFiles(fileEntries, budgetFiles) {
 
 function printUsage(toError = false) {
   const msg = `Usage:
-  node scripts/validate-comments.mjs [--check] [--json]
-  node scripts/validate-comments.mjs --strict-ratchet [--json]
+  node scripts/validate-comments.mjs [--check] [--base <ref>] [--json]
+  node scripts/validate-comments.mjs --strict-ratchet [--base <ref>] [--json]
   node scripts/validate-comments.mjs --ratchet [--json]
   node scripts/validate-comments.mjs --inventory [--json]
   node scripts/validate-comments.mjs --file <path> [--file <path>...] [--json]
   node scripts/validate-comments.mjs --self-test
   node scripts/validate-comments.mjs --help`;
   if (toError) {
-    console.error(`Usage:\n  node scripts/validate-comments.mjs [--check] [--strict-ratchet] [--ratchet] [--inventory] [--file <path>] [--json] [--self-test] [--help]`);
+    console.error(`Usage:\n  node scripts/validate-comments.mjs [--check] [--strict-ratchet] [--ratchet] [--inventory] [--base <ref>] [--file <path>] [--json] [--self-test] [--help]`);
   } else {
     console.log(msg);
   }
@@ -876,6 +816,7 @@ function parseArgs(argv) {
     json: false,
     selfTest: false,
     help: false,
+    base: process.env.COMMENT_BUDGET_BASE_REF || null,
     files: [],
   };
 
@@ -888,7 +829,16 @@ function parseArgs(argv) {
     else if (a === '--inventory') opts.inventory = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--self-test') opts.selfTest = true;
-    else if (a === '--file') {
+    else if (a === '--base') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) usageError('Missing git ref after --base');
+      opts.base = next;
+      i += 1;
+    } else if (a.startsWith('--base=')) {
+      const val = a.slice('--base='.length);
+      if (!val) usageError('Missing git ref after --base=');
+      opts.base = val;
+    } else if (a === '--file') {
       const next = argv[i + 1];
       if (!next || next.startsWith('-')) usageError('Missing path after --file');
       opts.files.push(next);
@@ -932,14 +882,25 @@ function selfTest() {
     '// @' + 'ts-ignore',
     '// @' + 'ts-nocheck',
     '// eslint-' + 'disable-next-line no-console',
+    '/* eslint-' + 'disable react-hooks/exhaustive-deps -- file-wide block */',
+    '// eslint-' + 'disable-next-line guardrails/no-slop-comments -- bypass attempt',
+    '// eslint-' + 'disable-next-line no-restricted-imports -- bypass attempt',
     '// @' + 'ts-expect-error',
     '// ' + 'TO' + 'DO: fix later',
     '// const dead = 123;',
   ].join('\n');
   const hardBanItems = classifyFileComments('apps/mobile/src/foo.ts', hardBanSrc);
   expect(
-    hardBanItems.length === 6 && hardBanItems.every((x) => x.status === 'hard-ban'),
-    'All 6 hard-ban escape hatches fail unconditionally',
+    hardBanItems.length === 9 && hardBanItems.every((x) => x.status === 'hard-ban'),
+    'All 9 hard-ban escape hatches fail unconditionally (including file-wide disable and guardrail suppression)',
+  );
+  const unreasonedIstanbul = classifyFileComments(
+    'apps/mobile/src/foo.ts',
+    '/* istanbul ' + 'ignore next */',
+  );
+  expect(
+    unreasonedIstanbul.length === 1 && unreasonedIstanbul[0].status === 'disallowed',
+    'Unreasoned istanbul ignore is disallowed on new/0-budget files',
   );
 
   const allowSrc = [
@@ -956,6 +917,26 @@ function selfTest() {
   expect(
     allowItems.length === 8 && allowItems.every((x) => x.status === 'allowlisted'),
     'Allowlisted directives, shebang, INVARIANT, and SAFETY count as 0 toward budget',
+  );
+
+  const longTagSrc = [
+    '// INVARIANT: line one explains the constraint',
+    '// line two continues it',
+    '// line three is the maximum allowed',
+    '// line four exceeds the 3-line cap and must be disallowed',
+  ].join('\n');
+  const longTagItems = classifyFileComments('scripts/sample.mjs', longTagSrc);
+  expect(
+    longTagItems.slice(0, 3).every((x) => x.status === 'allowlisted') &&
+      longTagItems[3].status === 'disallowed',
+    'INVARIANT/SAFETY continuations are capped at 3 consecutive lines',
+  );
+
+  const stubTagSrc = '// INVARIANT: x';
+  const stubTagItems = classifyFileComments('scripts/sample.mjs', stubTagSrc);
+  expect(
+    stubTagItems.length === 1 && stubTagItems[0].status === 'disallowed',
+    'Short stub INVARIANT tag is rejected',
   );
 
   const sdkSrc = `/** Public API */\nexport function f() {}\n/** Internal helper */\nfunction g() {}`;
@@ -988,6 +969,26 @@ function selfTest() {
     'Lowered legacy file detected as ratchet opportunity',
   );
 
+  const monoRegressions = compareMonotonicBudget(
+    { 'apps/mobile/src/a.ts': 5, 'apps/mobile/src/b.ts': 3 },
+    { 'apps/mobile/src/a.ts': 6, 'apps/mobile/src/b.ts': 2, 'apps/mobile/src/c.ts': 1 },
+  );
+  expect(
+    monoRegressions.length === 2 &&
+      monoRegressions.some((r) => r.file === 'apps/mobile/src/a.ts' && r.baseBudget === 5 && r.currentBudget === 6) &&
+      monoRegressions.some((r) => r.file === 'apps/mobile/src/c.ts' && r.isAdded),
+    'Monotonic budget comparator detects inflated entries and newly added entries',
+  );
+
+  const integrityIssues = validateBudgetIntegrity(
+    { 'apps/mobile/src/b.ts': 0, 'apps/mobile/src/a.ts': 2 },
+    new Set(['apps/mobile/src/b.ts']),
+  );
+  expect(
+    integrityIssues.length >= 3,
+    'Budget integrity check rejects unsorted keys, non-positive counts, and stale deleted files',
+  );
+
   console.log(`validate-comments self-test: ${pass} passed, ${fail} failed`);
   return fail === 0;
 }
@@ -1014,13 +1015,16 @@ function main() {
     process.exit(1);
   }
 
+  const allInScopeFiles = collectInScopeFiles(REPO_ROOT);
+  const allInScopeSet = new Set(allInScopeFiles);
+
   let targetRelPaths;
   if (opts.files.length > 0) {
     targetRelPaths = [...new Set(opts.files.map(normalizeRepoPath).filter(Boolean))].filter(
       (p) => isInScopePath(p) && fs.existsSync(path.join(REPO_ROOT, ...p.split('/'))),
     );
   } else {
-    targetRelPaths = collectInScopeFiles(REPO_ROOT);
+    targetRelPaths = allInScopeFiles;
   }
 
   const fileEntries = targetRelPaths.map((relPath) => ({
@@ -1029,7 +1033,8 @@ function main() {
   }));
 
   const budgetFiles = budgetInfo.data.files ?? {};
-  const result = evaluateFiles(fileEntries, budgetFiles);
+  const transitiveCache = opts.inventory ? buildTransitiveProvenanceCache() : null;
+  const result = evaluateFiles(fileEntries, budgetFiles, { transitiveCache });
 
   if (opts.inventory) {
     if (opts.json) {
@@ -1090,10 +1095,9 @@ function main() {
     let removedFiles = 0;
     let loweredFiles = 0;
     let loweredComments = 0;
-    const presentSet = new Set(targetRelPaths);
 
     for (const [file, prevBudget] of Object.entries(budgetFiles)) {
-      if (!presentSet.has(file)) {
+      if (!allInScopeSet.has(file)) {
         removedFiles += 1;
         loweredComments += prevBudget;
         continue;
@@ -1144,15 +1148,27 @@ function main() {
     process.exit(1);
   }
 
-  const deletedStaleBudgetEntries =
-    opts.files.length === 0
-      ? Object.keys(budgetFiles).filter((f) => !targetRelPaths.includes(f))
-      : [];
+  const integrityIssues =
+    opts.files.length === 0 ? validateBudgetIntegrity(budgetFiles, allInScopeSet) : [];
+
+  let monotonicError = null;
+  let monotonicRegressions = [];
+  if (opts.base && opts.files.length === 0) {
+    const baseRes = readBudgetAtGitRef(opts.base);
+    if (!baseRes.ok) {
+      monotonicError = baseRes.error;
+    } else if (!baseRes.missingAtBase) {
+      monotonicRegressions = compareMonotonicBudget(baseRes.files, budgetFiles);
+    }
+  }
 
   const failed =
     result.hardBans.length > 0 ||
     result.budgetExceeded.length > 0 ||
-    (opts.strictRatchet && (result.ratchetOpportunities.length > 0 || deletedStaleBudgetEntries.length > 0));
+    integrityIssues.length > 0 ||
+    Boolean(monotonicError) ||
+    monotonicRegressions.length > 0 ||
+    (opts.strictRatchet && result.ratchetOpportunities.length > 0);
 
   if (opts.json) {
     console.log(
@@ -1161,11 +1177,14 @@ function main() {
           version: 1,
           ok: !failed,
           strictRatchet: opts.strictRatchet,
+          base: opts.base,
           filesScanned: result.telemetry.filesScanned,
           hardBans: result.hardBans,
           budgetExceeded: result.budgetExceeded,
+          integrityIssues,
+          monotonicError,
+          monotonicRegressions,
           ratchetOpportunities: result.ratchetOpportunities,
-          deletedStaleBudgetEntries,
           telemetry: result.telemetry,
         },
         null,
@@ -1196,20 +1215,43 @@ function main() {
     }
   }
 
-  if (result.ratchetOpportunities.length > 0 || deletedStaleBudgetEntries.length > 0) {
-    const totalSaved =
-      result.ratchetOpportunities.reduce((s, r) => s + r.delta, 0) +
-      deletedStaleBudgetEntries.reduce((s, f) => s + (budgetFiles[f] ?? 0), 0);
+  if (integrityIssues.length > 0) {
+    console.error(`\nComment budget schema/integrity issue(s) (${integrityIssues.length}):`);
+    for (const issue of integrityIssues) {
+      console.error(`  - ${issue}`);
+    }
+  }
+
+  if (monotonicError) {
+    console.error(`\nComment budget monotonic base check error: ${monotonicError}`);
+  }
+
+  if (monotonicRegressions.length > 0) {
+    console.error(
+      `\nMonotonic budget violation(s) relative to ${opts.base} (${monotonicRegressions.length} file(s)):`,
+    );
+    for (const reg of monotonicRegressions) {
+      console.error(
+        `  ${reg.file}: budget ${reg.baseBudget} -> ${reg.currentBudget}${reg.isAdded ? ' (new entry forbidden)' : ' (budget inflation forbidden)'}`,
+      );
+    }
+    console.error(
+      '  Fix: never increase or add entries to .agent/comment-budget.json; remove the disallowed comments instead.',
+    );
+  }
+
+  if (result.ratchetOpportunities.length > 0) {
+    const totalSaved = result.ratchetOpportunities.reduce((s, r) => s + r.delta, 0);
     const label = opts.strictRatchet ? 'FAIL (strict-ratchet)' : 'NOTICE';
     const out = opts.strictRatchet ? console.error : console.log;
     out(
-      `validate-comments: ${label} — ${result.ratchetOpportunities.length + deletedStaleBudgetEntries.length} file(s) dropped below their recorded comment budget (-${totalSaved} comments). Run \`node scripts/validate-comments.mjs --ratchet\` to permanently lower .agent/comment-budget.json.`,
+      `validate-comments: ${label} — ${result.ratchetOpportunities.length} file(s) dropped below their recorded comment budget (-${totalSaved} comments). Run \`node scripts/validate-comments.mjs --ratchet\` to permanently lower .agent/comment-budget.json.`,
     );
   }
 
   if (failed) {
     console.error(
-      `\nvalidate-comments: FAIL (${result.hardBans.length} hard-ban(s), ${result.budgetExceeded.length} budget overflow(s), ${result.telemetry.filesScanned} file(s) scanned)`,
+      `\nvalidate-comments: FAIL (${result.hardBans.length} hard-ban(s), ${result.budgetExceeded.length} budget overflow(s), ${integrityIssues.length} integrity issue(s), ${monotonicRegressions.length} monotonic regression(s), ${result.telemetry.filesScanned} file(s) scanned)`,
     );
     process.exit(1);
   }

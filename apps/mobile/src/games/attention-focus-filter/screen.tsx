@@ -1,13 +1,3 @@
-/**
- * Noise Gate (`attention-focus-filter`) — Navon Global/Local Selective-Attention
- * game screen.
- *
- * Displays a high-contrast Sunburst Canyon rule banner (`BIG SHAPE` vs
- * `TINY SHAPES`) above a crisp 260×188 SVG Navon figure formed by 12–16
- * miniature local shapes tracing the outline of a giant global shape. Players
- * tap one of four tactile 3D shape buttons while resisting visual interference
- * and adapting to global/local rule switches.
- */
 import {
   Check,
   Flame,
@@ -116,13 +106,10 @@ const BUTTON_ROWS: readonly (readonly [NavonShape, NavonShape])[] = [
 
 export interface NoiseGateScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/** Miniature SVG local glyph centered at `(x, y)` inside the 260×188 Navon stage. */
 function NavonMiniGlyph({
   shape,
   x,
@@ -207,7 +194,6 @@ function NavonMiniGlyph({
   }
 }
 
-/** Feedback-only dashed silhouette hint illustrating the outer global shape after answering. */
 function GlobalOutlineHint({
   shape,
   stroke,
@@ -271,7 +257,6 @@ function GlobalOutlineHint({
   }
 }
 
-/** Crisp 24×24 vector icon inside each of the 4 tactile shape buttons. */
 function ChoiceShapeIcon({
   shape,
   color,
@@ -320,10 +305,6 @@ function ChoiceShapeIcon({
   );
 }
 
-/**
- * Top Sunburst Canyon Rule Banner clearly announcing `BIG SHAPE` (Global) or
- * `TINY SHAPES` (Local) with distinct color + icon + bold text (colorblind-safe).
- */
 function ScaleRuleBanner({
   rule,
   isRuleSwitch,
@@ -422,9 +403,6 @@ function ScaleRuleBanner({
   );
 }
 
-/**
- * Crisp 260×188 SVG Navon Figure stage framed inside a sculpted Sunburst Canyon card.
- */
 function NavonStage({
   globalShape,
   localShape,
@@ -511,19 +489,16 @@ function NavonStage({
             fill={`url(#${skyGradId})`}
           />
 
-          {/* Subtle Sunburst Canyon arch silhouette */}
           <Path
             d="M 28 188 L 28 96 A 102 88 0 0 1 232 96 L 232 188 Z"
             fill={archFill}
           />
           <Circle cx={130} cy={94} r={74} fill={haloFill} />
 
-          {/* Feedback-only guide illustrating the target scale after answer */}
           {feedbackKind !== null && rule === 'global' ? (
             <GlobalOutlineHint shape={globalShape} stroke={feedbackOutlineColor} />
           ) : null}
 
-          {/* 12–16 miniature local shapes tracing the exact global perimeter */}
           {points.map((pt, idx) => (
             <G key={`pt-${globalShape}-${idx}`}>
               {feedbackKind !== null && rule === 'local' ? (
@@ -585,10 +560,6 @@ function NavonStage({
 
 type ChoiceButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D shape button (`minHeight: 56`, SVG icon + label, fires on `onPressIn`
- * with double-fire guard).
- */
 function ShapeChoiceButton({
   shape,
   onPress,
@@ -712,11 +683,6 @@ function ShapeChoiceButton({
   );
 }
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`:
- * - Step 0: BIG SHAPE of Circle made of tiny Triangles -> tap Circle
- * - Step 1: TINY SHAPES of same figure -> tap Triangle
- */
 function NoiseGateTutorial({
   onComplete,
   onSkip,
@@ -964,14 +930,12 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1011,7 +975,6 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1162,7 +1125,6 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1` Circle, `2` Square, `3` Triangle, `4` Diamond).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1289,7 +1251,6 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Rule-switch badge + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1359,7 +1320,6 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1378,14 +1338,12 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
             />
           </View>
 
-          {/* Active Global vs Local Scale Rule Banner */}
           <ScaleRuleBanner
             rule={currentTrial.rule}
             isRuleSwitch={currentTrial.isRuleSwitch}
             t={t}
           />
 
-          {/* Sculpted Sunburst Canyon SVG Navon Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1402,7 +1360,6 @@ export default function NoiseGateScreen(props: NoiseGateScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Four Tactile 3D Shape Buttons (2×2 Grid) */}
           <View
             testID={testId(GAME_ID, 'controls')}
             style={styles.controlsGrid}>

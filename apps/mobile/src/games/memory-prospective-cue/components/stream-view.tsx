@@ -1,15 +1,3 @@
-/**
- * StreamView — the stream-phase conveyor display: the current glyph gliding
- * onto an Atelier stage card plus a shrinking response-window bar.
- *
- * Accessibility: the label names ONLY the glyph identity ("orange star").
- * Whether it is an active signal is exactly what the player must remember,
- * so it is never rendered visually or exposed to the accessibility tree —
- * correctness is conveyed only after the player answers.
- *
- * Conveyor slide-in animation uses React Native's `Animated` and snaps
- * immediately when `usePrefersReducedMotion()` is enabled.
- */
 import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
@@ -24,13 +12,9 @@ import { GAME_ID } from "../types";
 import type { StreamItem } from "../types";
 
 export interface StreamViewProps {
-  /** The current stream item. */
   item: StreamItem;
-  /** Monotonic item position in the stream (triggers conveyor entrance on repeats too). */
   itemIndex?: number;
-  /** Remaining response-window fraction (0..1); drives the urgency bar. */
   fractionRemaining: number;
-  /** True while paused (bar frozen; content hidden by the parent overlay). */
   disabled?: boolean;
 }
 

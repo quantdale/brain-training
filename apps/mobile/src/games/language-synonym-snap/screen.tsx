@@ -1,14 +1,3 @@
-/**
- * Word Kin (`language-synonym-snap`) — Cloud Pagoda synonym & antonym game screen.
- *
- * - Cloud Pagoda parchment scroll card featuring a colorblind-safe mode pill
- *   (`CLOSEST MEANING` in emerald + Link2 icon vs `OPPOSITE MEANING` in coral +
- *   ArrowLeftRight icon), large serif headword, and part-of-speech tag.
- * - Lantern countdown bar, streak flame, live mean RT, and adaptive level badge.
- * - Four sculpted 3D choice buttons (`minHeight: 54`, `borderBottomWidth: 4`)
- *   with crisp spring press physics and brief lexical note feedback.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   ArrowLeftRight,
   Check,
@@ -102,18 +91,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface WordKinScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Cloud Pagoda parchment scroll card showing the colorblind-safe mode pill,
- * large serif headword, part-of-speech tag, and optional lexical note feedback.
- */
 function PagodaScrollCard({
   word,
   partOfSpeech,
@@ -182,7 +165,6 @@ function PagodaScrollCard({
           borderBottomColor: scrollLip,
         },
       ]}>
-      {/* Top Cloud Pagoda scroll rod */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -192,7 +174,6 @@ function PagodaScrollCard({
         <View style={[styles.scrollRodCap, { backgroundColor: rodCapColor }]} />
       </View>
 
-      {/* Colorblind-safe mode pill: distinct icon + label + emerald/coral fill */}
       <View
         testID={modeTestID}
         style={[
@@ -212,7 +193,6 @@ function PagodaScrollCard({
         </Text>
       </View>
 
-      {/* Headword + part-of-speech tag */}
       <View style={styles.headwordWrap}>
         <Text
           testID={testId(GAME_ID, compact ? 'tutorial-headword' : 'headword')}
@@ -239,7 +219,6 @@ function PagodaScrollCard({
         </View>
       </View>
 
-      {/* Brief lexical feedback strip after answering or timing out */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -286,7 +265,6 @@ function PagodaScrollCard({
         </View>
       ) : null}
 
-      {/* Bottom Cloud Pagoda scroll rod */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -299,9 +277,6 @@ function PagodaScrollCard({
   );
 }
 
-/**
- * Sculpted 3D vocabulary choice button (`minHeight: 54`, `borderBottomWidth: 4`).
- */
 function ChoiceKeycap({
   label,
   index,
@@ -416,11 +391,6 @@ function ChoiceKeycap({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: synonym of `SWIFT` -> `Rapid`
- *   - Step 1: opposite of `SCARCE` -> `Abundant`
- */
 function WordKinTutorial({
   onComplete,
   onSkip,
@@ -643,14 +613,12 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round lantern countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -674,7 +642,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the word note before the next scroll.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -695,7 +662,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -848,7 +814,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for crisp desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -982,7 +947,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1052,7 +1016,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
             </View>
           </View>
 
-          {/* Lantern countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1071,7 +1034,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
             />
           </View>
 
-          {/* Cloud Pagoda parchment scroll card */}
           <Animated.View
             style={{
               transform: [{ scale: scrollScale }, { translateX: shakeX }],
@@ -1089,7 +1051,6 @@ export default function WordKinScreen(props: WordKinScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 sculpted 3D vocabulary choice buttons */}
           <View style={styles.choicesStack} testID={testId(GAME_ID, 'choices')}>
             {currentRound.choices.map((choiceLabel, idx) => (
               <ChoiceKeycap

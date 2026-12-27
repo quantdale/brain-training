@@ -1,6 +1,3 @@
-/**
- * CardGrid — 2×2 grid hosting the four candidate cards of a round.
- */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,7 +9,6 @@ import type { CardVisualState } from './card';
 
 export interface CardGridProps {
   candidates: readonly Card[];
-  /** Semantic testID of the grid container. */
   testID: string;
   visualFor: (index: number) => CardVisualState;
   disabled?: boolean;

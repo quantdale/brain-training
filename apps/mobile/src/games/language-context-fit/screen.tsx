@@ -1,14 +1,3 @@
-/**
- * ContextFitScreen — the Context Fit game.
- *
- * GameHost-based slice: shared session lifecycle, auto-pause, tutorial/QA
- * gating, intro/pause/results chrome and the Android back-guard live in
- * `@/components/game-host`; this module keeps only what is Context-Fit-
- * specific — the reducer wiring, the per-round expiry timer, the
- * scoring/persistence pipeline, and the round view. All gameplay timing
- * comes from the injectable SDK monotonic clock; pause freezes and rebases
- * the round deadline (reducer contract) so paused time is never played on.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
@@ -63,10 +52,6 @@ interface ContextPromptProps {
   outcome?: 'correct' | 'wrong' | 'timeout' | null;
 }
 
-/**
- * Sentence prompt with inline blank highlighting during the question phase
- * and a reduced-motion-aware animated inline fill during the verdict phase.
- */
 function ContextPrompt({ context, filledWord, outcome }: ContextPromptProps) {
   const theme = useTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -187,21 +172,17 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
     stateRef.current = state;
   });
 
-  // Only the question phase pauses (round result has no running clock).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
     canPause: () => {
       const current = stateRef.current;
-      // Pause stays available on the expired-round feedback (roundResult) so
-      // the session header's Pause control is never a dead affordance (F-10a).
       return (current.phase === 'question' || current.phase === 'roundResult') && !current.paused;
     },
     onPause: () => dispatch({ type: 'pause', nowMs: clock.now() }),
   });
 
   const tutorial = useMemo(() => createContextFitTutorialLifecycle(tutorialStore), [tutorialStore]);
-  // Theme slots for the round-result feedback panel (soft verdict tints).
   const theme = useTheme();
   const qaHooks = useMemo(() => createContextFitQaForceStateHooks(dispatch), [dispatch]);
 
@@ -211,26 +192,18 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
   const inSession = state.phase === 'question' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // ---- Round expiry: one timer per question phase, scheduled from the
-  // monotonic deadline. Pause deactivates the timer (the reducer nulls the
-  // deadline); resume re-schedules with the remaining time (deadline - now),
-  // so pausing never buys extra time.
   useGameTimeout(
     state.phase === 'question' && !state.paused && state.roundDeadlineMs !== null,
     () => dispatch({ type: 'expire-round', nowMs: clock.now() }),
     Math.max(0, state.roundDeadlineMs !== null ? state.roundDeadlineMs - clock.now() : 0),
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -270,8 +243,6 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeContextFitResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Rating deltas land via the authoritative completion outcome; the
-    // pipeline hook intentionally returns none here.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -286,8 +257,6 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -325,7 +294,6 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -375,7 +343,6 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -387,7 +354,7 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -450,9 +417,6 @@ export default function ContextFitScreen(props: ContextFitScreenProps = {}) {
           <ThemedText type="caption" themeColor="textSecondary" testID={testId(GAME_ID, 'time-budget')}>
             Answer within {budgetSeconds}s
           </ThemedText>
-          {/* Display only: the reducer's own monotonic deadline. The deadline
-          is null while paused, so the bar unmounts and resume remounts it
-          with the exact remaining fraction. */}
           {!state.paused && state.roundDeadlineMs !== null ? (
             <Countdown
               key={`${state.sessionId}:${state.roundIndex}`}
@@ -595,16 +559,12 @@ const styles = StyleSheet.create({
     borderRadius: Radii.small,
     overflow: 'hidden',
   },
-  // Inline verdict panel (PATTERNS-PLAY 7): compact, below the verdict
-  // headline and above the options — the prompt stem stays visible via the
-  // context restatement above it, never covered.
   feedback: {
     gap: Spacing.one,
     borderRadius: Radii.medium,
     paddingVertical: Spacing.twoHalf,
     paddingHorizontal: Spacing.three,
   },
-  // Results hero: the animated final score above the metric rows.
   resultsScore: {
     alignItems: 'center',
     gap: Spacing.one,

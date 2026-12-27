@@ -1,16 +1,3 @@
-/**
- * Snap Pairs (`speed-pair-snap`) — Coral Currents Speed + Attention game screen.
- *
- * Ultra-crisp clerical perceptual-speed twin verification:
- *  - Coral Currents twin-plaque stage stacks two monospace reef code strings
- *    character-for-character in large crisp tabular type for rapid vertical scan.
- *  - On mismatch feedback, highlights the differing character position(s) in
- *    coral so players immediately see what they caught or missed.
- *  - Instant `onPressIn` tactile 3D EXACT MATCH / DIFFERENT paddles with
- *    double-fire guard and CVD-safe equality glyphs.
- *  - Pause-safe per-trial timer bar, live streak flame & mean RT telemetry,
- *    and a real 7-step 3-up/1-down Adaptive staircase.
- */
 import { Check, Flame, Gauge, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -108,17 +95,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface PairSnapScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * CVD-safe equality glyph:
- * - `same`: crisp parallel `=` bars
- * - `different`: crisp `≠` bars with diagonal slash
- */
 function MatchGlyph({
   choice,
   color,
@@ -163,10 +143,6 @@ function MatchGlyph({
   );
 }
 
-/**
- * Single reef code plaque rendered as fixed-width character cells so the top
- * and bottom twin strings align pixel-for-pixel column by column.
- */
 function CodeTokenPlaque({
   code,
   diffSet,
@@ -274,9 +250,6 @@ function CodeTokenPlaque({
   );
 }
 
-/**
- * Coral Currents twin-plaque stage displaying stacked monospace reef codes.
- */
 function TwinReefCodeStage({
   topCode,
   bottomCode,
@@ -379,13 +352,11 @@ function TwinReefCodeStage({
           fill={`url(#${oceanGradId})`}
         />
 
-        {/* Luminous current ribbon */}
         <Path
           d="M 0 66 Q 84 44 164 64 T 320 56 L 320 84 Q 236 94 156 76 T 0 90 Z"
           fill={`url(#${crestGradId})`}
         />
 
-        {/* Coral Currents layered tide swells */}
         <Path
           d="M 0 154 Q 74 134 158 152 T 320 144 L 320 200 L 0 200 Z"
           fill={waveBack}
@@ -397,14 +368,12 @@ function TwinReefCodeStage({
           opacity={t.dark ? 0.55 : 0.24}
         />
 
-        {/* Subtle coral reef bubbles */}
         <Circle cx={30} cy={30} r={5} fill={coralAccent} opacity={t.dark ? 0.26 : 0.22} />
         <Circle cx={48} cy={22} r={2.8} fill="#FFFFFF" opacity={0.45} />
         <Circle cx={288} cy={32} r={6} fill={t.domains.speed.accent} opacity={0.22} />
         <Circle cx={270} cy={22} r={3} fill="#FFFFFF" opacity={0.45} />
       </Svg>
 
-      {/* Stacked Twin Plaques aligned character-for-character */}
       <View style={[styles.twinStack, compact ? styles.twinStackCompact : null]}>
         <CodeTokenPlaque
           code={topCode}
@@ -438,7 +407,6 @@ function TwinReefCodeStage({
         />
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -468,10 +436,6 @@ function TwinReefCodeStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D EXACT MATCH / DIFFERENT paddle with instant `onPressIn` and
- * double-fire guard.
- */
 function PairPaddle({
   choice,
   onSelect,
@@ -653,11 +617,6 @@ function PairPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: `K7M4` vs `K7M4` -> tap EXACT MATCH
- * - Step 1: `K7M4` vs `K7N4` -> tap DIFFERENT
- */
 function PairSnapTutorial({
   onComplete,
   onSkip,
@@ -816,7 +775,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle card surge & miss-shake animations (native driver disabled on web).
   const [cardScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -879,14 +837,12 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -906,7 +862,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before surging in the next twin pair.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -930,7 +885,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1078,7 +1032,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (Left/A/S/M = EXACT MATCH, Right/D/X = DIFFERENT).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1209,7 +1162,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1286,7 +1238,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1303,7 +1254,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
             />
           </View>
 
-          {/* Coral Currents Twin-Plaque Stage */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1321,7 +1271,6 @@ export default function PairSnapScreen(props: PairSnapScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Tactile 3D EXACT MATCH / DIFFERENT paddles */}
           <PairPaddleRow
             onSelect={handlePairChoice}
             disabled={state.phase !== 'playing' || state.paused}

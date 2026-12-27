@@ -1,18 +1,3 @@
-/**
- * Cell — one grid cell of the Symbol Tracker board.
- *
- * Visual states:
- * - `idle`: unselected cell during live play
- * - `target`: highlighted during observe/demo
- * - `selected`: the player's own respond-phase tap
- * - `correct`: tracked symbol that the player FOUND (emerald fill + ✓ badge)
- * - `missed`: tracked symbol that the player MISSED (AT-07: amber soft fill +
- *   dashed amber border + amber dashed ring ○ badge — NEVER green ✓!)
- * - `error`: non-tracked symbol wrongly selected (crimson fill + ✕ badge)
- *
- * Verdicts are multi-channel (PATTERNS-PLAY 6): every post-scoring state
- * changes fill, border weight/style, icon shape, AND accessibility label.
- */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -37,13 +22,10 @@ export type CellVisualState =
   | 'error';
 
 export interface CellProps {
-  /** 0-based cell index; also the stable part of the semantic testID. */
   index: number;
-  /** Symbol id occupying this cell, or `EMPTY` (-1). */
   symbolId: number;
   visual: CellVisualState;
   disabled?: boolean;
-  /** Rendered-board handler plus the physical native delivery identity. */
   onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 

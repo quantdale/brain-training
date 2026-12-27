@@ -1,7 +1,6 @@
 import { useContext, useEffect, type EffectCallback } from 'react';
 import { NavigationContext } from 'expo-router/react-navigation';
 
-/** Focus ownership for route consumers that also support standalone SDK renders. */
 export function useRouteFocusEffect(effect: EffectCallback): void {
   const navigation = useContext(NavigationContext);
   useEffect(() => {

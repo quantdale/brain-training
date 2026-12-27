@@ -1,11 +1,3 @@
-/**
- * Twin Beacons (`attention-dual-signal`) — Divided-Attention game screen.
- *
- * Displays two active rules side-by-side above two sculpted Sunburst Canyon
- * beacon cards (a geometric Shape/Tone emblem on the left and a brass astrolabe
- * numeral dial on the right). Players verify whether BOTH beacons satisfy their
- * active rules while resisting single-match lures and adapting to rule shifts.
- */
 import {
   Check,
   Flame,
@@ -124,9 +116,7 @@ const ASTROLABE_TICKS = Array.from({ length: 12 }, (_, idx) => {
 
 export interface TwinBeaconsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -180,7 +170,6 @@ function paletteForTone(tone: BeaconTone, dark: boolean): EmblemTonePalette {
   }
 }
 
-/** Sculpted SVG geometric emblem centered at (60, 52) inside 120×104 viewBox. */
 function BeaconEmblemGlyph({
   shape,
   palette,
@@ -302,9 +291,6 @@ function BeaconEmblemGlyph({
   }
 }
 
-/**
- * Dual active-rule header plaques aligned directly above the Left and Right beacons.
- */
 function DualRulesBanner({
   leftRuleId,
   rightRuleId,
@@ -408,9 +394,6 @@ function DualRulesBanner({
   );
 }
 
-/**
- * Twin sculpted Sunburst Canyon Beacon cards (Left Emblem + Right Astrolabe Dial).
- */
 function TwinBeaconStage({
   leftShape,
   leftTone,
@@ -471,7 +454,6 @@ function TwinBeaconStage({
       testID={testId(GAME_ID, compact ? 'tutorial-stage' : 'beacon-stage')}
       style={styles.stageWrap}>
       <View style={styles.beaconsRow}>
-        {/* Left Beacon: Geometric Shape Emblem + Colorblind-Safe Label */}
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-left-beacon' : 'left-beacon')}
           accessibilityLabel={`Left beacon: ${toneLabel(leftTone)} ${shapeLabel(leftShape)}`}
@@ -493,12 +475,10 @@ function TwinBeaconStage({
                 </LinearGradient>
               </Defs>
               <Rect x={0} y={0} width={120} height={104} fill={`url(#${leftBgGrad})`} />
-              {/* Subtle canyon arch silhouette */}
               <Path
                 d="M 14 104 L 14 48 A 46 46 0 0 1 106 48 L 106 104 Z"
                 fill={t.dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 253, 245, 0.42)'}
               />
-              {/* Emblem glow aura */}
               <Circle cx={60} cy={52} r={36} fill={emblemPalette.aura} />
               <BeaconEmblemGlyph shape={leftShape} palette={emblemPalette} />
             </Svg>
@@ -540,7 +520,6 @@ function TwinBeaconStage({
           ) : null}
         </View>
 
-        {/* Right Beacon: Brass Astrolabe Numeral Dial */}
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-right-beacon' : 'right-beacon')}
           accessibilityLabel={`Right beacon: number ${rightNumber}`}
@@ -566,7 +545,6 @@ function TwinBeaconStage({
                 </LinearGradient>
               </Defs>
               <Rect x={0} y={0} width={120} height={104} fill={`url(#${rightBgGrad})`} />
-              {/* Outer brass astrolabe halo */}
               <Circle
                 cx={60}
                 cy={52}
@@ -575,7 +553,6 @@ function TwinBeaconStage({
                 stroke={`url(#${brassGrad})`}
                 strokeWidth={4.5}
               />
-              {/* Engraved tick marks */}
               {ASTROLABE_TICKS.map((tick) => (
                 <Line
                   key={tick.key}
@@ -588,7 +565,6 @@ function TwinBeaconStage({
                   strokeLinecap="round"
                 />
               ))}
-              {/* Inner luminous dial plate */}
               <Circle
                 cx={60}
                 cy={52}
@@ -599,7 +575,6 @@ function TwinBeaconStage({
               />
             </Svg>
 
-            {/* Centered crisp tabular numeral inside the astrolabe dial */}
             <View style={[styles.dialNumeralOverlay, { pointerEvents: 'none' }]}>
               <Text
                 style={[
@@ -652,7 +627,6 @@ function TwinBeaconStage({
         </View>
       </View>
 
-      {/* Instant feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -688,9 +662,6 @@ function TwinBeaconStage({
 
 type ChoiceButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Large tactile 3D judgment button (`minHeight: 64`, `onPressIn` with double-fire guard).
- */
 function DecisionButton({
   choice,
   label,
@@ -814,9 +785,6 @@ function DecisionButton({
   );
 }
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`.
- */
 function TwinBeaconsTutorial({
   onComplete,
   onSkip,
@@ -1074,14 +1042,12 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1121,7 +1087,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1266,7 +1231,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`ArrowLeft`/`1`/`Y` = Both Match, `ArrowRight`/`2`/`N` = Not Both).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1404,7 +1368,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Rule-switch badge + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1474,7 +1437,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1493,7 +1455,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
             />
           </View>
 
-          {/* Active Left & Right Beacon Rules */}
           <DualRulesBanner
             leftRuleId={currentTrial.leftRuleId}
             rightRuleId={currentTrial.rightRuleId}
@@ -1501,7 +1462,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
             t={t}
           />
 
-          {/* Twin Canyon Beacon Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1520,7 +1480,6 @@ export default function TwinBeaconsScreen(props: TwinBeaconsScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Two Large Tactile 3D Judgment Buttons */}
           <View
             testID={testId(GAME_ID, 'controls')}
             style={styles.controlsRow}>

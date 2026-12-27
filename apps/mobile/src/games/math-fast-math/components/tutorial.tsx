@@ -1,10 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Fast Math game (canary C migration).
- *
- * Mechanics stay here; the card shell is the shared `TutorialFrame` and all
- * per-game buttons are the shared `GameButton`. The per-game `problem`/`num-pad`
- * mechanics remain local.
- */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -20,10 +13,8 @@ import type { MathDifficultyParams, MathProblem } from '../types';
 import { NumberPad } from './number-pad';
 import { ProblemDisplay } from './problem';
 
-/** Deterministic demo seed so the tutorial problems are identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'math-fast-math-tutorial-demo-v1';
 
-/** Demo tuning: two untimed additions with small operands. */
 export const TUTORIAL_DEMO_PARAMS: Readonly<MathDifficultyParams> = Object.freeze<MathDifficultyParams>({
   rounds: 2,
   timeBudgetMs: null,
@@ -40,16 +31,12 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
 export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [step, setStep] = useState<TutorialStep>('intro');
 
-  // A tutorial owns its rendered step/attempt until it advances or closes.
-  // Publish that boundary before React commits so queued native controls
-  // cannot retry, complete or skip a later teaching cue.
   const ownerRef = useRef({
     step: 'intro' as TutorialStep | 'closed', attempt: 0, mounted: true,
   });
@@ -145,7 +132,6 @@ interface DemoProps {
   onSkip?: () => void;
 }
 
-/** Two demo problems; each must be answered correctly to advance. */
 function Demo({ onDone, onSkip, isCurrentDemo, claimPress }: DemoProps) {
   const [problems] = useState<readonly MathProblem[]>(() =>
     generateSessionProblems(createRng(TUTORIAL_DEMO_SEED), TUTORIAL_DEMO_PARAMS),
@@ -178,8 +164,6 @@ function Demo({ onDone, onSkip, isCurrentDemo, claimPress }: DemoProps) {
     setWrong(!correct);
     if (!correct) return;
     const nextIndex = problemIndex + 1;
-    // Claim the next problem before a second delivered submit can reuse this
-    // answer; distinct batched digits still stage against the current cue.
     inputRef.current.problemIndex = nextIndex;
     if (nextIndex >= problems.length) onDone();
     else setProblemIndex(nextIndex);

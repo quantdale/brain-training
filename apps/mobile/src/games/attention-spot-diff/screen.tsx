@@ -1,15 +1,3 @@
-/**
- * Twin Murals — Side-by-Side / Stacked Geometric Mosaic Spot-the-Difference screen.
- *
- * Features:
- *  - Sunburst Canyon Reference Mural (`ORIGINAL`) cleanly stacked above the
- *    Interactive Mural (`SPOT DIFFERENCES (TAP HERE)`) so both 3×3 and 4×4
- *    tappable mosaic tiles stay roomy (>= 50dp) even on compact 360×640 screens.
- *  - Colorblind-safe sculpted SVG geometric motifs (`circle`, `square`,
- *    `triangle`, `diamond`, `star`, `chevron`) with high-contrast solid vs.
- *    hollow treatments and unmistakable 90°/180° directional orientation.
- *  - Live 7-level (0..6) 2-up / 1-down Adaptive staircase via `@/sdk/adaptive`.
- */
 import { Check, Eye, Sparkles, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -145,9 +133,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface TwinMuralsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -177,9 +163,6 @@ function toneColorsFor(tone: MuralTone, dark: boolean): { primary: string; inner
   }
 }
 
-/**
- * Colorblind-safe sculpted SVG geometric motif rendered inside each mosaic tile.
- */
 function MuralMotifSvg({
   motif,
   size,
@@ -302,9 +285,6 @@ function MuralMotifSvg({
   );
 }
 
-/**
- * Compact Sunburst Canyon progress & countdown strip above the twin murals.
- */
 function MuralStatusStrip({
   foundCount,
   diffCount,
@@ -392,11 +372,6 @@ function MuralStatusStrip({
   );
 }
 
-/**
- * Stacked Twin Murals stage:
- *  - Top: compact non-interactive Reference Mural (`ORIGINAL`)
- *  - Bottom: roomy tappable Interactive Mural (`SPOT DIFFERENCES (TAP HERE)`)
- */
 function TwinMuralsBoard({
   tiles,
   gridSize,
@@ -470,7 +445,6 @@ function TwinMuralsBoard({
 
   return (
     <View style={styles.muralsStack}>
-      {/* Reference Mural (compact SVG mosaic) */}
       <View
         testID={refBoardTestId}
         style={[
@@ -554,7 +528,6 @@ function TwinMuralsBoard({
         </View>
       </View>
 
-      {/* Interactive Mural (tappable 48dp+ mosaic) */}
       <View
         testID={targetBoardTestId}
         style={[
@@ -727,10 +700,6 @@ function TwinMuralsBoard({
   );
 }
 
-/**
- * Interactive 2×2 mini-murals inside `<TutorialFrame>`:
- * tap the 1 differing tile on the bottom mural to complete.
- */
 function TwinMuralsTutorial({
   onComplete,
   onSkip,
@@ -889,14 +858,12 @@ export default function TwinMuralsScreen(props: TwinMuralsScreenProps = {}) {
     return () => anim.stop();
   }, [boardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -916,7 +883,6 @@ export default function TwinMuralsScreen(props: TwinMuralsScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief coral flash reset after an identical-tile tap.
   useGameTimeout(
     state.phase === 'playing' && !state.paused && state.wrongFlashTileId !== null,
     () => {
@@ -926,7 +892,6 @@ export default function TwinMuralsScreen(props: TwinMuralsScreenProps = {}) {
     `wrong-${state.roundIndex}-${state.wrongFlashSeq}`,
   );
 
-  // Pause-safe beat before loading the next mural pair.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'completed' ? COMPLETE_FEEDBACK_MS : TIMEOUT_FEEDBACK_MS;
 
@@ -947,7 +912,6 @@ export default function TwinMuralsScreen(props: TwinMuralsScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||

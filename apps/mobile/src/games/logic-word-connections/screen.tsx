@@ -1,12 +1,3 @@
-/**
- * Fourfold Links — NYT Connections-inspired categorization & logic puzzle screen.
- *
- * Built on `<GameHost>`, `useGameSession`, `<GameResults>`, `persistStudioGameSession`,
- * `<TutorialFrame>`, and Brio 3D tactile primitives. Supports deterministic seeded
- * boards, glowing teal/coral selected tiles, "One away!" amber feedback, duplicate-
- * guess protection ("Already tried"), color-coded solved banners, and graceful
- * end-of-board group reveal.
- */
 import {
   Check,
   Flame,
@@ -100,7 +91,6 @@ import gameJson from './game.json';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const GAME_DEFINITION = parseGameDefinitionJson(gameJson);
 
-/** Jewel-toned banner palettes for the 4 category tiers (Gold / Emerald / Sapphire / Amethyst). */
 const TIER_BANNERS: Readonly<
   Record<
     CategoryTier,
@@ -400,14 +390,11 @@ function connectionsReducer(
         };
       }
 
-      // Wrong or One away!
       let nextMistakes = Math.max(0, state.mistakesRemaining - 1);
       let nextMaxMistakes = state.maxMistakes;
       let nextLifelineGranted = state.adaptiveLifelineGranted;
       let grantedLifelineNow = false;
 
-      // Adaptive support: if a player struggles with 2 early misses before
-      // solving any group on a mid/lower adaptive board, grant +1 recovery life.
       if (
         state.difficulty === 'adaptive' &&
         !state.adaptiveLifelineGranted &&
@@ -539,7 +526,6 @@ function connectionsReducer(
   }
 }
 
-/** Scale tile word typography by both character count and viewport width so 7+ letter words never truncate at 360px. */
 function tileFontSize(word: string, viewportWidth: number): number {
   const narrow = viewportWidth <= 380;
   const len = word.length;
@@ -564,7 +550,6 @@ function chunkIntoRows<T>(items: readonly T[], size: number): readonly (readonly
   return rows;
 }
 
-/** Gleaming color-coded Solved (or Revealed) Category Banner. */
 function SolvedCategoryBanner({
   group,
   revealedOnly = false,
@@ -644,7 +629,6 @@ function SolvedCategoryBanner({
   );
 }
 
-/** Tactile 3D word tile with glowing teal/coral selection rim and wrong-guess shake. */
 function WordTile({
   tile,
   selected,
@@ -751,7 +735,6 @@ function WordTile({
   );
 }
 
-/** Interactive 4-link practice tutorial inside `<TutorialFrame>`. */
 const TUTORIAL_TILES = [
   { id: 'tut-lemon', word: 'LEMON', isTarget: true },
   { id: 'tut-anchor', word: 'ANCHOR', isTarget: false },
@@ -944,9 +927,7 @@ function ConnectionsTutorial({
 
 export interface FourfoldLinksScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Optional deterministic seed override for QA / replay tests. */
   readonly sessionSeed?: string;
-  /** Optional warm-start adaptive challenge rating in [0, 1]. */
   readonly adaptiveRating?: number;
 }
 
@@ -978,14 +959,12 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
     onPause: () => dispatch({ type: 'pause' }),
   });
 
-  // Open first-play tutorial automatically on mount when required.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Shake selected tiles crisply when a wrong / one-away submission occurs.
   useEffect(() => {
     if (state.shakeTrigger === 0 || reducedMotion) {
       shakeX.setValue(0);
@@ -1027,14 +1006,12 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
     return () => seq.stop();
   }, [reducedMotion, shakeX, state.shakeTrigger]);
 
-  // Freeze active gameplay clock the moment the board resolves (win or out of lives).
   useEffect(() => {
     if (state.phase === 'revealed') {
       session.completeIfActive();
     }
   }, [session, state.phase]);
 
-  // Finalize & persist once when entering the results phase.
   useEffect(() => {
     if (state.phase !== 'results' || state.sessionId === null || state.board === null) {
       return;
@@ -1344,7 +1321,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
         <View style={styles.stageWrap} testID={testId(GAME_ID, 'board')}>
           <ConfettiBurst trigger={state.confettiTrigger} count={18} radius={92} />
 
-          {/* Compact board HUD: Groups X/4 indicator */}
           <View style={styles.boardHudRow}>
             <View
               testID={testId(GAME_ID, 'groups-hud')}
@@ -1370,7 +1346,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
             </View>
           </View>
 
-          {/* Solved Category Banners */}
           {state.solvedGroups.length > 0 || unsolvedRevealedGroups.length > 0 ? (
             <View style={styles.solvedStack} testID={testId(GAME_ID, 'solved-stack')}>
               {state.solvedGroups.map((group) => (
@@ -1382,7 +1357,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
             </View>
           ) : null}
 
-          {/* 4-Column Tactile Word Tile Grid */}
           {state.phase === 'playing' && tileRows.length > 0 ? (
             <View style={styles.gridWrap} testID={testId(GAME_ID, 'grid')}>
               {tileRows.map((row, rowIndex) => (
@@ -1403,7 +1377,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
             </View>
           ) : null}
 
-          {/* Inline Toast Feedback Slot (Amber "One away!", Sky "Already tried", etc.) */}
           {state.phase === 'playing' ? (
             <View style={styles.statusRow}>
               <View
@@ -1468,7 +1441,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
             </View>
           ) : null}
 
-          {/* Controls: Shuffle & Clear secondary pills + Physical 3D Submit */}
           {state.phase === 'playing' ? (
             <View style={styles.controlsBlock}>
               <View style={styles.secondaryRow}>
@@ -1574,7 +1546,6 @@ export default function FourfoldLinksScreen(props: FourfoldLinksScreenProps = {}
             </View>
           ) : null}
 
-          {/* End-of-board graceful reveal bar */}
           {state.phase === 'revealed' ? (
             <View
               testID={testId(GAME_ID, 'board-complete')}

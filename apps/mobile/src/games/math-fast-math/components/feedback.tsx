@@ -1,10 +1,3 @@
-/**
- * FeedbackPanel — Calm Elevate Verdict Card for Fast Math.
- *
- * Renders muted sage (`#2E7D5B`), muted crimson (`#C43E4B`), or muted amber
- * feedback pills with dual-coded vector glyph badges, a crisp 1px hairline
- * JetBrainsMono equation strip, and a steel-cobalt expected answer chip.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -21,9 +14,7 @@ import { GameButton } from './button';
 export interface FeedbackPanelProps {
   outcome: MathRoundOutcome;
   problem: MathProblem;
-  /** The player's submitted digits (empty for a timeout with no input). */
   enteredAnswer: string;
-  /** True when this was the last problem (button label + results route). */
   isLastProblem: boolean;
   onNext: () => void;
 }
@@ -89,7 +80,6 @@ export function FeedbackPanel({
     };
   }, [outcome, problem.left, problem.right, reducedMotion, enterScale, enterOpacity, shakeX]);
 
-  // Verdicts change fill AND icon/shape, never colour alone.
   const verdict =
     outcome === 'correct'
       ? {
@@ -140,7 +130,6 @@ export function FeedbackPanel({
         },
       ]}
       testID={testId(GAME_ID, 'feedback')}>
-      {/* Calm verdict pill header */}
       <View style={[styles.verdictStage, { backgroundColor: verdict.soft }]}>
         <View
           style={[
@@ -165,7 +154,6 @@ export function FeedbackPanel({
         </View>
       </View>
 
-      {/* Clean tabular JetBrainsMono equation summary strip */}
       <View
         style={[
           styles.equationStrip,

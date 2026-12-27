@@ -1,16 +1,3 @@
-/**
- * Glyph Shift — Number-Letter Task Switching game screen
- * (Rogers & Monsell, 1995).
- *
- *  - Sculpted Aurora Peaks 2×2 quadrant stage:
- *      • Top Row (`top-left`, `top-right`): LETTER · VOWEL / CONSONANT (amethyst/violet)
- *      • Bottom Row (`bottom-left`, `bottom-right`): NUMBER · ODD / EVEN (aurora teal)
- *  - Each trial illuminates a single quadrant with an unambiguous letter–digit pair.
- *  - Two dual-labeled tactile 3D response paddles (`minHeight: 68`, `onPressIn`
- *    with double-fire guard): Left = VOWEL / ODD, Right = CONSONANT / EVEN.
- *  - Surfaces explicit Switch-Cost telemetry (`meanSwitchCorrectRt - meanStayCorrectRt`)
- *    and drives a 7-level 3-up/1-down adaptive staircase via `@/sdk/adaptive`.
- */
 import { Check, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -101,16 +88,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface GlyphShiftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Sculpted Aurora Peaks 2×2 quadrant frame.
- * Uses unique `gradientPrefix` so live stage and tutorial never share SVG ids.
- */
 function AuroraGridStage({
   activeQuadrant,
   letter,
@@ -284,7 +265,6 @@ function AuroraGridStage({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Painted Aurora Peaks atmospheric backdrop */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -314,7 +294,6 @@ function AuroraGridStage({
 
           <Rect x={0} y={0} width={320} height={232} fill={`url(#${skyGradId})`} />
 
-          {/* Flowing Aurora Borealis ribbons */}
           <Path
             d="M 0 34 Q 82 10 162 38 T 320 26 L 320 76 Q 238 92 158 68 T 0 82 Z"
             fill={`url(#${auroraTopId})`}
@@ -324,7 +303,6 @@ function AuroraGridStage({
             fill={`url(#${auroraBotId})`}
           />
 
-          {/* Distant Aurora mountain peaks along the base */}
           <Path
             d="M 0 212 L 42 182 L 88 204 L 142 174 L 198 202 L 254 178 L 320 208 L 320 232 L 0 232 Z"
             fill={peakBack}
@@ -338,7 +316,6 @@ function AuroraGridStage({
         </Svg>
       </View>
 
-      {/* TOP HALF — LETTER Zone (Amethyst / Violet) */}
       <View
         style={[
           styles.zoneBlock,
@@ -378,7 +355,6 @@ function AuroraGridStage({
         </View>
       </View>
 
-      {/* Glowing Aurora Horizon Divider */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -392,7 +368,6 @@ function AuroraGridStage({
         ]}
       />
 
-      {/* BOTTOM HALF — NUMBER Zone (Aurora Teal / Indigo) */}
       <View
         style={[
           styles.zoneBlock,
@@ -432,7 +407,6 @@ function AuroraGridStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -466,10 +440,6 @@ function AuroraGridStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Dual-labeled tactile 3D response paddle (`minHeight: 68`, `onPressIn` with
- * double-fire guard). Highlights the active half's rule crisply.
- */
 function DualResponsePaddle({
   side,
   activeRule,
@@ -627,9 +597,6 @@ function DualResponsePaddle({
   );
 }
 
-/**
- * Side-by-side dual response paddle bar.
- */
 function DualResponsePaddles({
   activeRule,
   onAnswer,
@@ -691,11 +658,6 @@ function DualResponsePaddles({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `A 6` in top-left -> judge LETTER (`A` is Vowel -> Left)
- *  - Step 1: `A 6` in bottom-right -> judge NUMBER (`6` is Even -> Right)
- */
 function GlyphShiftTutorial({
   onComplete,
   onSkip,
@@ -916,14 +878,12 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -943,7 +903,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next quadrant.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -964,7 +923,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1118,7 +1076,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right or A/D shortcuts for crisp desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1235,7 +1192,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1287,7 +1243,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1306,7 +1261,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
             />
           </View>
 
-          {/* Sculpted Aurora Peaks 2×2 Quadrant Grid */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1322,7 +1276,6 @@ export default function GlyphShiftScreen(props: GlyphShiftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Dual-Labeled Tactile 3D Response Paddles */}
           <DualResponsePaddles
             activeRule={currentRound.rule}
             onAnswer={handleAnswer}

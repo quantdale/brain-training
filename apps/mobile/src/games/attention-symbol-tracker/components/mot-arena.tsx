@@ -1,14 +1,3 @@
-/**
- * MotArena — SVG Multiple-Object Tracking (MOT) arena for Symbol Tracker.
- *
- * Renders all token orbs moving smoothly along their deterministic seeded
- * trajectories inside a crisp theme-native Atelier canvas:
- * - During the initial cue beat (`progress < CUE_HOLD_FRACTION`), tracked orbs
- *   display a luminous highlight halo so the player locks onto them.
- * - During the tracking phase (`progress >= CUE_HOLD_FRACTION`), the highlight
- *   fades off and all orbs glide smoothly with wall bounces & collision
- *   separation (or smooth linear steps when `reducedMotion` is enabled).
- */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
@@ -28,11 +17,8 @@ const ARENA_VIEWBOX = 300;
 
 export interface MotArenaProps {
   readonly trajectories: readonly MotOrbTrajectory[];
-  /** Normalized progress across the observe window, in [0, 1]. */
   readonly progress: number;
-  /** Uses smooth direct linear steps instead of bouncing paths. */
   readonly reducedMotion: boolean;
-  /** Semantic testID of the arena container (preserves `observe-board`). */
   readonly testID: string;
 }
 
@@ -68,7 +54,6 @@ export const MotArena = memo(function MotArena({
         height="100%"
         viewBox={`0 0 ${ARENA_VIEWBOX} ${ARENA_VIEWBOX}`}
         importantForAccessibility="no-hide-descendants">
-        {/* Subtle inner track border */}
         <Rect
           x={4}
           y={4}

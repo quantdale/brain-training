@@ -1,11 +1,3 @@
-/**
- * ColorPicker — Refined Tabletop Ceramic Marble Tray for Code Cracker.
- *
- * Each swatch is a matte ceramic marble in muted high-contrast editorial
- * pigment with crisp CVD-safe geometric `PegSymbol` and subtle spring press
- * inside a clean 1px hairline board tray (zero chunky 4px toy lips).
- * Memoized so unchanged swatches skip re-renders.
- */
 import { memo, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -19,47 +11,38 @@ import { PEG_SHAPE_NAMES, PegSymbol } from './peg-symbol';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** Color palette — 8 distinct refined tabletop ceramic marble pigments.
- * Stimulus hues are the mechanic itself (Mastermind-style color identity), so
- * they stay literal here by design — verdict language never re-hues them. */
 export const COLOR_PALETTE = [
-  '#C4454D', // Red (ceramic crimson)
-  '#3568B5', // Blue (slate cobalt)
-  '#2E8260', // Green (sage jade)
-  '#C9972C', // Yellow (warm ochre)
-  '#765DA8', // Purple (muted plum)
-  '#C46D32', // Orange (terracotta)
-  '#2B7E8C', // Teal (deep ceramic teal)
-  '#B8507A', // Pink (dusty rose)
+  '#C4454D',
+  '#3568B5',
+  '#2E8260',
+  '#C9972C',
+  '#765DA8',
+  '#C46D32',
+  '#2B7E8C',
+  '#B8507A',
 ] as const;
 
-/** Subtle shaded ceramic bottom edges paired 1-to-1 with `COLOR_PALETTE`. */
 export const COLOR_LIP_PALETTE = [
-  '#9A323A', // Red edge
-  '#254E8C', // Blue edge
-  '#206147', // Green edge
-  '#9E741E', // Yellow edge
-  '#5A4585', // Purple edge
-  '#9A5122', // Orange edge
-  '#1E5E69', // Teal edge
-  '#913B5E', // Pink edge
+  '#9A323A',
+  '#254E8C',
+  '#206147',
+  '#9E741E',
+  '#5A4585',
+  '#9A5122',
+  '#1E5E69',
+  '#913B5E',
 ] as const;
 
-/** Human-readable names for each color (used in accessibility labels). */
 export const COLOR_NAMES = [
   'Red', 'Blue', 'Green', 'Yellow', 'Purple', 'Orange', 'Teal', 'Pink',
 ] as const;
 
 export interface ColorPickerProps {
-  /** Number of available colors (2-8). */
   colorCount: number;
-  /** Called when the player taps a color. */
   onSelectColor: (colorIndex: number) => void;
-  /** Whether the picker is disabled (e.g. during reveal, after round end). */
   disabled?: boolean;
 }
 
-/** One tappable matte ceramic marble. Memoized so only it re-renders when its props change. */
 const ColorSwatch = memo(function ColorSwatch({
   index,
   disabled,
@@ -115,7 +98,6 @@ const ColorSwatch = memo(function ColorSwatch({
               transform: [{ scale }],
             },
           ]}>
-          {/* Subtle satin ceramic sheen dot */}
           <View style={[styles.specularDot, { pointerEvents: 'none' }]} />
           <PegSymbol
             colorIndex={index}
@@ -184,7 +166,6 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   orbTarget: {
-    // Exact 48×48 dp circular touch target (≥44 dp floor; verified by verdict-language test).
     width: 48,
     height: 48,
     borderRadius: 24,

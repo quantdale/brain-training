@@ -1,11 +1,3 @@
-/**
- * Potion Ratio (`math-ratio-mix`) — Clockwork Spire Alchemist Recipe Screen.
- *
- * Displays a visual potion recipe card with colorblind-safe SVG proportion
- * vials (`AZURE` [A], `GOLD` [G], `JADE` [J]), clear ratio & prompt banner,
- * and 2x2 sculpted choice keycaps (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- * On resolution, reveals the exact measure and proportional scaling shortcut.
- */
 import { Check, Flame, FlaskConical, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -93,9 +85,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface PotionRatioScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -125,10 +115,6 @@ function problemTypeAccent(problemType: RatioProblemType, t: BrioTheme) {
   }
 }
 
-/**
- * Colorblind-safe alchemist ingredient palettes (paired with `A` / `G` / `J`
- * letter emblems and segmented SVG fill bars).
- */
 function ingredientPalette(ingredient: IngredientId, t: BrioTheme) {
   switch (ingredient) {
     case 'azure':
@@ -161,10 +147,6 @@ function ingredientPalette(ingredient: IngredientId, t: BrioTheme) {
   }
 }
 
-/**
- * Clockwork Spire brass alchemist card header strip SVG.
- * Uses a unique `gradientPrefix` so main stage and tutorial SVG IDs never collide.
- */
 function RecipeHeaderArt({
   accentColor,
   gradientPrefix,
@@ -198,10 +180,6 @@ function RecipeHeaderArt({
   );
 }
 
-/**
- * Segmented SVG proportion vial bar visualizing exact integer ratio parts
- * (`part.parts` out of `maxParts`) so proportions are readable at a glance.
- */
 function IngredientProportionBar({
   ingredient,
   partsCount,
@@ -254,7 +232,6 @@ function IngredientProportionBar({
           rx={5}
           fill={`url(#${gradId})`}
         />
-        {/* Glass sheen highlight */}
         <Rect
           x={4}
           y={3}
@@ -263,7 +240,6 @@ function IngredientProportionBar({
           rx={2}
           fill="rgba(255, 255, 255, 0.32)"
         />
-        {/* Exact ratio-part divider ticks */}
         {Array.from({ length: Math.max(0, partsCount - 1) }).map((_, i) => {
           const x = Math.round(segmentStep * (i + 1));
           return (
@@ -282,9 +258,6 @@ function IngredientProportionBar({
   );
 }
 
-/**
- * Single colorblind-safe ingredient vial row inside the alchemist recipe card.
- */
 function PotionIngredientVialRow({
   spec,
   maxParts,
@@ -329,7 +302,6 @@ function PotionIngredientVialRow({
           borderColor: isTarget ? palette.border : t.dark ? 'rgba(235, 196, 118, 0.16)' : '#E7D8BE',
         },
       ]}>
-      {/* Letter emblem + badge */}
       <View style={styles.vialLabelCol}>
         <View style={[styles.emblemBadge, { backgroundColor: palette.emblemBg }]}>
           <Text style={[styles.emblemText, { fontFamily: BrioFonts.display }]}>
@@ -354,7 +326,6 @@ function PotionIngredientVialRow({
         </View>
       </View>
 
-      {/* Proportional SVG vial bar */}
       <IngredientProportionBar
         ingredient={spec.ingredient}
         partsCount={spec.parts}
@@ -363,7 +334,6 @@ function PotionIngredientVialRow({
         t={t}
       />
 
-      {/* Exact measure / target readout */}
       <View style={styles.vialMeasureCol}>
         <Text
           style={[
@@ -393,11 +363,6 @@ function PotionIngredientVialRow({
   );
 }
 
-/**
- * Clockwork Spire Alchemist Recipe Card showing mode badge, simplified ratio,
- * prompt banner, visual SVG proportion vials, optional batch total / pair target,
- * and post-round proportional shortcut feedback.
- */
 function PotionRecipeCard({
   round,
   revealed,
@@ -453,7 +418,6 @@ function PotionRecipeCard({
       <RecipeHeaderArt accentColor={accent.bar} gradientPrefix={gradientPrefix} t={t} />
 
       <View style={[styles.recipeBody, compact ? styles.recipeBodyCompact : null]}>
-        {/* Top row: Mode badge + Potion title */}
         <View style={styles.recipeTopRow}>
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-mode-badge' : 'mode-badge')}
@@ -483,7 +447,6 @@ function PotionRecipeCard({
           </Text>
         </View>
 
-        {/* Ratio & Prompt Banner */}
         <View
           style={[
             styles.promptBanner,
@@ -511,7 +474,6 @@ function PotionRecipeCard({
           </Text>
         </View>
 
-        {/* Visual Color-Coded & Labeled Proportion Vials */}
         <View style={styles.vialsList}>
           {round.parts.map((spec) => (
             <PotionIngredientVialRow
@@ -528,7 +490,6 @@ function PotionRecipeCard({
           ))}
         </View>
 
-        {/* Optional Batch Total / Pair-Sum summary bar */}
         {round.givenKind === 'total' || round.isPairSum ? (
           <View style={[styles.batchSummaryRow, { borderTopColor: dividerColor }]}>
             {round.givenKind === 'total' ? (
@@ -577,7 +538,6 @@ function PotionRecipeCard({
           </View>
         ) : null}
 
-        {/* Post-round proportional scaling shortcut + score badge */}
         {feedbackKind !== null ? (
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -634,9 +594,6 @@ function PotionRecipeCard({
 
 type OptionButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D sculpted choice keycap (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- */
 function RatioOptionButton({
   option,
   index,
@@ -753,9 +710,6 @@ function RatioOptionButton({
   );
 }
 
-/**
- * 2x2 Grid of 4 strictly distinct positive integer ratio choices.
- */
 function RatioOptionsGrid({
   options,
   onSelect,
@@ -828,11 +782,6 @@ function RatioOptionsGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `1 Azure : 2 Gold`, `3 Azure` -> `6 Gold`
- *  - Step 1: `2 Azure : 3 Gold`, `Total 15` -> `9 Gold`
- */
 function PotionRatioTutorial({
   onComplete,
   onSkip,
@@ -1025,14 +974,12 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1052,7 +999,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the proportional scaling shortcut.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1073,7 +1019,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1215,7 +1160,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`–`4` select options 0–3).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1335,7 +1279,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Adaptive Tier + Mean Correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1407,7 +1350,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1422,7 +1364,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
             />
           </View>
 
-          {/* Clockwork Spire Alchemist Recipe Card */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1438,7 +1379,6 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 2x2 Sculpted Choice Keycaps */}
           <RatioOptionsGrid
             options={currentRound.options}
             onSelect={handleOptionSelect}

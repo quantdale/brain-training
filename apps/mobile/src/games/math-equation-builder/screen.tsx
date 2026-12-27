@@ -1,22 +1,3 @@
-/**
- * MathEquationBuilderScreen — the Equation Builder game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Equation-Builder-specific — the reducer wiring, the per-round
- * budget ticker, the scoring/persistence pipeline, and the build view.
-
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels the budget
- * ticker; resuming continues the remaining budget (never a restart). The
- * board is covered by the opaque shared `PauseOverlay` and hidden from the
- * accessibility tree while paused. The 3-step tutorial demo flow (with its
- * deterministic TUTORIAL_DEMO_SEED puzzle) and the undo behavior live in the
- * reducer/tutorial components and are unchanged by this migration.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -65,7 +46,6 @@ import {
 import type { EquationToken, MathEquationBuilderInputAction, Operator } from './types';
 import { SCORING_VERSION } from './versions';
 
-/** Render one equation token the same way the player's input is rendered. */
 function formatSolutionToken(token: EquationToken): string {
   if (typeof token === 'number') return String(token);
   if (token === '-') return '−';
@@ -73,15 +53,10 @@ function formatSolutionToken(token: EquationToken): string {
 }
 
 export interface MathEquationBuilderScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook for optimistic parity. */
   xpHook?: XpRatingHook;
 }
 
@@ -102,7 +77,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
 
   const stateRef = useRef(state);
   const roundKey = equationRoundKey(state);
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -134,29 +108,22 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
   const inSession = state.phase === 'playing' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // Ticks only refresh presentation. Scoring, input and pause sample the same
-  // active clock, so dropped callbacks and fractional pauses cannot buy time.
   useGameInterval(
     state.phase === 'playing' && !state.paused && state.timeRemainingMs > 0,
     () => dispatch({ type: 'tick-timer', atActiveMs: session.elapsedMs(), roundKey }),
     1000,
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
-  // ---- Round outcome audio/haptics (canonical feedback events only).
   useEffect(() => {
     if (state.phase !== 'roundResult') return;
     liveAudioHaptics.feedback(state.roundCorrect ? 'correct' : 'wrong');
   }, [state.phase, state.roundCorrect]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -197,8 +164,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeMathEquationBuilderResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Rating deltas are intentionally empty optimistically; screens render
-    // deltas only from the authoritative completionOutcome.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -213,8 +178,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -227,7 +190,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
       if (!session.isCurrentSession(record.id)) return;
       if (outcome.ok) {
         dispatch({ type: 'persistence-succeeded' });
-        // Use the authoritative outcome from the rating pipeline for display.
         const co = outcome.result.completionOutcome;
         if (co) {
           dispatch({
@@ -255,7 +217,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -273,8 +234,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
 
   const dispatchInput = useCallback((input: MathEquationBuilderInputAction) => {
     const current = stateRef.current;
-    // The callback belongs to the pad that rendered it. A queued old press
-    // must never become input for a new puzzle or a restarted session.
     if (current.phase !== 'playing' || current.paused || equationRoundKey(current) !== roundKey) return;
     const action = { ...input, atActiveMs: session.elapsedMs(), roundKey };
     const next = mathEquationBuilderGameReducer(current, action);
@@ -338,7 +297,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -357,10 +315,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
   const canInteract = state.phase === 'playing' && !state.paused;
   const canGroup = canInteract && canGroupTokens(state.equationTokens);
 
-  // Campaign 014: on a failed/timeout round, reveal one valid solution so the
-  // failure state actually teaches. The equation is reconstructed by the
-  // shared solver (`findSolutionTokens`), so it is guaranteed to evaluate to
-  // the target whenever the generator's solvability proof succeeded.
   const revealedSolution = useMemo(() => {
     if (state.phase !== 'roundResult' || state.roundCorrect) return null;
     return findSolutionTokens(state.target, state.availableNumbers, state.allowedOperators);
@@ -387,9 +341,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
       score={String(state.stats.score)}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       header={
-        // Change 076: the chip rides the stage instrument strip (charcoal in
-        // both schemes), so its copy reads in stageInk; SessionHeader renders
-        // the live score once so we avoid duplicating a second Score strip here.
         <>
           <ThemedText
             type="subtitle"
@@ -399,8 +350,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
           </ThemedText>
           <ThemedText
             type="small"
-            // Review fix: urgent state on the charcoal stage uses the
-            // contrast-verified stageWarn pairing (danger measured 2.13:1).
             themeColor={state.timeRemainingMs < 10_000 ? 'stageWarn' : 'stageInk'}
             testID={testId(GAME_ID, 'timer')}>
             {Math.max(0, Math.ceil(state.timeRemainingMs / 1000))}s
@@ -518,7 +467,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Count-up final score beside the existing rows; StatRows stay untouched. */}
           <View
             style={styles.scoreHero}
             accessibilityLabel={`Final score ${state.stats.score}`}>
@@ -560,8 +508,6 @@ export default function MathEquationBuilderScreen(props: MathEquationBuilderScre
     </GameHost>
   );
 }
-
-/** One label/value row on the results screen is provided by the shared `StatRow`. */
 
 const styles = StyleSheet.create({
   section: {

@@ -1,17 +1,3 @@
-/**
- * Option — one answer button of the Next in Sequence puzzle.
- *
- * Visual states: `idle` (answerable), `correct` (the true continuation on the
- * round result), `wrong` (the option the player picked when it was not
- * correct), `dim` (remaining options after the round is scored).
- *
- * Verdicts are multi-channel (PATTERNS-PLAY 6): borders stay constant, the
- * fill changes AND a ✓/✕ glyph is prepended, so colour is never the only
- * signal. Glyphs opt out of font scaling so the board keeps its geometry.
- * `dim` dims to read as locked. Numerals stay tabular so a verdict swap
- * cannot reflow the row. No animation here, so there is nothing for reduced
- * motion to collapse.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
@@ -27,12 +13,10 @@ import { MIN_TOUCH_TARGET } from '@/components/a11y';
 export type OptionVisualState = 'idle' | 'correct' | 'wrong' | 'dim';
 
 export interface OptionProps {
-  /** 0-based option index; also the stable part of the semantic testID. */
   index: number;
   label: string;
   visual: OptionVisualState;
   disabled?: boolean;
-  /** Stable tap handler supplied by the list (avoids per-render closures). */
   onPressOption?: (index: number) => void;
 }
 
@@ -47,10 +31,8 @@ export const Option = memo(function Option({
   const isVerdict = visual === 'correct' || visual === 'wrong';
   const backgroundColor =
     visual === 'correct' ? theme.success : visual === 'wrong' ? theme.danger : theme.surface;
-  // On-slots, never a literal: dark-mode fills carry dark glyphs.
   const foregroundColor =
     visual === 'correct' ? theme.successOn : visual === 'wrong' ? theme.dangerOn : theme.text;
-  // Borders stay constant across states — fill + glyph carry the verdict.
   const borderColor = theme.border;
 
   const accessibilityLabel =
@@ -79,7 +61,6 @@ export const Option = memo(function Option({
         {
           backgroundColor,
           borderColor,
-          // Verdicts stay vivid behind the result card; only dim dims.
           opacity: pressed ? 0.7 : visual === 'dim' ? 0.5 : 1,
         },
       ]}>
@@ -95,10 +76,8 @@ export const Option = memo(function Option({
 
 export interface OptionListProps {
   options: readonly number[];
-  /** Stable visual resolver (depends only on round-resolution state). */
   visualFor: (index: number) => OptionVisualState;
   disabled?: boolean;
-  /** Stable tap handler; passed through so memoized options skip re-renders. */
   onPressOption: (index: number) => void;
 }
 

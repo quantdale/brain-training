@@ -1,16 +1,3 @@
-/**
- * Append-only retired-game tombstone registry (Change 081 / AT-14).
- *
- * When a game is merged into a successor or retired from the active playable
- * catalog (Waves 084–086), its metadata is appended here and NEVER removed.
- * Historical `game_sessions.game_id`, `rating_history`, `currency_ledger`, and
- * `xp_awards` rows remain immutable; consumers that need historical metadata
- * (progression sync, Progress analytics, Results, backup round-trips) call
- * `resolveGameMetadata(gameId)` instead of reading only the active catalog.
- *
- * Active playable surfaces (Games Library, Daily/Focus Workouts, Spotlight,
- * `/game/[id]`) read `getPlayableGames()` so retired games cannot be launched.
- */
 import type { GameCategory } from '@/sdk';
 
 export interface RetiredGameMetadata {
@@ -18,19 +5,11 @@ export interface RetiredGameMetadata {
   readonly name: string;
   readonly primaryCategory: GameCategory;
   readonly secondaryDomains?: readonly GameCategory[];
-  /** Semantic app/catalog version at which this game was retired or merged. */
   readonly retiredAtVersion: string;
-  /** Optional active successor game id when this game was merged/replaced. */
   readonly supersededByGameId?: string;
-  /** Optional concise note explaining why the game was merged or retired. */
   readonly reason?: string;
 }
 
-/**
- * Append-only map of retired/merged game ids to their preserved metadata.
- * Tombstones are preserved indefinitely so historical SQLite sessions,
- * ratings, XP, and backup exports remain readable after catalog consolidation.
- */
 export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>> =
   Object.freeze({
     'memory-pattern-tap-back': {
@@ -88,7 +67,6 @@ export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>
       retiredAtVersion: '2.0.0',
       supersededByGameId: 'spatial-mental-rotation',
     },
-    // Campaign 081 staged catalog prune (43 → 30): 3 merges + 10 retirements
     'attention-odd-one-out': {
       id: 'attention-odd-one-out',
       name: 'Odd One Out',
@@ -198,15 +176,8 @@ export const RETIRED_GAME_METADATA: Readonly<Record<string, RetiredGameMetadata>
     },
   });
 
-/** Test-only override installed by unit tests to simulate retired games. */
 let testRetiredMetadataOverride: Readonly<Record<string, RetiredGameMetadata>> | null = null;
 
-/**
- * Look up tombstone metadata for a retired/merged game id.
- *
- * Callers may pass an explicit `override` map for pure unit testing, or install
- * a process-wide test override via {@link setRetiredGameMetadataForTests}.
- */
 export function getRetiredGameMetadata(
   gameId: string,
   override?: Readonly<Record<string, RetiredGameMetadata>>,
@@ -215,7 +186,6 @@ export function getRetiredGameMetadata(
   return source[gameId];
 }
 
-/** Test-only: install (or clear with `null`) simulated retired-game tombstones. */
 export function setRetiredGameMetadataForTests(
   override: Readonly<Record<string, RetiredGameMetadata>> | null,
 ): void {

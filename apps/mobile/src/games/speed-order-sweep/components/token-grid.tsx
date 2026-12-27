@@ -1,16 +1,3 @@
-/**
- * TokenGrid — the Order Sweep board: every number token visible at once,
- * laid out in a fixed grid of `round.columns` columns.
- *
- * Pure presentation: it receives the round and how many of the ordered values
- * have been swept (`clearedCount` — always the smallest values), and reports
- * taps via `onTap(tokenId)`. It never owns timing or scoring.
- *
- * Accessibility: each token exposes its number as an `accessibilityLabel`
- * plus a cleared state, so the board is fully usable by screen reader without
- * relying on color alone. Cleared tokens are disabled but stay visible so the
- * player can see their sweep path.
- */
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -27,15 +14,12 @@ import type { OrderSweepRound } from '../types';
 
 export interface TokenGridProps {
   readonly round: OrderSweepRound;
-  /** How many of the ascending values have been swept so far. */
   readonly clearedCount: number;
   readonly disabled: boolean;
   readonly onTap: (tokenId: number) => void;
-  /** Semantic testID of the grid; tokens share it plus `.token.<value>`. */
   readonly testID: string;
 }
 
-/** Center of `cellId` inside a `(columns * 100) × (rows * 100)` SVG viewBox. */
 function cellCenter(cellId: number, columns: number): { x: number; y: number } {
   const row = Math.floor(cellId / columns);
   const col = cellId % columns;
@@ -48,15 +32,12 @@ function cellCenter(cellId: number, columns: number): { x: number; y: number } {
 export function TokenGrid({ round, clearedCount, disabled, onTap, testID }: TokenGridProps) {
   const theme = useTheme();
   const clearedValues = new Set(round.order.slice(0, clearedCount));
-  // Deduplicate physical press-down (`onPressIn`) followed by finger-lift
-  // (`onPress`) while preserving `onPress` fallback for accessibility/tests.
   const lastPressInTokenRef = useRef<number | null>(null);
 
   useEffect(() => {
     lastPressInTokenRef.current = null;
   }, [round]);
 
-  // Ordered cell indices of cleared tokens for the SVG sweep trail.
   const valueToCellId = new Map<number, number>();
   for (const token of round.tokens) {
     valueToCellId.set(token.value, token.id);
@@ -80,9 +61,6 @@ export function TokenGrid({ round, clearedCount, disabled, onTap, testID }: Toke
     onTap(tokenId);
   };
 
-  // Chunk the row-major tokens into visual rows of `columns` cells; missing
-  // cells (when count % columns !== 0) render as empty spacers so every token
-  // keeps the same width.
   const cells: ReactNode[] = [];
   for (let cell = 0; cell < round.rows * round.columns; cell += 1) {
     const token = round.tokens.find((candidate) => candidate.id === cell) ?? null;

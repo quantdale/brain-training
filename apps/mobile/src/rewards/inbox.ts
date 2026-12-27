@@ -1,18 +1,3 @@
-/**
- * Reward inbox + claim-all (engagement V2, campaign 010 / W12).
- *
- * The inbox unifies every claimable engagement reward into one deterministic
- * list: unlocked-but-unclaimed achievements, completed-but-unclaimed active
- * quests, and reached-but-unclaimed streak milestones. `claimAllRewards`
- * claims them through the EXISTING once-only claim flows, so idempotency is
- * inherited rather than reinvented:
- * - achievements: `claimed_at IS NULL` gate + `achievement:<id>` ledger operationId;
- * - quests: per-period claim gate + `quest:<id>:<period>` operationId;
- * - milestones: persisted `streaks.claimedMilestones` set + `milestone:<id>` operationId.
- *
- * A retried or doubled claim-all therefore can never double-grant: the second
- * pass simply finds nothing (or reports `already-claimed` per item).
- */
 import type { AppDatabase } from '@/db';
 import { isReentrantTransactionError } from '@/db/transaction-scope';
 import { invalidateProgressionFocusSync } from '@/progression/focus-sync';
@@ -34,14 +19,10 @@ import {
 } from '@/streaks';
 import { localDateString } from '@/workout/today';
 
-/** One claimable reward in the inbox. */
 export interface RewardInboxItem {
-  /** Stable composite key (`achievement:<id>`, `quest:<id>:<period>`, `milestone:<id>`). */
   key: string;
   kind: 'achievement' | 'quest' | 'milestone';
-  /** Definition id (achievement/quest/milestone). */
   id: string;
-  /** Period key for quest claims; undefined otherwise. */
   periodKey?: string;
   title: string;
   description: string;
@@ -49,26 +30,18 @@ export interface RewardInboxItem {
   rewardCurrency: number;
 }
 
-/** Result of claiming one inbox item. */
 export type ClaimOutcome =
   | { status: 'claimed'; xp: number; coins: number }
   | { status: 'already-claimed' }
   | { status: 'unavailable' };
 
-/** Aggregate outcome of a claim-all pass. */
 export interface ClaimAllResult {
-  /** Items that were found claimable at collect time. */
   attempted: number;
-  /** Items actually claimed by this pass (0 on an immediate retry). */
   claimedCount: number;
   totalXp: number;
   totalCoins: number;
 }
 
-/**
- * Best (longest) streak including freeze/recovery coverage, matching the
- * Home/Profile display and the milestone engine's expectations.
- */
 async function currentBestStreak(db: AppDatabase, now: Date): Promise<number> {
   const nowMs = now.getTime();
   if (!Number.isSafeInteger(nowMs)) {
@@ -86,11 +59,6 @@ async function currentBestStreak(db: AppDatabase, now: Date): Promise<number> {
   ).longest;
 }
 
-/**
- * Collect every currently claimable reward. Deterministic order:
- * achievements (definition order), then quests (definition/period order),
- * then milestones (catalog order).
- */
 export async function collectClaimableRewards(
   db: AppDatabase,
   now: Date = new Date(),
@@ -107,7 +75,6 @@ export async function collectClaimableRewards(
 
   const items: RewardInboxItem[] = [];
 
-  // Achievements: unlocked but never claimed.
   const unclaimedUnlockIds = new Set(
     unlockRows
       .filter((row) => row.claimedAt === null && row.unlockedAt <= nowMs)
@@ -127,10 +94,6 @@ export async function collectClaimableRewards(
     }
   }
 
-  // Quests: scan every persisted period, not only the active/current pool.
-  // Rotation changes what is surfaced, but must never make an already-earned
-  // reward unreachable. `listProgressForQuest` is ordered by period, giving
-  // the inbox a stable definition-then-period order across rollovers.
   for (const def of QUEST_DEFINITIONS_V1) {
     const rows = await db.quests.listProgressForQuest(def.id);
     for (const row of rows) {
@@ -154,7 +117,6 @@ export async function collectClaimableRewards(
     }
   }
 
-  // Streak milestones: reached (best streak) but never claimed.
   const bestStreak = await currentBestStreak(db, now);
   const claimedMilestones = new Set(readClaimedMilestones(settings));
   for (const milestone of STREAK_MILESTONES) {
@@ -178,18 +140,12 @@ export async function collectClaimableRewards(
   return items;
 }
 
-/**
- * Claim one inbox item through its canonical once-only flow. Safe to retry:
- * a repeated call reports `already-claimed` instead of granting again.
- */
 export async function claimReward(
   db: AppDatabase,
   item: RewardInboxItem,
   now: Date = new Date(),
 ): Promise<ClaimOutcome> {
   const outcome = await claimInboxItem(db, item, now);
-  // Award XP can complete another quest without changing the newest session.
-  // Invalidate after each committed claim, including a partially failed batch.
   if (outcome.status === 'claimed' && outcome.xp > 0) invalidateProgressionFocusSync();
   return outcome;
 }
@@ -226,8 +182,6 @@ async function claimInboxItem(db: AppDatabase, item: RewardInboxItem, now: Date)
         return { status: 'already-claimed' };
       } catch (error) {
         if (error instanceof QuestNotCompleteError) {
-          // Progress regressed or the period rolled over between collect and
-          // claim — refuse honestly instead of rewarding.
           return { status: 'unavailable' };
         }
         throw error;
@@ -238,8 +192,6 @@ async function claimInboxItem(db: AppDatabase, item: RewardInboxItem, now: Date)
       if (!milestone) {
         return { status: 'unavailable' };
       }
-      // Re-derive the best streak at claim time so a stale collect snapshot
-      // can never claim an unreached milestone.
       const bestStreak = await currentBestStreak(db, now);
       const result = await claimStreakMilestoneReward(db, milestone, bestStreak, now);
       if (result === 'claimed') {
@@ -256,10 +208,6 @@ async function claimInboxItem(db: AppDatabase, item: RewardInboxItem, now: Date)
   }
 }
 
-/**
- * Claim all currently claimable rewards. Idempotent end-to-end: each item goes
- * through its once-only claim gate, so an immediate second pass claims nothing.
- */
 export async function claimAllRewards(
   db: AppDatabase,
   now: Date = new Date(),
@@ -277,12 +225,6 @@ export async function claimAllRewards(
         totalCoins += outcome.coins;
       }
     } catch (error) {
-      // A concurrent writer holds the connection (another claim in flight),
-      // so THIS item is not ours to award in this pass. The batch must keep
-      // going: 060's exactly-once contract is that a racing claim leaves the
-      // totals untouched either way, and aborting here would strand every
-      // remaining reward behind one refused item. Any other failure is real
-      // and propagates.
       if (!isReentrantTransactionError(error)) {
         throw error;
       }

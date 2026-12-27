@@ -1,6 +1,3 @@
-/**
- * Word Kin (`language-synonym-snap`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

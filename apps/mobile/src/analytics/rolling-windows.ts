@@ -1,16 +1,3 @@
-/**
- * Rolling-window and rate refinements for Progress V2.
- *
- * Two complements to the existing recent-vs-lifetime comparison:
- *  - trailing (rolling) averages smooth per-session noise so a trend line shows
- *    the shape of recent form instead of single-session spikes;
- *  - rate comparison restates volume as sessions-per-week on both sides of a
- *    window, which stays comparable when the recent window and the lifetime
- *    span differ in length.
- *
- * All pure and deterministic; no clock reads.
- */
-
 import type { GameSessionRecord } from '@/db';
 
 import type { Point, TimeWindowKey } from './types';
@@ -19,11 +6,6 @@ import { WINDOW_DAYS, windowStartMs } from './windows';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 
-/**
- * Trailing n-point averages aligned with the input: index `i` holds the mean
- * of `values[i-n+1..i]`, or `null` before the first full window. Deterministic;
- * `n < 1` yields all `null`s.
- */
 export function rollingAverages(
   values: readonly number[],
   n: number,
@@ -43,7 +25,6 @@ export function rollingAverages(
   return out;
 }
 
-/** Rolling-average series as timestamped points (pre-full-window nulls dropped). */
 export function buildRollingAverageSeries(
   points: readonly Point[],
   n: number,
@@ -62,30 +43,17 @@ export function buildRollingAverageSeries(
   return out;
 }
 
-/** Sessions-per-week comparison between a window and the full lifetime span. */
 export interface RateComparison {
-  /** Mean sessions per week inside the window (`null` for the `all` window — it equals lifetime). */
   recentPerWeek: number | null;
-  /**
-   * Lifetime sessions per week, measured from the first stored session to
-   * `nowMs` (minimum one week so a brand-new history is not divided by ~0).
-   */
   lifetimePerWeek: number | null;
-  /** `recentPerWeek - lifetimePerWeek`; `null` when either side is unknown. */
   deltaPerWeek: number | null;
 }
 
-/**
- * Compare in-window training rate against the lifetime rate. The lifetime span
- * starts at the earliest session; with no sessions both sides are `null`.
- */
 export function compareRates(
   sessions: readonly GameSessionRecord[],
   nowMs: number,
   windowKey: TimeWindowKey,
 ): RateComparison {
-  // Future-dated rows (import artifacts / clock skew) stay out of the lifetime
-  // side exactly as they do out of the recent window below.
   const stored = sessions.filter((s) => s.completedAt <= nowMs);
   if (stored.length === 0) {
     return { recentPerWeek: null, lifetimePerWeek: null, deltaPerWeek: null };
@@ -102,7 +70,6 @@ export function compareRates(
 
   const windowDays = WINDOW_DAYS[windowKey];
   if (windowDays === null) {
-    // `all`: the "recent" side is the lifetime itself; no separate comparison.
     return { recentPerWeek: null, lifetimePerWeek, deltaPerWeek: null };
   }
 

@@ -1,12 +1,3 @@
-/**
- * Answer-first summaries for the Progress overview.
- *
- * These helpers only restate persisted session/rating evidence. They do not
- * alter scoring, rating updates, persistence, or the existing analytics
- * contracts. Keeping the disclosure rules pure makes sparse-window and
- * recommendation states deterministic and easy to exercise without a device.
- */
-
 import type { GameSessionRecord } from "@/db";
 
 import type { DomainInsight } from "./domain-insights";
@@ -17,42 +8,28 @@ import { activityLocalDate } from "@/platform/local-calendar";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The compact consistency evidence shown above the deeper analytics. */
 export interface ProgressConsistency {
-  /** Sessions completed inside the selected window. */
   sessions: number;
-  /** Distinct local calendar dates with at least one selected-window session. */
   activeDays: number;
-  /** Sessions divided by active days, or 0 when there are no active days. */
   averagePerActiveDay: number;
 }
 
-/** Whether a selected window has enough evidence for a movement statement. */
 export type ProgressMovementStatus = "empty" | "insufficient" | "observed";
 
-/** A cautious, plain-language movement input for the overview. */
 export interface ProgressMovement {
   status: ProgressMovementStatus;
-  /** Number of sessions in the selected window. */
   sampleSize: number;
-  /** Selected-window average when one exists. */
   average: number | null;
-  /** First selected result, used by the all-time series comparison. */
   first: number | null;
-  /** Latest selected result, used by the all-time series comparison. */
   latest: number | null;
-  /** Signed movement in normalized-result units. */
   delta: number | null;
-  /** How the delta should be narrated. */
   comparison: "window-average" | "first-to-latest" | "none";
   direction: Direction;
 }
 
-/** Reason a domain is a useful next consideration, without ranking ability. */
 export type NextConsiderationReason =
   "not-trained" | "not-recent" | "least-practiced";
 
-/** A single evidence-backed domain consideration for the overview. */
 export interface NextConsideration {
   domain: string;
   reason: NextConsiderationReason;
@@ -60,11 +37,6 @@ export interface NextConsideration {
   daysSinceUpdate: number | null;
 }
 
-/**
- * Summarize training rhythm for exactly the same window as the selector.
- * Unlike the fixed-size activity heatmap, `all` really includes all stored
- * sessions, so the answer cannot accidentally describe only the last 84 days.
- */
 export function buildProgressConsistency(
   sessions: readonly GameSessionRecord[],
   nowMs: number,
@@ -89,12 +61,6 @@ function movementDirection(delta: number | null): Direction {
   return delta > 0 ? "up" : "down";
 }
 
-/**
- * Build one conservative movement statement. Bounded windows compare their
- * average with the lifetime average; all-time uses the first-to-latest result
- * because comparing all-time with itself would be a meaningless zero.
- * Fewer than two selected sessions are explicitly insufficient for movement.
- */
 export function buildProgressMovement(
   sessions: readonly GameSessionRecord[],
   nowMs: number,
@@ -167,11 +133,6 @@ export function buildProgressMovement(
   };
 }
 
-/**
- * Choose one domain to consider next. The ordering is deliberately
- * understandable: never trained in the selected window, then stale, then
- * least practiced. Ties retain the canonical order supplied by analytics.
- */
 export function buildNextConsideration(
   insights: readonly DomainInsight[],
   balance: TrainingBalance,
@@ -220,18 +181,11 @@ export function buildNextConsideration(
   };
 }
 
-/** Human-readable day count used by overview copy without touching a clock. */
 export function formatDaysSince(days: number | null): string {
   if (days === null) return "not recorded";
   return days === 0 ? "today" : `${days}d ago`;
 }
 
-/**
- * Prose day count for full sentences (domain detail): "today" / "yesterday" /
- * "N days ago". The old `${days} days ago` interpolation rendered "0 days ago"
- * for same-day training and "1 days ago" for yesterday (explore finding F-9),
- * and bypassed the app's own singular-day rules in components/shell/format.ts.
- */
 export function formatDaysSinceProse(days: number | null): string {
   if (days === null) return "not recorded";
   if (days === 0) return "today";
@@ -239,5 +193,4 @@ export function formatDaysSinceProse(days: number | null): string {
   return `${days} days ago`;
 }
 
-/** Keep the day constant available to tests/callers that need exact math. */
 export const PROGRESS_DAY_MS = DAY_MS;

@@ -1,14 +1,3 @@
-/**
- * EquationDisplay — renders the equation being built by the player.
- * Shows tokens, the target, and the current result.
- *
- * The verdict is multi-channel (PATTERNS-PLAY 6): after submission the panel
- * changes fill AND border weight AND gains a ✓/✕ badge, so a wrong answer
- * never reads as correct. The badge is decorative for screen readers — the
- * verdict container's accessibility label carries the verdict ("Correct: …" /
- * "Wrong answer: …"). The equation stem (target + built tokens) stays
- * rendered in every phase, so feedback never covers it.
- */
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -25,7 +14,6 @@ export interface EquationDisplayProps {
   tokens: readonly EquationToken[];
   result: number | null;
   isCorrect: boolean | null;
-  /** Actionable validation feedback shown when Submit rejects an incomplete/invalid equation. */
   validationHint?: string | null;
 }
 
@@ -160,9 +148,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
   },
-  // Verdict badge: opaque verdict-family fill with its `*On` glyph, so the
-  // icon reads on any panel fill. The fill + glyph pair is the
-  // non-colour-alone verdict channel.
   badge: {
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.oneHalf,

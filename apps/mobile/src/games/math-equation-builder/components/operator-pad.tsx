@@ -1,11 +1,3 @@
-/**
- * OperatorPad — displays the allowed operators for the current puzzle.
- * Disabled when a number is expected or during pause/results.
- *
- * The pad and each key are `memo`ized; the screen keeps `onOperatorPress`
- * stable across the per-second budget ticks, so the pad does not re-render
- * on every timer tick.
- */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,7 +12,6 @@ import { GameButton } from './button';
 export interface OperatorPadProps {
   operators: readonly Operator[];
   disabled: boolean;
-  /** Stable handler; value-based so each key avoids a per-render closure. */
   onOperatorPress: (operator: Operator) => void;
 }
 

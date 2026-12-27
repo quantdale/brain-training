@@ -1,18 +1,3 @@
-/**
- * Current Match (`speed-symbol-match`) — Coral Currents Speed Game Screen.
- *
- * Inspired by classic continuous-stream 1-back Speed Match:
- *  - Card #1 appears on the sculpted central stone pedestal with a single big
- *    "Ready · Go" tap (or auto-slides after 1.1s) so the player locks it in.
- *  - A continuous 45-second sprint (40s on Expert) streams deterministic seeded
- *    Coral Currents carved emblems (`createRng` from `@/sdk`).
- *  - Player slams left `NO` (coral 3D keycap) or right `YES · MATCH`
- *    (emerald-teal 3D keycap), climbing `×1` → `×5` combo multipliers every
- *    5 streak with floating `+pts` popups, glowing timer bar, and crisp
- *    green/red rim flashes.
- *  - Pausing freezes the SDK monotonic lifecycle clock cleanly without buying
- *    or losing sprint time.
- */
 import { Check, Flame, Sparkles, Timer, X, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -82,18 +67,10 @@ const CLOCK_TICK_MS = 50;
 
 export interface CurrentMatchScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests; defaults to systemClock. */
   clock?: Clock;
-  /** Fixed session seed for deterministic tests; defaults to a fresh random seed. */
   sessionSeed?: string | number;
 }
 
-/**
- * 6 crisp, unmistakable, CVD-safe SVG geometric Coral Currents emblems.
- * `emblemId` controls the carved silhouette; `tintEmblemId` controls the jewel
- * palette (allowing partial-match color decoys on Hard/Expert while keeping
- * shape recognition 100% canonical).
- */
 function ReefEmblemSvg({
   emblemId,
   tintEmblemId,
@@ -120,7 +97,6 @@ function ReefEmblemSvg({
 
       {emblemId === 'nautilus' ? (
         <G>
-          {/* Sculpted spiral shell body */}
           <Path
             d="M52 14 C75 14 88 30 88 51 C88 73 70 88 47 88 C26 88 13 73 13 54 C13 38 25 26 41 26 C55 26 65 36 65 49 C65 60 56 68 45 68 C36 68 30 61 30 53 C30 46 35 41 42 41 C48 41 52 45 52 50"
             fill="none"
@@ -135,7 +111,6 @@ function ReefEmblemSvg({
             strokeWidth={8.5}
             strokeLinecap="round"
           />
-          {/* Carved chamber ribs */}
           <Line x1={52} y1={14} x2={49} y2={28} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.5} strokeLinecap="round" />
           <Line x1={84} y1={46} x2={66} y2={48} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.5} strokeLinecap="round" />
           <Line x1={50} y1={86} x2={48} y2={69} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={2.5} strokeLinecap="round" />
@@ -146,7 +121,6 @@ function ReefEmblemSvg({
 
       {emblemId === 'coral-star' ? (
         <G>
-          {/* 5-point carved sea star */}
           <Polygon
             points="50,10 61.5,35.2 89,38.4 68.2,57.2 74,84.5 50,70.8 26,84.5 31.8,57.2 11,38.4 38.5,35.2"
             fill={`url(#${gradId})`}
@@ -154,7 +128,6 @@ function ReefEmblemSvg({
             strokeWidth={4}
             strokeLinejoin="round"
           />
-          {/* Inner bevel ridges */}
           <Polygon
             points="50,24 57,41 75,43 61,55 65,73 50,64 35,73 39,55 25,43 43,41"
             fill="none"
@@ -169,12 +142,10 @@ function ReefEmblemSvg({
 
       {emblemId === 'sunburst-diamond' ? (
         <G>
-          {/* 4 diagonal sunburst flare needles */}
           <Line x1={18} y1={18} x2={31} y2={31} stroke={palette.color} strokeWidth={5} strokeLinecap="round" />
           <Line x1={82} y1={18} x2={69} y2={31} stroke={palette.color} strokeWidth={5} strokeLinecap="round" />
           <Line x1={18} y1={82} x2={31} y2={69} stroke={palette.color} strokeWidth={5} strokeLinecap="round" />
           <Line x1={82} y1={82} x2={69} y2={69} stroke={palette.color} strokeWidth={5} strokeLinecap="round" />
-          {/* Tall jewel diamond crystal */}
           <Polygon
             points="50,9 82,50 50,91 18,50"
             fill={`url(#${gradId})`}
@@ -182,7 +153,6 @@ function ReefEmblemSvg({
             strokeWidth={4}
             strokeLinejoin="round"
           />
-          {/* Inner facet cut */}
           <Polygon
             points="50,24 67,50 50,76 33,50"
             fill={palette.highlight}
@@ -198,7 +168,6 @@ function ReefEmblemSvg({
 
       {emblemId === 'wave-crest' ? (
         <G>
-          {/* Primary curling ocean crest */}
           <Path
             d="M12 68 C20 34 44 18 68 24 C81 27 88 38 82 48 C77 56 64 56 61 48 C59 42 64 38 68 40 C58 34 44 40 40 54 C37 64 46 72 60 72 L86 72 C80 82 65 86 48 86 C26 86 14 78 12 68 Z"
             fill={`url(#${gradId})`}
@@ -206,7 +175,6 @@ function ReefEmblemSvg({
             strokeWidth={3.8}
             strokeLinejoin="round"
           />
-          {/* Upper ribbon gleam */}
           <Path
             d="M22 61 C28 38 46 27 65 30"
             fill="none"
@@ -215,7 +183,6 @@ function ReefEmblemSvg({
             strokeWidth={3.2}
             strokeLinecap="round"
           />
-          {/* Crisp foam pearls */}
           <Circle cx={26} cy={27} r={4.5} fill={palette.color} stroke={palette.deep} strokeWidth={2} />
           <Circle cx={40} cy={17} r={3.5} fill={palette.highlight} stroke={palette.deep} strokeWidth={1.8} />
           <Circle cx={84} cy={23} r={3.8} fill={palette.color} stroke={palette.deep} strokeWidth={1.8} />
@@ -224,7 +191,6 @@ function ReefEmblemSvg({
 
       {emblemId === 'twin-rings' ? (
         <G>
-          {/* Left interlocking ring */}
           <Circle
             cx={37}
             cy={50}
@@ -241,7 +207,6 @@ function ReefEmblemSvg({
             stroke={`url(#${gradId})`}
             strokeWidth={9}
           />
-          {/* Right interlocking ring */}
           <Circle
             cx={63}
             cy={50}
@@ -258,7 +223,6 @@ function ReefEmblemSvg({
             stroke={`url(#${gradId})`}
             strokeWidth={9}
           />
-          {/* Luminous Vesica-Piscis centerpiece */}
           <Path
             d="M50 30 C57 38 57 62 50 70 C43 62 43 38 50 30 Z"
             fill={palette.highlight}
@@ -273,7 +237,6 @@ function ReefEmblemSvg({
 
       {emblemId === 'reef-hex' ? (
         <G>
-          {/* Sculpted double-rimmed hexagon prism */}
           <Polygon
             points="50,10 85,30 85,70 50,90 15,70 15,30"
             fill={`url(#${gradId})`}
@@ -281,7 +244,6 @@ function ReefEmblemSvg({
             strokeWidth={4.2}
             strokeLinejoin="round"
           />
-          {/* Inner recessed hexagon */}
           <Polygon
             points="50,25 72,37.5 72,62.5 50,75 28,62.5 28,37.5"
             fill={palette.deep}
@@ -291,7 +253,6 @@ function ReefEmblemSvg({
             strokeWidth={2.8}
             strokeLinejoin="round"
           />
-          {/* 3-axis isometric crystal spokes */}
           <Line x1={50} y1={50} x2={50} y2={25} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={2.8} strokeLinecap="round" />
           <Line x1={50} y1={50} x2={72} y2={62.5} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={2.8} strokeLinecap="round" />
           <Line x1={50} y1={50} x2={28} y2={62.5} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={2.8} strokeLinecap="round" />
@@ -302,7 +263,6 @@ function ReefEmblemSvg({
   );
 }
 
-/** Interactive 3-step Coral Currents guided tutorial mounted inside `<TutorialFrame>`. */
 function CurrentMatchTutorial({
   onComplete,
   onSkip,
@@ -458,7 +418,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     stateRef.current = state;
   });
 
-  // ---- Tutorial lifecycle (first play + "How to play" replay).
   const tutorialLifecycle = useMemo(
     () => createTutorialLifecycle(tutorialStore, GAME_VERSION),
     [tutorialStore],
@@ -467,7 +426,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     tutorialLifecycle.shouldShowTutorial(GAME_ID),
   );
 
-  // ---- Shared SDK session lifecycle (pause-frozen monotonic clock + AppState auto-pause).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
@@ -480,7 +438,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     },
   });
 
-  // ---- Animations: card slide-in, rim flash, floating +pts popup, multiplier bump.
   const [cardSlideX] = useState(() => new Animated.Value(0));
   const [cardScale] = useState(() => new Animated.Value(1));
   const [cardOpacity] = useState(() => new Animated.Value(1));
@@ -502,7 +459,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     };
   }, [state.lastJudgement]);
 
-  // Slide in each newly presented card smoothly onto the central stone pedestal.
   useEffect(() => {
     if (state.phase !== 'priming' && state.phase !== 'playing') return;
     if (prefersReducedMotion) {
@@ -538,7 +494,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     return () => anim.stop();
   }, [state.cardIndex, state.phase, prefersReducedMotion, cardSlideX, cardScale, cardOpacity]);
 
-  // Trigger crisp green/red rim flash + floating +pts popup + multiplier pop on judgement.
   const lastJudgementId = state.lastJudgement?.id ?? 0;
   useEffect(() => {
     const judgement = state.lastJudgement;
@@ -591,7 +546,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     };
   }, [lastJudgementId, state.lastJudgement, prefersReducedMotion, flashOpacity, popupProgress, multScale]);
 
-  // ---- Start, priming auto-slide, sprint clock, and answer handlers.
   const handleStart = useCallback(() => {
     session.beginIfIdle(({ sessionId, startedAtMs }) => {
       const seed = resolveSessionSeed(sessionSeed);
@@ -606,7 +560,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     dispatch({ type: 'BEGIN_SPRINT', elapsedMs: session.elapsedMs() });
   }, [dispatch, session]);
 
-  // Pause-safe 1.1s auto-slide from Card #1 into the live sprint.
   useGameDeadlineTimeout(
     state.phase === 'priming' && !state.paused,
     handleBeginSprint,
@@ -616,7 +569,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     state.sessionId ?? 'idle',
   );
 
-  // Pause-safe 50ms sprint countdown ticker derived from active-only `session.elapsedMs()`.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -651,8 +603,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     [dispatch, session],
   );
 
-  // Deduplicate physical onPressIn followed by onPress while preserving onPress
-  // fallback for accessibility / unit tests (eliminates lift latency tax).
   const noPressInHandledRef = useRef(false);
   const yesPressInHandledRef = useRef(false);
 
@@ -684,7 +634,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     [handleAnswer],
   );
 
-  // Optional desktop-web keyboard shortcuts (ArrowLeft/N = NO, ArrowRight/Y = YES · MATCH).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (tutorialOpen || state.paused) return;
@@ -716,7 +665,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [state.phase, state.paused, tutorialOpen, handleBeginSprint, handleAnswer]);
 
-  // ---- Persistence effect (runs once per finished session via `session.claimFinalize()`).
   useEffect(() => {
     if (state.phase !== 'results' || !state.sessionId) return;
     session.completeIfActive();
@@ -811,7 +759,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     session,
   ]);
 
-  // ---- Host navigation / pause / QA handlers.
   const handlePause = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -862,7 +809,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
     [dispatch, session, sessionSeed],
   );
 
-  // ---- Derived presentation values.
   const hostView: GameHostView =
     state.phase === 'intro' ? 'intro' : state.phase === 'results' ? 'results' : 'session';
   const currentCard = state.cards[state.cardIndex] ?? null;
@@ -989,7 +935,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
         </GameResults>
       ) : (
         <View style={styles.playStage}>
-          {/* Glowing countdown bar + live combo multiplier & streak telemetry */}
           <View style={styles.hudBlock}>
             <View style={styles.hudTopRow}>
               <View
@@ -1107,7 +1052,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
             />
           </View>
 
-          {/* Central sculpted stone pedestal + rim flash + floating +pts */}
           <View style={styles.pedestalZone}>
             {popupData ? (
               <Animated.View
@@ -1156,7 +1100,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
                     : '0 14px 32px rgba(36, 52, 68, 0.14)',
                 },
               ]}>
-              {/* Top specular rim gleam */}
               <View
                 style={[
                   styles.pedestalGleam,
@@ -1167,7 +1110,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
                 ]}
               />
 
-              {/* Crisp emerald / coral judgement rim flash */}
               <Animated.View
                 style={[
                   styles.rimFlash,
@@ -1183,7 +1125,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
                 ]}
               />
 
-              {/* Recessed carved coral medallion dish */}
               <View
                 style={[
                   styles.medallionDish,
@@ -1232,7 +1173,6 @@ export default function CurrentMatchScreen(props: CurrentMatchScreenProps = {}) 
             </View>
           </View>
 
-          {/* Bottom controls: single big "Ready · Go" during priming, dual 3D keycaps during sprint */}
           {state.phase === 'priming' ? (
             <View style={styles.controlsArea}>
               <TactileButton

@@ -1,6 +1,3 @@
-/**
- * Lantern Maze (`memory-path-trace`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

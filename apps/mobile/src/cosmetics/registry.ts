@@ -1,19 +1,6 @@
-/**
- * Expanded cosmetic registry (engagement-cosmetics wave).
- *
- * Catalog of safe, non-pay-to-win cosmetics across three slots:
- * - `avatarFrame`: a colored ring/emoji shown around the profile avatar.
- * - `accent`: an accent color used by celebration/avatar surfaces.
- * - `celebration`: the celebratory flourish shown when a reward is claimed.
- *
- * Unlock rules mix defaults, purchases (normal earned currency only), and
- * earned unlocks tied to achievements / quests / streak milestones, so the
- * catalog is a meaningful reward layer rather than a store. IDs are canonical.
- */
 import type { CosmeticDef } from './types';
 
 export const COSMETIC_DEFINITIONS: readonly CosmeticDef[] = [
-  // ---- Avatar frames ----
   Object.freeze({
     id: 'cos-frame-default',
     name: 'Classic Ring',
@@ -56,7 +43,6 @@ export const COSMETIC_DEFINITIONS: readonly CosmeticDef[] = [
     preview: { emoji: '🟪', color: '#6C5CE7' },
   } satisfies CosmeticDef),
 
-  // ---- Accents ----
   Object.freeze({
     id: 'cos-accent-indigo',
     name: 'Indigo',
@@ -91,7 +77,6 @@ export const COSMETIC_DEFINITIONS: readonly CosmeticDef[] = [
     preview: { color: '#1E9E62' },
   } satisfies CosmeticDef),
 
-  // ---- Celebrations ----
   Object.freeze({
     id: 'cos-celebrate-classic',
     name: 'Classic',
@@ -119,7 +104,6 @@ export const COSMETIC_DEFINITIONS: readonly CosmeticDef[] = [
   } satisfies CosmeticDef),
 ] as const;
 
-/** Look up a cosmetic definition by id (canonical key). */
 export function getCosmeticDefinition(id: string): CosmeticDef | undefined {
   return COSMETIC_DEFINITIONS.find((def) => def.id === id);
 }

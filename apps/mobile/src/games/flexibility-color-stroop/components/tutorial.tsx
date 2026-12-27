@@ -1,10 +1,3 @@
-/**
- * Tutorial — interactive 3-trial Ink vs Word practice for Color Stroop.
- *
- * Trial 1 (INK): incongruent word/ink — tap the INK color.
- * Trial 2 (INK): second incongruent ink trial to lock in inhibition.
- * Trial 3 (WORD): rule flip — tap the color the WORD says.
- */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,7 +12,6 @@ import type { AnswerRule, StroopColor } from '../types';
 import { AnswerButtons } from './answer-buttons';
 import { StimulusDisplay } from './stimulus-display';
 
-/** Fixed seed for the tutorial demo trial. */
 export const TUTORIAL_DEMO_SEED = 'tutorial-demo';
 
 interface PracticeTrial {

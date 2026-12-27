@@ -1,7 +1,3 @@
-/**
- * QaPanel — thin adapter over the shared `QaPanelShell` (canary C migration).
- * Math's force-win/force-lose pair maps directly onto the 2-button shell.
- */
 import { QaPanelShell } from '@/components/game-ui';
 
 import { GAME_ID } from '../types';

@@ -1,17 +1,3 @@
-/**
- * Scroll Recall (`memory-word-list`) — Blossom Lantern verbal recognition screen.
- *
- * - Study phase: displays 4–8 inscribed words on a Blossom Lantern parchment
- *   scroll with a lantern countdown bar and a `Ready Now` skip button.
- * - Probe phase: presents arriving words one at a time (~50% studied targets,
- *   ~50% unseen lures scaling into same-cluster semantic traps) with sculpted
- *   `SEEN` and `NEW` tactile paddles (`minHeight: 60`, `onPressIn` with
- *   double-fire guard).
- * - Round feedback beat: summarizes Hits, Lures Caught, and live staircase
- *   movement before unrolling the next scroll.
- * - Interactive guided tutorial inside `<TutorialFrame>` (study 2 words, then
- *   classify 2 probes).
- */
 import {
   ArrowRight,
   Check,
@@ -106,13 +92,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ScrollRecallScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/** Small decorative Blossom Lantern SVG emblem for scroll headers. */
 function LanternCrest({ color, glow }: { color: string; glow: string }) {
   return (
     <View
@@ -136,7 +119,6 @@ function LanternCrest({ color, glow }: { color: string; glow: string }) {
   );
 }
 
-/** Blossom Lantern parchment scroll showing the words to memorize. */
 function BlossomStudyScroll({
   words,
   compact = false,
@@ -232,7 +214,6 @@ function BlossomStudyScroll({
   );
 }
 
-/** Blossom Lantern probe card showing one arriving word to classify as SEEN or NEW. */
 function BlossomProbeCard({
   word,
   probeNumber,
@@ -356,11 +337,6 @@ function BlossomProbeCard({
   );
 }
 
-/**
- * Sculpted 3D `SEEN` / `NEW` judgment paddle (`minHeight: 60`, `borderBottomWidth: 4`)
- * using zero-latency `onPressIn` with an explicit double-fire guard so `onPress`
- * fallback never double-submits.
- */
 function JudgmentPaddle({
   judgment,
   onSelect,
@@ -470,7 +446,6 @@ function JudgmentPaddle({
   );
 }
 
-/** Brief round-summary beat card shown between rounds. */
 function RoundSummaryCard({
   summary,
   totalRounds,
@@ -598,12 +573,6 @@ function RoundSummaryCard({
   );
 }
 
-/**
- * Interactive guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: Study 2 words on a Blossom Lantern scroll (`Lantern`, `Pebble`) -> tap `Ready Now`
- *   - Step 1: Judge probe 1 (`Lantern`) -> tap `SEEN`
- *   - Step 2: Judge probe 2 (`Compass`) -> tap `NEW`
- */
 function ScrollRecallTutorial({
   onComplete,
   onSkip,
@@ -760,7 +729,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     stateRef.current = state;
   });
 
-  // Guards against rapid double-fire on the exact same probe index.
   const lastJudgedProbeKeyRef = useRef<string | null>(null);
 
   const applyAction = useCallback((action: Parameters<typeof scrollRecallReducer>[1]) => {
@@ -802,7 +770,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
   const inSession =
     state.phase === 'study' || state.phase === 'probe' || state.phase === 'round-feedback';
 
-  // Crisp entry spring when a new scroll or probe word arrives.
   useEffect(() => {
     if ((state.phase !== 'study' && state.phase !== 'probe') || reducedMotion) {
       cardScale.setValue(1);
@@ -819,7 +786,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     return () => anim.stop();
   }, [cardScale, reducedMotion, state.phase, state.probeIndex, state.roundIndex]);
 
-  // Subtle horizontal shake when a probe judgment misses.
   useEffect(() => {
     if (!state.lastProbeFeedback || state.lastProbeFeedback.correct || reducedMotion) {
       shakeX.setValue(0);
@@ -849,14 +815,12 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastProbeFeedback]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe study scroll countdown timer.
   useGameInterval(
     state.phase === 'study' && !state.paused,
     () => {
@@ -873,7 +837,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe round-feedback beat before advancing to the next scroll or results.
   useGameTimeout(
     state.phase === 'round-feedback' && !state.paused,
     () => {
@@ -891,7 +854,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     [state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1074,7 +1036,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
     }
   }, [applyAction, clock, session]);
 
-  // Web keyboard shortcuts: Enter/Space to skip study; S/Left/1 = SEEN, N/Right/2 = NEW.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.paused) return;
@@ -1207,7 +1168,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1279,7 +1239,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
 
           {state.phase === 'study' ? (
             <View style={styles.phaseStack}>
-              {/* Study countdown bar */}
               <View
                 testID={testId(GAME_ID, 'study-timer-bar')}
                 style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1332,7 +1291,6 @@ export default function ScrollRecallScreen(props: ScrollRecallScreenProps = {}) 
 
           {state.phase === 'probe' && currentProbe !== null ? (
             <View style={styles.phaseStack}>
-              {/* Probe progress bar */}
               <View
                 testID={testId(GAME_ID, 'probe-progress-bar')}
                 style={[styles.timerTrack, { backgroundColor: t.track }]}>

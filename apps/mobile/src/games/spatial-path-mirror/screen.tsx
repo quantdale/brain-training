@@ -1,15 +1,3 @@
-/**
- * Symmetry Trace (`spatial-path-mirror`) — 2D Axial Reflection screen.
- *
- * Monument Valley Escher Citadel blueprint aesthetic:
- *  - Top architectural blueprint stage renders a 4x4 lattice with a directed
- *    asymmetric trail (hollow Start Circle -> bold End Arrowhead) and a glowing
- *    golden dashed mirror axis line + bold axis badge.
- *  - Below the stage: a 2x2 grid of 4 strictly distinct 4x4 SVG candidate tiles
- *    (`minHeight: 82`) sculpted with tactile 3D lips (`borderBottomWidth: 4`).
- *  - Post-answer feedback highlights the exact reflected trajectory in emerald
- *    both on the answer card and as a ghosted reflection overlay on the stage.
- */
 import { Check, Flame, Sparkles, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -96,9 +84,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface SymmetryTraceScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -183,13 +169,6 @@ function mirrorAxisSegment(
   }
 }
 
-/**
- * Reusable 4x4 SVG lattice renderer for directed trails:
- *  - Hollow Start Circle at `points[0]`
- *  - Bold End Arrowhead at `points[last]`
- *  - Optional glowing golden dashed mirror axis line (on source stage)
- *  - Optional emerald ghosted reflection overlay (during post-answer feedback)
- */
 function DirectedTrailSvg({
   points,
   size,
@@ -279,7 +258,6 @@ function DirectedTrailSvg({
 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      {/* Subtle 4x4 orthogonal lattice hairlines */}
       {gridIndices.map((idx) => {
         const a = latticeToPixel({ row: idx, col: 0 }, size, pad, gridSize);
         const b = latticeToPixel({ row: idx, col: gridSize - 1 }, size, pad, gridSize);
@@ -295,7 +273,6 @@ function DirectedTrailSvg({
         );
       })}
 
-      {/* 16 Lattice node sockets */}
       {gridIndices.map((r) =>
         gridIndices.map((c) => {
           const p = latticeToPixel({ row: r, col: c }, size, pad, gridSize);
@@ -311,7 +288,6 @@ function DirectedTrailSvg({
         }),
       )}
 
-      {/* Glowing golden dashed mirror axis line */}
       {axisSeg ? (
         <>
           <Line
@@ -338,7 +314,6 @@ function DirectedTrailSvg({
         </>
       ) : null}
 
-      {/* Optional emerald reflected trail overlay during post-answer feedback */}
       {ghostPixelPts && ghostColor && ghostPolylineStr ? (
         <>
           <Polyline
@@ -370,7 +345,6 @@ function DirectedTrailSvg({
         </>
       ) : null}
 
-      {/* Main directed polyline trail */}
       {mainPolylineStr ? (
         <>
           <Polyline
@@ -392,7 +366,6 @@ function DirectedTrailSvg({
         </>
       ) : null}
 
-      {/* Intermediate vertex pips */}
       {pixelPts.slice(1, -1).map((pt, idx) => (
         <Circle
           key={`wp-${idx}`}
@@ -403,10 +376,8 @@ function DirectedTrailSvg({
         />
       ))}
 
-      {/* Bold End Arrowhead */}
       {arrow ? <Polygon points={arrow.polygonPoints} fill={trailColor} /> : null}
 
-      {/* Hollow Start Circle */}
       {pixelPts.length > 0 ? (
         <Circle
           cx={pixelPts[0].x}
@@ -421,10 +392,6 @@ function DirectedTrailSvg({
   );
 }
 
-/**
- * Top Escher Citadel architectural blueprint stage showing the source directed
- * trail, glowing golden mirror axis line, and bold mirror axis badge.
- */
 function MirrorBlueprintStage({
   round,
   feedbackKind,
@@ -481,7 +448,6 @@ function MirrorBlueprintStage({
           borderWidth: feedbackKind !== null ? 2 : 1.5,
         },
       ]}>
-      {/* Escher Citadel drafting backdrop */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 300 240" preserveAspectRatio="none">
           <Rect x={0} y={0} width={300} height={240} fill={blueprintBg} />
@@ -514,7 +480,6 @@ function MirrorBlueprintStage({
         </Svg>
       </View>
 
-      {/* Bold golden axis badge */}
       <View style={[styles.axisBadgeRow, { pointerEvents: 'none' }]}>
         <View
           testID={testId(GAME_ID, testIdPrefix, 'axis-badge')}
@@ -536,7 +501,6 @@ function MirrorBlueprintStage({
         </View>
       </View>
 
-      {/* Source 4x4 SVG path grid with mirror axis */}
       <View style={styles.stageSvgCenter}>
         <DirectedTrailSvg
           points={round.sourcePath}
@@ -553,7 +517,6 @@ function MirrorBlueprintStage({
         />
       </View>
 
-      {/* Post-answer feedback overlay pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -640,9 +603,6 @@ function resolveCandidatePalette(tone: CandidateTone, t: BrioTheme) {
   };
 }
 
-/**
- * Single sculpted 3D SVG candidate trajectory tile (`minHeight: 82`).
- */
 function CandidatePathTile({
   candidate,
   gridSize,
@@ -753,9 +713,6 @@ function CandidatePathTile({
   );
 }
 
-/**
- * 2x2 grid of 4 strictly distinct 4x4 SVG candidate path tiles.
- */
 function CandidateTileGrid({
   round,
   onSelectChoice,
@@ -830,11 +787,6 @@ function CandidateTileGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: Vertical mirror (`↔`) of an L-trail on the left side.
- *  - Step 1: Horizontal mirror (`↕`) of a hook-trail in the top half.
- */
 function SymmetryTraceTutorial({
   onComplete,
   onSkip,
@@ -1062,14 +1014,12 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1089,7 +1039,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next mirrored trail.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1110,7 +1059,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1254,7 +1202,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`A`-`D` or `1`-`4`) for desktop accessibility.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1372,7 +1319,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean think time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1421,7 +1367,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1436,7 +1381,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
             />
           </View>
 
-          {/* Escher Citadel Mirror Blueprint Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1450,7 +1394,6 @@ export default function SymmetryTraceScreen(props: SymmetryTraceScreenProps = {}
             />
           </Animated.View>
 
-          {/* 2x2 Grid of 4 Candidate Reflected Trajectory Tiles */}
           <CandidateTileGrid
             round={currentRound}
             onSelectChoice={handleChoice}

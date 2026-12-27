@@ -1,21 +1,3 @@
-/**
- * Pure-TypeScript SHA-256 (FIPS 180-4).
- *
- * No dependencies and no native module, so the exact same digest is produced
- * in Node (tests) and React Native (app). That portability is essential: a
- * backup's checksum must validate identically on every platform that reads it.
- *
- * This is an *integrity* checksum (accidental corruption / truncation /
- * tampering detection), not a cryptographic MAC — password-encrypted backups
- * remain deferred (constitution §7 "eventually"; explicitly recorded in
- * docs/DEFERRED_DECISIONS.md), so confidentiality is out of scope here.
- *
- * Campaign 010 (debt D2): `Sha256` exposes incremental `update()` so large
- * backups can be hashed WHILE they are serialized chunk-by-chunk, instead of
- * materializing the whole payload string plus a second full-size UTF-8 byte
- * copy. Digests are identical whether fed in one call or many.
- */
-
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -27,15 +9,6 @@ const K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-/**
- * Encode a JS string as UTF-8.
- *
- * Two-pass (count bytes, then fill) so multi-megabyte payloads never build the
- * intermediate boxed `number[]` the legacy encoder allocated. Byte output is
- * IDENTICAL to the legacy encoder, including its deterministic handling of a
- * trailing lone high surrogate (it consumes the next code unit unconditionally;
- * a missing/invalid continuation yields the same fixed byte sequence).
- */
 export function utf8Encode(input: string): Uint8Array {
   let byteLength = 0;
   for (let i = 0; i < input.length; i++) {
@@ -45,7 +18,6 @@ export function utf8Encode(input: string): Uint8Array {
     } else if (code < 0x800) {
       byteLength += 2;
     } else if (code >= 0xd800 && code <= 0xdbff) {
-      // Surrogate pair: combine with the next code unit.
       byteLength += 4;
       i++;
     } else {
@@ -78,21 +50,12 @@ export function utf8Encode(input: string): Uint8Array {
   return out;
 }
 
-/** Right-rotate a 32-bit integer `n` bits. */
 function rotr(x: number, n: number): number {
   return (x >>> n) | (x << (32 - n));
 }
 
 const BLOCK_SIZE = 64;
 
-/**
- * Incremental SHA-256. Feed arbitrarily sized string/byte chunks via `update`,
- * then read the hex digest once via `digestHex`. Chunk boundaries never affect
- * the digest: partial blocks are carried internally.
- *
- * `digestHex` is non-destructive (padding runs against a snapshot of the
- * chaining state), though the intended usage is exactly one digest per hash.
- */
 export class Sha256 {
   private readonly state = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
@@ -102,7 +65,6 @@ export class Sha256 {
   private buffered = 0;
   private totalBytes = 0;
 
-  /** Absorb one more chunk of message bytes. */
   update(data: string | Uint8Array): this {
     const bytes = typeof data === 'string' ? utf8Encode(data) : data;
     this.totalBytes += bytes.length;
@@ -129,18 +91,15 @@ export class Sha256 {
     return this;
   }
 
-  /** Finalize and return the lowercase hex digest. */
   digestHex(): string {
-    // Snapshot the chaining state so digesting stays non-destructive.
     const saved = this.state.slice();
 
-    // Pre-processing: append the bit '1', zeros, then the 64-bit length.
     const rem = this.buffered;
     const finalLen = rem + 9 <= BLOCK_SIZE ? BLOCK_SIZE : BLOCK_SIZE * 2;
     const final = new Uint8Array(finalLen);
     final.set(this.carry.subarray(0, rem));
     final[rem] = 0x80;
-    const bitLength = this.totalBytes * 8; // safe: payloads stay far below 2^53 bits
+    const bitLength = this.totalBytes * 8;
     const view = new DataView(final.buffer);
     view.setUint32(finalLen - 8, Math.floor(bitLength / 0x100000000));
     view.setUint32(finalLen - 4, bitLength >>> 0);
@@ -155,7 +114,6 @@ export class Sha256 {
     return hex;
   }
 
-  /** Compress one 64-byte block starting at `offset` into the chaining state. */
   private processBlock(bytes: Uint8Array, offset: number): void {
     const view = new DataView(bytes.buffer, bytes.byteOffset + offset, BLOCK_SIZE);
     const w = this.w;
@@ -205,27 +163,16 @@ export class Sha256 {
   }
 }
 
-/** Convert a 32-bit integer to an 8-char lowercase hex string. */
 function toHex(n: number): string {
   return (n >>> 0).toString(16).padStart(8, '0');
 }
 
-/**
- * Compute the SHA-256 digest of a UTF-8 string and return it as a lowercase
- * hex string. Deterministic across platforms.
- */
 export function sha256Hex(message: string): string {
   return new Sha256().update(message).digestHex();
 }
 
-/**
- * Checksum provider used by the backup envelope. The algorithm is fixed to a
- * pure-SHA-256 so every writer and reader agrees. `label` is stored in the
- * envelope's `checksumAlgorithm` field for forward-diagnosability.
- */
 export const CHECKSUM_ALGORITHM = 'sha256';
 
-/** Compute the envelope checksum over the canonical (checksum-excluded) payload. */
 export function computeChecksum(payload: string): string {
   return sha256Hex(payload);
 }

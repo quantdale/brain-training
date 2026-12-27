@@ -1,11 +1,3 @@
-/**
- * Oracle Gate (`logic-truth-knights`) — Knights & Knaves propositional logic screen.
- *
- * Presents 2 or 3 temple Astrolabe Keepers with custom geometric SVG medallions
- * and structured propositional statements verified by an exhaustive 2^N truth-table
- * solver. During feedback, each keeper reveals their TRUTH / TRICKSTER badge so the
- * player immediately sees why the unique assignment holds.
- */
 import {
   Check,
   Flame,
@@ -106,9 +98,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface OracleGateScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -208,9 +198,6 @@ function EmblemGlyph({ emblem, stroke }: { emblem: KeeperEmblem; stroke: string 
   }
 }
 
-/**
- * Distinct geometric Astrolabe Keeper medallion avatar rendered in SVG.
- */
 function KeeperMedallion({
   keeper,
   gradientPrefix,
@@ -238,10 +225,6 @@ function KeeperMedallion({
   );
 }
 
-/**
- * Individual keeper card displaying their medallion, name, quoted statement,
- * and revealed TRUTH / TRICKSTER badge during feedback.
- */
 function KeeperStatementCard({
   keeper,
   statement,
@@ -519,9 +502,6 @@ function AnswerOptionGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function OracleGateTutorial({
   onComplete,
   onSkip,
@@ -749,14 +729,12 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -796,7 +774,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1039,7 +1016,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier / Feedback + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1132,7 +1108,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1147,7 +1122,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
             />
           </View>
 
-          {/* Crisp constant rule banner */}
           <View
             testID={testId(GAME_ID, 'rule-banner')}
             style={[
@@ -1167,7 +1141,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
             </Text>
           </View>
 
-          {/* Astrolabe Keeper Statements */}
           <Animated.View
             testID={testId(GAME_ID, 'statements-stage')}
             style={[
@@ -1190,7 +1163,6 @@ export default function OracleGateScreen(props: OracleGateScreenProps = {}) {
             ))}
           </Animated.View>
 
-          {/* Deduction prompt + 4 mutually exclusive answer options */}
           <View style={styles.questionSection}>
             <Text
               testID={testId(GAME_ID, 'question-prompt')}

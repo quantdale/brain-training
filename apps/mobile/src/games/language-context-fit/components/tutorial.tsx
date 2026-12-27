@@ -1,12 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Context Fit game.
- *
- * Three steps: explanation, a live demo (read the sentence with a blank, pick
- * the best-fitting word; a wrong pick reveals the answer and offers a retry),
- * and a completion screen. Completion marks the tutorial done via the
- * lifecycle; a dev-only skip (rendered by the parent only in dev) uses QA skip.
- * Migrated to shared `TutorialFrame` + `GameButton`.
- */
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -21,14 +12,12 @@ import { GAME_ID } from '../types';
 import { Option } from './option';
 import type { OptionVisualState } from './option';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'language-context-fit-tutorial-demo-v1';
 
 type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 

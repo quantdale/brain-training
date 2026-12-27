@@ -1,6 +1,3 @@
-/**
- * Shadow Cast (`spatial-shadow-cast`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

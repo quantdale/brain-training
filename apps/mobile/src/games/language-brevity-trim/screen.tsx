@@ -1,9 +1,3 @@
-/**
- * BrevityTrimScreen — Brevity Trim (Language / Attention).
- *
- * Tap out redundant filler words on a warm Pagoda manuscript plaque to sharpen
- * each sentence into crisp, clear prose before the round timer expires.
- */
 import {
   ArrowRight,
   Check,
@@ -126,10 +120,6 @@ interface WordTileProps {
   onPress: (index: number) => void;
 }
 
-/**
- * Tactile sculpted clickable word tile with physical 3D bottom lip,
- * emerald strike-out cut animation, and coral horizontal shake on wrong taps.
- */
 function WordTile({
   token,
   visual,
@@ -295,7 +285,6 @@ interface BrevityTutorialProps {
   onSkip?: () => void;
 }
 
-/** Interactive guided tutorial built on `<TutorialFrame>`. */
 function BrevityTutorial({ onComplete, onSkip }: BrevityTutorialProps) {
   const t = useBrioTheme();
   const lang = t.domains.language;
@@ -583,7 +572,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     [difficulty, session, sessionSeed],
   );
 
-  // Honor direct `skipIntro` prop when provided outside route query params.
   useEffect(() => {
     if (!skipIntro || autoStartedPropRef.current || phase !== 'intro' || tutorialOpen) {
       return;
@@ -688,7 +676,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
     setPhase('playing');
   }, [difficulty, roundIndex, session, totalRounds]);
 
-  // Quick auto-advance after a cleared sentence; pauses cleanly when paused.
   useGameTimeout(
     phase === 'roundFeedback' && !paused && roundStatus === 'cleared',
     advanceRound,
@@ -814,7 +801,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
         : computeNormalizedScore(stats, roundResults, totalRounds);
   }, [forcedOutcome, phase, roundResults, stats, totalRounds]);
 
-  // ---- Finalize and persist session atomically once upon entering results.
   useEffect(() => {
     if (
       phase !== 'results' ||
@@ -1052,7 +1038,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
       }>
       {inSession && currentSentence !== null ? (
         <View style={styles.sessionBody}>
-          {/* Top strip: target cuts chip + live streak / timer bar */}
           <View style={styles.hudRow}>
             <View
               testID={testId(GAME_ID, 'trim-target')}
@@ -1162,7 +1147,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
             />
           )}
 
-          {/* Warm Pagoda Manuscript Plaque */}
           <View
             testID={testId(GAME_ID, 'manuscript')}
             style={[
@@ -1234,7 +1218,6 @@ export default function BrevityTrimScreen(props: BrevityTrimScreenProps = {}) {
             </View>
           </View>
 
-          {/* Editorial Note & Next action after round clear or timeout */}
           {phase === 'roundFeedback' ? (
             <View style={styles.feedbackSection} testID={testId(GAME_ID, 'editorial-note')}>
               <View

@@ -1,6 +1,3 @@
-/**
- * Current Compass (`speed-arrow-reflex`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

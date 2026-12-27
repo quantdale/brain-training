@@ -1,11 +1,3 @@
-/**
- * Color Stroop game module entry.
- *
- * Default export: the game screen (the generated `gameScreenLoaders` does
- * `() => import('@/games/flexibility-color-stroop')` and the route renders
- * `mod.default`). Also exports the frozen `gameDefinition` and the module's
- * public logic surface for tests/QA.
- */
 export { default } from './screen';
 export type { ColorStroopScreenProps } from './screen';
 

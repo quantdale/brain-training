@@ -1,16 +1,3 @@
-/**
- * Prism Trio — Crystal Foundry mathematical SET card-trio completion screen.
- *
- * Crystal Foundry craft:
- *  - Sculpted prism stage rendering Card A, Card B, and a glowing `[ ? ]` third
- *    slot as crisp, 100% colorblind-safe SVG prism cards (solid facets, 45-deg
- *    diagonal-striped SVG `<Pattern>`, bold hollow outlines + CVD color frame
- *    cues: solid Teal border, dashed Amber border, Violet double-dot badge).
- *  - 2x2 grid of four sculpted SVG candidate prism cards (`minHeight >= 84`)
- *    with emerald/coral feedback and concise all-same/all-different breakdown.
- *  - Pause-safe countdown bar, live streak/tier/mean-RT telemetry, interactive
- *    2-step tutorial, and 7-level 2-up/1-down adaptive staircase persistence.
- */
 import { Check, Flame, Sparkles, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -108,9 +95,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface PrismTrioScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -126,7 +111,7 @@ interface PrismVisualPalette {
 
 function getPrismPalette(color: PrismColor, dark: boolean): PrismVisualPalette {
   switch (color) {
-    case 0: // Teal (#0D9488) — solid border
+    case 0:
       return dark
         ? {
             fill: '#14B8A6',
@@ -146,7 +131,7 @@ function getPrismPalette(color: PrismColor, dark: boolean): PrismVisualPalette {
             cardBg: '#F4FDFB',
             cardBorder: '#0D9488',
           };
-    case 1: // Amber (#D97706) — dashed border
+    case 1:
       return dark
         ? {
             fill: '#F59E0B',
@@ -166,7 +151,7 @@ function getPrismPalette(color: PrismColor, dark: boolean): PrismVisualPalette {
             cardBg: '#FFFBF2',
             cardBorder: '#D97706',
           };
-    case 2: // Violet (#7C3AED) — double-dot corner badge
+    case 2:
       return dark
         ? {
             fill: '#A78BFA',
@@ -196,10 +181,6 @@ function describeCardAccessibility(card: PrismCard): string {
   return `${card.count} ${fillLabel} ${colorSpec.name.toLowerCase()} ${shapeLabel}${card.count > 1 ? 's' : ''} (${colorSpec.cueLabel})`;
 }
 
-/**
- * Single geometric prism glyph centered in a `28x28` local coordinate space.
- * Supports solid facets, 45-degree diagonal-striped SVG `<Pattern>`, and bold hollow outlines.
- */
 function PrismGlyphPrimitive({
   shape,
   fill,
@@ -279,12 +260,6 @@ function PrismGlyphPrimitive({
   }
 }
 
-/**
- * Crisp Crystal Foundry SVG Prism Card (`112x80` viewBox) with CVD frame cues:
- *  - Color 0 (Teal): solid frame border
- *  - Color 1 (Amber): dashed frame border
- *  - Color 2 (Violet): solid frame + double-dot corner badge
- */
 function PrismCardSvg({
   card,
   width = 100,
@@ -346,7 +321,6 @@ function PrismCardSvg({
           </Pattern>
         </Defs>
 
-        {/* Card plate with colorblind-safe border cue */}
         <Rect
           x={2.5}
           y={2.5}
@@ -359,7 +333,6 @@ function PrismCardSvg({
           strokeDasharray={colorSpec.borderCue === 'dashed' ? '6,4' : undefined}
         />
 
-        {/* Violet double-dot corner badge (non-color CVD identity) */}
         {colorSpec.borderCue === 'double-dot' ? (
           <G>
             <Circle cx={92} cy={12} r={2.8} fill={palette.cardBorder} />
@@ -384,9 +357,6 @@ function PrismCardSvg({
   );
 }
 
-/**
- * Crystal Foundry Trio Stage: Card A + Card B + Glowing `[ ? ]` third slot.
- */
 function PrismTrioStage({
   cardA,
   cardB,
@@ -594,9 +564,6 @@ function CandidateCardButton({
   );
 }
 
-/**
- * 2x2 Grid of 4 sculpted SVG candidate prism cards (`minHeight >= 84`).
- */
 function CandidateCardGrid({
   options,
   onSelect,
@@ -687,9 +654,6 @@ const TUTORIAL_STEPS: readonly TutorialStepSpec[] = [
   },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function PrismTrioTutorial({
   onComplete,
   onSkip,
@@ -890,14 +854,12 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Auto-open interactive tutorial on first launch.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -937,7 +899,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1073,7 +1034,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for quick desktop play.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1186,7 +1146,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Tier + Mean correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1248,7 +1207,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1263,7 +1221,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
             />
           </View>
 
-          {/* Crystal Foundry Trio Stage: Card A + Card B + [ ? ] */}
           <Animated.View
             style={[
               styles.stageWrap,
@@ -1280,7 +1237,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Concise SET rule confirmation banner on feedback */}
           {state.lastFeedback !== null ? (
             <View
               testID={testId(GAME_ID, 'round-feedback')}
@@ -1329,7 +1285,6 @@ export default function PrismTrioScreen(props: PrismTrioScreenProps = {}) {
             </View>
           ) : null}
 
-          {/* 2x2 Grid of 4 Sculpted Candidate Prism Cards */}
           <CandidateCardGrid
             options={currentRound.options}
             onSelect={handleSelectOption}

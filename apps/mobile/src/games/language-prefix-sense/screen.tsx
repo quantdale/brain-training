@@ -1,14 +1,3 @@
-/**
- * Affix Shift (`language-prefix-sense`) — Library Observatory morphological affix screen.
- *
- * - Library Observatory affix assembly rail (`[ ? ] + POSSIBLE` for prefixes or
- *   `HOPE + [ ? ]` for suffixes) positioned above a concise target-meaning badge.
- * - Feedback illuminates the blank affix slot and reveals the assembled `formedWord`
- *   in emerald alongside the status pill.
- * - 2x2 grid of sculpted 3D affix keycaps with spring press physics and touch targets
- *   sized via `Math.max(MIN_TOUCH_TARGET, 58)`.
- * - 7-level 2-up/1-down adaptive staircase + Seen-Item LRU deck + 2-step `<TutorialFrame>`.
- */
 import {
   ArrowRight,
   Check,
@@ -101,21 +90,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface AffixShiftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type KeycapTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Library Observatory affix assembly card:
- *   - Colorblind-safe `PREFIX` / `SUFFIX` badge
- *   - Assembly rail (`[ ? ] + POSSIBLE` or `HOPE + [ ? ]`)
- *   - Concise target meaning badge
- *   - Emerald assembled-word reveal strip on feedback
- */
 function ObservatoryAssemblyCard({
   kind,
   baseWord,
@@ -256,7 +236,6 @@ function ObservatoryAssemblyCard({
           borderBottomColor: cardLip,
         },
       ]}>
-      {/* Top Library Observatory rail */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -266,7 +245,6 @@ function ObservatoryAssemblyCard({
         <View style={[styles.railCap, { backgroundColor: railCapColor }]} />
       </View>
 
-      {/* Colorblind-safe PREFIX / SUFFIX badge */}
       <View
         testID={kindTestID}
         style={[
@@ -286,7 +264,6 @@ function ObservatoryAssemblyCard({
         </Text>
       </View>
 
-      {/* Affix assembly rail: [ ? ] + POSSIBLE  OR  HOPE + [ ? ] */}
       <View testID={railTestID} style={styles.assemblyRail}>
         {isPrefix ? slotChip : baseChip}
         <Text
@@ -298,7 +275,6 @@ function ObservatoryAssemblyCard({
         {isPrefix ? baseChip : slotChip}
       </View>
 
-      {/* Concise target meaning badge */}
       <View
         testID={goalTestID}
         style={[
@@ -319,7 +295,6 @@ function ObservatoryAssemblyCard({
         </Text>
       </View>
 
-      {/* Emerald assembled-word feedback reveal */}
       {feedbackKind !== null ? (
         <View
           testID={feedbackTestID}
@@ -372,7 +347,6 @@ function ObservatoryAssemblyCard({
         </View>
       ) : null}
 
-      {/* Bottom Library Observatory rail */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -385,9 +359,6 @@ function ObservatoryAssemblyCard({
   );
 }
 
-/**
- * Sculpted 3D affix keycap sized with `Math.max(MIN_TOUCH_TARGET, 58)`.
- */
 function AffixKeycap({
   label,
   index,
@@ -502,11 +473,6 @@ function AffixKeycap({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: `[ ? ] + BUILD` ("build again") -> `re-` (`rebuild`)
- *   - Step 1: `[ ? ] + POSSIBLE` ("not possible") -> `im-` (`impossible`)
- */
 function AffixShiftTutorial({
   onComplete,
   onSkip,
@@ -745,14 +711,12 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -776,7 +740,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the assembled emerald formedWord.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -797,7 +760,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -949,7 +911,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for crisp desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1082,7 +1043,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive level, Mean correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1152,7 +1112,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1171,7 +1130,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
             />
           </View>
 
-          {/* Library Observatory affix assembly card */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1196,7 +1154,6 @@ export default function AffixShiftScreen(props: AffixShiftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 2x2 sculpted affix keycaps */}
           <View style={styles.keycapGrid} testID={testId(GAME_ID, 'choices')}>
             <View style={styles.keycapRow}>
               {[0, 1].map((idx) => (

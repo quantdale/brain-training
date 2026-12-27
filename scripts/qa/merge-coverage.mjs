@@ -169,14 +169,8 @@ for (const v of validatedRuns.filter((x) => !x.valid)) {
   });
 }
 
-// INVARIANT: merge-coverage must NEVER report a certifying level for evidence
-// whose artifacts were not independently verified. The second independent
-// review merged the v8 ledger to 7x L3 in a checkout where every referenced
-// artifact was absent (verify-artifacts: BLOCKED, unreadable=1119). That is
-// now impossible: each run must PASS independent artifact verification
-// (bytes re-read from disk and re-hashed against the recorded digests) before
-// it may certify ANYTHING. Absent/unreadable/mismatched mandatory artifacts
-// make the run NON-CERTIFYING; in --strict mode such a run also fails the CLI.
+// INVARIANT: Never report a certifying level unless independent artifact verification (re-reading and re-hashing
+// every referenced artifact on disk) returns PASS; absent or mismatched artifacts make the run non-certifying.
 function attestRunArtifact(r, runValid) {
   try {
     const res = verifyArtifactLedger([r], {

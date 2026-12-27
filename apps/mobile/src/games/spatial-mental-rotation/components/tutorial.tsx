@@ -1,9 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Mental Rotation game (canary C migration).
- *
- * Mechanics stay here; the card shell is the shared `TutorialFrame` and all
- * generic buttons are the shared `GameButton`. Per-game `BlockShape` boards stay local.
- */
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
@@ -18,10 +12,8 @@ import { GAME_ID } from '../types';
 import type { RoundKind, SpatialDifficultyParams } from '../types';
 import { BlockShape, responsiveShapeCanvasSize } from './block-shape';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'spatial-tutorial-demo-v1';
 
-/** Demo rounds mirror a hard-level round (no timer in the tutorial). */
 const DEMO_PARAMS: SpatialDifficultyParams = {
   blocks: 4,
   angleMask: 14,
@@ -33,7 +25,6 @@ const DEMO_ATTEMPTS = 10;
 
 type TutorialStep = 'intro' | 'demo' | 'done';
 
-/** Deterministic demo round of the wanted kind (bounded re-draws). Exported for tests. */
 export function buildDemoRound(seed: string, salt: string, wantedKind: RoundKind): RotationRound {
   for (let attempt = 0; attempt < DEMO_ATTEMPTS; attempt += 1) {
     const round = generateRound({
@@ -54,7 +45,6 @@ export function buildDemoRound(seed: string, salt: string, wantedKind: RoundKind
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -147,8 +137,6 @@ function DemoCard({ round, roundNumber, roundCount, onCorrect, onWrong, onSkip }
   const { width: windowWidth } = useWindowDimensions();
   const canvasSize = responsiveShapeCanvasSize(windowWidth, 96);
   const [wrongAnswer, setWrongAnswer] = useState<RoundKind | null>(null);
-  // Synchronous lock prevents rapid double-taps before React commits from
-  // firing `onCorrect()` twice and advancing past the end of `rounds` (PR-16).
   const answeredRef = useRef(false);
 
   const handleAnswer = (answer: RoundKind) => {

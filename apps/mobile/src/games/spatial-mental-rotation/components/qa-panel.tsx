@@ -1,8 +1,3 @@
-/**
- * QaPanel — spatial Mental Rotation QA (canary C).
- *
- * Uses shared `QaPanelShell`; `forceTimeout` is per-game extra via `extraActions`.
- */
 import { testId } from '@/sdk';
 import { GameButton, QaPanelShell } from '@/components/game-ui';
 

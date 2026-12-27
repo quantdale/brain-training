@@ -1,6 +1,3 @@
-/**
- * Vanished Relic (`memory-missing-item`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

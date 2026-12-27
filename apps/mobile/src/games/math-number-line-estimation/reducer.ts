@@ -1,29 +1,3 @@
-/**
- * Pure game state machine for the Number Line Estimation game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the per-round
- * budget ticker, the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * Timing model (mirrors math-fast-math): the reducer never reads a clock.
- * `round-tick` and `estimate` carry `atActiveMs` — the SessionLifecycle's
- * active-only elapsed ms (paused segments are excluded by the lifecycle) —
- * and the reducer derives `roundElapsedMs = atActiveMs − roundStartActiveMs`.
- * Pausing therefore freezes the budget exactly; a player can never gain time,
- * and timeouts are checked in the reducer so they are fully unit-testable.
- *
- * Correctness guards: an estimate is accepted only once per round
- * (`phase === 'estimating'`); estimates past the budget are scored as
- * timeouts (a tick may not have fired yet at tap time — both paths converge
- * on the same outcome), so duplicate taps and timer/dispatch races cannot
- * double-score. Estimates are snapped integers clamped into the line range;
- * out-of-range values are rejected rather than silently clamped.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import type { DifficultyProfile } from '@/sdk';
 
@@ -43,17 +17,14 @@ import type {
 
 export { createInitialNumberLineState };
 
-/** Params of the *current* round, matching the tolerance it was generated at. */
 function currentParams(state: NumberLineGameState): ReturnType<typeof numberLineParamsFromProfile> {
   const base = numberLineParamsFromProfile(state.profile as DifficultyProfile);
   if (state.difficulty !== 'adaptive') {
     return base;
   }
-  // The live round was generated with the tolerance recorded in state.
   return { ...base, tolerancePct: state.tolerancePct };
 }
 
-/** Fold one resolved round into the stats. */
 function applyRoundOutcome(
   stats: NumberLineStats,
   outcome: 'hit' | 'miss' | 'timeout',
@@ -76,7 +47,6 @@ function applyRoundOutcome(
   };
 }
 
-/** Resolve the live round against an estimate (or timeout) and advance. */
 function resolveEstimate(
   state: NumberLineGameState,
   estimateValue: number | null,
@@ -88,14 +58,11 @@ function resolveEstimate(
     return state;
   }
   const tolSpan = toleranceSpan(params);
-  // Non-positive budgets are untimed (the ticker and the `estimate` guard both
-  // treat them that way); only positive budgets can expire a round.
   const timedOut =
     estimateValue === null || (params.budgetMs > 0 && elapsedMs >= params.budgetMs);
   const outcome = timedOut ? 'timeout' : isHit(Math.abs(estimateValue - round.target), tolSpan)
     ? 'hit'
     : 'miss';
-  // Timeouts contribute no error sample (no estimate was made).
   const absoluteError = timedOut ? 0 : Math.abs(estimateValue - round.target);
 
   return {
@@ -151,10 +118,6 @@ export function numberLineGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -177,8 +140,6 @@ export function numberLineGameReducer(
         return state;
       }
       const round = state.round;
-      // Reject off-line values outright instead of silently clamping: a tap
-      // outside the rendered line is a UI bug, not a player answer.
       if (
         !Number.isFinite(action.value) ||
         !Number.isInteger(action.value) ||
@@ -189,8 +150,6 @@ export function numberLineGameReducer(
       }
       const elapsed = Math.max(0, action.atActiveMs - state.roundStartActiveMs);
       const params = currentParams(state);
-      // Past-budget taps are scored as timeouts (same outcome as the tick
-      // path) so a slow frame can never convert into points.
       if (params.budgetMs > 0 && elapsed >= params.budgetMs) {
         return resolveEstimate(state, null, elapsed);
       }
@@ -204,8 +163,6 @@ export function numberLineGameReducer(
       const baseParams = numberLineParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= baseParams.rounds) {
-        // Last round resolved: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', round: null, outcome: null };
       }
       const roundHit = state.outcome === 'hit';
@@ -276,15 +233,11 @@ export function numberLineGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
       const params = numberLineParamsFromProfile(state.profile);
       const total = params.rounds;
-      // Synthetic QA session: every round an exact tap. The fabricated
-      // closeness values make the normalizer produce exactly 1.0 and the
-      // record stays fully deterministic (and flagged `forced`).
       const stats: NumberLineStats = {
         score: perfectSessionScore(params),
         roundsPlayed: total,
@@ -314,7 +267,6 @@ export function numberLineGameReducer(
       }
       const params = numberLineParamsFromProfile(state.profile);
       const total = params.rounds;
-      // Synthetic QA session: every round missed (normalized 0).
       const stats: NumberLineStats = {
         ...INITIAL_STATS,
         roundsPlayed: total,
@@ -346,13 +298,6 @@ export function numberLineGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'math-number-line-estimation');
 
     }

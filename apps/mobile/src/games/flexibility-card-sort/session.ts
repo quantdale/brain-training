@@ -1,11 +1,3 @@
-/**
- * Session result building + persistence for the Card Sort game.
- *
- * A completed session flows through the SDK scoring pipeline (raw → normalized
- * → XP hook) and is then persisted atomically via the db layer's
- * `completeSession`. Persistence failures are logged and surfaced in the UI;
- * they never crash the game.
- */
 import { createDiagnosticMetadata, RNG_ALGORITHM_VERSION, canonicalSeedToNumber as seedToNumber } from '@/sdk';
 import type {
   DiagnosticMetadata,
@@ -21,24 +13,20 @@ import { GAME_ID } from './types';
 import type { FlexibilityDifficultyParams, FlexibilityRawResult, FlexibilityStats } from './types';
 import { versionToNumber } from './versions';
 
-/** Persistence seam so tests can substitute the db layer. */
 export interface SessionPersistence {
   completeSession(input: CompleteSessionInput): Promise<CompleteSessionResult>;
 }
 
-/** Default persister backed by the app database (requires `initDatabase()`). */
 export const dbSessionPersister: SessionPersistence = {
   completeSession: (input) => getDb().sessions.completeSession(input),
 };
 
 export interface BuildRawResultInput {
   readonly gameVersion: string;
-  /** Null only for non-procedural games; Card Sort always ships a generator. */
   readonly generatorVersion: string | null;
   readonly scoringVersion: string;
   readonly difficulty: DifficultyLevel;
   readonly params: FlexibilityDifficultyParams;
-  /** Effective switch frequency at session end (constant for fixed levels). */
   readonly finalSwitchEvery: number;
   readonly challengeRating: number;
   readonly seed: string;
@@ -49,11 +37,6 @@ export interface BuildRawResultInput {
   readonly pausedDurationMs: number;
 }
 
-/**
- * Build the persisted raw result. It carries the score statistics plus the
- * full reproducibility envelope (seed, versions, difficulty, generator info)
- * per the SDK generator rule and constitution §21.
- */
 export function buildFlexibilityRawResult(input: BuildRawResultInput): FlexibilityRawResult {
   const generatorInfo = {
     numShapes: input.params.numShapes,
@@ -118,13 +101,6 @@ export function buildFlexibilityRawResult(input: BuildRawResultInput): Flexibili
   };
 }
 
-/**
- * Deterministic mapping of a canonical seed string to the db's integer seed
- * column. Pure-numeric seeds are kept verbatim (up to Number.MAX_SAFE_INTEGER);
- * any other string is hashed with FNV-1a (32-bit, ECMA-safe integer math) so
- * the stored value is stable and reproducible.
- */
-// Re-exported from the shared SDK (single source: canonicalSeedToNumber).
 export { seedToNumber };
 
 export interface BuildSessionRecordInput {
@@ -138,7 +114,6 @@ export interface BuildSessionRecordInput {
   readonly activeDurationMs: number;
 }
 
-/** Map the session outcome onto the persistence layer's record shape. */
 export function buildSessionRecord(input: BuildSessionRecordInput): GameSessionRecord {
   const raw = input.rawResult;
   return {
@@ -166,12 +141,6 @@ export type PersistOutcome =
   | { ok: true; result: CompleteSessionResult }
   | { ok: false; error: unknown };
 
-/**
- * Persist a completed session through `completeSession` (atomic: session row
- * + profile touch; no ledger entry is requested in Phase 1 — currency/XP
- * economy lands with the Phase-2 rating pipeline). A failure is logged and
- * reported to the caller; it must never crash the game.
- */
 export async function persistFlexibilitySession(
   record: GameSessionRecord,
   persister: SessionPersistence = dbSessionPersister,

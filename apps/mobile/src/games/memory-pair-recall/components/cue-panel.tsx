@@ -1,22 +1,3 @@
-/**
- * CuePanel — the recall-phase view: the current stimulus cue plus the round's
- * response palette.
- *
- * Accessibility: the cue names the stimulus identity; every response option is
- * labeled with its own letter identity while the cue is live. Verdicts are
- * only ever applied from the reducer's authoritative per-cue outcome (the
- * screen replays the just-answered cue through `CueFeedback`), so the answer
- * cannot be read off the accessibility tree before the player answers.
- *
- * Verdict vocabulary (campaign 025): a verdict option changes its fill
- * (`successSoft` / `dangerSoft`), its boundary (`success` / `danger`, thicker
- * at verdict) and adds a ✓/✕ badge marked decorative for screen readers; the
- * option's accessible name carries the outcome in words ("Correct: letter B" /
- * "Wrong pick: letter D"). Never colour alone.
- *
- * Options are memoized with stable handlers so re-renders between cues skip
- * unchanged buttons.
- */
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -31,37 +12,22 @@ import type { PairRecallRound } from "../types";
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { StimulusToken } from "./stimulus-token";
 
-/** Reducer-authoritative outcome of the cue currently being replayed. */
 export interface CueVerdict {
-  /** The response the player actually picked. */
   readonly responseId: number;
-  /** The cue's true partner response id. */
   readonly correctResponseId: number;
-  /** True when the pick was the true partner. */
   readonly correct: boolean;
 }
 
-/** Per-option verdict applied to the palette (null = untouched/neutral). */
 export type OptionVerdict = "correct" | "wrong" | null;
 
 export interface CuePanelProps {
-  /** The round being recalled (cue order + palette come from it). */
   round: PairRecallRound;
-  /** Index into the round's `cueOrder` for the cue rendered. */
   cueIndex: number;
   disabled?: boolean;
-  /** Stable tap handler supplied by the screen (avoids per-render closures). */
   onRespond?: (responseId: number) => void;
-  /**
-   * Authoritative verdict to render on the palette. Absent for the live cue;
-   * present only when replaying the just-answered cue.
-   */
   verdict?: CueVerdict | null;
-  /** testID leaf for the cue card; defaults to the live "cue". */
   cueTestIDKey?: string;
-  /** testID leaf for the palette container; defaults to the live "palette". */
   paletteTestIDKey?: string;
-  /** testID leaf for the palette options; defaults to the live "response". */
   optionTestIDKey?: string;
 }
 
@@ -144,7 +110,6 @@ const ResponseOption = memo(function ResponseOption({
   );
 });
 
-/** Map the cue-level authoritative outcome onto one palette option. */
 function optionVerdictFor(
   verdict: CueVerdict | null | undefined,
   responseId: number,
@@ -155,8 +120,6 @@ function optionVerdictFor(
   if (responseId === verdict.responseId) {
     return verdict.correct ? "correct" : "wrong";
   }
-  // The true partner is revealed alongside a wrong pick so the mapping, not
-  // only the error, is learned from the verdict frame.
   return !verdict.correct && responseId === verdict.correctResponseId
     ? "correct"
     : null;
@@ -231,9 +194,6 @@ const styles = StyleSheet.create({
   },
   option: {
     minWidth: 56,
-    // Explicit touch-target floor; the palette wraps well above it on every
-    // tier, and real size (not hitSlop) is used so adjacent options never
-    // overlap.
     minHeight: MIN_TOUCH_TARGET,
     alignItems: "center",
     justifyContent: "center",
@@ -249,9 +209,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
   },
-  // Verdict badge: opaque verdict-family fill with its `*On` glyph so the icon
-  // reads on the soft option fill. The fill + glyph pair is the non-colour
-  // verdict channel; the accessible name carries the words.
   verdict: {
     position: "absolute",
     top: -Spacing.one,

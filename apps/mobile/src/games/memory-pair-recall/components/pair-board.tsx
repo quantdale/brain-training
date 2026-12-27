@@ -1,15 +1,3 @@
-/**
- * PairBoard — the study-phase view of one round's associations.
- *
- * Renders each pair as a card: stimulus glyph (shape + color) → response
- * letter chip. This is the STUDY phase, so showing the answers is the point;
- * during recall/pause the board is not rendered at all (the screen swaps it
- * for the cue panel / hides it behind the opaque pause overlay), so the
- * associations can never be read off the UI when they must be recalled.
- *
- * Cards are memoized with stable per-card data so re-renders (e.g. the study
- * countdown) skip unchanged cards.
- */
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -23,7 +11,6 @@ import type { PairRecallRound } from "../types";
 import { StimulusToken } from "./stimulus-token";
 
 export interface PairBoardProps {
-  /** The round whose pairs are shown. */
   round: PairRecallRound;
   disabled?: boolean;
 }

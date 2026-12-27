@@ -1,12 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Value Order game.
- *
- * Three steps: a concise intro, an interactive 3-tile practice round (including
- * one disguised expression so the player practices mental evaluation + ordering),
- * and a completion screen. Completion marks the tutorial done via the tutorial
- * lifecycle; a dev-only skip button (rendered by the parent only in dev builds)
- * uses the QA skip path.
- */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -23,7 +14,6 @@ import { ValueGrid } from './value-grid';
 
 type TutorialStep = 'intro' | 'demo' | 'done';
 
-/** Deterministic 3-tile practice round in unsorted display order (12 < 3 × 5 < 19). */
 export const TUTORIAL_DEMO_ROUND: ValueOrderingRound = {
   tiles: [
     { id: 't0', kind: 'plain', display: '19', value: 19 },
@@ -38,7 +28,6 @@ const DEMO_ASCENDING_IDS = [...TUTORIAL_DEMO_ROUND.tiles]
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -47,9 +36,6 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [tappedIds, setTappedIds] = useState<readonly string[]>([]);
   const [wrongTap, setWrongTap] = useState(false);
 
-  // A tutorial owns its rendered step/attempt until it advances or closes.
-  // Publish that boundary before React commits so queued native controls
-  // cannot retry, complete or skip a later teaching cue.
   const ownerRef = useRef({
     step: 'intro' as TutorialStep | 'closed',
     attempt: 0,

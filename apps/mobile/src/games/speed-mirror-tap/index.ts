@@ -1,6 +1,3 @@
-/**
- * Dual Key (`speed-mirror-tap`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

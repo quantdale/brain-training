@@ -1,6 +1,3 @@
-/**
- * Chrono Dial (`math-clock-delta`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

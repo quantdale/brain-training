@@ -1,11 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Spatial Grid Navigator game.
- *
- * Three steps: a short explanation, a live direct-tap demo on a small SVG grid,
- * and a completion screen. Completion marks the tutorial done via the tutorial
- * lifecycle; a dev-only skip button (rendered by the parent only in dev builds)
- * uses the QA skip path.
- */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,7 +14,6 @@ import { GameButton } from './button';
 import { CommandList, DIR_ARROW, GridBoard } from './grid';
 import type { GridMarker } from './grid';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'spatial-grid-nav-tutorial-v1';
 const DEMO_SIDE = 5;
 const DEMO_START: Cell = { row: 2, col: 2 };
@@ -38,7 +29,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -104,7 +94,6 @@ interface DemoRoundProps {
   onSkip?: () => void;
 }
 
-/** One live direct-tap demo run: shows the start + commands and accepts cell taps. */
 function DemoRound({ onCorrect, onWrong, onSkip }: DemoRoundProps) {
   const theme = useTheme();
   const sim = simulate(DEMO_START, DEMO_DIR, DEMO_COMMANDS, DEMO_SIDE);

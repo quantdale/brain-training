@@ -1,18 +1,3 @@
-/**
- * Operator Flip — Mental Arithmetic Operator-Remapping Inhibition screen
- * (`flexibility-sign-swap`).
- *
- *  - Sculpted Aurora Peaks Stage with Top Rule Plaque:
- *      • Colorblind-safe badge + bold mapping pill (`NORMAL SIGNS`,
- *        `SWAP: + MEANS −`, `SWAP: − MEANS +`, `SWAP: + MEANS ×`,
- *        `FULL FLIP: + ↔ −`).
- *      • Center arithmetic equation with highlighted operator chip.
- *  - Below stage: 2×2 grid of 4 distinct positive-integer answer keycaps
- *    (`minHeight: 58`, `onPressIn` with double-fire guard).
- *  - Tracks `swapAccuracy`, `literalTrapCount`, and `switchCostMs` and surfaces
- *    them in `<GameResults>` alongside a 7-level `2-up-1-down` adaptive
- *    staircase via `@/sdk/adaptive`.
- */
 import {
   ArrowLeftRight,
   Check,
@@ -111,9 +96,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface OperatorFlipScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -170,10 +153,6 @@ function RuleBadgeIcon({ ruleId, color }: { ruleId: SignSwapRuleId; color: strin
   }
 }
 
-/**
- * Sculpted Aurora Peaks Rule Plaque + Arithmetic Equation Stage.
- * Uses unique `gradientPrefix` so live stage and tutorial never share SVG ids.
- */
 function AuroraSignSwapStage({
   ruleId,
   left,
@@ -245,7 +224,6 @@ function AuroraSignSwapStage({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Painted Aurora Peaks atmospheric backdrop */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -275,7 +253,6 @@ function AuroraSignSwapStage({
 
           <Rect x={0} y={0} width={320} height={220} fill={`url(#${skyGradId})`} />
 
-          {/* Aurora Borealis ribbons */}
           <Path
             d="M 0 32 Q 86 8 164 36 T 320 22 L 320 74 Q 234 90 156 64 T 0 80 Z"
             fill={`url(#${auroraTopId})`}
@@ -285,7 +262,6 @@ function AuroraSignSwapStage({
             fill={`url(#${auroraLowId})`}
           />
 
-          {/* Distant Aurora mountain peaks */}
           <Path
             d="M 0 202 L 46 172 L 94 194 L 148 164 L 204 192 L 260 170 L 320 198 L 320 220 L 0 220 Z"
             fill={peakBack}
@@ -299,7 +275,6 @@ function AuroraSignSwapStage({
         </Svg>
       </View>
 
-      {/* Top Aurora Peaks Rule Plaque */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-rule-plaque' : 'rule-plaque')}
         accessibilityLabel={`${descriptor.badgeLabel}. ${descriptor.shortRule}`}
@@ -379,7 +354,6 @@ function AuroraSignSwapStage({
         </View>
       </View>
 
-      {/* Center Arithmetic Equation Card */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-equation' : 'equation')}
         accessibilityLabel={`${left} ${opGlyph} ${right} equals question mark`}
@@ -449,7 +423,6 @@ function AuroraSignSwapStage({
         </Text>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -485,9 +458,6 @@ function AuroraSignSwapStage({
 
 type KeycapFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D integer answer keycap (`minHeight: 58`, `onPressIn` with double-fire guard).
- */
 function AnswerKeycap({
   value,
   onPress,
@@ -603,9 +573,6 @@ function AnswerKeycap({
   );
 }
 
-/**
- * 2×2 grid of 4 distinct integer answer keycaps (`minHeight: 58`).
- */
 function AnswerKeycapGrid({
   choices,
   ruleId,
@@ -680,11 +647,6 @@ function AnswerKeycapGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `SWAP: + MEANS −` on `9 + 4 = ?` -> `5`
- *  - Step 1: `SWAP: + MEANS ×` on `6 + 3 = ?` -> `18`
- */
 function OperatorFlipTutorial({
   onComplete,
   onSkip,
@@ -918,14 +880,12 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -945,7 +905,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -966,7 +925,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1123,7 +1081,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1/2/3/4 shortcuts for crisp desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || currentRound === null) return;
@@ -1237,7 +1194,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1286,7 +1242,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1301,7 +1256,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
             />
           </View>
 
-          {/* Sculpted Aurora Peaks Rule Plaque + Arithmetic Equation Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1320,7 +1274,6 @@ export default function OperatorFlipScreen(props: OperatorFlipScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 2×2 Grid of 4 Distinct Integer Answer Keycaps */}
           <AnswerKeycapGrid
             choices={currentRound.choices}
             ruleId={currentRound.ruleId}

@@ -1,10 +1,3 @@
-/**
- * PrismSortScreen — Prism Sort (`flexibility-must-sort`), a rapid rule-switching
- * cognitive flexibility game inspired by Peak's Must Sort and Lumosity's Ebb & Flow.
- *
- * Built on `<GameHost>`, `useGameSession`, `<GameResults>`, `<TutorialFrame>`,
- * and `persistStudioGameSession`.
- */
 import {
   ArrowLeft,
   ArrowRight,
@@ -97,24 +90,17 @@ import gameJson from './game.json';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** Snappy post-sort feedback duration before the next prism tablet glides in. */
 const FEEDBACK_ADVANCE_MS = 240;
 
 export interface PrismSortScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Durable tutorial persistence store (injected by host or tests). */
   tutorialStore?: TutorialStore;
-  /** Skip the intro card and begin immediately (e.g. quick-replay or tests). */
   skipIntro?: boolean;
-  /** Initial difficulty selection. */
   initialDifficulty?: DifficultyLevel;
-  /** Deterministic session seed for tests/QA. */
   sessionSeed?: string | number;
-  /** Injectable monotonic clock for tests; defaults to systemClock. */
   clock?: Clock;
 }
 
-/** Faceted SVG geometric jewel relic (Circle, Diamond, Triangle, Star). */
 function PrismRelicGlyph({
   shape,
   color,
@@ -218,7 +204,6 @@ function PrismRelicGlyph({
   );
 }
 
-/** Balanced relic arrangement inside the sculpted prism tablet for counts 1–4. */
 function PrismRelicCluster({
   shape,
   color,
@@ -278,7 +263,6 @@ function PrismRelicCluster({
   );
 }
 
-/** Crisp visual cue icons inside each sanctuary button matching the active rule. */
 function BinPreviewIcons({
   rule,
   side,
@@ -342,7 +326,6 @@ function BinPreviewIcons({
     );
   }
 
-  // Count rule: 1–2 gems vs 3–4 gems
   const pipCount = side === 'left' ? 2 : 4;
   return (
     <View style={styles.binIconRow}>
@@ -362,7 +345,6 @@ function BinPreviewIcons({
   );
 }
 
-/** Tactile 3D sanctuary bin button with physical 4px bottom lip and instant press feel. */
 function SanctuaryBinButton({
   side,
   rule,
@@ -513,7 +495,6 @@ function SanctuaryBinButton({
   );
 }
 
-/** 1-step interactive TutorialFrame teaching Prism Sort's tactile rule mechanic. */
 function PrismSortTutorial({
   onComplete,
   onSkip,
@@ -643,11 +624,9 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     stateRef.current = state;
   });
 
-  // Reaction-time clock refs (pause-frozen so paused time never penalizes speed).
   const cardShownAtRef = useRef<number>(clock.now());
   const pauseStartedAtRef = useRef<number | null>(null);
 
-  // Animations (always `useNativeDriver: Platform.OS !== 'web'`).
   const [cardEnterAnim] = useState(() => new Animated.Value(1));
   const [cardShiftX] = useState(() => new Animated.Value(0));
   const [ruleFlashAnim] = useState(() => new Animated.Value(0));
@@ -687,7 +666,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     [clock, session, sessionSeed],
   );
 
-  // Open first-play tutorial automatically on mount.
   const checkedFirstPlayRef = useRef(false);
   useEffect(() => {
     if (checkedFirstPlayRef.current) return;
@@ -697,7 +675,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     }
   }, [tutorial]);
 
-  // Honor direct `skipIntro` prop once per mount (deferred behind tutorial open).
   const appliedSkipIntroPropRef = useRef(false);
   useEffect(() => {
     if (
@@ -725,7 +702,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
   const nextCard: PrismCard | null =
     state.phase === 'playing' ? (state.deck[state.currentIndex + 1] ?? null) : null;
 
-  // Reset reaction-time origin and play card entrance animation on each new card.
   useEffect(() => {
     if (state.phase !== 'playing' || !activeCard) return;
     cardShownAtRef.current = clock.now();
@@ -777,7 +753,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     state.phase,
   ]);
 
-  // Pulse combo badge whenever streak reaches >= 3 while the playing stage is mounted.
   useEffect(() => {
     if (state.phase !== 'playing' || state.stats.streak < 3 || prefersReducedMotion) {
       streakPopAnim.setValue(1);
@@ -794,7 +769,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     return () => anim.stop();
   }, [prefersReducedMotion, state.phase, state.stats.streak, streakPopAnim]);
 
-  // Per-card pause-safe timeout guardrail so stalling indefinitely cannot farm accuracy.
   const activeCardTimeoutMs =
     state.difficulty === 'adaptive'
       ? getPrismAdaptiveLevel(state.adaptiveLevel).cardTimeoutMs
@@ -818,7 +792,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     `${state.sessionId ?? 'idle'}:${state.currentIndex}:card`,
   );
 
-  // Auto-advance after crisp feedback flash (automatically frozen while paused).
   useEffect(() => {
     if (
       state.phase !== 'playing' ||
@@ -840,7 +813,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
     };
   }, [state.feedback, state.paused, state.phase, state.tutorialOpen]);
 
-  // Session completion & atomic persistence via `persistStudioGameSession`.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1140,7 +1112,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
       qaPanel={qaPanel}>
       {state.phase === 'playing' && activeCard ? (
         <View style={styles.board} testID={testId(GAME_ID, 'board')}>
-          {/* Top Telemetry Strip: Progress + Streak Multiplier + Last Reaction */}
           <View style={styles.telemetryRow}>
             <View style={styles.progressCol}>
               <ShinyProgressBar
@@ -1211,7 +1182,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
             </View>
           </View>
 
-          {/* Active Aurora Rule Banner */}
           <Animated.View
             testID={testId(GAME_ID, 'rule-banner')}
             accessibilityLiveRegion="polite"
@@ -1273,9 +1243,7 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
             </View>
           </Animated.View>
 
-          {/* Center Sculpted Prism Tablet Stage */}
           <View style={styles.stageContainer}>
-            {/* Next-card depth silhouette behind the active tablet */}
             {nextCard ? (
               <View
                 style={[
@@ -1312,7 +1280,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                   ],
                 },
               ]}>
-              {/* Subtle top specular crystal sheen */}
               <View
                 style={[
                   styles.tabletSheen,
@@ -1323,7 +1290,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 ]}
               />
 
-              {/* Soft jewel ambient halo behind relics */}
               <View
                 style={[
                   styles.jewelHalo,
@@ -1341,7 +1307,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 compact={compactViewport}
               />
 
-              {/* Subtle non-color Warm/Cool temperature cue for CVD clarity on Color rules */}
               {activeCard.rule === 'color' ? (
                 <View
                   testID={testId(GAME_ID, 'cvd-temp-cue')}
@@ -1361,7 +1326,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
                 </View>
               ) : null}
 
-              {/* Instant Emerald / Coral Feedback Overlay */}
               {state.feedback !== null ? (
                 <View
                   testID={testId(GAME_ID, 'sort-feedback')}
@@ -1404,7 +1368,6 @@ export default function PrismSortScreen(props: PrismSortScreenProps = {}) {
             </Animated.View>
           </View>
 
-          {/* Bottom Tactile 3D Left / Right Sanctuary Buttons */}
           <View style={styles.binRow}>
             <SanctuaryBinButton
               side="left"

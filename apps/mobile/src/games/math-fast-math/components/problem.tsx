@@ -1,10 +1,3 @@
-/**
- * ProblemDisplay — Clean Elevate Mental Math Studio Card.
- *
- * Crisp white/charcoal 1px hairline card with a calm steel-cobalt (`#3562AD`)
- * operator chip, bold tabular JetBrainsMono digits (`42px`), and a clean
- * hairline answer slot that responds subtly on every digit tap.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -18,7 +11,6 @@ import type { MathProblem } from '../types';
 
 export interface ProblemDisplayProps {
   problem: MathProblem;
-  /** Digits currently entered by the player. */
   input: string;
 }
 
@@ -67,7 +59,6 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
           borderColor: t.border,
         },
       ]}>
-      {/* Quiet steel-cobalt operator chip */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[styles.badgeHeader, { pointerEvents: 'none' }]}>
@@ -88,7 +79,6 @@ export function ProblemDisplay({ problem, input }: ProblemDisplayProps) {
         </View>
       </View>
 
-      {/* Bold giant tabular JetBrainsMono equation readout */}
       <View style={styles.row} testID={testId(GAME_ID, 'problem-text')} accessible>
         <Text
           style={[styles.operand, { color: t.ink }]}

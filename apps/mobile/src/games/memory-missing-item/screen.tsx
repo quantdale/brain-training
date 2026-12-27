@@ -1,15 +1,3 @@
-/**
- * Vanished Relic (`memory-missing-item`) — Courtyard Visual Change-Detection screen.
- *
- * Kim's Game / visual working-memory recall:
- *  - Warm stoneware courtyard tray displaying 5–10 colorblind-safe sculpted SVG relics.
- *  - Countdown study bar + "Ready Now" skip control.
- *  - 450ms velvet curtain veil (via `useGameTimeout`) blocking raw motion/afterimage cues.
- *  - Reopened tray with `itemCount - 1` relics (shuffled on Normal/Hard/Expert/Adaptive 2+)
- *    above 4 tactile choice buttons (`minHeight: 54`) mixing off-tray and on-tray distractors.
- *  - Emerald/coral reveal badge before advancing, full pause safety, interactive tutorial,
- *    dev-only QA hooks, and atomic session persistence with live adaptive `challengeRating`.
- */
 import {
   Check,
   Eye,
@@ -100,16 +88,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface VanishedRelicScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * 12 distinct sculpted SVG relics inside a 36×36 viewBox.
- * Every silhouette is unmistakably distinct independent of color.
- */
 function RelicSvg({
   relicId,
   color,
@@ -297,7 +279,6 @@ function RelicSvg({
   }
 }
 
-/** Split `n` relics into balanced rows capped at 4 columns for mobile clarity. */
 function splitIntoTrayRows(items: readonly RelicId[]): readonly (readonly RelicId[])[] {
   const n = items.length;
   if (n <= 4) {
@@ -526,10 +507,6 @@ const TUTORIAL_CHOICES: readonly RelicId[] = Object.freeze([
   'gem',
 ]);
 
-/**
- * Interactive guided tutorial inside `<TutorialFrame>`:
- * 4 sculpted relics on a tray -> drop curtain so 1 vanishes -> pick vanished relic.
- */
 function VanishedRelicTutorial({
   onComplete,
   onSkip,
@@ -779,14 +756,12 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastOutcome, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe study countdown timer.
   useGameInterval(
     state.phase === 'study' && !state.paused,
     () => {
@@ -806,7 +781,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
     TICK_MS,
   );
 
-  // Brief 450ms velvet curtain veil (prevents motion/afterimage cues).
   useGameTimeout(
     state.phase === 'curtain' && !state.paused,
     () => {
@@ -819,7 +793,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
     `curtain-r${state.roundIndex}`,
   );
 
-  // Pause-safe recall countdown timer.
   useGameInterval(
     state.phase === 'recall' && !state.paused,
     () => {
@@ -839,7 +812,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
     TICK_MS,
   );
 
-  // Brief feedback beat revealing the vanished relic before advancing.
   useGameTimeout(
     state.phase === 'feedback' && !state.paused,
     () => {
@@ -862,7 +834,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
     [state.config.recallTimeLimitMs, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1136,7 +1107,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Courtyard phase & telemetry strip */}
           <View style={styles.telemetryRow}>
             {isStudy ? (
               <View
@@ -1270,7 +1240,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
             </View>
           </View>
 
-          {/* Study / Recall countdown bar */}
           <View
             testID={testId(GAME_ID, isStudy ? 'study-bar' : 'recall-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1289,7 +1258,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
             />
           </View>
 
-          {/* Sculpted Courtyard Relic Tray */}
           <Animated.View
             testID={testId(GAME_ID, 'relic-tray')}
             style={[
@@ -1349,7 +1317,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
               </View>
             )}
 
-            {/* Emerald / Coral feedback badge revealing the vanished relic */}
             {isFeedback && state.lastOutcome !== null ? (
               <View
                 testID={testId(GAME_ID, 'round-feedback')}
@@ -1379,7 +1346,6 @@ export default function VanishedRelicScreen(props: VanishedRelicScreenProps = {}
             ) : null}
           </Animated.View>
 
-          {/* Study "Ready Now" skip button OR Recall 4 choice buttons */}
           {isStudy ? (
             <Pressable
               testID={testId(GAME_ID, 'ready-now')}

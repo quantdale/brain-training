@@ -1,16 +1,3 @@
-/**
- * Pure game state machine for the Grid Recall game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: study pacing timer,
- * the SDK `SessionLifecycle` (start/pause/resume/complete/abandon), the
- * tutorial, the dev-only QA panel, and result persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from "@/sdk";
 
 import {
@@ -89,10 +76,7 @@ export function gridRecallGameReducer(
         xp: 0,
         normalized: null,
         persistState: "idle",
-        // A previous session's authoritative outcome must not bleed into the
-        // new one: the results row prefers `authoritativeXp`, so stale values
-        // would show the old XP until (or unless) the new persistence round
-        // delivers its own outcome.
+        // INVARIANT: Reset prior authoritative outcome on restart so stale XP/rating never bleeds into the new session.
         lastError: null,
         authoritativeXp: null,
         authoritativeCurrency: null,
@@ -101,7 +85,6 @@ export function gridRecallGameReducer(
     }
 
     case "study-tick": {
-      // The study timer expired: hide the pattern and move to input.
       if (state.phase !== "study" || state.paused || state.tutorialOpen ||
           (action.stamp !== undefined && !ownsContinuation(state, action.stamp))) {
         return state;
@@ -159,7 +142,7 @@ export function gridRecallGameReducer(
         roundsPassed: state.stats.roundsPassed + (passed ? 1 : 0),
         bestStreak: Math.max(state.stats.bestStreak, streak),
         streak,
-        // Carpet-bombing guard: only clean rounds (zero wrong taps) advance bestRecall.
+        // INVARIANT: Only clean rounds (zero wrong taps) advance bestRecall to prevent carpet-bombing exploits.
         bestRecall:
           roundWrongTaps === 0
             ? Math.max(state.stats.bestRecall, roundCorrectTargets)
@@ -328,8 +311,6 @@ export function gridRecallGameReducer(
       ) {
         return state;
       }
-      // The in-flight round (study/input) counts as failed; a round already
-      // scored in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === "roundResult" ? 0 : 1;
       return {
         ...state,
@@ -360,13 +341,6 @@ export function gridRecallGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'memory-grid-recall');
 
     }

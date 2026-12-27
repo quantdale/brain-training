@@ -20,7 +20,6 @@ export function WorkoutSessionLaunchProvider({
   );
 }
 
-/** Launch ownership for the current game route, or null for standalone play. */
 export function useWorkoutSessionLaunch(): WorkoutSessionProvenance | null {
   return useContext(WorkoutSessionLaunchContext);
 }

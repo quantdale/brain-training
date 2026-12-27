@@ -1,16 +1,3 @@
-/**
- * Pure game state machine for the Next in Sequence game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: response-time
- * measurement (SDK monotonic clock), the `SessionLifecycle`, tutorial state,
- * and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -145,8 +132,6 @@ export function logicGameReducer(
       const params = logicParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= params.rounds) {
-        // Last round played: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', roundOutcome: null, selection: null };
       }
       const passed = state.roundOutcome === 'passed';
@@ -226,7 +211,6 @@ export function logicGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
@@ -239,8 +223,6 @@ export function logicGameReducer(
         roundOutcome: null,
         selection: null,
         forced: true,
-        // Perfect run at perfect speed: resets timing so the normalized
-        // performance is exactly 1 regardless of how far the session got.
         stats: {
           score: perfectSessionScore(params),
           roundsPlayed: rounds,
@@ -258,8 +240,6 @@ export function logicGameReducer(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // The in-flight round (question) counts as failed; a round already
-      // scored in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === 'roundResult' ? 0 : 1;
       return {
         ...state,
@@ -291,13 +271,6 @@ export function logicGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'logic-next-sequence');
 
     }

@@ -1,16 +1,3 @@
-/**
- * Pure game state machine for the Pair Recall game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: study pacing timer,
- * the SDK `SessionLifecycle` (start/pause/resume/complete/abandon), the
- * tutorial, the dev-only QA panel, and result persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from "@/sdk";
 
 import {
@@ -38,7 +25,6 @@ import type {
 
 export { createInitialPairRecallState };
 
-/** Open a round: resolve params, generate content, enter the study phase. */
 function openRound(
   state: PairRecallGameState,
   roundIndex: number,
@@ -89,7 +75,6 @@ export function pairRecallGameReducer(
       }
       const profile = resolvePairRecallDifficulty(state.difficulty);
       const params = pairRecallParamsFromProfile(profile);
-      // openRound sees roundIndex 0 → no carry-over from any previous session.
       return openRound(
         {
           ...state,
@@ -106,10 +91,6 @@ export function pairRecallGameReducer(
           xp: 0,
           normalized: null,
           persistState: "idle",
-          // A previous session's authoritative outcome must not bleed into
-          // the new one: the results row prefers `authoritativeXp`, so stale
-          // values would show the old XP until (or unless) the new
-          // persistence round delivers its own outcome.
           lastError: null,
           authoritativeXp: null,
           authoritativeCurrency: null,
@@ -122,7 +103,6 @@ export function pairRecallGameReducer(
     }
 
     case "study-tick": {
-      // The study timer expired: hide the pairs and move to cued recall.
       if (state.phase !== "study" || state.paused || !isCurrentInput(state, action.stamp) ||
           !Number.isFinite(action.nowMs) || action.nowMs < state.studyDeadlineMs) {
         return state;
@@ -171,7 +151,6 @@ export function pairRecallGameReducer(
         };
       }
 
-      // Final cue: score the round (partial credit + wrong-pick penalty).
       const params = pairRecallParamsFromProfile(state.profile!);
       const perfect = roundScore(state.pairCount, params.initialPairCount);
       const fraction = state.pairCount > 0 ? correctCues / state.pairCount : 0;
@@ -346,8 +325,6 @@ export function pairRecallGameReducer(
       ) {
         return state;
       }
-      // The in-flight round (study/recall) counts as failed; a round already
-      // scored in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === "roundResult" ? 0 : 1;
       return {
         ...state,
@@ -378,13 +355,6 @@ export function pairRecallGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'memory-pair-recall');
 
     }

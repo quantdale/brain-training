@@ -1,11 +1,3 @@
-/**
- * Logic Gate (`logic-syllogism-check`) — categorical syllogism validity screen.
- *
- * Presents two Astrolabe premises and a candidate conclusion over neutral Brio
- * term triples, verified by an exhaustive 255-mask Venn set-theoretic solver.
- * Players judge VALID vs NOT GUARANTEED via two wide tactile 3D paddles
- * (`minHeight: 64`, `onPressIn` with double-fire guard).
- */
 import {
   Check,
   Flame,
@@ -98,9 +90,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface LogicGateScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -156,9 +146,6 @@ function quantifierColors(
   }
 }
 
-/**
- * Compact 3-circle Venn SVG glyph rendered beside the deduction badge.
- */
 function VennGateGlyph({
   valid,
   t,
@@ -185,10 +172,6 @@ function VennGateGlyph({
   );
 }
 
-/**
- * Styled categorical proposition sentence with colored term highlights so
- * players can visually track the shared middle term at a glance.
- */
 function PropositionSentence({
   rendered,
   compact = false,
@@ -225,9 +208,6 @@ function PropositionSentence({
   );
 }
 
-/**
- * Single premise card inside the Astrolabe syllogism stage.
- */
 function PremiseCard({
   index,
   rendered,
@@ -283,9 +263,6 @@ function PremiseCard({
   );
 }
 
-/**
- * Candidate conclusion card beneath the Astrolabe deduction bar (`∴`).
- */
 function ConclusionCard({
   round,
   revealed,
@@ -409,10 +386,6 @@ function ConclusionCard({
 
 type PaddleTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D judgment paddle (`minHeight: 64`) with instant `onPressIn`
- * and a double-fire guard so touch responses never double-dispatch.
- */
 function JudgmentPaddle({
   choice,
   onSelect,
@@ -590,11 +563,6 @@ function JudgmentPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: Valid Barbara syllogism -> VALID
- * - Step 1: Invalid Undistributed Middle syllogism -> NOT GUARANTEED
- */
 function LogicGateTutorial({
   onComplete,
   onSkip,
@@ -803,14 +771,12 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -850,7 +816,6 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1092,7 +1057,6 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier / Feedback + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1185,7 +1149,6 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1200,7 +1163,6 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
             />
           </View>
 
-          {/* Astrolabe Premise & Conclusion Stage */}
           <Animated.View
             testID={testId(GAME_ID, 'syllogism-stage')}
             style={[
@@ -1230,7 +1192,6 @@ export default function LogicGateScreen(props: LogicGateScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Wide tactile 3D VALID vs NOT GUARANTEED paddles */}
           <JudgmentPaddleRow
             onSelect={handleSelectChoice}
             disabled={state.phase !== 'playing' || state.paused}

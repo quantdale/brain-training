@@ -1,19 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Memory game (campaign 006R canary A).
- *
- * Three steps: a short explanation, a live demo on the real grid (a
- * deterministic 3-tile sequence the player must repeat; a wrong tap replays
- * the demo), and a completion screen. Completion marks the tutorial done via
- * the tutorial lifecycle; a dev-only skip button (rendered by the parent only
- * in dev builds) uses the QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal reveal/input state without any setState-in-effect
- * cascades.
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R canary A);
- * mechanics stay local.
- */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -29,7 +13,6 @@ import { GAME_ID } from '../types';
 import { TileGrid } from './grid';
 import type { TileVisualState } from './tile';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'memory-tutorial-demo-v1';
 const DEMO_LENGTH = 3;
 const DEMO_GRID_SIZE = 9;
@@ -39,9 +22,7 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
-  /** Same monotonic exposure clock as the live game; injectable for tests. */
   clock?: Clock;
 }
 
@@ -110,7 +91,6 @@ interface DemoGridProps {
   onSkip?: () => void;
 }
 
-/** One demo run: reveals the sequence, then validates the player's taps. */
 function DemoGrid({ attempt, clock, onWrong, onDone, onSkip }: DemoGridProps) {
   const [sequence] = useState<readonly number[]>(() =>
     generateRoundSequence({
@@ -140,7 +120,6 @@ function DemoGrid({ attempt, clock, onWrong, onDone, onSkip }: DemoGridProps) {
 
   useEffect(() => { observationRef.current = observation; }, [observation]);
 
-  // Reveal pacing: one tile every DEMO_REVEAL_MS, then hand over to input.
   useEffect(() => {
     if (!revealing) {
       return;
@@ -173,8 +152,6 @@ function DemoGrid({ attempt, clock, onWrong, onDone, onSkip }: DemoGridProps) {
         onDone();
       }
     } else {
-      // Retire this attempt before the replay mounts, including queued
-      // callbacks delivered in the same React batch as the wrong press.
       resolvedInput.current = DEMO_LENGTH;
       setWrongTile(index);
       onWrong();

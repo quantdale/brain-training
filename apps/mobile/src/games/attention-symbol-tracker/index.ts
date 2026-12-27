@@ -1,11 +1,3 @@
-/**
- * Symbol Tracker game module entry.
- *
- * Default export: the game screen (the generated `gameScreenLoaders` does
- * `() => import('@/games/attention-symbol-tracker')` and the route renders
- * `mod.default`). Also exports the frozen `gameDefinition` (from game.json via
- * the SDK contract) and the module's public logic surface for tests/QA.
- */
 export { default } from './screen';
 export type { SymbolTrackerScreenProps } from './screen';
 

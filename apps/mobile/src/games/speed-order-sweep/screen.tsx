@@ -1,19 +1,3 @@
-/**
- * OrderSweepScreen — the Order Sweep game (rapid serial ordering variant).
- *
- * GameHost-based slice: shared session lifecycle, auto-pause, tutorial/QA
- * gating, intro/pause/results chrome and the Android back-guard live in
- * `@/components/game-host`; this module keeps only what is Order-Sweep-
- * specific — the reducer wiring, the per-round window-expiry timer
- * (scheduled against the monotonic `deadlineMs`), the board view, and the
- * scoring/persistence pipeline.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels the expiry
- * timer; resuming re-schedules expiry with the exact remaining time
- * from the lifecycle's active clock. The board is covered by the opaque shared
- * `PauseOverlay` and hidden from the accessibility tree while paused, so the
- * board cannot be studied during a pause.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
@@ -73,23 +57,11 @@ import { GAME_ID, createInitialOrderSweepState } from './types';
 import type { OrderSweepAction, OrderSweepCueStamp } from './types';
 import { SCORING_VERSION } from './versions';
 
-/** Auto-advance delay after a cleared/perfect round (non-blocking pulse). */
 export const ROUND_ADVANCE_DELAY_MS = 900;
-/** Auto-advance delay after an expired round so the player reads the miss. */
 export const EXPIRED_ADVANCE_DELAY_MS = 1200;
 
-/** Verdict kinds for the tap/round cue. */
 type SweepCueVerdict = 'hit' | 'wrong' | 'perfect' | 'cleared' | 'missed';
 
-/**
- * SweepVerdictCue — instant multi-channel verdict for the last tap or round.
- *
- * Drops speed-round model (dye + glyph badge), not a bottom sheet: fill +
- * verdict border + `✓`/`✕`/`⏱` glyph + a visible label, with the verdict in
- * the accessible name (live region), so a hit never reads like a miss. Fixed
- * width and non-interactive, so showing/clearing it never shifts the
- * surrounding layout or steals taps. The empty slot is decorative.
- */
 function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
   const theme = useTheme();
   const reducedMotion = usePrefersReducedMotion();
@@ -122,9 +94,6 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
     );
   }
 
-  // Verdicts change fill AND boundary AND glyph, never colour alone. In-play
-  // verdicts come from the reducer's `lastVerdict`; round verdicts come from
-  // `roundOutcome`, so a tap after the window can never present a hit.
   const vocabulary =
     verdict === 'hit'
       ? {
@@ -207,15 +176,10 @@ function SweepVerdictCue({ verdict }: { verdict: SweepCueVerdict | null }) {
 }
 
 export interface OrderSweepScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -235,8 +199,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
   );
 
   const stateRef = useRef(state);
-  // Every number is visible: distinct rapid clears are valid, while accepted
-  // transitions are claimed before React commits and cleared repeats ignored.
   const dispatch = useCallback((action: OrderSweepAction) => {
     const current = stateRef.current;
     const next = orderSweepGameReducer(current, action);
@@ -247,13 +209,10 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
   }, []);
   const cue = useMemo<OrderSweepCueStamp>(() => ({ sessionId: state.sessionId, roundIndex: state.roundIndex, inputEpoch: state.inputEpoch }), [state.sessionId, state.roundIndex, state.inputEpoch]);
 
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
 
-  // Active and round-result phases pause (result has no running window but a
-  // pause must still cover it per the phase machine).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
@@ -283,15 +242,12 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
   const inSession = state.phase === 'active' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // ---- Committed presentation onset: anchor roundStartedAtMs & deadlineMs
-  // once the new board has actually committed to the screen.
   useLayoutEffect(() => {
     if (state.phase !== 'active' || state.paused || state.onsetCommitted) return;
     if (readStatus() !== 'active') return;
     dispatch({ type: 'commit-round-onset', roundStartedAtMs: readActiveTime(), cue });
   }, [state.phase, state.paused, state.onsetCommitted, cue, readActiveTime, readStatus, dispatch]);
 
-  // ---- Short non-blocking auto-advance between rounds (no manual "Next").
   useEffect(() => {
     if (state.phase !== 'roundResult' || state.paused) return;
     const delayMs =
@@ -307,11 +263,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
     };
   }, [state.phase, state.paused, state.roundOutcome, cue, readActiveTime, readStatus, dispatch]);
 
-  // ---- Window expiry: one timer per round, scheduled from the monotonic
-  // deadline. Pause deactivates the timer; resume re-schedules with the
-  // remaining time (deadline - now), so pausing never buys extra time. A
-  // 0 ms remainder fires on the next timer advance instead of synchronously
-  // during render/effect scheduling.
   useEffect(() => {
     if (state.phase !== 'active' || state.paused || state.deadlineMs === null) return;
     const deadlineMs = state.deadlineMs;
@@ -329,15 +280,12 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
     return () => { stopped = true; clearTimeout(timer); };
   }, [state.phase, state.paused, state.deadlineMs, cue, readActiveTime, readStatus, dispatch]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Round outcome feedback (canonical feedback events only). Keyed by
-  // roundIndex too, so consecutive rounds with the same outcome still sting.
   useEffect(() => {
     if (state.roundOutcome === 'perfect' || state.roundOutcome === 'cleared') {
       liveAudioHaptics.feedback('success');
@@ -346,9 +294,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
     }
   }, [state.roundOutcome, state.roundIndex]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -441,7 +386,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -474,8 +418,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
         dispatch({ type: 'round-expired', nowMs, cue });
         return;
       }
-      // Per-tap feedback matches the answer actually given; the round-level
-      // success/failure sting plays via the roundOutcome effect.
       const next = dispatch({ type: 'tap', tokenId, nowMs, cue });
       if (next !== null && next.lastVerdict !== null) liveAudioHaptics.feedback(next.lastVerdict);
     },
@@ -499,7 +441,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -511,17 +452,12 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
   const board = state.phase === 'active' || state.phase === 'roundResult' ? state.round : null;
 
-  // Feedback derives from the reducer's authoritative state: in-play verdicts
-  // come from `lastVerdict`; the round card's verdict comes from
-  // `roundOutcome`, so a tap that the window rejected can never present a hit.
-  // The mechanic never hides the answer, so there is no per-item reveal to
-  // pair: the board itself stays visible through the round verdict.
   const sweepVerdict: SweepCueVerdict | null =
     state.phase === 'roundResult'
       ? state.roundOutcome === 'expired'
@@ -574,9 +510,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
       }>
       {inSession ? (
         <>
-          {/* The prompt and the board stay mounted while feedback shows: the
-          round verdict must never cover the stem. The cue remounts per tap /
-          per round so its pop replays; it is fixed-size and inert. */}
           <View style={styles.statusRow}>
             <ThemedText
               type="bodyLarge"
@@ -677,7 +610,6 @@ export default function OrderSweepScreen(props: OrderSweepScreenProps = {}) {
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Animated final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score

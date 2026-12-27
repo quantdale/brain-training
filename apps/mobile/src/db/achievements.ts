@@ -2,17 +2,10 @@ import type { SQLiteAdapter } from './adapter';
 import { buildInPlaceholders, chunk } from './query';
 import type { JsonValue } from './types';
 
-/**
- * Long-term achievements (constitution §18). Definitions are seeded from a
- * versioned app module; unlocks are once-per-achievement with `claimed_at`
- * gating the reward.
- */
-
 export interface AchievementDefinition {
   id: string;
   title: string;
   description: string;
-  /** Versioned opaque criteria document owned by the achievement engine. */
   criteria: unknown;
   rewardXp: number;
   rewardCurrency: number;
@@ -21,9 +14,7 @@ export interface AchievementDefinition {
 
 export interface AchievementUnlock {
   achievementId: string;
-  /** Unix epoch ms. */
   unlockedAt: number;
-  /** Unix epoch ms when the reward was claimed, or null. */
   claimedAt: number | null;
 }
 
@@ -60,15 +51,11 @@ const SELECT_ALL_UNLOCKS = 'SELECT achievement_id, unlocked_at, claimed_at FROM 
 const CLAIM_UNLOCK = 'UPDATE achievement_unlocks SET claimed_at = ? WHERE achievement_id = ? AND claimed_at IS NULL';
 
 export class AchievementRepository {
-  /**
-   * @param now Injectable clock (Unix epoch ms) so tests are deterministic.
-   */
   constructor(
     private readonly adapter: SQLiteAdapter,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Seed/replace an achievement definition (idempotent upsert). */
   async upsertDefinition(definition: AchievementDefinition): Promise<void> {
     await this.adapter.run(UPSERT_DEFINITION, [
       definition.id,
@@ -81,16 +68,12 @@ export class AchievementRepository {
     ]);
   }
 
-  /** All achievement definitions, in id order. */
   async listDefinitions(): Promise<AchievementDefinition[]> {
     const rows = await this.adapter.all<AchievementRow>(SELECT_ALL);
     return rows.map((r) => ({
       id: r.id,
       title: r.title,
       description: r.description,
-      // Corrupt JSON degrades to a null criteria document instead of throwing:
-      // definitions are re-seeded (and thus healed) from the versioned app
-      // module at startup, so a read must never crash on a bad row.
       criteria: parseJsonOrNull(r.criteria_json),
       rewardXp: r.reward_xp,
       rewardCurrency: r.reward_currency,
@@ -98,7 +81,6 @@ export class AchievementRepository {
     }));
   }
 
-  /** Verify every required definition exists, without loading its criteria. */
   async hasAllDefinitionIds(ids: readonly string[]): Promise<boolean> {
     for (const batch of chunk([...new Set(ids)])) {
       const found = await this.adapter.get<{ count: number }>(
@@ -109,10 +91,6 @@ export class AchievementRepository {
     return true;
   }
 
-  /**
-   * Record an unlock (no-op when already unlocked). Returns whether this call
-   * performed the unlock.
-   */
   async unlock(achievementId: string): Promise<boolean> {
     const result = await this.adapter.run(INSERT_UNLOCK, [achievementId, this.now(), null]);
     return result.changes > 0;
@@ -123,13 +101,11 @@ export class AchievementRepository {
     return row ? mapUnlockRow(row) : null;
   }
 
-  /** All unlocks, oldest first. */
   async listUnlocks(): Promise<AchievementUnlock[]> {
     const rows = await this.adapter.all<UnlockRow>(SELECT_ALL_UNLOCKS);
     return rows.map(mapUnlockRow);
   }
 
-  /** Mark an unlocked achievement's reward as claimed. `txn` runs it inside a transaction (task 7.3). */
   async claim(achievementId: string, txn?: SQLiteAdapter): Promise<boolean> {
     const result = await (txn ?? this.adapter).run(CLAIM_UNLOCK, [this.now(), achievementId]);
     return result.changes > 0;
@@ -144,7 +120,6 @@ function mapUnlockRow(row: UnlockRow): AchievementUnlock {
   };
 }
 
-/** Decode the opaque criteria document; malformed text has no criteria. */
 function parseJsonOrNull(raw: string): JsonValue {
   try {
     return JSON.parse(raw) as JsonValue;

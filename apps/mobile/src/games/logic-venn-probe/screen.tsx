@@ -1,16 +1,3 @@
-/**
- * Set Rings — Visual Venn-Diagram Set-Logic Classification & Region Probing screen.
- *
- * Astrolabe Foundry craft:
- *  - Sculpted 300×184 SVG 2-Ring Venn Diagram: Left Ring A (Teal, dashed border)
- *    and Right Ring B (Amber, solid border) overlapping in A ∩ B inside an outer
- *    NEITHER frame, with exact arc-path region highlighting.
- *  - Dual round modes: `'place-item'` (classify a target number into one of the
- *    4 Venn regions) and `'pick-item'` (glowing gold target region probed across
- *    4 unique integer candidates).
- *  - Concise verification strip on feedback, pause-safe countdown bar, live
- *    telemetry, interactive 2-step tutorial, and 2-up/1-down adaptive persistence.
- */
 import { Check, CircleDot, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -97,9 +84,6 @@ const ANSWER_MIN_HEIGHT = Math.max(MIN_TOUCH_TARGET, 56);
 
 const GAME_DEF = parseGameDefinitionJson(gameJson);
 
-// Exact SVG geometry for the 300×184 2-ring Astrolabe Venn diagram:
-// Circle A center (114, 96) r=62; Circle B center (186, 96) r=62;
-// Intersections at (150, 45.52) and (150, 146.48).
 const PATH_BOTH =
   'M 150 45.52 A 62 62 0 0 1 150 146.48 A 62 62 0 0 1 150 45.52 Z';
 const PATH_ONLY_A =
@@ -119,18 +103,12 @@ const REGION_BADGE_POS: Readonly<Record<VennRegion, { readonly x: number; readon
 
 export interface SetRingsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type VennHighlightTone = 'probe' | 'correct' | 'reveal';
 
-/**
- * Sculpted 300×184 SVG 2-Ring Astrolabe Venn Diagram with exact region highlights
- * and crisp rule-legend pills above the diagram.
- */
 function AstrolabeVennDiagram({
   ruleA,
   ruleB,
@@ -177,7 +155,6 @@ function AstrolabeVennDiagram({
         badgeInk: '#1A1305',
       };
     }
-    // Glowing gold probe highlight for `'pick-item'` mode.
     return {
       fill: t.dark ? 'rgba(250, 204, 21, 0.34)' : 'rgba(245, 158, 11, 0.30)',
       stroke: t.dark ? '#FACC15' : '#D97706',
@@ -210,7 +187,6 @@ function AstrolabeVennDiagram({
           borderBottomColor: cardLip,
         },
       ]}>
-      {/* Ring A (Teal dashed) & Ring B (Amber solid) predicate pills */}
       <View style={styles.ruleLegendRow}>
         <View
           testID={testId(GAME_ID, 'rule-a')}
@@ -262,10 +238,8 @@ function AstrolabeVennDiagram({
         </View>
       </View>
 
-      {/* 300×184 Sculpted SVG 2-Ring Venn Diagram */}
       <View style={styles.svgWrap}>
         <Svg width="100%" height={svgHeight} viewBox="0 0 300 184">
-          {/* Outer NEITHER universe box */}
           <Rect
             x={8}
             y={8}
@@ -277,16 +251,13 @@ function AstrolabeVennDiagram({
             strokeWidth={highlightRegion === 'neither' ? 2.5 : 1.5}
           />
 
-          {/* When NEITHER is highlighted, mask back the A ∪ B interior with the base frame */}
           {highlightRegion === 'neither' ? (
             <Path d={PATH_UNION} fill={frameBg} />
           ) : null}
 
-          {/* Base translucent ring tints */}
           <Circle cx={114} cy={96} r={62} fill={ringAFillBase} />
           <Circle cx={186} cy={96} r={62} fill={ringBFillBase} />
 
-          {/* Exact arc-path highlight for ONLY A, BOTH, or ONLY B */}
           {highlightPath !== null ? (
             <Path
               d={highlightPath}
@@ -296,7 +267,6 @@ function AstrolabeVennDiagram({
             />
           ) : null}
 
-          {/* Ring A outline: Teal, dashed */}
           <Circle
             cx={114}
             cy={96}
@@ -307,7 +277,6 @@ function AstrolabeVennDiagram({
             strokeDasharray="6 4"
           />
 
-          {/* Ring B outline: Amber, solid */}
           <Circle
             cx={186}
             cy={96}
@@ -317,7 +286,6 @@ function AstrolabeVennDiagram({
             strokeWidth={2.5}
           />
 
-          {/* Subtle region labels */}
           <SvgText
             x={22}
             y={25}
@@ -357,7 +325,6 @@ function AstrolabeVennDiagram({
             B
           </SvgText>
 
-          {/* Highlighted region marker badge (`?` in pick-item mode, resolved number on feedback) */}
           {badgePos !== null && badgeText !== null ? (
             <>
               <Circle
@@ -385,9 +352,6 @@ function AstrolabeVennDiagram({
   );
 }
 
-/**
- * Mode-aware prompt plate above the Venn diagram.
- */
 function PromptHeaderPlate({
   mode,
   targetNumber,
@@ -474,9 +438,6 @@ function PromptHeaderPlate({
   );
 }
 
-/**
- * Concise verification strip displayed during round feedback.
- */
 function VerificationFeedbackStrip({
   kind,
   pointsEarned,
@@ -657,9 +618,6 @@ function TactileChoiceKeycap({
   );
 }
 
-/**
- * 2x2 Grid of 4 Venn Region Buttons (`ONLY A`, `BOTH (A ∩ B)`, `ONLY B`, `NEITHER`).
- */
 function RegionChoiceGrid({
   onSelect,
   disabled,
@@ -720,9 +678,6 @@ function RegionChoiceGrid({
   );
 }
 
-/**
- * 2x2 Grid of 4 candidate integers for `'pick-item'` rounds.
- */
 function NumberChoiceGrid({
   candidates,
   onSelect,
@@ -801,11 +756,6 @@ const TUTORIAL_STEPS: readonly TutorialStepSpec[] = [
   },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: place `12` with `Even` & `Multiple of 3` -> `BOTH`
- *  - Step 1: place `15` with `Even` & `Multiple of 3` -> `ONLY B`
- */
 function SetRingsTutorial({
   onComplete,
   onSkip,
@@ -1015,14 +965,12 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Auto-open interactive tutorial on first launch.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1062,7 +1010,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1217,7 +1164,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for quick desktop play.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1285,7 +1231,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
       : 0;
   const timerUrgent = timerProgress <= 0.25;
 
-  // Determine live Venn diagram highlight region & marker text.
   const diagramHighlightRegion: VennRegion | null =
     state.lastFeedback !== null
       ? state.lastFeedback.highlightRegion
@@ -1355,7 +1300,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier badge + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1417,7 +1361,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1432,7 +1375,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
             />
           </View>
 
-          {/* Prompt Plate + Astrolabe Venn Diagram + Verification Strip */}
           <Animated.View
             testID={testId(GAME_ID, 'venn-board')}
             style={[
@@ -1466,7 +1408,6 @@ export default function SetRingsScreen(props: SetRingsScreenProps = {}) {
             ) : null}
           </Animated.View>
 
-          {/* Mode-dependent 2x2 Tactile Answer Grid */}
           {currentRound.mode === 'place-item' ? (
             <RegionChoiceGrid
               onSelect={handleSelectRegion}

@@ -1,15 +1,3 @@
-/**
- * Reward celebration (engagement-cosmetics wave).
- *
- * A lightweight, NON-BLOCKING celebration mechanism. Rewarding moments (quest
- * / achievement / milestone claims, cosmetic purchases) emit a transient
- * banner via `celebrateReward(...)`. `RewardCelebrationHost` renders the
- * current banner for a few seconds and then dismisses it automatically —
- * gameplay and UI underneath are never blocked (the overlay ignores touches).
- *
- * This is purely presentational; the authoritative reward is the ledger/XP
- * entry recorded by the economy layer. The celebration never grants anything.
- */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -28,7 +16,6 @@ import { launchAnimation } from "@/components/ui/motion";
 import { useTheme } from "@/hooks/use-theme";
 import { usePrefersReducedMotion } from "@/components/a11y/reduced-motion";
 export interface RewardCelebrationPayload {
-  /** Stable-ish unique id (auto-assigned if omitted). */
   id?: string;
   title: string;
   xp?: number;
@@ -45,7 +32,6 @@ const listeners = new Set<CelebrationListener>();
 
 let seq = 0;
 
-/** Emit a reward celebration. Safe to call from anywhere (no provider needed). */
 export function celebrateReward(payload: RewardCelebrationPayload): void {
   const full: Required<RewardCelebrationPayload> = {
     id: payload.id ?? `reward-${Date.now()}-${seq++}`,
@@ -59,11 +45,9 @@ export function celebrateReward(payload: RewardCelebrationPayload): void {
 }
 
 export interface RewardCelebrationHostProps {
-  /** Optional override for the equipped celebration cosmetic id (used in tests). */
   celebrationCosmeticId?: string;
 }
 
-/** Render this once (e.g. at the top of a screen) to show celebrations. */
 export function RewardCelebrationHost({
   celebrationCosmeticId,
 }: RewardCelebrationHostProps = {}) {
@@ -77,8 +61,6 @@ export function RewardCelebrationHost({
   const opacity = useMemo(() => new Animated.Value(0), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
-  // Announce each banner once: screen-reader users get the reward feedback
-  // that sighted users get from the transient visual banner.
   const announcedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -115,13 +97,10 @@ export function RewardCelebrationHost({
       AccessibilityInfo.announceForAccessibility(bits);
     }
     if (prefersReducedMotion) {
-      // Reduced motion: present the banner statically at full opacity.
       opacity.setValue(1);
       return;
     }
     opacity.setValue(0);
-    // 061: launchAnimation stops the driver on unmount (fast dismissals
-    // orphan it).
     return launchAnimation(
       Animated.timing(opacity, {
         toValue: 1,
@@ -198,9 +177,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     pointerEvents: "none",
   },
-  // Campaign 026 colour sweep: the celebration banner is a fixed dark
-  // overlay (like the pause overlay) by design — it floats above either
-  // theme, so its surface/copy colours come from the theme overlay tokens.
   card: {
     maxWidth: "100%",
     borderRadius: Radii.medium,
@@ -208,11 +184,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     alignItems: "center",
-    // RN 0.82: shadow* props are deprecated (their deprecation warning fires
-    // LogBox's "Open debugger to view warnings" snackbar, which docks over
-    // bottom-anchored controls and blocks taps — device-verified during the
-    // 013 certification run). boxShadow is the cross-platform replacement;
-    // elevation stays as the legacy Android separation guarantee.
     elevation: 4,
   },
   flourish: {

@@ -1,16 +1,3 @@
-/**
- * Shadow Cast — 3D-to-2D Orthographic Projection game screen.
- *
- * Inspired by Monument Valley's Escher Citadel:
- *  - Sculpted alabaster-and-indigo 3x3 isometric voxel sculptures rendered in
- *    strict back-to-front painter's order on a grounded architectural plinth.
- *  - Bold glowing golden directional sunbeam arrow + edge highlight right on the
- *    3D stage AND an active view pill (`TOP VIEW`, `FRONT VIEW`, `SIDE VIEW`)
- *    make the active projection axis 100% unambiguous.
- *  - 2x2 grid of 4 strictly distinct 3x3 SVG shadow silhouette cards
- *    (`minHeight: 74`, `borderBottomWidth: 4`), pause-frozen timer, live
- *    2-up/1-down adaptive staircase, and interactive 2-step tutorial.
- */
 import {
   ArrowDown,
   ArrowUpLeft,
@@ -116,14 +103,13 @@ const MISS_FEEDBACK_MS = 760;
 
 const GAME_DEF = parseGameDefinitionJson(gameJson);
 
-// Tutorial Step 0: TOP VIEW of simple L-stack.
 const TUTORIAL_STEP_0_HEIGHTS: HeightMap = [
   [2, 1, 0],
   [1, 0, 0],
   [1, 0, 0],
 ];
 const TUTORIAL_STEP_0_CHOICES: readonly ShadowGrid[] = [
-  projectShadow(TUTORIAL_STEP_0_HEIGHTS, 'top'), // index 0 (correct)
+  projectShadow(TUTORIAL_STEP_0_HEIGHTS, 'top'),
   [
     [false, true, true],
     [false, false, true],
@@ -142,7 +128,6 @@ const TUTORIAL_STEP_0_CHOICES: readonly ShadowGrid[] = [
 ];
 const TUTORIAL_STEP_0_CORRECT_INDEX = 0;
 
-// Tutorial Step 1: FRONT VIEW of stepped 3-2-1 stack.
 const TUTORIAL_STEP_1_HEIGHTS: HeightMap = [
   [3, 2, 1],
   [2, 1, 0],
@@ -154,7 +139,7 @@ const TUTORIAL_STEP_1_CHOICES: readonly ShadowGrid[] = [
     [false, true, true],
     [true, true, true],
   ],
-  projectShadow(TUTORIAL_STEP_1_HEIGHTS, 'front'), // index 1 (correct)
+  projectShadow(TUTORIAL_STEP_1_HEIGHTS, 'front'),
   [
     [true, true, false],
     [true, true, false],
@@ -170,13 +155,10 @@ const TUTORIAL_STEP_1_CORRECT_INDEX = 1;
 
 export interface SpatialShadowCastScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/** Sunlit cream-lavender top tone subtly brightens with vertical elevation `z`. */
 function topFaceFillForElevation(z: number, dark: boolean): string {
   const lightPalette = ['#F9EFE2', '#FDF5E9', '#FFF9F0', '#FFFDF8'];
   const darkPalette = ['#E3D4FF', '#ECE0FF', '#F4ECFF', '#FBF7FF'];
@@ -184,7 +166,6 @@ function topFaceFillForElevation(z: number, dark: boolean): string {
   return palette[Math.max(0, Math.min(palette.length - 1, z))];
 }
 
-/** Build a crisp SVG triangular arrowhead pointing from `start` toward `end`. */
 function buildArrowheadPoints(start: Point2D, end: Point2D, length = 11, halfWidth = 6): string {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
@@ -222,10 +203,6 @@ function ViewDirectionIcon({
   return <ArrowUpLeft size={size} color={color} strokeWidth={2.7} />;
 }
 
-/**
- * Custom SVG Escher Citadel 3D Isometric Voxel Stage with glowing golden
- * directional sunbeam arrow and highlighted projection axis.
- */
 function IsometricShadowStage({
   heights,
   view,
@@ -265,7 +242,6 @@ function IsometricShadowStage({
   const cubeStroke = t.dark ? '#141944' : '#262E72';
   const rimHighlight = t.dark ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.85)';
 
-  // Warm golden sunbeam palette for the active orthographic projection axis.
   const goldCore = '#FBBF24';
   const goldHalo = t.dark ? 'rgba(251, 191, 36, 0.34)' : 'rgba(245, 158, 11, 0.36)';
   const goldStroke = t.dark ? '#FDE68A' : '#D97706';
@@ -347,7 +323,6 @@ function IsometricShadowStage({
           </LinearGradient>
         </Defs>
 
-        {/* Escher Citadel sky wash */}
         <Rect
           x={0}
           y={0}
@@ -356,10 +331,8 @@ function IsometricShadowStage({
           fill={`url(#${skyGradId})`}
         />
 
-        {/* Soft zenith sunlight / moonlight halo behind the sculpture */}
         <Circle cx={160} cy={116} r={96} fill={`url(#${glowGradId})`} />
 
-        {/* Subtle golden sunbeam cone when projecting from TOP VIEW */}
         {view === 'top' ? (
           <Polygon
             points="108,0 212,0 256,162 64,162"
@@ -367,14 +340,12 @@ function IsometricShadowStage({
           />
         ) : null}
 
-        {/* Distant stepped Escher citadel silhouettes */}
         <Path
           d="M 0 218 L 28 218 L 28 190 L 42 178 L 56 190 L 56 210 L 92 210 L 92 224 L 228 224 L 228 206 L 258 206 L 258 182 L 274 168 L 290 182 L 290 214 L 320 214 L 320 240 L 0 240 Z"
           fill={citadelSilhouette}
           opacity={t.dark ? 0.45 : 0.28}
         />
 
-        {/* Grounded 3x3 isometric plinth grid (z = 0) */}
         <G>
           {geometry.plinthTiles.map((tile) => (
             <Polygon
@@ -388,7 +359,6 @@ function IsometricShadowStage({
           ))}
         </G>
 
-        {/* Highlighted golden plinth edge for FRONT or SIDE projection */}
         {view === 'front' ? (
           <G>
             <Line
@@ -435,7 +405,6 @@ function IsometricShadowStage({
           </G>
         ) : null}
 
-        {/* Isometric voxel cubes rendered in strict painter's algorithm back-to-front order */}
         <G>
           {geometry.cubes.map((cube) => (
             <G key={cube.key}>
@@ -473,7 +442,6 @@ function IsometricShadowStage({
           ))}
         </G>
 
-        {/* Bold glowing golden directional sunbeam arrow on the active projection axis */}
         <G>
           <Line
             x1={arrowStart.x}
@@ -503,7 +471,6 @@ function IsometricShadowStage({
         </G>
       </Svg>
 
-      {/* High-contrast golden axis label right on the 3D stage */}
       <View
         style={[styles.stageAxisBadgeWrap, stageBadgePosition, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-stage-axis' : 'stage-axis-label')}>
@@ -521,7 +488,6 @@ function IsometricShadowStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -555,10 +521,6 @@ function IsometricShadowStage({
 
 type ChoiceTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Crisp 3x3 SVG Orthographic Shadow Silhouette inside a tactile 3D choice card
- * (`minHeight: 74`, `borderBottomWidth: 4`).
- */
 function ShadowChoiceCard({
   grid,
   index,
@@ -635,7 +597,7 @@ function ShadowChoiceCard({
   const cellSize = 24;
   const gap = 4;
   const pad = 8;
-  const totalSpan = pad * 2 + GRID_SIZE * cellSize + (GRID_SIZE - 1) * gap; // 96
+  const totalSpan = pad * 2 + GRID_SIZE * cellSize + (GRID_SIZE - 1) * gap;
 
   return (
     <Pressable
@@ -702,7 +664,6 @@ function ShadowChoiceCard({
               );
             }),
           )}
-          {/* Ground line for elevation views (`front` / `right`) */}
           {view !== 'top' ? (
             <Line
               x1={pad - 2}
@@ -720,9 +681,6 @@ function ShadowChoiceCard({
   );
 }
 
-/**
- * 2x2 Grid of 4 strictly distinct 3x3 SVG shadow silhouette choices.
- */
 function ShadowChoiceGrid({
   choices,
   view,
@@ -804,11 +762,6 @@ function ShadowChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `TOP VIEW` of simple L-stack.
- *  - Step 1: `FRONT VIEW` of stepped 3-2-1 stack.
- */
 function ShadowCastTutorial({
   onComplete,
   onSkip,
@@ -1026,14 +979,12 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1053,7 +1004,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next sculpture.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1074,7 +1024,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1219,7 +1168,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for rapid desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1331,7 +1279,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Active Projection View pill + Countdown */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1406,7 +1353,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1421,7 +1367,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
             />
           </View>
 
-          {/* Escher Citadel 3D Isometric Sculpture Stage with golden axis arrow */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1436,7 +1381,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
             />
           </Animated.View>
 
-          {/* 2x2 Tactile 3x3 SVG Shadow Silhouette Grid */}
           <ShadowChoiceGrid
             choices={currentRound.choices}
             view={currentRound.view}
@@ -1449,7 +1393,6 @@ export default function SpatialShadowCastScreen(props: SpatialShadowCastScreenPr
             t={t}
           />
 
-          {/* Compact mean-RT status readout */}
           {liveMeanRt !== null ? (
             <View style={styles.meanRtFooter} testID={testId(GAME_ID, 'mean-rt')}>
               <Text

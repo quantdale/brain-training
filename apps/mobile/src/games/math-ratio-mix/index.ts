@@ -1,6 +1,3 @@
-/**
- * Potion Ratio (`math-ratio-mix`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

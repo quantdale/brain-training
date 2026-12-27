@@ -1,22 +1,3 @@
-/**
- * GridRecallScreen — the Grid Recall game (simultaneous pattern-recall variant).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Grid-Recall-specific — the reducer wiring, the study pacing
- * timer, the scoring/persistence pipeline, and the board view.
- *
- * The route (`app/game/[id].tsx`) renders this component with `GameScreenProps`
- * (injecting the hydrated `tutorialStore`); the remaining props are optional
- * injection seams for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels study
- * pacing; resuming re-shows the pattern for the remaining study window; the
- * board is covered by the opaque shared PauseOverlay and hidden from the
- * accessibility tree while paused, so the answer cannot be read off the UI
- * during a pause.
- */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -77,19 +58,13 @@ import { continuationStamp, ownsContinuation, GAME_ID, createInitialGridRecallSt
 import type { GridRecallAction, ResultContinuationStamp } from './types';
 
 export interface GridRecallScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Persistent tutorial store injected by the game route (or a test double); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Study notice cadence only; measured display exposure owns the deadline. */
 const STUDY_TICK_MS = 100;
 
 interface ExposureWindow {
@@ -127,8 +102,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
   const stateRef = useRef(state);
   const exposureRef = useRef<ExposureWindow | null>(null);
   const deliveredPresses = useRef(new WeakSet<object>());
-  // Claim accepted gameplay and lifecycle boundaries before React commits.
-  // Stale events cannot act on a newly queued round or emit optimistic cues.
   const dispatch = useCallback((action: GridRecallAction) => {
     const current = stateRef.current;
     const next = gridRecallGameReducer(current, action);
@@ -205,7 +178,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     return () => freezeExposure(window, clock.now());
   }, [state.phase, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, renderedCue, readStatus, clock]);
 
-  // Refresh cadence only; measured display exposure owns the study window.
   useEffect(() => {
     if (state.phase !== 'study' || state.paused || state.tutorialOpen) return;
     const observed = exposureRef.current;
@@ -218,16 +190,12 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     return () => { cancelled = true; clearInterval(timer); };
   }, [state.phase, state.paused, state.tutorialOpen, renderedCue, readStatus, clock, studyMs, dispatch]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -286,8 +254,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -332,7 +298,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -383,7 +348,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     if (stateRef.current.phase !== 'intro') return;
     tutorial.requestReplay(GAME_ID);
@@ -400,9 +364,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Cell visuals. Stable across per-round re-renders; depends only on
-  // round-transition state, never on study ticks, so the memoized board skips
-  // re-rendering cells whose visual is unchanged.
   const visualFor = useCallback(
     (index: number): CellVisualState => {
       if (state.phase === 'study') {
@@ -713,7 +674,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Animated final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score
@@ -762,7 +722,6 @@ export default function GridRecallScreen(props: GridRecallScreenProps = {}) {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** Blossom Lanterns jewel-gouache pigments. */
 const LANTERN_ROSE = '#D94B6A';
 const LANTERN_ROSE_GLOW = '#FF7A96';
 const LANTERN_ROSE_LIP = '#94223E';
@@ -788,11 +747,6 @@ export interface LanternGridMetrics {
   readonly hitSlop: number;
 }
 
-/**
- * Compute responsive lantern tile geometry from viewport width and grid side
- * (3..6) so 5×5 and 6×6 boards never overflow `stoneTray` on 360px/390px
- * Android phones while maximizing tap target size.
- */
 export function computeLanternGridMetrics(
   windowWidth: number,
   side: number,
@@ -801,7 +755,6 @@ export function computeLanternGridMetrics(
   const stageWidth = Math.min(356, Math.max(240, windowWidth - 66));
   const stagePadH = safeSide >= 5 ? 10 : 12;
   const trayPad = safeSide >= 5 ? 6 : 8;
-  // Account for 1.5px borders on both lanternStage (3px) and stoneTray (3px).
   const innerWidth = stageWidth - (stagePadH * 2 + 3) - (trayPad * 2 + 3);
   const gap = safeSide >= 6 ? 4 : safeSide === 5 ? 5 : 8;
   const tileSize = Math.max(
@@ -853,7 +806,6 @@ const LanternBoard = memo(function LanternBoard({
         },
       ]}
     >
-      {/* Subtle luminous top specular rim on the outer stage card */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[
@@ -867,7 +819,6 @@ const LanternBoard = memo(function LanternBoard({
 
       {phaseBadge}
 
-      {/* Sculpted sunken stone tray holding the 3D lantern tiles */}
       <View
         style={[
           styles.stoneTray,
@@ -1109,7 +1060,6 @@ const LanternTile = memo(function LanternTile({
           ];
         }}
       >
-        {/* Subtle inner top specular highlight on every physical 3D tile */}
         {!isMissed ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -1123,7 +1073,6 @@ const LanternTile = memo(function LanternTile({
           />
         ) : null}
 
-        {/* Soft inner warm lantern aura when lit during preview */}
         {visual === 'target' ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -1134,7 +1083,6 @@ const LanternTile = memo(function LanternTile({
           />
         ) : null}
 
-        {/* Tactile recessed dimple on idle stone tiles */}
         {visual === 'idle' ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -1150,7 +1098,6 @@ const LanternTile = memo(function LanternTile({
           />
         ) : null}
 
-        {/* Warm blossom lantern diamond crest during preview */}
         {visual === 'target' ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -1160,7 +1107,6 @@ const LanternTile = memo(function LanternTile({
           </View>
         ) : null}
 
-        {/* Selected recall lock-in glowing lantern pearl */}
         {visual === 'selected' ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -1170,7 +1116,6 @@ const LanternTile = memo(function LanternTile({
           </View>
         ) : null}
 
-        {/* Verdict seal for found (✓) and extra (✕) */}
         {verdictIcon !== null ? (
           <View
             testID={testId(GAME_ID, 'cell-verdict', String(index))}
@@ -1189,7 +1134,6 @@ const LanternTile = memo(function LanternTile({
           </View>
         ) : null}
 
-        {/* Missed target amber ghost ring (NEVER green ✓, AT-07) */}
         {isMissed ? (
           <View
             testID={testId(GAME_ID, 'cell-verdict', String(index))}

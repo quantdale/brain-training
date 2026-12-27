@@ -2,14 +2,6 @@ import type { SQLiteAdapter } from './adapter';
 import type { LedgerEntry } from './types';
 import { CURRENCY_WRITE_WITHIN_SAFE_BOUNDS } from './economy-write-bounds';
 
-/**
- * Append-only currency transaction ledger (constitution §17). Entries are
- * never mutated or deleted — the schema enforces this with triggers — and ids
- * are strictly monotonic (AUTOINCREMENT). The balance is always derived from
- * the ledger via the `currency_balance` view, never stored as a mutable
- * counter.
- */
-
 interface LedgerRow {
   id: number;
   amount: number;
@@ -26,11 +18,6 @@ const SELECT_RECENT = `SELECT id, amount, reason, session_id, created_at, operat
 const SELECT_BALANCE = 'SELECT balance FROM currency_balance';
 const SELECT_BY_OPERATION =
   'SELECT id, amount, reason, session_id, created_at, operation_id FROM currency_ledger WHERE operation_id = ?';
-// OR IGNORE: a same-key race resolves via the reselect below instead of
-// surfacing a UNIQUE violation (060). Given append()'s pre-validation
-// (integers/strings checked before this statement), changes===0 means either
-// an existing idempotency key or a refused cumulative balance. NOT NULL/CHECK
-// cannot fail after validation; genuine FK/trigger violations still throw.
 const INSERT_ENTRY =
   `INSERT OR IGNORE INTO currency_ledger (amount, reason, session_id, created_at, operation_id)
    SELECT ?, ?, ?, ?, ? WHERE ${CURRENCY_WRITE_WITHIN_SAFE_BOUNDS}`;
@@ -60,23 +47,11 @@ function mapRow(row: LedgerRow): LedgerEntry {
 }
 
 export class LedgerRepository {
-  /**
-   * @param now Injectable clock (Unix epoch ms) so tests are deterministic.
-   */
   constructor(
     private readonly adapter: SQLiteAdapter,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /**
-   * Append one entry. `createdAt` defaults to the injectable clock; callers
-   * that append on behalf of a historical event (e.g. a completed session)
-   * should pass the event's own timestamp for consistency. `operationId` is an
-   * optional idempotency key (task 7.5): when supplied, an entry already
-   * committed under the same key is returned instead of a duplicate, so a
-   * retried caller cannot double-award. `txn` runs the insert on a transaction
-   * connection (used by the economy service for atomic multi-step ops).
-   */
   async append(
     entry: { amount: number; reason: string; sessionId?: string | null; createdAt?: number; operationId?: string | null },
     txn?: SQLiteAdapter,
@@ -101,7 +76,6 @@ export class LedgerRepository {
     }
     const result = await a.run(INSERT_ENTRY, [amount, reason, sessionId, createdAt, operationId, amount]);
     if (result.changes === 0) {
-      // Preserve a same-key race's winner before reporting a refused total.
       const winner = operationId === null ? null : await a.get<LedgerRow>(SELECT_BY_OPERATION, [operationId]);
       if (winner) return mapRow(winner);
       throw new RangeError('ledger balance must remain a safe integer');
@@ -109,33 +83,21 @@ export class LedgerRepository {
     return { id: result.lastInsertRowId, amount, reason, sessionId, createdAt };
   }
 
-  /** Current balance derived from the whole ledger (0 when empty). */
   async getBalance(txn?: SQLiteAdapter): Promise<number> {
     const row = await (txn ?? this.adapter).get<{ balance: number }>(SELECT_BALANCE);
     return row?.balance ?? 0;
   }
 
-  /**
-   * Look up an entry by its idempotency key (task 7.5). Returns null when no
-   * entry carries that `operation_id`. Used by the economy service to make a
-   * retried spend/claim/reroll return the original entry instead of
-   * double-applying.
-   */
   async getByOperation(operationId: string, txn?: SQLiteAdapter): Promise<LedgerEntry | null> {
     const row = await (txn ?? this.adapter).get<LedgerRow>(SELECT_BY_OPERATION, [operationId]);
     return row ? mapRow(row) : null;
   }
 
-  /** Entries in ledger order (append order). */
   async list(limit = 100): Promise<LedgerEntry[]> {
     const rows = await this.adapter.all<LedgerRow>(SELECT_ORDERED, [limit]);
     return rows.map(mapRow);
   }
 
-  /**
-   * Most recent entries first (engagement V2 reward-history feed). Additive —
-   * `list` keeps its append-order contract for existing callers.
-   */
   async listRecent(limit = 100, throughMs?: number): Promise<LedgerEntry[]> {
     if (throughMs !== undefined && !Number.isSafeInteger(throughMs)) {
       throw new Error('ledger history upper bound must be a safe integer');
@@ -147,7 +109,6 @@ export class LedgerRepository {
     return rows.map(mapRow);
   }
 
-  /** Event-time order with the merged feed's lexical row-id tie break. */
   async listByCreatedAt(limit = 100, throughMs?: number): Promise<LedgerEntry[]> {
     if (throughMs !== undefined && !Number.isSafeInteger(throughMs)) {
       throw new Error('ledger history upper bound must be a safe integer');

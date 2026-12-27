@@ -1,15 +1,3 @@
-/**
- * Pure game state machine for the Spatial Fold Match game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: source reveal
- * pacing timers, the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -29,7 +17,6 @@ import type {
 
 export { createInitialSpatialFoldMatchState };
 
-/** Generate the round data fields for the given round index from current state. */
 function generateForRound(state: SpatialFoldMatchGameState, roundIndex: number) {
   const params = spatialFoldMatchParamsFromProfile(state.profile!);
   const rng = createRng(state.seed);
@@ -80,8 +67,6 @@ function reduceGameState(
         return state;
       }
       const profile = resolveSpatialFoldMatchDifficulty(state.difficulty);
-      // Round 0 never has a predecessor: drop any stale anchor from a
-      // previous session so the same seed always regenerates the same round.
       const round = generateForRound(
         { ...state, profile, seed: action.seed, prevSourceGrid: null, prevFoldType: null },
         0,
@@ -119,7 +104,6 @@ function reduceGameState(
       if (state.phase !== 'source' || state.paused) {
         return state;
       }
-      // Source reveal complete: transition to choice phase.
       return { ...state, phase: 'choice' };
     }
 
@@ -134,10 +118,6 @@ function reduceGameState(
       if (correct) {
         const streak = state.stats.streak + 1;
         const stats: SpatialFoldMatchStats = {
-          // Speed target uses the same revealMs + 10s basis as normalization
-          // (see scoring.answerSpeedTargetMs) so the on-screen score pays a
-          // meaningful bonus for normal-fast answers instead of decaying to
-          // the base points within the ~1-1.3s reveal window alone.
           score: state.stats.score +
             roundScore(true, answerMs, answerSpeedTargetMs(params.sourceRevealMs)),
           roundsPlayed: state.stats.roundsPlayed + 1,
@@ -155,7 +135,6 @@ function reduceGameState(
         };
       }
 
-      // Wrong option: the round fails immediately.
       return {
         ...state,
         phase: 'roundResult',
@@ -183,18 +162,15 @@ function reduceGameState(
       const nextIndex = state.roundIndex + 1;
 
       if (nextIndex >= params.rounds) {
-        // Last round played: the session finishes.
         return { ...state, phase: 'results', roundOutcome: null };
       }
 
       const passed = state.roundOutcome === 'passed';
-      // For adaptive difficulty, re-resolve with updated params.
       let profile = state.profile;
       if (state.difficulty === 'adaptive') {
         const newFilledCells = nextFilledCells(params.filledCells, passed, 'adaptive', params);
         const newOptionCount = nextOptionCount(params.optionCount, passed, 'adaptive', params);
         profile = resolveSpatialFoldMatchDifficulty('adaptive');
-        // Override the resolved params with the adapted values.
         profile = {
           ...profile,
           parameters: {
@@ -330,13 +306,6 @@ function reduceGameState(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'spatial-fold-match');
 
     }

@@ -1,6 +1,3 @@
-/**
- * Context Fit — dev-only QA hooks and tutorial lifecycle wiring.
- */
 import { assertDevOnly, createInMemoryTutorialStore, createTutorialLifecycle } from '@/sdk';
 import type { QaForceStateHooks, TutorialLifecycle, TutorialStore } from '@/sdk';
 import type { Dispatch } from 'react';

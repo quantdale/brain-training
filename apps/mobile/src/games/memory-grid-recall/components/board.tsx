@@ -1,10 +1,3 @@
-/**
- * Board — Calm Matte Memory Pad Board for Memory Grid Recall.
- *
- * Crisp 1px hairline-bordered neutral tray with a subtle dusty-rose Memory
- * accent bar and recessed tile well. The grid is always square (`gridSize`
- * cells, side = sqrt(gridSize)).
- */
 import { memo } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
@@ -15,7 +8,6 @@ import type { CellVisualState } from "./cell";
 
 export interface BoardProps {
   gridSize: number;
-  /** Semantic testID of the board container. */
   testID: string;
   visualFor: (index: number) => CellVisualState;
   disabled?: boolean;
@@ -48,7 +40,6 @@ export const Board = memo(function Board({
       testID={testID}
       accessibilityLabel="Grid Recall board"
     >
-      {/* Subtle Dusty-Rose Memory Pad Accent */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[styles.accentRow, { pointerEvents: "none" }]}
@@ -67,7 +58,6 @@ export const Board = memo(function Board({
         />
       </View>
 
-      {/* Recessed matte pad well holding the crisp tiles */}
       <View
         style={[
           styles.padWell,

@@ -1,27 +1,3 @@
-/**
- * Pure game state machine for the Card Sort (flexibility) game.
- *
- * Core loop (the rule-switching state machine):
- *
- *   roundActive → roundResult → (block boundary? → ruleSwitchNotice →)
- *                 roundActive → … → results
- *
- * A "rule block" is `switchEvery` consecutive rounds under one rule; when a
- * block completes the state machine passes through the explicit
- * `ruleSwitchNotice` phase (with the NEW rule already set), and the next
- * round's content is only generated once the notice expires (timer-driven,
- * SDK monotonic clock) or the player taps continue.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the notice timer,
- * response-time measurement, the SDK `SessionLifecycle`, tutorial state, and
- * persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -43,17 +19,10 @@ import type {
 
 export { createInitialFlexibilityState };
 
-/** True when the round being played is the first of its rule block (post-switch). */
 function isPostSwitchRound(blockIndex: number, roundsInBlock: number): boolean {
   return blockIndex > 0 && roundsInBlock === 0;
 }
 
-/**
- * The deterministic block-type plan (cued vs DISCOVERY) for a session in
- * progress. Fixed tiers divide exactly by `switchEvery`; for adaptive the
- * current block size is the documented approximation (it drifts at most one
- * block when `nextSwitchEvery` shrinks/grows mid-session).
- */
 function discoveryPlanFor(
   seed: string,
   rounds: number,
@@ -64,7 +33,6 @@ function discoveryPlanFor(
   return planDiscoveryBlocks(seed, blockCount, discoveryRate);
 }
 
-/** Generate the content of `roundIndex` under `rule` with the seed's stream. */
 function generateForRound(
   seed: string,
   roundIndex: number,
@@ -126,8 +94,6 @@ export function flexibilityGameReducer(
         blockIndex: 0,
         roundsInBlock: 0,
         switchEvery,
-        // Block 0 of the plan is always cued (see planDiscoveryBlocks): the
-        // session opens with an explicitly taught sorting rule.
         discoveryBlock: false,
         blockPlayed: 0,
         blockCorrect: 0,
@@ -141,10 +107,6 @@ export function flexibilityGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -159,10 +121,7 @@ export function flexibilityGameReducer(
       const params = flexibilityParamsFromProfile(state.profile);
       const streak = correct ? state.stats.streak + 1 : 0;
       const postSwitch = isPostSwitchRound(state.blockIndex, state.roundsInBlock);
-      // Discovery rounds are the WCST-style inference diagnostic: the rule was
-      // never announced, so a correct sort means it was genuinely inferred.
       const discovery = state.discoveryBlock;
-      // WCST perseverative error: a wrong sort that matches under the previous rule.
       const pickedCard = state.round.candidates[action.index];
       const perseverative =
         !correct &&
@@ -207,14 +166,11 @@ export function flexibilityGameReducer(
       const params = flexibilityParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= params.rounds) {
-        // Last round played: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', roundOutcome: null, round: null };
       }
 
       const nextRoundsInBlock = state.roundsInBlock + 1;
       if (nextRoundsInBlock >= state.switchEvery) {
-        // Block complete → switch to a new rule from the 3–4 active dimensions.
         const nextBlockIndex = state.blockIndex + 1;
         const newRule = pickNextRule(
           createRng(state.seed),
@@ -227,8 +183,6 @@ export function flexibilityGameReducer(
         const plan = discoveryPlanFor(state.seed, params.rounds, switchEvery, params.discoveryRate);
         const nextDiscovery = plan[nextBlockIndex] ?? false;
 
-        // Hard/Expert/Adaptive discovery shifts are completely unannounced
-        // (zero notice screen, zero switchArmMs leak — true WCST inference).
         const unannouncedShift =
           nextDiscovery &&
           (state.difficulty === 'hard' ||
@@ -262,7 +216,6 @@ export function flexibilityGameReducer(
           };
         }
 
-        // Easy/Normal (and cued blocks): explicit rule-switch notice phase.
         return {
           ...state,
           phase: 'ruleSwitchNotice',
@@ -281,7 +234,6 @@ export function flexibilityGameReducer(
         };
       }
 
-      // Same rule continues: the next round is generated immediately.
       const round = generateForRound(
         state.seed,
         nextIndex,
@@ -311,7 +263,6 @@ export function flexibilityGameReducer(
     }
 
     case 'notice-continue': {
-      // Tap-to-continue: identical semantics to the timer expiry.
       return flexibilityGameReducer(state, { type: 'notice-expired' });
     }
 
@@ -367,20 +318,13 @@ export function flexibilityGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
       const params = flexibilityParamsFromProfile(state.profile);
       const rounds = params.rounds;
-      // Perfect run: every round correct and instant, including all post-switch
-      // rounds (blocks beyond the first contribute exactly one post-switch
-      // round each). For adaptive the current `switchEvery` is used as the
-      // block size (an approximation of the played session).
       const blocks = Math.ceil(rounds / state.switchEvery);
       const postSwitchPlayed = blocks - 1;
-      // Discovery blocks replay the same deterministic plan the live session
-      // walked; their rounds count as inferred-correct in a perfect run.
       const plan = discoveryPlanFor(state.seed, rounds, state.switchEvery, params.discoveryRate);
       let discoveryPlayed = 0;
       for (let b = 0; b < Math.min(blocks, plan.length); b += 1) {
@@ -417,9 +361,6 @@ export function flexibilityGameReducer(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // An in-flight pickable round (roundActive) counts as wrong with no
-      // recorded response time; a round already scored in `roundResult` stays
-      // as-is; the notice phase has no round in flight.
       const countsRound = state.phase === 'roundActive' ? 1 : 0;
       const postSwitch = countsRound === 1 && isPostSwitchRound(state.blockIndex, state.roundsInBlock);
       const discovery = countsRound === 1 && state.discoveryBlock;
@@ -459,13 +400,6 @@ export function flexibilityGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'flexibility-card-sort');
 
     }

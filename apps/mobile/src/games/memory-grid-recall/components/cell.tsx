@@ -1,19 +1,3 @@
-/**
- * Cell — Calm Tactile Tile for Memory Grid Recall.
- *
- * Crisp matte tile styling with muted editorial pigments and subtle 2px max
- * tactile bottom edge:
- * - `idle`: calm neutral tile (`borderWidth: 1.5`, `borderBottomWidth: 2`).
- * - `target` (study): muted dusty-rose (`#B85A68`) highlight with crisp white
- *   diamond pip.
- * - `selected` (input): locked-in dusty-rose tile with pearl nucleus.
- * - `found` (verified hit): muted sage (`#2E7D5B`) tile with ✓ seal.
- * - `extra` (wrong pick): muted crimson (`#C43E4B`) tile with ✕ seal & subtle shake.
- * - `missed`: warm muted amber dashed ghost socket + hollow ring ○
- *   (NEVER green ✓, AT-07).
- *
- * Verdicts remain multi-channel and all animations respect `usePrefersReducedMotion()`.
- */
 import { memo, useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -41,11 +25,9 @@ export type CellVisualState =
   | "extra";
 
 export interface CellProps {
-  /** 0-based cell index; also the stable part of the semantic testID. */
   index: number;
   visual: CellVisualState;
   disabled?: boolean;
-  /** Stable tap handler supplied by the board (avoids per-render closures). */
   onPressCell?: (index: number, event?: GestureResponderEvent) => void;
 }
 
@@ -244,7 +226,6 @@ export const Cell = memo(function Cell({
               },
         ]}
       >
-        {/* Subtle tactile dimple on idle tiles */}
         {visual === "idle" ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -260,7 +241,6 @@ export const Cell = memo(function Cell({
           />
         ) : null}
 
-        {/* Dusty-rose target diamond indicator */}
         {visual === "target" ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -270,7 +250,6 @@ export const Cell = memo(function Cell({
           </View>
         ) : null}
 
-        {/* Selected recall lock-in pearl pip */}
         {visual === "selected" ? (
           <View
             importantForAccessibility="no-hide-descendants"
@@ -280,7 +259,6 @@ export const Cell = memo(function Cell({
           </View>
         ) : null}
 
-        {/* Verdict seal for found (✓) and extra (✕) */}
         {verdictIcon !== null && verdictFill !== null ? (
           <View
             testID={testId(GAME_ID, "cell-verdict", String(index))}
@@ -297,7 +275,6 @@ export const Cell = memo(function Cell({
           </View>
         ) : null}
 
-        {/* Missed target ghost ring (NEVER green ✓, AT-07) */}
         {isMissed ? (
           <View
             testID={testId(GAME_ID, "cell-verdict", String(index))}

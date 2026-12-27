@@ -1,21 +1,3 @@
-/**
- * SpatialGridNavScreen — the Spatial Grid Navigator game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Grid-Navigator-specific — the reducer wiring, the response-time
- * measurement against the monotonic clock, the scoring/persistence pipeline,
- * and the board view.
- *
- * The route renders this component with no props; every prop is an optional
- * injection seam for deterministic tests. Pause freezes the lifecycle timer;
- * the board is covered by the opaque shared `PauseOverlay` while paused.
- *
- * Dev-only QA controls are anchored ABOVE the tall board content
- * (`qaPanelPosition="above"`) so they stay reachable by automation — the
- * board pushes anything rendered below it past several viewport-heights.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -65,15 +47,10 @@ import type { Cell, SpatialGridNavAction } from './types';
 import { SCORING_VERSION } from "./versions";
 
 export interface SpatialGridNavScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed optimistic hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -96,8 +73,6 @@ export default function SpatialGridNavScreen(
   );
 
   const stateRef = useRef(state);
-  // Accept a transition synchronously so a queued callback cannot act on a
-  // previous cue or play feedback twice before the next React commit.
   const dispatch = useCallback((action: SpatialGridNavAction) => {
     const current = stateRef.current;
     const next = gameReducer(current, action);
@@ -107,10 +82,8 @@ export default function SpatialGridNavScreen(
     return true;
   }, []);
   const inputEpoch = state.inputEpoch;
-  /** Lifecycle active elapsed time when the trial became visible. */
   const choiceStartedAtRef = useRef(0);
 
-  // Keep a ref of the latest state for event handlers (guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -145,24 +118,18 @@ export default function SpatialGridNavScreen(
     state.phase === "trialActive" || state.phase === "trialResult";
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // Keep the round's active anchor through pause/resume. The lifecycle removes
-  // paused segments without discarding any pre-pause thinking time.
   useEffect(() => {
     if (state.phase === "trialActive") {
       choiceStartedAtRef.current = readActiveTime();
     }
   }, [state.phase, state.roundIndex, state.sessionId, readActiveTime]);
 
-  // First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: "tutorial-open" });
     }
   }, [tutorial, dispatch]);
 
-  // Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== "results" ||
@@ -207,8 +174,6 @@ export default function SpatialGridNavScreen(
     };
     const normalized = normalizeSpatialGridNavResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Phase-2 seam: rating deltas are computed but unused while the shared
-    // hook is a no-op.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -266,7 +231,6 @@ export default function SpatialGridNavScreen(
     dispatch,
   ]);
 
-  // Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -328,7 +292,6 @@ export default function SpatialGridNavScreen(
 
   const handleRestart = handleStart;
 
-  // Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: "tutorial-open" });
@@ -340,7 +303,7 @@ export default function SpatialGridNavScreen(
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: "tutorial-close" });
   }, [tutorial, dispatch]);
 
@@ -358,11 +321,6 @@ export default function SpatialGridNavScreen(
       ? Math.round((state.stats.hardCorrect / state.stats.hardPlayed) * 100)
       : 0;
 
-  // Path verdict from the reducer's resolved outcome (never the tap handler's
-  // guess): the correct route's final cell gets the success treatment (soft
-  // fill + verdict border + ✓) and the wrong step — when there is one — the
-  // danger treatment (soft fill + verdict border + ✕). Glyphs are decorative;
-  // the option labels and the result headline carry the verdict in words.
   const resultMarkers = (() => {
     if (state.phase !== "trialResult" || state.round === null) return [];
     const markers: GridMarker[] = [
@@ -438,16 +396,6 @@ export default function SpatialGridNavScreen(
       }>
       {inSession && state.round !== null ? (
         <>
-          {/* Board/commands stay mounted while paused; the decorative
-           * option boards do not. Workaround for an RN/Fabric Android a11y
-           * defect (campaign 011 device finding, bisected on device): deep
-           * non-flattenable view nests inside accessibility buttons (each
-           * option board is ~26 views) make the PauseOverlay subtree vanish
-           * from the Android accessibility tree, leaving Resume/Quit
-           * unreachable for TalkBack and automation alike. While paused the
-           * overlay is opaque and game content is already hidden from a11y,
-           * so unmounting the options has no user impact; they remount on
-           * resume. */}
           {!state.paused ? (
             <>
               <ThemedText

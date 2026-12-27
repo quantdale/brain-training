@@ -1,11 +1,3 @@
-/**
- * `useWorkoutResultAdvance` — result-screen wiring for the durable workout.
- *
- * A completed session is routed by its persisted launch tuple, not by a game
- * id/timestamp heuristic. The repository repeats the ownership check inside a
- * conditional transaction, so duplicate result effects, process relaunch and
- * concurrent workout screens cannot skip or double-advance a leg.
- */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameSessionRecord, WorkoutInstance } from "@/db";
 import { getDb } from "@/db";
@@ -17,19 +9,10 @@ import { advanceWorkoutForSession } from "./session-advance";
 import type { WorkoutSessionProvenance } from "./session-provenance";
 
 export interface WorkoutResultAdvance {
-  /** The matched (reconciled) workout instance (null until loaded/matched). */
   instance: WorkoutInstance | null;
-  /** Game id to play next after this session advanced the workout, or null. */
   nextGameId: string | null;
-  /** True when the matched workout is finished (already, or just completed). */
   completed: boolean;
-  /** Exact ownership tuple for the next leg, when one was advanced. */
   nextProvenance: WorkoutSessionProvenance | null;
-  /**
-   * Message shown when the durable advance write failed (Campaign 027). The
-   * session itself is already persisted; only the workout leg transition did
-   * not land, so the result screen must surface this instead of hiding it.
-   */
   advanceError: string | null;
 }
 export function useWorkoutResultAdvance(
@@ -37,8 +20,6 @@ export function useWorkoutResultAdvance(
 ): WorkoutResultAdvance {
   const sessionId = session?.id ?? null;
 
-  // Missing provenance intentionally yields null: legacy/standalone sessions
-  // are displayable in Results but can never claim a current workout leg.
   const { data: loadedInstance } = useDbData(
     async (db) =>
       session ? db.workouts.findActiveInstanceForSession(session) : null,
@@ -56,14 +37,9 @@ export function useWorkoutResultAdvance(
     } | null;
     error: string | null;
   } | null>(null);
-  // Gate during render, not a later reset effect: route identity switches must
-  // never expose the preceding session's navigation or failure for one frame.
   const current = continuation?.sessionId === sessionId ? continuation : null;
   const effective = current?.instance ?? loadedInstance;
 
-  // Reconcile the loaded row in memory so catalog drift cannot leave the
-  // result surface pointed at a retired current game. The durable transition
-  // still rechecks the original exact tuple before writing.
   const reconciled = useMemo(
     () => reconcileWorkout(effective, eligibleGameIds()).instance,
     [effective],
@@ -83,10 +59,6 @@ export function useWorkoutResultAdvance(
   }, [sessionId]);
 
   useEffect(() => {
-    // Ownership must be checked against the exact persisted row returned by
-    // `findActiveInstanceForSession`. Reconciliation can remove a retired
-    // game or shift the index; using that repaired in-memory shape for the
-    // guard strands a legitimately launched result after catalog drift.
     if (advancingRef.current || !session || !loadedInstance) {
       return;
     }
@@ -94,10 +66,6 @@ export function useWorkoutResultAdvance(
       return;
     }
     if (!shouldAdvanceWorkout(session, loadedInstance)) {
-      // No advance owed, but the displayed reconciled shape may differ from
-      // the durable row (retired legs substituted in memory). Persist the
-      // repair once per session so display and durable state converge;
-      // `reconcile` is idempotent, so this is a single write at most (056).
       if (persistedRepairRef.current === session.id) {
         return;
       }
@@ -128,8 +96,6 @@ export function useWorkoutResultAdvance(
       workoutProvenance: session.workoutProvenance,
     })
       .then((result) => {
-        // A durable write may still land after leaving Results. Notify Home,
-        // but never let that obsolete resolution replace the current session.
         if (result.advanced) emitWorkoutChanged();
         if (generationRef.current !== generation) return;
         advancedForSessionRef.current = session.id;

@@ -1,6 +1,3 @@
-/**
- * Bearing Drift (`spatial-compass-turn`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

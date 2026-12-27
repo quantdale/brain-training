@@ -1,10 +1,3 @@
-/**
- * Order Clues (`logic-rank-order`) — transitive linear ordering deduction screen.
- *
- * Presents a Crystal Foundry clue parchment with numbered relational clues verified
- * by an exhaustive N! permutation solver, a glowing target rank prompt, sculpted
- * item choice keycaps, and a post-answer full ordered rank reveal strip.
- */
 import {
   Check,
   ChevronRight,
@@ -96,9 +89,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface OrderCluesScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -144,10 +135,6 @@ function DomainEmblemSvg({ domainId, stroke }: { domainId: OrderDomainId; stroke
   }
 }
 
-/**
- * Renders a clue line with each item name tinted in its sculpted crystal color
- * so players can visually link transitive references across clues.
- */
 function HighlightedClueText({
   text,
   itemSpecs,
@@ -212,9 +199,6 @@ function HighlightedClueText({
   );
 }
 
-/**
- * Crystal Foundry clue parchment listing numbered relational clues.
- */
 function ClueParchmentCard({
   round,
   compact = false,
@@ -324,10 +308,6 @@ function ClueParchmentCard({
   );
 }
 
-/**
- * Post-answer full ordered rank reveal strip:
- * `1. Jade > 2. Cobalt > 3. Amber > 4. Onyx`
- */
 function RankRevealStrip({
   round,
   revealTestID,
@@ -584,11 +564,6 @@ function ChoiceKeycapGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`.
- * - Step 0: 3-item chain (`Jade > Cobalt`, `Cobalt > Amber`) -> ask #1 Tallest (`Jade`).
- * - Step 1: 4-item clue chain with `"not shortest"` -> ask #3 (`Amber`).
- */
 function OrderCluesTutorial({
   onComplete,
   onSkip,
@@ -814,14 +789,12 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -861,7 +834,6 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1097,7 +1069,6 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1192,7 +1163,6 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1207,7 +1177,6 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
             />
           </View>
 
-          {/* Clue parchment + target rank prompt */}
           <Animated.View
             style={[
               styles.stageWrap,
@@ -1260,7 +1229,6 @@ export default function OrderCluesScreen(props: OrderCluesScreenProps = {}) {
             </View>
           </Animated.View>
 
-          {/* Sculpted item choice keycaps */}
           <ChoiceKeycapGrid
             choices={currentRound.choices}
             onSelect={handleSelectChoice}

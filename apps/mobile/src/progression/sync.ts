@@ -1,16 +1,3 @@
-/**
- * Progression sync — evaluates quests/achievements against persisted history
- * and records progress/unlocks (campaign 003 convergence).
- *
- * All functions are offline-safe (db + registry only) and idempotent:
- * quest progress rows are monotonic-MAX by repo contract, achievement
- * unlocks are INSERT OR IGNORE.
- *
- * Engagement-wave-02: snapshot/quest-sample builders use O(1) aggregation
- * queries instead of materializing the whole session history, so evaluation
- * scales to large histories without the documented `SYNC_SESSION_SCAN_LIMIT`
- * scan (section F).
- */
 import {
   evaluateAchievements,
   ACHIEVEMENT_DEFINITIONS_V1,
@@ -33,34 +20,13 @@ import {
 import { localDateString } from "@/workout/today";
 import { activityLocalDate } from "@/platform/local-calendar";
 
-/**
- * Cap on how many recent sessions are materialized for quest evaluation. A
- * bounded recent window fully covers daily/weekly quests (they filter by
- * period anyway); longterm quests are evaluated from SQL aggregates
- * (`lifetime`), so their progress stays exact regardless of history size.
- * Documented rather than silently unbounded (Campaign 027).
- */
 const SYNC_SESSION_SCAN_LIMIT = 5000;
 
-/**
- * How many past periods WITH PLAY each sync re-checks for an earned quest whose
- * row was never written. Every sync covers the periods before it, so only the
- * newest few can be missing; the bound keeps the work per focus constant and
- * limits how far an upgrade can reach back into old history.
- */
 const QUEST_CATCH_UP_PERIODS = { daily: 7, weekly: 4 } as const;
 
-/** Default accuracy threshold for the `accuracy-sessions` achievement family. */
 export const ACCURACY_SESSIONS_THRESHOLD = 0.8;
-/** Accuracy threshold for the legacy `perfect-sessions` achievement family. */
 export const PERFECT_SESSIONS_THRESHOLD = 0.9;
 
-/**
- * Build the lightweight quest-evaluation samples from history. Uses a
- * projection-only query (no JSON blobs) so large histories don't materialize
- * every heavy session row (scalability, §F). `gameId` → domain mapping uses the
- * in-code registry, which is fine: the catalog is small (one row per game).
- */
 export async function buildQuestSamples(
   db: AppDatabase,
   limit = SYNC_SESSION_SCAN_LIMIT,
@@ -76,25 +42,10 @@ export async function buildQuestSamples(
   }));
 }
 
-/**
- * Re-evaluate the ACTIVE quest pool against the session history and record
- * progress for the current period of each active quest. Only the active
- * subset (deterministic per date/week) is synced so stale pool members keep
- * their last-progressed rows without being re-synced every period. Passing
- * `completedAt: null` for unfinished quests is safe: the row's completed_at
- * only sticks once set (COALESCE in the upsert). Recently ended periods are
- * then caught up, see `catchUpEndedQuestPeriods`.
- *
- * Returns the snapshot it evaluated so callers (Profile) can derive the same
- * evaluations without a second history scan (Campaign 027).
- */
 export async function syncQuestProgress(
   db: AppDatabase,
   now: Date = new Date(),
 ): Promise<QuestSnapshot> {
-  // Daily/weekly quests only need the current period within the bounded
-  // window; longterm quests read the `lifetime` aggregates so the cap can
-  // never strand or under-report their progress.
   const throughMs = now.getTime();
   const [rows, sessionCount, sessionXp, rewardXp] = await Promise.all([
     db.sessions.listLightweight(SYNC_SESSION_SCAN_LIMIT, throughMs),
@@ -126,18 +77,6 @@ export async function syncQuestProgress(
   return snapshot;
 }
 
-/**
- * Record daily/weekly quests earned in a period that ended before any sync saw
- * the goal: the player reached it at 23:58, then killed the app or stayed on
- * results past midnight. Rotation must never make an earned reward unreachable
- * (`rewards/inbox.ts`), and the inbox only offers rows that exist.
- *
- * Each past period uses the pool that was active THEN (selection is a pure
- * function of the date). Only completions are written, so unfinished past
- * periods stay rowless, and they are stamped with the period's newest session
- * rather than `now` so the record stays inside the period that earned it.
- * Existing completions are left alone, so repeated syncs do not rewrite them.
- */
 async function catchUpEndedQuestPeriods(
   db: AppDatabase,
   snapshot: QuestSnapshot,
@@ -145,12 +84,10 @@ async function catchUpEndedQuestPeriods(
 ): Promise<void> {
   for (const kind of ["daily", "weekly"] as const) {
     const currentKey = currentPeriodKey(kind, now);
-    // `listLightweight` is newest-first, so the first sample seen for a period
-    // is its newest and the walk can stop once the bound is reached.
     const newestByPeriod = new Map<string, { at: number; day: string }>();
     for (const sample of snapshot.sessions) {
       const day = activityLocalDate(sample);
-      if (day === null) continue; // Preserve corrupt old rows, not invalid calendar claims.
+      if (day === null) continue;
       const key = periodKeyFor(kind, day);
       if (key >= currentKey || newestByPeriod.has(key)) {
         continue;
@@ -193,14 +130,6 @@ async function catchUpEndedQuestPeriods(
   }
 }
 
-/**
- * Build the full achievement snapshot from aggregation queries instead of
- * loading the whole session history into memory. Every field is a single O(1)
- * SQL aggregate (or a tiny per-game GROUP BY), so evaluation scales to large
- * histories without the documented `SYNC_SESSION_SCAN_LIMIT` scan (§F). The
- * `longestStreak` still requires the distinct active-day list, which is one
- * small row per active day — not one row per session.
- */
 export async function buildAchievementSnapshot(
   db: AppDatabase,
   now: Date = new Date(),
@@ -232,10 +161,6 @@ export async function buildAchievementSnapshot(
     db.sessions.getDistinctActivityDates(throughMs),
   ]);
 
-  // Per-domain lifetime counts (for the `domain-sessions` achievements) and the
-  // distinct-domain count (for `domain-coverage`). Both derive from the
-  // at-most-24-row per-game aggregate, mapping each game to its primary
-  // category via the registry.
   const domainSessions: Record<string, number> = {};
   const domainSet = new Set<string>();
   for (const [gameId, count] of Object.entries(gameIdCounts)) {
@@ -248,9 +173,6 @@ export async function buildAchievementSnapshot(
   }
 
   const today = localDateString(now);
-  // Longest streak reflects the reconstructed streak INCLUDING any covered
-  // (freeze/recovery) dates, matching the displayed streak so achievement
-  // progress and the Home/Profile streak number stay in agreement.
   const coveredDates = readCoveredDates(
     (await db.profile.get())?.settings ?? {},
   );
@@ -275,13 +197,6 @@ export async function buildAchievementSnapshot(
   };
 }
 
-/**
- * Re-evaluate every achievement definition and unlock any whose criteria are
- * met. The snapshot is built from aggregation queries (see
- * `buildAchievementSnapshot`), so this scales to large histories. Lifetime XP
- * = sessions + xp_awards (quest/achievement rewards flow through xp_awards, so
- * this never double-counts).
- */
 export async function syncAchievements(
   db: AppDatabase,
   now: Date = new Date(),

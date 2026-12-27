@@ -1,18 +1,3 @@
-/**
- * Reverse Trail — Direction-Reversing Motor-Order Inhibition screen
- * (`flexibility-go-reverse`).
- *
- *  - Sculpted Aurora Peaks Stage with colorblind-safe Direction Banner:
- *      • `ascending`: solid teal badge `LOW → HIGH ↑` (circle emblem)
- *      • `descending`: dashed crimson/amber badge `HIGH → LOW ↓` (diamond emblem)
- *      • `FLIP!` pill badge whenever the direction reverses from the prior round.
- *  - Sculpted integer stepping stone buttons (`minHeight: Math.max(MIN_TOUCH_TARGET, 60)`,
- *    `tabular-nums`, wrapping cleanly in 3 / 2×2 / 3+2 rows at 360×640).
- *  - Valid taps illuminate each stone in emerald with its order step (`1, 2, ...`);
- *    out-of-order taps trigger a crisp crimson miss and record perseveration errors.
- *  - Drives a 7-level `2-up-1-down` adaptive staircase via `@/sdk/adaptive` and
- *    persists live `challengeRating` through `persistStudioGameSession`.
- */
 import { Check, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -103,36 +88,20 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ReverseTrailScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Format signed integers with a crisp typographic minus sign for readability.
- */
 function formatStoneNumber(value: number): string {
   return value < 0 ? `−${Math.abs(value)}` : String(value);
 }
 
-/**
- * Split 3, 4, or 5 stones into clean balanced rows that wrap gracefully at 360×640:
- *  - 3 stones -> [3]
- *  - 4 stones -> [2, 2]
- *  - 5 stones -> [3, 2]
- */
 function stoneRowsFor(stones: readonly number[]): readonly (readonly number[])[] {
   if (stones.length <= 3) return [stones];
   if (stones.length === 4) return [stones.slice(0, 2), stones.slice(2, 4)];
   return [stones.slice(0, 3), stones.slice(3)];
 }
 
-/**
- * Colorblind-safe geometric direction emblem:
- *  - `ascending`: solid circle with upward arrow
- *  - `descending`: dashed diamond with downward arrow
- */
 function DirectionEmblem({
   direction,
   color,
@@ -186,9 +155,6 @@ function DirectionEmblem({
 
 type StoneVisualTone = 'idle' | 'cleared' | 'wrong' | 'hint';
 
-/**
- * Sculpted tactile stepping stone button (`minHeight: Math.max(MIN_TOUCH_TARGET, 60)`).
- */
 function SteppingStoneButton({
   value,
   orderStep,
@@ -335,9 +301,6 @@ function SteppingStoneButton({
   );
 }
 
-/**
- * Sculpted Aurora Peaks Stage with Colorblind-Safe Direction Banner + Stepping Stones.
- */
 function AuroraReverseTrailStage({
   direction,
   stones,
@@ -435,7 +398,6 @@ function AuroraReverseTrailStage({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Painted Aurora Peaks atmospheric backdrop */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -487,7 +449,6 @@ function AuroraReverseTrailStage({
         </Svg>
       </View>
 
-      {/* Colorblind-safe Aurora Direction Banner */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-direction-banner' : 'direction-banner')}
         accessibilityRole="text"
@@ -544,7 +505,6 @@ function AuroraReverseTrailStage({
           ) : null}
         </View>
 
-        {/* Compact trail progress indicator */}
         <View style={styles.progressDotsRow}>
           {stones.map((_, idx) => {
             const filled = idx < tappedStones.length;
@@ -566,7 +526,6 @@ function AuroraReverseTrailStage({
         </View>
       </View>
 
-      {/* Sculpted Stepping Stones Grid */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-stones' : 'stones')}
         style={styles.stonesGrid}>
@@ -604,7 +563,6 @@ function AuroraReverseTrailStage({
         ))}
       </View>
 
-      {/* Instant emerald/crimson round feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -638,11 +596,6 @@ function AuroraReverseTrailStage({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `LOW → HIGH ↑` with stones `[14, 5, 9]` -> tap `5 → 9 → 14`
- *  - Step 1: `HIGH → LOW ↓` with stones `[6, 18, 11]` -> tap `18 → 11 → 6`
- */
 function ReverseTrailTutorial({
   onComplete,
   onSkip,
@@ -882,14 +835,12 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -909,7 +860,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -930,7 +880,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1082,7 +1031,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1–5 shortcuts for crisp desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || currentRound === null) return;
@@ -1196,7 +1144,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean Round Time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1245,7 +1192,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1260,7 +1206,6 @@ export default function ReverseTrailScreen(props: ReverseTrailScreenProps = {}) 
             />
           </View>
 
-          {/* Sculpted Aurora Peaks Direction Banner + Stepping Stones */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],

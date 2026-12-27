@@ -1,19 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Card Sort game.
- *
- * Three steps: a short explanation, a live demo of the core mechanic (two
- * demo rounds with a real rule switch between them — match by color, then the
- * rule switches to shape — so the player experiences the notice phase), and a
- * completion screen. Completion marks the tutorial done via the tutorial
- * lifecycle; a dev-only skip button (rendered by the parent only in dev
- * builds) uses the QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal step state without any setState-in-effect cascades.
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R); mechanics
- * stay local.
- */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,7 +12,6 @@ import { CardView } from './card';
 import { CardGrid } from './card-grid';
 import { RULE_LABELS, RuleBanner } from './rule-banner';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'flexibility-card-sort-tutorial-demo-v1';
 const DEMO_NUM_SHAPES = 3;
 const DEMO_NUM_COLORS = 3;
@@ -37,7 +20,6 @@ type TutorialStep = 'intro' | 'round1' | 'notice' | 'round2' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -108,18 +90,12 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
 interface DemoProps {
   step: 'round1' | 'notice' | 'round2';
   onWrong: () => void;
-  /** Round 1 solved → move to the notice step. */
   onSwitch: () => void;
-  /** Notice acknowledged → move to round 2. */
   onNoticeContinue: () => void;
   onDone: () => void;
   onSkip?: () => void;
 }
 
-/**
- * One demo run: round 1 under the color rule, the switch notice, then round 2
- * under the shape rule. A wrong pick replays the current step.
- */
 function Demo({ step, onWrong, onSwitch, onNoticeContinue, onDone, onSkip }: DemoProps) {
   const rounds = useMemo(() => {
     const rng = createRng(TUTORIAL_DEMO_SEED);

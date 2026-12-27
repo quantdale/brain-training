@@ -1,17 +1,3 @@
-/**
- * Facet Shift — 3-Dimensional Shifting Comparison screen.
- *
- * Aurora Peaks visual craft:
- *  - Top Aurora Rule Banner displays `MATCH SHAPE?`, `MATCH COUNT?`, or
- *    `MATCH FILL?` with a distinct geometric icon, pill silhouette, color
- *    token, and coral `NEW RULE` highlight chip whenever the rule shifts.
- *  - Sculpted Aurora Peaks SVG Comparison Stage presents two beveled relic
- *    cards side by side, each rendering 1–3 crisp colorblind-safe SVG glyphs
- *    (circle, triangle, diamond, star) with solid, diagonal-striped, or
- *    hollow fills.
- *  - Wide 3D tactile `SAME` / `DIFFERENT` buttons (`minHeight: 64`) with
- *    instant `onPressIn` response, double-fire guard, and Web Left/Right keys.
- */
 import {
   Check,
   Equal,
@@ -119,9 +105,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface FacetShiftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -174,11 +158,6 @@ function diamondPolygonPoints(cx: number, cy: number, r: number): string {
   return `${cx.toFixed(1)},${(cy - v).toFixed(1)} ${(cx + h).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + v).toFixed(1)} ${(cx - h).toFixed(1)},${cy.toFixed(1)}`;
 }
 
-/**
- * Distinct geometric glyph for each active dimension so color is never the
- * sole cue (shapes silhouette for SHAPE, 3-pip triad for COUNT, diagonal-striped
- * swatch for FILL).
- */
 function DimensionGlyphIcon({
   dimension,
   color,
@@ -233,7 +212,6 @@ function DimensionGlyphIcon({
   );
 }
 
-/** Crisp `≠` glyph for the DIFFERENT button. */
 function NotEqualGlyph({ color, size = 21 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -299,10 +277,6 @@ function dimensionAccentTokens(dimension: FacetDimension, t: BrioTheme) {
   };
 }
 
-/**
- * Top Aurora Rule Banner: displays `MATCH SHAPE?`, `MATCH COUNT?`, or
- * `MATCH FILL?` with distinct icon, pill geometry, and `NEW RULE` badge on switches.
- */
 function AuroraRuleBanner({
   dimension,
   isRuleSwitch,
@@ -440,10 +414,6 @@ function RelicShapeGlyph({
   }
 }
 
-/**
- * Individual sculpted SVG Aurora relic card displaying 1–3 crisp glyphs with
- * unmistakably distinct solid, diagonal-striped, or hollow fills.
- */
 function RelicCardPlate({
   card,
   idPrefix,
@@ -465,7 +435,6 @@ function RelicCardPlate({
 
   const slots = SLOTS_BY_COUNT[card.count];
 
-  // Uniform Aurora jewel ink across all 3 fills so fill texture, not hue, drives perception.
   const solidTop = t.dark ? '#C4B5FD' : '#7C3AED';
   const solidBottom = t.dark ? '#8B5CF6' : '#5B21B6';
   const glyphStroke = t.dark ? '#EDE9FE' : '#3B0764';
@@ -534,7 +503,6 @@ function RelicCardPlate({
             </Pattern>
           </Defs>
 
-          {/* Sculpted relic card face */}
           <Rect
             x={2}
             y={2}
@@ -544,7 +512,6 @@ function RelicCardPlate({
             fill={`url(#${plateGradId})`}
           />
 
-          {/* Subtle engraved inner border */}
           <Rect
             x={7}
             y={7}
@@ -556,7 +523,6 @@ function RelicCardPlate({
             strokeWidth={1}
           />
 
-          {/* Four corner filigree studs */}
           <Circle cx={13} cy={13} r={1.6} fill={plateCornerPip} />
           <Circle cx={CARD_VIEWBOX_W - 13} cy={13} r={1.6} fill={plateCornerPip} />
           <Circle cx={13} cy={CARD_VIEWBOX_H - 13} r={1.6} fill={plateCornerPip} />
@@ -567,7 +533,6 @@ function RelicCardPlate({
             fill={plateCornerPip}
           />
 
-          {/* 1, 2, or 3 sculpted SVG shape glyphs */}
           {slots.map((slot, idx) => (
             <RelicShapeGlyph
               key={idx}
@@ -607,9 +572,6 @@ function RelicCardPlate({
   );
 }
 
-/**
- * Aurora Peaks comparison stage housing two side-by-side sculpted SVG relic cards.
- */
 function AuroraRelicStage({
   dimension,
   leftCard,
@@ -660,7 +622,6 @@ function AuroraRelicStage({
           backgroundColor: skyTop,
         },
       ]}>
-      {/* Alpine aurora backdrop layer */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg
           width="100%"
@@ -694,7 +655,6 @@ function AuroraRelicStage({
         </Svg>
       </View>
 
-      {/* Side-by-side relic cards */}
       <View style={styles.cardsRow}>
         <RelicCardPlate
           card={leftCard}
@@ -726,7 +686,6 @@ function AuroraRelicStage({
         />
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -760,9 +719,6 @@ function AuroraRelicStage({
 
 type ActionTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D SAME / DIFFERENT button (`minHeight: 64`, `onPressIn` + double-fire guard).
- */
 function MatchActionButton({
   choice,
   onPress,
@@ -944,11 +900,6 @@ const TUTORIAL_RIGHT_CARD: RelicCard = {
   fill: 'hollow',
 };
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: `MATCH SHAPE?` with 2 solid Stars vs 1 hollow Star -> `SAME`
- *  - Step 1: `MATCH COUNT?` with the same cards -> `DIFFERENT`
- */
 function FacetShiftTutorial({
   onComplete,
   onSkip,
@@ -1172,14 +1123,12 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1199,7 +1148,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -1222,7 +1170,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1381,7 +1328,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right arrow & A/D shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1509,7 +1455,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1562,7 +1507,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1577,7 +1521,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
             />
           </View>
 
-          {/* Top Aurora Rule Banner */}
           <AuroraRuleBanner
             dimension={currentRound.dimension}
             isRuleSwitch={currentRound.isRuleSwitch}
@@ -1585,7 +1528,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
             t={t}
           />
 
-          {/* Sculpted SVG Relic Cards Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1601,7 +1543,6 @@ export default function FacetShiftScreen(props: FacetShiftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Wide tactile 3D SAME / DIFFERENT buttons */}
           <MatchActionDeck
             onSelectChoice={handleSelectChoice}
             disabled={state.phase !== 'playing' || state.paused}

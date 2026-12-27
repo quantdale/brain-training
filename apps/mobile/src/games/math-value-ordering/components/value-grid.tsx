@@ -1,24 +1,3 @@
-/**
- * ValueGrid — the playfield for the Value Order game.
- *
- * Renders the round's tiles in their seeded display order (never sorted).
- * The player taps tiles from smallest to largest comparison value: a correct
- * tap locks the tile with its rank badge, a wrong tap is reported upward and
- * the reducer resolves the round as a mistake.
- *
- * Resolved frame (PATTERNS-PLAY 6): the grid stays mounted read-only with
- * verdict states derived from the reducer's outcome — correct taps take the
- * success-soft fill with a success border plus a ✓ badge (the rank badge
- * stays, so the submitted order remains readable), the wrong pick takes the
- * danger pair plus a ✕ badge, and untouched tiles dim to read as locked.
- * Expression tiles flip-to-reveal their evaluated answer (`= <value>`) on
- * verdict so the player learns immediately without ever spoiling live play.
- *
- * Accessibility: every live tile exposes only what is already visible on
- * screen (its own display text) — the relative order of values is never
- * announced, so the accessibility tree cannot leak the solution. Locked
- * tiles are disabled and announce their rank.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -35,17 +14,11 @@ import type { RoundOutcome, ValueOrderingRound } from '../types';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** 1-based rank of a tapped tile (order it was tapped in), or null if untapped. */
 export function rankOf(tileId: string, tappedIds: readonly string[]): number | null {
   const index = tappedIds.indexOf(tileId);
   return index === -1 ? null : index + 1;
 }
 
-/**
- * Choose grid column count: 4-tile boards and any expression-containing board
- * use a 2-column layout so longer expressions (e.g. "75% of 120") fit cleanly
- * on Android without truncation; 3-tile plain-number boards keep 3 columns.
- */
 export function resolveValueGridColumns(
   round: ValueOrderingRound,
   explicitColumns?: number,
@@ -55,10 +28,6 @@ export function resolveValueGridColumns(
   return round.tiles.length === 4 || hasExpressions ? 2 : 3;
 }
 
-/**
- * Cross-platform length-based font scaling so expression tiles never depend on
- * iOS-only `adjustsFontSizeToFit` and never truncate on Android phones.
- */
 export function tileFontSizeFor(display: string, columns: number): number {
   const len = display.length;
   if (len <= 5) return columns <= 2 ? 22 : 20;
@@ -69,22 +38,11 @@ export function tileFontSizeFor(display: string, columns: number): number {
 
 export interface ValueGridProps {
   readonly round: ValueOrderingRound;
-  /** Ids of correctly tapped tiles, in ascending-value tap order. */
   readonly tappedIds: readonly string[];
-  /** Disabled while paused / outside the ordering phase. */
   readonly disabled?: boolean;
-  /** Tap handler receiving the tile id (reducer validates correctness). */
   readonly onTapTile: (tileId: string, event?: GestureResponderEvent) => void;
-  /** Grid columns (tiles per row); defaults to 3. */
   readonly columns?: number;
-  /**
-   * Resolved outcome from the reducer. When set, tiles render read-only
-   * verdict states (correct taps / wrong pick / dimmed rest) and expression
-   * tiles flip-to-reveal their evaluated numeric answer. Null/omitted while
-   * the round is open.
-   */
   readonly outcome?: RoundOutcome | null;
-  /** The wrong tile on a mistake round (feedback reveal); else null. */
   readonly mistakeTileId?: string | null;
 }
 
@@ -125,9 +83,6 @@ export function ValueGrid({
   });
 
   const resolvedColumns = resolveValueGridColumns(round, columns);
-  // Leave slack for the inter-tile gaps so wrapped rows never overflow. The
-  // percentage template stays inline so TS contextually types it as
-  // `${number}%` (DimensionValue).
   const tileColumns =
     resolvedColumns === 2 ? 47 : Math.floor(100 / resolvedColumns) - 2;
   const tileAspectRatio =
@@ -139,9 +94,6 @@ export function ValueGrid({
         const rank = rankOf(tile.id, tappedIds);
         const locked = rank !== null;
         const tileTestID = testId(GAME_ID, 'tile', String(tile.value));
-        // Resolved verdicts come from the reducer's outcome: correct taps
-        // read correct, the mistake tile reads wrong, and untouched tiles dim
-        // to read as locked. Live tiles keep the existing lock styling.
         const isMistake = outcome !== null && tile.id === mistakeTileId;
         const isCorrectPick = outcome !== null && locked && !isMistake;
         const verdictIcon = isCorrectPick ? 'check' : isMistake ? 'close' : null;
@@ -262,8 +214,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   tile: {
-    // Campaign 065 touch-target guard: width is a percentage of the grid, so
-    // declare the shared vertical floor for narrow viewports.
     minHeight: MIN_TOUCH_TARGET,
     borderRadius: 12,
     borderWidth: 1,
@@ -305,9 +255,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  // Verdict badge: opaque verdict-family fill with its `*On` glyph, pinned
-  // to the opposite corner from the rank badge so the submitted order (rank)
-  // and the verdict (✓/✕) stay readable together.
   verdictBadge: {
     position: 'absolute',
     top: 4,

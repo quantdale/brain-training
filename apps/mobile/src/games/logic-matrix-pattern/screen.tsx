@@ -1,16 +1,3 @@
-/**
- * Raven Tiles — 3×3 Astrolabe Progressive Geometric Matrix Reasoning screen.
- *
- * Astrolabe Observatory craft:
- *  - Sculpted brass-bezel 3×3 matrix board rendering crisp, 100% colorblind-safe
- *    SVG geometric tiles (solid, hatched/striped, and hollow textures paired
- *    redundantly with teal/amber/rose tones), directional pointers, and 2×2
- *    mini-dot XOR overlay subgrids.
- *  - 2×2 grid of four strictly distinct tactile SVG candidate tiles (`minHeight: 68`)
- *    with emerald/coral feedback and concise rule-explanation confirmation.
- *  - Pause-safe countdown bar, live streak/tier/mean-solve telemetry, interactive
- *    2-step tutorial, and real 2-up/1-down adaptive staircase persistence.
- */
 import { Check, Flame, Grid3X3, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -100,9 +87,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface RavenTilesScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -167,10 +152,6 @@ function getTonePalette(tone: TileTone, dark: boolean): TonePalette {
   }
 }
 
-/**
- * Single geometric or directional glyph in a `24×24` local coordinate space
- * centered at `(12, 12)`, with 100% colorblind-safe solid/striped/hollow fills.
- */
 function GlyphPrimitive({
   shape,
   fill,
@@ -563,9 +544,6 @@ function describeTileAccessibility(tile: MatrixTile): string {
   return `${tile.count} ${fillLabel} ${shapeLabel}${tile.count > 1 ? 's' : ''}${dirNote}`;
 }
 
-/**
- * Crisp sculpted Astrolabe SVG geometric tile (`72×72` viewBox).
- */
 function MatrixTileSvg({
   tile,
   size = 56,
@@ -665,9 +643,6 @@ function MatrixTileSvg({
   );
 }
 
-/**
- * 3×3 Astrolabe Geometric Matrix Board with `?` missing bottom-right corner.
- */
 function AstrolabeMatrixBoard({
   grid,
   solution,
@@ -897,9 +872,6 @@ function CandidateTileButton({
   );
 }
 
-/**
- * 2×2 Grid of 4 strictly distinct SVG candidate tiles (`minHeight: 68`).
- */
 function CandidateTileGrid({
   options,
   onSelect,
@@ -1032,9 +1004,6 @@ const TUTORIAL_STEPS: readonly TutorialStepSpec[] = [
   },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function RavenTilesTutorial({
   onComplete,
   onSkip,
@@ -1233,14 +1202,12 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Auto-open interactive tutorial on first launch.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1280,7 +1247,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1421,7 +1387,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for quick desktop play.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1534,7 +1499,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier badge + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1596,7 +1560,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1611,7 +1574,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
             />
           </View>
 
-          {/* 3×3 Astrolabe Matrix Board */}
           <Animated.View
             style={[
               styles.boardWrap,
@@ -1627,7 +1589,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Concise rule explanation banner on feedback */}
           {state.lastFeedback !== null ? (
             <View
               testID={testId(GAME_ID, 'round-feedback')}
@@ -1676,7 +1637,6 @@ export default function RavenTilesScreen(props: RavenTilesScreenProps = {}) {
             </View>
           ) : null}
 
-          {/* 2×2 Grid of 4 Strictly Distinct Candidate Tiles */}
           <CandidateTileGrid
             options={currentRound.options}
             onSelect={handleSelectOption}

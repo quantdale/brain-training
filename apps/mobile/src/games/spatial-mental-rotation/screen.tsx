@@ -1,21 +1,3 @@
-/**
- * SpatialScreen — the Mental Rotation game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Mental-Rotation-specific — the reducer wiring, the round-clock
- * polling (250 ms interval reading the shared lifecycle's active elapsed
- * time), the scoring/persistence pipeline, and the board view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer — and therefore the
- * round budget, because the poll derives remaining time from lifecycle
- * elapsed time — and covers the board with the opaque shared `PauseOverlay`,
- * hidden from the accessibility tree while paused.
- */
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -57,26 +39,15 @@ import type { RoundKind, SpatialAction } from './types';
 import { SCORING_VERSION } from './versions';
 
 export interface SpatialScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed optimistic hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Round-clock polling period in ms. */
 const CLOCK_TICK_MS = 250;
 
-/**
- * CitadelStoneTablet — Carved Monument Valley architectural stone tablet
- * framing each polyomino (`borderRadius: 22`, `borderBottomWidth: 4`, crisp
- * sunlit ivory/cobalt shadows and glowing active selection rims).
- */
 function CitadelStoneTablet({
   label,
   role,
@@ -167,7 +138,6 @@ function CitadelStoneTablet({
           boxShadow: tabletShadow,
         },
       ]}>
-      {/* Carved sunlit cornice bar */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[
@@ -251,8 +221,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   const [state, reactDispatch] = useReducer(spatialGameReducer, undefined, createInitialSpatialState);
 
   const stateRef = useRef(state);
-  // Claim each accepted transition before the next React commit. The rendered
-  // caller's epoch also rejects presses queued before a round change or pause.
   const dispatch = useCallback((action: SpatialAction) => {
     const current = stateRef.current;
     const next = spatialGameReducer(current, action);
@@ -263,7 +231,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   }, []);
   const inputEpoch = state.inputEpoch;
 
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -285,9 +252,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
 
   const inSession = state.phase === 'play' || state.phase === 'roundResult';
 
-  // ---- Round clock: poll the lifecycle's active elapsed time and feed the
-  // reducer. Pausing deactivates the poll AND freezes the lifecycle clock, so
-  // the budget freezes too; resume re-schedules from the same round anchor.
   useGameInterval(
     state.phase === 'play' && !state.paused,
     () => {
@@ -302,16 +266,12 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
     CLOCK_TICK_MS,
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -352,8 +312,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeSpatialResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Phase-2 seam: rating deltas are computed but unused while the shared
-    // hook is a no-op.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -409,7 +367,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -432,8 +389,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
         return;
       }
       const spent = Math.max(0, session.elapsedMs() - current.roundStartedElapsedMs);
-      // Preserve fractional milliseconds: flooring a still-positive budget
-      // would expire a valid answer just before the actual deadline.
       const remainingMs = Math.max(0, current.timeBudgetMs - spent);
       if (!dispatch({ type: 'answer', answer, remainingMs }) || stateRef.current.roundOutcome === 'timeout') return;
       if (answer === current.kind) {
@@ -471,7 +426,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -483,7 +437,7 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -494,11 +448,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
         ? 'Time’s up'
         : 'Not quite';
 
-  // Answer verdicts derived from the reducer's resolved outcome — never the
-  // tap handler's optimistic guess. The correct answer always reads correct;
-  // on a failed round the player's pick — necessarily the other answer,
-  // since the reducer only fails when answer !== kind — reads as the wrong
-  // pick. A timeout has no pick, so only the correct answer is marked.
   const pickedAnswer: RoundKind | null =
     state.roundOutcome === 'passed'
       ? state.kind
@@ -510,8 +459,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
   const verdictFor = (answer: RoundKind): AnswerVerdict =>
     answer === state.kind ? 'correct' : answer === pickedAnswer ? 'wrong' : 'neutral';
 
-  // Candidate was rotated counter-clockwise in screen coordinates by
-  // `candidateDegrees` (90° → +90° CW spin-back, 180° → +180°, 270° → -90°).
   const spinBackDegrees =
     state.candidateDegrees === 90
       ? 90
@@ -578,9 +525,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
           onForceTimeout={forceTimeout}
         />
       }
-      // Dev-only QA controls anchored ABOVE the tall board content so they
-      // stay reachable by automation (the board pushes anything rendered
-      // below it past several viewport-heights).
       qaPanelPosition="above"
       tutorialOpen={state.tutorialOpen}
       tutorial={
@@ -669,8 +613,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
 
           {state.phase === 'roundResult' ? (
             <View style={styles.section} testID={testId(GAME_ID, 'round-result')}>
-              {/* The play prompt stays mounted through feedback: the verdict
-               * must never cover the stem (Imprint rule). */}
               <View
                 style={[
                   styles.promptPlaque,
@@ -720,10 +662,6 @@ export default function SpatialScreen(props: SpatialScreenProps = {}) {
                 </ThemedText>
               </View>
 
-              {/* Both verdict states stay visible together: the correct answer
-               * reads correct and the wrong pick — when there is one — reads
-               * as the wrong pick, while the transformed stimulus (both
-               * shapes) stays visible below. */}
               <View style={styles.answerRow}>
                 <AnswerButton
                   testID={testId(GAME_ID, 'same')}

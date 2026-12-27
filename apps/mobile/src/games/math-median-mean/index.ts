@@ -1,6 +1,3 @@
-/**
- * Balance Point (`math-median-mean`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

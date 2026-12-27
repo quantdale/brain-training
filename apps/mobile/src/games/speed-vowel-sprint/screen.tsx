@@ -1,15 +1,3 @@
-/**
- * Letter Surge (`speed-vowel-sprint`) — Coral Reef Speed + Language sprint screen.
- *
- * Dual-mode orthographic & lexical decision speed sprint:
- *  - Mode 1 (`letter`, Easy / Adaptive Levels 0..2): Crisp single-letter runes
- *    (`A, E, I, O, U` vs unambiguous consonants — never `Y`) classified via
- *    `VOWEL` / `CONSONANT` paddles.
- *  - Mode 2 (`lexical`, Normal–Expert / Adaptive Levels 3..6): Meyer &
- *    Schvaneveldt lexical decision task flashing 4–5 letter uppercase tokens
- *    from a 120-item bank (60 real words + 60 pseudowords) with Seen-Item LRU
- *    rotation and `REAL WORD` / `FAKE WORD` paddles.
- */
 import {
   ArrowLeft,
   ArrowRight,
@@ -120,16 +108,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface LetterSurgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Crisp mode banner announcing `VOWEL OR CONSONANT` vs `REAL OR FAKE WORD`,
- * with a golden shift badge whenever Adaptive mode escalates into lexical play.
- */
 function ModeHeaderBanner({
   mode,
   modeHeader,
@@ -195,10 +177,6 @@ function ModeHeaderBanner({
   );
 }
 
-/**
- * Coral Reef surge plaque displaying either a single crisp rune (`E`) or a
- * 4–5 letter uppercase lexical decision token (`CRISP` / `BLORN`).
- */
 function CoralReefSurgePlaque({
   mode,
   stimulus,
@@ -387,11 +365,6 @@ function CoralReefSurgePlaque({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide sculpted 3D sprint paddle (`minHeight: Math.max(MIN_TOUCH_TARGET, 64)`)
- * with instant `onPressIn` response and a double-fire guard ignoring trailing
- * `onPress` events.
- */
 function SprintPaddle({
   side,
   label,
@@ -586,11 +559,6 @@ function SprintPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`:
- * - Step 0: letter `E` -> tap `VOWEL`
- * - Step 1: lexical token `BLORN` -> tap `FAKE WORD`
- */
 function LetterSurgeTutorial({
   onComplete,
   onSkip,
@@ -827,14 +795,12 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -858,7 +824,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before surging in the next rune/word.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -882,7 +847,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1039,7 +1003,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (ArrowLeft / A = Left paddle, ArrowRight / D = Right paddle).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1158,7 +1121,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1235,7 +1197,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1252,7 +1213,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
             />
           </View>
 
-          {/* Crisp mode header (VOWEL OR CONSONANT vs REAL OR FAKE WORD) */}
           <ModeHeaderBanner
             mode={currentTrial.mode}
             modeHeader={currentTrial.modeHeader}
@@ -1260,7 +1220,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
             t={t}
           />
 
-          {/* Coral Reef surge plaque */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1276,7 +1235,6 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Wide sculpted 3D sprint paddles */}
           <SprintPaddleRow
             leftLabel={currentTrial.leftLabel}
             rightLabel={currentTrial.rightLabel}

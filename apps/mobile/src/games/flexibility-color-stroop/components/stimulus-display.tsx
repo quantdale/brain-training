@@ -1,10 +1,3 @@
-/**
- * StimulusDisplay — Calm High-Contrast Studio Card for Color Stroop.
- *
- * Crisp Manrope word centered on a clean 1px hairline neutral card (zero neon
- * glow, zero chunky bottom lip) so every Stroop ink color reads with high
- * contrast in both light and dark modes.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -22,7 +15,6 @@ interface StimulusDisplayProps {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/** Clear high-contrast editorial inks tuned for light surfaces (#FFFFFF). */
 const DAYLIGHT_INK: Readonly<Record<StroopColor, string>> = {
   red: '#C43E4B',
   blue: '#2B5CE6',
@@ -30,7 +22,6 @@ const DAYLIGHT_INK: Readonly<Record<StroopColor, string>> = {
   yellow: '#C8941A',
 };
 
-/** Clear high-contrast editorial inks tuned for dark charcoal surfaces (#181B22). */
 const MIDNIGHT_INK: Readonly<Record<StroopColor, string>> = {
   red: '#E06B77',
   blue: '#6D9AE0',

@@ -53,6 +53,12 @@ const ADR_0008_BANNED_IMPORTS = [
   },
 ];
 
+const SQLITE_ADAPTER_BOUNDARY_IMPORT = {
+  name: "expo-sqlite",
+  message:
+    "Canonical SQLite boundary (Constitution §3, ADR-0007): never import `expo-sqlite` outside `src/db/adapters/`. Access persistence through `getDb()` and repositories in `@/db`.",
+};
+
 const OFFLINE_NETWORK_GLOBALS = [
   {
     name: "fetch",
@@ -113,7 +119,20 @@ const DETERMINISTIC_RNG_SYNTAX = [
   {
     selector: "MemberExpression[object.name='Math'][property.name='random']",
     message:
-      "Deterministic RNG boundary (Constitution §10): never use `Math.random()` inside games or `src/sdk/`. Import `createRng` from `@/sdk` and derive randomness from the session seed.",
+      "Deterministic RNG boundary (Constitution §10, §14): never use `Math.random()` inside games, SDK, or core domain engines. Import `createRng` from `@/sdk` and derive randomness from an explicit seed.",
+  },
+];
+
+const PURE_GAME_CLOCK_SYNTAX = [
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message:
+      "Monotonic clock boundary (Constitution §10, §20; ADR-0008): never call `Date.now()` in pure game logic (`engine/generator/difficulty/scoring/reducer.ts`). Pass timestamps or inject an SDK `Clock`.",
+  },
+  {
+    selector: "NewExpression[callee.name='Date']",
+    message:
+      "Deterministic pure-logic boundary (Constitution §10, §20; ADR-0008): never call `new Date()` in pure game logic (`engine/generator/difficulty/scoring/reducer.ts`). Pass explicit timestamps or inject an SDK `Clock`.",
   },
 ];
 
@@ -135,8 +154,15 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
+      "no-console": ["error", { allow: ["warn", "error"] }],
       "no-restricted-globals": [
         "error",
         ...OFFLINE_NETWORK_GLOBALS,
@@ -145,7 +171,11 @@ module.exports = defineConfig([
       "no-restricted-imports": [
         "error",
         {
-          paths: [...OFFLINE_NETWORK_PACKAGES, ...ADR_0008_BANNED_IMPORTS],
+          paths: [
+            ...OFFLINE_NETWORK_PACKAGES,
+            ...ADR_0008_BANNED_IMPORTS,
+            SQLITE_ADAPTER_BOUNDARY_IMPORT,
+          ],
           patterns: [
             {
               group: ["@shopify/react-native-skia/*"],
@@ -164,14 +194,68 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ["src/db/adapters/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [...OFFLINE_NETWORK_PACKAGES, ...ADR_0008_BANNED_IMPORTS],
+          patterns: [
+            {
+              group: ["@shopify/react-native-skia/*"],
+              message:
+                "ADR-0008 prohibits `@shopify/react-native-skia`.",
+            },
+            {
+              group: ["axios/*", "undici/*", "got/*", "superagent/*"],
+              message:
+                "Offline-first boundary (Constitution §5): network packages are banned in `src/`.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/sdk/perf.ts"],
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
+    files: [
+      "src/workout/**/*.{ts,tsx}",
+      "src/personalization/**/*.{ts,tsx}",
+      "src/rating/**/*.{ts,tsx}",
+      "src/quests/**/*.{ts,tsx}",
+      "src/achievements/**/*.{ts,tsx}",
+      "src/streaks/**/*.{ts,tsx}",
+      "src/analytics/**/*.{ts,tsx}",
+      "src/progression/**/*.{ts,tsx}",
+      "src/rewards/**/*.{ts,tsx}",
+      "src/db/**/*.{ts,tsx}",
+      "src/sync/**/*.{ts,tsx}",
+      "src/data-portability/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...OFFLINE_NETWORK_SYNTAX,
+        ...DETERMINISTIC_RNG_SYNTAX,
+      ],
+    },
+  },
+  {
     files: ["src/games/**/*.{ts,tsx}"],
     rules: {
+      "guardrails/module-boundaries": "error",
       "no-restricted-imports": [
         "error",
         {
           paths: [
             ...OFFLINE_NETWORK_PACKAGES,
             ...ADR_0008_BANNED_IMPORTS,
+            SQLITE_ADAPTER_BOUNDARY_IMPORT,
             {
               name: "@/registry",
               message:
@@ -219,6 +303,7 @@ module.exports = defineConfig([
           paths: [
             ...OFFLINE_NETWORK_PACKAGES,
             ...ADR_0008_BANNED_IMPORTS,
+            SQLITE_ADAPTER_BOUNDARY_IMPORT,
             {
               name: "react",
               message:
@@ -242,24 +327,42 @@ module.exports = defineConfig([
           ],
           patterns: [
             {
-              group: ["react-native-*", "expo-*", "@/brio", "@/brio/*", "@/app", "@/app/*", "@/db/*", "@/games/*", "@/registry/*"],
+              group: [
+                "react-native-*",
+                "expo-*",
+                "@/brio",
+                "@/brio/*",
+                "@/app",
+                "@/app/*",
+                "@/db/*",
+                "@/games/*",
+                "@/registry/*",
+              ],
               message:
                 "Pure game logic modules must remain UI-, DB-, and cross-game-free so Tier 1 tests run deterministically in Node. Move UI to `screen.tsx` and persistence to `session.ts`.",
             },
           ],
         },
       ],
+      "no-restricted-syntax": [
+        "error",
+        ...OFFLINE_NETWORK_SYNTAX,
+        ...DETERMINISTIC_RNG_SYNTAX,
+        ...PURE_GAME_CLOCK_SYNTAX,
+      ],
     },
   },
   {
     files: ["src/sdk/**/*.{ts,tsx}"],
     rules: {
+      "guardrails/module-boundaries": "error",
       "no-restricted-imports": [
         "error",
         {
           paths: [
             ...OFFLINE_NETWORK_PACKAGES,
             ...ADR_0008_BANNED_IMPORTS,
+            SQLITE_ADAPTER_BOUNDARY_IMPORT,
             {
               name: "@/registry",
               message:

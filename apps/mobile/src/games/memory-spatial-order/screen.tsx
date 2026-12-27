@@ -1,15 +1,3 @@
-/**
- * Lantern Order (`memory-spatial-order`) — Simultaneous Spatial-Order Recall screen.
- *
- * Blossom Lanterns courtyard grid (`4×4` on tiers 0..4, `5×5` on upper tiers):
- *  - Study phase illuminates all numbered lanterns (`1..count`) simultaneously
- *    with a live countdown bar and "Hide Lanterns" skip control.
- *  - Recall phase masks every occupied lantern into an identical glowing orb
- *    while empty stones stay dimmed and non-interactive.
- *  - Tapping the next expected lantern illuminates its number in emerald; a
- *    mistap reveals the missed target in amber and the tapped lantern in crimson
- *    before advancing cleanly with partial accuracy recorded.
- */
 import { Eye, Flame, Hash, Sparkles, Timer, Zap } from 'lucide-react-native';
 import {
   useCallback,
@@ -88,9 +76,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface LanternOrderScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -103,7 +89,6 @@ type LanternCellVisual =
   | 'missed'
   | 'revealed';
 
-/** Glowing masked Blossom Lantern orb displayed during recall. */
 function MaskedLanternOrbSvg({
   shellColor,
   glowColor,
@@ -138,7 +123,6 @@ function MaskedLanternOrbSvg({
   );
 }
 
-/** Subtle lantern frame backdrop behind visible numerals during study / feedback. */
 function LanternHaloBackdropSvg({
   rimColor,
   glowColor,
@@ -400,11 +384,6 @@ const TUTORIAL_STEP_1: TutorialBoardSpec = Object.freeze({
   promptRecall: 'Tap all 4 masked lanterns in order: 1 → 2 → 3 → 4.',
 });
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`:
- *  - Step 0: 3-lantern `1-2-3` study → tap in ascending order.
- *  - Step 1: 4-lantern `1-2-3-4` quick recall.
- */
 function LanternOrderTutorial({
   onComplete,
   onSkip,
@@ -668,14 +647,12 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastTapFeedback?.kind, state.lastTapFeedback?.seq]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe study countdown timer.
   useGameInterval(
     state.phase === 'study' && !state.paused,
     () => {
@@ -695,7 +672,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief reveal beat after clearing or missing a round.
   useGameTimeout(
     state.phase === 'feedback' && !state.paused,
     () => {
@@ -713,7 +689,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
     [state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -972,7 +947,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live courtyard telemetry strip */}
           <View style={styles.telemetryRow}>
             {isStudy ? (
               <View
@@ -1077,7 +1051,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
             </View>
           </View>
 
-          {/* Study countdown bar */}
           {isStudy ? (
             <View
               testID={testId(GAME_ID, 'study-bar')}
@@ -1094,7 +1067,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
             </View>
           ) : null}
 
-          {/* Blossom Lanterns Courtyard Grid */}
           <Animated.View
             testID={testId(GAME_ID, 'lantern-grid')}
             style={[
@@ -1167,7 +1139,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
               </View>
             ))}
 
-            {/* Round outcome overlay banner */}
             {isFeedback && state.lastRoundOutcome !== null ? (
               <View
                 testID={testId(GAME_ID, 'round-outcome')}
@@ -1191,7 +1162,6 @@ export default function LanternOrderScreen(props: LanternOrderScreenProps = {}) 
             ) : null}
           </Animated.View>
 
-          {/* Optional "Hide Lanterns" skip control during study */}
           {isStudy ? (
             <Pressable
               testID={testId(GAME_ID, 'ready-now')}

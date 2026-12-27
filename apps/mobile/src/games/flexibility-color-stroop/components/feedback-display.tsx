@@ -1,11 +1,3 @@
-/**
- * FeedbackDisplay — Calm Sage / Amber / Crimson Verdict Banner for Color Stroop.
- *
- * Clean 1px hairline banner with muted sage on correct answers, muted amber on
- * timeout, and muted crimson on wrong answers — paired with a crisp circular
- * vector badge (`AppIcon size={18}`), clear verbal headline, and a tabular
- * JetBrainsMono response-time chip. Respects `usePrefersReducedMotion()`.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -18,7 +10,6 @@ interface FeedbackDisplayProps {
   correct: boolean;
   correctAnswer: string;
   responseTimeMs: number;
-  /** True when the round ended by stimulus timeout (no answer was given). */
   timedOut?: boolean;
   testID?: string;
 }

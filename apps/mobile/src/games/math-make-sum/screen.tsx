@@ -1,14 +1,3 @@
-/**
- * Sum Forge (`math-make-sum`) — Tactile Subset-Sum Grid Puzzle screen.
- *
- * Clockwork Foundry stage:
- *  - Sculpted Clockwork Furnace banner displaying the bold TARGET sum,
- *    live SELECTED SUM gauge (`selected / target`), forge countdown bar,
- *    and a high-contrast `Clear` control (MIN_TOUCH_TARGET floor).
- *  - 3×3 or 4×3 grid of sculpted metallic ingot tiles (`minHeight: 58`) with
- *    warm brass/bronze positive ingots and cool cobalt negative cooling ingots.
- *  - Instant emerald forge ignition when ANY subset of >= 2 ingots equals target.
- */
 import {
   Check,
   Flame,
@@ -113,18 +102,12 @@ const TUTORIAL_TILES: readonly IngotTile[] = [
 
 export interface SumForgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type IngotVisualTone = 'idle' | 'selected' | 'cleared' | 'solution-hint';
 
-/**
- * Clockwork Furnace Banner — displays the bold TARGET sum, live SELECTED SUM
- * gauge (`selected / target`), forge cooling timer bar, and `Clear` button.
- */
 function ClockworkFurnaceBanner({
   target,
   selectedSum,
@@ -221,7 +204,6 @@ function ClockworkFurnaceBanner({
           borderBottomColor: lipColor,
         },
       ]}>
-      {/* Subtle riveted brass clockwork backdrop */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -251,7 +233,6 @@ function ClockworkFurnaceBanner({
       </View>
 
       <View style={styles.furnaceTopRow}>
-        {/* Bold Target Readout */}
         <View style={styles.furnaceTargetBlock}>
           <Text
             style={[
@@ -278,7 +259,6 @@ function ClockworkFurnaceBanner({
           </View>
         </View>
 
-        {/* Live Selected Sum Readout */}
         <View style={styles.furnaceGaugeBlock}>
           <Text
             style={[
@@ -298,7 +278,6 @@ function ClockworkFurnaceBanner({
           </Text>
         </View>
 
-        {/* Tactile Clear Button (minHeight >= 44) */}
         <Pressable
           testID={clearTestID}
           accessibilityRole="button"
@@ -333,7 +312,6 @@ function ClockworkFurnaceBanner({
         </Pressable>
       </View>
 
-      {/* Live Sum Fill Gauge */}
       <View style={[styles.gaugeTrack, { backgroundColor: t.track }]}>
         <View
           style={[
@@ -346,7 +324,6 @@ function ClockworkFurnaceBanner({
         />
       </View>
 
-      {/* Per-round Forge Heat Countdown Bar */}
       {timerProgress !== null ? (
         <View
           testID={timerTestID}
@@ -363,7 +340,6 @@ function ClockworkFurnaceBanner({
         </View>
       ) : null}
 
-      {/* Instant Cleared / Cooled Feedback Pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -391,9 +367,6 @@ function ClockworkFurnaceBanner({
   );
 }
 
-/**
- * Sculpted Metallic Ingot Tile (`minHeight: 58`, 3D tactile bottom lip).
- */
 function IngotTileButton({
   tile,
   tone,
@@ -498,7 +471,6 @@ function IngotTileButton({
           ],
         },
       ]}>
-      {/* Corner forged rivet / cooling glyph */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -527,10 +499,6 @@ function IngotTileButton({
   );
 }
 
-/**
- * Interactive guided tutorial mounted inside `<TutorialFrame>`:
- * Small 2×2 ingot grid `[4, 7, 9, 11]` with target `15` -> tap `4` and `11`.
- */
 function SumForgeTutorial({
   onComplete,
   onSkip,
@@ -755,14 +723,12 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback?.kind, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round forge cooling timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -782,7 +748,6 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before forging the next ingot board.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'cleared' ? CLEARED_FEEDBACK_MS : TIMEOUT_FEEDBACK_MS;
 
@@ -803,7 +768,6 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1095,7 +1059,6 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1150,7 +1113,6 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Clockwork Furnace Target + Live Selected Sum + Timer + Clear */}
           <ClockworkFurnaceBanner
             target={currentRound.target}
             selectedSum={selectedSum}
@@ -1174,7 +1136,6 @@ export default function SumForgeScreen(props: SumForgeScreenProps = {}) {
             t={t}
           />
 
-          {/* Sculpted 3×3 or 4×3 Clockwork Ingot Grid */}
           <Animated.View
             testID={testId(GAME_ID, 'ingot-grid')}
             style={[

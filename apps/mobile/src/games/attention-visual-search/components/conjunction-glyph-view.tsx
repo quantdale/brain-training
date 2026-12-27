@@ -1,19 +1,3 @@
-/**
- * ConjunctionGlyph — CVD-safe SVG renderer for Treisman conjunction search.
- *
- * Kept in a dedicated presentation module (separate from the generator-imported
- * `SEARCH_SHAPES` / `SEARCH_TONES` constants in `conjunction-glyph.tsx`) so
- * pure visual/a11y fixes never perturb challenge-identity provenance.
- *
- * Fixes:
- * - Light/Dark palette detection uses WCAG relative luminance (`< 0.5`) rather
- *   than `theme.surface !== '#FFFFFF'`, so Atelier Light (`#FFFDF9`) activates
- *   `TONE_PALETTE_LIGHT` (fixing 1.6:1 amber contrast).
- * - Diagonal stripes on `magenta` shapes are clipped via SVG `<ClipPath>` so
- *   stripes never protrude past triangles or diamonds.
- * - `importantForAccessibility` lives on the wrapping `<View>` rather than
- *   `<Svg>` to prevent invalid React Web DOM prop warnings.
- */
 import { memo, useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Polygon, Rect } from 'react-native-svg';
@@ -35,10 +19,6 @@ export const TONE_PALETTE_DARK: Record<SearchTone, { fill: string; detail: strin
   magenta: { fill: '#E879F9', detail: '#2E0936' },
 };
 
-/**
- * Determine whether a theme surface hex is dark using WCAG relative luminance
- * rather than comparing against `#FFFFFF` (Atelier Light uses warm `#FFFDF9`).
- */
 export function isDarkSurface(surfaceHex: string): boolean {
   try {
     return relativeLuminance(surfaceHex) < 0.5;
@@ -89,7 +69,6 @@ export const ConjunctionGlyph = memo(function ConjunctionGlyph({
 
         {renderShapePrimitive(item.shape, palette.fill)}
 
-        {/* Non-color pattern channel per tone: cobalt=solid, amber=inner ring, magenta=diagonal stripes */}
         {item.tone === 'amber' ? (
           <Circle
             cx={20}

@@ -1,15 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Symbol Tracker game.
- *
- * Three steps: a short explanation, a live demo on a small real board (a
- * deterministic round the player must track through the scramble; a wrong tap
- * offers a retry), and a completion screen. Completion marks the tutorial done
- * via the tutorial lifecycle; a dev-only skip button (rendered by the parent
- * only in dev builds) uses the QA skip path.
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R pattern);
- * mechanics stay local.
- */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -23,7 +11,6 @@ import { GAME_ID } from '../types';
 import { Board } from './board';
 import type { CellVisualState } from './cell';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'attention-symbol-tracker-tutorial-demo-v1';
 const DEMO_GRID_SIZE = 9;
 const DEMO_TOKEN_COUNT = 4;
@@ -35,7 +22,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -93,7 +79,6 @@ interface DemoBoardProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows the tracked symbols, scrambles, validates the picks. */
 function DemoBoard({ onDone, onSkip }: DemoBoardProps) {
   const demo = useMemo(
     () =>
@@ -128,7 +113,6 @@ function DemoBoard({ onDone, onSkip }: DemoBoardProps) {
     if (symbolId === undefined || symbolId < 0) {
       return;
     }
-    // A repeated native delivery must not undo a pick; a new press may toggle it.
     const nativePress = event?.nativeEvent;
     if (nativePress != null) {
       if (deliveredPresses.current.has(nativePress)) return;

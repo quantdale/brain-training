@@ -1,15 +1,3 @@
-/**
- * Word Forge (`language-compound-forge`) — Library Observatory Mednick
- * compound-word bridge screen.
- *
- * - Sculpted parchment forge stage: 3 clue medallions linked by converging
- *   forge rails to a glowing `?` target medallion that locks in the forged
- *   bridge word and reveals all 3 joined compounds on feedback.
- * - 2x2 sculpted 3D word choice grid (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- * - Countdown progress bar, streak flame, adaptive level badge, and live
- *   mean correct reaction time.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   Check,
   Flame,
@@ -99,19 +87,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface WordForgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Library Observatory stage displaying 3 sculpted parchment clue medallions
- * linked by forge rails to a glowing `?` target medallion, revealing the
- * forged answer and all 3 joined compounds on feedback.
- */
 function ObservatoryForgeStage({
   clues,
   revealedAnswer,
@@ -218,7 +199,6 @@ function ObservatoryForgeStage({
           borderBottomColor: stageLip,
         },
       ]}>
-      {/* Top Library Observatory bronze trim */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -228,7 +208,6 @@ function ObservatoryForgeStage({
         <View style={[styles.trimCap, { backgroundColor: trimCapColor }]} />
       </View>
 
-      {/* 3 sculpted parchment clue medallions */}
       <View style={styles.cluesRow}>
         {clues.map((clue, idx) => (
           <View
@@ -257,7 +236,6 @@ function ObservatoryForgeStage({
         ))}
       </View>
 
-      {/* Converging forge rails linking the 3 medallions to the target */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -273,7 +251,6 @@ function ObservatoryForgeStage({
         </View>
       </View>
 
-      {/* Glowing `?` target medallion (reveals forged linking word on feedback) */}
       <View
         testID={targetTestID}
         style={[
@@ -303,7 +280,6 @@ function ObservatoryForgeStage({
         </Text>
       </View>
 
-      {/* Feedback strip revealing the 3 forged compounds */}
       {feedbackKind !== null && examples !== null ? (
         <View
           testID={feedbackTestID}
@@ -362,7 +338,6 @@ function ObservatoryForgeStage({
         </View>
       ) : null}
 
-      {/* Bottom Library Observatory bronze trim */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -375,10 +350,6 @@ function ObservatoryForgeStage({
   );
 }
 
-/**
- * Sculpted 3D word choice tile inside the 2x2 grid
- * (`minHeight: Math.max(MIN_TOUCH_TARGET, 58)`).
- */
 function ForgeChoiceTile({
   label,
   index,
@@ -493,11 +464,6 @@ function ForgeChoiceTile({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: `TOOTH · PAINT · HAIR` -> `BRUSH`
- *   - Step 1: `SNOW · BASKET · BASE` -> `BALL`
- */
 function WordForgeTutorial({
   onComplete,
   onSkip,
@@ -740,14 +706,12 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -771,7 +735,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat displaying all 3 forged compounds before advancing.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -792,7 +755,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -938,7 +900,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1072,7 +1033,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive level, Mean correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1142,7 +1102,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
             </View>
           </View>
 
-          {/* Countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1157,7 +1116,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
             />
           </View>
 
-          {/* Library Observatory forge stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1177,7 +1135,6 @@ export default function WordForgeScreen(props: WordForgeScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 2x2 sculpted word choice grid */}
           <View style={styles.choiceGrid} testID={testId(GAME_ID, 'choices')}>
             <View style={styles.choiceRow}>
               {[0, 1].map((idx) => (

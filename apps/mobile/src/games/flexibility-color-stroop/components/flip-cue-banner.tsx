@@ -1,10 +1,3 @@
-/**
- * FlipCueBanner — Clean Rule-Shift Banner for Color Stroop.
- *
- * Crisp 1px hairline card with muted violet (`t.violet`) for INK rules and
- * muted amber (`t.amber`) for WORD rules, making mid-session rule inversions
- * unmistakable without neon glow or chunky lips.
- */
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -65,7 +58,6 @@ export function FlipCueBanner({ newRule, testID }: FlipCueBannerProps) {
       ]}
       testID={testID}
       accessibilityLabel={`Rule changed. Now answer the ${ruleLabel}.`}>
-      {/* Quiet top rule accent line */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[styles.topBar, { pointerEvents: 'none', backgroundColor: accent }]}

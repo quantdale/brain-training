@@ -1,10 +1,3 @@
-/**
- * Board — responsive square grid hosting symbol `Cell`s.
- *
- * The grid is always square (`gridSize` cells, side = sqrt(gridSize)); cell
- * padding keeps the aspect-ratio cells flush without overflowing the row.
- * `board` maps each cell index to the symbol id it displays (or `EMPTY`).
- */
 import { memo } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -16,9 +9,7 @@ import type { CellVisualState } from './cell';
 
 export interface BoardProps {
   gridSize: number;
-  /** Symbol id per cell (-1 empty); drives each cell's glyph + label. */
   board: readonly number[];
-  /** Semantic testID of the board container. */
   testID: string;
   visualFor: (index: number) => CellVisualState;
   disabled?: boolean;

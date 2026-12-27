@@ -1,15 +1,3 @@
-/**
- * Word Rush (`speed-category-dash`) — Coral Currents Speed + Language game screen.
- *
- * High-speed semantic category sorting:
- *  - Top opposing bin header banner (`LEFT BIN` vs `RIGHT BIN`) shifts cleanly
- *    between semantic blocks with a crisp `"NEW BINS"` badge on transitions.
- *  - Center Coral Currents reef card flashes surging words in bold display type.
- *  - Bottom 3D tactile paddles (`minHeight: 68`, `onPressIn` with double-fire
- *    guard + Web ArrowLeft/ArrowRight shortcuts) sort each word instantaneously.
- *  - Seen-item LRU deck rotates fresh category pairs across sessions, backed by
- *    a real 7-step 3-up/1-down Adaptive staircase.
- */
 import {
   ArrowLeft,
   ArrowRight,
@@ -113,16 +101,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface CategoryDashScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Top opposing semantic bin header banner (`LEFT BIN` vs `RIGHT BIN`).
- * Flashes a crisp `"NEW BINS"` badge whenever the semantic category pair shifts.
- */
 function CategoryBinBanner({
   leftLabel,
   rightLabel,
@@ -222,9 +204,6 @@ function CategoryBinBanner({
   );
 }
 
-/**
- * Coral Currents reef-card stage flashing the surging word to classify.
- */
 function ReefWordStage({
   word,
   feedbackKind,
@@ -349,7 +328,6 @@ function ReefWordStage({
         <Circle cx={268} cy={22} r={3} fill="#FFFFFF" opacity={0.45} />
       </Svg>
 
-      {/* Center sculpted reef card holding the surging word */}
       <View
         style={[
           styles.promptCard,
@@ -384,7 +362,6 @@ function ReefWordStage({
         </Text>
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -414,10 +391,6 @@ function ReefWordStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D semantic sort paddle (`minHeight: 68`) with instant `onPressIn`
- * and a double-fire guard so trailing `onPress` events are ignored.
- */
 function CategoryPaddle({
   side,
   label,
@@ -612,11 +585,6 @@ function CategoryPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: `Falcon` -> tap LIVING
- * - Step 1: `Kettle` -> tap OBJECT
- */
 function CategoryDashTutorial({
   onComplete,
   onSkip,
@@ -778,7 +746,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
     [tutorialStore],
   );
 
-  // Subtle card surge & miss-shake animations (native driver disabled on web).
   const [cardScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -841,14 +808,12 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -872,7 +837,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before surging in the next word.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -896,7 +860,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1053,7 +1016,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (ArrowLeft / A = Left bin, ArrowRight / D = Right bin).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1172,7 +1134,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1249,7 +1210,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1266,7 +1226,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
             />
           </View>
 
-          {/* Opposing semantic bin header banner + NEW BINS shift badge */}
           <CategoryBinBanner
             leftLabel={currentTrial.leftLabel}
             rightLabel={currentTrial.rightLabel}
@@ -1274,7 +1233,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
             t={t}
           />
 
-          {/* Coral Currents Reef-Card Word Stage */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1289,7 +1247,6 @@ export default function CategoryDashScreen(props: CategoryDashScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* Tactile 3D semantic sort paddles */}
           <CategoryPaddleRow
             leftLabel={currentTrial.leftLabel}
             rightLabel={currentTrial.rightLabel}

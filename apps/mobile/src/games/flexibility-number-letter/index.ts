@@ -1,6 +1,3 @@
-/**
- * Glyph Shift (`flexibility-number-letter`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

@@ -1,14 +1,3 @@
-/**
- * Syntax Craft (`language-grammar-polish`) — Cloud Pagoda precision grammar & usage screen.
- *
- * - Cloud Pagoda editorial manuscript card displaying a concise sentence with a
- *   glowing inline pill blank (`[ ____ ]`) that fills in emerald or coral on
- *   feedback alongside the editorial `ruleTip`.
- * - Four sculpted 3D tactile choice buttons (`minHeight: 54`, `borderBottomWidth: 4`)
- *   with spring press physics.
- * - Real 6-level 2-up/1-down adaptive staircase + Seen-Item LRU deck.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   Check,
   Flame,
@@ -100,19 +89,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface SyntaxCraftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Cloud Pagoda editorial manuscript card displaying the sentence with a
- * glowing inline pill blank (`[ ____ ]`) that illuminates emerald or coral
- * on feedback alongside the concise grammar `ruleTip`.
- */
 function PagodaEditorialCard({
   before,
   after,
@@ -190,7 +172,6 @@ function PagodaEditorialCard({
           borderBottomColor: cardLip,
         },
       ]}>
-      {/* Top Cloud Pagoda scroll rod */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -200,7 +181,6 @@ function PagodaEditorialCard({
         <View style={[styles.scrollRodCap, { backgroundColor: rodCapColor }]} />
       </View>
 
-      {/* Editorial grammar-family pill */}
       <View
         testID={categoryTestID}
         style={[
@@ -220,7 +200,6 @@ function PagodaEditorialCard({
         </Text>
       </View>
 
-      {/* Editorial sentence with inline glowing blank pill */}
       <View style={styles.sentenceWrap}>
         <Text
           testID={sentenceTestID}
@@ -248,7 +227,6 @@ function PagodaEditorialCard({
         </Text>
       </View>
 
-      {/* Editorial ruleTip feedback strip */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -295,7 +273,6 @@ function PagodaEditorialCard({
         </View>
       ) : null}
 
-      {/* Bottom Cloud Pagoda scroll rod */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -308,9 +285,6 @@ function PagodaEditorialCard({
   );
 }
 
-/**
- * Sculpted 3D grammar choice button (`minHeight: 54`, `borderBottomWidth: 4`).
- */
 function ChoiceKeycap({
   label,
   index,
@@ -425,11 +399,6 @@ function ChoiceKeycap({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: `"There are ___ clouds today."` -> `fewer`
- *   - Step 1: `"The new rule will ___ everyone."` -> `affect`
- */
 function SyntaxCraftTutorial({
   onComplete,
   onSkip,
@@ -655,14 +624,12 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -686,7 +653,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the editorial ruleTip before next sentence.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -707,7 +673,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -854,7 +819,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -990,7 +954,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1060,7 +1023,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Editorial countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1075,7 +1037,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
             />
           </View>
 
-          {/* Cloud Pagoda editorial card with inline blank */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1096,7 +1057,6 @@ export default function SyntaxCraftScreen(props: SyntaxCraftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 sculpted 3D tactile choice buttons */}
           <View style={styles.choicesStack} testID={testId(GAME_ID, 'choices')}>
             {currentRound.choices.map((choiceLabel, idx) => (
               <ChoiceKeycap

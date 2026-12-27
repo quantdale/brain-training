@@ -1,12 +1,3 @@
-/**
- * Quests/achievements engine (campaign 003, WP-3A, constitution §18).
- *
- * Pure evaluation + reward application; no UI. The orchestrator seeds
- * `QUEST_DEFINITIONS_V1` at startup (`quests.upsertDefinition(
- * toDbQuestDefinition(d))`), builds session snapshots from the session repo,
- * persists progress via `quests.recordProgress` when it changes, and calls
- * `applyQuestReward` when the player claims.
- */
 export type {
   QuestId,
   QuestKind,
@@ -36,7 +27,6 @@ export {
 } from './active';
 export { applyQuestReward, toDbQuestDefinition, QuestNotCompleteError } from './rewards';
 export type { QuestRewardResult } from './rewards';
-// Engagement V2 (campaign 010 / W12): refresh timing + history summaries.
 export { nextRefreshAt, msUntilRefresh } from './refresh';
 export { summarizeQuestHistory } from './history';
 export type { QuestHistorySummary } from './history';

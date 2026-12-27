@@ -1,21 +1,3 @@
-/**
- * Export: read the authoritative local snapshot from the live database and
- * wrap it in a versioned, checksummed backup envelope.
- *
- * Reads run inside one read transaction so the snapshot is internally
- * consistent. Raw SQL is used (not the repository accessors) so we capture
- * every column the export needs — notably the ledger `operation_id`, which the
- * repository's `LedgerEntry` omits but which import deduplication relies on.
- *
- * Campaign 010 (debt D2): serialization is SINGLE-PASS. The legacy pipeline
- * canonicalized the whole envelope twice (once for the checksum, once for the
- * output text — measured ~2.4s frozen JS @5k sessions) and deep-copied every
- * value along the way. `serializeEnvelopeWithChecksum` now walks the payload
- * once, streaming canonical chunks into BOTH the output text and an
- * incremental SHA-256, so export costs one walk, zero deep copies, and one
- * hash. Output bytes are identical to the legacy writer.
- */
-
 import { LOCAL_PROFILE_ID, SCHEMA_VERSION, type AppDatabase } from '@/db';
 import { localDateForTimestamp } from '@/platform/local-calendar';
 import { canonicalChunks, writeCanonicalJson } from './canonical-json';
@@ -44,16 +26,12 @@ import {
 } from './types';
 
 export interface ExportOptions {
-  /** Source app version string for provenance (optional). */
   appVersion?: string;
-  /** Injectable clock (Unix epoch ms) for deterministic tests. */
   now?: () => number;
 }
 
 const RAW_SELECT = {
   profile: `SELECT id, display_name, settings_json, created_at, updated_at FROM profile WHERE id = ?`,
-  // Restore inserts in array order. Workout ownership uses first persisted,
-  // not earliest wall time, so preserve relative row order across devices.
   sessions: `SELECT * FROM game_sessions ORDER BY rowid ASC`,
   domainRatings: `SELECT domain, rating, sessions, updated_at FROM domain_ratings ORDER BY domain ASC`,
   ratingHistory: `SELECT session_id, domain, delta, rating_after, created_at FROM rating_history ORDER BY id ASC`,
@@ -87,13 +65,6 @@ function parseGameIds(text: string | null): string[] {
   return [];
 }
 
-/**
- * Durable skip record (073 §3). Mirrors db/workout.ts's `parseSkippedIndices`:
- * out-of-range and non-integer entries are dropped, duplicates collapsed, and
- * a malformed cell degrades to "no skips" instead of fabricating a skip for a
- * leg the player played. Bound against the leg count so a corrupt cell can
- * never round-trip an over-bound index back into a fresh install.
- */
 function parseSkippedIndices(text: string | null | undefined): number[] {
   const parsed = parseJson(text, null);
   if (!Array.isArray(parsed)) {
@@ -129,15 +100,8 @@ interface RawSessionRow {
   duration_ms: number;
 }
 
-/**
- * Capture the full authoritative snapshot from `db`. Runs inside a read
- * transaction so the returned data is a consistent point-in-time view.
- */
 export async function readSnapshot(db: AppDatabase): Promise<BackupData> {
   return db.transaction(async (txn) => {
-    // The profile table is expected to be a singleton, but selecting by the
-    // canonical id keeps export safe even if a hand-edited/legacy database
-    // contains an invisible foreign profile row.
     const profileRow = await txn.get<RawProfileRow>(RAW_SELECT.profile, [LOCAL_PROFILE_ID]);
     const profile: BackupProfile | null = profileRow
       ? {
@@ -255,8 +219,6 @@ export async function readSnapshot(db: AppDatabase): Promise<BackupData> {
         metadata_json: string | null;
       }>(RAW_SELECT.workouts)
     ).map((r) => {
-      // Parsed Workout V3 provenance (schema v12). Malformed cells degrade to
-      // null exactly like the db reader does — provenance is never load-bearing.
       const rawMetadata: unknown = parseJson(r.metadata_json, null);
       const metadata =
         rawMetadata !== null &&
@@ -269,9 +231,6 @@ export async function readSnapshot(db: AppDatabase): Promise<BackupData> {
         gameIds: parseGameIds(r.game_ids_json),
         status: r.status,
         currentIndex: r.current_index,
-        // 073 §3 durable skip record (schema v13). Parsed defensively exactly
-        // like the db reader: a malformed cell degrades to "no skips" rather
-        // than fabricating a skip for a leg the player played.
         skippedIndices: parseSkippedIndices(r.skipped_indices_json),
         rerollAttempt: r.reroll_attempt,
         seedVersion: r.seed_version,
@@ -368,11 +327,6 @@ export async function readSnapshot(db: AppDatabase): Promise<BackupData> {
   });
 }
 
-/**
- * Build the checksum-protected manifest summarizing `data` (campaign 010
- * metadata improvement). Derived purely from the snapshot so it is always
- * consistent with the envelope it ships in.
- */
 export function buildBackupManifest(data: BackupData): BackupManifest {
   const sections: BackupSectionCounts = {
     gameSessions: data.gameSessions.length,
@@ -410,42 +364,14 @@ export function buildBackupManifest(data: BackupData): BackupManifest {
   };
 }
 
-/** Envelope minus its `checksum` — the exact input the checksum is defined over. */
 export type BackupEnvelopePayload = Omit<BackupEnvelope, 'checksum'>;
 
-/** Result of the single-pass envelope serialization. */
 export interface SerializedBackupText {
-  /** Canonical envelope text, `checksum` member included (this is THE export text). */
   text: string;
-  /** Checksum over the canonical payload (everything except `checksum`). */
   checksum: string;
-  /**
-   * The same text as emitted chunks (`chunks.join('') === text`). Callers that
-   * stream to a file can consume these directly and skip materializing the
-   * joined string at all.
-   */
   chunks: string[];
 }
 
-/**
- * Serialize an envelope payload to canonical text AND compute its checksum in
- * ONE pass over the data.
- *
- * Byte contract: `text` is exactly what the legacy two-step writer produced —
- * `canonicalString({ ...payload, checksum })` where
- * `checksum === computeChecksum(canonicalString(payload))`. The trick: the
- * `checksum` member participates in top-level key ordering from the start, but
- * its VALUE is emitted as an empty placeholder chunk that is filled in after
- * the digest, and NONE of its tokens enter the hash.
- *
- * Campaign 011 regression guard (checksum comma bug): output text and digest
- * input diverge around `checksum` (`A,CHECKSUM,B` in the text hashes as
- * `A,B`). Output commas are emitted at every member boundary; only commas
- * tying two PAYLOAD members together enter the digest. Hashing a checksum-
- * adjacent comma (or dropping an output comma after a leading `checksum`)
- * either corrupts every export's digest or emits unparseable JSON — both were
- * real regressions during this fix, now pinned by serializer.test.ts.
- */
 export function serializeEnvelopeWithChecksum(
   payload: BackupEnvelopePayload,
 ): SerializedBackupText {
@@ -453,19 +379,15 @@ export function serializeEnvelopeWithChecksum(
   const chunks: string[] = [];
   let checksumValueIndex = -1;
 
-  // Hashed emit: chunk goes into the output text AND the checksum input.
   const emitHashed = (chunk: string) => {
     chunks.push(chunk);
     hasher.update(chunk);
   };
-  // Unhashed emit: output-text-only (the checksum member itself).
   const emitTextOnly = (chunk: string) => {
     chunks.push(chunk);
   };
 
   const record = payload as unknown as Record<string, unknown>;
-  // Undefined-valued members are dropped from both text and hash, matching
-  // JSON.stringify semantics of the legacy writer.
   const keys = Object.keys(record).filter((k) => record[k] !== undefined);
   if (!keys.includes('checksum')) {
     keys.push('checksum');
@@ -473,28 +395,20 @@ export function serializeEnvelopeWithChecksum(
   keys.sort();
 
   emitHashed('{');
-  let hashedMembers = 0; // payload members emitted into the hash so far
+  let hashedMembers = 0;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (key === 'checksum') {
-      // Output-text-only member. Its preceding comma (if any) separates two
-      // output members but does NOT exist in the hashed legacy payload text;
-      // never feed it to the hasher.
       if (i > 0) {
         emitTextOnly(',');
       }
       emitTextOnly('"checksum"');
       emitTextOnly(':');
       checksumValueIndex = chunks.length;
-      emitTextOnly(''); // placeholder, replaced with the digest below
+      emitTextOnly('');
       continue;
     }
     if (i > 0) {
-      // Output text ALWAYS needs this comma. Whether it is also hashed
-      // depends on the legacy payload text (`A,CHECKSUM,B` hashes as `A,B`):
-      // only a comma tying this member to a PRECEDING PAYLOAD member enters
-      // the digest. When `checksum` sorts first, the comma exists solely in
-      // the output and must stay out of the hash.
       if (hashedMembers > 0) {
         emitHashed(',');
       } else {
@@ -532,15 +446,6 @@ function buildExportPayload(data: BackupData, options: ExportPayloadOptions): Ba
   };
 }
 
-/**
- * Produce a complete, checksummed backup envelope from the live database.
- * The returned object is JSON-serializable; `serializeBackup` turns it into
- * the on-disk text form with a deterministic layout.
- *
- * Prefer {@link exportLocalDataBundle} when the caller also needs the text:
- * it reuses the SAME single serialization pass instead of walking the data a
- * second time.
- */
 export async function exportLocalData(
   db: AppDatabase,
   options: ExportOptions = {},
@@ -552,21 +457,11 @@ export async function exportLocalData(
   return { ...payload, checksum };
 }
 
-/** Envelope + ready-to-share text produced by ONE snapshot + ONE serialization pass. */
 export interface ExportedBackupBundle {
   envelope: BackupEnvelope;
-  /**
-   * Canonical on-disk/share text. Identical to `serializeBackup(envelope)` —
-   * just computed without a second full pass over the data.
-   */
   text: string;
 }
 
-/**
- * Single-pass variant of {@link exportLocalData} that also returns the
- * serialized backup text. This is the memory- and CPU-conscious path for the
- * production export flow (large backups are walked exactly once).
- */
 export async function exportLocalDataBundle(
   db: AppDatabase,
   options: ExportOptions = {},
@@ -578,11 +473,6 @@ export async function exportLocalDataBundle(
   return { envelope: { ...payload, checksum }, text };
 }
 
-/**
- * Serialize an envelope to deterministic, stable text (sorted keys, no extra
- * whitespace). Single-pass since campaign 010: no intermediate deep copy, and
- * the already-stored `checksum` is emitted verbatim (never recomputed).
- */
 export function serializeBackup(envelope: BackupEnvelope): string {
   return canonicalChunks(envelope).join('');
 }

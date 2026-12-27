@@ -1,6 +1,3 @@
-/**
- * Symmetry Trace (`spatial-path-mirror`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

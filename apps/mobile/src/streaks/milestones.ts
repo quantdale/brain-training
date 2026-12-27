@@ -1,26 +1,12 @@
-/**
- * Streak milestones (engagement-cosmetics wave, constitution §18).
- *
- * Milestones are permanent honors tied to the player's BEST streak (the
- * `longest` run), so once reached they stay reached even if the current streak
- * later breaks. Some milestones also confer a cosmetic reward (see
- * `src/cosmetics`) — the cosmetic's own unlock rule references the milestone
- * day count, so ownership is derived, never stored.
- *
- * Pure: every helper is a function of inputs, no db access.
- */
 import type { StreakState } from './types';
 
 export interface StreakMilestone {
   id: string;
-  /** Streak length (in days) that reaches this milestone. */
   days: number;
   label: string;
   description: string;
-  /** Optional one-time reward granted when first reached (constitution §17). */
   rewardXp?: number;
   rewardCurrency?: number;
-  /** Optional cosmetic id conferred when reached (see `src/cosmetics`). */
   cosmeticId?: string;
 }
 
@@ -86,24 +72,16 @@ export const STREAK_MILESTONES: readonly StreakMilestone[] = [
   } satisfies StreakMilestone),
 ];
 
-/** Milestone ids reached for a given best (longest) streak length. */
 export function reachedMilestones(bestStreak: number): string[] {
   return STREAK_MILESTONES.filter((m) => bestStreak >= m.days).map((m) => m.id);
 }
 
-/** Presentational progress for one milestone against a streak state. */
 export interface MilestoneProgress {
   milestone: StreakMilestone;
   reached: boolean;
-  /** Days remaining until this milestone is reached (0 once reached). */
   remaining: number;
 }
 
-/**
- * Compute per-milestone progress for display. `bestStreak` is normally
- * `state.longest` (permanent honors); pass `state.current` to show
- * progress toward the current run instead.
- */
 export function milestoneProgress(state: StreakState, useCurrent = false): MilestoneProgress[] {
   const best = useCurrent ? state.current : state.longest;
   return STREAK_MILESTONES.map((milestone) => ({
@@ -113,10 +91,6 @@ export function milestoneProgress(state: StreakState, useCurrent = false): Miles
   }));
 }
 
-/**
- * Tolerant read of the `streaks.claimedMilestones` list (ids already rewarded).
- * Missing/garbage → [].
- */
 export function readClaimedMilestones(settings: Record<string, unknown>): string[] {
   const block = settings.streaks;
   if (!block || typeof block !== 'object') {
@@ -129,11 +103,6 @@ export function readClaimedMilestones(settings: Record<string, unknown>): string
   return raw.filter((value): value is string => typeof value === 'string');
 }
 
-/**
- * PURE settings transform: record a milestone as claimed. Returns the next
- * settings object; idempotent (re-claiming an already-claimed id is a no-op).
- * Unrelated settings keys are preserved. The input is not mutated.
- */
 export function markMilestoneClaimed(
   settings: Record<string, unknown>,
   milestoneId: string,

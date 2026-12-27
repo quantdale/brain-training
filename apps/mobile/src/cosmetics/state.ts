@@ -1,9 +1,3 @@
-/**
- * Pure cosmetics state resolution (engagement-cosmetics wave). No db access:
- * every helper transforms the profile `settings` object or derives ownership
- * from a `CosmeticProgression`. The UI persists results via `db.profile.update`
- * (which merges settings) and the economy `purchaseCosmetic`.
- */
 import type {
   CosmeticDef,
   CosmeticProgression,
@@ -14,7 +8,6 @@ import { COSMETIC_SLOTS } from './types';
 
 const EMPTY: CosmeticSettings = { owned: [], equipped: {} };
 
-/** Tolerant read of the `cosmetics` settings block. */
 export function readCosmeticSettings(settings: Record<string, unknown>): CosmeticSettings {
   const block = settings.cosmetics;
   if (!block || typeof block !== 'object') {
@@ -35,7 +28,6 @@ export function readCosmeticSettings(settings: Record<string, unknown>): Cosmeti
   return { owned, equipped };
 }
 
-/** Whether a cosmetic is owned, given progression + persisted purchase state. */
 export function isCosmeticOwned(
   def: CosmeticDef,
   progression: CosmeticProgression,
@@ -55,7 +47,6 @@ export function isCosmeticOwned(
   }
 }
 
-/** PURE settings transform: record a purchased cosmetic as owned (idempotent). */
 export function grantOwned(
   settings: Record<string, unknown>,
   id: string,
@@ -70,7 +61,6 @@ export function grantOwned(
   };
 }
 
-/** PURE settings transform: equip a cosmetic into its slot (idempotent). */
 export function equipCosmetic(
   settings: Record<string, unknown>,
   slot: CosmeticSlot,
@@ -86,7 +76,6 @@ export function equipCosmetic(
   };
 }
 
-/** The default (always-owned) cosmetic for a slot. */
 export function defaultForSlot(
   definitions: readonly CosmeticDef[],
   slot: CosmeticSlot,
@@ -94,10 +83,6 @@ export function defaultForSlot(
   return definitions.find((def) => def.slot === slot && def.unlock.type === 'default');
 }
 
-/**
- * Resolve the equipped cosmetic per slot, falling back to the slot's default
- * when nothing is equipped or the equipped id is not owned.
- */
 export function resolveEquipped(
   definitions: readonly CosmeticDef[],
   settings: Record<string, unknown>,
@@ -114,7 +99,6 @@ export function resolveEquipped(
   return result;
 }
 
-/** Spread the existing `cosmetics` block (or empty) for a settings merge. */
 function asCosmeticsBlock(settings: Record<string, unknown>): Record<string, unknown> {
   const block = settings.cosmetics;
   return block && typeof block === 'object' ? { ...(block as Record<string, unknown>) } : {};

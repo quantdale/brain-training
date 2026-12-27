@@ -3,7 +3,6 @@ import type { LayoutChangeEvent } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 
-/** Static color pegs can shrink; the interactive palette keeps its touch floor. */
 export function useCodePegSize(codeLength: number) {
   const [availableWidth, setAvailableWidth] = useState<number | null>(null);
   const onLayout = useCallback((event: LayoutChangeEvent) => {

@@ -1,17 +1,3 @@
-/**
- * Size Clash — Numerical-Size Stroop Conflict & Rule-Switching screen.
- *
- * Aurora Peaks visual craft:
- *  - Top Rule Banner pairs distinct shape, icon, color, and text for 100%
- *    colorblind safety: Amethyst pill + `#` icon for `BIGGER VALUE` ("Tap the
- *    GREATER NUMBER") and Amber rounded-square badge + maximize icon for
- *    `BIGGER SIZE` ("Tap the PHYSICALLY LARGER numeral").
- *  - Sculpted Aurora Peaks stage hosts two tactile side-by-side numeral cards
- *    (`LEFT` and `RIGHT`, `minHeight: 140`, firing on `onPressIn` with
- *    double-fire guard + Web Left/Right keyboard support).
- *  - One numeral renders HUGE (`fontSize: 58`) while the other renders TINY
- *    (`fontSize: 22`) — an unmistakable ~2.6x physical size ratio.
- */
 import {
   Check,
   Flame,
@@ -114,17 +100,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface SizeClashScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Top Aurora Peaks Rule Banner: distinct pill shape, emblem, color, and cue text.
- *  - `BIGGER VALUE`: Amethyst rounded pill + `#` icon -> "Tap the GREATER NUMBER"
- *  - `BIGGER SIZE`:  Amber squared pill + maximize icon -> "Tap the PHYSICALLY LARGER numeral"
- */
 function AuroraRuleBanner({
   rule,
   isRuleSwitch,
@@ -227,10 +206,6 @@ function AuroraRuleBanner({
 
 type CardTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile sculpted numeral card (`minHeight: 140`, `onPressIn` + double-fire guard).
- * Renders the numeral at either HUGE (`fontSize: 58`) or TINY (`fontSize: 22`).
- */
 function NumeralClashCard({
   side,
   value,
@@ -381,9 +356,6 @@ function NumeralClashCard({
   );
 }
 
-/**
- * Center Aurora Peaks stage hosting the two sculpted side-by-side numeral cards.
- */
 function AuroraSizeClashStage({
   rule,
   leftValue,
@@ -470,7 +442,6 @@ function AuroraSizeClashStage({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Sculpted Aurora Peaks alpine backdrop behind the two cards */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg
           width="100%"
@@ -525,7 +496,6 @@ function AuroraSizeClashStage({
             opacity={0.86}
           />
 
-          {/* Luminous aurora meridian between the two cards */}
           <Line
             x1={160}
             y1={12}
@@ -545,7 +515,6 @@ function AuroraSizeClashStage({
         </Svg>
       </View>
 
-      {/* Side-by-side tactile numeral clash cards (`minHeight: 140`) */}
       <View
         style={styles.cardsRow}
         testID={testId(GAME_ID, cardsPrefix)}>
@@ -575,7 +544,6 @@ function AuroraSizeClashStage({
         />
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -607,11 +575,6 @@ function AuroraSizeClashStage({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: BIGGER VALUE with giant `2` left vs tiny `9` right -> tap Right.
- *  - Step 1: BIGGER SIZE  with giant `2` left vs tiny `9` right -> tap Left.
- */
 function SizeClashTutorial({
   onComplete,
   onSkip,
@@ -836,14 +799,12 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -863,7 +824,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -886,7 +846,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1043,7 +1002,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right arrow & A/D shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1168,7 +1126,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1221,7 +1178,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1240,7 +1196,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
             />
           </View>
 
-          {/* Top Aurora Peaks Rule Banner */}
           <AuroraRuleBanner
             rule={currentRound.rule}
             isRuleSwitch={currentRound.isRuleSwitch}
@@ -1248,7 +1203,6 @@ export default function SizeClashScreen(props: SizeClashScreenProps = {}) {
             t={t}
           />
 
-          {/* Sculpted Aurora Stage with two tactile side-by-side numeral cards */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],

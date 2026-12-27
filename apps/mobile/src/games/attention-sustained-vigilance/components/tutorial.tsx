@@ -1,14 +1,3 @@
-/**
- * Tutorial — interactive 5-trial Go/No-Go practice tutorial for Signal Watch.
- *
- * Three steps:
- * 1. `intro`: concise explanation of the Go/Hold rule (`Stop number: 3`).
- * 2. `practice`: live 5-trial interactive Go/No-Go stream (`[7, 4, 3, 8, 3]`)
- *    with exact `setTimeout` per-trial windows and immediate emerald/amber/danger
- *    feedback. Mistakes replay that trial so the player feels both tapping GO
- *    and inhibiting on the stop number before finishing.
- * 3. `done`: completion confirmation leading directly into play.
- */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -23,12 +12,9 @@ import { GAME_ID } from '../types';
 import type { TrialVerdict } from '../types';
 import { GameButton } from './button';
 
-/** Deterministic 5-trial Go/No-Go practice sequence (3 Go + 2 Stop). */
 export const TUTORIAL_STOP_DIGIT = 3;
 export const TUTORIAL_PRACTICE_TRIALS: readonly number[] = [7, 4, 3, 8, 3];
-/** Generous practice response window (ms) so new players can comfortably react. */
 export const TUTORIAL_WINDOW_MS = 1400;
-/** Brief feedback pause (ms) before advancing or retrying a practice trial. */
 export const TUTORIAL_FEEDBACK_MS = 650;
 
 type TutorialStep = 'intro' | 'practice' | 'done';
@@ -67,7 +53,6 @@ const PRACTICE_FEEDBACK: Readonly<
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -141,7 +126,6 @@ function PracticeStage({ onDone, onSkip }: PracticeStageProps) {
   const isStop = digit === TUTORIAL_STOP_DIGIT;
   const total = TUTORIAL_PRACTICE_TRIALS.length;
 
-  // Exact per-trial response window timeout.
   useEffect(() => {
     if (verdict !== null) return;
     const timer = setTimeout(() => {
@@ -150,7 +134,6 @@ function PracticeStage({ onDone, onSkip }: PracticeStageProps) {
     return () => clearTimeout(timer);
   }, [trialIndex, attempt, verdict, isStop]);
 
-  // Brief feedback window before advancing on a clean trial or retrying on an error.
   useEffect(() => {
     if (verdict === null) return;
     const clean = verdict === 'hit' || verdict === 'correct-hold';

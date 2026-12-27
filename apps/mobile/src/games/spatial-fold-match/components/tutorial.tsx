@@ -1,14 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Spatial Fold Match game.
- *
- * Three steps: a short explanation, a live demo (memorize a small pattern,
- * watch it fold, pick the folded result among two options; a wrong pick
- * offers a retry), and a completion screen. Completion marks the tutorial
- * done via the tutorial lifecycle; a dev-only skip button (rendered by the
- * parent only in dev builds) uses the QA skip path.
- *
- * Migrated to shared `TutorialFrame` + `GameButton`; mechanics stay local.
- */
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,7 +11,6 @@ import { GAME_ID } from '../types';
 import { GridView } from './grid-view';
 import { OptionGrid } from './option-grid';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'spatial-fold-match-tutorial-demo-v1';
 
 const DEMO_ROWS = 3;
@@ -34,7 +22,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -94,9 +81,7 @@ interface DemoFoldProps {
   onSkip?: () => void;
 }
 
-/** One demo run: memorize the source pattern, then pick the folded result. */
 function DemoFold({ onDone, onSkip }: DemoFoldProps) {
-  // Single allowed fold → fully deterministic demo round for the fixed seed.
   const demo = useMemo(
     () =>
       generateRoundData({

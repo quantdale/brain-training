@@ -1,16 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Next in Sequence game.
- *
- * Three steps: a short explanation, a live demo on a real generated puzzle
- * (a deterministic easy arithmetic puzzle the player must solve by tapping
- * the right option; a wrong tap replays the demo), and a completion screen.
- * Completion marks the tutorial done via the tutorial lifecycle; a dev-only
- * skip button (rendered by the parent only in dev builds) uses the QA skip
- * path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal state without any setState-in-effect cascades.
- */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -25,14 +12,12 @@ import { GAME_ID } from '../types';
 import { Option } from './option';
 import { SequenceChips } from './sequence';
 
-/** Deterministic demo seed so the tutorial puzzle is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'logic-tutorial-demo-v1';
 
 type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -101,11 +86,9 @@ interface DemoPuzzleProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows a generated easy puzzle and validates the tap. */
 function DemoPuzzle({ attempt, onWrong, onDone, onSkip }: DemoPuzzleProps) {
   const [wrongIndex, setWrongIndex] = useState<number | null>(null);
 
-  // Deterministic per attempt: same seed always yields the same demo puzzle.
   const puzzle = generatePuzzle({
     rng: createRng(TUTORIAL_DEMO_SEED),
     roundIndex: attempt,
@@ -121,7 +104,6 @@ function DemoPuzzle({ attempt, onWrong, onDone, onSkip }: DemoPuzzleProps) {
     if (index === puzzle.answerIndex) {
       onDone();
     } else {
-      // Show the feedback; the "Try again" button remounts the demo.
       setWrongIndex(index);
     }
   };

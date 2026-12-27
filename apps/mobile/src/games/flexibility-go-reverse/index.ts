@@ -1,6 +1,3 @@
-/**
- * Reverse Trail (`flexibility-go-reverse`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

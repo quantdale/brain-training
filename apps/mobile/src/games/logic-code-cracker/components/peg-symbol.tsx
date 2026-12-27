@@ -1,10 +1,3 @@
-/**
- * PegSymbol — 8 distinct CVD-safe geometric SVG shapes for Code Cracker pegs.
- *
- * Dual-coding every peg (in ColorPicker, CurrentGuess, GuessHistory, and
- * SecretReveal) guarantees players with color-vision deficiency can solve codes
- * using shape identity alone without relying on hue.
- */
 import { memo } from 'react';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 
@@ -20,11 +13,8 @@ export const PEG_SHAPE_NAMES = [
 ] as const;
 
 export interface PegSymbolProps {
-  /** 0-based color/shape index (0–7). */
   colorIndex: number;
-  /** Rendered SVG width/height in dp. */
   size: number;
-  /** Optional testID for accessibility / UI verification. */
   testID?: string;
 }
 

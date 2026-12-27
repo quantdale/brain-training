@@ -1,13 +1,3 @@
-/**
- * Chrono Dial (`math-clock-delta`) — Clockwork Spire analog dial & modular time
- * arithmetic screen.
- *
- * Displays a sculpted 196×196 Clockwork Spire analog clock face alongside a bold
- * signed time-shift plaque (`+ 1 hr 35 min`, `− 50 min`). Players read the
- * interpolated brass hour hand and sleek teal minute hand, compute the exact
- * modulo-720 shifted time, and select the matching answer from 4 plausible
- * time choices.
- */
 import { Check, Clock as ClockIcon, Flame, RotateCcw, RotateCw, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -108,16 +98,10 @@ const MINUTE_TICK_INDICES = Array.from({ length: 60 }, (_, idx) => idx);
 
 export interface ChronoDialScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Sculpted Clockwork Spire 196×196 Analog Dial + Bold Delta Shift Plaque.
- * Uses unique `gradientPrefix` so active stage and tutorial never share SVG ids.
- */
 function ChronoDialStage({
   startMin,
   deltaMin,
@@ -149,7 +133,6 @@ function ChronoDialStage({
   const hourRad = (hourAngle * Math.PI) / 180;
   const minRad = (minuteAngle * Math.PI) / 180;
 
-  // Thick brass hour hand coordinates (smoothly interpolated by minute / 60 * 30 deg).
   const hourTail = 11;
   const hourLen = 43;
   const hx1 = DIAL_CENTER - hourTail * Math.sin(hourRad);
@@ -157,7 +140,6 @@ function ChronoDialStage({
   const hx2 = DIAL_CENTER + hourLen * Math.sin(hourRad);
   const hy2 = DIAL_CENTER - hourLen * Math.cos(hourRad);
 
-  // Sleek long teal minute hand coordinates.
   const minTail = 14;
   const minLen = 65;
   const mx1 = DIAL_CENTER - minTail * Math.sin(minRad);
@@ -165,7 +147,6 @@ function ChronoDialStage({
   const mx2 = DIAL_CENTER + minLen * Math.sin(minRad);
   const my2 = DIAL_CENTER - minLen * Math.cos(minRad);
 
-  // Clockwork Spire atmospheric palette.
   const chamberBg = t.dark ? '#141C3F' : '#FBF0D9';
   const brassLight = t.dark ? '#F9DF96' : '#F4CD73';
   const brassMid = t.dark ? '#D59F3E' : '#C68B28';
@@ -236,7 +217,6 @@ function ChronoDialStage({
         },
       ]}>
       <View style={styles.stageMainRow}>
-        {/* Sculpted 196×196 Clockwork Spire Analog Dial */}
         <View
           accessibilityLabel={`Analog clock showing ${formatClockTime(startMin)}`}
           style={[styles.dialWrap, { width: dialPixelSize, height: dialPixelSize }]}>
@@ -260,7 +240,6 @@ function ChronoDialStage({
               </LinearGradient>
             </Defs>
 
-            {/* Outer sculpted brass bezel */}
             <Circle
               cx={DIAL_CENTER}
               cy={DIAL_CENTER}
@@ -278,7 +257,6 @@ function ChronoDialStage({
               strokeWidth={1.6}
             />
 
-            {/* Subtle engraved astronomical inner rings */}
             <Circle
               cx={DIAL_CENTER}
               cy={DIAL_CENTER}
@@ -297,7 +275,6 @@ function ChronoDialStage({
               strokeDasharray="3 4"
             />
 
-            {/* 60 perimeter minute ticks + 12 crisp hour ticks */}
             <G>
               {MINUTE_TICK_INDICES.map((idx) => {
                 const isHour = idx % 5 === 0;
@@ -324,13 +301,11 @@ function ChronoDialStage({
               })}
             </G>
 
-            {/* Full 1-12 numerals on Tiers 0-3, minimalist 12/3/6/9 on Tiers 4-6 */}
             <G>
               {FULL_HOURS.map((hour) => {
                 const isCardinal = CARDINAL_HOURS.has(hour);
                 const rad = ((hour % 12) * 30 * Math.PI) / 180;
                 if (dialStyle === 'minimal' && !isCardinal) {
-                  // Geometric brass baton diamond on non-cardinal hours in minimalist mode.
                   const markerR = 65;
                   const cx = DIAL_CENTER + markerR * Math.sin(rad);
                   const cy = DIAL_CENTER - markerR * Math.cos(rad);
@@ -361,7 +336,6 @@ function ChronoDialStage({
               })}
             </G>
 
-            {/* Thick sculpted brass hour hand */}
             <Line
               x1={hx1}
               y1={hy1}
@@ -381,7 +355,6 @@ function ChronoDialStage({
               strokeLinecap="round"
             />
 
-            {/* Sleek long teal minute hand */}
             <Line
               x1={mx1}
               y1={my1}
@@ -411,7 +384,6 @@ function ChronoDialStage({
               opacity={0.85}
             />
 
-            {/* Central brass jewel hub */}
             <Circle
               cx={DIAL_CENTER}
               cy={DIAL_CENTER}
@@ -435,7 +407,6 @@ function ChronoDialStage({
           </Svg>
         </View>
 
-        {/* Bold Delta Shift Plaque */}
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-delta-badge' : 'delta-badge')}
           style={[
@@ -474,7 +445,6 @@ function ChronoDialStage({
         </View>
       </View>
 
-      {/* Post-round exact step calculation readout + points pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackBarWrap, { pointerEvents: 'none' }]}
@@ -532,9 +502,6 @@ function ChronoDialStage({
 
 type ChoiceButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Physical 3D tactile time choice keycap (`minHeight: 58`, `borderBottomWidth: 4`).
- */
 function TimeChoiceButton({
   timeMin,
   onPress,
@@ -650,9 +617,6 @@ function TimeChoiceButton({
   );
 }
 
-/**
- * 2×2 grid of 4 distinct crisp time choices (`minHeight >= 56`).
- */
 function TimeChoiceGrid({
   choices,
   onChoice,
@@ -723,11 +687,6 @@ function TimeChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `2:30` + `45 min` -> `3:15`
- *  - Step 1: `12:20` − `35 min` -> `11:45`
- */
 function ChronoDialTutorial({
   onComplete,
   onSkip,
@@ -902,7 +861,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle stage spring entrance & miss-shake animations (native driver off on web).
   const [stageScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -965,14 +923,12 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -992,7 +948,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing exact step calculation before next round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1013,7 +968,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1162,7 +1116,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`–`4` select the four time options).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1286,7 +1239,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Adaptive Tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1356,7 +1308,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1371,7 +1322,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
             />
           </View>
 
-          {/* Clockwork Spire Analog Dial + Delta Plaque */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1388,7 +1338,6 @@ export default function ChronoDialScreen(props: ChronoDialScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 Distinct Crisp Time Choices (2×2 tactile keycaps) */}
           <TimeChoiceGrid
             choices={currentRound.choices}
             onChoice={handleChoice}

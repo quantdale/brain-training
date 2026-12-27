@@ -1,11 +1,3 @@
-/**
- * NumberPad — displays the available numbers for the current puzzle.
- * Used numbers are dimmed/disabled.
- *
- * The pad and each key are `memo`ized; the screen keeps `onNumberPress`
- * stable across the per-second budget ticks, so the keypad does not
- * re-render on every timer tick (only when the puzzle or usage changes).
- */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,7 +12,6 @@ export interface NumberPadProps {
   numbers: readonly number[];
   usedIndices: readonly number[];
   disabled: boolean;
-  /** Stable handler; index-based so each key avoids a per-render closure. */
   onNumberPress: (index: number) => void;
 }
 
@@ -67,8 +58,6 @@ export const NumberKey = memo(function NumberKey({
     <GameButton
       testID={testId(GAME_ID, 'number', String(index))}
       label={String(num)}
-      // Change 076 (task 3.4): number keys are board tokens, not primary
-      // actions - the red CTA role belongs to Submit alone (lock section 5).
       variant="secondary"
       disabled={disabled || isUsed}
       onPress={() => onNumberPress?.(index)}

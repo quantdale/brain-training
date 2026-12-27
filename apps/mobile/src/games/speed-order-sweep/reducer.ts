@@ -1,25 +1,3 @@
-/**
- * Pure game state machine for the Order Sweep game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the per-round
- * window-expiry timer, the SDK `SessionLifecycle`, tutorial state, and
- * persistence.
- *
- * Timing contract: the reducer never reads a clock. The screen stamps each
- * action with monotonic clock values (`roundStartedAtMs`, `nowMs`); the
- * reducer derives the deadline (`deadlineMs = roundStartedAtMs + windowMs`)
- * and per-token speed gaps (`nowMs - lastClearAtMs`). Pause freezes play by
- * removing the expiry timer from the UI; on resume the screen re-schedules
- * with the remaining time computed from the unchanged `deadlineMs`, and the
- * reducer shifts every open anchor (`roundStartedAtMs`, `lastClearAtMs`) by
- * the same delta as the deadline so measured gaps never include pause time.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -41,16 +19,10 @@ import type {
 
 export { createInitialOrderSweepState };
 
-/** The value that must be tapped next, or null when the board is swept. */
 function requiredValue(round: OrderSweepRound, clearedCount: number): number | null {
   return clearedCount < round.order.length ? round.order[clearedCount] : null;
 }
 
-/**
- * Score a fully swept round and move to `roundResult`. A round is perfect
- * when it was swept with zero wrong taps (that is also the window-shrinking
- * condition); a round completed despite wrong taps still counts as cleared.
- */
 function finishRound(
   state: OrderSweepGameState,
   params: OrderSweepDifficultyParams,
@@ -76,8 +48,6 @@ function finishRound(
 }
 
 export function orderSweepGameReducer(state: OrderSweepGameState, action: OrderSweepAction): OrderSweepGameState {
-  // Every live caller stamps the cue it displayed. Unstamped pure actions
-  // remain usable for deterministic fixtures; stored results contain no cue.
   if ('cue' in action && action.cue !== undefined && (action.cue.sessionId !== state.sessionId || action.cue.roundIndex !== state.roundIndex || action.cue.inputEpoch !== state.inputEpoch)) return state;
   const next = reduceGameState(state, action);
   if (next !== state && (next.phase !== state.phase || next.paused !== state.paused || next.sessionId !== state.sessionId || next.roundIndex !== state.roundIndex)) return { ...next, inputEpoch: state.inputEpoch + 1 };
@@ -166,9 +136,6 @@ function reduceGameState(
       if (state.phase !== 'active' || state.paused || state.profile === null) {
         return state;
       }
-      // Taps at/after the deadline are ignored — the window already closed and
-      // the expiry timer (which fires at nowMs >= deadlineMs) owns the
-      // resolution, so a tap at exactly the deadline must not also score.
       if (state.deadlineMs !== null && action.nowMs >= state.deadlineMs) {
         return state;
       }
@@ -178,20 +145,16 @@ function reduceGameState(
       }
       const token = round.tokens.find((candidate) => candidate.id === action.tokenId);
       if (token === undefined) {
-        return state; // empty grid cell
+        return state;
       }
-      // A cleared token is disabled in the displayed board. A queued repeat
-      // must not be reclassified as a wrong tap against the next required value.
       if (round.order.slice(0, state.clearedCount).includes(token.value)) return state;
       const required = requiredValue(round, state.clearedCount);
       if (required === null) {
-        return state; // board already swept; expiry timer owns the transition
+        return state;
       }
       const params = orderSweepParamsFromProfile(state.profile);
 
       if (token.value === required) {
-        // Correct clear: measure the gap since the previous clear (or round
-        // start), award speed-scaled points, and advance the sweep.
         const gapMs = Math.max(0, action.nowMs - state.lastClearAtMs);
         const referencePace = paceMs(state.windowMs, round.order.length);
         const factor = speedFactorOf(referencePace, gapMs);
@@ -219,8 +182,6 @@ function reduceGameState(
         return advanced;
       }
 
-      // Wrong token: the mistake is counted and the streak breaks, but the
-      // board is unchanged — the player keeps sweeping.
       const stats: OrderSweepStats = {
         ...state.stats,
         wrongTaps: state.stats.wrongTaps + 1,
@@ -263,8 +224,6 @@ function reduceGameState(
       const params = orderSweepParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= params.rounds) {
-        // Last round played: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', roundOutcome: null, lastVerdict: null };
       }
       const perfect = state.roundOutcome === 'perfect';
@@ -309,12 +268,8 @@ function reduceGameState(
         return state;
       }
       if (state.roundStartedAtMs === null || state.deadlineMs === null) {
-        // Paused on the round-result card: nothing to re-anchor.
         return { ...state, paused: false };
       }
-      // Re-anchor the round's timeline so pause time is excluded from both
-      // the remaining window and the measured inter-clear gaps: every open
-      // anchor shifts by the same delta the deadline shifts by.
       const remaining = Math.max(0, Math.min(action.remainingMs, state.windowMs));
       const newDeadline = action.nowMs + remaining;
       const shift = newDeadline - state.deadlineMs;
@@ -368,15 +323,11 @@ function reduceGameState(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
       const params = orderSweepParamsFromProfile(state.profile);
       const totalTokens = params.count * params.rounds;
-      // Synthetic QA session: every token cleared instantly with zero wrong
-      // taps. The fabricated gaps/factors make the normalizer produce exactly
-      // 1.0 and the record stays fully deterministic (and flagged `forced`).
       return {
         ...state,
         phase: 'results',
@@ -404,8 +355,6 @@ function reduceGameState(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // The in-flight round's unswept tokens count as expired; a round already
-      // scored in `roundResult` stays as-is.
       const unswept =
         state.round !== null ? state.round.order.length - state.clearedCount : 0;
       const currentRoundUnscored = state.phase === 'active' ? 1 : 0;
@@ -439,20 +388,12 @@ function reduceGameState(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'speed-order-sweep');
 
     }
   }
 }
 
-/** Local alias so the hot path reads cleanly; identical semantics to scoring.speedFactor. */
 function speedFactorOf(referencePaceMs: number, gapMs: number): number {
   return Math.min(1, Math.max(0, (referencePaceMs - gapMs) / referencePaceMs));
 }

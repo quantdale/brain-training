@@ -1,20 +1,3 @@
-/**
- * ColorStroopScreen — the Color Stroop game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Stroop-specific — the reducer wiring, the response-time
- * measurement against the monotonic clock, the stimulus/flip-cue pacing
- * timers, the scoring/persistence pipeline, and the trial view.
- *
- * Campaign 009 defect-fix invariants preserved here (do not regress):
- * neutral trials stay answerable, reaction times are real monotonic-clock
- * measurements (timeouts record the full window rather than a fabricated
- * short RT, and pause spans are compensated on resume), the flip-cue phase
- * auto-advances so it never dead-ends, and a stimulus timeout scores the
- * trial wrong WITHOUT ending the session.
- */
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BrioFonts, hexAlpha, useBrioTheme } from "@/brio/theme";
@@ -73,19 +56,13 @@ import type { AnswerRule, StroopColor } from "./types";
 import { SCORING_VERSION } from "./versions";
 
 export interface ColorStroopScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Crisp non-blocking auto-advance delay after trial feedback (ms). */
 export const FEEDBACK_AUTO_ADVANCE_MS = 350;
 
 export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
@@ -111,7 +88,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
   const applyGameplayAction = useCallback((action: Parameters<typeof colorStroopGameReducer>[1]) => {
     const current = stateRef.current;
     const next = colorStroopGameReducer(current, action);
-    // Claim the transition before React commits; old callbacks stay silent.
     stateRef.current = next;
     dispatch(action);
     return next === current ? null : next;
@@ -121,9 +97,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
-    // Multi-phase precision: every in-session phase is pausable exactly once
-    // and only while not already paused (the host's guarded path reads this
-    // lazily at pause time for both the button and AppState backgrounding).
     canPause: () => {
       const current = stateRef.current;
       return (
@@ -135,7 +108,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
       );
     },
     onPause: () => {
-      // Freeze the response clock so paused time never counts against RT.
       applyGameplayAction({ type: "pause", nowMs: clock.now() });
     },
   });
@@ -174,7 +146,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     `flip:${state.sessionId}:${state.trialIndex}:${state.deadlineMs}:${remainingWindowMs}`,
   );
 
-  // ---- Crisp non-blocking auto-advance after trial feedback (pause cancels).
   useEffect(() => {
     if (state.phase !== 'feedback' || state.paused || state.tutorialOpen) {
       return;
@@ -191,16 +162,12 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     };
   }, [state.phase, state.paused, state.tutorialOpen, applyGameplayAction, clock, stamp]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: "tutorial-open" });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== "results" ||
@@ -254,8 +221,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     };
     const normalized = normalizeColorStroopResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Pipeline seam: pre-persist rating deltas are empty by design; the
-    // authoritative outcome arrives via persistence below.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -270,8 +235,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -317,7 +280,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -364,7 +326,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: "tutorial-open" });
@@ -380,7 +341,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
     dispatch({ type: "tutorial-close" });
   }, [tutorial, dispatch]);
 
-  // ---- Current trial info.
   const currentTrial = state.trials[state.trialIndex] ?? null;
   const interferenceMs = stroopInterferenceMs(
     state.stats.congruentTotalResponseMs,
@@ -470,8 +430,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
 
           {state.phase === "feedback" && (
             <>
-              {/* The stimulus stays mounted while feedback shows: the verdict
-              must never cover the stem (Imprint rule). */}
               <AuroraPrismPlaque
                 word={currentTrial.word}
                 inkColor={currentTrial.inkColor}
@@ -561,7 +519,6 @@ export default function ColorStroopScreen(props: ColorStroopScreenProps = {}) {
 
 const USE_NATIVE_DRIVER = Platform.OS !== "web";
 
-/** High-contrast prism inks tuned for Daylight Atlas ivory plaques. */
 const DAYLIGHT_PRISM_INK: Readonly<Record<StroopColor, string>> = {
   red: "#C92A3E",
   blue: "#2255D6",
@@ -569,7 +526,6 @@ const DAYLIGHT_PRISM_INK: Readonly<Record<StroopColor, string>> = {
   yellow: "#B87D0B",
 };
 
-/** Luminous high-contrast prism inks tuned for Starlight Observatory plaques. */
 const MIDNIGHT_PRISM_INK: Readonly<Record<StroopColor, string>> = {
   red: "#FF7082",
   blue: "#7AA8FF",
@@ -679,7 +635,6 @@ const JEWEL_LIP_IDLE = 4;
 const JEWEL_LIP_PRESSED = 1.5;
 const JEWEL_TRAVEL = JEWEL_LIP_IDLE - JEWEL_LIP_PRESSED;
 
-/** Floating luminous aurora prism plaque displaying the Stroop target word + rule cue. */
 function AuroraPrismPlaque({
   word,
   inkColor,
@@ -760,7 +715,6 @@ function AuroraPrismPlaque({
         },
       ]}
       testID={testID}>
-      {/* Top luminous aurora ribbon + specular rim */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[
@@ -776,7 +730,6 @@ function AuroraPrismPlaque({
         ]}
       />
 
-      {/* Clear rule cue badge */}
       <View
         importantForAccessibility="no-hide-descendants"
         style={[
@@ -798,7 +751,6 @@ function AuroraPrismPlaque({
         </Text>
       </View>
 
-      {/* Clean high-contrast center stage */}
       <View
         style={[
           styles.prismCenterWell,
@@ -819,7 +771,6 @@ function AuroraPrismPlaque({
               transform: [{ scale: popScale }],
             },
           ]}>
-          {/* Distinct CVD-safe geometric micro-symbol paired 1:1 with ink color */}
           <Text
             testID={testId(GAME_ID, "stimulus-ink-symbol")}
             style={[styles.prismInkSymbol, { color: hexColor }]}
@@ -837,7 +788,6 @@ function AuroraPrismPlaque({
   );
 }
 
-/** Sculpted 2×2 Aurora jewel-tile answer deck. */
 const AuroraJewelGrid = memo(function AuroraJewelGrid({
   onPress,
   disabled = false,
@@ -906,8 +856,6 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
   const t = useBrioTheme();
   const reducedMotion = usePrefersReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
-  // Deduplicate physical press-down (`onPressIn`) followed by finger-lift
-  // (`onPress`) while preserving `onPress` fallback for accessibility/tests.
   const pressInHandledRef = useRef(false);
 
   const palette = t.dark ? JEWEL_DARK[color] : JEWEL_LIGHT[color];
@@ -979,7 +927,6 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
         accessibilityLabel={`Answer ${color}`}
         accessibilityRole="button"
         accessibilityState={{ disabled }}>
-        {/* Specular top rim highlight */}
         <View
           importantForAccessibility="no-hide-descendants"
           style={[
@@ -988,7 +935,6 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
           ]}
         />
         <View style={styles.jewelBody}>
-          {/* Sculpted color swatch medallion with distinct CVD-safe geometric symbol */}
           <View
             importantForAccessibility="no-hide-descendants"
             style={[
@@ -1014,7 +960,6 @@ const AuroraJewelTile = memo(function AuroraJewelTile({
   );
 });
 
-/** Sculpted Aurora rule-flip prism plaque. */
 function AuroraFlipCuePlaque({
   newRule,
   testID,
@@ -1098,7 +1043,6 @@ function AuroraFlipCuePlaque({
   );
 }
 
-/** Sculpted instant emerald/coral/amber verdict banner below the prism plaque. */
 function AuroraFeedbackBanner({
   correct,
   correctAnswer,

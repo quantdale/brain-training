@@ -1,6 +1,3 @@
-/**
- * Letter Surge (`speed-vowel-sprint`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

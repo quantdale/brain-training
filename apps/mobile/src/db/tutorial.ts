@@ -1,16 +1,10 @@
-/**
- * Tutorial persistence (006R task 5.1-5.2).
- *
- * Persistent tutorial state keyed by game ID. Implements the SDK's
- * `TutorialStore` interface for production use.
- */
 import type { SQLiteAdapter } from './adapter';
 import type { TutorialState } from '@/sdk/tutorial';
 
 interface TutorialRow {
   game_id: string;
-  completed: number; // 0 or 1
-  replay_requested: number; // 0 or 1
+  completed: number;
+  replay_requested: number;
   version: string | null;
   updated_at: number;
 }
@@ -35,21 +29,16 @@ function mapRow(row: TutorialRow): TutorialState {
 }
 
 export class TutorialRepository {
-  /**
-   * @param now Injectable clock (Unix epoch ms) so tests are deterministic.
-   */
   constructor(
     private readonly adapter: SQLiteAdapter,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Get tutorial state for a game, or null if never seen. */
   async getTutorialState(gameId: string): Promise<TutorialState | null> {
     const row = await this.adapter.get<TutorialRow>(SELECT_BY_GAME, [gameId]);
     return row ? mapRow(row) : null;
   }
 
-  /** Set tutorial state for a game (upsert). */
   async setTutorialState(gameId: string, state: TutorialState): Promise<void> {
     const updatedAt = this.now();
     await this.adapter.run(UPSERT, [

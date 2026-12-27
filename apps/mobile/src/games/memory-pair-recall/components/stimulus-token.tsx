@@ -1,9 +1,3 @@
-/**
- * StimulusToken — crisp CVD-safe SVG shape + visible label token for Pair Recall.
- *
- * Every stimulus carries an unmistakable geometric SVG silhouette, a high-contrast
- * CVD-safe hue, and a short visible shape label so pairs are never color-only.
- */
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
@@ -17,11 +11,8 @@ import { GAME_ID } from "../types";
 
 export interface StimulusTokenProps {
   stimulus: StimulusSymbol;
-  /** SVG icon size in dp (default 28). */
   size?: number;
-  /** Render the short visible shape name beside/below the SVG (default true). */
   showLabel?: boolean;
-  /** Layout direction when `showLabel` is true. */
   layout?: "row" | "column";
 }
 

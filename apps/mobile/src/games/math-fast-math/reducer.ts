@@ -1,23 +1,3 @@
-/**
- * Pure game state machine for the Fast Math game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the per-problem
- * ticker feeding `problem-tick` with active-only elapsed ms, the SDK
- * `SessionLifecycle`, tutorial state, and persistence.
- *
- * Timing model: the reducer never reads a clock. `problem-tick` and
- * `submit-answer` carry `atActiveMs` — the SessionLifecycle's active-only
- * elapsed ms (paused segments are excluded by the lifecycle) — and the
- * reducer derives `problemElapsedMs = atActiveMs − problemStartActiveMs`.
- * Pausing therefore freezes the budget exactly; a player can never gain time.
- * Timeouts are checked in the reducer, so they are fully unit-testable.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import type { DifficultyProfile } from '@/sdk';
 
@@ -33,15 +13,12 @@ import type { MathAction, MathGameState, MathStats } from './types';
 
 export { createInitialMathState };
 
-/** Longest accepted digit entry (answers never exceed 3 digits at any level). */
 export const MAX_INPUT_LENGTH = 6;
 
-/** True when the level uses per-problem adaptive difficulty stepping. */
 function isAdaptive(state: MathGameState): boolean {
   return state.difficulty === 'adaptive';
 }
 
-/** Params of the *current* problem, matching the step it was generated at. */
 function currentParams(state: MathGameState): ReturnType<typeof mathParamsFromProfile> {
   const base = mathParamsFromProfile(state.profile as DifficultyProfile);
   if (isAdaptive(state)) {
@@ -106,10 +83,6 @@ export function mathGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -154,8 +127,6 @@ export function mathGameReducer(
       }
       const params = currentParams(state);
       const elapsed = Math.max(0, action.atActiveMs - state.problemStartActiveMs);
-      // Answers past the budget are scored as timeouts (a tick may not have
-      // fired yet at submit time — both paths converge on the same outcome).
       if (params.timeBudgetMs !== null && elapsed >= params.timeBudgetMs) {
         return {
           ...state,
@@ -247,13 +218,8 @@ export function mathGameReducer(
       const baseParams = mathParamsFromProfile(state.profile);
       const nextIndex = state.problemIndex + 1;
       if (nextIndex >= baseParams.rounds) {
-        // Last problem answered: the session finishes; the screen completes
-        // the lifecycle and persists in an effect watching the `results`
-        // phase.
         return { ...state, phase: 'results', outcome: null };
       }
-      // Adaptive: move the difficulty step with the outcome, then generate
-      // the next problem at the new step. Fixed levels keep their params.
       const nextStep = isAdaptive(state)
         ? Math.min(
             baseParams.maxStep ?? 4,
@@ -343,7 +309,6 @@ export function mathGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
@@ -362,7 +327,6 @@ export function mathGameReducer(
           problemsCorrect: rounds,
           bestStreak: rounds,
           streak: rounds,
-          // Instant answers: fastest/avg-correct = 0 → normalized 1.
           fastestMs: 0,
           totalCorrectMs: 0,
           totalSpeedFactor: rounds,
@@ -374,8 +338,6 @@ export function mathGameReducer(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // The in-flight problem (problem phase) counts as failed; a problem
-      // already scored in `feedback` stays as-is.
       const currentProblemCounted = state.phase === 'feedback' ? 0 : 1;
       return {
         ...state,
@@ -406,13 +368,6 @@ export function mathGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'math-fast-math');
 
     }

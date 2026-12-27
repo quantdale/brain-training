@@ -1,6 +1,3 @@
-/**
- * Lantern Pairs (`memory-card-flip`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

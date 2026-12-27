@@ -1,11 +1,3 @@
-/**
- * TimerBar — Clean Elevate Countdown Progress Bar for Mental Rotation.
- *
- * Pure view over `(remainingMs, budgetMs)` rendered with a clean 6px
- * `<ShinyProgressBar>`, shifting calmly from slate-cobalt -> muted ochre
- * -> muted crimson in the final seconds, paired with a crisp tabular countdown
- * pill badge.
- */
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ShinyProgressBar } from '@/brio/components';

@@ -1,17 +1,3 @@
-/**
- * Flicker Watch (`attention-change-flicker`) — Rensink Change-Blindness Flicker screen.
- *
- * Features:
- *  - Cloud Sanctuary mosaic stage displaying a responsive 3×3 (levels 0..3) or
- *    4×4 (levels 4..6) grid of colorblind-safe sculpted SVG tiles.
- *  - Deterministic flicker cycle via `useGameInterval` (`FRAME A` -> `MASK`
- *    [160ms blank slate] -> `FRAME B` -> `MASK` ...), paused cleanly whenever
- *    `paused` is true.
- *  - Subtle `FRAME A / MASK / FRAME B` dot indicator and countdown bar.
- *  - Interactive 2-step `<TutorialFrame>` (2×2 color+shape flicker, then 3×3
- *    hollow/solid toggle flicker).
- *  - Live 7-level (0..6) 2-up / 1-down Adaptive staircase via `@/sdk/adaptive`.
- */
 import { Check, Eye, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -141,9 +127,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface FlickerWatchScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -157,9 +141,6 @@ function formatCycles(cycles: number | null): string {
   return `${cycles.toFixed(1)}×`;
 }
 
-/**
- * High-contrast, colorblind-safe 5-hue palette paired with shape and fill redundancy.
- */
 function paletteForColorIndex(
   colorIndex: FlickerColorIndex,
   dark: boolean,
@@ -188,11 +169,6 @@ function paletteForColorIndex(
   }
 }
 
-/**
- * Sculpted SVG motif rendered inside each Cloud Sanctuary mosaic tile.
- * `'triangle'` uses an asymmetric directional dart/chevron silhouette so
- * 90°/180°/270° orientations are unmistakably distinct.
- */
 function FlickerMotifSvg({
   tile,
   size,
@@ -264,7 +240,6 @@ function FlickerMotifSvg({
 
         {tile.shape === 'triangle' ? (
           <>
-            {/* Asymmetric directional arrowhead/chevron pointing up at 0° */}
             <Path
               d="M24 6 L40 37 L24 30 L8 37 Z"
               fill={fillColor}
@@ -338,10 +313,6 @@ function FlickerMotifSvg({
   );
 }
 
-/**
- * Cloud Sanctuary status strip with subtle `FRAME A / MASK / FRAME B` dot indicator
- * and optional per-round countdown bar.
- */
 function FlickerStatusStrip({
   displayFrame,
   flickerCycles,
@@ -450,11 +421,6 @@ function FlickerStatusStrip({
   );
 }
 
-/**
- * Cloud Sanctuary alternating mosaic board.
- * Renders Frame A, blank Mask slate, or Frame B with locked grid dimensions
- * and responsive touch targets (>= 72dp on 3×3, >= 54dp on 4×4).
- */
 function FlickerMosaicBoard({
   gridSize,
   frameA,
@@ -542,7 +508,6 @@ function FlickerMosaicBoard({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Cloud Sanctuary subtle atmospheric SVG backdrop */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -744,11 +709,6 @@ function FlickerMosaicBoard({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *  - Step 0: 2×2 mini flicker grid where one tile changes shape + color.
- *  - Step 1: 3×3 flicker grid where one tile flips hollow / solid.
- */
 function FlickerWatchTutorial({
   onComplete,
   onSkip,
@@ -938,14 +898,12 @@ export default function FlickerWatchScreen(props: FlickerWatchScreenProps = {}) 
     return () => anim.stop();
   }, [boardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe flicker cycle & per-round countdown interval.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -965,7 +923,6 @@ export default function FlickerWatchScreen(props: FlickerWatchScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next flicker round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -986,7 +943,6 @@ export default function FlickerWatchScreen(props: FlickerWatchScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||

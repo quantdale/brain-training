@@ -1,21 +1,3 @@
-/**
- * PairRecallScreen — the Pair Recall game (associative pair-recall variant).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Pair-Recall-specific — the reducer wiring, the study pacing
- * timer, the scoring/persistence pipeline, and the board/cue views.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels study
- * pacing; resuming continues the remaining study window (freeze-and-continue,
- * never a restart). The board is covered by the opaque shared `PauseOverlay`
- * and hidden from the accessibility tree while paused, so the associations
- * cannot be read off the UI during a pause.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -65,18 +47,12 @@ import { GAME_ID, createInitialPairRecallState, inputStamp } from "./types";
 import { SCORING_VERSION } from "./versions";
 
 export interface PairRecallScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
-
 
 export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
   const {
@@ -95,7 +71,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
   );
 
   const stateRef = useRef(state);
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -103,7 +78,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
   const applyGameplayAction = useCallback((action: Parameters<typeof pairRecallGameReducer>[1]) => {
     const current = stateRef.current;
     const next = pairRecallGameReducer(current, action);
-    // Claim the transition before React commits; old callbacks stay silent.
     stateRef.current = next;
     dispatch(action);
     return next === current ? null : next;
@@ -143,7 +117,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
     state.phase === "roundResult";
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // The reducer captures the exact pause budget; wakeups follow its absolute deadline.
   const studyRemainingMs = Math.ceil(Math.max(0, state.studyDeadlineMs - clock.now()));
   useGameDeadlineTimeout(
     state.phase === "study" && !state.paused,
@@ -153,14 +126,12 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
     `study:${state.sessionId}:${state.roundIndex}:${state.studyDeadlineMs}:${studyRemainingMs}`,
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: "tutorial-open" });
     }
   }, [tutorial]);
 
-  // ---- Round outcome feedback (canonical feedback events only).
   useEffect(() => {
     if (state.roundOutcome === "passed") {
       liveAudioHaptics.feedback("success");
@@ -169,9 +140,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
     }
   }, [state.roundOutcome]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== "results" ||
@@ -230,8 +198,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -275,7 +241,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -320,7 +285,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: "tutorial-open" });
@@ -332,7 +296,7 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: "tutorial-close" });
   }, [tutorial, dispatch]);
 
@@ -343,10 +307,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
           .label
       : "";
 
-  // Per-cue verdict replay: the reducer advances to the next cue immediately
-  // and keeps the authoritative outcome in `lastCue`, so the screen maps that
-  // outcome back onto the cue it answered (one index behind the live cue) and
-  // keeps it visible until the next response — never a tap-handler guess.
   const priorCueIndex = state.cueIndex - 1;
   const priorCueFeedback =
     state.phase === "recall" &&
@@ -488,7 +448,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
                   ? ` (${state.wrongCues} wrong pick${state.wrongCues > 1 ? "s" : ""})`
                   : ""}
               </ThemedText>
-              {/* Reveal the round's true pairs after scoring. */}
               <PairBoard round={round} disabled />
               <GameButton
                 testID={testId(GAME_ID, "next-round")}
@@ -513,7 +472,6 @@ export default function PairRecallScreen(props: PairRecallScreenProps = {}) {
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Animated final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score

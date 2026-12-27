@@ -1,12 +1,3 @@
-/**
- * Card — one 4-attribute WCST card of the Card Sort game (Color × SVG Shape ×
- * Count × Fill/Pattern).
- *
- * Uses `react-native-svg` for crisp geometric shapes and CVD-safe fill
- * patterns (`solid`, `outline`, `striped`) plus a text caption so color is
- * never the sole cue. Content colors are a fixed deterministic palette (game
- * content, not theme tokens) so the color rule stays identical across themes.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +10,6 @@ import { useTheme } from '@/hooks/use-theme';
 
 import type { Card, CardCount, ColorId, FillId, ShapeId } from '../types';
 
-/** Fixed CVD-safe high-contrast palette for card colors (theme-independent). */
 export const CARD_COLOR_HEX: Readonly<Record<ColorId, string>> = {
   red: '#D5485B',
   blue: '#2E6BE6',
@@ -27,7 +17,6 @@ export const CARD_COLOR_HEX: Readonly<Record<ColorId, string>> = {
   yellow: '#D98E04',
 };
 
-/** Legacy text glyphs retained as an export for reference/diagnostics. */
 export const SHAPE_GLYPHS: Readonly<Record<ShapeId, string>> = {
   circle: '●',
   triangle: '▲',
@@ -38,18 +27,14 @@ export const SHAPE_GLYPHS: Readonly<Record<ShapeId, string>> = {
 export type CardVisualState = 'idle' | 'selected' | 'correct' | 'error';
 
 export interface CardViewProps {
-  /** 0-based card index; also supplied to the stable tap handler. */
   index: number;
   card: Card;
-  /** Semantic testID of the card surface. */
   testID: string;
-  /** Stable tap handler supplied by the grid (avoids per-render closures). */
   onPressCard?: (index: number) => void;
   disabled?: boolean;
   visual?: CardVisualState;
 }
 
-/** Coordinates (cx, cy) in a 100×64 viewBox for 1..4 evenly spaced shapes. */
 const LAYOUT_CENTERS: Readonly<Record<CardCount, readonly { cx: number; cy: number; r: number }[]>> = {
   1: [{ cx: 50, cy: 32, r: 20 }],
   2: [

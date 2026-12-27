@@ -1,11 +1,3 @@
-/**
- * MirrorMosaicScreen — Spatial reflection & architectural symmetry game.
- *
- * Inspired by Monument Valley's Escher Citadel reflections: players study a
- * luminous cobalt-and-gold mosaic on one side of a glowing golden mirror axis
- * and illuminate the exact reflected coordinates on the opposing carved stone
- * courtyard before it seals.
- */
 import { Sparkles } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -89,7 +81,6 @@ const ROUND_CLEAR_HOLD_MS = 760;
 const ROUND_TIMEOUT_HOLD_MS = 1050;
 const WRONG_FLASH_MS = 380;
 
-// Architectural Escher Citadel palette
 const PALETTE = {
   goldBeam: '#FFD166',
   goldBeamGlow: 'rgba(255, 209, 102, 0.28)',
@@ -114,19 +105,13 @@ type RoundStatus = 'active' | 'cleared' | 'timeout';
 
 export interface MirrorMosaicScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   readonly clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   readonly tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   readonly sessionSeed?: string | number;
-  /** Optional preselected difficulty level. */
   readonly initialDifficulty?: DifficultyLevel;
-  /** Optional instant-start flag (skips intro when tutorial is not open). */
   readonly skipIntro?: boolean;
 }
 
-/** Sculpted diamond inlay shared by lit reference tiles and matched mirror tiles. */
 function DiamondInlay({
   color,
   coreColor,
@@ -165,7 +150,6 @@ function DiamondInlay({
   );
 }
 
-/** Glowing golden mirror axis divider between reference and interactive courtyards. */
 function GoldenMirrorBeam({ axis }: { readonly axis: MirrorAxis }) {
   const isVertical = axis === 'vertical';
   return (
@@ -194,7 +178,6 @@ function GoldenMirrorBeam({ axis }: { readonly axis: MirrorAxis }) {
   );
 }
 
-/** Compact geometric mirror-axis emblem for the courtyard badge. */
 function AxisGlyph({ axis, color }: { readonly axis: MirrorAxis; readonly color: string }) {
   return (
     <View style={[styles.axisGlyph, { pointerEvents: 'none' }]}>
@@ -225,7 +208,6 @@ function AxisGlyph({ axis, color }: { readonly axis: MirrorAxis; readonly color:
   );
 }
 
-/** 1-step interactive 2x2 reflection tutorial rendered inside shared `<TutorialFrame>`. */
 function MirrorMosaicTutorial({
   onCompleteAndPlay,
   onSkip,
@@ -300,7 +282,6 @@ function MirrorMosaicTutorial({
         </View>
 
         <View style={styles.splitRow}>
-          {/* Reference column */}
           <View style={styles.gridCol}>
             <View
               testID={testId(GAME_ID, 'tutorial-ref-0-0')}
@@ -337,7 +318,6 @@ function MirrorMosaicTutorial({
 
           <GoldenMirrorBeam axis="vertical" />
 
-          {/* Interactive mirror column */}
           <View style={styles.gridCol}>
             <Pressable
               testID={testId(GAME_ID, 'tutorial-cell-0-1')}
@@ -459,7 +439,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const [persistError, setPersistError] = useState<string | null>(null);
   const [reward, setReward] = useState<{ xp: number; coins: number } | undefined>(undefined);
 
-  // Refs for synchronous timing & race-free guards
   const phaseRef = useRef<GamePhase>(phase);
   const pausedRef = useRef<boolean>(paused);
   const roundStatusRef = useRef<RoundStatus>(roundStatus);
@@ -468,7 +447,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const wrongFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipIntroAppliedRef = useRef<boolean>(false);
 
-  // Subtle animations (all using USE_NATIVE_DRIVER)
   const [shakeX] = useState(() => new Animated.Value(0));
   const [clearPulse] = useState(() => new Animated.Value(1));
 
@@ -629,7 +607,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     [clearWrongFlashTimer, difficulty, session, sessionSeed],
   );
 
-  // Support direct `skipIntro` prop when tutorial is already complete.
   useEffect(() => {
     if (!skipIntro || skipIntroAppliedRef.current || phase !== 'intro' || tutorialOpen) {
       return;
@@ -656,7 +633,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     liveAudioHaptics.feedback('failure');
   }, [clearWrongFlashTimer, puzzle]);
 
-  // Pause-safe countdown driven by SessionLifecycle's active-only elapsed clock.
   useGameInterval(
     phase === 'playing' && roundStatus === 'active' && !paused && puzzle !== null,
     () => {
@@ -706,7 +682,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     seed,
   ]);
 
-  // Pause-aware transition from `cleared` or `timeout` to the next courtyard.
   useGameTimeout(
     phase === 'playing' && (roundStatus === 'cleared' || roundStatus === 'timeout') && !paused,
     advanceAfterRound,
@@ -728,7 +703,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
       const key = cellKey(row, col);
 
-      // Tapping an already illuminated stone is a calm no-op.
       if (matchedKeys.has(key)) {
         return;
       }
@@ -779,7 +753,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
           liveAudioHaptics.feedback('correct');
         }
       } else {
-        // Wrong tile: flash coral + subtle shake without locking out the player.
         clearWrongFlashTimer();
         setWrongFlashKey(key);
         setStreak(0);
@@ -813,7 +786,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     ],
   );
 
-  // ---- Finalize & persist session once when entering `results`.
   const normalizedResult = useMemo(() => {
     if (forcedNormalized !== null) return clamp01(forcedNormalized);
     return computeNormalizedResult(metrics);
@@ -895,7 +867,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     });
   }, [props.persistSession, adaptiveTier, difficulty, forced, forcedNormalized, metrics, phase, seed, session, sessionId, startedAtMs]);
 
-  // ---- Dev-only QA force hooks
   const ensureSessionForQa = useCallback(() => {
     if (sessionId !== null && startedAtMs !== null && phase === 'playing') {
       return;
@@ -967,7 +938,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     handleRoundTimeout();
   }, [handleRoundTimeout]);
 
-  // ---- Navigation & Host callbacks
   const handlePause = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -1009,13 +979,11 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
   const hostView: GameHostView =
     phase === 'intro' ? 'intro' : phase === 'playing' ? 'session' : 'results';
 
-  // ---- Responsive tile geometry for 4x4, 6x4, and 6x6 courtyards
   const tileLayout = useMemo(() => {
     if (puzzle === null) return { tileSize: 56, gap: 7, isDense: false };
     const { rows, cols, axis } = puzzle;
     const isDense = cols >= 6 || rows >= 6;
     const gap = isDense ? 6 : 7;
-    // Beam width (18) + two split gaps (4*2) replace one inter-tile gap along the mirror axis.
     const beamSpan = 26;
     const maxBoardW = Math.min(Math.max(296, windowWidth - (isDense ? 44 : 72)), 368);
     const maxBoardH = Math.min(Math.max(288, windowHeight * 0.48), 368);
@@ -1032,7 +1000,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
     return { tileSize: size, gap, isDense };
   }, [puzzle, windowHeight, windowWidth]);
 
-  // ---- Timer visuals
   const timeFraction =
     puzzle && puzzle.timeLimitMs > 0 ? clamp01(remainingMs / puzzle.timeLimitMs) : 0;
   const secondsLabel = `${(remainingMs / 1000).toFixed(1)}s`;
@@ -1147,7 +1114,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
           ? PALETTE.goldTileLip
           : stoneLip;
 
-    // Cap hitSlop at floor(gap / 2) so adjacent 6x6 courtyard cells can never overlap hit targets.
     const desiredPad = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - tileSize) / 2));
     const maxNonOverlappingPad = Math.floor(tileLayout.gap / 2);
     const tileTouchPad = Math.min(desiredPad, maxNonOverlappingPad);
@@ -1224,7 +1190,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
       return (
         <View style={styles.splitRow}>
-          {/* Reference left half */}
           <View style={[styles.halfGrid, { gap }]}>
             {rowIndices.map((r) => (
               <View key={`ref-r-${r}`} style={[styles.gridRow, { gap }]}>
@@ -1235,7 +1200,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
           <GoldenMirrorBeam axis="vertical" />
 
-          {/* Interactive right half */}
           <View style={[styles.halfGrid, { gap }]}>
             {rowIndices.map((r) => (
               <View key={`int-r-${r}`} style={[styles.gridRow, { gap }]}>
@@ -1247,7 +1211,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       );
     }
 
-    // Horizontal mirror: Top half reference | Golden horizontal beam | Bottom half interactive
     const halfRows = rows / 2;
     const topRowIndices = Array.from({ length: halfRows }, (_, i) => i);
     const bottomRowIndices = Array.from({ length: halfRows }, (_, i) => i + halfRows);
@@ -1255,7 +1218,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
     return (
       <View style={styles.splitCol}>
-        {/* Reference top half */}
         <View style={[styles.halfGrid, { gap }]}>
           {topRowIndices.map((r) => (
             <View key={`ref-r-${r}`} style={[styles.gridRow, { gap }]}>
@@ -1266,7 +1228,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
         <GoldenMirrorBeam axis="horizontal" />
 
-        {/* Interactive bottom half */}
         <View style={[styles.halfGrid, { gap }]}>
           {bottomRowIndices.map((r) => (
             <View key={`int-r-${r}`} style={[styles.gridRow, { gap }]}>
@@ -1335,7 +1296,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
       interceptBack={phase === 'playing'}>
       {phase === 'playing' && puzzle !== null ? (
         <View style={styles.stageBody}>
-          {/* Top instrument bar: Axis badge + Matched counter + Seal timer */}
           <View style={styles.hudRow}>
             <View
               testID={testId(GAME_ID, 'axis-badge')}
@@ -1400,7 +1360,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
 
           <ShinyProgressBar progress={timeFraction} color={timerAccent} height={7} />
 
-          {/* Carved Escher Citadel Stone Courtyard Tray */}
           <Animated.View
             testID={testId(GAME_ID, 'courtyard')}
             style={[
@@ -1426,7 +1385,6 @@ export default function MirrorMosaicScreen(props: MirrorMosaicScreenProps = {}) 
             {renderCourtyardBoard()}
           </Animated.View>
 
-          {/* Fixed-height status ribbon (zero layout jump) */}
           <View style={styles.statusSlot} testID={testId(GAME_ID, 'status-banner')}>
             {roundStatus === 'cleared' ? (
               <View

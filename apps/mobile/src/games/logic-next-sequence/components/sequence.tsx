@@ -1,12 +1,3 @@
-/**
- * SequenceChips — the visible terms of a puzzle rendered as number chips with
- * crisp SVG difference/ratio jump arcs between terms, followed by a slot for
- * the missing next term.
- *
- * `nextValue === null` renders subtle unlabeled connector arcs + the open "?"
- * slot (question phase); a revealed `nextValue` labels each arc with its exact
- * difference (`+d`) or ratio (`×r`) jump, respecting reduced-motion settings.
- */
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
@@ -21,11 +12,8 @@ import type { RecipeFamily } from '../types';
 
 export interface SequenceChipsProps {
   terms: readonly number[];
-  /** Null = the open "?" slot; a number = the revealed continuation. */
   nextValue: number | null;
-  /** Optional recipe family so ratio arcs render `×r` for geometric patterns. */
   family?: RecipeFamily;
-  /** Semantic testID of the chip row container. */
   testID: string;
 }
 

@@ -1,11 +1,3 @@
-/**
- * AnomalyGlyph — procedural `<ClipPath>` SVG renderer for Visual Search's
- * structural odd-one-out rounds (ported from `attention-odd-one-out`).
- *
- * Uses luminance-based Light/Dark surface detection (`isDarkSurface`) so every
- * CVD-safe palette color maintains >= 4.5:1 contrast in both Light and Dark Mode
- * (fixing the ~2.1:1 dark-mode hex collapse from the retired Odd One Out game).
- */
 import { memo, useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Path, Polygon, Rect } from 'react-native-svg';
@@ -167,7 +159,6 @@ export const AnomalyGlyph = memo(function AnomalyGlyph({
           </ClipPath>
         </Defs>
 
-        {/* Top satellite pips (outside rotation so count stays unambiguous). */}
         {dotXs.map((cx) => (
           <Circle key={cx} cx={cx} cy={6} r={3.2} fill={inkColor} />
         ))}

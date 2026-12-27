@@ -100,7 +100,7 @@ The editor is optional; the language servers are not. Agents should have diagnos
 ## 6. Baseline verification
 
 ```bash
-# Fast hermetic pre-flight (12 default validators, or --all to add secrets + CLI contracts)
+# Fast hermetic pre-flight (13 default validators incl. validate-comments, or --all to add secrets + CLI contracts)
 node scripts/check-fast.mjs
 node scripts/check-fast.mjs --all
 node scripts/validate-affected.mjs --strict <changed-paths...>

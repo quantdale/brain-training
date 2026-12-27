@@ -1,16 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Equation Builder game.
- *
- * Three steps: a short explanation, a live demo on a real puzzle (a
- * deterministic easy puzzle the player must solve by tapping numbers and
- * operators to build an equation; a wrong submission replays the demo),
- * and a completion screen. Completion marks the tutorial done via the
- * tutorial lifecycle; a dev-only skip button (rendered by the parent only
- * in dev builds) uses the QA skip path.
- *
- * The demo is remounted with a new `key` on every replay attempt, which
- * resets its internal state without any setState-in-effect cascades.
- */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,7 +15,6 @@ import { EquationDisplay } from './equation-display';
 import { NumberPad } from './number-pad';
 import { OperatorPad } from './operator-pad';
 
-/** Deterministic demo seed so the tutorial puzzle is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'equation-builder-tutorial-demo-v1';
 const DEMO_PARAMS = {
   numbersCount: 3,
@@ -36,14 +22,13 @@ const DEMO_PARAMS = {
   targetMax: 30,
   operators: ['+', '-'] as readonly Operator[],
   rounds: 1,
-  timeBudgetMs: 60_000, // 60 seconds, unused in tutorial but must satisfy type
+  timeBudgetMs: 60_000,
 };
 
 type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -114,7 +99,6 @@ interface DemoPuzzleProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows a generated easy puzzle and validates the equation. */
 function DemoPuzzle({ attempt, onWrong, onDone, onSkip }: DemoPuzzleProps) {
   const [puzzle] = useState(() =>
     generatePuzzle({
@@ -147,7 +131,6 @@ function DemoPuzzle({ attempt, onWrong, onDone, onSkip }: DemoPuzzleProps) {
   const handleSubmit = () => {
     if (usedNumberIndices.length !== puzzle.numbers.length || submitted) return;
 
-    // Use the shared evaluator for consistent evaluation
     const result = evaluateEquation(equationTokens);
     const correct = result === puzzle.target;
     setSubmitted(true);

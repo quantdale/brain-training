@@ -1,17 +1,3 @@
-/**
- * Weighted-component scoring pipeline for Advanced Personalization V2.
- *
- * Pipeline: evidence (`context.ts`) → signals (`signals.ts`) → transparent
- * weighted sum (`weights.ts`) → ranked recommendations WITH per-component
- * reasons. Every recommendation carries its full breakdown, so any score can
- * be audited down to "signal X contributed w×v because <reason>".
- *
- * Determinism: no randomness anywhere. Equal scores keep input order (stable
- * sort), so the same inputs + injected clock always yield the same output.
- * The optional clock only gates the staleness signal; every other signal is
- * clock-free by design.
- */
-
 import { clamp01 } from '@/rating/pipeline';
 import type { GameDefinition } from '@/sdk';
 
@@ -48,40 +34,21 @@ import {
   SIGNAL_WEIGHTS,
 } from './weights';
 
-/** One active signal's transparent contribution to a game's score. */
 export interface RecommendationComponent {
   key: SignalKey;
-  /** Published weight (signed) from `SIGNAL_WEIGHTS`. */
   weight: number;
-  /** Signal strength in [0, 1] (see `signals.ts`). */
   value: number;
-  /** `weight × value` — the exact amount added to the score. */
   contribution: number;
-  /** Human-readable, instance-specific reason string. */
   reason: string;
 }
 
-/** A fully explained recommendation for one game. */
 export interface ScoredRecommendation {
   game: GameDefinition;
-  /**
-   * Final weighted score. From `scoreGames`/`rankRecommendations` this is the
-   * static signal sum; from `selectRecommendations` it additionally includes
-   * any selection-time `composition-fit` penalty applied when the game was
-   * picked.
-   */
   score: number;
-  /** `score` mapped into [0, 1] across the achievable static band. */
   score01: number;
-  /** Active components only (value > 0), in documented priority order. */
   components: RecommendationComponent[];
 }
 
-/**
- * Score one game against the context. `domainSignals` may be precomputed once
- * per pass (see {@link scoreGames}); it is computed on demand otherwise.
- * Pure and deterministic.
- */
 export function scoreGame(
   game: GameDefinition,
   context: PersonalizationContext,
@@ -103,7 +70,7 @@ export function scoreGame(
     reason: string,
   ): void => {
     if (value <= 0) {
-      return; // no evidence ⇒ no component ⇒ no invented reason
+      return;
     }
     const weight = SIGNAL_WEIGHTS[key];
     components.push({
@@ -115,7 +82,6 @@ export function scoreGame(
     });
   };
 
-  // Components are pushed in the documented priority order (weights.ts).
   if (summary?.weak) {
     push('weak-domain', summary.weakness, formatWeakDomainDetail(
       summary.domain,
@@ -176,10 +142,6 @@ export function scoreGame(
   return { game, score, score01, components };
 }
 
-/**
- * Score every game, sharing one domain-signal computation across the pass.
- * Output preserves input order (use {@link rankRecommendations} to sort).
- */
 export function scoreGames(
   games: readonly GameDefinition[],
   context: PersonalizationContext,
@@ -191,10 +153,6 @@ export function scoreGames(
   return games.map((game) => scoreGame(game, context, domainSignals));
 }
 
-/**
- * Score and sort by score descending; equal scores keep input order (stable,
- * deterministic). The input array is never mutated.
- */
 export function rankRecommendations(
   games: readonly GameDefinition[],
   context: PersonalizationContext,
@@ -205,24 +163,8 @@ export function rankRecommendations(
     .map(({ entry }) => entry);
 }
 
-/**
- * Selection-time diversity penalty applied per already-picked game of the
- * same primary category (weight published as `composition-fit`). Chosen so a
- * second same-category pick must beat alternatives by a clear margin, while a
- * genuinely dominant game can still win two slots.
- */
 export const COMPOSITION_REPEAT_PENALTY = SIGNAL_WEIGHTS['composition-fit'];
 
-/**
- * Greedily select up to `count` recommendations with workout-composition fit:
- * each pick is penalized by {@link COMPOSITION_REPEAT_PENALTY} for every
- * already-picked game sharing its `primaryCategory`, so a chosen set spreads
- * across domains (constitution §14). Ties break toward earlier input order.
- *
- * Returned entries carry the composition penalty INSIDE their `score`/
- * `score01` and an explicit `composition-fit` component whenever one was
- * applied, keeping every pick fully explainable. Deterministic.
- */
 export function selectRecommendations(
   games: readonly GameDefinition[],
   context: PersonalizationContext,
@@ -254,7 +196,7 @@ export function selectRecommendations(
       }
     }
     if (bestIndex === -1) {
-      break; // pool exhausted (defensive; loop bound prevents this)
+      break;
     }
     const winner = pool[bestIndex];
     if (!winner) {

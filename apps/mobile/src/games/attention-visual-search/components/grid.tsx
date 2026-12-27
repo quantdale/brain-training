@@ -1,9 +1,3 @@
-/**
- * TileGrid — responsive square grid hosting conjunction `Tile`s.
- *
- * The grid is always square (`gridSize` tiles, side = sqrt(gridSize)); cell
- * padding keeps the aspect-ratio tiles flush without overflowing the row.
- */
 import { memo, useState } from 'react';
 import {
   StyleSheet,
@@ -23,25 +17,15 @@ import type { TileVisualState } from './tile';
 
 export interface TileGridProps {
   gridSize: number;
-  /** Conjunction stimulus per grid cell (length === gridSize). */
   items?: readonly ConjunctionItem[];
-  /** Structural anomaly deviation for anomaly rounds; when set, overrides `items`. */
   anomalyDeviation?: DeviationSpec | null;
-  /** Target (odd) tile index used when `anomalyDeviation` is active. */
   targetIndex?: number;
-  /** Semantic testID of the grid container. */
   testID: string;
   visualFor: (index: number) => TileVisualState;
   disabled?: boolean;
-  /** Stable tap handler; passed through so memoized tiles skip re-renders. */
   onPressTile: (index: number, event?: GestureResponderEvent) => void;
 }
 
-/**
- * Compute responsive glyph size (~58% of each square tile) so 2×2 through 5×5
- * conjunction grids look balanced instead of rendering tiny 32dp glyphs inside
- * 155dp tiles.
- */
 export function computeConjunctionGlyphSize(
   gridWidth: number,
   side: number,

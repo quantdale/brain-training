@@ -1,11 +1,8 @@
-// Learn more: https://docs.expo.dev/guides/customizing-metro/
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// expo-sqlite's web backend imports a wa-sqlite .wasm asset, but `.wasm` is
-// not in the SDK 57 default asset-extension list — without this the web
-// bundle fails to resolve `wa-sqlite.wasm`. Native builds are unaffected.
+// INVARIANT: Expo SDK 57 omits `.wasm` from default assetExts; expo-sqlite's web backend fails without it.
 config.resolver.assetExts.push('wasm');
 
 module.exports = config;

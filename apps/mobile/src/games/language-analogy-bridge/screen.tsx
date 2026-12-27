@@ -1,14 +1,3 @@
-/**
- * Analogy Arch — Verbal Analogies (`A : B :: C : ?`) on a Cloud Pagoda
- * stone-arch bridge.
- *
- *  - Sculpted SVG twin-arch Cloud Pagoda card with upper bridge `[ A ] → [ B ]`
- *    and matching lower bridge `[ C ] → [ ? ]` that lights up with the answer
- *    and `bridgeHint` during feedback.
- *  - 4 tactile 3D word choice tiles (`minHeight: 54`, deterministically shuffled).
- *  - Seen-item LRU deck integration across sessions + 6-level 2-up/1-down
- *    adaptive staircase via `@/sdk/adaptive`.
- */
 import {
   ArrowRight,
   Check,
@@ -109,19 +98,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface AnalogyArchScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Sculpted SVG twin-arch Cloud Pagoda card displaying:
- *   Top bridge:      [ A ]  →  [ B ]
- *   Matching bridge: [ C ]  →  [ ? ] (reveals answer & bridgeHint on feedback)
- */
 function AnalogyArchCard({
   a,
   b,
@@ -149,7 +131,6 @@ function AnalogyArchCard({
   const mistGradId = `${gradientPrefix}-mist`;
   const lang = t.domains.language;
 
-  // Cloud Pagoda sky palette: misty celadon-jade dawn in Daylight, moonlit pine-indigo at Starlight.
   const skyTop = t.dark ? '#112138' : '#DEF3EC';
   const skyMid = t.dark ? '#183248' : '#EFFAF5';
   const skyLow = t.dark ? '#1F3E4E' : '#D2EBE0';
@@ -216,7 +197,6 @@ function AnalogyArchCard({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Painted Cloud Pagoda twin stone-arch backdrop */}
       <View style={[styles.svgBackdrop, { pointerEvents: 'none' }]}>
         <Svg
           width="100%"
@@ -243,7 +223,6 @@ function AnalogyArchCard({
             fill={`url(#${skyGradId})`}
           />
 
-          {/* Distant sunlit / moonlit pagoda eaves silhouette */}
           <G opacity={t.dark ? 0.55 : 0.34}>
             <Path
               d="M 134 26 Q 160 18 186 26 L 178 32 L 142 32 Z"
@@ -256,7 +235,6 @@ function AnalogyArchCard({
             <Rect x={144} y={32} width={32} height={14} fill={pagodaSilhouette} />
           </G>
 
-          {/* Soft drifting pagoda clouds */}
           <G fill={cloudFill}>
             <Circle cx={42} cy={30} r={14} />
             <Circle cx={58} cy={32} r={11} />
@@ -266,7 +244,6 @@ function AnalogyArchCard({
             <Circle cx={258} cy={38} r={10} />
           </G>
 
-          {/* Twin sculpted stone bridge arches spanning behind the two rows */}
           <Path
             d="M 18 86 Q 160 36 302 86 L 302 95 Q 160 48 18 95 Z"
             fill={archStone}
@@ -291,7 +268,6 @@ function AnalogyArchCard({
             strokeWidth={feedbackKind === 'correct' ? 2.4 : 1.6}
           />
 
-          {/* Subtle vertical bridge piers */}
           <Line
             x1={160}
             y1={64}
@@ -302,7 +278,6 @@ function AnalogyArchCard({
             strokeDasharray="3 4"
           />
 
-          {/* Soft ground mist */}
           <Rect
             x={0}
             y={152}
@@ -313,9 +288,7 @@ function AnalogyArchCard({
         </Svg>
       </View>
 
-      {/* Twin analogy rows over the arches */}
       <View style={[styles.bridgeContent, compact ? styles.bridgeContentCompact : null]}>
-        {/* Top Bridge: [ A ] → [ B ] */}
         <View
           style={styles.bridgeRow}
           testID={testId(GAME_ID, compact ? 'tutorial-top-bridge' : 'top-bridge')}>
@@ -373,7 +346,6 @@ function AnalogyArchCard({
           </View>
         </View>
 
-        {/* Matching Bridge: [ C ] → [ ? ] */}
         <View
           style={styles.bridgeRow}
           testID={testId(GAME_ID, compact ? 'tutorial-bottom-bridge' : 'bottom-bridge')}>
@@ -459,7 +431,6 @@ function AnalogyArchCard({
           </View>
         </View>
 
-        {/* Feedback banner with bridgeHint + outcome badge */}
         {feedbackKind !== null ? (
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-bridge-hint' : 'round-feedback')}
@@ -499,9 +470,6 @@ function AnalogyArchCard({
   );
 }
 
-/**
- * Tactile sculpted 3D word choice tile (`minHeight: 54`, `borderBottomWidth: 4`).
- */
 function WordChoiceTile({
   label,
   onPress,
@@ -608,9 +576,6 @@ function WordChoiceTile({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 function AnalogyArchTutorial({
   onComplete,
   onSkip,
@@ -760,15 +725,12 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle card entrance & miss-shake animations (native driver disabled on web).
   const [cardScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
   const currentRound: AnalogyRound | null = state.rounds[state.roundIndex] ?? null;
   const inSession = state.phase === 'playing' || state.phase === 'feedback';
 
-  // Record each presented analogy in the shared seen-items LRU deck so
-  // subsequent sessions prioritize unseen entries.
   const currentEntryId = currentRound?.entry.id ?? null;
   useEffect(() => {
     if (state.phase === 'playing' && currentEntryId !== null) {
@@ -832,14 +794,12 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -859,7 +819,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing bridgeHint before advancing.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -882,7 +841,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1028,7 +986,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1–4 shortcut support for crisp desktop testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1159,7 +1116,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier/Adaptive badge + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1240,7 +1196,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1257,7 +1212,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
             />
           </View>
 
-          {/* Sculpted SVG Cloud Pagoda Twin-Arch Card */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1275,7 +1229,6 @@ export default function AnalogyArchScreen(props: AnalogyArchScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 Tactile 3D Word Choice Tiles */}
           <View
             style={styles.choicesGrid}
             testID={testId(GAME_ID, 'choices')}>

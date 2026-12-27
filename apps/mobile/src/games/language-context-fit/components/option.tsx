@@ -1,23 +1,3 @@
-/**
- * Option — one answer card for a Context Fit prompt.
- *
- * Visual states: `idle` (answerable), `correct` (the fitting word),
- * `wrong` (the tapped word when it does not fit), `muted` (non-relevant
- * options after the round is scored). The word is the whole control; no
- * other hint is shown.
- *
- * Verdicts are multi-channel (PATTERNS-PLAY 6): borders stay constant, the
- * fill changes AND a ✓/✕ glyph is prepended, so colour is never the only
- * signal. The glyph duplicates meaning only for sighted users — the
- * accessible name carries the verdict in words ("Correct: …" /
- * "Wrong pick: …"). Glyphs opt out of font scaling so the board keeps its
- * geometry. `muted` dims to read as locked. No animation here, so there is
- * nothing for reduced motion to collapse.
- *
- * Memoized so unchanged options skip re-renders when the parent re-renders
- * on unrelated state. The stable `onPressOption(index)` handler is invoked
- * internally, avoiding a fresh closure per option per render.
- */
 import { memo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
@@ -32,13 +12,10 @@ import { GAME_ID } from '../types';
 export type OptionVisualState = 'idle' | 'correct' | 'wrong' | 'muted';
 
 export interface OptionProps {
-  /** 0-based option index; also the stable part of the semantic testID. */
   index: number;
-  /** The word rendered on the card. */
   label: string;
   visual: OptionVisualState;
   disabled?: boolean;
-  /** Stable tap handler supplied by the parent (avoids per-render closures). */
   onPressOption?: (index: number) => void;
 }
 
@@ -54,10 +31,8 @@ export const Option = memo(function Option({
   const isVerdict = visual === 'correct' || visual === 'wrong';
   const backgroundColor =
     visual === 'correct' ? theme.success : visual === 'wrong' ? theme.danger : theme.surface;
-  // On-slots, never a literal: dark-mode fills carry dark glyphs.
   const foregroundColor =
     visual === 'correct' ? theme.successOn : visual === 'wrong' ? theme.dangerOn : theme.text;
-  // Borders stay constant across states — fill + glyph carry the verdict.
   const borderColor = theme.border;
 
   const accessibilityLabel =
@@ -85,7 +60,6 @@ export const Option = memo(function Option({
         {
           backgroundColor,
           borderColor,
-          // Verdicts stay vivid behind the result panel; only muted dims.
           opacity: pressed ? 0.6 : visual === 'muted' ? 0.5 : 1,
         },
       ]}>

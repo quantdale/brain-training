@@ -1,6 +1,3 @@
-/**
- * Context Fit game module entry.
- */
 export { default } from './screen';
 export type { ContextFitScreenProps } from './screen';
 

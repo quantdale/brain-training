@@ -1,19 +1,3 @@
-/**
- * ValueOrderingScreen — the Value Order game.
- *
- * GameHost-based slice: shared session lifecycle, auto-pause, tutorial/QA
- * gating, intro/pause/results chrome and the Android back-guard live in
- * `@/components/game-host`; this module keeps only what is Value-Ordering-
- * specific — the reducer wiring, the per-round budget ticker, the
- * scoring/persistence pipeline, and the round view.
- *
- * Timing contract (constitution §20): the reducer never reads a clock; ticks
- * and taps carry `atActiveMs` from the session lifecycle (active-only elapsed,
- * paused time excluded), so pausing can never buy or lose time.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -66,20 +50,12 @@ import { SCORING_VERSION } from './versions';
 import { ownsContinuation, GAME_ID, createInitialValueOrderingState } from './types';
 import type { ValueOrderingAction, ValueTile } from './types';
 
-/** Budget ticker cadence (ms of wall time between active-ms samples). */
 const TIMER_TICK_MS = 250;
 
-/** Ascending-order reveal for feedback: tiles sorted by comparison value. */
 export function sortedTilesOf(round: { readonly tiles: readonly ValueTile[] }): ValueTile[] {
   return [...round.tiles].sort((a, b) => a.value - b.value);
 }
 
-/**
- * Submitted order for feedback: correctly tapped tiles in tap order, followed
- * by the wrong pick on a mistake round (the reducer keeps it out of
- * `tappedIds`). Unknown ids are dropped defensively; on a timeout with no
- * taps yet the result is empty.
- */
 export function submittedTilesOf(
   round: { readonly tiles: readonly ValueTile[] },
   tappedIds: readonly string[],
@@ -102,15 +78,10 @@ export function submittedTilesOf(
 }
 
 export interface ValueOrderingScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook for optimistic parity. */
   xpHook?: XpRatingHook;
 }
 
@@ -138,20 +109,15 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     deliveredPresses.current.add(payload);
     return true;
   }, []);
-  // Claim lifecycle boundaries synchronously: queued Next callbacks can run
-  // before React commits the pause or continuation dispatch.
   const dispatchContinuation = useCallback((action: ValueOrderingAction) => {
     stateRef.current = valueOrderingGameReducer(stateRef.current, action);
     dispatch(action);
   }, [dispatch]);
 
-  // Keep a ref of the latest state for event handlers.
   useEffect(() => {
     stateRef.current = state;
   });
 
-  // Ordering and feedback phases pause (feedback has no running clock but a
-  // pause must still cover it per the phase machine).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
@@ -198,10 +164,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
   const inSession = state.phase === 'ordering' || state.phase === 'feedback';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // ---- Per-round budget ticker: feeds the reducer with active-only elapsed
-  // ms; the reducer transitions to `timeout` when the budget is crossed.
-  // Pause deactivates the ticker (timers frozen); resume re-schedules from
-  // the current active elapsed (paused segments excluded by the lifecycle).
   useEffect(() => {
     if (state.phase !== 'ordering' || state.paused || state.tutorialOpen || state.roundBudgetMs <= 0) return;
     let cancelled = false;
@@ -227,16 +189,12 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
   }, [state.phase, state.paused, state.tutorialOpen, state.roundBudgetMs,
     state.roundStartActiveMs, ownsRenderedInput, readElapsedMs, dispatchContinuation]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatchContinuation({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatchContinuation]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -274,8 +232,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeValueOrderingResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Rating deltas are intentionally empty optimistically; screens render
-    // deltas only from the authoritative completionOutcome.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -290,8 +246,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -332,20 +286,11 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
-    // `requestPause()` gates on the lifecycle's authoritative `active` status:
-    // `stateRef` lags one commit behind, so a double-tap (or Pause racing an
-    // AppState background event) can reach this handler twice before React
-    // re-renders. A redundant SDK `pause()` would throw IllegalTransitionError
-    // (pause is only legal from `active`); skipping the no-op keeps both sides
-    // consistent instead.
     session.requestPause();
   }, [session]);
 
   const resumeSession = useCallback(() => {
-    // `resumeIfPaused()` consults lifecycle status rather than the possibly
-    // stale reducer ref and drops no-op resumes instead of throwing.
     if (session.resumeIfPaused()) {
       dispatchContinuation({ type: 'resume' });
     }
@@ -360,8 +305,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     (tileId: string, event?: GestureResponderEvent) => {
       if (!ownsRenderedInput() || !claimPress(event)) return;
       const current = stateRef.current;
-      // Double-tap protection + phase guard: only valid first taps reach the
-      // reducer (it re-checks and ignores repeats).
       if (current.phase !== 'ordering' || current.paused || current.round === null) {
         return;
       }
@@ -375,10 +318,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
     [session, dispatch, ownsRenderedInput, claimPress],
   );
 
-  // ---- Sensory outcome feedback via canonical events (correct/wrong). The
-  // resolution itself is pure reducer logic; this effect only sonifies it.
-  // Two literal calls (catalog convention): the sensory scanner verifies
-  // literal sound names, so conditional expressions are not used here.
   useEffect(() => {
     if (state.phase !== 'feedback' || state.outcome === null) {
       return;
@@ -389,7 +328,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
       liveAudioHaptics.feedback('wrong');
     }
   }, [state.phase, state.outcome]);
-
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -410,7 +348,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     if (stateRef.current.phase !== 'intro') return;
     tutorial.requestReplay(GAME_ID);
@@ -423,7 +360,7 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
   }, [tutorial, dispatchContinuation]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatchContinuation({ type: 'tutorial-close' });
   }, [tutorial, dispatchContinuation]);
 
@@ -435,10 +372,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
       : 0;
   const remainingTiles =
     round !== null ? round.tiles.length - state.tappedIds.length : 0;
-  // Verdict vocabulary for the resolved frame, derived from the reducer's
-  // outcome (never the tap handler's guess): soft fill + glyph badge + words.
-  // Badges are decorative for assistive tech; tile and panel accessible names
-  // carry the verdict.
   const verdict =
     state.outcome === 'perfect'
       ? {
@@ -533,10 +466,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
 
           {state.phase === 'feedback' ? (
             <>
-              {/* The prompt and the board stay mounted while feedback shows:
-              the resolved grid below keeps the submitted order (rank badges)
-              next to per-tile verdicts, and the panel lists the correct order
-              beside what was submitted. */}
               <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'prompt')}>
                 Tap from smallest to largest
               </ThemedText>
@@ -604,7 +533,6 @@ export default function ValueOrderingScreen(props: ValueOrderingScreenProps = {}
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Count-up final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score
@@ -642,8 +570,6 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
-  // Verdict panel: soft verdict-family fill with a verdict border, so the
-  // resolved frame reads by fill AND boundary AND the badge glyph.
   feedbackCard: {
     gap: Spacing.three,
     alignItems: 'center',
@@ -651,7 +577,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     padding: Spacing.four,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,

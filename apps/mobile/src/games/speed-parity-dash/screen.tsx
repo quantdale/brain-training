@@ -1,14 +1,3 @@
-/**
- * Parity Dash (`speed-parity-dash`) — Coral Currents Speed + Math game screen.
- *
- * Ultra-crisp binary parity sprint:
- *  - Coral Currents reef-card stage displays surging 1–4 digit integers and
- *    quick arithmetic expressions in bold tabular display numerals.
- *  - Instant `onPressIn` tactile 3D ODD / EVEN paddles with double-fire guard
- *    and CVD-safe parity pip glyphs.
- *  - Pause-safe per-trial timer bar, live streak flame & mean RT telemetry,
- *    and a real 7-step 3-up/1-down Adaptive staircase.
- */
 import { Check, Flame, Gauge, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -101,17 +90,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ParityDashScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * CVD-safe parity pip glyph:
- * - ODD: 3-dot asymmetric triad (1 centered above 2)
- * - EVEN: 2×2 symmetric pair grid
- */
 function ParityGlyph({
   choice,
   color,
@@ -141,9 +123,6 @@ function ParityGlyph({
   );
 }
 
-/**
- * Coral Currents reef-card stage displaying the surging number or quick expression.
- */
 function ReefPromptStage({
   displayText,
   kind,
@@ -250,13 +229,11 @@ function ReefPromptStage({
           fill={`url(#${oceanGradId})`}
         />
 
-        {/* Luminous current ribbon */}
         <Path
           d="M 0 58 Q 84 36 164 56 T 320 48 L 320 76 Q 236 86 156 68 T 0 82 Z"
           fill={`url(#${crestGradId})`}
         />
 
-        {/* Coral Currents layered tide swells */}
         <Path
           d="M 0 138 Q 74 118 158 136 T 320 128 L 320 180 L 0 180 Z"
           fill={waveBack}
@@ -268,14 +245,12 @@ function ReefPromptStage({
           opacity={t.dark ? 0.55 : 0.24}
         />
 
-        {/* Subtle coral reef bubbles */}
         <Circle cx={34} cy={34} r={5} fill={coralAccent} opacity={t.dark ? 0.26 : 0.22} />
         <Circle cx={52} cy={24} r={2.8} fill="#FFFFFF" opacity={0.45} />
         <Circle cx={284} cy={36} r={6} fill={t.domains.speed.accent} opacity={0.22} />
         <Circle cx={268} cy={24} r={3} fill="#FFFFFF" opacity={0.45} />
       </Svg>
 
-      {/* Center sculpted reef card holding the prompt numeral */}
       <View
         style={[
           styles.promptCard,
@@ -322,7 +297,6 @@ function ReefPromptStage({
         ) : null}
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -352,9 +326,6 @@ function ReefPromptStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D ODD / EVEN paddle with instant `onPressIn` and double-fire guard.
- */
 function ParityPaddle({
   choice,
   onSelect,
@@ -534,11 +505,6 @@ function ParityPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: `42` -> tap EVEN
- * - Step 1: `7 + 6` -> tap ODD
- */
 function ParityDashTutorial({
   onComplete,
   onSkip,
@@ -694,7 +660,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle card surge & miss-shake animations (native driver disabled on web).
   const [cardScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -757,14 +722,12 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -784,7 +747,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before surging in the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -808,7 +770,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -955,7 +916,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (Left/A/O = ODD, Right/D/E = EVEN).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1084,7 +1044,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1161,7 +1120,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1178,7 +1136,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
             />
           </View>
 
-          {/* Coral Currents Reef-Card Stage */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1195,7 +1152,6 @@ export default function ParityDashScreen(props: ParityDashScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Tactile 3D ODD / EVEN paddles */}
           <ParityPaddleRow
             onSelect={handleParityChoice}
             disabled={state.phase !== 'playing' || state.paused}

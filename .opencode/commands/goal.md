@@ -10,4 +10,4 @@ If the arguments contain `continue` or are otherwise a continuation request, rec
 
 If no active planner prompt exists, use the repository's pre-existing continuation semantics. If no native active campaign exists either, do not invent a large campaign in executor mode; report that a planner pass is required.
 
-Preserve stricter repository-specific rules, run required validation, fix introduced Critical/High regressions, and commit/push according to existing Git policy.
+Preserve stricter repository-specific rules, run required validation (including `node scripts/check-fast.mjs` and `validate-comments`, never raising `.agent/comment-budget.json`), convert recurring review findings into deterministic lints/validators rather than prose (see root `AGENTS.md`), fix introduced Critical/High regressions, and commit/push according to existing Git policy.

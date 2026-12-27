@@ -1,10 +1,3 @@
-/**
- * ClueTable — interactive entity × attribute-value pencil grid for Deduction Table.
- *
- * Players can switch between attributes via pill tabs and tap any cell to cycle
- * `blank → ✗ (eliminated) → ✓ (confirmed)`. Marks are purely scratchpad aids
- * and carry full accessible state labels without ever leaking answers.
- */
 import { memo, useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -33,9 +26,7 @@ const MARK_GLYPH: Readonly<Record<PencilMark, string>> = {
 
 export interface ClueTableProps {
   round: LogicDeductionRound;
-  /** Semantic testID of the table container. */
   testID: string;
-  /** When true (e.g. during roundResult), cells are read-only. */
   disabled?: boolean;
 }
 

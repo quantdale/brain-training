@@ -1,6 +1,3 @@
-/**
- * Chime Sequence (`memory-color-chord`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

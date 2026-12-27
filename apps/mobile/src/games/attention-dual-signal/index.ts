@@ -1,6 +1,3 @@
-/**
- * Twin Beacons (`attention-dual-signal`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

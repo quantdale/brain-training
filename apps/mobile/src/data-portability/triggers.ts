@@ -6,7 +6,6 @@ const DROP_DELETE_GUARDS = {
   trg_xp_awards_no_delete: 'DROP TRIGGER main.trg_xp_awards_no_delete',
 };
 
-/** Shared replace/wipe deletion order: foreign-key children before parents. */
 const DELETE_IN_FK_ORDER = [
   'DELETE FROM rating_history',
   'DELETE FROM currency_ledger',
@@ -23,12 +22,6 @@ const DELETE_IN_FK_ORDER = [
   'DELETE FROM profile',
 ];
 
-/**
- * Clear local data inside the caller's SQLite transaction. SQLite rolls back
- * schema DDL along with data: a failed clear, preview, or process exit cannot
- * commit a database with a missing append-only guard. Leave INSERT/UPDATE and
- * unrelated guards active throughout, including when writing the restored rows.
- */
 export async function clearLocalDataInTransaction(txn: SQLiteAdapter): Promise<void> {
   const guards = await txn.all<{ name: keyof typeof DROP_DELETE_GUARDS; sql: string }>(
     `SELECT name, sql FROM main.sqlite_schema

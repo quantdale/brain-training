@@ -1,14 +1,3 @@
-/**
- * NumberPad — Clean Elevate Tactile Keypad for Fast Math.
- *
- * A 3×4 tactile keypad (digits 1–9, backspace/0/submit) with crisp 1px borders
- * and subtle 2px max bottom edge, JetBrainsMono digits, muted crimson backspace
- * key, and calm steel-cobalt (`#3562AD`) submit key.
- *
- * Preserves semantic testIDs (`math-fast-math.digit.<d>`,
- * `math-fast-math.backspace`, `math-fast-math.submit`), memoization, and the
- * PR-17 `onPressIn` haptic deduplication contract.
- */
 import { memo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -110,9 +99,7 @@ export interface KeyProps {
   icon?: AppIconName;
   accessibilityLabel: string;
   testID: string;
-  /** Provided for backspace/submit (no extra payload). */
   onPress?: (event?: GestureResponderEvent) => void;
-  /** Provided for digit keys (carries the digit value). */
   onPressDigit?: (digit: number, event?: GestureResponderEvent) => void;
   digit?: number;
   theme?: ReturnType<typeof useTheme>;
@@ -133,10 +120,6 @@ export const Key = memo(function Key({
   const [isPressed, setIsPressed] = useState(false);
   const isBackspace = icon === 'backspace';
 
-  // PR-17: trigger tactile tap haptic on finger-down (`onPressIn`) for digit
-  // and backspace keys, with an `onPress` fallback when `onPressIn` was not
-  // delivered (e.g. programmatic/accessibility activation). Submit (`accent`)
-  // keeps authoritative verdict haptics in `handleSubmit`.
   const pressInHapticFired = useRef(false);
 
   const handlePressIn = () => {

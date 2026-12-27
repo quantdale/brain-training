@@ -1,12 +1,3 @@
-/**
- * Intruder Word (`language-odd-word`) — Cloud Pagoda semantic odd-one-out screen.
- *
- * - 2x2 grid of sculpted 3D Cloud Pagoda word tiles (`minHeight: 68`,
- *   `borderBottomWidth: 4`) with crisp spring press physics.
- * - Lantern countdown bar, streak flame, live mean RT, and adaptive level badge.
- * - Feedback reason banner revealing the shared trio bond after every round.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   Check,
   Flame,
@@ -95,18 +86,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface IntruderWordScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type TileFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint' | 'trio';
 
-/**
- * Cloud Pagoda parchment scroll banner: shows the crisp task seal while
- * active, and reveals the shared trio bond (`groupReason`) on feedback.
- */
 function PagodaReasonBanner({
   feedbackKind,
   groupReason,
@@ -242,9 +227,6 @@ function PagodaReasonBanner({
   );
 }
 
-/**
- * Sculpted 3D Cloud Pagoda word tile (`minHeight: 68`, `borderBottomWidth: 4`).
- */
 function PagodaWordTile({
   word,
   index,
@@ -367,11 +349,6 @@ function PagodaWordTile({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: Violin, Cello, Harp, Flute -> Flute
- *   - Step 1: Cedar, Maple, Oak, Tulip -> Tulip
- */
 function IntruderWordTutorial({
   onComplete,
   onSkip,
@@ -609,14 +586,12 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round lantern countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -640,7 +615,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe feedback beat showing the shared trio bond before the next set.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -661,7 +635,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -808,7 +781,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for crisp desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -942,7 +914,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1012,7 +983,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
             </View>
           </View>
 
-          {/* Lantern countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1027,7 +997,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
             />
           </View>
 
-          {/* Cloud Pagoda parchment scroll banner + feedback reason */}
           <Animated.View
             style={{
               transform: [{ scale: boardScale }, { translateX: shakeX }],
@@ -1043,7 +1012,6 @@ export default function IntruderWordScreen(props: IntruderWordScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 2x2 grid of sculpted 3D Cloud Pagoda word tiles */}
           <Animated.View
             testID={testId(GAME_ID, 'tile-grid')}
             style={[

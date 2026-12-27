@@ -1,11 +1,3 @@
-/**
- * Grid — renders the Rule Grid board as an explicit N×N grid with row/column
- * selection crosshairs and optional pencil-mark annotations on hidden cells.
- *
- * Rows are explicit: available width must never change Latin-square geometry.
- * The asked blank has its own glyph, stroke and accessible name among hidden
- * cells; row and column peers of the active cell carry a subtle crosshair tint.
- */
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
@@ -22,20 +14,13 @@ export interface GridProps {
   readonly size: number;
   readonly square: readonly (readonly number[])[];
   readonly blankIndex: number;
-  /** All hidden cells; only the primary asked cell shows '?'. */
   readonly blanks?: readonly number[];
-  /** Map a symbol value (0-based) to the player-facing label. */
   readonly renderSymbol: (value: number) => string;
-  /** Stable testID for cell `i` (flat index). */
   readonly testIdCell: (i: number) => string;
   readonly disabled?: boolean;
-  /** Tutorial-only answer reveal; omitted during live play. */
   readonly targetValue?: number;
-  /** Currently focused cell index for row/column crosshairs (defaults to blankIndex). */
   readonly focusedIndex?: number;
-  /** Optional tap handler for focusing a hidden cell (used with pencil marks). */
   readonly onFocusCell?: (index: number) => void;
-  /** Optional pencil marks keyed by flat cell index → candidate symbol values. */
   readonly pencilMarks?: Readonly<Record<number, readonly number[]>>;
 }
 

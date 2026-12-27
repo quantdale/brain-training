@@ -1,19 +1,3 @@
-/**
- * File-system and Web browser backup transport (Campaign 010, architecture-debt D2).
- *
- * - Native (Android / iOS): wires `BackupTransport` to `<documentDirectory>/backups`
- *   via `expo-file-system` (SDK 57 object-oriented API), shares via `expo-sharing`,
- *   and imports via `expo-document-picker`.
- * - Web (`Platform.OS === 'web'`): stores saved backups in browser IndexedDB
- *   (with in-memory fallback when IndexedDB is absent), exports/downloads `.json`
- *   files via Blob + `<a download>`, and imports via `<input type="file"
- *   accept=".json,application/json">` without touching native-only Expo APIs.
- *
- * LAZY NATIVE IMPORTS (campaign 011 operational fix): the three native modules
- * are required lazily at first native operation — never at module evaluation —
- * so this module stays safe to import anywhere (routes, web bundles, tests).
- */
-
 import { Platform } from "react-native";
 
 import { assertBackupTextFits, MAX_BACKUP_TEXT_LENGTH } from "./deserialize";
@@ -32,7 +16,6 @@ import type { BackupTransport, WriteBackupOptions } from "./transport";
 import { allocateBackupName, BackupNameCollisionError } from "./transport";
 import { MalformedBackupError } from "./types";
 
-/** Backups live in a dedicated folder so listing/deleting stays scoped. */
 export const BACKUP_DIRECTORY_NAME = "backups";
 export { isInternalBackupArtifact } from "./replacement";
 
@@ -44,20 +27,11 @@ function isWebPlatform(): boolean {
   return Platform.OS === "web";
 }
 
-/**
- * Keep transport names inside the app-owned backup directory AND listable.
- *
- * Rejecting a name the listing would hide is what turns a silent data-loss trap
- * into an input error: the user is told at write time, rather than discovering
- * months later that a backup exists that the app can neither show nor restore.
- */
 function validateBackupName(name: string): void {
   if (!isStructurallyValidBackupName(name)) {
     throw new Error("Backup name must be a non-empty file name inside the backups directory");
   }
   if (isInternalBackupArtifact(name)) {
-    // Distinct message: the name is structurally fine, it is just unlistable,
-    // and the user needs to know WHICH rule they hit to pick a different name.
     throw new Error(
       `Backup name "${name}" is reserved for internal backup files and cannot be used. ` +
         "A backup must not start with '.' or end with '.tmp', because the backup list hides those names.",
@@ -68,15 +42,9 @@ function validateBackupName(name: string): void {
 type FileSystemModule = typeof import("expo-file-system");
 type PickerModule = typeof import("expo-document-picker");
 type SharingModule = typeof import("expo-sharing");
-/** Instance types resolved through the module shape — no static value import. */
 type FsDirectory = InstanceType<FileSystemModule["Directory"]>;
 type FsFile = InstanceType<FileSystemModule["File"]>;
 
-/**
- * Require a native-backed module with a clean user-facing error when the
- * running binary lacks the compiled module. Callers above the transport
- * catch and display this inline instead of crashing startup.
- */
 function requireNativeModule<T>(name: string, load: () => T): T {
   try {
     return load();
@@ -132,15 +100,10 @@ function ensureBackupDirectory(): FsDirectory {
   return dir;
 }
 
-/* ------------------------------------------------------------------ */
-/* Web browser backup persistence (IndexedDB + memory fallback)        */
-/* ------------------------------------------------------------------ */
-
 const webMemoryBackups = new Map<string, string>();
 let cachedWebBackupIdb: Promise<IDBDatabase | null> | null = null;
 let cachedWebBackupIdbFactory: IDBFactory | null = null;
 
-/** Test-only helper to clear web in-memory backup state and IDB cache. */
 export function resetWebBackupTransportForTests(): void {
   webMemoryBackups.clear();
   cachedWebBackupIdb = null;
@@ -199,8 +162,6 @@ function openWebBackupStore(): Promise<IDBDatabase | null> {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     });
-    // Only cache when factory.open() did not throw synchronously so a failed
-    // open never remains pinned in cachedWebBackupIdb.
     if (!syncFailed) {
       cachedWebBackupIdb = pending;
     }
@@ -421,8 +382,6 @@ function pickWebBackupFile(): Promise<PickedBackupFile | null> {
 
     const onWindowFocus = () => {
       if (focusTimer !== null || settled) return;
-      // Fallback for browsers that do not emit the `cancel` event when the
-      // user dismisses the native OS file picker dialog.
       focusTimer = setTimeout(() => {
         focusTimer = null;
         if (!settled && (!input.files || input.files.length === 0)) {
@@ -487,7 +446,6 @@ function serializeBackupOperation<Args extends unknown[], T>(
 ): (...args: Args) => Promise<T> {
   return (...args) => {
     const result = backupOperationTail.then(() => operation(...args));
-    // A failed operation must not strand subsequent reads or repairs.
     backupOperationTail = result.then(
       () => undefined,
       () => undefined,
@@ -514,7 +472,6 @@ function validateStrandedName(name: string): void {
   }
 }
 
-/** The rotation port never interprets a legacy filename as a writer-owned path. */
 function rotationFsFor(fs: FileSystemModule, dir: FsDirectory): RotationFileSystem {
   const rotation = new fs.Directory(fs.Paths.document, ROTATION_DIRECTORY_NAME);
   const file = (name: string): FsFile => {
@@ -530,7 +487,6 @@ function rotationFsFor(fs: FileSystemModule, dir: FsDirectory): RotationFileSyst
         rotation.create({ intermediates: true, idempotent: true });
       file(name).write(text);
     },
-    // Never request overwrite: on supported devices it can delete first.
     move: async (from, to) => {
       await file(from).move(file(to));
     },
@@ -559,7 +515,6 @@ async function readPickedBackupFile(
   try {
     bytes = Math.max(bytes, sizeHint(file.size));
   } catch {
-    // A missing native stat must not erase a valid picker size hint.
   }
   if (bytes > MAX_BACKUP_TEXT_LENGTH) {
     throw new MalformedBackupError(
@@ -571,14 +526,6 @@ async function readPickedBackupFile(
   return text;
 }
 
-/**
- * Production `BackupTransport` backed by the app document directory on native
- * and browser IndexedDB on web.
- *
- * Replacement guarantee (Change 070): on native, writing an existing name
- * rotates the old content to a private `.prev` copy, renames the new content
- * into place, VERIFIES it reads back, and only then deletes `.prev`.
- */
 export function createFileBackupTransport(): BackupTransport {
   return {
     writeBackup: serializeBackupOperation(
@@ -603,7 +550,6 @@ export function createFileBackupTransport(): BackupTransport {
         const rotationFs = rotationFsFor(fs, dir);
         await sweepRotationLeftovers(rotationFs);
 
-        // An unresolved private recovery copy reserves the basename too.
         const target = options?.saveNew
           ? allocateBackupName(
               name,
@@ -640,10 +586,6 @@ export function createFileBackupTransport(): BackupTransport {
 
       const fs = fileSystem();
       const dir = ensureBackupDirectory();
-      // Repair an interrupted replacement first: a read is exactly when the
-      // guarantee matters, and the contract is that a read of the name yields
-      // complete previous or complete new content — never "no such file" while a
-      // complete copy sits in a hidden rotation sibling.
       await sweepRotationLeftovers(rotationFsFor(fs, dir));
       const file = new fs.File(dir, name);
       if (!file.exists) {
@@ -661,10 +603,6 @@ export function createFileBackupTransport(): BackupTransport {
 
       const fs = fileSystem();
       const dir = ensureBackupDirectory();
-      // Sweep before listing so an interrupted rotation is repaired before the
-      // user sees the inventory: an orphaned rotation sibling is promoted to its
-      // live name (so the backup APPEARS), while a sibling whose live name is
-      // healthy is reclaimed as litter.
       await sweepRotationLeftovers(rotationFsFor(fs, dir));
       return listFileNames(fs, dir)
         .filter((fileName) => !isInternalBackupArtifact(fileName))
@@ -681,13 +619,10 @@ export function createFileBackupTransport(): BackupTransport {
 
       const fs = fileSystem();
       const rotationFs = rotationFsFor(fs, ensureBackupDirectory());
-      // Remove only the positively owned prior copy. Deleting that before the
-      // live name prevents a failed cleanup from later resurrecting the backup.
       rotationFs.delete(previousBackupName(name));
       rotationFs.delete(name);
     }),
 
-    /** Report ambiguous legacy files and owned leftovers the sweep cannot repair. */
     listStrandedArtifacts: serializeBackupOperation(async () => {
       if (isWebPlatform()) {
         return [];
@@ -727,11 +662,8 @@ export function createFileBackupTransport(): BackupTransport {
   };
 }
 
-/** A backup file chosen by the user through the system document picker or browser file input. */
 export interface PickedBackupFile {
-  /** Original file name as reported by the picker. */
   name: string;
-  /** Full text of the picked backup envelope. */
   text: string;
 }
 
@@ -739,12 +671,6 @@ function normalizeFileUri(uri: string): string {
   return uri.replace(/\/+$/, "");
 }
 
-/**
- * Returns true ONLY when `uri` is a `file://` path strictly contained inside
- * the app's own cache directory (`Paths.cache`), with no query/hash suffix or
- * path-traversal segments. Prevents picker cleanup from ever touching
- * user-owned external URIs (`content://`, Downloads, documents, etc.).
- */
 function isAppOwnedPickerCacheUri(uri: string, cacheDirUri: string | undefined): boolean {
   if (!cacheDirUri || !uri) return false;
   const normalizedCache = normalizeFileUri(cacheDirUri);
@@ -777,19 +703,9 @@ function cleanupPickedCacheUri(fs: FileSystemModule, uri: string | undefined): v
       tempFile.delete();
     }
   } catch {
-    // Best-effort cleanup: never mask a successful read or the original error.
   }
 }
 
-/**
- * Let the user choose a backup JSON from outside the app sandbox (Downloads,
- * Drive, other apps on native; `<input type="file">` on web). Resolves `null`
- * when the picker is canceled.
- *
- * On native, always cleans up app-owned temporary cache copies produced by
- * `copyToCacheDirectory: true` across success, cancellation, and error paths
- * without ever touching user-owned external URIs.
- */
 export async function pickBackupFile(): Promise<PickedBackupFile | null> {
   if (isWebPlatform()) {
     return pickWebBackupFile();
@@ -798,7 +714,6 @@ export async function pickBackupFile(): Promise<PickedBackupFile | null> {
   const picker = documentPicker();
   const fs = fileSystem();
   const result = await picker.getDocumentAsync({
-    // Any type: backup files have no registered MIME across vendors.
     type: "*/*",
     copyToCacheDirectory: true,
     multiple: false,
@@ -813,8 +728,6 @@ export async function pickBackupFile(): Promise<PickedBackupFile | null> {
     if (!file.exists) {
       throw new Error(`Picked file "${asset.name}" could not be opened`);
     }
-    // Provider metadata describes the original, not necessarily the copy.
-    // Check both sizes before materializing the document in JS.
     return { name: asset.name, text: await readPickedBackupFile(file, asset.name, asset.size) };
   } finally {
     for (const asset of assets) {
@@ -823,11 +736,6 @@ export async function pickBackupFile(): Promise<PickedBackupFile | null> {
   }
 }
 
-/**
- * Hand a saved backup to the system share sheet on native, or trigger a browser
- * `.json` Blob download on web. Resolves `false` when sharing/downloading is
- * unavailable; missing backups and storage errors are reported to the caller.
- */
 export const shareBackupFile = serializeBackupOperation(
   async (name: string, dialogTitle: string = "Share backup"): Promise<boolean> => {
     validateBackupName(name);

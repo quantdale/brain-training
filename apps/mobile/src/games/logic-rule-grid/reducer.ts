@@ -1,15 +1,3 @@
-/**
- * Pure game state machine for the Rule Grid game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the SDK
- * `SessionLifecycle`, tutorial state, and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -84,9 +72,6 @@ export function ruleGridGameReducer(
       }
       const params = ruleGridParamsFromProfile(state.profile);
       const currentRound = state.currentRound;
-      // The monotonic elapsed value comes from the tap/timeout caller. A tap
-      // queued behind a busy event loop can arrive before the JS timeout but
-      // after the deadline; it must resolve to the same timeout verdict.
       const late = !Number.isFinite(action.elapsedMs) || action.elapsedMs >= params.roundTimeMs;
       const elapsedMs = late ? params.roundTimeMs : Math.max(0, action.elapsedMs);
       const selectedValue = late ? null : action.selectedValue;
@@ -278,13 +263,6 @@ export function ruleGridGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'logic-rule-grid');
 
     }

@@ -1,24 +1,6 @@
-/**
- * Versioned quest definitions (campaign 003, WP-3A, constitution §18:
- * daily/weekly quests + long-term achievements).
- *
- * IDs are canonical keys across versions — never reuse an id for a different
- * quest. The orchestrator seeds this list at startup
- * (`quests.upsertDefinition(toDbQuestDefinition(d))` per entry) and wires the
- * UI + reward claiming. Rewards: daily 15–25 xp / 5–10 coins, weekly
- * 60–100 xp / 20–40 coins, long-term achievement-style larger payouts.
- *
- * This wave adds a richer daily/weekly POOL. The app surfaces a deterministic
- * subset each period via `selectActiveQuests` (see `active.ts`): the same date
- * always yields the same quests, so the daily/weekly set varies without
- * randomness-from-state and without storing any selection. The baseline four
- * (`qd3`, `qdx`, `qw-memory`, `qt100`) keep their exact original criteria and
- * order so existing evaluation tests remain stable.
- */
 import type { QuestDefinition } from './types';
 
 export const QUEST_DEFINITIONS_V1: readonly QuestDefinition[] = [
-  // ---- Baseline (unchanged criteria / order) ----
   Object.freeze({
     id: 'qd3',
     kind: 'daily',
@@ -56,7 +38,6 @@ export const QUEST_DEFINITIONS_V1: readonly QuestDefinition[] = [
     version: 1,
   } satisfies QuestDefinition),
 
-  // ---- Daily pool additions (deterministic subset surfaced each day) ----
   Object.freeze({
     id: 'qd5',
     kind: 'daily',
@@ -112,7 +93,6 @@ export const QUEST_DEFINITIONS_V1: readonly QuestDefinition[] = [
     version: 1,
   } satisfies QuestDefinition),
 
-  // ---- Weekly pool additions (deterministic subset surfaced each ISO week) ----
   Object.freeze({
     id: 'qw-math',
     kind: 'weekly',
@@ -150,7 +130,6 @@ export const QUEST_DEFINITIONS_V1: readonly QuestDefinition[] = [
     version: 1,
   } satisfies QuestDefinition),
 
-  // ---- Long-term additions ----
   Object.freeze({
     id: 'qt500',
     kind: 'longterm',

@@ -1,6 +1,3 @@
-/**
- * Origami Box (`spatial-cube-net`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

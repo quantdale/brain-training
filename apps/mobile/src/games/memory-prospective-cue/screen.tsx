@@ -1,24 +1,3 @@
-/**
- * SignalWatchScreen — the Cue Keeper game (event-based prospective memory).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Cue-Keeper-specific — the reducer wiring, the per-item
- * response-window pacer (campaign 011 fix), the scoring/persistence pipeline,
- * and the stream view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer AND the current item's
- * response window (measured exposure stops synchronously); resuming continues
- * the exact remaining window. Render state only drives the urgency bar. The
- * tutorial overlay freezes the item window the same way while it covers the
- * stream. The stream is covered by the opaque shared `PauseOverlay` and hidden
- * from the accessibility tree while paused — the watchlist lives only in the
- * player's head, and pausing must not buy study time either.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
 
@@ -69,19 +48,13 @@ import type { ObservedWindow } from './observed-window';
 import type { ItemCueStamp, ProspectiveCueAction } from './types';
 
 export interface ProspectiveCueScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Bar refresh/expiry-notice cadence; measured exposure owns all decisions. */
 const WINDOW_TICK_MS = 50;
 
 export default function SignalWatchScreen(
@@ -107,8 +80,6 @@ export default function SignalWatchScreen(
   const presentedCueRef = useRef<ItemCueStamp | null>(null);
   const deliveredPresses = useRef(new WeakSet<object>());
 
-  // Claim every accepted action before React commits: old rendered controls
-  // cannot resolve a newly queued item, even when native deliveries share a batch.
   const dispatch = useCallback((action: ProspectiveCueAction) => {
     const current = stateRef.current;
     const next = prospectiveCueGameReducer(current, action);
@@ -188,8 +159,6 @@ export default function SignalWatchScreen(
   const renderedCue = useMemo<ItemCueStamp>(() => ({ sessionId: state.sessionId, roundIndex: state.roundIndex, itemIndex: state.itemIndex, phase: state.phase, epoch: state.continuationEpoch }), [state.sessionId, state.roundIndex, state.itemIndex, state.phase, state.continuationEpoch]);
   const readStatus = session.status;
 
-  // Exposure starts at the commit that actually mounts the cue. Resumes keep
-  // measured exposure; a queued transition never charges an unseen next item.
   useLayoutEffect(() => {
     if (state.phase !== "stream" || state.paused || state.tutorialOpen || readStatus() !== 'active') return;
     const previous = windowRef.current;
@@ -203,8 +172,6 @@ export default function SignalWatchScreen(
     return () => freezeWindow(observed, clock.now());
   }, [state.phase, state.paused, state.tutorialOpen, state.sessionId, state.roundIndex, state.itemIndex, renderedCue, readStatus, clock]);
 
-  // The 50 ms cadence only refreshes the bar/notices expiry. All decisions
-  // read measured exposure, and captured/cancelled work owns only this cue.
   useEffect(() => {
     if (state.phase !== "stream" || state.paused || state.tutorialOpen) return;
     const observed = windowRef.current;
@@ -224,21 +191,18 @@ export default function SignalWatchScreen(
     return () => { cancelled = true; clearInterval(interval); };
   }, [state.phase, state.paused, state.tutorialOpen, renderedCue, readStatus, itemMs, clock, dispatch]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: "tutorial-open" });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Per-item feedback (covers both responses and timeouts uniformly).
   useEffect(() => {
     if (state.lastItem !== null) {
       liveAudioHaptics.feedback(state.lastItem.correct ? "correct" : "wrong");
     }
   }, [state.lastItem]);
 
-  // ---- Round outcome feedback (canonical feedback events only).
   useEffect(() => {
     if (state.roundOutcome === "passed") {
       liveAudioHaptics.feedback("success");
@@ -247,9 +211,6 @@ export default function SignalWatchScreen(
     }
   }, [state.roundOutcome]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== "results" ||
@@ -309,8 +270,6 @@ export default function SignalWatchScreen(
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -358,7 +317,6 @@ export default function SignalWatchScreen(
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -381,8 +339,6 @@ export default function SignalWatchScreen(
     if (readStatus() !== 'active' || current.phase !== 'stream' || current.roundScored ||
         !ownsItemCue(current, renderedCue) || observed === null || observed.startedAtMs === null ||
         presented === null || !ownsItemCue(current, presented)) return;
-    // The native payload survives different JS wrappers. Distinct physical
-    // presses remain valid; no arbitrary debounce interval discards them.
     const nativePress = event?.nativeEvent;
     if (nativePress != null) {
       if (deliveredPresses.current.has(nativePress)) return;
@@ -406,8 +362,6 @@ export default function SignalWatchScreen(
   const handleStart = useCallback(() => {
     const current = stateRef.current;
     if ((current.phase !== "intro" && current.phase !== "results") || current.paused || current.tutorialOpen) return;
-    // A result may be claimed before its finalization effect commits.
-    // Restart only after the old SDK lifecycle is terminal, never replace it.
     const status = session.status();
     if (status !== null && status !== 'completed' && status !== 'abandoned') return;
     const seed = current.seedOverride ?? resolveSessionSeed(sessionSeed);
@@ -422,7 +376,6 @@ export default function SignalWatchScreen(
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: "tutorial-open" });
@@ -434,7 +387,7 @@ export default function SignalWatchScreen(
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: "tutorial-close" });
   }, [tutorial, dispatch]);
 
@@ -443,18 +396,12 @@ export default function SignalWatchScreen(
     round !== null && state.phase === "stream"
       ? round.items[state.itemIndex]
       : null;
-  // Survivors carried over unnamed: previous active minus this round's
-  // announced retirements (new signals were never in the previous set).
   const survivorIds =
     round !== null
       ? state.prevActiveSignalIds.filter(
           (id) => !round.retiredSignalIds.includes(id),
         )
       : [];
-  // Authoritative per-item verdict: the resolved item restated from the
-  // reducer's `lastItem` outcome (never the tap handler), rendered while the
-  // next item's window is already live. The resolved prompt is restated so
-  // the cue the player answered stays mounted alongside the verdict.
   const lastResolvedItem =
     round !== null && state.lastItem !== null
       ? round.items[state.lastItem.itemIndex] ?? null
@@ -484,8 +431,6 @@ export default function SignalWatchScreen(
       onResume={resumeSession}
       onQuit={quitToLibrary}
       interceptBack={inSession}
-      // The session is a known, finite number of rounds (difficulty params),
-      // so the HUD shows real position instead of a bare round chip.
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       header={
         <ThemedText
@@ -556,8 +501,6 @@ export default function SignalWatchScreen(
                 }
                 disabled={state.paused}
               />
-              {/* Verdict of the just-resolved item; the live prompt above and
-              the controls below belong to the next item and stay neutral. */}
               {verdictBanner}
               <ResponseControls
                 disabled={state.paused || state.tutorialOpen}
@@ -571,8 +514,6 @@ export default function SignalWatchScreen(
               style={styles.section}
               testID={testId(GAME_ID, "round-result")}
             >
-              {/* The final item's verdict has no next item to flash over, so
-              it is shown here above the round summary. */}
               {verdictBanner}
               <ThemedText
                 type="headline"
@@ -597,7 +538,6 @@ export default function SignalWatchScreen(
                   ? ` · ${state.roundFalseAlarms} false alarm${state.roundFalseAlarms > 1 ? "s" : ""}`
                   : ""}
               </ThemedText>
-              {/* Reveal the round's watchlist after scoring. */}
               <View style={styles.chipRow}>
                 {round.activeSignalIds.map((id) => (
                   <GlyphChip key={id} glyphId={id} />
@@ -626,8 +566,6 @@ export default function SignalWatchScreen(
           lastError={state.lastError}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Animated final score beside the existing rows; the plain StatRow
-          below keeps its testID contract. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score

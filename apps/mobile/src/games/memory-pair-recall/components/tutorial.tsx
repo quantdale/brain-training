@@ -1,16 +1,3 @@
-/**
- * Tutorial — interactive play-to-learn bind/re-bind tutorial for Pair Recall.
- *
- * Three steps:
- *  1. `intro`: concise rules overview + "Practice" CTA.
- *  2. `bind`: study two CVD-safe SVG pairs (Circle → K, Triangle → J) and tap
- *     Circle's partner (K) on an interactive CuePanel with instant feedback.
- *  3. `rebind`: the SAME shapes return with SWAPPED partners (Circle → J,
- *     Triangle → K); the player must recall Circle's NEW partner (J), teaching
- *     the proactive-interference re-binding twist hands-on.
- *
- * Dev-only QA skip (`onSkip`) bypasses immediately.
- */
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -25,7 +12,6 @@ import type { PairRecallRound } from "../types";
 import { CuePanel, type CueVerdict } from "./cue-panel";
 import { PairBoard } from "./pair-board";
 
-/** Round 1 (initial bind): Circle → K (6), Triangle → J (5). */
 const BIND_ROUND: PairRecallRound = {
   pairs: [
     { stimulusId: 0, responseId: 6 },
@@ -35,7 +21,6 @@ const BIND_ROUND: PairRecallRound = {
   responseOptions: [6, 5],
 };
 
-/** Round 2 (re-bind twist): Circle → J (5), Triangle → K (6). */
 const REBIND_ROUND: PairRecallRound = {
   pairs: [
     { stimulusId: 0, responseId: 5 },
@@ -49,7 +34,6 @@ type TutorialStep = "intro" | "bind" | "rebind" | "done";
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -60,7 +44,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [rebindVerdict, setRebindVerdict] = useState<CueVerdict | null>(null);
 
   const handleBindRespond = (responseId: number) => {
-    const correctResponseId = 6; // Circle → K
+    const correctResponseId = 6;
     setBindVerdict({
       responseId,
       correctResponseId,
@@ -69,7 +53,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   };
 
   const handleRebindRespond = (responseId: number) => {
-    const correctResponseId = 5; // Circle → J (re-bound!)
+    const correctResponseId = 5;
     setRebindVerdict({
       responseId,
       correctResponseId,

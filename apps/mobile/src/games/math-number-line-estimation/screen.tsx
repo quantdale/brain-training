@@ -1,21 +1,3 @@
-/**
- * NumberLineScreen — the Number Line Estimation game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Number-Line-specific — the reducer wiring, the per-round budget
- * ticker (active-only elapsed ms from the shared lifecycle, mirroring
- * math-fast-math), the scoring/persistence pipeline, and the playfield view.
- *
- * Timing contract (constitution §20): the reducer never reads a clock; ticks
- * and estimates carry `atActiveMs` from the lifecycle, so paused time is
- * excluded from both the round budget and any scoring decision — pausing can
- * never buy or lose time.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -60,24 +42,14 @@ import type { SessionPersistence } from './session';
 import { GAME_ID, createInitialNumberLineState } from './types';
 import { SCORING_VERSION } from './versions';
 
-/** Budget ticker cadence (ms of wall time between active-ms samples). */
 const TIMER_TICK_MS = 250;
 
 export interface NumberLineScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook for optimistic parity. */
   xpHook?: XpRatingHook;
-  /**
-   * Injectable playfield width for deterministic geometry in tests; when
-   * omitted the line measures itself via onLayout (production path).
-   */
   numberLineWidth?: number;
 }
 
@@ -100,7 +72,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
   const stateRef = useRef(state);
   const roundKey = `${state.sessionId ?? 'idle'}:${state.roundIndex}`;
 
-  // Keep a ref of the latest state for event handlers.
   useEffect(() => {
     stateRef.current = state;
   });
@@ -123,28 +94,18 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
   const inSession = state.phase === 'estimating' || state.phase === 'feedback';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // ---- Per-round budget ticker: feeds the reducer with active-only elapsed
-  // ms; the reducer transitions to `timeout` when the budget is crossed.
-  // Pause cancels the ticker (timers frozen); resume re-schedules from the
-  // current active elapsed (paused segments excluded by the lifecycle). Every
-  // round entry passes through a phase transition, so keying on the active
-  // flag alone restarts the ticker per round exactly as before.
   useGameInterval(
     state.phase === 'estimating' && !state.paused && state.roundBudgetMs > 0,
     () => dispatch({ type: 'round-tick', atActiveMs: session.elapsedMs() }),
     TIMER_TICK_MS,
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -182,8 +143,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeNumberLineResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Rating deltas are intentionally empty optimistically; screens render
-    // deltas only from the authoritative completionOutcome.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -198,8 +157,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -240,7 +197,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -259,8 +215,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
   const handleEstimate = useCallback(
     (value: number) => {
       const current = stateRef.current;
-      // Double-tap protection: only one estimate per round can ever reach the
-      // reducer (the phase flips to `feedback` on the first).
       if (
         current.phase !== 'estimating' || current.paused || current.round === null ||
         `${current.sessionId ?? 'idle'}:${current.roundIndex}` !== roundKey
@@ -276,10 +230,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
     [roundKey, session, dispatch],
   );
 
-  // ---- Sensory outcome feedback via canonical events (correct/wrong). The
-  // resolution itself is pure reducer logic; this effect only sonifies it.
-  // Two literal calls (catalog convention): the sensory scanner verifies
-  // literal sound names, so conditional expressions are not used here.
   useEffect(() => {
     if (state.phase !== 'feedback' || state.outcome === null) {
       return;
@@ -309,7 +259,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -321,7 +270,7 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -331,10 +280,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
     state.phase === 'estimating'
       ? Math.max(0, Math.ceil((state.roundBudgetMs - state.roundElapsedMs) / 1000))
       : 0;
-  // Verdict vocabulary for the resolved frame, derived from the reducer's
-  // outcome (never the tap handler's guess): soft fill + glyph badge + words.
-  // The badge is decorative for assistive tech; the line's accessible name
-  // carries the verdict.
   const verdict =
     state.outcome === 'hit'
       ? {
@@ -444,8 +389,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
                 testID={testId(GAME_ID, verdict.headline)}>
                 {verdict.title}
               </ThemedText>
-              {/* The prompt stays mounted while feedback shows; the resolved
-              line below keeps the target (flag) visible next to the guess. */}
               <ThemedText type="bodyLarge" themeColor="text" testID={testId(GAME_ID, 'prompt')}>
                 Compare your estimate with the correct position.
               </ThemedText>
@@ -488,7 +431,6 @@ export default function NumberLineScreen(props: NumberLineScreenProps = {}) {
           forced={state.forced}
           onRestart={handleRestart}
           onQuit={quitToLibrary}>
-          {/* Count-up final score beside the existing rows; StatRows below stay as-is. */}
           <View style={styles.finalScore}>
             <ThemedText type="small" themeColor="textSecondary">
               Final score
@@ -526,8 +468,6 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
-  // Verdict panel: soft verdict-family fill with a verdict border, so the
-  // resolved frame reads by fill AND boundary AND the badge glyph.
   feedbackCard: {
     gap: Spacing.three,
     alignItems: 'center',
@@ -535,7 +475,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     padding: Spacing.four,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,

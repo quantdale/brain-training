@@ -1,15 +1,3 @@
-/**
- * Root Weaver (`language-root-craft`) — Cloud Pagoda classical etymology screen.
- *
- * - Cloud Pagoda carved plaque featuring a colorblind-safe origin badge
- *   (`GREEK ROOT` in emerald + ScrollText icon vs `LATIN ROOT` in violet +
- *   Landmark icon), large serif morpheme root, and tier-scaffolded example-word
- *   chips (visible on Tier 1-2; revealed on feedback for Tier 3-4).
- * - Lantern countdown bar, streak flame, live mean RT, and adaptive level badge.
- * - Four sculpted 3D meaning keycaps (`minHeight: 54`, `borderBottomWidth: 4`)
- *   with crisp spring press physics and etymology note feedback.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   Check,
   Flame,
@@ -101,18 +89,12 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface RootWeaverScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type ChoiceFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Cloud Pagoda plaque displaying the classical origin pill, large serif root,
- * scaffolded example-word chips, and post-answer etymology feedback.
- */
 function PagodaRootPlaque({
   root,
   origin,
@@ -185,7 +167,6 @@ function PagodaRootPlaque({
           borderBottomColor: plaqueLip,
         },
       ]}>
-      {/* Top Cloud Pagoda plaque rail */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -195,7 +176,6 @@ function PagodaRootPlaque({
         <View style={[styles.plaqueRailCap, { backgroundColor: railCapColor }]} />
       </View>
 
-      {/* Colorblind-safe origin badge: distinct icon + label + emerald/violet fill */}
       <View
         testID={originTestID}
         style={[
@@ -215,7 +195,6 @@ function PagodaRootPlaque({
         </Text>
       </View>
 
-      {/* Root morpheme + optional scaffolded example words */}
       <View style={styles.rootWrap}>
         <Text
           testID={rootTestID}
@@ -254,7 +233,6 @@ function PagodaRootPlaque({
         ) : null}
       </View>
 
-      {/* Brief etymology feedback strip after answering or timing out */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -301,7 +279,6 @@ function PagodaRootPlaque({
         </View>
       ) : null}
 
-      {/* Bottom Cloud Pagoda plaque rail */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -314,9 +291,6 @@ function PagodaRootPlaque({
   );
 }
 
-/**
- * Sculpted 3D meaning choice button (`minHeight: 54`, `borderBottomWidth: 4`).
- */
 function ChoiceKeycap({
   label,
   index,
@@ -431,11 +405,6 @@ function ChoiceKeycap({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: Greek root `CHRON-` -> `Time`
- *   - Step 1: Latin root `AQUA-` -> `Water`
- */
 function RootWeaverTutorial({
   onComplete,
   onSkip,
@@ -660,14 +629,12 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round lantern countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -691,7 +658,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing etymology note and example words.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -712,7 +678,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -865,7 +830,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for crisp desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -951,7 +915,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
     return 'idle';
   };
 
-  // Reveal all example words during feedback; before answering, show only round-allowed scaffolding.
   const displayedExampleWords: readonly string[] =
     state.phase === 'feedback' && state.lastFeedback
       ? state.lastFeedback.exampleWords
@@ -1005,7 +968,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive level, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1075,7 +1037,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
             </View>
           </View>
 
-          {/* Lantern countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1094,7 +1055,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
             />
           </View>
 
-          {/* Cloud Pagoda carved root plaque */}
           <Animated.View
             style={{
               transform: [{ scale: plaqueScale }, { translateX: shakeX }],
@@ -1114,7 +1074,6 @@ export default function RootWeaverScreen(props: RootWeaverScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 sculpted 3D meaning choice buttons */}
           <View style={styles.choicesStack} testID={testId(GAME_ID, 'choices')}>
             {currentRound.choices.map((choiceLabel, idx) => (
               <ChoiceKeycap

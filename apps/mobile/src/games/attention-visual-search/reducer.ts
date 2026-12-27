@@ -1,26 +1,3 @@
-/**
- * Pure game state machine for the Visual Search game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the countdown
- * tick interval, the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * Timing model: the reducer never reads a clock. The screen dispatches
- * `tick`/`tap-tile`/`pause`/`resume` actions carrying `nowMs` from the
- * injected monotonic clock (the SDK `systemClock` in production, a fake clock
- * in tests). All deadlines are absolute monotonic instants, so the same
- * action stream always produces the same state.
- *
- * Pause semantics: pausing records `pausedAtMs`; resuming shifts every
- * deadline by the paused duration, so a paused round/session cannot expire
- * while hidden — the pause exactly freezes the timers (matching the SDK
- * lifecycle's active-time accounting).
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -43,12 +20,10 @@ import type { VisualSearchAction, VisualSearchGameState, VisualSearchStats } fro
 
 export { createInitialVisualSearchState };
 
-/** Clamp a reported clock reading to stay monotonic (defensive). */
 function advanceNow(state: VisualSearchGameState, nowMs: number): number {
   return Math.max(nowMs, state.nowMs);
 }
 
-/** Count a failed round (timeout or distractor): played, streak reset. */
 function failRoundStats(stats: VisualSearchStats): VisualSearchStats {
   return { ...stats, roundsPlayed: stats.roundsPlayed + 1, streak: 0 };
 }
@@ -142,8 +117,6 @@ export function visualSearchGameReducer(
       if (state.phase !== 'playing' || state.roundPresentedAtMs !== null || !ownsContinuation(state, action.stamp)) return state;
       const nowMs = advanceNow(state, action.nowMs);
       if (nowMs >= state.sessionDeadlineMs) return { ...state, nowMs, phase: 'results', roundOutcome: null };
-      // The total score-attack budget remains authoritative. Only the new
-      // board's response window begins when its content actually commits.
       return { ...state, nowMs, roundPresentedAtMs: nowMs, roundDeadlineMs: nowMs + state.windowMs };
     }
 
@@ -152,8 +125,6 @@ export function visualSearchGameReducer(
         return state;
       }
       const nowMs = advanceNow(state, action.nowMs);
-      // The score-attack budget is authoritative: when it runs out, the
-      // session ends even mid-round (an unfinished round is not counted).
       if (nowMs >= state.sessionDeadlineMs) {
         if (state.phase === 'playing' || state.phase === 'roundResult') {
           return {
@@ -199,8 +170,6 @@ export function visualSearchGameReducer(
         };
       }
       if (nowMs >= state.roundDeadlineMs) {
-        // The tap arrived after the window closed: it counts as a timeout,
-        // not as a (penalized) distractor tap.
         return {
           ...state,
           nowMs,
@@ -246,8 +215,6 @@ export function visualSearchGameReducer(
         };
       }
 
-      // Distractor: the round fails immediately and the session clock is
-      // docked (small time cost). The expiry check runs on the next tick.
       return {
         ...state,
         nowMs,
@@ -340,8 +307,6 @@ export function visualSearchGameReducer(
       if (!state.paused || state.pausedAtMs === null) {
         return state;
       }
-      // Shift every deadline by the paused duration so the round/session
-      // clocks froze while hidden (pause must never extend or shorten play).
       const shift = Math.max(0, action.nowMs - state.pausedAtMs);
       return {
         ...state,
@@ -396,7 +361,6 @@ export function visualSearchGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
@@ -419,7 +383,6 @@ export function visualSearchGameReducer(
           totalTaps: rounds,
           correctTaps: rounds,
           sumResponseMs: 0,
-          // Instant taps: mean remaining-window ratio 1 → normalized 1.0.
           sumResponseRatio: rounds,
           fastestResponseMs: 0,
         },
@@ -430,8 +393,6 @@ export function visualSearchGameReducer(
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
-      // The in-flight round (playing) counts as failed; a round already
-      // scored in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === 'roundResult' ? 0 : 1;
       return {
         ...state,
@@ -464,13 +425,6 @@ export function visualSearchGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'attention-visual-search');
 
     }

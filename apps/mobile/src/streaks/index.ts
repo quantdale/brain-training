@@ -1,13 +1,3 @@
-/**
- * Streaks + Freeze/Shield/Recovery model (campaign 003, WP-3B, constitution §18).
- *
- * Pure reconstruction from activity history plus item cost/limit rules; no
- * db access anywhere in this module except `actions.ts` (which persists item
- * applications and milestone rewards). The orchestrator wires the Home streak
- * slot: read session `completedAt` dates, call `reconstructStreak`, read the
- * inventory from profile settings, and persist item purchases/applications
- * via `db` and the ledger.
- */
 export type {
   StreakState,
   StreakItemKind,

@@ -1,16 +1,3 @@
-/**
- * Compass Wedge (`spatial-angle-match`) — Angular Perception & Orientation Invariance screen.
- *
- * Inspired by Monument Valley's Escher astrolabe geometry:
- *  - Renders an uncalibrated golden/indigo SVG astrolabe wedge (`20°..165°`) rotated
- *    to an arbitrary orientation (`0°..350°`) so players judge true angular span.
- *  - Two complementary modes:
- *    - `'measure'`: "What is this angle?" with 4 sculpted degree buttons (`minHeight >= 56`).
- *    - `'match-wedge'`: "Pick the matching angle" from 4 differently-rotated SVG wedges
- *      (`minHeight >= 84`).
- *  - On feedback, reveals the exact degree arc label directly on the astrolabe wedge
- *    (and on each mini-wedge in match mode) to calibrate real angular intuition.
- */
 import { Check, Compass, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -96,9 +83,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface CompassWedgeScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -194,10 +179,6 @@ function resolveChoiceCardVisual(tone: ChoiceFeedbackTone, t: BrioTheme): CardVi
   };
 }
 
-/**
- * Pure SVG rendering of an uncalibrated Escher astrolabe angle wedge.
- * Used for both the hero reference astrolabe and the 4 mini-wedge option cards.
- */
 function AstrolabeWedgeSvg({
   size,
   startDeg,
@@ -248,7 +229,6 @@ function AstrolabeWedgeSvg({
 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      {/* Uncalibrated celestial astrolabe rings (no degree ticks to prevent counting) */}
       <Circle
         cx={cx}
         cy={cy}
@@ -276,7 +256,6 @@ function AstrolabeWedgeSvg({
             stroke={subtleRingStroke}
             strokeWidth={1}
           />
-          {/* Ornamental cardinal diamond jewels */}
           <Path
             d={`M ${cx} ${cy - outerRingR - 3.5} L ${cx + 2.8} ${cy - outerRingR} L ${cx} ${cy - outerRingR + 3.5} L ${cx - 2.8} ${cy - outerRingR} Z`}
             fill={diamondFill}
@@ -296,10 +275,8 @@ function AstrolabeWedgeSvg({
         </>
       ) : null}
 
-      {/* Luminous angle sector fill */}
       <Path d={geom.sectorPath} fill={palette.sectorFill} />
 
-      {/* Soft halo + crisp inner degree arc */}
       <Path
         d={geom.arcPath}
         fill="none"
@@ -315,7 +292,6 @@ function AstrolabeWedgeSvg({
         strokeLinecap="round"
       />
 
-      {/* Two sharp bounding rays */}
       <Line
         x1={cx}
         y1={cy}
@@ -335,7 +311,6 @@ function AstrolabeWedgeSvg({
         strokeLinecap="round"
       />
 
-      {/* Ray endpoint jewels */}
       <Circle
         cx={geom.startPoint.x}
         cy={geom.startPoint.y}
@@ -349,7 +324,6 @@ function AstrolabeWedgeSvg({
         fill={palette.arcStroke}
       />
 
-      {/* Central astrolabe brass pivot hub */}
       <Circle
         cx={cx}
         cy={cy}
@@ -362,10 +336,6 @@ function AstrolabeWedgeSvg({
   );
 }
 
-/**
- * Hero Escher Astrolabe Protractor Stage showing the reference rotated angle wedge
- * and revealing the exact degree arc label during feedback.
- */
 function AstrolabeStage({
   round,
   feedbackKind,
@@ -444,7 +414,6 @@ function AstrolabeStage({
           borderWidth: feedbackKind !== null ? 2 : 1.5,
         },
       ]}>
-      {/* Architectural Escher astrolabe blueprint backdrop */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 300 260" preserveAspectRatio="none">
           <Rect x={0} y={0} width={300} height={260} fill={blueprintBg} />
@@ -470,7 +439,6 @@ function AstrolabeStage({
               strokeWidth={1}
             />
           ))}
-          {/* Corner registration brackets */}
           <Path d="M 12 24 L 12 12 L 24 12" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
           <Path d="M 276 12 L 288 12 L 288 24" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
           <Path d="M 12 236 L 12 248 L 24 248" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
@@ -478,7 +446,6 @@ function AstrolabeStage({
         </Svg>
       </View>
 
-      {/* Top mode prompt chip */}
       <View style={[styles.promptChipRow, { pointerEvents: 'none' }]}>
         <View
           testID={testId(GAME_ID, testIdPrefix, 'mode-prompt')}
@@ -502,7 +469,6 @@ function AstrolabeStage({
         </View>
       </View>
 
-      {/* Centered SVG Astrolabe Wedge */}
       <View style={styles.astrolabeCenter}>
         <View
           accessible
@@ -517,7 +483,6 @@ function AstrolabeStage({
             t={t}
           />
 
-          {/* Brief degree arc label revealed directly on the astrolabe during feedback */}
           {feedbackKind !== null ? (
             <View
               testID={testId(GAME_ID, testIdPrefix, 'arc-degree-reveal')}
@@ -539,7 +504,6 @@ function AstrolabeStage({
         </View>
       </View>
 
-      {/* Post-answer feedback summary pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -571,10 +535,6 @@ function AstrolabeStage({
   );
 }
 
-/**
- * Single sculpted 3D answer button — renders either a crisp degree number (`'measure'`)
- * or a rotated mini-astrolabe SVG wedge (`'match-wedge'`, `minHeight >= 84`).
- */
 function AngleOptionCard({
   option,
   mode,
@@ -734,9 +694,6 @@ function AngleOptionCard({
   );
 }
 
-/**
- * 2×2 grid of 4 tactile choices (either degree keycaps or rotated SVG wedges).
- */
 function AngleChoiceGrid({
   round,
   onSelectIndex,
@@ -806,11 +763,6 @@ function AngleChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- * - Step 0: Identify a rotated `90°` right angle (`mode: 'measure'`).
- * - Step 1: Match a rotated `45°` wedge among 4 differently-rotated wedges (`mode: 'match-wedge'`).
- */
 function CompassWedgeTutorial({
   onComplete,
   onSkip,
@@ -1040,14 +992,12 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1067,7 +1017,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next angle round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1088,7 +1037,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1233,7 +1181,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`–`4`) for desktop accessibility.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1350,7 +1297,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean think time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1399,7 +1345,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1414,7 +1359,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
             />
           </View>
 
-          {/* Escher Astrolabe Protractor Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1428,7 +1372,6 @@ export default function CompassWedgeScreen(props: CompassWedgeScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 2×2 Sculpted Degree / Rotated-Wedge Choice Grid */}
           <AngleChoiceGrid
             round={currentRound}
             onSelectIndex={handleSelectChoice}

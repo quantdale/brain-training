@@ -1,12 +1,3 @@
-/**
- * Public surface of the notification preference seam (campaign 010, W19).
- *
- * Pure types/state for what the USER PREFERS about future notifications:
- * master switch, per-kind schedule intents (time window + days). No
- * expo-notifications usage, no scheduling engine, no default schedule —
- * those are deferred decisions (see types.ts / defaults.ts headers).
- */
-
 export type {
   DayOfWeek,
   MinuteOfDay,

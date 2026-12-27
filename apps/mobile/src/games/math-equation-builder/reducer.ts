@@ -1,15 +1,3 @@
-/**
- * Pure game state machine for the Equation Builder game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: timer pacing,
- * the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import { evaluateEquationWithReason } from './evaluator';
@@ -34,29 +22,8 @@ import type {
 
 export { createInitialMathEquationBuilderState };
 
-/**
- * Evaluate the displayed arithmetic with ordinary precedence and grouping.
- *   expr → product (('+' | '-') product)*
- *   product → factor (('×' | '÷') factor)*
- *   factor → number | '(' expr ')'
- */
-
-/** Re-export from shared evaluator for backward compatibility. */
 export { evaluateEquation as evaluateEquationTokens } from './evaluator';
 
-/**
- * Validate the flattened token shape: numbers at even indices, operators at
- * odd indices, odd length ≥ 3 (`num op num [op num]...`). Parentheses are
- * grouping only — they are flattened away before the alternation check.
- *
- * NOTE: this is a structural lint helper, NOT the submit-path validator. The
- * authoritative grammar/evaluation contract lives in `evaluator.ts`
- * (`evaluateEquation` / its own paren-aware `isValidEquationStructure`).
- *
- * Campaign 014 fix: this previously returned TRUE whenever an odd index held
- * any non-number (the operator check was inverted), so malformed input like
- * `[3, 5, '+']` or `[3, '+', 5, 7]` passed validation.
- */
 export function isValidEquationStructure(
   tokens: readonly EquationToken[],
   usedCount: number,
@@ -65,15 +32,12 @@ export function isValidEquationStructure(
   if (tokens.length === 0) return false;
   if (usedCount !== totalNumbers) return false;
 
-  // Flatten: remove parentheses and check alternation.
   const flat: EquationToken[] = [];
   for (const t of tokens) {
     if (t !== '(' && t !== ')') flat.push(t);
   }
 
-  // Must be odd length ≥ 3: num, op, num, op, ..., num
   if (flat.length < 3 || flat.length % 2 === 0) return false;
-  // Strict alternation: even index → number, odd index → operator.
   for (let i = 0; i < flat.length; i += 1) {
     const token = flat[i];
     if (i % 2 === 0) {
@@ -89,15 +53,9 @@ export function isValidEquationStructure(
   return true;
 }
 
-/**
- * Insert parentheses around the last operation in the equation.
- * The "last operation" is the last operator and the two operands around it.
- * Returns a new array; does not mutate the input.
- */
 export function insertGroupParens(
   tokens: readonly EquationToken[],
 ): EquationToken[] {
-  // Find the last operator (not inside parens).
   let lastOpIdx = -1;
   let depth = 0;
   for (let i = tokens.length - 1; i >= 0; i -= 1) {
@@ -110,14 +68,11 @@ export function insertGroupParens(
   }
 
   if (lastOpIdx < 1 || lastOpIdx >= tokens.length - 1) {
-    // Cannot group: no valid operator found.
     return [...tokens];
   }
 
-  // Find the number before the operator (scan backward past any parens).
   let openIdx = lastOpIdx - 1;
   if (tokens[openIdx] === ')') {
-    // Find matching '('
     let d = 1;
     while (openIdx > 0 && d > 0) {
       openIdx -= 1;
@@ -126,10 +81,8 @@ export function insertGroupParens(
     }
   }
 
-  // Find the number after the operator (scan forward past any parens).
   let closeIdx = lastOpIdx + 1;
   if (tokens[closeIdx] === '(') {
-    // Find matching ')'
     let d = 1;
     while (closeIdx < tokens.length - 1 && d > 0) {
       closeIdx += 1;
@@ -147,17 +100,11 @@ export function insertGroupParens(
   return result;
 }
 
-/** Whether `insertGroupParens` can wrap a top-level binary operation in `tokens`. */
 export function canGroupTokens(tokens: readonly EquationToken[]): boolean {
   if (tokens.length < 3) return false;
   return insertGroupParens(tokens).length > tokens.length;
 }
 
-/**
- * Remove the last token atomically. When the trailing token is `')'`, both
- * the closing paren and its matching `'('` are removed together (ungroup /
- * split), guaranteeing that Undo can never leave an orphan `'('` (PR-18).
- */
 export function undoLastEquationToken(
   tokens: readonly EquationToken[],
 ): readonly EquationToken[] {
@@ -184,7 +131,6 @@ export function undoLastEquationToken(
   return tokens.slice(0, -1);
 }
 
-/** Actionable player-facing hint for a rejected Submit attempt (PR-18). */
 function validationHintForError(error: EquationEvaluationError): string {
   switch (error) {
     case 'divide-by-zero':
@@ -200,11 +146,6 @@ function validationHintForError(error: EquationEvaluationError): string {
   }
 }
 
-/**
- * Whether the input pad should expect an operator after these tokens:
- * an equation ending in a number or `)` continues with an operator; an empty
- * equation or one ending in an operator or `(` continues with a number.
- */
 export function expectsOperatorAfter(tokens: readonly EquationToken[]): boolean {
   const last = tokens[tokens.length - 1];
   return last !== undefined && (typeof last === 'number' || last === ')');
@@ -214,7 +155,6 @@ export function equationRoundKey(state: MathEquationBuilderGameState): string {
   return `${state.sessionId ?? 'idle'}:${state.roundIndex}`;
 }
 
-/** Resolve against active time, never against how many JS ticks were delivered. */
 function sampleRoundClock(state: MathEquationBuilderGameState, atActiveMs: number): MathEquationBuilderGameState {
   if (state.phase !== 'playing' || state.paused) return state;
   const elapsed = Number.isFinite(atActiveMs)
@@ -243,7 +183,6 @@ export function mathEquationBuilderGameReducer(
   if ('roundKey' in action && action.roundKey !== undefined && action.roundKey !== equationRoundKey(state)) return state;
   if ('atActiveMs' in action && action.type !== 'next-round') {
     state = sampleRoundClock(state, action.atActiveMs);
-    // Pause can still obscure a round that expires at the pause boundary.
     if (state.phase === 'roundResult' && action.type !== 'pause') return state;
   }
   switch (action.type) {
@@ -296,10 +235,6 @@ export function mathEquationBuilderGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -355,10 +290,6 @@ export function mathEquationBuilderGameReducer(
 
       const lastToken = state.equationTokens[state.equationTokens.length - 1];
       const newTokens = undoLastEquationToken(state.equationTokens);
-      // Re-derive the pad mode from the remaining tokens so undo always lands
-      // in the same state as if the last step had never been added (e.g.
-      // undoing a trailing operator or ungrouping a paren pair expects an
-      // operator again, never leaving an orphan '(').
       return {
         ...state,
         equationTokens: newTokens,
@@ -387,7 +318,6 @@ export function mathEquationBuilderGameReducer(
       if (state.phase !== 'playing') return state;
       if (state.paused) return state;
 
-      // Validate: all numbers must be used (surface an actionable hint, never silently no-op).
       if (state.usedNumberIndices.length !== state.availableNumbers.length) {
         return {
           ...state,
@@ -395,7 +325,6 @@ export function mathEquationBuilderGameReducer(
         };
       }
 
-      // Evaluate the equation with a specific error reason when invalid.
       const evaluation = evaluateEquationWithReason(state.equationTokens);
       if (evaluation.value === null) {
         return {
@@ -483,7 +412,6 @@ export function mathEquationBuilderGameReducer(
         roundStartActiveMs: action.atActiveMs,
         roundElapsedMs: 0,
         prevTarget: state.target,
-        // Update profile params for adaptive mode (convert operators to numeric flags).
         ...(state.difficulty === 'adaptive'
           ? {
               profile: {
@@ -620,13 +548,6 @@ export function mathEquationBuilderGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'math-equation-builder');
 
     }

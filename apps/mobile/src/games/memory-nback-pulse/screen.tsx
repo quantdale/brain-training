@@ -1,11 +1,3 @@
-/**
- * EchoPulseScreen — Blossom Lanterns N-Back Working Memory game.
- *
- * Players watch rose-crimson lanterns illuminate one by one on a sculpted 3×3
- * stone garden grid and judge whether each pulse matches the lantern from N
- * steps earlier. Built on `<GameHost>`, `useGameSession`, `<GameResults>`,
- * `<TutorialFrame>`, and `persistStudioGameSession`.
- */
 import { Check, Flame, Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -85,11 +77,8 @@ const LANTERN_LIP = '#A62D49';
 
 export interface EchoPulseScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Optional deterministic seed override. */
   sessionSeed?: string | number;
-  /** Injectable durable tutorial store (from GameScreenProps). */
   tutorialStore?: TutorialStore;
 }
 
@@ -107,7 +96,6 @@ interface ActiveTimerWindow {
   startedAtMs: number | null;
 }
 
-/** Minimal carved blossom lantern glyph rendered inside each 3×3 stone cell. */
 function LanternGlyph({
   size,
   lit,
@@ -119,7 +107,6 @@ function LanternGlyph({
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32">
-      {/* Outer petal diamond */}
       <Path
         d="M16 4 C20 9.5 25 12 28 16 C25 20 20 22.5 16 28 C12 22.5 7 20 4 16 C7 12 12 9.5 16 4 Z"
         fill={lit ? color : 'none'}
@@ -129,7 +116,6 @@ function LanternGlyph({
         strokeOpacity={lit ? 0.96 : 0.34}
         strokeLinejoin="round"
       />
-      {/* Glowing lantern core */}
       <Circle
         cx={16}
         cy={16}
@@ -141,12 +127,6 @@ function LanternGlyph({
   );
 }
 
-/**
- * Zero-lift-latency 3D response keycap for live Echo Pulse beats.
- * Triggers immediately on `onPressIn` (with `onPress` dedup fallback for
- * accessibility and RNTL `fireEvent.press`) and omits button-level haptics
- * because `submitDecision` already fires authoritative verdict feedback.
- */
 function EchoResponseKeycap({
   label,
   tone,
@@ -264,7 +244,6 @@ function EchoResponseKeycap({
   );
 }
 
-/** Interactive 1-Back Blossom Lantern tutorial mounted inside `<TutorialFrame>`. */
 function EchoPulseTutorial({
   onComplete,
   onSkip,
@@ -277,8 +256,8 @@ function EchoPulseTutorial({
   const [feedback, setFeedback] = useState<TutorialFeedback | null>(null);
 
   const isMatchStep = step === 0;
-  const previousCell = 0; // Top-left
-  const currentCell = isMatchStep ? 0 : 4; // Same (top-left) vs Different (center)
+  const previousCell = 0;
+  const currentCell = isMatchStep ? 0 : 4;
 
   const handleAnswer = (choice: EchoPulseChoice) => {
     const isCorrect = (isMatchStep && choice === 'match') || (!isMatchStep && choice === 'different');
@@ -472,7 +451,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Top-level screen state
   const [phase, setPhase] = useState<ScreenPhase>('intro');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('normal');
   const [paused, setPaused] = useState(false);
@@ -480,7 +458,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     tutorial.shouldShowTutorial(GAME_ID),
   );
 
-  // Active session state
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [startedAtMs, setStartedAtMs] = useState<number>(0);
   const [activeSeed, setActiveSeed] = useState<string>('');
@@ -492,18 +469,15 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
   const [feedback, setFeedback] = useState<BeatFeedbackState | null>(null);
   const [forced, setForced] = useState<boolean>(false);
 
-  // Results & persistence state
   const [summary, setSummary] = useState<EchoPulseSessionSummary | null>(null);
   const [persistState, setPersistState] = useState<GameResultsPersistState>('idle');
   const [persistError, setPersistError] = useState<string | null>(null);
   const [reward, setReward] = useState<{ xp?: number; coins?: number } | undefined>(undefined);
 
-  // Smooth Animated values (zero React re-renders per frame)
   const [countdownAnim] = useState(() => new Animated.Value(1));
   const [lanternPopAnim] = useState(() => new Animated.Value(1));
   const [streakPopAnim] = useState(() => new Animated.Value(1));
 
-  // Pause-safe timer window & latest refs
   const windowRef = useRef<ActiveTimerWindow | null>(null);
   const phaseRef = useRef<ScreenPhase>(phase);
   const pausedRef = useRef<boolean>(paused);
@@ -548,7 +522,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     },
   });
 
-  // Finalize and persist a completed (or QA-forced) session exactly once.
   const finishSession = useCallback(
     (
       finalOutcomes: readonly EchoPulseBeatOutcome[],
@@ -654,8 +627,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     [props.persistSession, session],
   );
 
-  // Advance to the next beat, appending the next dynamic adaptive 4-beat block
-  // whenever an adaptive block finishes, or finish once all scored beats complete.
   const advanceBeat = useCallback(() => {
     const nextIdx = beatIndexRef.current + 1;
     let seq = beatsRef.current;
@@ -697,7 +668,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     setBeatIndex(nextIdx);
   }, [finishSession]);
 
-  // Trigger crisp lantern entrance pulse whenever a new beat begins.
   useEffect(() => {
     if (phase !== 'playing' || !currentBeat) return;
     if (reducedMotion) {
@@ -713,7 +683,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     }).start();
   }, [phase, beatIndex, currentBeat, lanternPopAnim, reducedMotion]);
 
-  // Trigger subtle streak flame pop whenever streak increases >= 2.
   useEffect(() => {
     if (streak < 2 || reducedMotion) return;
     streakPopAnim.setValue(1.22);
@@ -725,7 +694,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     }).start();
   }, [streak, streakPopAnim, reducedMotion]);
 
-  // Handle a player decision (`match` or `different`) on the active scored beat.
   const submitDecision = useCallback(
     (choice: EchoPulseChoice) => {
       if (
@@ -786,7 +754,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     [clock, session],
   );
 
-  // Handle beat expiration (warmup advance OR scored beat timeout).
   const handleWindowExpire = useCallback(() => {
     if (phaseRef.current !== 'playing' || pausedRef.current) {
       return;
@@ -831,7 +798,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     setFeedback(nextFeedback);
   }, [advanceBeat]);
 
-  // Unified pause-safe timer & smooth countdown bar loop.
   const activeWindowKey =
     phase === 'playing' && currentBeat !== null
       ? `${sessionId ?? ''}:${beatIndex}:${feedback !== null ? 'fb' : currentBeat.isWarmup ? 'wu' : 'sc'}`
@@ -887,7 +853,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       handleWindowExpire();
     }, remainingMs);
 
-    // Smooth visual countdown bar update that freezes immediately on pause.
     const tickInterval =
       feedback === null
         ? setInterval(() => {
@@ -924,7 +889,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     handleWindowExpire,
   ]);
 
-  // Desktop web keyboard support: Left/A = Different, Right/M/Space = Match.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     if (phase !== 'playing' || paused || tutorialOpen) return;
@@ -943,7 +907,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, paused, tutorialOpen, submitDecision]);
 
-  // Session lifecycle handlers
   const handleStart = useCallback(() => {
     session.beginIfIdle((identity) => {
       const seed = resolveSessionSeed(sessionSeed);
@@ -1027,7 +990,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     setTutorialOpen(false);
   }, [tutorial]);
 
-  // Dev-only QA force hooks (gated behind assertDevOnly)
   const handleForceOutcome = useCallback(
     (kind: 'win' | 'lose') => {
       assertDevOnly();
@@ -1079,7 +1041,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
     [session, sessionSeed, finishSession],
   );
 
-  // Derived HUD metrics
   const scoredCompleted = outcomes.length;
   const scoredBeatDisplay =
     currentBeat === null
@@ -1149,7 +1110,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
       }>
       {phase === 'playing' && currentBeat !== null ? (
         <View style={styles.stageContainer} testID={testId(GAME_ID, 'play-stage')}>
-          {/* Top rule badge, subtle beat counter & streak flame */}
           <View style={styles.topMetaRow}>
             <View
               testID={testId(GAME_ID, 'rule-badge')}
@@ -1206,7 +1166,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
             </View>
           </View>
 
-          {/* Status banner + smooth countdown bar (fixed height so grid stays rock-steady) */}
           <View style={styles.statusSlot}>
             {currentBeat.isWarmup ? (
               <View
@@ -1266,7 +1225,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
               </View>
             )}
 
-            {/* Smooth countdown energy rail */}
             <View
               style={[
                 styles.countdownTrack,
@@ -1290,7 +1248,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
             </View>
           </View>
 
-          {/* 3×3 Blossom Lanterns Stone Grid */}
           <View
             testID={testId(GAME_ID, 'lantern-grid')}
             style={[
@@ -1372,7 +1329,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
                           transform: isLit ? [{ scale: lanternPopAnim }] : undefined,
                         },
                       ]}>
-                      {/* Inner soft rose-gold lantern halo when lit */}
                       {isLit ? (
                         <View
                           style={[
@@ -1399,7 +1355,6 @@ export default function EchoPulseScreen(props: EchoPulseScreenProps = {}) {
             ))}
           </View>
 
-          {/* Two big physical 3D keycaps (onPressIn zero-latency response) */}
           <View style={styles.keycapRow}>
             <EchoResponseKeycap
               label="DIFFERENT"
@@ -1640,7 +1595,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.4,
   },
-  // Tutorial styles
   tutHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

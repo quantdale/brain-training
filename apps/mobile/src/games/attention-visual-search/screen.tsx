@@ -1,26 +1,3 @@
-/**
- * VisualSearchScreen — the Visual Search game (rapid odd-one-out selection).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Visual-Search-specific — the countdown tick interval, tile
- * visuals, and the scoring/persistence pipeline.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Timing: all gameplay timing flows through the injected monotonic `clock`
- * (SDK `systemClock` in production); the reducer only ever sees clock
- * readings carried by actions. `Date.now()` is used solely for wall-clock
- * diagnostics (startedAtMs / completedAtMs / session ids).
- *
- * Pause semantics: pausing freezes the lifecycle timer and stops the tick
- * interval; the reducer shifts every deadline by the paused duration on
- * resume, so the round window and the score-attack budget freeze while
- * hidden. The board is covered by the opaque `PauseOverlay` and hidden from
- * the accessibility tree while paused.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -73,22 +50,15 @@ import type { VisualSearchAction, ResultContinuationStamp } from './types';
 import { SCORING_VERSION } from './versions';
 
 export interface VisualSearchScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the shared pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Countdown refresh cadence (ms). Drives the per-round timeout checks too. */
 const TICK_MS = 100;
 
-/** Crisp feedback beat (ms) before a cleared round auto-advances (AT-05). */
 export const AUTO_ADVANCE_MS = 350;
 
 export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) {
@@ -109,8 +79,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
 
   const stateRef = useRef(state);
   const deliveredPresses = useRef(new WeakSet<object>());
-  // Claim accepted gameplay and lifecycle boundaries before React commits.
-  // Stale events cannot act on a newly queued round or emit optimistic cues.
   const dispatch = useCallback((action: VisualSearchAction) => {
     const current = stateRef.current;
     const next = visualSearchGameReducer(current, action);
@@ -129,8 +97,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
       const current = stateRef.current;
       return (current.phase === 'playing' || current.phase === 'roundResult') && !current.paused;
     },
-    // The reducer shifts deadlines by the paused duration, so it needs the
-    // wall-clock reading at the exact pause/resume moments.
     onPause: () => dispatchContinuation({ type: 'pause', nowMs: clock.now() }),
   });
 
@@ -168,8 +134,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     dispatch({ type: 'round-presented', nowMs: clock.now(), stamp: renderedCue });
   }, [state.phase, state.paused, state.tutorialOpen, state.roundPresentedAtMs, renderedCue, readStatus, clock, dispatch]);
 
-  // Capture this exact board and pause epoch. Tick only while `playing` so
-  // the session clock never drains during post-round feedback (AT-05).
   useEffect(() => {
     if (state.phase !== 'playing' || state.paused || state.tutorialOpen || state.roundPresentedAtMs === null) return;
     let cancelled = false;
@@ -179,7 +143,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     return () => { cancelled = true; clearInterval(timer); };
   }, [state.phase, state.paused, state.tutorialOpen, state.roundPresentedAtMs, renderedCue, clock, readStatus, dispatch]);
 
-  // Auto-advance after a crisp 350ms feedback beat on a cleared round (AT-05).
   useEffect(() => {
     if (
       state.phase !== 'roundResult' ||
@@ -203,16 +166,12 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     };
   }, [state.phase, state.roundOutcome, state.paused, state.tutorialOpen, renderedCue, readStatus, clock, dispatch]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -263,8 +222,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // Rating pipeline reads the final computed challenge from the record
-      // difficulty, not the SDK baseline profile (006r adaptive contract).
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -306,7 +263,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -337,7 +293,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
     } else if (next.failReason === 'distractor') {
       liveAudioHaptics.playSfx('visual-search-miss'); liveAudioHaptics.haptic('warning');
     }
-    // Expiry remains silent: no optimistic target/distractor cue on a timeout.
   }, [renderedCue, readStatus, clock, dispatch]);
 
   const handleStart = useCallback(() => {
@@ -360,7 +315,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     if (stateRef.current.phase !== 'intro') return;
     tutorial.requestReplay(GAME_ID);
@@ -373,25 +327,19 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // ---- Tile visuals (see TileVisualState). Stable across the per-tick
-  // re-renders: depends only on round-transition state, never on `nowMs`, so
-  // the memoized grid skips re-rendering tiles whose visual is unchanged.
   const visualFor = useCallback(
     (index: number): TileVisualState => {
       if (state.phase === 'playing') {
-        // Every tile sits on the same neutral surface; only its conjunction
-        // glyph (shape + tone/pattern) distinguishes the target (AT-05).
         return 'idle';
       }
       if (state.phase === 'roundResult') {
         if (state.roundOutcome === 'passed') {
           return index === state.targetIndex ? 'selected' : 'idle';
         }
-        // Failed rounds reveal the missed match; the wrongly tapped tile is marked.
         return index === state.targetIndex
           ? 'reveal'
           : index === state.lastTapIndex
@@ -428,7 +376,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
           Round {state.roundIndex + 1}/{rounds}
         </ThemedText>
       }
-      // R4-N1: rounded to match the results StatRow (same residual class).
       score={String(Math.round(state.stats.score))}
       roundProgress={{ value: state.roundIndex + 1, total: rounds }}
       qaPanel={<QaPanel onForceWin={forceWin} onForceLose={forceLose} />}
@@ -557,8 +504,6 @@ export default function VisualSearchScreen(props: VisualSearchScreenProps = {}) 
           onQuit={quitToLibrary}>
           <StatRow
             label="Score"
-            // R2 residual: render the rounded integer — a float-valued future
-            // scoring change must not print raw decimals beside the focal band.
             value={String(Math.round(state.stats.score))}
             testID={testId(GAME_ID, 'score')}
           />

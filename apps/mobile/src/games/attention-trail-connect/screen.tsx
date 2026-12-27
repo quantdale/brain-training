@@ -1,15 +1,3 @@
-/**
- * Starlight Trail — Attention & Executive Switching Trail Making screen.
- *
- * Features:
- *  - Nocturnal observatory constellation board with deterministic 4×3 or 4×4
- *    jittered 48×48 dp star nodes guaranteed free of overlap on 360×640 through tablets.
- *  - Live glowing golden SVG constellation lines connecting tapped stars in sequence.
- *  - Part A numeric (`1 → 2 → 3`) and Part B alternating (`1 → A → 2 → B`) trails,
- *    with a live 6-level 2-up/1-down Adaptive staircase.
- *  - Compact HUD: active mode pill, connected node progress (`4 / 10`), and
- *    pause-frozen round countdown bar.
- */
 import { Check, Sparkles, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -103,7 +91,6 @@ const TUTORIAL_NODES: readonly TrailNode[] = [
   { id: 'tut-3', orderIndex: 3, label: 'B', col: 3, row: 1, x: 246, y: 128 },
 ];
 
-/** Deterministic decorative starfield points inside `320 × 288`. */
 const BACKGROUND_STARS: readonly {
   readonly cx: number;
   readonly cy: number;
@@ -134,9 +121,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface StarlightTrailScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -145,10 +130,6 @@ function formatSeconds(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-/**
- * Interactive Constellation Board: SVG celestial backdrop + glowing golden
- * trail segments beneath 48×48 dp touchable star nodes.
- */
 function ConstellationBoard({
   nodes,
   boardHeight,
@@ -179,7 +160,6 @@ function ConstellationBoard({
   const skyGradId = `${gradientPrefix}-sky`;
   const nebulaGradId = `${gradientPrefix}-nebula`;
 
-  // Rich observatory sky in both themes so golden lines & star nodes have crisp contrast.
   const skyTop = t.dark ? '#0B122C' : '#172554';
   const skyMid = t.dark ? '#131F47' : '#1E3268';
   const skyLow = t.dark ? '#1B2A5A' : '#263F7A';
@@ -202,7 +182,6 @@ function ConstellationBoard({
           ? '#060A1B'
           : '#111D42';
 
-  // Connected constellation line segments between nodes `0..nextOrderIndex-1`.
   const connectedSegments = useMemo(() => {
     const count = Math.min(nextOrderIndex, nodes.length);
     const segments: {
@@ -238,7 +217,6 @@ function ConstellationBoard({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Non-interactive SVG celestial sky & glowing constellation lines */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -264,7 +242,6 @@ function ConstellationBoard({
           <Rect x={0} y={0} width={BOARD_VIEWBOX_WIDTH} height={boardHeight} fill={`url(#${skyGradId})`} />
           <Rect x={0} y={0} width={BOARD_VIEWBOX_WIDTH} height={boardHeight} fill={`url(#${nebulaGradId})`} />
 
-          {/* Subtle background starfield */}
           {BACKGROUND_STARS.filter((star) => star.cy < boardHeight - 6).map((star, idx) => (
             <Circle
               key={`bg-star-${idx}`}
@@ -276,7 +253,6 @@ function ConstellationBoard({
             />
           ))}
 
-          {/* Glowing golden constellation trail segments */}
           {connectedSegments.map((seg) => (
             <Line
               key={`${seg.key}-glow`}
@@ -306,7 +282,6 @@ function ConstellationBoard({
         </Svg>
       </View>
 
-      {/* Interactive 48×48 dp star nodes positioned at exact SVG centers */}
       {nodes.map((node) => {
         const isConnected = node.orderIndex < nextOrderIndex;
         const isLatestConnected = isConnected && node.orderIndex === nextOrderIndex - 1;
@@ -386,7 +361,6 @@ function ConstellationBoard({
         );
       })}
 
-      {/* Round completion / timeout badge */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -414,9 +388,6 @@ function ConstellationBoard({
   );
 }
 
-/**
- * Interactive 4-node alternating mini-trail (`1 → A → 2 → B`) inside `<TutorialFrame>`.
- */
 function StarlightTrailTutorial({
   onComplete,
   onSkip,
@@ -590,14 +561,12 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
     return () => anim.stop();
   }, [boardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -617,7 +586,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
     TICK_MS,
   );
 
-  // Brief coral flash reset after a wrong node tap.
   useGameTimeout(
     state.phase === 'playing' && !state.paused && state.wrongFlashNodeId !== null,
     () => {
@@ -627,7 +595,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
     `wrong-${state.roundIndex}-${state.wrongFlashSeq}`,
   );
 
-  // Pause-safe beat before loading the next constellation round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'completed' ? COMPLETE_FEEDBACK_MS : TIMEOUT_FEEDBACK_MS;
 
@@ -648,7 +615,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -893,7 +859,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Top HUD: active mode pill + connected node progress */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'mode-pill')}
@@ -949,7 +914,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -968,7 +932,6 @@ export default function StarlightTrailScreen(props: StarlightTrailScreenProps = 
             />
           </View>
 
-          {/* Interactive Constellation Board */}
           <Animated.View style={{ transform: [{ scale: boardScale }] }}>
             <ConstellationBoard
               nodes={currentRound.nodes}

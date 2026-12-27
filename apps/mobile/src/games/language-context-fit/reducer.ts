@@ -1,12 +1,3 @@
-/**
- * Pure game state machine for the Context Fit game.
- *
- * Every transition is a pure function of (state, action) — no timers, no side
- * effects. The screen owns timers, the SDK SessionLifecycle, tutorial, and
- * persistence. Timing uses the SDK monotonic clock (never Date.now()); pause
- * freezes and rebases the round deadline so answer times never include paused
- * time. QA force actions only reshape state; the screen gates their entry.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import { loadContentPack } from './content-validation';
@@ -104,10 +95,6 @@ export function contextFitGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         lastError: null,
         authoritativeXp: null,
         authoritativeCurrency: null,
@@ -210,9 +197,6 @@ export function contextFitGameReducer(
       if (state.paused) {
         return state;
       }
-      // Pause stays available on the expired-round feedback (roundResult):
-      // the session header's Pause control must never be a dead affordance.
-      // No round timer runs during feedback, so there is nothing to freeze.
       if (state.phase === 'roundResult') {
         return { ...state, paused: true };
       }
@@ -233,7 +217,6 @@ export function contextFitGameReducer(
     }
 
     case 'resume': {
-      // A feedback-phase pause carries no frozen budget to restore.
       if (state.phase === 'roundResult') {
         return state.paused ? { ...state, paused: false } : state;
       }
@@ -358,13 +341,6 @@ export function contextFitGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'language-context-fit');
 
     }

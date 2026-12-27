@@ -1,13 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Deduction Table game.
- *
- * Three steps: explanation, a live demo (read the clues, answer the question;
- * a wrong pick reveals the answer and offers a retry), and a completion
- * screen. The demo round is generated deterministically from a fixed seed so
- * it is identical on every device. Completion marks the tutorial done via the
- * lifecycle; a dev-only skip (rendered by the parent only in dev builds) uses
- * the QA skip path. Migrated to shared `TutorialFrame` + `GameButton`.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { GestureResponderEvent } from 'react-native';
@@ -24,10 +14,8 @@ import { ClueTable } from "./clue-table";
 import { Option } from "./option";
 import type { OptionVisualState } from "./option";
 
-/** Deterministic demo seed so the tutorial puzzle is identical on every device. */
 export const TUTORIAL_DEMO_SEED = "logic-deduction-table-tutorial-demo-v1";
 
-/** Small fixed demo tuning (well below easy) so the demo solves quickly. */
 export const TUTORIAL_DEMO_PARAMS: LogicDeductionDifficultyParams = {
   entityCount: 3,
   attributeCount: 2,
@@ -40,7 +28,6 @@ type TutorialStep = "intro" | "demo" | "done";
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -48,9 +35,6 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
   const [step, setStep] = useState<TutorialStep>("intro");
   const [attempt, setAttempt] = useState(0);
 
-  // A tutorial owns its rendered step/attempt until it advances or closes.
-  // Publish that boundary before React commits so queued native controls
-  // cannot retry, complete or skip a later teaching cue.
   const ownerRef = useRef({
     step: 'intro' as TutorialStep | 'closed', attempt: 0, mounted: true,
   });
@@ -164,7 +148,6 @@ interface DemoRoundProps {
   onSkip?: () => void;
 }
 
-/** One demo run: clues + question + options; a wrong pick offers a retry. */
 function DemoRound({ onRetry, onDone, onSkip, isCurrentDemo, claimPress }: DemoRoundProps) {
   const round = useMemo(
     () =>
@@ -190,7 +173,6 @@ function DemoRound({ onRetry, onDone, onSkip, isCurrentDemo, claimPress }: DemoR
   const handlePick = useCallback(
     (index: number, event?: GestureResponderEvent) => {
       if (!isCurrentDemo() || pickedRef.current || !claimPress(event)) return;
-      // Keep the first choice even when React batches two native callbacks.
       pickedRef.current = true;
       setPickedIndex(index);
       if (index === round.correctIndex) onDone();

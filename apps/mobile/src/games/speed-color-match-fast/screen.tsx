@@ -1,14 +1,3 @@
-/**
- * Chroma Flash (`speed-color-match-fast`) — Coral Reef perceptual-verbal color sprint.
- *
- * Distinct from Color Stroop: the word label is ALWAYS rendered in neutral
- * high-contrast ink (`t.ink` — dark slate on light / crisp paper on dark) so
- * there is zero ink-vs-word interference.
- *
- * Colorblind-safe accessibility: every color in the 6-hue Reef palette pairs a
- * vivid hue with a consistent geometric emblem (`● ▲ ■ ◆ ★ ⬡`) on the swatch
- * corner AND a matching small geometric icon cue next to the neutral color label.
- */
 import { Check, Flame, Gauge, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -107,16 +96,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ChromaFlashScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Consistent geometric emblem SVG (`● ▲ ■ ◆ ★ ⬡`) paired 1-to-1 with each Reef
- * color so color-vision-deficient players can sprint at full accuracy.
- */
 function ReefEmblemSvg({
   shape,
   color,
@@ -154,10 +137,6 @@ function ReefEmblemSvg({
   );
 }
 
-/**
- * Coral Reef luminous swatch plaque stacked cleanly above a neutral-ink bold
- * color-name plaque (zero Stroop ink-vs-word interference).
- */
 function ChromaReefStage({
   swatchColorId,
   labelColorId,
@@ -255,13 +234,11 @@ function ChromaReefStage({
           fill={`url(#${oceanGradId})`}
         />
 
-        {/* Luminous reef current ribbon */}
         <Path
           d="M 0 64 Q 84 44 166 64 T 320 56 L 320 84 Q 236 96 154 78 T 0 92 Z"
           fill={`url(#${sheenGradId})`}
         />
 
-        {/* Layered coral currents */}
         <Path
           d="M 0 166 Q 74 146 158 164 T 320 156 L 320 216 L 0 216 Z"
           fill={waveBack}
@@ -279,7 +256,6 @@ function ChromaReefStage({
         <Circle cx={270} cy={22} r={3} fill="#FFFFFF" opacity={0.48} />
       </Svg>
 
-      {/* Luminous Reef Swatch Plaque */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-swatch' : 'swatch-plaque')}
         accessibilityLabel={`${swatch.label} ${swatch.symbol}`}
@@ -292,7 +268,6 @@ function ChromaReefStage({
             borderBottomColor: swatch.rimHex,
           },
         ]}>
-        {/* Specular reef sheen highlight */}
         <View
           style={[
             styles.swatchSheen,
@@ -300,7 +275,6 @@ function ChromaReefStage({
           ]}
         />
 
-        {/* Subtle geometric corner emblem for CVD-safe recognition */}
         <View
           testID={testId(
             GAME_ID,
@@ -322,7 +296,6 @@ function ChromaReefStage({
         </View>
       </View>
 
-      {/* Neutral-ink bold color-name plaque (ALWAYS neutral ink, never Stroop-colored) */}
       <View
         testID={testId(GAME_ID, compact ? 'tutorial-label' : 'label-plaque')}
         accessibilityLabel={labelColor.label}
@@ -378,7 +351,6 @@ function ChromaReefStage({
         </Text>
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -408,10 +380,6 @@ function ChromaReefStage({
 
 type PaddleFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D MISMATCH (Left) / MATCH (Right) paddle with instant `onPressIn`
- * and double-fire guard.
- */
 function SprintPaddle({
   choice,
   onSelect,
@@ -597,11 +565,6 @@ function SprintPaddleRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: Ocean swatch + "OCEAN" -> tap MATCH
- * - Step 1: Coral swatch + "AMBER" -> tap MISMATCH
- */
 function ChromaFlashTutorial({
   onComplete,
   onSkip,
@@ -756,7 +719,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle card surge & miss-shake animations (native driver disabled on web).
   const [cardScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -819,14 +781,12 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-trial countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -846,7 +806,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before surging in the next swatch.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -870,7 +829,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1019,7 +977,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts: Left/A = MISMATCH, Right/D = MATCH.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1136,7 +1093,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
       }>
       {inSession && currentTrial !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + optional Adaptive tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1213,7 +1169,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-trial countdown bar */}
           <View
             testID={testId(GAME_ID, 'trial-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1230,7 +1185,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
             />
           </View>
 
-          {/* Coral Reef Swatch + Neutral Label Stage */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1246,7 +1200,6 @@ export default function ChromaFlashScreen(props: ChromaFlashScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Sculpted 3D MISMATCH (Left) / MATCH (Right) paddles */}
           <SprintPaddleRow
             onSelect={handleMatchChoice}
             disabled={state.phase !== 'playing' || state.paused}

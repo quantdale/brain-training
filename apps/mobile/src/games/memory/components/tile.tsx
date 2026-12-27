@@ -1,17 +1,3 @@
-/**
- * Tile — one grid cell of the Memory constellation board.
- *
- * Visual states:
- * - `idle`     — Atelier surface tile (`theme.surface` / `theme.border`)
- * - `revealed` — currently lit constellation node (`theme.memory` + luminous core pip)
- * - `trail`    — previously lit node in the active sequence (soft constellation afterglow)
- * - `selected` — correctly tapped node (`theme.memorySoft` + `✓` verdict badge)
- * - `error`    — wrong tap (`theme.danger` + `✕` verdict badge)
- *
- * Accessibility: lit tiles explicitly report `"Lit: Tile N"` and `busy: true`
- * during playback so screen readers and the QA hierarchy can observe playback
- * truthfully; verdicts remain multi-channel (fill + icon + spoken label).
- */
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -28,11 +14,9 @@ import { GAME_ID } from '../types';
 export type TileVisualState = 'idle' | 'revealed' | 'trail' | 'selected' | 'error';
 
 export interface TileProps {
-  /** 0-based tile index; also the stable part of the semantic testID. */
   index: number;
   visual: TileVisualState;
   disabled?: boolean;
-  /** Stable tap handler supplied by the grid (avoids per-render closures). */
   onPressTile?: (index: number, event: GestureResponderEvent) => void;
 }
 

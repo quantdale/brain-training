@@ -1,17 +1,3 @@
-/**
- * Twin Digits (`attention-number-hunt`) — Unique Duplicate-Pair Visual Scan screen.
- *
- * Features:
- *  - Cloud Sanctuary monospace code tile grid (`3×4`, `4×4`, `4×5`) where
- *    strictly one identical pair exists while upper tiers seed transposed and
- *    visual-confusable lures.
- *  - First tap highlights a candidate tile; tapping its twin clears the round
- *    in emerald; tapping a non-matching second tile triggers a brief crimson
- *    mismatch flash and resets selection for recovery up to `maxMistakes`.
- *  - Interactive 2-step `<TutorialFrame>` (Step 0: 2×3 mini grid with twin `42`;
- *    Step 1: 3×3 grid with twin `79` + transposed decoy `97`).
- *  - Live 7-level (0..6) 2-up / 1-down Adaptive staircase via `@/sdk/adaptive`.
- */
 import { Check, Copy, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -141,9 +127,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface TwinDigitsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -152,10 +136,6 @@ function formatSeconds(ms: number | null): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
-/**
- * Cloud Sanctuary status bar above the code grid: shows selected code preview,
- * remaining mistake pips, and pause-safe countdown bar.
- */
 function ScanStatusBar({
   selectedCode,
   roundMistakes,
@@ -287,9 +267,6 @@ function ScanStatusBar({
   );
 }
 
-/**
- * Cloud Sanctuary monospace code tile grid (`3×4`, `4×4`, `4×5`, or tutorial `2×3` / `3×3`).
- */
 function CodeGridBoard({
   tiles,
   cols,
@@ -369,7 +346,6 @@ function CodeGridBoard({
           backgroundColor: skyMid,
         },
       ]}>
-      {/* Decorative Cloud Sanctuary sky & cloud horizon behind tiles */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -537,11 +513,6 @@ function CodeGridBoard({
   );
 }
 
-/**
- * Interactive 2-step `<TutorialFrame>`:
- *  - Step 0: 2×3 mini grid with twin `42` (tap both `42` tiles).
- *  - Step 1: 3×3 grid with twin `79` + transposed decoy `97` (tap both `79` tiles).
- */
 function TwinDigitsTutorial({
   onComplete,
   onSkip,
@@ -756,14 +727,12 @@ export default function TwinDigitsScreen(props: TwinDigitsScreenProps = {}) {
     return () => anim.stop();
   }, [boardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // First play opens the interactive 2-step tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -783,7 +752,6 @@ export default function TwinDigitsScreen(props: TwinDigitsScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief crimson mismatch flash reset during playing phase.
   useGameTimeout(
     state.phase === 'playing' && !state.paused && state.mismatchTileIds.length > 0,
     () => {
@@ -793,7 +761,6 @@ export default function TwinDigitsScreen(props: TwinDigitsScreenProps = {}) {
     `mismatch-${state.roundIndex}-${state.mismatchFlashSeq}`,
   );
 
-  // Pause-safe beat before loading the next code grid round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'matched' ? MATCH_FEEDBACK_MS : FAIL_FEEDBACK_MS;
 
@@ -814,7 +781,6 @@ export default function TwinDigitsScreen(props: TwinDigitsScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||

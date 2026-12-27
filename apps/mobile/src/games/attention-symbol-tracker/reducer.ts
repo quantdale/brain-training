@@ -1,27 +1,3 @@
-/**
- * Pure game state machine for the Symbol Tracker game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: observe pacing
- * timer, the SDK `SessionLifecycle` (start/pause/resume/complete/abandon),
- * the tutorial, the dev-only QA panel, and result persistence.
- *
- * Mechanic recap: each round shows `tokenCount` distinct symbols and
- * highlights `trackCount` of them; after the observe window the board
- * scrambles (plus distractors) and the player must re-select the tracked
- * symbols by IDENTITY. Selections are symbol ids, not cell indexes, so a
- * symbol means the same thing on both boards.
- *
- * Respond deadline: the pick phase has a per-tier budget (`respondDeadlineMs`).
- * `respond-deadline` resolves the round exactly like `submit` — it only marks
- * `respondTimedOut` so the UI/diagnostics know why selections stopped — and
- * can therefore never crash or double-count on expiry.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -48,12 +24,6 @@ interface ResolvedRound {
   readonly stats: SymbolTrackerStats;
 }
 
-/**
- * Score a respond phase from its current selections. Shared by `submit` and
- * `respond-deadline` so an expiry is EXACTLY a submission of what was
- * selected: the score decays only through fewer correct picks (and wrong-tap
- * penalties already inherent to the picks) — never through extra time cost.
- */
 function resolveRespondRound(
   state: SymbolTrackerGameState,
   params: SymbolTrackerDifficultyParams,
@@ -149,8 +119,6 @@ export function symbolTrackerGameReducer(
     }
 
     case 'observe-tick': {
-      // The observe window expired: scramble happened already (the respond
-      // board was generated up front); reveal it.
       if (state.phase !== 'observe' || state.paused || state.tutorialOpen ||
           (action.stamp !== undefined && !ownsContinuation(state, action.stamp))) {
         return state;
@@ -163,7 +131,6 @@ export function symbolTrackerGameReducer(
           (action.stamp !== undefined && !ownsContinuation(state, action.stamp))) {
         return state;
       }
-      // Selections are symbol ids; empty cells are not selectable.
       const symbolId = state.respondBoard[action.index];
       if (symbolId === undefined || symbolId === EMPTY) {
         return state;
@@ -190,7 +157,6 @@ export function symbolTrackerGameReducer(
         ...state,
         phase: 'roundResult',
         roundScored: true,
-        // The deadline path resolves identically — it only records WHY.
         respondTimedOut: action.type === 'respond-deadline',
         roundCorrectTargets: resolved.roundCorrectTargets,
         roundWrongTaps: resolved.roundWrongTaps,
@@ -355,8 +321,6 @@ export function symbolTrackerGameReducer(
       ) {
         return state;
       }
-      // The in-flight round (observe/respond) counts as failed; a round already
-      // scored in `roundResult` stays as-is.
       const currentRoundCounted = state.phase === 'roundResult' ? 0 : 1;
       return {
         ...state,
@@ -387,13 +351,6 @@ export function symbolTrackerGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'attention-symbol-tracker');
 
     }

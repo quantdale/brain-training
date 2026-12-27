@@ -1,12 +1,3 @@
-/**
- * Split & Tip (`math-percent-tip`) — Clockwork Café receipt screen.
- *
- * Displays a crisp illustrated café receipt with a bold mode badge
- * (`TIP AMOUNT`, `SALE PRICE`, `EVEN SPLIT`, or `TOTAL WITH TIP`), itemized
- * tabular breakdown, and four tactile monetary choices (`minHeight: 58`).
- * On resolution, reveals the exact answer on the receipt and a concise mental
- * arithmetic shortcut (e.g. `10% = $4 + 5% = $2 → $6`).
- */
 import { Check, Flame, Receipt, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -90,9 +81,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface SplitTipScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -129,10 +118,6 @@ function modeAccentColors(mode: ReceiptMode, t: BrioTheme) {
   }
 }
 
-/**
- * Clockwork Café serrated brass-topped receipt header SVG.
- * Uses a unique `gradientPrefix` so main stage and tutorial never collide on SVG IDs.
- */
 function CafeReceiptHeaderArt({
   accentColor,
   gradientPrefix,
@@ -166,10 +151,6 @@ function CafeReceiptHeaderArt({
   );
 }
 
-/**
- * Clockwork Café Receipt Card displaying mode badge, crisp prompt, itemized
- * tabular breakdown, and post-round mental shortcut feedback.
- */
 function CafeReceiptCard({
   mode,
   modeBadge,
@@ -234,7 +215,6 @@ function CafeReceiptCard({
       <CafeReceiptHeaderArt accentColor={accent.bar} gradientPrefix={gradientPrefix} t={t} />
 
       <View style={[styles.receiptBody, compact ? styles.receiptBodyCompact : null]}>
-        {/* Top bar: Mode Badge + Café Order Title */}
         <View style={styles.receiptTopRow}>
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-mode-badge' : 'mode-badge')}
@@ -264,7 +244,6 @@ function CafeReceiptCard({
           </Text>
         </View>
 
-        {/* Bold Prompt Headline */}
         <Text
           testID={testId(GAME_ID, compact ? 'tutorial-prompt' : 'receipt-prompt')}
           style={[
@@ -275,7 +254,6 @@ function CafeReceiptCard({
           {prompt}
         </Text>
 
-        {/* Itemized Receipt Lines */}
         <View style={[styles.receiptLinesBox, { borderColor: dividerColor }]}>
           {lines.map((line, idx) => (
             <View key={`${line.label}-${idx}`} style={styles.receiptLineRow}>
@@ -299,7 +277,6 @@ function CafeReceiptCard({
             </View>
           ))}
 
-          {/* Target Answer Row */}
           <View style={[styles.targetRow, { borderTopColor: dividerColor }]}>
             <Text
               style={[
@@ -327,7 +304,6 @@ function CafeReceiptCard({
           </View>
         </View>
 
-        {/* Post-round mental shortcut + score pill */}
         {feedbackKind !== null ? (
           <View
             testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -384,9 +360,6 @@ function CafeReceiptCard({
 
 type OptionButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Tactile 3D monetary choice keycap (`minHeight: 58`, `borderBottomWidth: 4`).
- */
 function MoneyOptionButton({
   option,
   index,
@@ -503,9 +476,6 @@ function MoneyOptionButton({
   );
 }
 
-/**
- * 2x2 Grid of 4 distinct monetary options.
- */
 function MoneyOptionsGrid({
   options,
   onSelect,
@@ -578,11 +548,6 @@ function MoneyOptionsGrid({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `15% tip on $40` -> `$6`
- *  - Step 1: `Split $84 among 4` -> `$21`
- */
 function SplitTipTutorial({
   onComplete,
   onSkip,
@@ -826,14 +791,12 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -853,7 +816,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the mental shortcut before next receipt.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -874,7 +836,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1016,7 +977,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`–`4` select options 0–3).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1137,7 +1097,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Adaptive Tier + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1207,7 +1166,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1222,7 +1180,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
             />
           </View>
 
-          {/* Clockwork Café Receipt Card */}
           <Animated.View
             style={{
               transform: [{ scale: cardScale }, { translateX: shakeX }],
@@ -1245,7 +1202,6 @@ export default function SplitTipScreen(props: SplitTipScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4-option Monetary Choice Grid */}
           <MoneyOptionsGrid
             options={currentRound.options}
             onSelect={handleOptionSelect}

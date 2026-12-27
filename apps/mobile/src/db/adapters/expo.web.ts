@@ -1,25 +1,5 @@
-/**
- * Web-only SQLite adapter powered by `wa-sqlite` with durable IndexedDB
- * snapshot persistence.
- *
- * Runs on the main thread (avoiding Expo 57 Metro web-worker chunk resolution
- * issues and iOS Safari SharedArrayBuffer quirks) while preserving full SQLite
- * DDL, indexes, foreign keys, transactions, and repositories across browser
- * reloads, mobile tab closes, and future preview deployments.
- * Native Android and iOS continue to resolve `expo.ts`.
- *
- * WASM DESERIALIZATION FIX:
- * `expo-sqlite/web/wa-sqlite/sqlite-api.js` binds `sqlite3_deserialize` with
- * 6 `cwrap` arguments (`nsnnnn:n`), but `wa-sqlite.wasm` is compiled without
- * `WASM_BIGINT`, so Emscripten legalizes the two `sqlite3_int64` parameters
- * (`szDb`, `szBuf`) into 32-bit `(lo, hi)` pairs — making `_sqlite3_deserialize`
- * an 8-argument export. Passing only 6 arguments corrupted `szDb` to ~terabytes,
- * set `szBuf` to `3`, and dropped `mFlags` (`SQLITE_DESERIALIZE_RESIZEABLE |
- * SQLITE_DESERIALIZE_FREEONCLOSE`) to `0`, causing `RuntimeError: memory access
- * out of bounds` as soon as writes grew past the initial snapshot buffer.
- * We invoke the 8-argument export directly and run `PRAGMA quick_check` before
- * accepting any restored snapshot.
- */
+// SAFETY: wa-sqlite.wasm lacks WASM_BIGINT, legalizing sqlite3_int64 args into 8 args; calling the
+// 6-arg cwrap corrupts szDb/mFlags and crashes on write growth. Always invoke 8-arg _sqlite3_deserialize.
 import * as SQLite from 'expo-sqlite/web/wa-sqlite/sqlite-api';
 import WaSQLiteFactory from 'expo-sqlite/web/wa-sqlite/wa-sqlite';
 // @ts-expect-error -- wasm asset resolved by metro.config.js
@@ -40,12 +20,10 @@ const IDB_NAME = 'brain-training-sqlite-v1';
 const IDB_STORE = 'snapshots';
 const PERSIST_DEBOUNCE_MS = 120;
 const MAX_WASM_SNAPSHOT_BYTES = 0x7fffffff;
-// Canonical SQLite C API constants (not all re-exported in expo-sqlite's ambient .d.ts).
 const SQLITE_OK = 0;
 const SQLITE_DESERIALIZE_FREEONCLOSE = 1;
 const SQLITE_DESERIALIZE_RESIZEABLE = 2;
 
-/** Minimal Emscripten module surface needed for safe 8-arg deserialization. */
 interface WaSqliteModule {
   HEAPU8: Uint8Array;
   _sqlite3_malloc: (bytes: number) => number;
@@ -64,7 +42,6 @@ interface WaSqliteModule {
   ) => unknown;
 }
 
-/** Minimal `wa-sqlite` JS API surface used by this adapter. */
 interface WaSqliteApi {
   open_v2: (filename: string) => Promise<number>;
   close: (db: number) => Promise<number>;
@@ -91,12 +68,8 @@ export interface WebDbHandle {
   name: string;
 }
 
-/**
- * Thrown when IndexedDB holds a persisted browser database snapshot that
- * cannot be safely restored. Fail-closed: the adapter refuses to boot a blank
- * in-memory database over the user's saved data and preserves the raw bytes
- * under a recovery key before failing.
- */
+// SAFETY: Fail closed on snapshot restore errors and preserve raw bytes under a recovery key
+// rather than booting a blank DB over saved user data.
 export class WebSnapshotRestoreError extends Error {
   readonly databaseName: string;
   readonly recoveryKey: string | null;
@@ -126,7 +99,6 @@ let cachedRuntime: Promise<SqliteRuntime> | null = null;
 let cachedIdb: Promise<IDBDatabase | null> | null = null;
 let cachedIdbFactory: IDBFactory | null = null;
 
-/** Test-only helper to reset cached WASM/IDB handles between isolated suites. */
 export function resetWebSqliteCacheForTests(): void {
   cachedRuntime = null;
   cachedIdb = null;
@@ -192,8 +164,6 @@ function openSnapshotStore(): Promise<IDBDatabase | null> {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     });
-    // Only cache when factory.open() did not throw synchronously so a failed
-    // open never remains pinned in cachedIdb.
     if (!syncFailed) {
       cachedIdb = pending;
     }
@@ -307,13 +277,6 @@ async function getSqliteRuntime(): Promise<SqliteRuntime> {
   return cachedRuntime;
 }
 
-/**
- * Safely deserialize a SQLite database image into `db`.
- *
- * Uses the 8-argument Emscripten-legalized `sqlite3_deserialize` export when
- * present so `szDb`, `szBuf`, and `mFlags` (`RESIZEABLE | FREEONCLOSE`) land
- * in their true WASM parameter slots instead of corrupting `memdb` bounds.
- */
 export function deserializeDatabase(
   module: WaSqliteModule | undefined,
   sqlite3: WaSqliteApi,
@@ -335,7 +298,6 @@ export function deserializeDatabase(
     if (!ptr) {
       throw new Error(`Failed to allocate ${size} bytes in WASM heap for SQLite snapshot`);
     }
-    // Read `module.HEAPU8` AFTER `_sqlite3_malloc` in case allocation grew WASM memory.
     module.HEAPU8.set(bytes, ptr);
 
     const deserialize8 = module.cwrap('sqlite3_deserialize', 'number', [
@@ -353,7 +315,6 @@ export function deserializeDatabase(
     const flags = SQLITE_DESERIALIZE_RESIZEABLE | SQLITE_DESERIALIZE_FREEONCLOSE;
     const rc = deserialize8(db, schema, ptr, sizeLo, sizeHi, sizeLo, sizeHi, flags);
     if (rc !== SQLITE_OK) {
-      // With SQLITE_DESERIALIZE_FREEONCLOSE, SQLite frees `ptr` on error too.
       const errmsg =
         typeof module.ccall === 'function'
           ? String(module.ccall('sqlite3_errmsg', 'string', ['number'], [db]))
@@ -534,8 +495,6 @@ export function createExpoSqliteAdapter(
       () => saveSnapshot(name, snapshot),
       () => saveSnapshot(name, snapshot),
     );
-    // Keep the shared chain drainable after a rejection while still
-    // propagating the error to callers awaiting this flush.
     state.persistTail = writePromise.then(
       () => undefined,
       () => undefined,
@@ -565,8 +524,6 @@ export function createExpoSqliteAdapter(
     }, PERSIST_DEBOUNCE_MS);
   }
 
-  // Best-effort flush when the user backgrounds or leaves the mobile browser tab.
-  // Never call `sqlite3.serialize` concurrently with an in-flight Asyncify WASM op.
   if (
     !isScopeLocal &&
     !state.removeLifecycleListeners &&
@@ -630,9 +587,6 @@ export function createExpoSqliteAdapter(
   }
 
   async function allRaw<T>(sql: string, params: SQLiteValue[] = []): Promise<T[]> {
-    // In-memory SQLite databases report `memory` for PRAGMA journal_mode and
-    // cannot switch to `delete`; normalize this web-only preview check so
-    // `initializeConnection` succeeds without modifying native DB invariants.
     if (/^\s*pragma\s+journal_mode\s*;?\s*$/i.test(sql)) {
       return [{ journal_mode: 'delete' } as T];
     }
@@ -672,30 +626,23 @@ export function createExpoSqliteAdapter(
         key,
         txn,
         async () => {
-          // Re-assert FK enforcement BEFORE BEGIN: SQLite ignores
-          // `PRAGMA foreign_keys` while a transaction is pending.
           await txn.exec(SQL.foreignKeysOn);
           await txn.exec('BEGIN');
         },
         fn,
         {
           commit: () => txn.exec('COMMIT'),
-          // Propagate ROLLBACK failures to `runInTransactionScope` so uncertain
-          // rollback marks the connection poisoned (fail closed).
           rollback: () => txn.exec('ROLLBACK'),
         },
         scopeOptions,
       );
     } catch (err) {
-      // A rolled-back transaction (including read-fenced dry runs) did not
-      // mutate durable state; restore pre-transaction dirty tracking.
       state.dirty = dirtyBeforeTxn;
       if (dirtyBeforeTxn && !state.closed && !transactionScopes.isPoisoned(key)) {
         schedulePersist();
       }
       throw err;
     }
-    // Persist committed mutating transactions immediately so progress survives reloads.
     if (state.dirty) {
       await queue.enqueue(() => flushPersistNow());
     }

@@ -1,15 +1,3 @@
-/**
- * Glyph Sweep — Selective Letter-Cancellation (d2) Visual Attention screen.
- *
- * Features:
- *  - Sunburst Canyon target plaque displaying 1 (or 2 on Tiers 4–6) target
- *    glyph medallion(s), found progress (`3 / 5 found`), and pause-safe
- *    countdown bar.
- *  - Tactile 4×4 (16-cell) or 5×4 (20-cell) carved stone tablet with
- *    confusable character families, instant emerald target locking, and brief
- *    coral distractor flashes.
- *  - Live 7-level (0..6) 2-up/1-down Adaptive staircase via `@/sdk/adaptive`.
- */
 import { Check, Search, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -101,9 +89,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface GlyphSweepScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -112,10 +98,6 @@ function formatSeconds(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-/**
- * Sunburst Canyon Target Plaque: displays 1 or 2 target glyph medallions and
- * live found count (`3 / 5 found`) with an integrated countdown bar.
- */
 function TargetPlaque({
   targets,
   foundCount,
@@ -262,9 +244,6 @@ function TargetPlaque({
   );
 }
 
-/**
- * Tactile Sunburst Canyon Stone Tablet Grid (4×4, 5×4, or 3×2 tutorial).
- */
 function CanyonTabletGrid({
   tiles,
   cols,
@@ -335,7 +314,6 @@ function CanyonTabletGrid({
           backgroundColor: canyonMid,
         },
       ]}>
-      {/* Decorative carved sandstone relief behind tiles */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -479,10 +457,6 @@ function CanyonTabletGrid({
   );
 }
 
-/**
- * Interactive 2×3 mini-tablet of `p / q / b / d` inside `<TutorialFrame>`:
- * tap both `b` tiles to complete.
- */
 function GlyphSweepTutorial({
   onComplete,
   onSkip,
@@ -646,14 +620,12 @@ export default function GlyphSweepScreen(props: GlyphSweepScreenProps = {}) {
     return () => anim.stop();
   }, [boardScale, reducedMotion, state.phase, state.roundIndex]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -673,7 +645,6 @@ export default function GlyphSweepScreen(props: GlyphSweepScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief coral flash reset after a distractor tap.
   useGameTimeout(
     state.phase === 'playing' && !state.paused && state.wrongFlashTileId !== null,
     () => {
@@ -683,7 +654,6 @@ export default function GlyphSweepScreen(props: GlyphSweepScreenProps = {}) {
     `wrong-${state.roundIndex}-${state.wrongFlashSeq}`,
   );
 
-  // Pause-safe beat before loading the next tablet round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'completed' ? COMPLETE_FEEDBACK_MS : TIMEOUT_FEEDBACK_MS;
 
@@ -704,7 +674,6 @@ export default function GlyphSweepScreen(props: GlyphSweepScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||

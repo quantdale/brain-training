@@ -1,6 +1,3 @@
-/**
- * Set Rings (`logic-venn-probe`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

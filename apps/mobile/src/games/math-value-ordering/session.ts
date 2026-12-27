@@ -1,11 +1,3 @@
-/**
- * Session result building + persistence for the Value Order game.
- *
- * A completed session flows through the SDK scoring pipeline (raw → normalized
- * → XP hook) and is then persisted atomically via the db layer's
- * `completeSession`. Persistence failures are logged and surfaced in the UI;
- * they never crash the game.
- */
 import { createDiagnosticMetadata, RNG_ALGORITHM_VERSION, canonicalSeedToNumber as seedToNumber } from '@/sdk';
 import type {
   DiagnosticMetadata,
@@ -25,12 +17,10 @@ import type {
 import { versionToNumber } from './versions';
 import { meanProgressOf, meanSpeedFactorOf } from './scoring';
 
-/** Persistence seam so tests can substitute the db layer. */
 export interface SessionPersistence {
   completeSession(input: CompleteSessionInput): Promise<CompleteSessionResult>;
 }
 
-/** Default persister backed by the app database (requires `initDatabase()`). */
 export const dbSessionPersister: SessionPersistence = {
   completeSession: (input) => getDb().sessions.completeSession(input),
 };
@@ -51,10 +41,6 @@ export interface BuildRawResultInput {
   readonly pausedDurationMs: number;
 }
 
-/**
- * Build the persisted raw result. It carries the score statistics plus the
- * full reproducibility envelope (seed, versions, difficulty, generator info).
- */
 export function buildValueOrderingRawResult(input: BuildRawResultInput): ValueOrderingRawResult {
   const generatorInfo = {
     rounds: input.params.rounds,
@@ -99,12 +85,6 @@ export function buildValueOrderingRawResult(input: BuildRawResultInput): ValueOr
   };
 }
 
-/**
- * Deterministic mapping of a canonical seed string to the db's integer seed
- * column. Pure-numeric seeds are kept verbatim; any other string is hashed
- * with FNV-1a (32-bit, ECMA-safe integer math).
- */
-// Re-exported from the shared SDK (single source: canonicalSeedToNumber).
 export { seedToNumber };
 
 export interface BuildSessionRecordInput {
@@ -118,7 +98,6 @@ export interface BuildSessionRecordInput {
   readonly activeDurationMs: number;
 }
 
-/** Map the session outcome onto the persistence layer's record shape. */
 export function buildSessionRecord(input: BuildSessionRecordInput): GameSessionRecord {
   const raw = input.rawResult;
   return {
@@ -146,10 +125,6 @@ export type PersistOutcome =
   | { ok: true; result: CompleteSessionResult }
   | { ok: false; error: unknown };
 
-/**
- * Persist a completed session through `completeSession`. A failure is logged
- * and reported to the caller; it must never crash the game.
- */
 export async function persistValueOrderingSession(
   record: GameSessionRecord,
   persister: SessionPersistence = dbSessionPersister,

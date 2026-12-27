@@ -1,6 +1,3 @@
-/**
- * Theme registry seam — Calm Light (default) & Charcoal Dark.
- */
 export interface ThemeOption {
   id: string;
   label: string;

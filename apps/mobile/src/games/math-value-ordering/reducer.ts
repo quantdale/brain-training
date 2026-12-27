@@ -1,31 +1,3 @@
-/**
- * Pure game state machine for the Value Order game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the per-round
- * budget ticker, the SDK `SessionLifecycle`, tutorial state, and persistence.
- *
- * Timing model (mirrors math-number-line-estimation): the reducer never reads
- * a clock. `round-tick` and `tap-tile` carry `atActiveMs` — the
- * SessionLifecycle's active-only elapsed ms (paused segments are excluded by
- * the lifecycle) — and the reducer derives
- * `roundElapsedMs = atActiveMs − roundStartActiveMs`. Pausing therefore
- * freezes the budget exactly; a player can never gain time, and timeouts are
- * checked in the reducer so they are fully unit-testable.
- *
- * Correctness guards: a tile can be tapped only once per round (tapped tiles
- * are ignored); taps past the budget are scored as timeouts (a tick may not
- * have fired yet at tap time — both paths converge on the same outcome), so
- * duplicate taps and timer/dispatch races cannot double-score. A wrong tap
- * (not the minimum remaining value) resolves the round immediately as a
- * mistake; values are pairwise distinct by construction, so "the minimum" is
- * always unambiguous.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 import type { DifficultyProfile } from '@/sdk';
 
@@ -46,17 +18,14 @@ import type {
 
 export { createInitialValueOrderingState };
 
-/** Params of the *current* round, matching the tile count it was generated at. */
 function currentParams(state: ValueOrderingGameState): ReturnType<typeof valueOrderingParamsFromProfile> {
   const base = valueOrderingParamsFromProfile(state.profile as DifficultyProfile);
   if (state.difficulty !== 'adaptive') {
     return base;
   }
-  // The live round was generated with the tile count recorded in state.
   return { ...base, tiles: state.tiles };
 }
 
-/** Fold one resolved round into the stats. */
 function applyRoundOutcome(
   stats: ValueOrderingStats,
   outcome: RoundOutcome,
@@ -79,7 +48,6 @@ function applyRoundOutcome(
   };
 }
 
-/** Resolve the live round against an outcome and advance to feedback. */
 function resolveRound(
   state: ValueOrderingGameState,
   outcome: RoundOutcome,
@@ -91,8 +59,6 @@ function resolveRound(
   if (round === null) {
     return state;
   }
-  // Convergence guard: a "perfect" resolution at/past the budget is a
-  // timeout (the guarded tap/tick paths normally prevent this).
   const resolvedOutcome: RoundOutcome =
     outcome === 'perfect' && params.budgetMs > 0 && elapsedMs >= params.budgetMs
       ? 'timeout'
@@ -113,7 +79,6 @@ function resolveRound(
   };
 }
 
-/** The untapped tile with the smallest comparison value (values distinct). */
 function minimumRemainingTile(
   state: ValueOrderingGameState,
 ): { id: string; value: number } | null {
@@ -179,10 +144,6 @@ export function valueOrderingGameReducer(
         xp: 0,
         normalized: null,
         persistState: 'idle',
-        // A previous session's server-authoritative outcome must not bleed
-        // into the new one: the results row prefers `authoritativeXp`, so
-        // stale values would show old numbers until (or unless) the new
-        // persistence round completes.
         authoritativeXp: null,
         authoritativeCurrency: null,
         authoritativeDeltas: [],
@@ -206,14 +167,11 @@ export function valueOrderingGameReducer(
       }
       const round = state.round;
       const tile = round.tiles.find((candidate) => candidate.id === action.tileId);
-      // Unknown ids and already-tapped tiles are ignored (double-tap guard).
       if (tile === undefined || state.tappedIds.includes(tile.id)) {
         return state;
       }
       const elapsed = Math.max(0, action.atActiveMs - state.roundStartActiveMs);
       const params = currentParams(state);
-      // Past-budget taps are scored as timeouts (same outcome as the tick
-      // path) so a slow frame can never convert into points.
       if (params.budgetMs > 0 && elapsed >= params.budgetMs) {
         return resolveRound(state, 'timeout', elapsed, null);
       }
@@ -222,12 +180,10 @@ export function valueOrderingGameReducer(
         return state;
       }
       if (tile.id !== minimum.id) {
-        // Wrong tap: the round ends immediately; feedback reveals the order.
         return resolveRound(state, 'mistake', elapsed, tile.id);
       }
       const tappedIds = [...state.tappedIds, tile.id];
       if (tappedIds.length === round.tiles.length) {
-        // Last (largest) tile tapped in order: perfect round.
         return resolveRound({ ...state, tappedIds }, 'perfect', elapsed, null);
       }
       return { ...state, tappedIds, roundElapsedMs: elapsed };
@@ -243,8 +199,6 @@ export function valueOrderingGameReducer(
       const baseParams = valueOrderingParamsFromProfile(state.profile);
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= baseParams.rounds) {
-        // Last round resolved: the session finishes; the screen completes the
-        // lifecycle and persists in an effect watching the `results` phase.
         return { ...state, phase: 'results', round: null, outcome: null };
       }
       const roundPerfect = state.outcome === 'perfect';
@@ -322,15 +276,11 @@ export function valueOrderingGameReducer(
     }
 
     case 'qa/force-win': {
-      // Dev-only entry point (screen gates it); the reducer only shapes state.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
       const params = valueOrderingParamsFromProfile(state.profile);
       const total = params.rounds;
-      // Synthetic QA session: every round an instant perfect ranking. The
-      // fabricated speed factors make the normalizer produce exactly 1.0 and
-      // the record stays fully deterministic (and flagged `forced`).
       const stats: ValueOrderingStats = {
         score: perfectSessionScore(params),
         roundsPlayed: total,
@@ -362,7 +312,6 @@ export function valueOrderingGameReducer(
       }
       const params = valueOrderingParamsFromProfile(state.profile);
       const total = params.rounds;
-      // Synthetic QA session: every round a first-tap mistake (normalized 0).
       const stats: ValueOrderingStats = {
         ...INITIAL_STATS,
         roundsPlayed: total,
@@ -395,13 +344,6 @@ export function valueOrderingGameReducer(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'math-value-ordering');
 
     }

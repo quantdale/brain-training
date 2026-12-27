@@ -1,19 +1,3 @@
-/**
- * RuleGridScreen — the Rule Grid game (Latin-square constraint inference).
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Rule-Grid-specific — the reducer wiring, the per-round timeout,
- * the scoring/persistence pipeline, and the grid view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer; resuming continues
- * from the same position with the remaining active round budget. The board is covered by the opaque
- * shared `PauseOverlay` and hidden from the accessibility tree while paused.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -57,15 +41,10 @@ import { GAME_ID, createInitialRuleGridState } from './types';
 import { SCORING_VERSION } from './versions';
 
 export interface RuleGridScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -85,7 +64,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
   const roundStartedAtRef = useRef<number>(0);
   const pauseStartedAtRef = useRef<number | null>(null);
 
-  // Keep a ref of the latest state for event handlers (timers, guards).
   useEffect(() => {
     stateRef.current = state;
   });
@@ -118,9 +96,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     'Each row and column contains each symbol once. Dots mark other hidden cells.';
 
   const renderSymbol = useCallback((v: number) => String(v + 1), []);
-  // ---- Result verdicts, derived from the reducer's resolved outcome: the
-  // true symbol reads `correct`, the player's own wrong pick reads `wrong`,
-  // everything else dims. A timeout (null pick) marks only the answer.
   const resultVisualFor = useCallback(
     (value: number): SymbolOptionVisual => {
       if (state.phase !== 'roundResult' || state.currentRound === null) return 'idle';
@@ -131,16 +106,12 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     [state.phase, state.currentRound, state.selectedValue],
   );
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Per-round start timestamp: set only when a new round enters the
-  // answer phase. It is intentionally not keyed by `paused`, so resume cannot
-  // grant a fresh response window.
   useEffect(() => {
     if (state.phase !== 'showGrid' || state.currentRound === null || state.profile === null) {
       return;
@@ -148,8 +119,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     roundStartedAtRef.current = clock.now();
   }, [state.phase, state.roundIndex, state.currentRound, state.profile, clock]);
 
-  // ---- Per-round timeout: auto-answer null when the active budget is
-  // exhausted. The deadline helper retains the remainder across pauses.
   const roundTimeMs = state.profile === null
     ? 2_000
     : ruleGridParamsFromProfile(state.profile).roundTimeMs;
@@ -164,8 +133,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     clock,
     `round:${state.sessionId ?? 'idle'}:${state.roundIndex}`,
   );
-  // Display only: mirrors the timeout above (same activity, budget and reset
-  // key), so the bar shows the true remaining budget after a resume.
   const countdownDeadlineMs = useWindowDeadline(
     state.phase === 'showGrid' && !state.paused && state.currentRound !== null && state.profile !== null,
     roundTimeMs,
@@ -173,9 +140,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     `round:${state.sessionId ?? 'idle'}:${state.roundIndex}`,
   );
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -233,10 +197,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // The record's structured difficulty is authoritative for the shared
-      // rating pipeline, so it must carry the final computed challenge rating
-      // (SDK difficulty contract: adaptive starts at 0.5 and the game adjusts
-      // it during play). The raw result keeps the same value for provenance.
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -276,7 +236,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -379,7 +338,6 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -391,7 +349,7 @@ export default function RuleGridScreen(props: RuleGridScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -620,8 +578,6 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.three,
   },
-  // Round verdict: soft verdict fill + verdict border + opaque glyph badge,
-  // so the outcome reads on the dark grid without leaning on hue.
   verdict: {
     gap: Spacing.three,
     alignItems: 'center',
@@ -629,7 +585,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     padding: Spacing.four,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
     paddingHorizontal: Spacing.three,

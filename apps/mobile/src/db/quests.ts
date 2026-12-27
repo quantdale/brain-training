@@ -2,13 +2,6 @@ import type { SQLiteAdapter } from './adapter';
 import { buildInPlaceholders, chunk } from './query';
 import type { JsonValue } from './types';
 
-/**
- * Quest definitions + per-period progress (constitution §18: daily/weekly
- * quests). Definitions are seeded from a versioned app module; progress rows
- * are keyed by period (daily -> local date `YYYY-MM-DD`, weekly -> ISO week
- * `YYYY-Www`). `completed_at` / `claimed_at` gate rewards.
- */
-
 export type QuestKind = 'daily' | 'weekly' | 'longterm';
 
 export interface QuestDefinition {
@@ -16,7 +9,6 @@ export interface QuestDefinition {
   kind: QuestKind;
   title: string;
   description: string;
-  /** Versioned opaque criteria document owned by the quest engine. */
   criteria: unknown;
   rewardXp: number;
   rewardCurrency: number;
@@ -26,20 +18,15 @@ export interface QuestDefinition {
 export interface QuestProgress {
   questId: string;
   period: string;
-  /** Raw progress toward the criteria target (0..target). */
   progress: number;
-  /** Unix epoch ms when the target was reached, or null. */
   completedAt: number | null;
-  /** Unix epoch ms when the reward was claimed, or null. */
   claimedAt: number | null;
 }
 
 export interface QuestProgressUpdate {
   questId: string;
   period: string;
-  /** Absolute new progress value (>= 0); the row keeps the max seen. */
   progress: number;
-  /** Called when progress first reaches `target` (definitions provide it). */
   completedAt?: number | null;
 }
 
@@ -96,15 +83,11 @@ const SELECT_ALL_PROGRESS =
   'SELECT quest_id, period, progress, completed_at, claimed_at FROM quest_progress ORDER BY quest_id, period';
 
 export class QuestRepository {
-  /**
-   * @param now Injectable clock (Unix epoch ms) so tests are deterministic.
-   */
   constructor(
     private readonly adapter: SQLiteAdapter,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Seed/replace a quest definition (idempotent upsert). */
   async upsertDefinition(definition: QuestDefinition): Promise<void> {
     const id = requireNonEmptyString(definition.id, 'quest definition id');
     const kind = requireQuestKind(definition.kind);
@@ -135,7 +118,6 @@ export class QuestRepository {
     ]);
   }
 
-  /** All quest definitions, in id order. */
   async listDefinitions(): Promise<QuestDefinition[]> {
     const rows = await this.adapter.all<QuestRow>(SELECT_ALL);
     return rows.map((r) => ({
@@ -143,9 +125,6 @@ export class QuestRepository {
       kind: r.kind,
       title: r.title,
       description: r.description,
-      // Corrupt JSON degrades to a null criteria document instead of throwing:
-      // definitions are re-seeded (and thus healed) from the versioned app
-      // module at startup, so a read must never crash on a bad row.
       criteria: parseJsonOrNull(r.criteria_json),
       rewardXp: r.reward_xp,
       rewardCurrency: r.reward_currency,
@@ -153,7 +132,6 @@ export class QuestRepository {
     }));
   }
 
-  /** Verify every required definition exists, without loading its criteria. */
   async hasAllDefinitionIds(ids: readonly string[]): Promise<boolean> {
     for (const batch of chunk([...new Set(ids)])) {
       const found = await this.adapter.get<{ count: number }>(
@@ -164,10 +142,6 @@ export class QuestRepository {
     return true;
   }
 
-  /**
-   * Record progress for one quest in a period. Monotonic: a lower value never
-   * reduces stored progress; `completedAt` sticks once set. Returns the row.
-   */
   async recordProgress(update: QuestProgressUpdate): Promise<QuestProgress> {
     const questId = requireNonEmptyString(update.questId, 'quest progress questId');
     const period = requireNonEmptyString(update.period, 'quest progress period');
@@ -201,38 +175,23 @@ export class QuestRepository {
     return mapProgressRow(row);
   }
 
-  /** Progress for all quests in one period. `txn` reads inside a transaction (task 7.3). */
   async listProgressForPeriod(period: string, txn?: SQLiteAdapter): Promise<QuestProgress[]> {
     const validPeriod = requireNonEmptyString(period, 'quest progress period');
     const rows = await (txn ?? this.adapter).all<QuestProgressRow>(SELECT_PERIOD_PROGRESS, [validPeriod]);
     return rows.map(mapProgressRow);
   }
 
-  /**
-   * Progress history for ONE quest across every period it has rows for
-   * (engagement V2: quest history). Ordered by period ascending. Additive —
-   * existing callers are unaffected.
-   */
   async listProgressForQuest(questId: string): Promise<QuestProgress[]> {
     const validQuestId = requireNonEmptyString(questId, 'quest progress questId');
     const rows = await this.adapter.all<QuestProgressRow>(SELECT_QUEST_PROGRESS, [validQuestId]);
     return rows.map(mapProgressRow);
   }
 
-  /** Every progress row ever written (history projection source), period-ascending per quest. */
   async listAllProgress(): Promise<QuestProgress[]> {
     const rows = await this.adapter.all<QuestProgressRow>(SELECT_ALL_PROGRESS);
     return rows.map(mapProgressRow);
   }
 
-  /**
-   * Mark a COMPLETED quest's reward as claimed. Returns true when this call
-   * performed the claim (the row was not already claimed). Rows whose target
-   * was never reached (`completed_at IS NULL`) can never have their claim
-   * marker burned — a stale/direct caller cannot permanently destroy a quest
-   * reward before it is earned (W13 hardening). `txn` runs it inside a
-   * transaction (task 7.3).
-   */
   async claim(questId: string, period: string, txn?: SQLiteAdapter): Promise<boolean> {
     const validQuestId = requireNonEmptyString(questId, 'quest claim questId');
     const validPeriod = requireNonEmptyString(period, 'quest claim period');
@@ -301,7 +260,6 @@ function mapProgressRow(row: QuestProgressRow): QuestProgress {
   };
 }
 
-/** Decode the opaque criteria document; malformed text has no criteria. */
 function parseJsonOrNull(raw: string): JsonValue {
   try {
     return JSON.parse(raw) as JsonValue;

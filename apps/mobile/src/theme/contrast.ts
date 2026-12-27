@@ -1,24 +1,9 @@
-/**
- * WCAG contrast utilities + the design-system palette audit.
- *
- * The palette is only trustworthy if its contrast claims are computed, not
- * eyeballed. `auditPalette()` walks the neutral slots, the semantic families
- * and the domain identities and reports every pairing that misses its
- * threshold, so `__tests__/contrast.test.ts` fails a palette edit that silently
- * breaks accessibility.
- *
- * Thresholds (WCAG 2.1): 4.5:1 body text, 3:1 large text / UI boundaries.
- */
-
 import { BRIO_DARK, BRIO_LIGHT, type BrioTheme } from '@/brio/palette';
 import { Colors, DomainColors, Families, type ColorFamily, type SemanticName } from './tokens';
 
-/** Threshold applied to text drawn on a surface. */
 export const TEXT_CONTRAST_MIN = 4.5;
-/** Threshold applied to large text, fills and component boundaries. */
 export const UI_CONTRAST_MIN = 3;
 
-/** Parse `#rgb`/`#rrggbb` to [r, g, b]. */
 function parseHex(hex: string): [number, number, number] {
   const raw = hex.trim().replace('#', '');
   const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
@@ -32,22 +17,16 @@ function parseHex(hex: string): [number, number, number] {
   ];
 }
 
-/**
- * Relative luminance (WCAG 2.1). `linearize` is the sRGB transfer function —
- * named because the 12.92 / 1.055 constants below are otherwise unreadable.
- */
 function linearize(channel: number): number {
   const c = channel / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/** Relative luminance (0 = black, 1 = white). */
 export function relativeLuminance(hex: string): number {
   const [r, g, b] = parseHex(hex);
   return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
 }
 
-/** Contrast ratio between two opaque colours (1..21). */
 export function contrastRatio(a: string, b: string): number {
   const la = relativeLuminance(a);
   const lb = relativeLuminance(b);
@@ -55,13 +34,9 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** A single contrast claim about the palette. */
 export interface ContrastCheck {
-  /** `light` | `dark`. */
   scheme: 'light' | 'dark';
-  /** Family/neutral name, e.g. `accent` or `text`. */
   name: string;
-  /** What is being measured, e.g. `text on surface`. */
   pairing: string;
   foreground: string;
   background: string;
@@ -70,7 +45,6 @@ export interface ContrastCheck {
   pass: boolean;
 }
 
-/** Readable one-line summary used in failure messages. */
 export function formatFailure(check: ContrastCheck): string {
   return `${check.scheme} ${check.name} ${check.pairing}: ${check.foreground} on ${check.background} = ${check.ratio.toFixed(2)}:1 (min ${check.min})`;
 }
@@ -87,7 +61,6 @@ function makeCheck(
   return { scheme, name, pairing, foreground, background, ratio, min, pass: ratio >= min };
 }
 
-/** Every contrast claim the design system makes for one scheme. */
 function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
   const theme = Colors[scheme];
   const families: Record<SemanticName, ColorFamily> = Families[scheme];
@@ -100,22 +73,17 @@ function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
     ['backgroundElement', theme.backgroundElement],
   ] as const;
 
-  // Neutrals: copy must be readable across every surface tier.
   for (const neutral of ['text', 'textSecondary', 'textMuted'] as const) {
     for (const [surfaceName, surfaceHex] of textSurfaces) {
       checks.push(makeCheck(scheme, neutral, `on ${surfaceName}`, theme[neutral], surfaceHex, TEXT_CONTRAST_MIN));
     }
   }
-  // Interactive boundaries must be distinguishable from the surface.
   checks.push(makeCheck(scheme, 'borderStrong', 'on surface', theme.borderStrong, theme.surface, UI_CONTRAST_MIN));
-  // Primary hero CTA ink on CTA fill.
   checks.push(makeCheck(scheme, 'ctaPrimary', 'on/base', theme.ctaPrimaryOn, theme.ctaPrimary, TEXT_CONTRAST_MIN));
-  // Stage text roles on the theme-native stage surface.
   for (const role of ['stageInk', 'stageWarn', 'stageError', 'stageMuted'] as const) {
     checks.push(makeCheck(scheme, role, 'on stage', theme[role], theme.stage, TEXT_CONTRAST_MIN));
   }
 
-  // Semantic families.
   for (const [name, family] of Object.entries(families)) {
     for (const [surfaceName, surfaceHex] of textSurfaces) {
       checks.push(makeCheck(scheme, name, `text on ${surfaceName}`, family.text, surfaceHex, TEXT_CONTRAST_MIN));
@@ -125,7 +93,6 @@ function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
     checks.push(makeCheck(scheme, name, 'on/base', family.on, family.base, TEXT_CONTRAST_MIN));
   }
 
-  // Domain identities.
   for (const [name, family] of Object.entries(domains)) {
     for (const [surfaceName, surfaceHex] of textSurfaces) {
       checks.push(makeCheck(scheme, `domain:${name}`, `text on ${surfaceName}`, family.text, surfaceHex, TEXT_CONTRAST_MIN));
@@ -138,7 +105,6 @@ function checksForScheme(scheme: 'light' | 'dark'): ContrastCheck[] {
   return checks;
 }
 
-/** Parse `rgba(r, g, b, a)` or `#rrggbb` and composite over an opaque hex backdrop. */
 export function compositeOver(foreground: string, backdropHex: string): string {
   const trimmed = foreground.trim();
   if (trimmed.startsWith('#')) {
@@ -162,11 +128,9 @@ export function compositeOver(foreground: string, backdropHex: string): string {
   return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Contrast claims for the rendered Brio shell CTAs, disabled buttons, domains, and floating dock. */
 function brioChecksForScheme(scheme: 'light' | 'dark', theme: BrioTheme): ContrastCheck[] {
   const checks: ContrastCheck[] = [];
 
-  // Tactile CTA fills paired with crisp white ink (title, subtitle, icons).
   for (const [name, fill, ink] of [
     ['brio:primary', theme.primary, theme.primaryOn],
     ['brio:mint', theme.mint, theme.mintOn],
@@ -178,19 +142,16 @@ function brioChecksForScheme(scheme: 'light' | 'dark', theme: BrioTheme): Contra
     checks.push(makeCheck(scheme, name, 'on/base', ink, fill, TEXT_CONTRAST_MIN));
   }
 
-  // Disabled TactileButton explicit tokens (replaces opacity: 0.5).
   checks.push(
     makeCheck(scheme, 'brio:disabled', 'ink on fill', theme.disabledInk, theme.disabledFill, TEXT_CONTRAST_MIN),
   );
 
-  // Realm accent CTAs (Play Now, Surprise Me, realm badges).
   for (const [domain, swatch] of Object.entries(theme.domains)) {
     checks.push(
       makeCheck(scheme, `brio:domain:${domain}`, 'onAccent/accent', swatch.onAccent, swatch.accent, TEXT_CONTRAST_MIN),
     );
   }
 
-  // Floating dock labels & icons over composited dock surface and active pill.
   const dockBg = compositeOver(theme.navBg, theme.canvas);
   const dockActiveBg = compositeOver(theme.navActiveBg, dockBg);
   checks.push(
@@ -206,7 +167,6 @@ function brioChecksForScheme(scheme: 'light' | 'dark', theme: BrioTheme): Contra
   return checks;
 }
 
-/** All contrast claims for the Brio shell across both schemes. */
 export function auditBrioPalette(): ContrastCheck[] {
   return [
     ...brioChecksForScheme('light', BRIO_LIGHT),
@@ -214,12 +174,10 @@ export function auditBrioPalette(): ContrastCheck[] {
   ];
 }
 
-/** All contrast claims for both schemes (design tokens + Brio shell CTAs & dock). */
 export function auditPalette(): ContrastCheck[] {
   return [...checksForScheme('light'), ...checksForScheme('dark'), ...auditBrioPalette()];
 }
 
-/** Subset of {@link auditPalette} that fails its threshold. */
 export function paletteFailures(): ContrastCheck[] {
   return auditPalette().filter((check) => !check.pass);
 }

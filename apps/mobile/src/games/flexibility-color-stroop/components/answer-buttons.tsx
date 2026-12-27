@@ -1,10 +1,3 @@
-/**
- * AnswerButtons — Clean Tactile Answer Grid (2×2) for Color Stroop.
- *
- * Crisp matte answer keys (`borderBottomWidth: 2` max, zero candy sheen) in
- * unmistakable, poised editorial Stroop pigments with subtle spring press
- * feedback and `useNativeDriver: Platform.OS !== 'web'`.
- */
 import { memo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 

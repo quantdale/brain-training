@@ -1,12 +1,3 @@
-/**
- * SwitchNotice — the explicit rule-switch transition phase of the Card Sort
- * game (RULE_SWITCH_NOTICE in the state machine).
- *
- * Shown when a rule block completes: the previous round's cards are gone, the
- * NEW rule is announced, and the next round starts automatically after
- * `noticeMs` (SDK monotonic clock, driven by the screen's timer) or
- * immediately when the player taps "Got it".
- */
 import { StyleSheet } from 'react-native';
 
 import { testId } from '@/sdk';
@@ -21,7 +12,6 @@ import { RULE_LABELS } from './rule-banner';
 
 export interface SwitchNoticeProps {
   newRule: RuleId;
-  /** True when the NEW block is a discovery stretch: never announce its rule. */
   masked?: boolean;
   onContinue: () => void;
 }
@@ -33,8 +23,6 @@ export function SwitchNotice({ newRule, masked = false, onContinue }: SwitchNoti
         Rule switched!
       </ThemedText>
       {masked ? (
-        // Announcing the new rule would defeat the discovery stretch entirely:
-        // the player must infer it from keep/reject feedback instead.
         <ThemedText
           type="bodyLarge"
           themeColor="text"

@@ -1,10 +1,3 @@
-/**
- * Mastery data seam (Campaign 014 W2/W6): one bounded pushdown per load,
- * mapped through the pure tier engine into a per-game summary map. Games
- * without sessions synthesize the `unplayed` evidence row so every catalog id
- * always resolves. Reloads on screen focus (post-session completions change
- * tiers) and via the manual `reload`.
- */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 
@@ -19,9 +12,7 @@ import {
 
 export interface UseMasterySummariesResult {
   ready: boolean;
-  /** Tier summary for every registered game id. */
   byGame: Map<string, MasterySummary>;
-  /** Re-read on demand (e.g. right after a forced completion). */
   reload: () => void;
 }
 
@@ -58,8 +49,6 @@ async function loadMastery(): Promise<Map<string, MasterySummary>> {
 export function useMasterySummaries(): UseMasterySummariesResult {
   const [token, setToken] = useState(0);
   const reload = useCallback(() => setToken((t) => t + 1), []);
-  // Every focus bumps the token so the map reflects sessions completed
-  // elsewhere; the throw-safe hook degrades to the empty map without storage.
   useFocusEffect(useCallback(() => setToken((t) => t + 1), []));
   const { data: byGame, loaded } = useDbData(loadMastery, [token], EMPTY_MAP);
   return { ready: loaded, byGame, reload };

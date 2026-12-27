@@ -1,11 +1,3 @@
-/**
- * Order Sweep game — dev-only QA hooks and tutorial lifecycle wiring.
- *
- * `createOrderSweepQaForceStateHooks` implements the SDK `QaForceStateHooks`
- * contract: every method calls `assertDevOnly()` and then dispatches the
- * corresponding reducer action. The screen only renders the entry points
- * (QA panel / skip button) behind `isDevBuild()`.
- */
 import { assertDevOnly, createInMemoryTutorialStore, createTutorialLifecycle } from '@/sdk';
 import type { QaForceStateHooks, TutorialLifecycle, TutorialStore } from '@/sdk';
 import type { Dispatch } from 'react';
@@ -13,7 +5,6 @@ import type { Dispatch } from 'react';
 import { GAME_ID } from './types';
 import type { OrderSweepAction } from './types';
 
-/** Create the QA hooks bound to a reducer dispatch (dev-only methods). */
 export function createOrderSweepQaForceStateHooks(
   dispatch: Dispatch<OrderSweepAction>,
 ): QaForceStateHooks {
@@ -34,11 +25,6 @@ export function createOrderSweepQaForceStateHooks(
   };
 }
 
-/**
- * Tutorial lifecycle for the Order Sweep game. Uses the SDK reference lifecycle
- * over the provided store (an in-memory store by default; the db layer may
- * plug a persistent `TutorialStore` in a later wave — see GAME_SDK.md).
- */
 export function createOrderSweepTutorialLifecycle(
   store: TutorialStore = createInMemoryTutorialStore(),
 ): TutorialLifecycle {

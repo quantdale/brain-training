@@ -1,10 +1,3 @@
-/**
- * Deal Hunter — practical mental-math discount, bundle & price-tag showdown.
- *
- * Built on `<GameHost>`, `useGameSession`, `<GameResults>`, `<TutorialFrame>`,
- * and `persistStudioGameSession`. Paused time is excluded from round budgets
- * and reveal auto-advance timers via `SessionLifecycle` + `useGameDeadlineTimeout`.
- */
 import { Check, Clock, Flame, Sparkles, Tag, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
@@ -85,9 +78,7 @@ const GAME_DEFINITION = parseGameDefinitionJson(gameJson);
 
 export interface DealHunterScreenProps extends GameScreenProps {
   persistSession?: import("@/components/game-host/studio-persist").StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests; defaults to systemClock. */
   clock?: SdkClock;
-  /** Optional fixed seed for reproducible QA runs. */
   sessionSeed?: string | number;
 }
 
@@ -480,7 +471,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     onPause: () => dispatch({ type: 'pause' }),
   });
 
-  // First-play tutorial gate.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
@@ -491,7 +481,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
   const playingActive = state.phase === 'playing' && !state.paused && !state.tutorialOpen;
   const revealActive = state.phase === 'reveal' && !state.paused && !state.tutorialOpen;
 
-  // Smooth countdown ticker; paused segments are excluded by SessionLifecycle.
   useGameInterval(
     playingActive,
     () => {
@@ -508,7 +497,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     TIMER_TICK_MS,
   );
 
-  // Exact deadline backup so timeouts fire promptly even between visual ticks.
   useGameDeadlineTimeout(
     playingActive && state.round !== null,
     () => {
@@ -522,8 +510,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     `${state.sessionId ?? 'none'}-${state.roundIndex}-play`,
   );
 
-  // Pause-safe 750ms reveal on hit, extended 1400ms reveal on miss/timeout so
-  // players can absorb the mental-math breakdown.
   const revealDurationMs =
     state.lastOutcome === 'correct'
       ? REVEAL_DURATION_MS
@@ -541,7 +527,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     `${state.sessionId ?? 'none'}-${state.roundIndex}-${state.lastOutcome ?? 'none'}-reveal`,
   );
 
-  // Persist completed session atomically once per session.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -806,7 +791,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
         <View
           style={styles.playArea}
           testID={testId(GAME_ID, 'round', String(state.roundIndex + 1))}>
-          {/* Top variety pill + live streak + countdown strip */}
           <View style={styles.hudRow}>
             <View
               style={[
@@ -875,7 +859,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
             height={7}
           />
 
-          {/* Crisp 1-line comparison objective */}
           <Text
             testID={testId(GAME_ID, 'prompt')}
             style={[
@@ -885,7 +868,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
             {state.round.prompt}
           </Text>
 
-          {/* Side-by-side Sculpted Clockwork Merchant Price Tag Cards */}
           <View style={styles.tagsRow}>
             <PriceTagCard
               tagLabel="OFFER A"
@@ -913,7 +895,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
             />
           </View>
 
-          {/* Compact feedback footer strip during the 750ms reveal beat */}
           <View style={styles.revealFooterSlot}>
             {state.phase === 'reveal' && state.lastOutcome !== null ? (
               <RevealBanner
@@ -989,10 +970,6 @@ export default function DealHunterScreen(props: DealHunterScreenProps = {}) {
     </GameHost>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Sculpted Clockwork Merchant Price Tag Card
-// ---------------------------------------------------------------------------
 
 function resolveBadgePalette(tone: BadgeTone, t: BrioTheme) {
   switch (tone) {
@@ -1160,7 +1137,6 @@ function PriceTagCard({
             transform: [{ scale: pressScale }],
           },
         ]}>
-        {/* Sculpted merchant tag eyelet notch + brass cord tick */}
         <View style={[styles.eyeletCluster, { pointerEvents: 'none' }]}>
           <View
             style={[
@@ -1179,7 +1155,6 @@ function PriceTagCard({
           />
         </View>
 
-        {/* Subtle offer header */}
         <Text
           style={[
             styles.tagIndexLabel,
@@ -1188,7 +1163,6 @@ function PriceTagCard({
           {tagLabel}
         </Text>
 
-        {/* Bold tabular price headline */}
         <View style={styles.priceBlock}>
           <Text
             numberOfLines={1}
@@ -1212,7 +1186,6 @@ function PriceTagCard({
           ) : null}
         </View>
 
-        {/* Vibrant merchant discount / bundle ribbon badge */}
         <View
           style={[
             styles.ribbonBadge,
@@ -1232,7 +1205,6 @@ function PriceTagCard({
           </Text>
         </View>
 
-        {/* Reveal strip: exact computed price + glowing winner stamp */}
         <View style={styles.revealSlot}>
           {revealed ? (
             <Animated.View
@@ -1345,10 +1317,6 @@ function PriceTagCard({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Compact Reveal Feedback Strip
-// ---------------------------------------------------------------------------
-
 function RevealBanner({
   outcome,
   savingsLabel,
@@ -1400,10 +1368,6 @@ function RevealBanner({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Interactive First-Play Tutorial
-// ---------------------------------------------------------------------------
 
 function DealHunterTutorial({
   onComplete,
@@ -1485,10 +1449,6 @@ function DealHunterTutorial({
     </TutorialFrame>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   playArea: {

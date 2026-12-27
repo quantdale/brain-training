@@ -1,11 +1,3 @@
-/**
- * Order Sweep game module entry.
- *
- * Default export: the game screen (the generated `gameScreenLoaders` does
- * `() => import('@/games/speed-order-sweep')` and the route renders `mod.default`).
- * Also exports the frozen `gameDefinition` (from game.json via the SDK
- * contract) and the module's public logic surface for tests/QA.
- */
 export { default } from './screen';
 export type { OrderSweepScreenProps } from './screen';
 

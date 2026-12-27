@@ -1,15 +1,3 @@
-/**
- * Brass Scales — Visual Algebraic Gem-Weight Deduction screen.
- *
- * Astrolabe Foundry craft:
- *  - Colorblind-safe faceted SVG foundry gems (Ruby Hexagon, Sapphire Diamond,
- *    Emerald Triangle, Topaz Circle, Amethyst Star) resting on riveted brass
- *    balance strips.
- *  - Highlighted target query plate below the equations and a tactile 2x2 grid
- *    of 56px+ 3D integer answer keycaps with emerald/coral feedback.
- *  - Pause-safe countdown bar, live streak & mean-solve telemetry, interactive
- *    2-step tutorial, and real 2-up/1-down adaptive staircase persistence.
- */
 import { Check, Flame, Scale, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -94,15 +82,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface BrassScalesScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Faceted, colorblind-safe SVG foundry gem with distinct geometric silhouette.
- */
 function FoundryGemSvg({
   gem,
   size = 32,
@@ -203,9 +186,6 @@ function FoundryGemSvg({
   );
 }
 
-/**
- * Renders a sequence of gem terms (`[♦] + [♦]`, `2×[♦] + [▲]`, etc.) cleanly.
- */
 function GemTermExpression({
   terms,
   gemSize,
@@ -251,9 +231,6 @@ function GemTermExpression({
   );
 }
 
-/**
- * Single sculpted Astrolabe Foundry brass balance equation strip.
- */
 function BrassEquationStrip({
   equation,
   compact = false,
@@ -324,7 +301,6 @@ function BrassEquationStrip({
         </View>
       </View>
 
-      {/* Riveted brass balance beam underline */}
       <View style={[styles.brassBeamWrap, { pointerEvents: 'none' }]}>
         <View style={[styles.brassRivet, { backgroundColor: beamColor }]} />
         <View style={[styles.brassBeamLine, { backgroundColor: beamColor }]} />
@@ -334,9 +310,6 @@ function BrassEquationStrip({
   );
 }
 
-/**
- * Highlighted brass target query plate (`[▲] = ?`, `[♦] + [★] = ?`, etc.).
- */
 function TargetQueryPlate({
   target,
   feedbackKind,
@@ -557,9 +530,6 @@ function AnswerChoiceButton({
   );
 }
 
-/**
- * 2x2 Grid of tactile 56px+ integer answer choices.
- */
 function AnswerChoiceGrid({
   choices,
   onSelect,
@@ -673,9 +643,6 @@ const TUTORIAL_STEPS: readonly TutorialStepSpec[] = [
   },
 ];
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- */
 function BrassScalesTutorial({
   onComplete,
   onSkip,
@@ -886,14 +853,12 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Auto-open interactive tutorial on first launch.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -933,7 +898,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1074,7 +1038,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for quick desktop play.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused || !currentRound) return;
@@ -1187,7 +1150,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier badge + Mean solve time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1249,7 +1211,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1264,7 +1225,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
             />
           </View>
 
-          {/* Astrolabe Foundry Scale Equations + Target Query */}
           <Animated.View
             testID={testId(GAME_ID, 'scale-board')}
             style={[
@@ -1292,7 +1252,6 @@ export default function BrassScalesScreen(props: BrassScalesScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 Plausible Integer Answer Keycaps */}
           <AnswerChoiceGrid
             choices={currentRound.choices}
             onSelect={handleSelectChoice}

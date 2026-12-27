@@ -1,6 +1,3 @@
-/**
- * Isometric Stacks (`spatial-block-count`) game module entry.
- */
 import { parseGameDefinitionJson } from '@/sdk';
 
 import gameJson from './game.json';

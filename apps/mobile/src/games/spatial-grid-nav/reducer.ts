@@ -1,15 +1,3 @@
-/**
- * Pure game state machine for the Spatial Grid Navigator game.
- *
- * Every transition is a pure function of `(state, action)` — no timers, no
- * side effects — so the whole loop (including the QA force paths) is unit
- * testable without a UI. The screen owns the side effects: the SDK
- * `SessionLifecycle`, tutorial state, and persistence.
- *
- * QA force actions (`qa/*`) only reshape state; the screen gates their entry
- * points behind `isDevBuild()` and the hooks call `assertDevOnly()` (see
- * hooks.ts), so production builds never expose them.
- */
 import { createRng, isDifficultyLevel, assertExhaustive } from '@/sdk';
 
 import {
@@ -30,7 +18,6 @@ import type {
 
 export { createInitialState };
 
-/** Whether a round counts as "hard" for normalization (commandCount-based). */
 function isHardRound(round: GeneratedRound, longThreshold: number): boolean {
   return round.commandCount >= longThreshold;
 }
@@ -209,10 +196,6 @@ function reduceGameState(
       }
       const params = paramsFromProfile(state.profile);
       const passed = state.roundOutcome === 'correct';
-      // Adaptive sessions escalate/ease the next board from the previous
-      // outcome; fixed levels keep the pre-generated plan. The resolved
-      // profile carries the escalated values so the final challenge rating
-      // reflects where the player actually ended up.
       let profile = state.profile;
       let round = state.plan[nextIndex];
       if (state.difficulty === 'adaptive') {
@@ -361,10 +344,6 @@ function reduceGameState(
     }
 
     case 'qa/force-timeout': {
-      // Dev-only entry point (screen gates it behind isDevBuild). Ends the
-      // session with whatever was achieved so far — the clock "expired" mid-run
-      // so the in-flight round is NOT scored and no penalty is added. Unplayed
-      // remaining rounds are simply omitted, mirroring a real timeout.
       if (state.phase === 'results' || state.phase === 'intro' || state.profile === null) {
         return state;
       }
@@ -394,13 +373,6 @@ function reduceGameState(
     }
 
     default: {
-      // 075: the switch above has narrowed `action` to the members with
-      // no `case`, so passing it here IS the exhaustiveness ASSERTION —
-      // add a case and this stops compiling, naming the member. At
-      // runtime the branch is reachable only for a value outside the
-      // declared union, and it throws rather than silently returning the
-      // current state: a dropped transition with no symptom at all is
-      // worse than a loud construction bug.
       return assertExhaustive(action, 'spatial-grid-nav');
 
     }

@@ -1,15 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Code Cracker game.
- *
- * Three steps: a short explanation, a live demo with a small code, and a
- * completion screen. The demo lets the player guess a simple 3-color code
- * to understand the feedback mechanics.
- *
- * Migrated to shared `TutorialFrame` + `GameButton` (campaign 006R task 10.3);
- * mechanics stay local. The outer `TutorialFrame` provides the card shell and
- * the `testId(GAME_ID, 'tutorial')` wrapper previously owned by the local
- * `ThemedView`, so existing testIDs and content are preserved.
- */
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -24,7 +12,6 @@ import { ColorPicker } from './color-picker';
 import { CurrentGuess } from './current-guess';
 import { FeedbackPegs } from './feedback-pegs';
 
-/** Deterministic demo seed so the tutorial code is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'code-cracker-tutorial-demo-v1';
 const DEMO_CODE_LENGTH = 3;
 const DEMO_COLOR_COUNT = 4;
@@ -33,7 +20,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -93,7 +79,6 @@ interface DemoRoundProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows the feedback mechanics with a simple 3-color code. */
 function DemoRound({ onDone, onSkip }: DemoRoundProps) {
   const [secretCode] = useState<readonly number[]>(() =>
     generateSecretCode({
@@ -125,8 +110,6 @@ function DemoRound({ onDone, onSkip }: DemoRoundProps) {
     setGuesses([...guesses, { guess: [...currentGuess], feedback }]);
     setCurrentGuess([]);
 
-    // Keep the scored guess mounted until the player has inspected its
-    // feedback. Completing here made the feedback branch unreachable.
   };
 
   const handleClear = () => {

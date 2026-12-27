@@ -1,19 +1,3 @@
-/**
- * Polarity Swap — Stimulus-Response Spatial Compatibility Flip screen.
- *
- * Aurora Peaks visual craft:
- *  - Top Polarity Banner pairs distinct shape, emblem, border style, and text
- *    for 100% colorblind accessibility:
- *      • `SAME SIDE`: solid teal circle badge + `=` glyph
- *        ("Tap the SAME side as the glowing orb")
- *      • `OPPOSITE SIDE`: dashed crimson/amber diamond badge + `⇄` glyph
- *        ("Tap the OPPOSITE side from the glowing orb")
- *  - Sculpted SVG Split Aurora Horizon stage (`LEFT` pillar | aurora axis | `RIGHT`
- *    pillar) lights a glowing orb on one pillar, framed by a crisp diamond halo
- *    whenever `inverted` polarity activates.
- *  - Wide 3D tactile LEFT / RIGHT paddles (`minHeight: 68`) with instant
- *    `onPressIn` response, double-fire guard, and Web Left/Right/A/D keys.
- */
 import {
   ArrowLeft,
   ArrowRight,
@@ -115,17 +99,10 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface PolaritySwapScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Colorblind-safe geometric emblem for polarity state:
- *  - `direct`: solid circle badge containing a bold `=` glyph
- *  - `inverted`: dashed diamond badge containing a bold `⇄` swap glyph
- */
 function PolarityGlyphIcon({
   polarity,
   color,
@@ -195,10 +172,6 @@ function PolarityGlyphIcon({
   );
 }
 
-/**
- * Top Aurora Peaks Polarity Banner: distinct shape, icon, border style, color,
- * and cue text so SAME SIDE vs OPPOSITE SIDE is unmistakable at a glance.
- */
 function AuroraPolarityBanner({
   polarity,
   isRuleSwitch,
@@ -300,12 +273,6 @@ function AuroraPolarityBanner({
   );
 }
 
-/**
- * Sculpted SVG Split Aurora Horizon stage:
- * LEFT pillar | glowing aurora polarity axis | RIGHT pillar,
- * illuminating a luminous orb on one pillar (with a crisp diamond halo when
- * inverted polarity is active).
- */
 function AuroraPolarityStage({
   polarity,
   orbSide,
@@ -430,7 +397,6 @@ function AuroraPolarityStage({
           </RadialGradient>
         </Defs>
 
-        {/* Aurora Horizon sky backdrop */}
         <Rect
           x={0}
           y={0}
@@ -439,7 +405,6 @@ function AuroraPolarityStage({
           fill={`url(#${skyGradId})`}
         />
 
-        {/* Subtle starfield */}
         <Circle cx={32} cy={20} r={1.2} fill="#FFFFFF" opacity={0.55} />
         <Circle cx={118} cy={16} r={1} fill="#FFFFFF" opacity={0.42} />
         <Circle cx={196} cy={22} r={1.3} fill="#FFFFFF" opacity={0.5} />
@@ -447,13 +412,11 @@ function AuroraPolarityStage({
         <Circle cx={248} cy={38} r={0.9} fill="#FFFFFF" opacity={0.35} />
         <Circle cx={60} cy={36} r={0.9} fill="#FFFFFF" opacity={0.35} />
 
-        {/* Flowing Aurora Horizon ribbons */}
         <Path
           d="M 0 52 Q 75 18 150 48 T 300 34 L 300 72 Q 225 46 150 76 T 0 84 Z"
           fill={`url(#${auroraGradId})`}
         />
 
-        {/* Distant alpine horizon silhouettes */}
         <Path
           d="M 0 188 L 0 144 L 46 108 L 90 138 L 132 100 L 176 134 L 220 104 L 266 136 L 300 118 L 300 188 Z"
           fill={peakBack}
@@ -465,7 +428,6 @@ function AuroraPolarityStage({
           opacity={0.86}
         />
 
-        {/* LEFT Aurora pillar */}
         <Rect
           x={14}
           y={22}
@@ -484,7 +446,6 @@ function AuroraPolarityStage({
           strokeDasharray={leftActive && isInverted ? '6 4' : undefined}
         />
 
-        {/* RIGHT Aurora pillar */}
         <Rect
           x={160}
           y={22}
@@ -503,7 +464,6 @@ function AuroraPolarityStage({
           strokeDasharray={rightActive && isInverted ? '6 4' : undefined}
         />
 
-        {/* Center Aurora Polarity Axis */}
         <Line
           x1={150}
           y1={14}
@@ -533,14 +493,11 @@ function AuroraPolarityStage({
           />
         )}
 
-        {/* Active Pillar Orb + Polarity Halo */}
         <G transform={`translate(${orbCx}, ${orbCy})`}>
-          {/* Soft ambient radiance */}
           <Circle cx={0} cy={0} r={48} fill={`url(#${orbGlowGradId})`} />
 
           {isInverted ? (
             <>
-              {/* Crisp rotated diamond halo for INVERTED polarity */}
               <Polygon
                 points="0,-42 42,0 0,42 -42,0"
                 fill={hexAlpha('#FBBF24', 0.1)}
@@ -560,7 +517,6 @@ function AuroraPolarityStage({
             </>
           ) : (
             <>
-              {/* Calm solid concentric circle rings for SAME SIDE */}
               <Circle
                 cx={0}
                 cy={0}
@@ -582,10 +538,8 @@ function AuroraPolarityStage({
             </>
           )}
 
-          {/* Grounded orb shadow */}
           <Circle cx={0} cy={4} r={22} fill="#080B1C" opacity={0.34} />
 
-          {/* Luminous beveled Aurora Orb */}
           <Circle
             cx={0}
             cy={0}
@@ -595,13 +549,11 @@ function AuroraPolarityStage({
             strokeWidth={2}
           />
 
-          {/* Specular pearl highlight */}
           <Circle cx={-7} cy={-7} r={5.5} fill="#FFFFFF" opacity={0.78} />
           <Circle cx={7} cy={8} r={2.2} fill="#FFFFFF" opacity={0.45} />
         </G>
       </Svg>
 
-      {/* Crisp pillar labels anchored to LEFT and RIGHT halves */}
       <View style={[styles.pillarLabelsRow, { pointerEvents: 'none' }]}>
         <View style={styles.pillarLabelSlot}>
           <Text
@@ -629,7 +581,6 @@ function AuroraPolarityStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -667,9 +618,6 @@ function AuroraPolarityStage({
 
 type PaddleTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Wide tactile 3D side paddle (`minHeight: 68`, `onPressIn` + double-fire guard).
- */
 function PolarityPaddleButton({
   side,
   onPress,
@@ -800,9 +748,6 @@ function PolarityPaddleButton({
   );
 }
 
-/**
- * Dual-paddle row below the Aurora Horizon stage.
- */
 function PolarityPaddleDeck({
   onSelectSide,
   disabled,
@@ -858,11 +803,6 @@ function PolarityPaddleDeck({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: SAME SIDE (`direct`), orb on Left -> tap Left.
- *  - Step 1: OPPOSITE SIDE (`inverted`), orb on Left -> tap Right.
- */
 function PolaritySwapTutorial({
   onComplete,
   onSkip,
@@ -1086,14 +1026,12 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1113,7 +1051,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next trial.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct'
       ? CORRECT_FEEDBACK_MS
@@ -1136,7 +1073,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1286,7 +1222,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard Left/Right arrow & A/D shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1411,7 +1346,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1464,7 +1398,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1483,7 +1416,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
             />
           </View>
 
-          {/* Top Aurora Peaks Polarity Banner */}
           <AuroraPolarityBanner
             polarity={currentRound.polarity}
             isRuleSwitch={currentRound.isRuleSwitch}
@@ -1491,7 +1423,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
             t={t}
           />
 
-          {/* Sculpted SVG Split Aurora Horizon stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1506,7 +1437,6 @@ export default function PolaritySwapScreen(props: PolaritySwapScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* Wide tactile 3D LEFT / RIGHT paddles */}
           <PolarityPaddleDeck
             onSelectSide={handleSelectSide}
             disabled={state.phase !== 'playing' || state.paused}

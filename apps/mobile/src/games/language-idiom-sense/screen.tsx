@@ -1,14 +1,3 @@
-/**
- * Proverb Lantern (`language-idiom-sense`) — Cloud Pagoda figurative language screen.
- *
- * - Glowing Cloud Pagoda paper lantern displaying a colorblind-safe tier badge
- *   (distinct icon + label across Tiers 1..4), crisp quoted serif idiom/proverb,
- *   and post-answer origin note feedback.
- * - Warm lantern countdown bar, streak flame, live mean RT, and adaptive level badge.
- * - Four sculpted 3D meaning keycaps (`minHeight: 54`, `borderBottomWidth: 4`)
- *   sized to fit concise <= 65 char figurative meanings cleanly on 360x640 screens.
- * - Interactive 2-step guided tutorial inside `<TutorialFrame>`.
- */
 import {
   BookOpen,
   Check,
@@ -101,9 +90,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface ProverbLanternScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -122,10 +109,6 @@ function TierIcon({ tier, color }: { tier: IdiomTier; color: string }) {
   }
 }
 
-/**
- * Glowing Cloud Pagoda paper lantern displaying the tier badge, quoted idiom or
- * proverb, and post-answer origin note feedback.
- */
 function PagodaLanternCard({
   idiom,
   tier,
@@ -212,7 +195,6 @@ function PagodaLanternCard({
           borderBottomColor: lanternLip,
         },
       ]}>
-      {/* Top pagoda lantern finial & beam */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -224,7 +206,6 @@ function PagodaLanternCard({
         <View style={[styles.lanternCap, { backgroundColor: finialColor }]} />
       </View>
 
-      {/* Colorblind-safe tier badge: distinct icon + label */}
       <View
         testID={tierTestID}
         style={[
@@ -244,7 +225,6 @@ function PagodaLanternCard({
         </Text>
       </View>
 
-      {/* Glowing quoted idiom / proverb */}
       <View style={styles.idiomWrap}>
         <Text
           testID={idiomTestID}
@@ -258,7 +238,6 @@ function PagodaLanternCard({
         </Text>
       </View>
 
-      {/* Brief origin feedback strip after answering or timing out */}
       {feedbackKind !== null ? (
         <View
           testID={testId(GAME_ID, compact ? 'tutorial-round-feedback' : 'round-feedback')}
@@ -305,7 +284,6 @@ function PagodaLanternCard({
         </View>
       ) : null}
 
-      {/* Bottom pagoda lantern tassel rail */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -318,9 +296,6 @@ function PagodaLanternCard({
   );
 }
 
-/**
- * Sculpted 3D meaning choice button (`minHeight: 54`, `borderBottomWidth: 4`).
- */
 function ChoiceKeycap({
   label,
   index,
@@ -434,11 +409,6 @@ function ChoiceKeycap({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *   - Step 0: "Break the ice" -> "Start a relaxed conversation"
- *   - Step 1: "Burn the midnight oil" -> "Work late into the night"
- */
 function ProverbLanternTutorial({
   onComplete,
   onSkip,
@@ -671,14 +641,12 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // Open the interactive tutorial on first play.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round lantern countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -702,7 +670,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing origin note.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -723,7 +690,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -871,7 +837,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcut support for crisp desktop play & testing.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1005,7 +970,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame, Adaptive tier, Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1075,7 +1039,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
             </View>
           </View>
 
-          {/* Lantern countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1094,7 +1057,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
             />
           </View>
 
-          {/* Glowing Cloud Pagoda proverb lantern */}
           <Animated.View
             style={{
               transform: [{ scale: lanternScale }, { translateX: shakeX }],
@@ -1112,7 +1074,6 @@ export default function ProverbLanternScreen(props: ProverbLanternScreenProps = 
             />
           </Animated.View>
 
-          {/* 4 sculpted 3D figurative meaning choice buttons */}
           <View style={styles.choicesStack} testID={testId(GAME_ID, 'choices')}>
             {currentRound.choices.map((choiceLabel, idx) => (
               <ChoiceKeycap

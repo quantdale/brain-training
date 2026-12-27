@@ -1,17 +1,3 @@
-/**
- * Dual Key (`speed-mirror-tap`) — Speed + Flexibility 4-lane visual-motor
- * reflex & Double-Pearl combo sprint screen.
- *
- * Coral Currents visual craft:
- *  - Four sculpted vertical Coral Currents lanes (`0..3`), each paired with a
- *    distinct colorblind-safe SVG emblem + key number (`1: Wave`, `2: Shell`,
- *    `3: Star`, `4: Anchor`).
- *  - Single-Pearl beats illuminate one aqua column; Double-Pearl beats illuminate
- *    two golden-amber columns that can be struck in ANY order — locking emerald
- *    as each pearl is tapped!
- *  - Four tactile 3D lane keys (`minHeight: 72`, `onPressIn` with double-fire
- *    guard + Web `1/2/3/4` keyboard bindings) sit directly beneath their lanes.
- */
 import { Check, Flame, Sparkles, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -111,17 +97,10 @@ const PEARL_Y = 116;
 
 export interface DualKeyScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Distinct colorblind-safe Coral Currents SVG emblems rendered both inside
- * the reef columns and on the 4 tactile lane keys.
- * Normalized to a `24 x 24` coordinate system centered at `(0, 0)`.
- */
 function LaneEmblemSvgNodes({
   emblem,
   color,
@@ -276,11 +255,6 @@ function resolveLaneVisualState(
   return 'idle';
 }
 
-/**
- * Sculpted 4-Lane Coral Currents SVG stage.
- * Renders four luminous vertical reef conduits with glowing Single-Pearl (aqua)
- * or Double-Pearl (golden-amber) orbs and instant emerald lock feedback.
- */
 function CoralReefLanesStage({
   targetLanes,
   isDouble,
@@ -412,7 +386,6 @@ function CoralReefLanesStage({
           </LinearGradient>
         </Defs>
 
-        {/* Ocean gradient backdrop */}
         <Rect
           x={0}
           y={0}
@@ -421,7 +394,6 @@ function CoralReefLanesStage({
           fill={`url(#${seaGradId})`}
         />
 
-        {/* Subtle golden current sheen on Double-Pearl beats */}
         {isDouble ? (
           <Rect
             x={0}
@@ -433,7 +405,6 @@ function CoralReefLanesStage({
           />
         ) : null}
 
-        {/* Flowing horizontal current ribbons behind the four lanes */}
         <Path
           d={`M 0 ${78 + waveShift * 0.4} Q 80 ${68 + waveShift * 0.4} 160 ${78 + waveShift * 0.4} T 320 ${78 + waveShift * 0.4}`}
           fill="none"
@@ -447,7 +418,6 @@ function CoralReefLanesStage({
           strokeWidth={1.2}
         />
 
-        {/* Reef floor silhouettes */}
         <Path
           d="M 0 186 Q 40 172 80 184 T 160 182 T 240 184 Q 280 172 320 186 L 320 204 L 0 204 Z"
           fill={reefBack}
@@ -459,7 +429,6 @@ function CoralReefLanesStage({
           opacity={t.dark ? 0.65 : 0.34}
         />
 
-        {/* Four sculpted Coral Currents vertical lane columns */}
         {LANES.map((lane) => {
           const cx = LANE_CENTERS[lane];
           const colX = cx - LANE_COL_WIDTH / 2;
@@ -500,7 +469,6 @@ function CoralReefLanesStage({
 
           return (
             <G key={lane}>
-              {/* Vertical translucent reef conduit */}
               <Rect
                 x={colX}
                 y={40}
@@ -513,7 +481,6 @@ function CoralReefLanesStage({
                 strokeDasharray={vState === 'missed' ? '5 4' : undefined}
               />
 
-              {/* Subtle center current guide line inside each lane */}
               <Line
                 x1={cx}
                 y1={50}
@@ -525,10 +492,8 @@ function CoralReefLanesStage({
                 strokeDasharray="4 4"
               />
 
-              {/* Lane orb / pearl node */}
               {vState === 'active' ? (
                 <G>
-                  {/* Outer luminous pearl aura */}
                   <Circle
                     cx={cx}
                     cy={PEARL_Y}
@@ -536,7 +501,6 @@ function CoralReefLanesStage({
                     fill={activeAccent}
                     opacity={t.dark ? 0.3 : 0.22}
                   />
-                  {/* Double-Pearl extra dashed halo for shape+pattern distinction */}
                   {isDouble ? (
                     <Circle
                       cx={cx}
@@ -548,7 +512,6 @@ function CoralReefLanesStage({
                       strokeDasharray="5 3"
                     />
                   ) : null}
-                  {/* Core sculpted pearl */}
                   <Circle
                     cx={cx}
                     cy={PEARL_Y}
@@ -557,7 +520,6 @@ function CoralReefLanesStage({
                     stroke={activePearlStroke}
                     strokeWidth={2.6}
                   />
-                  {/* Specular highlight arc */}
                   <Path
                     d={`M ${cx - 10} ${PEARL_Y - 9} A 13 13 0 0 1 ${cx + 5} ${PEARL_Y - 12}`}
                     fill="none"
@@ -566,7 +528,6 @@ function CoralReefLanesStage({
                     strokeLinecap="round"
                     opacity={0.78}
                   />
-                  {/* High-contrast unique lane SVG emblem */}
                   <G transform={`translate(${cx}, ${PEARL_Y}) scale(0.95)`}>
                     <LaneEmblemSvgNodes
                       emblem={desc.emblem}
@@ -669,7 +630,6 @@ function CoralReefLanesStage({
                 </G>
               )}
 
-              {/* Bottom channel connector pip aligning visually with key below */}
               <Rect
                 x={cx - 10}
                 y={178}
@@ -691,7 +651,6 @@ function CoralReefLanesStage({
         })}
       </Svg>
 
-      {/* Beat Mode Badge — always visible, count + color + icon + text coded */}
       <View
         style={[styles.modeBannerWrap, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-mode-badge' : 'mode-badge')}>
@@ -718,7 +677,6 @@ function CoralReefLanesStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -752,10 +710,6 @@ function CoralReefLanesStage({
 
 type KeyTone = 'idle' | 'locked' | 'wrong' | 'hint';
 
-/**
- * Physical 3D Coral Lane Key (`minHeight: 72`, `borderBottomWidth: 4`).
- * Fires immediately on `onPressIn` with a double-fire guard for trailing `onPress`.
- */
 function LaneKeycap({
   lane,
   onTap,
@@ -884,7 +838,6 @@ function LaneKeycap({
   );
 }
 
-/** Row of 4 aligned 3D Coral Lane Keys (`1: Wave`, `2: Shell`, `3: Star`, `4: Anchor`). */
 function LaneKeyRow({
   onTapLane,
   disabled,
@@ -933,11 +886,6 @@ function LaneKeyRow({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: Single pearl in lane 1 (`Shell`, key 2) -> tap lane 1.
- * - Step 1: Double pearls in lanes 0 & 3 (`Wave` & `Anchor`) -> tap both in ANY order!
- */
 function DualKeyTutorial({
   onComplete,
   onSkip,
@@ -1119,7 +1067,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle stage pulse on beat arrival & shake on miss (native driver disabled on web).
   const [stageScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -1182,14 +1129,12 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-beat countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1209,7 +1154,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before bringing in the next reef beat.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1233,7 +1177,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1380,7 +1323,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1/2/3/4 lane shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1496,7 +1438,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
       }>
       {inSession && currentBeat !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1545,7 +1486,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-beat countdown bar */}
           <View
             testID={testId(GAME_ID, 'beat-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1564,7 +1504,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
             />
           </View>
 
-          {/* 4-Lane Coral Currents Reef Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1582,7 +1521,6 @@ export default function DualKeyScreen(props: DualKeyScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 4 Tactile 3D Lane Keys directly beneath their columns */}
           <LaneKeyRow
             onTapLane={handleTapLane}
             disabled={state.phase !== 'playing' || state.paused}

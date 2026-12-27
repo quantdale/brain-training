@@ -1,19 +1,3 @@
-/**
- * GridView — responsive boolean grid renderer with optional SVG dashed crease
- * overlay and smooth fold reveal animation on verdict.
- *
- * Renders a `boolean[][]` (rows × cols) as fixed-size square cells. Filled
- * cells use the domain hue; empty cells use the surface color. When `crease`
- * is provided (source sheet), an SVG dashed crease line marks the exact fold
- * axis so players can mentally fold the sheet directly without memorizing it.
- *
- * Accessibility: each cell is labeled only by its position and whether it is
- * "filled"/"empty". The label NEVER discloses correctness (it never says
- * "correct"), so a11y users cannot cheat the puzzle.
- *
- * Reduced motion: the verdict fold reveal animation is guarded behind
- * `usePrefersReducedMotion()` so reduced-motion users get a static board.
- */
 import { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
@@ -27,7 +11,6 @@ import { GAME_ID } from '../types';
 import type { FoldType } from '../types';
 import type { ReadonlyGrid } from '../generator';
 
-/** Describe the displayed cells, never the keyed fold or correct option. */
 export function describeGrid(grid: ReadonlyGrid): string {
   const rows = grid.length;
   const cols = grid[0]?.length ?? 0;
@@ -36,17 +19,11 @@ export function describeGrid(grid: ReadonlyGrid): string {
 }
 
 export interface GridViewProps {
-  /** The grid to render (rows × cols boolean matrix). */
   grid: ReadonlyGrid;
-  /** Semantic testID of the grid container. */
   testID: string;
-  /** Optional accessibility label for the whole grid. */
   accessibilityLabel?: string;
-  /** Square cell edge length in px (min ~40). */
   cellSize?: number;
-  /** Optional fold axis to overlay as a crisp dashed SVG crease line. */
   crease?: FoldType | null;
-  /** When true (on verdict), plays a smooth fold-axis reveal animation (respecting reduced motion). */
   animateFold?: boolean;
 }
 
@@ -97,9 +74,6 @@ export const GridView = memo(function GridView({
   const totalHeight = rows * cellSize + Math.max(0, rows - 1) * gap;
   const radius = Math.min(8, Math.round(cellSize * 0.18));
 
-  // Crease position mirrors `foldGridV` (`Math.floor(cols / 2)`) and `foldGridH`
-  // (`Math.floor(rows / 2)`): for even dimensions the line falls cleanly in the
-  // gap between halves; for odd dimensions it bisects the middle column/row.
   const showV = crease === 'foldV' || crease === 'foldVH';
   const showH = crease === 'foldH' || crease === 'foldVH';
   const vX =

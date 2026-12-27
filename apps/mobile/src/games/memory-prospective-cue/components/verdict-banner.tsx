@@ -1,25 +1,3 @@
-/**
- * StreamVerdictBanner — the inline verdict for the just-resolved stream item.
- *
- * Cue Keeper resolves an item and advances to the next one in the SAME reducer
- * transition (the next item's response window opens immediately), so there is
- * no feedback phase to linger in and the GO/SIGNAL controls already belong to
- * the next item by the time a verdict exists. This banner is therefore the
- * feedback surface: it derives everything from the reducer's authoritative
- * `lastItem` outcome — never from the tap handler's optimistic guess — so an
- * input that races a timeout can never present success.
- *
- * Verdicts are multi-channel (PATTERNS-PLAY 6): the banner takes the verdict
- * family's soft fill AND a 3 dp verdict boundary AND a ✓/✕/⏱ badge, so a miss
- * never reads as a hit. The resolved prompt is restated (its glyph plus
- * whether it was a signal) so the cue the player answered stays mounted while
- * the verdict shows, and both response options are rendered in the same frame:
- * the wrong pick in the danger family beside the correct response in the
- * success family, with the untouched option neutral. The badges are decorative
- * for assistive tech — the banner's accessible label carries the verdict in
- * words ("Correct" / "Wrong pick" / "Timed out") and each option chip's name
- * states its role ("Wrong pick: GO" / "Correct: SIGNAL").
- */
 import { StyleSheet, View } from "react-native";
 
 import { testId } from "@/sdk";
@@ -32,10 +10,8 @@ import { glyphById } from "../glyphs";
 import { GAME_ID } from "../types";
 import type { LastItemOutcome, StreamItem } from "../types";
 
-/** The two explicit stream responses (a timeout is the absence of one). */
 type ResponseChoice = "go" | "signal";
 
-/** How one response option participated in the resolved verdict. */
 type OptionRole = "correct" | "wrong" | "neutral";
 
 const RESPONSE_LABEL: Readonly<Record<ResponseChoice, string>> = {
@@ -44,9 +20,7 @@ const RESPONSE_LABEL: Readonly<Record<ResponseChoice, string>> = {
 };
 
 export interface StreamVerdictBannerProps {
-  /** The reducer's resolved outcome for the last item (authoritative). */
   readonly outcome: LastItemOutcome;
-  /** The resolved item, used to restate the prompt the verdict answers. */
   readonly item: StreamItem;
 }
 
@@ -185,7 +159,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.three,
     borderRadius: Radii.large,
-    // Explicit verdict boundary (weight channel) — neutral surfaces sit at 1.5.
     borderWidth: 3,
   },
   headerRow: {
@@ -193,7 +166,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.two,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     minWidth: Spacing.four,
     height: Spacing.four,
@@ -202,8 +174,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Resolved-prompt restatement pushed to the trailing edge so the verdict
-  // word keeps the leading side.
   promptGroup: {
     flexDirection: "row",
     alignItems: "center",

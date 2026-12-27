@@ -1,12 +1,3 @@
-/**
- * Vault Digits — Forward & Reverse Digit Span game screen.
- *
- * Art Deco brass-and-plum vault chamber:
- *  - Circular vault dial flashes digits one by one with progress pips and an
- *    unmistakable FORWARD or REVERSE (BACKWARDS) badge.
- *  - Entered-digit slot strip tracks keyed digits and verifies each position.
- *  - Sculpted 3D 0–9 numeric keypad + Backspace auto-submits on the final digit.
- */
 import {
   ArrowRight,
   Check,
@@ -127,16 +118,10 @@ const DIAL_TICKS = Array.from({ length: 24 }, (_, idx) => {
 
 export interface VaultDigitsScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Art Deco Brass & Plum Vault Dial Stage.
- * Uses unique `gradientPrefix` so main stage and tutorial never share SVG ids.
- */
 function VaultDialStage({
   phase,
   direction,
@@ -245,7 +230,6 @@ function VaultDialStage({
           </LinearGradient>
         </Defs>
 
-        {/* Plum velvet vault chamber */}
         <Rect
           x={0}
           y={0}
@@ -254,7 +238,6 @@ function VaultDialStage({
           fill={`url(#${chamberGradId})`}
         />
 
-        {/* Subtle Art Deco geometric corner chevrons */}
         <G stroke={brassMid} strokeWidth={1.1} opacity={0.28} fill="none">
           <Path d="M 10 30 L 10 10 L 34 10" />
           <Path d="M 16 36 L 16 16 L 40 16" />
@@ -262,7 +245,6 @@ function VaultDialStage({
           <Path d="M 284 36 L 284 16 L 260 16" />
           <Path d="M 10 146 L 10 166 L 34 166" />
           <Path d="M 290 146 L 290 166 L 266 166" />
-          {/* Art Deco horizontal side rails */}
           <Line x1={22} y1={96} x2={76} y2={96} />
           <Line x1={224} y1={96} x2={278} y2={96} />
           <Line x1={38} y1={88} x2={72} y2={88} />
@@ -271,7 +253,6 @@ function VaultDialStage({
           <Line x1={228} y1={104} x2={262} y2={104} />
         </G>
 
-        {/* Outer brushed brass tumbler bezel */}
         <Circle
           cx={150}
           cy={96}
@@ -290,7 +271,6 @@ function VaultDialStage({
           strokeDasharray={isReverse ? '5 3' : undefined}
         />
 
-        {/* 24 precision vault dial notches */}
         <G>
           {DIAL_TICKS.map((tick) => (
             <Line
@@ -308,7 +288,6 @@ function VaultDialStage({
         </G>
       </Svg>
 
-      {/* Top direction badge: FORWARD vs REVERSE (BACKWARDS) */}
       <View
         style={[styles.directionBadgeWrap, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-direction-badge' : 'direction-badge')}>
@@ -331,7 +310,6 @@ function VaultDialStage({
         </View>
       </View>
 
-      {/* Center Vault Aperture Content */}
       <View style={[styles.dialCenterOverlay, { pointerEvents: 'none' }]}>
         {previewDigits !== undefined ? (
           <Text
@@ -404,7 +382,6 @@ function VaultDialStage({
         ) : null}
       </View>
 
-      {/* Bottom progress pips inside the vault bezel */}
       <View
         style={[styles.pipsRow, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-pips' : 'vault-pips')}>
@@ -441,9 +418,6 @@ function VaultDialStage({
   );
 }
 
-/**
- * Entered-digit slot strip between the vault dial and the keypad.
- */
 function DigitSlotsRow({
   span,
   enteredDigits,
@@ -537,9 +511,6 @@ function DigitSlotsRow({
   );
 }
 
-/**
- * Physical 3D Keypad Button (`minHeight: 48`, `borderBottomWidth: 4`).
- */
 function VaultKeycap({
   label,
   accessibilityLabel,
@@ -643,9 +614,6 @@ function VaultKeycap({
   );
 }
 
-/**
- * Tactile 3D 0–9 Numeric Keypad + Backspace button.
- */
 function NumericKeypad({
   onDigit,
   onBackspace,
@@ -730,11 +698,6 @@ const TUTORIAL_FORWARD_CODE: readonly number[] = [4, 7, 2] as const;
 const TUTORIAL_REVERSE_CODE: readonly number[] = [3, 8, 5] as const;
 const TUTORIAL_REVERSE_EXPECTED: readonly number[] = [5, 8, 3] as const;
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- *  - Step 0: key in a 3-digit FORWARD code (`4 7 2`).
- *  - Step 1: key in a 3-digit REVERSE code (`3 8 5` -> `5 8 3`).
- */
 function VaultDigitsTutorial({
   onComplete,
   onSkip,
@@ -931,7 +894,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
   const inSession =
     state.phase === 'show' || state.phase === 'input' || state.phase === 'feedback';
 
-  // Crisp digit pop animation on each flashed numeral.
   useEffect(() => {
     if (state.phase !== 'show' || !state.showVisible || reducedMotion) {
       digitScale.setValue(1);
@@ -948,7 +910,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
     return () => anim.stop();
   }, [digitScale, reducedMotion, state.phase, state.roundIndex, state.showIndex, state.showVisible]);
 
-  // Brief horizontal shake on wrong code entry.
   useEffect(() => {
     if (
       state.phase !== 'feedback' ||
@@ -988,14 +949,12 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe digit flash cadence during `phase === 'show'`.
   const flashDelayMs = currentRound
     ? state.showVisible
       ? currentRound.flashMs
@@ -1014,7 +973,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
     `show-${state.roundIndex}-${state.showIndex}-${state.showVisible ? 'on' : 'gap'}`,
   );
 
-  // Pause-safe feedback beat before advancing to the next vault sequence or results.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : WRONG_FEEDBACK_MS;
 
@@ -1038,7 +996,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1194,7 +1151,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
     }
   }, [applyAction, session]);
 
-  // Web keyboard numeric shortcut support (0-9 + Backspace).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'input' || state.paused) return;
@@ -1307,7 +1263,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Span badge */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1358,7 +1313,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
             </View>
           </View>
 
-          {/* Art Deco Brass & Plum Vault Dial */}
           <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
             <VaultDialStage
               phase={state.phase}
@@ -1377,7 +1331,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Entered-digit slots */}
           <DigitSlotsRow
             span={currentRound.span}
             enteredDigits={state.enteredDigits}
@@ -1388,7 +1341,6 @@ export default function VaultDigitsScreen(props: VaultDigitsScreenProps = {}) {
             t={t}
           />
 
-          {/* Tactile 3D 0-9 Numeric Keypad + Backspace */}
           <NumericKeypad
             onDigit={handleEnterDigit}
             onBackspace={handleBackspace}

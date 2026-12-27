@@ -1,16 +1,3 @@
-/**
- * Cross Section (`spatial-slice-view`) — 3D-to-2D Solid Slicing screen.
- *
- * Architectural Escher Citadel aesthetic:
- *  - Sculpted 3D geometric solids (sphere, cylinder, cone, cube, square pyramid,
- *    triangular prism, hexagonal prism, rectangular box) sliced by a luminous
- *    translucent golden cutting plane + glowing dashed intersection seam.
- *  - High-contrast cut-plane badge (`HORIZONTAL SLICE`, `VERTICAL THROUGH APEX`,
- *    `OBLIQUE DIAGONAL`, `CORNER DIAGONAL`, etc.) and brief geometric feedback
- *    explanation on reveal.
- *  - 2x2 grid of 4 tactile 2D cross-section shape cards pairing a crisp SVG
- *    silhouette with its bold canonical shape label (`minHeight >= 78`).
- */
 import { Check, Flame, Layers, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -132,9 +119,7 @@ const TUTORIAL_STEP_1_CORRECT_INDEX = 1;
 
 export interface SpatialSliceViewScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -151,10 +136,6 @@ function faceFillForTone(tone: FaceTone, dark: boolean): string {
   }
 }
 
-/**
- * Renders the curved 3D solids (`sphere`, `cylinder`, `cone`) plus their
- * luminous translucent golden cutting sheet and dashed golden intersection seam.
- */
 function CurvedSolidSvgLayers({
   scenario,
   gradientPrefix,
@@ -201,7 +182,6 @@ function CurvedSolidSvgLayers({
           </LinearGradient>
         </Defs>
 
-        {/* Back luminous golden cutting sheet */}
         <Polygon
           points={sheetQuad}
           fill={`url(#${sheetGradId})`}
@@ -210,7 +190,6 @@ function CurvedSolidSvgLayers({
           strokeLinejoin="round"
         />
 
-        {/* Sculpted 3D sphere body */}
         <Circle
           cx={cx}
           cy={cy}
@@ -220,7 +199,6 @@ function CurvedSolidSvgLayers({
           strokeWidth={1.5}
         />
 
-        {/* Subtle latitude/longitude architectural contour arcs */}
         <Ellipse
           cx={cx}
           cy={cy}
@@ -232,7 +210,6 @@ function CurvedSolidSvgLayers({
           strokeDasharray="3 4"
         />
 
-        {/* Luminous translucent front golden slice band */}
         <G transform={`rotate(${tiltDeg} ${cx} ${cy})`}>
           <Ellipse
             cx={cx}
@@ -246,7 +223,6 @@ function CurvedSolidSvgLayers({
           />
         </G>
 
-        {/* Translucent front sheet sheen */}
         <Polygon
           points={sheetQuad}
           fill="rgba(253, 230, 138, 0.14)"
@@ -279,7 +255,6 @@ function CurvedSolidSvgLayers({
           </LinearGradient>
         </Defs>
 
-        {/* Back golden cutting sheet */}
         <Polygon
           points={sheetQuad}
           fill={`url(#${sheetGradId})`}
@@ -288,7 +263,6 @@ function CurvedSolidSvgLayers({
           strokeLinejoin="round"
         />
 
-        {/* Cylinder body */}
         <Path
           d={`M ${cx - rx} ${topY} L ${cx - rx} ${botY} A ${rx} ${ry} 0 0 0 ${cx + rx} ${botY} L ${cx + rx} ${topY} Z`}
           fill={`url(#${solidGradId})`}
@@ -296,7 +270,6 @@ function CurvedSolidSvgLayers({
           strokeWidth={1.5}
           strokeLinejoin="round"
         />
-        {/* Hidden back half of bottom rim */}
         <Path
           d={`M ${cx - rx} ${botY} A ${rx} ${ry} 0 0 1 ${cx + rx} ${botY}`}
           fill="none"
@@ -304,7 +277,6 @@ function CurvedSolidSvgLayers({
           strokeWidth={1}
           strokeDasharray="3 4"
         />
-        {/* Cylinder sunlit top ellipse */}
         <Ellipse
           cx={cx}
           cy={topY}
@@ -315,7 +287,6 @@ function CurvedSolidSvgLayers({
           strokeWidth={1.5}
         />
 
-        {/* Exact dashed golden intersection contour on the cylinder */}
         {isHorizontal ? (
           <Ellipse
             cx={cx}
@@ -353,7 +324,6 @@ function CurvedSolidSvgLayers({
           </G>
         )}
 
-        {/* Front translucent golden sheet sheen */}
         <Polygon
           points={sheetQuad}
           fill="rgba(253, 230, 138, 0.14)"
@@ -365,7 +335,6 @@ function CurvedSolidSvgLayers({
     );
   }
 
-  // Cone
   const cx = 160;
   const apexY = 52;
   const botY = 168;
@@ -386,7 +355,6 @@ function CurvedSolidSvgLayers({
         </LinearGradient>
       </Defs>
 
-      {/* Back golden cutting sheet */}
       <Polygon
         points={sheetQuad}
         fill={`url(#${sheetGradId})`}
@@ -395,7 +363,6 @@ function CurvedSolidSvgLayers({
         strokeLinejoin="round"
       />
 
-      {/* Cone body */}
       <Path
         d={`M ${cx} ${apexY} L ${cx - rx} ${botY} A ${rx} ${ry} 0 0 0 ${cx + rx} ${botY} Z`}
         fill={`url(#${solidGradId})`}
@@ -403,7 +370,6 @@ function CurvedSolidSvgLayers({
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
-      {/* Hidden back rim of circular base */}
       <Path
         d={`M ${cx - rx} ${botY} A ${rx} ${ry} 0 0 1 ${cx + rx} ${botY}`}
         fill="none"
@@ -411,10 +377,8 @@ function CurvedSolidSvgLayers({
         strokeWidth={1}
         strokeDasharray="3 4"
       />
-      {/* Subtle apex highlight */}
       <Circle cx={cx} cy={apexY} r={2.6} fill={topCapFill} />
 
-      {/* Exact dashed golden intersection contour on the cone */}
       {isHorizontal ? (
         <Ellipse
           cx={cx}
@@ -450,7 +414,6 @@ function CurvedSolidSvgLayers({
         </G>
       )}
 
-      {/* Front translucent golden sheet sheen */}
       <Polygon
         points={sheetQuad}
         fill="rgba(253, 230, 138, 0.14)"
@@ -462,11 +425,6 @@ function CurvedSolidSvgLayers({
   );
 }
 
-/**
- * Architectural 3D Escher Citadel SVG stage rendering the active solid,
- * luminous golden cutting sheet, dashed intersection seam, solid & cut badges,
- * and instant feedback pill.
- */
 function IsometricSliceStage({
   scenario,
   feedbackKind,
@@ -557,7 +515,6 @@ function IsometricSliceStage({
           </LinearGradient>
         </Defs>
 
-        {/* Escher Citadel sky wash */}
         <Rect
           x={0}
           y={0}
@@ -566,17 +523,14 @@ function IsometricSliceStage({
           fill={`url(#${skyGradId})`}
         />
 
-        {/* Zenith halo behind the 3D solid */}
         <Circle cx={160} cy={116} r={92} fill={`url(#${glowGradId})`} />
 
-        {/* Distant stepped architectural silhouettes */}
         <Path
           d="M 0 212 L 26 212 L 26 188 L 40 176 L 54 188 L 54 206 L 88 206 L 88 218 L 232 218 L 232 202 L 260 202 L 260 180 L 276 168 L 292 180 L 292 210 L 320 210 L 320 232 L 0 232 Z"
           fill={citadelSilhouette}
           opacity={t.dark ? 0.44 : 0.26}
         />
 
-        {/* Grounded plinth shadow beneath the solid */}
         <Ellipse
           cx={shadowCenter.x}
           cy={Math.min(204, shadowCenter.y + 12)}
@@ -587,7 +541,6 @@ function IsometricSliceStage({
 
         {polyScene !== null ? (
           <G>
-            {/* Subtle dashed structural back-edges */}
             <G>
               {polyScene.hiddenEdges.map((edge) => (
                 <Line
@@ -603,7 +556,6 @@ function IsometricSliceStage({
               ))}
             </G>
 
-            {/* Far half of the solid (behind the cutting plane) */}
             <G>
               {polyScene.farFaces.map((face) => (
                 <Polygon
@@ -617,7 +569,6 @@ function IsometricSliceStage({
               ))}
             </G>
 
-            {/* Luminous translucent golden cutting sheet */}
             <Polygon
               points={polyScene.sheetPoints}
               fill={`url(#${polySheetGradId})`}
@@ -626,7 +577,6 @@ function IsometricSliceStage({
               strokeLinejoin="round"
             />
 
-            {/* Soft golden highlight along the interior slice polygon */}
             {polyScene.cutPolygonPoints.length > 0 ? (
               <Polygon
                 points={polyScene.cutPolygonPoints}
@@ -638,7 +588,6 @@ function IsometricSliceStage({
               />
             ) : null}
 
-            {/* Near half of the solid (in front of the cutting plane) */}
             <G opacity={0.88}>
               {polyScene.nearFaces.map((face) => (
                 <Polygon
@@ -652,7 +601,6 @@ function IsometricSliceStage({
               ))}
             </G>
 
-            {/* Crisp dashed golden intersection seam across visible front faces */}
             <G>
               {polyScene.visibleCutSegments.map((seg) => (
                 <Line
@@ -678,7 +626,6 @@ function IsometricSliceStage({
         )}
       </Svg>
 
-      {/* Top-left solid name pill */}
       <View
         style={[styles.solidLabelWrap, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-solid-label' : 'solid-label')}>
@@ -700,7 +647,6 @@ function IsometricSliceStage({
         </View>
       </View>
 
-      {/* Top-right luminous golden cut-plane badge */}
       <View
         style={[styles.cutBadgeWrap, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-cut-badge' : 'cut-badge')}>
@@ -718,7 +664,6 @@ function IsometricSliceStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -750,7 +695,6 @@ function IsometricSliceStage({
   );
 }
 
-/** Crisp 2D geometric silhouette SVG for each canonical cross-section shape. */
 function CrossSectionShapeIcon({
   shape,
   fill,
@@ -1035,11 +979,6 @@ function CrossSectionChoiceGrid({
   );
 }
 
-/**
- * Interactive 2-step guided practice inside `<TutorialFrame>`:
- *  - Step 0: Cylinder + Horizontal slice -> Circle
- *  - Step 1: Cone + Vertical slice through apex -> Triangle
- */
 function CrossSectionTutorial({
   onComplete,
   onSkip,
@@ -1253,14 +1192,12 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First launch opens the 2-step interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1280,7 +1217,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing the explanation note before advancing.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1301,7 +1237,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1440,7 +1375,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
     [applyAction, clock, session],
   );
 
-  // Web keyboard 1-4 shortcuts for fast desktop play.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1551,7 +1485,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry row: Streak flame + Tier badge + Countdown */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1626,7 +1559,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1641,7 +1573,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
             />
           </View>
 
-          {/* Escher Citadel 3D Solid & Golden Cutting Plane Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1655,7 +1586,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
             />
           </Animated.View>
 
-          {/* Brief geometric explanation note revealed on feedback */}
           {state.lastFeedback !== null ? (
             <View
               testID={testId(GAME_ID, 'feedback-explanation')}
@@ -1680,7 +1610,6 @@ export default function SpatialSliceViewScreen(props: SpatialSliceViewScreenProp
             </View>
           ) : null}
 
-          {/* 2x2 Sculpted 2D Silhouette Choice Grid */}
           <CrossSectionChoiceGrid
             options={currentRound.options}
             onSelect={handleSelectChoice}

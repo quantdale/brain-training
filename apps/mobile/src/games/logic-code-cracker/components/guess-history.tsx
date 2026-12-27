@@ -1,9 +1,3 @@
-/**
- * GuessHistory — Refined Tabletop Code-Breaker History Board.
- *
- * Displays previous guesses as matte ceramic marbles (`PegSymbol`) paired with
- * crisp sage/amber feedback pips inside a clean 1px hairline tabletop card.
- */
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
@@ -17,11 +11,8 @@ import { GAME_ID } from '../types';
 import type { GuessEntry } from '../types';
 
 export interface GuessHistoryProps {
-  /** Previous guesses in this round. */
   guesses: readonly GuessEntry[];
-  /** Number of guesses used so far. */
   guessesUsed: number;
-  /** Maximum guesses allowed. */
   guessBudget: number;
 }
 

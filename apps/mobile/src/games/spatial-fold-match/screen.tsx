@@ -1,21 +1,3 @@
-/**
- * SpatialFoldMatchScreen — the Spatial Fold Match game.
- *
- * GameHost-based slice (campaign 010, architecture-debt D1): shared session
- * lifecycle, auto-pause, tutorial/QA gating, intro/pause/results chrome and
- * the Android back-guard live in `@/components/game-host`; this module keeps
- * only what is Fold-Match-specific — the reducer wiring, the source-reveal
- * and choice-phase pacing timers, the scoring/persistence pipeline, and the
- * grid/options view.
- *
- * The route (`app/game/[id].tsx`) renders this component with no props; every
- * prop is an optional injection seam for deterministic tests.
- *
- * Pause semantics: pausing freezes the lifecycle timer and cancels source
- * reveal pacing; resuming continues the remaining reveal window; the board is
- * covered by the opaque shared PauseOverlay and hidden from the accessibility
- * tree while paused, so the challenge cannot be read off the UI during a pause.
- */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -67,19 +49,13 @@ import type { SpatialFoldMatchAction } from './types';
 import { SCORING_VERSION } from './versions';
 
 export interface SpatialFoldMatchScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed optimistic hook. */
   xpHook?: XpRatingHook;
 }
 
-/** Source polling paces rendering; the lifecycle measures all active time. */
 const PACING_STEP_MS = 100;
 
 export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProps = {}) {
@@ -98,8 +74,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
   );
 
   const stateRef = useRef(state);
-  // Claim a cue's accepted transition before React commits, including pause
-  // and source expiry, so stale/batched callbacks cannot create extra feedback.
   const dispatch = useCallback((action: SpatialFoldMatchAction) => {
     const current = stateRef.current;
     const next = gameReducer(current, action);
@@ -150,16 +124,12 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
 
-  // Active anchors reset for each displayed phase and session, never merely
-  // because the player resumed. Lifecycle elapsed time already excludes pause.
   useEffect(() => {
     if (state.phase === 'source') {
       revealStartedAtRef.current = readActiveTime();
     }
   }, [state.phase, state.roundIndex, state.sessionId, readActiveTime]);
 
-  // Source pacing with freeze-and-continue: a window of `revealMs` of ACTIVE
-  // (non-paused) time. A JS stall or a fractional pause cannot buy extra study.
   useGameInterval(
     state.phase === 'source' && !state.paused,
     () => {
@@ -172,8 +142,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     PACING_STEP_MS,
   );
 
-  // Preserve the precise remaining reveal duration after a fractional pause;
-  // the poll still handles an overdue observation after a stalled JS thread.
   useGameDeadlineTimeout(
     state.phase === 'source' && !state.paused,
     () => {
@@ -186,23 +154,18 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     `${state.sessionId ?? 'idle'}:source:${state.roundIndex}`,
   );
 
-  // Read the answer instant directly, including time between polling callbacks.
   useEffect(() => {
     if (state.phase === 'choice') {
       choiceStartedAtRef.current = readActiveTime();
     }
   }, [state.phase, state.roundIndex, state.sessionId, readActiveTime]);
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial, dispatch]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -220,8 +183,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
     const difficulty = state.difficulty ?? 'normal';
     const resolvedParams = spatialFoldMatchParamsFromProfile(state.profile);
-    // Adaptive sessions escalate filledCells per round; the profile carries
-    // the final adapted value, which is exactly the escalation signal.
     const challengeRating = sessionChallengeRating(
       difficulty,
       state.profile,
@@ -306,7 +267,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     dispatch,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -360,7 +320,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -376,9 +335,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
-  // Options are shared by the choice and round-result phases. During the
-  // choice phase nothing is highlighted or disabled (no answer leak); the
-  // reveal only happens after the player has committed to an option.
   const renderOptions = (reveal: boolean) => (
     <View style={styles.options} testID={testId(GAME_ID, 'options')}>
       {state.options.map((grid, index) => (
@@ -473,8 +429,6 @@ export default function SpatialFoldMatchScreen(props: SpatialFoldMatchScreenProp
             <View
               style={styles.section}
               testID={testId(GAME_ID, 'round-result')}>
-              {/* The choice prompt stays mounted through feedback: the verdict
-               * must never cover the stem (Imprint rule). */}
               <ThemedText
                 type="bodyLarge"
                 themeColor="text"

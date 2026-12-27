@@ -1,16 +1,3 @@
-/**
- * Bearing Drift (`spatial-compass-turn`) — Mental Compass-Heading Rotation screen.
- *
- * Escher Citadel brass compass rose aesthetic:
- *  - Sculpted SVG brass compass rose displays the starting needle locked on
- *    `startHeading` with zero animated rotation hints during active play.
- *  - Sequential turn-command chips (`90° CW ↻`, `45° CCW ↺`, `180° Flip ⇄`, ...)
- *    sit directly below the rose.
- *  - Clean 4×2 bearing keypad (`[N, NE, E, SE]` / `[S, SW, W, NW]`) with
- *    tactile 3D lips and `minHeight: Math.max(MIN_TOUCH_TARGET, 50)`.
- *  - On feedback, renders the emerald final-heading needle directly on the
- *    brass compass rose.
- */
 import { ArrowRight, Check, Compass, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -104,9 +91,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface BearingDriftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -138,10 +123,6 @@ function buildNeedlePolygon(
   return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${leftX.toFixed(1)},${leftY.toFixed(1)} ${tailX.toFixed(1)},${tailY.toFixed(1)} ${rightX.toFixed(1)},${rightY.toFixed(1)}`;
 }
 
-/**
- * Escher Citadel brass compass rose SVG with static starting needle and
- * post-answer emerald final-heading needle overlay.
- */
 function CompassRoseSvg({
   size,
   startHeading,
@@ -208,7 +189,6 @@ function CompassRoseSvg({
       accessibilityLabel={`Brass compass rose pointing ${headingFullName(startHeading)}`}
       style={{ width: size, height: size, position: 'relative' }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {/* Outer architectural brass bezel */}
         <Circle
           cx={cx}
           cy={cy}
@@ -235,7 +215,6 @@ function CompassRoseSvg({
           strokeDasharray="3 4"
         />
 
-        {/* 8 compass spokes + ornamental star facets */}
         {COMPASS_HEADINGS.map((heading) => {
           const isCardinal = CARDINAL_HEADINGS.includes(heading);
           const facetPoly = buildNeedlePolygon(
@@ -275,7 +254,6 @@ function CompassRoseSvg({
           );
         })}
 
-        {/* Static starting heading needle (brass/amber, never animated as a hint) */}
         <Polygon
           points={startPoly}
           fill={startNeedleFill}
@@ -292,7 +270,6 @@ function CompassRoseSvg({
           fillOpacity={showFinalNeedle ? 0.45 : 1}
         />
 
-        {/* Wrong guess marker on miss */}
         {showWrongMarker && wrongTip !== null ? (
           <>
             <Line
@@ -309,7 +286,6 @@ function CompassRoseSvg({
           </>
         ) : null}
 
-        {/* Post-answer emerald final-heading needle */}
         {showFinalNeedle ? (
           <>
             <Line
@@ -331,7 +307,6 @@ function CompassRoseSvg({
           </>
         ) : null}
 
-        {/* Central brass pivot hub */}
         <Circle
           cx={cx}
           cy={cy}
@@ -342,7 +317,6 @@ function CompassRoseSvg({
         />
       </Svg>
 
-      {/* Crisp 8-point bearing labels around the rim */}
       {COMPASS_HEADINGS.map((heading) => {
         const pos = compassHeadingToCartesian(cx, cy, labelRingR, heading);
         const isCardinal = CARDINAL_HEADINGS.includes(heading);
@@ -387,7 +361,6 @@ function CompassRoseSvg({
         );
       })}
 
-      {/* Semantic marker for emerald final-heading reveal in tests & a11y */}
       {showFinalNeedle ? (
         <View
           testID={testId(GAME_ID, testIdPrefix, 'final-needle-reveal')}
@@ -407,9 +380,6 @@ function CompassRoseSvg({
   );
 }
 
-/**
- * Horizontal row of sequential turn-command pills (`90° CW ↻` → `45° CCW ↺`).
- */
 function TurnCommandStrip({
   turns,
   testIdPrefix,
@@ -498,10 +468,6 @@ function TurnCommandStrip({
   );
 }
 
-/**
- * Escher Citadel compass blueprint stage housing the start header chip,
- * brass compass rose SVG, turn-command strip, and feedback pill.
- */
 function CompassStage({
   round,
   feedbackKind,
@@ -556,7 +522,6 @@ function CompassStage({
           borderWidth: feedbackKind !== null ? 2 : 1.5,
         },
       ]}>
-      {/* Escher Citadel blueprint grid backdrop */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 300 260" preserveAspectRatio="none">
           <Rect x={0} y={0} width={300} height={260} fill={blueprintBg} />
@@ -589,7 +554,6 @@ function CompassStage({
         </Svg>
       </View>
 
-      {/* Starting bearing badge */}
       <View style={[styles.startBadgeRow, { pointerEvents: 'none' }]}>
         <View
           testID={testId(GAME_ID, testIdPrefix, 'start-heading')}
@@ -613,7 +577,6 @@ function CompassStage({
         </View>
       </View>
 
-      {/* Centered Brass Compass Rose */}
       <View style={styles.roseCenter}>
         <CompassRoseSvg
           size={roseSize}
@@ -626,10 +589,8 @@ function CompassStage({
         />
       </View>
 
-      {/* Sequential Turn Chips */}
       <TurnCommandStrip turns={round.turns} testIdPrefix={testIdPrefix} t={t} />
 
-      {/* Post-answer feedback pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -709,9 +670,6 @@ function resolveKeyVisual(tone: BearingTone, isStart: boolean, t: BrioTheme) {
   };
 }
 
-/**
- * Single sculpted 3D compass bearing keycap (`minHeight >= 50`).
- */
 function BearingKeyButton({
   heading,
   isStart,
@@ -790,9 +748,6 @@ function BearingKeyButton({
   );
 }
 
-/**
- * Clean 4×2 bearing keypad (`[N, NE, E, SE]` / `[S, SW, W, NW]`).
- */
 function BearingKeypad({
   round,
   onSelectHeading,
@@ -858,11 +813,6 @@ function BearingKeypad({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial inside `<TutorialFrame>`:
- *  - Step 0: Start `N`, turn `90° CW ↻` → tap `E`.
- *  - Step 1: Start `E`, turns `90° CW ↻` then `45° CCW ↺` → tap `SE`.
- */
 function BearingDriftTutorial({
   onComplete,
   onSkip,
@@ -1086,14 +1036,12 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1113,7 +1061,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next bearing round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1134,7 +1081,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1276,7 +1222,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`1`–`8`) mapping clockwise across N..NW.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1389,7 +1334,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean correct RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1438,7 +1382,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1453,7 +1396,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
             />
           </View>
 
-          {/* Escher Citadel Brass Compass Rose & Turn Sequence Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1468,7 +1410,6 @@ export default function BearingDriftScreen(props: BearingDriftScreenProps = {}) 
             />
           </Animated.View>
 
-          {/* 4×2 Bearing Keypad */}
           <BearingKeypad
             round={currentRound}
             onSelectHeading={handleSelectHeading}

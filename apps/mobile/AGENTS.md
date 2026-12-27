@@ -61,7 +61,7 @@ Follow this exact order when adding or updating a mini-game's metadata or cover 
 
 ## Deterministic ESLint Guardrails & Comment Ratchet
 
-`apps/mobile/eslint.config.js` (backed by `apps/mobile/plugins/eslint-guardrails.js`) deterministically enforces the repository's comment allowlist, escape-hatch bans, offline-first network bans, deterministic RNG (`createRng`), ADR-0008 Skia ban, pure game-logic / SDK module boundaries, and zero-sleep test rules with actionable fix messages. When editing mobile files, keep new files at `0` disallowed comments and run `node scripts/validate-comments.mjs --ratchet` after removing legacy comments (see root `AGENTS.md` for full policy; never touch untouched game challenge-identity files purely for comment cleanup).
+`apps/mobile/eslint.config.js` and `apps/mobile/plugins/eslint-guardrails.js` (sharing `scripts/comment-policy.cjs` with `scripts/validate-comments.mjs`) deterministically enforce the comment allowlist, escape-hatch and guardrail-suppression bans, `@typescript-eslint/no-explicit-any`, `no-console`, offline-first network bans, deterministic RNG (`createRng` across games, SDK, and core domain engines), pure game-logic wall-clock bans (`Date.now()`/`new Date()`), canonical `expo-sqlite` adapter boundaries, ADR-0008 Skia bans, alias + relative module boundaries, and zero-sleep test rules — regression-tested in `apps/mobile/tests/unit/guardrails.test.ts`. Every non-provenance file has a hard budget of `0`; only untouched provenance-protected challenge-identity files remain in `.agent/comment-budget.json`. Run `node scripts/validate-comments.mjs --ratchet` after cleaning comments during a versioned gameplay edit (see root `AGENTS.md`).
 
 ## Fast Local Commands & Windows Notes
 

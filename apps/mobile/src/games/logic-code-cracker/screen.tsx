@@ -1,17 +1,3 @@
-/**
- * CodeCrackerScreen — the Code Cracker game (Mastermind-style deduction).
- *
- * GameHost-based slice: shared session lifecycle, auto-pause, tutorial/QA
- * gating, intro/pause/results chrome and the Android back-guard live in
- * `@/components/game-host`; this module keeps only what is Code-Cracker-
- * specific — the reducer wiring, the reveal/input/result phase views, the
- * scoring/persistence pipeline, and the guess flow. Solver validation and
- * generator logic are untouched.
- *
- * Pause semantics: pausing freezes the lifecycle timer; resuming continues
- * from the same position. The board is covered by the opaque shared
- * `PauseOverlay` and hidden from the accessibility tree while paused.
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -62,23 +48,17 @@ import { SCORING_VERSION } from './versions';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/**
- * Jewel-gouache Astrolabe Foundry token pigments paired 1-to-1 with
- * `COLOR_NAMES` and CVD-safe `PEG_SHAPE_NAMES` (Red, Blue, Green, Yellow,
- * Purple, Orange, Teal, Pink).
- */
 const FOUNDRY_JEWEL_FACE = [
-  '#D63F56', // Ruby Crimson
-  '#2F66D4', // Sapphire Cobalt
-  '#19946E', // Emerald Jade
-  '#D99B1E', // Burnished Topaz
-  '#7D52D6', // Amethyst Violet
-  '#DF6B2C', // Sunfire Amber
-  '#148E9E', // Astrolabe Teal
-  '#CF4D83', // Rose Quartz
+  '#D63F56',
+  '#2F66D4',
+  '#19946E',
+  '#D99B1E',
+  '#7D52D6',
+  '#DF6B2C',
+  '#148E9E',
+  '#CF4D83',
 ] as const;
 
-/** Physical 3D shadow lip colors paired 1-to-1 with `FOUNDRY_JEWEL_FACE`. */
 const FOUNDRY_JEWEL_LIP = [
   '#941F32',
   '#1D4394',
@@ -90,7 +70,6 @@ const FOUNDRY_JEWEL_LIP = [
   '#8F2B55',
 ] as const;
 
-/** Delicate top jewel rim tints for crisp specular edge definition. */
 const FOUNDRY_JEWEL_RIM = [
   '#FF8FA0',
   '#82AEFF',
@@ -134,10 +113,6 @@ function foundrySurfacePalette(dark: boolean) {
       };
 }
 
-/**
- * Carved brass-and-stone cipher socket (`borderRadius: 16`) with a deep sunken
- * empty well or a physical 3D jewel-tinted token when filled.
- */
 function FoundryCipherSocket({
   index,
   colorIndex,
@@ -262,7 +237,6 @@ function FoundryCipherRow({
             boxShadow: foundry.shadow,
           },
         ]}>
-        {/* Brass top inlay stripe */}
         <View
           importantForAccessibility="no-hide-descendants"
           style={[
@@ -347,7 +321,6 @@ function FoundryCipherRow({
   );
 }
 
-/** Tactile 3D jewel game keycap (`borderBottomWidth: 4`) in the Astrolabe Foundry tray. */
 const FoundryColorKeycap = memo(function FoundryColorKeycap({
   index,
   disabled,
@@ -461,7 +434,6 @@ const FoundryKeycapPicker = memo(function FoundryKeycapPicker({
   );
 });
 
-/** Crisp exact (emerald jewel) & misplaced (gold ring) feedback pins in a recessed brass cluster. */
 function FoundryFeedbackPins({
   feedback,
   testID,
@@ -708,15 +680,10 @@ function FoundrySecretVault({ secretCode }: { secretCode: readonly number[] }) {
 }
 
 export interface CodeCrackerScreenProps {
-  /** Injectable clock for session timing (tests); defaults to the system clock. */
   clock?: Clock;
-  /** Injectable tutorial persistence (tests); defaults to an in-memory store. */
   tutorialStore?: TutorialStore;
-  /** Fixed session seed (tests); defaults to a random per-session seed. */
   sessionSeed?: string | number;
-  /** Injectable session persister (tests); defaults to the db layer. */
   persistSession?: SessionPersistence;
-  /** Injectable XP/rating hook; defaults to the pipeline-backed hook. */
   xpHook?: XpRatingHook;
 }
 
@@ -735,12 +702,10 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
 
   const stateRef = useRef(state);
 
-  // Keep a ref of the latest state for event handlers.
   useEffect(() => {
     stateRef.current = state;
   });
 
-  // Every in-session phase is pausable (input / round result).
   const session = useGameSession({
     gameId: GAME_ID,
     clock,
@@ -764,21 +729,14 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
   const rounds = params?.rounds ?? 4;
   const inSession = state.phase === 'input' || state.phase === 'roundResult';
   const isLastRound = state.roundIndex + 1 >= rounds;
-  // Verdict derives from the reducer's resolved round outcome — never from the
-  // tap handler's optimistic guess — so a post-deadline input cannot present
-  // success while scoring a miss.
   const roundSolved = state.roundOutcome === 'solved';
 
-  // ---- First play: open the tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // ---- Session finalization: complete the lifecycle, run the SDK scoring
-  // pipeline (raw → normalized → XP hook), and persist atomically.
-  // `claimFinalize()` guards against double submission (once per session).
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -822,8 +780,6 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
     const context = { gameId: GAME_ID, difficulty, durationMs: activeDurationMs };
     const normalized = normalizeCodeCrackerResult(raw, context);
     const xp = xpHook.computeXp(normalized, context);
-    // Phase-2 seam: rating deltas are computed but unused while the shared
-    // hook is a no-op.
     xpHook.computeRatingDeltas(normalized, context);
 
     dispatch({
@@ -838,10 +794,6 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
     const record = buildSessionRecord({
       sessionId: state.sessionId,
       rawResult: raw,
-      // The record's structured difficulty is authoritative for the shared
-      // rating pipeline, so it must carry the final computed challenge rating
-      // (SDK difficulty contract: adaptive starts at 0.5 and the game adjusts
-      // it during play). The raw result keeps the same value for provenance.
       difficulty: { ...state.profile, challengeRating },
       normalized,
       xp,
@@ -882,7 +834,6 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
     persistSession,
   ]);
 
-  // ---- Session controls (mechanics live here; mechanics-free plumbing does not).
   const pauseSession = useCallback(() => {
     session.requestPause();
   }, [session]);
@@ -938,7 +889,6 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
 
   const handleRestart = handleStart;
 
-  // ---- Tutorial controls.
   const openTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
@@ -950,7 +900,7 @@ export default function CodeCrackerScreen(props: CodeCrackerScreenProps = {}) {
   }, [tutorial, dispatch]);
 
   const skipTutorial = useCallback(() => {
-    tutorial.skipForQa(GAME_ID); // dev-only (assertDevOnly inside)
+    tutorial.skipForQa(GAME_ID);
     dispatch({ type: 'tutorial-close' });
   }, [tutorial, dispatch]);
 
@@ -1250,7 +1200,6 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   keycapTouch: {
-    // Exact 48x48 dp interaction area (verified by verdict-language test).
     width: 48,
     height: 48,
     borderRadius: 15,
@@ -1428,8 +1377,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
-  // Round verdict: soft verdict fill + verdict border + opaque glyph badge,
-  // so the outcome reads on light and dark boards without leaning on hue.
   verdict: {
     gap: Spacing.three,
     alignItems: 'center',
@@ -1438,7 +1385,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 5,
     padding: Spacing.four,
   },
-  // Opaque verdict badge: the icon/shape half of the verdict channel.
   badge: {
     borderRadius: Radii.pill,
     borderBottomWidth: 3,

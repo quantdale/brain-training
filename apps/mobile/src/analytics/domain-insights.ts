@@ -1,14 +1,3 @@
-/**
- * Per-domain rating insights for Progress (rating freshness, movement and
- * recent direction). Pure: it only reads the persisted `DomainRating` rows and
- * the append-only `rating_history` entries, never mutates anything.
- *
- * Staleness uses the canonical `isRatingStale` rule (no decay — an inactive
- * domain is *marked* stale, not reduced). "Unseen" domains (never played) carry
- * no rating and are represented explicitly so the UI can show a neutral state
- * rather than a fake zero.
- */
-
 import { isRatingStale } from '@/db/rating';
 import type { DomainRating, RatingHistoryEntry } from '@/db';
 
@@ -17,45 +6,18 @@ import type { Direction, DomainStatus, Point, TimeWindowKey } from './types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One domain's analytics summary for a chosen time window. */
 export interface DomainInsight {
   domain: string;
-  /** Freshness status relative to `nowMs`. */
   status: DomainStatus;
-  /** Current domain rating, or `null` for an unseen domain. */
   rating: number | null;
-  /** Completed sessions that contributed to this rating (0 if unseen). */
   sessions: number;
-  /** Last update timestamp, or `null` for an unseen domain. */
   updatedAt: number | null;
-  /** Whole days since the last update (`null` for unseen). */
   daysSinceUpdate: number | null;
-  /**
-   * Net rating change across the selected window: the latest `ratingAfter`
-   * minus the earliest `ratingAfter` within the window (oldest first). For the
-   * `all` window this is the full lifetime change. `0` when there is no
-   * in-window history.
-   */
   windowMovement: number;
-  /** Signed direction of `windowMovement` (`flat` when zero/no data). */
   direction: Direction;
-  /** Number of rating-history entries that landed inside the window. */
   windowEntries: number;
-  /**
-   * Chronological rating points inside the window (oldest first) — the source
-   * for a sparkline of the in-window trend.
-   */
   windowSeries: Point[];
-  /**
-   * Highest rating ever recorded for this domain (history ∪ current row), or
-   * `null` for an unseen domain. A personal best derived only from stored
-   * evidence.
-   */
   bestRating: number | null;
-  /**
-   * When the best rating was first reached (epoch ms; earliest on ties), or
-   * `null` for an unseen domain.
-   */
   bestRatingAt: number | null;
 }
 
@@ -65,10 +27,6 @@ function directionOf(delta: number): Direction {
   return 'flat';
 }
 
-/**
- * Build domain insights for every known domain (so unseen domains are always
- * represented), ordered by the supplied `knownDomains` then any extras.
- */
 export function buildDomainInsights(
   ratings: readonly DomainRating[],
   knownDomains: readonly string[],
@@ -112,8 +70,6 @@ export function buildDomainInsights(
       value: entry.ratingAfter,
     }));
 
-    // Personal best from stored evidence only: the highest ratingAfter in the
-    // append-only history, plus the current row; earliest timestamp wins ties.
     let bestRating: number | null = null;
     let bestRatingAt: number | null = null;
     const considerBest = (value: number, at: number) => {
@@ -130,7 +86,6 @@ export function buildDomainInsights(
     }
 
     if (!rating) {
-      // Unseen domain: never played, no rating to show.
       return {
         domain,
         status: 'unseen',

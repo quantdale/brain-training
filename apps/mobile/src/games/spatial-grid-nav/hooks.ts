@@ -1,11 +1,3 @@
-/**
- * Spatial Grid Navigator — dev-only QA hooks and tutorial lifecycle wiring.
- *
- * `createQaForceStateHooks` implements the SDK `QaForceStateHooks` contract:
- * every method calls `assertDevOnly()` and then dispatches the corresponding
- * reducer action. The screen only renders the entry points (QA panel / skip
- * button) behind `isDevBuild()`.
- */
 import {
   assertDevOnly,
   createInMemoryTutorialStore,
@@ -17,7 +9,6 @@ import type { Dispatch } from 'react';
 import { GAME_ID } from './types';
 import type { SpatialGridNavAction } from './types';
 
-/** Create the QA hooks bound to a reducer dispatch (dev-only methods). */
 export function createQaForceStateHooks(
   dispatch: Dispatch<SpatialGridNavAction>,
 ): QaForceStateHooks {
@@ -38,10 +29,6 @@ export function createQaForceStateHooks(
   };
 }
 
-/**
- * Tutorial lifecycle for the Spatial Grid Navigator game. Uses the SDK
- * reference lifecycle over the provided store (an in-memory store by default).
- */
 export function createSpatialGridNavTutorialLifecycle(
   store: TutorialStore = createInMemoryTutorialStore(),
 ): TutorialLifecycle {

@@ -1,18 +1,3 @@
-/**
- * Import validation: parse, authenticate integrity, and structurally validate a
- * backup BEFORE any mutation occurs. Three independent rejection gates:
- *
- *   1. MalformedBackupError      — not JSON / wrong `format` / unparseable.
- *   2. UnsupportedVersionError   — `version` newer than we can read.
- *   3. ChecksumMismatchError     — payload does not match `checksum`.
- *   4. BackupDataValidationError — valid envelope, but a data section's shape
- *                                  is wrong (defends against hand-edited files).
- *
- * `parseAndValidateBackup` performs all four gates and returns the validated
- * envelope, or throws. `previewImport` and `applyImport` both call it first,
- * so mutation can never run against an untrusted payload.
- */
-
 import { MAX_WORKOUT_GAME_IDS } from '@/workout/templates';
 import { isLocalCalendarDate, localDateForTimestamp } from '@/platform/local-calendar';
 
@@ -34,26 +19,13 @@ import {
 export interface ParsedBackup {
   envelope: BackupEnvelope;
   data: BackupData;
-  /**
-   * The envelope and data EXACTLY as they appeared in the file, before
-   * `validateData` narrowed them to this build's known shape (Change 070).
-   *
-   * This exists because of a real trap that is easy to walk into: the
-   * validated `data` has, by construction, already DISCARDED every section and
-   * field this build does not understand. Running forward-compatibility
-   * detection on `data` therefore always reports "nothing unrecognized" —
-   * it would be inspecting the post-loss state and reporting success. Detection
-   * must run against the pre-validation input, which is what this carries.
-   */
+  // INVARIANT: Retain raw pre-validation input so forward-compatibility checks see unknown fields before narrowing drops them.
   raw: { envelope: Record<string, unknown>; data: Record<string, unknown> };
 }
 
-/** Maximum backup size in UTF-8 bytes, including the envelope. */
 export const MAX_BACKUP_TEXT_LENGTH = 64 * 1024 * 1024;
 
 export function assertBackupTextFits(text: string, maxBytes = MAX_BACKUP_TEXT_LENGTH): void {
-  // UTF-8 needs at most three bytes per UTF-16 code unit. Most backups need
-  // no scan; near the limit, count without allocating a second full buffer.
   if (text.length * 3 <= maxBytes) return;
   let bytes = text.length;
   for (let i = 0; i < text.length && bytes <= maxBytes; i++) {
@@ -95,13 +67,7 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
-/**
- * Bound attacker-controlled values echoed into validation messages (R3
- * residual). A multi-MB hostile `id` must not amplify into UI text, toast
- * detail, or logcat lines — truncate long renderings with an explicit
- * length marker. Normal short ids render verbatim, so existing message
- * contracts are unchanged.
- */
+// SAFETY: Truncate untrusted ids echoed into validation messages so hostile payloads cannot amplify into UI/logs.
 const MAX_ECHO_LENGTH = 80;
 export function echoId(value: unknown): string {
   const rendered = JSON.stringify(value ?? '?');
@@ -114,25 +80,6 @@ function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean';
 }
 
-/**
- * Validate the data sections. Collects every problem rather than failing on the
- * first, under a BOUNDED budget (Change 070).
- *
- * The previous implementation grew an unbounded `string[]`, so a size-legal
- * (64 MB) but corrupt backup with hundreds of thousands of invalid rows built a
- * message per row and then joined them all into one `Error.message`. That turns
- * a validation failure into an out-of-memory failure, and the user sees an OOM
- * instead of the reason their backup was rejected. `IssueRecorder` bounds the
- * retained set, keeps counting the rest, and makes the truncation explicit
- * (see `diagnostics-budget.ts`).
- *
- * Two classes, because they are not equally useful to a user:
- * - ROW (`push`) — a problem with one entry. Unbounded, repetitive, dropped
- *   first.
- * - STRUCTURAL (`pushStructural`) — a problem with the shape of a whole
- *   section. Bounded by the schema, and the thing a user can actually act on,
- *   so it must survive truncation.
- */
 function validateData(data: unknown): BackupData {
   const issues = new IssueRecorder(new DiagnosticsBudget());
   if (!isObject(data)) {
@@ -176,10 +123,6 @@ function validateData(data: unknown): BackupData {
       issues.push(`gameSessions entry ${echoId(s?.id)} is missing/invalid fields`);
       return false;
     }
-    // Range checks mirror the DB's own CHECK constraints/triggers (schema.ts):
-    // a backup that violates them must be rejected with a typed, readable
-    // error at validation time — not abort mid-import with an opaque SQLite
-    // constraint message after the clear has already run.
     if (s.normalizedResult < 0 || s.normalizedResult > 1) {
       issues.push(
         `gameSessions entry ${echoId(s.id)} normalizedResult must be in [0, 1]`,
@@ -215,7 +158,6 @@ function validateData(data: unknown): BackupData {
       issues.push('domainRatings contains an invalid entry');
       return false;
     }
-    // Mirrors the DB's `rating >= 0` insert/update triggers.
     if (r.rating < 0 || r.sessions < 0) {
       issues.push(`domainRatings entry ${echoId(r.domain)} rating/sessions must be nonnegative`);
       return false;
@@ -318,14 +260,6 @@ function validateData(data: unknown): BackupData {
       issues.push('workoutInstances contains an invalid entry');
       return false;
     }
-    // Optional durable skip record (073 §3, engine 4+): must be an array of
-    // leg indices when present; absent (pre-skip backups) is fine and means
-    // "no skips". Reject out-of-range or non-integer entries outright —
-    // silently dropping one here would let a hostile backup record a skip for
-    // a leg index that does not exist, or desync the position from the list.
-    // The FINAL leg is refused for the same reason `skipToLeg` refuses it: a
-    // workout must always contain at least one played leg, so a completed row
-    // can never be farmed into the completion achievement with zero play.
     if (r.skippedIndices !== undefined) {
       if (!Array.isArray(r.skippedIndices)) {
         issues.push('workoutInstances contains an invalid entry');
@@ -342,9 +276,6 @@ function validateData(data: unknown): BackupData {
         return false;
       }
     }
-    // A valid checksum proves integrity, not sane size: Home renders one row
-    // per leg, so a hostile backup with 100k ids would freeze the app on the
-    // first render after import. Reject before anything is persisted.
     if (r.gameIds.length > MAX_WORKOUT_GAME_IDS) {
       issues.push(
         `workoutInstances entry ${echoId(r.date)} has ${r.gameIds.length} game ids (the maximum is ${MAX_WORKOUT_GAME_IDS})`,
@@ -360,10 +291,6 @@ function validateData(data: unknown): BackupData {
       issues.push(`workoutInstances entry ${echoId(r.date)} has invalid progress metadata`);
       return false;
     }
-    // Older builds used the wall clock directly for workout revisions, so a
-    // valid row can have updatedAt < createdAt. Import repairs the revision.
-    // Optional Workout V3 metadata (engine 3+): must be object-or-null when
-    // present; absent (pre-engine-3 backups) is fine.
     if (
       r.metadata !== undefined &&
       r.metadata !== null &&
@@ -459,7 +386,6 @@ function validateData(data: unknown): BackupData {
     return true;
   });
 
-  // Profile is optional (a fresh device has none), but if present it must be well-formed.
   const profileRaw = (data as Record<string, unknown>).profile;
   let profile: BackupData['profile'] = null;
   if (profileRaw !== null && profileRaw !== undefined) {
@@ -483,12 +409,6 @@ function validateData(data: unknown): BackupData {
     }
   }
 
-  // Relational integrity: every FK-backed section must reference a definition
-  // that exists in the SAME backup. Every export we produce is self-consistent
-  // by construction, so a dangling reference means the file was hand-edited or
-  // truncated per-section — reject it with a typed error instead of aborting
-  // mid-import on a FOREIGN KEY constraint (replace mode) or silently dropping
-  // rows (merge mode).
   const sessionIds = new Set(gameSessions.map((s) => s.id as string));
   for (const h of ratingHistoryRaw) {
     if (isObject(h) && isString(h.sessionId) && !sessionIds.has(h.sessionId)) {
@@ -509,9 +429,6 @@ function validateData(data: unknown): BackupData {
       );
     }
   }
-  // quest_progress.quest_id -> quests.id and achievement_unlocks.achievement_id
-  // -> achievements.id (schema.ts). Definitions are shape-validated above, so
-  // the id sets only contain usable ids.
   const questIds = new Set(questDefinitions.map((q) => q.id as string));
   for (const p of questProgRaw) {
     if (isObject(p) && isString(p.questId) && !questIds.has(p.questId)) {
@@ -573,10 +490,6 @@ function validateData(data: unknown): BackupData {
   };
 }
 
-/**
- * Parse and fully validate a backup text. Throws a typed `BackupError` on any
- * rejection gate. Returns the validated envelope + normalized data.
- */
 export function parseAndValidateBackup(text: string): ParsedBackup {
   assertBackupTextFits(text);
 
@@ -600,10 +513,6 @@ export function parseAndValidateBackup(text: string): ParsedBackup {
   if (!isNumber(parsed.version)) {
     throw new MalformedBackupError('Backup is missing a numeric `version`.');
   }
-  // Only whole, positive format versions have ever existed. Zero, negative,
-  // and fractional values are not "very old backups" — they are corrupt or
-  // forged envelopes and must be rejected with a clear error rather than
-  // silently read as if they were the current format.
   if (!Number.isSafeInteger(parsed.version) || parsed.version < 1) {
     throw new MalformedBackupError(
       `Backup version ${String(parsed.version)} is not a valid format version (expected a positive integer).`,
@@ -614,16 +523,10 @@ export function parseAndValidateBackup(text: string): ParsedBackup {
     throw new UnsupportedVersionError(parsed.version, BACKUP_FORMAT_VERSION);
   }
 
-  // Recompute the checksum over the same payload (everything except `checksum`).
   const { checksum: provided, ...payload } = parsed as Record<string, unknown>;
   if (!isString(provided)) {
     throw new MalformedBackupError('Backup is missing a `checksum`.');
   }
-  // The canonical writer is recursive, so a deeply nested payload (JSON.parse
-  // itself accepts ~100k levels) throws RangeError before shape validation
-  // could reject it. Convert ANY non-Backup failure here into the existing
-  // typed malformed-backup error: a validation failure must never surface as
-  // an untyped stack overflow.
   let actual: string;
   try {
     actual = computeChecksum(canonicalString(payload));
@@ -631,10 +534,6 @@ export function parseAndValidateBackup(text: string): ParsedBackup {
       actual !== provided &&
       (parsed.engineVersion === undefined || parsed.engineVersion === 1)
     ) {
-      // Engine 1 deep-copied sorted keys, then used JSON.stringify, which
-      // enumerates array-index keys numerically. Engine 2+ streams all keys
-      // lexically. Keep modern export bytes stable while accepting genuine
-      // historical checksums; neither path accepts a modified payload.
       const legacy = computeChecksum(JSON.stringify(canonicalize(payload)));
       if (legacy === provided) {
         actual = legacy;
@@ -655,18 +554,10 @@ export function parseAndValidateBackup(text: string): ParsedBackup {
   }
 
   if (parsed.checksumAlgorithm && parsed.checksumAlgorithm !== CHECKSUM_ALGORITHM) {
-    // Informational only: we always recompute with our canonical algorithm, so
-    // a differing label does not block import — but we surface it for debugging.
-    // (Kept defensive: if a future algorithm is introduced, this is the seam.)
   }
 
   const data = validateData(parsed.data);
 
-  // Captured AFTER the integrity and version gates (so only a backup this build
-  // would actually import reaches it) but BEFORE `validateData` narrows the
-  // shape — this is the "what did the file actually contain" view that
-  // forward-compatibility detection needs. `parsed` is the live
-  // `JSON.parse` result and is not mutated by validation.
   const raw = {
     envelope: parsed as Record<string, unknown>,
     data: isObject(parsed.data) ? parsed.data : {},

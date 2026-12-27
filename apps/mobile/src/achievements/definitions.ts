@@ -1,24 +1,6 @@
-/**
- * Versioned long-term achievement definitions (campaign 003 convergence,
- * constitution §18). IDs are canonical keys — never reuse an id for a
- * different achievement. The orchestrator seeds this list at startup
- * (`achievements.upsertDefinition(toDbAchievementDefinition(a))`) and the
- * Profile/rewards surfaces surface unlock/claim/equip states.
- *
- * The catalog is organized by category and tier so the engagement layer
- * rewards breadth across the whole library (every cognitive domain, plus
- * streak/perfect-play milestones) rather than only raw session/XP volume.
- *
- * IMPORTANT backward-compat note: the baseline four (`ach-first`, `ach-25`,
- * `ach-100`, `ach-xp-5000`) keep their exact original criteria and order so
- * existing evaluation tests stay stable. Every newer achievement has a goal
- * strictly above the values exercised by those tests ({ sessionCount: 25,
- * totalXp: 6000 }), so they never change the original met-set.
- */
 import type { AchievementDef } from "./types";
 
 export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
-  // ---- Baseline milestones (unchanged criteria, now categorized/tiered) ----
   Object.freeze({
     id: "ach-first",
     title: "First Steps",
@@ -64,7 +46,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     version: 1,
   } satisfies AchievementDef),
 
-  // ---- Volume milestones (higher goals; do not affect baseline tests) ----
   Object.freeze({
     id: "ach-250",
     title: "Dedicated Mind",
@@ -110,7 +91,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     version: 1,
   } satisfies AchievementDef),
 
-  // ---- Longest-streak milestones (rewards consistent daily practice) ----
   Object.freeze({
     id: "ach-streak-7",
     title: "Week Strong",
@@ -145,7 +125,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     version: 1,
   } satisfies AchievementDef),
 
-  // ---- Perfect-play milestones (high normalized performance) ----
   Object.freeze({
     id: "ach-perfect-10",
     title: "Sharp Shooter",
@@ -169,7 +148,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     version: 1,
   } satisfies AchievementDef),
 
-  // ---- Per-domain lifetime volume (breadth across the library) ----
   Object.freeze({
     id: "ach-domain-memory",
     title: "Memory Keeper",
@@ -263,8 +241,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     version: 1,
   } satisfies AchievementDef),
 
-  // ---- Engagement-wave-02 expansions (campaign 006, section B) ----
-  // Volume depth.
   Object.freeze({
     id: "ach-1000",
     title: "Session Veteran",
@@ -298,7 +274,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     rewardCurrency: 4000,
     version: 1,
   } satisfies AchievementDef),
-  // Breadth / diverse-game play.
   Object.freeze({
     id: "ach-games-5",
     title: "Explorer",
@@ -332,7 +307,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     rewardCurrency: 400,
     version: 1,
   } satisfies AchievementDef),
-  // Category mastery depth.
   Object.freeze({
     id: "ach-domain-memory-100",
     title: "Memory Master",
@@ -344,7 +318,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     rewardCurrency: 600,
     version: 1,
   } satisfies AchievementDef),
-  // Consistency (distinct active days).
   Object.freeze({
     id: "ach-active-7",
     title: "Weekly Habit",
@@ -378,7 +351,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     rewardCurrency: 600,
     version: 1,
   } satisfies AchievementDef),
-  // Accuracy + personal-best progression.
   Object.freeze({
     id: "ach-acc-25",
     title: "Sharp",
@@ -423,7 +395,6 @@ export const ACHIEVEMENT_DEFINITIONS_V1: readonly AchievementDef[] = [
     rewardCurrency: 300,
     version: 1,
   } satisfies AchievementDef),
-  // Workout completion.
   Object.freeze({
     id: "ach-workout-10",
     title: "Routine Builder",

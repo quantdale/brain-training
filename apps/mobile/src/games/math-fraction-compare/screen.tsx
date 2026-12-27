@@ -1,12 +1,3 @@
-/**
- * Ratio Scales (`math-fraction-compare`) — Clockwork Spire brass balance scale screen.
- *
- * Presents exact rational pairs (fractions, whole-integer percentages, and clean
- * two-digit decimals) on a sculpted SVG brass balance scale. Players choose
- * whether Left is greater, Equal, or Right is greater before the countdown bar
- * empties. On each resolution, the brass beam tilts toward the heavier value
- * and reveals the exact comparison readout (`5/8 (62.5%) > 7/12 (58.3%)` or `3/4 = 75%`).
- */
 import { Check, Flame, Scale, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -103,27 +94,15 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface RatioScalesScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Compute physical beam tilt angle (degrees) for the brass balance scale.
- * Negative tilts the LEFT pan downward (left is heavier/greater);
- * positive tilts the RIGHT pan downward (right is heavier/greater);
- * zero keeps the beam perfectly level.
- */
 function tiltAngleFor(expected: ComparisonChoice | null, revealTilt: boolean): number {
   if (!revealTilt || expected === null || expected === 'equal') return 0;
   return expected === 'left' ? -11 : 11;
 }
 
-/**
- * Sculpted Clockwork Spire Brass Balance Scale SVG + crisp weight medallions.
- * Uses unique `gradientPrefix` so main stage and tutorial never share SVG ids.
- */
 function BrassBalanceScaleStage({
   left,
   right,
@@ -157,7 +136,6 @@ function BrassBalanceScaleStage({
   const cy = 62;
   const armLen = 92;
 
-  // Negative tilt lowers the left pan (ly increases) and lifts the right pan (ry decreases).
   const lx = cx - armLen * Math.cos(rad);
   const ly = cy - armLen * Math.sin(rad);
   const rx = cx + armLen * Math.cos(rad);
@@ -167,12 +145,10 @@ function BrassBalanceScaleStage({
   const leftPanY = ly + chainDrop;
   const rightPanY = ry + chainDrop;
 
-  // Needle rotates around the fulcrum pointing up toward the graduated brass arc.
   const needleLen = 30;
   const nx = cx + needleLen * Math.sin(rad);
   const ny = cy - needleLen * Math.cos(rad);
 
-  // Clockwork Spire atmospheric palette.
   const chamberTop = t.dark ? '#101634' : '#FDF4E1';
   const chamberMid = t.dark ? '#19224B' : '#F6E2B8';
   const chamberLow = t.dark ? '#252B58' : '#E7C483';
@@ -243,7 +219,6 @@ function BrassBalanceScaleStage({
           </LinearGradient>
         </Defs>
 
-        {/* Clockwork Spire chamber backdrop */}
         <Rect
           x={0}
           y={0}
@@ -252,7 +227,6 @@ function BrassBalanceScaleStage({
           fill={`url(#${bgGradId})`}
         />
 
-        {/* Subtle engraved astronomical clockwork rings */}
         <Circle cx={160} cy={92} r={76} fill="none" stroke={gearStroke} strokeWidth={1.2} />
         <Circle
           cx={160}
@@ -266,7 +240,6 @@ function BrassBalanceScaleStage({
         <Circle cx={52} cy={40} r={22} fill="none" stroke={gearStroke} strokeWidth={1.1} />
         <Circle cx={268} cy={40} r={22} fill="none" stroke={gearStroke} strokeWidth={1.1} />
 
-        {/* Graduated brass equilibrium arc above fulcrum */}
         <Path
           d="M 134 38 A 34 34 0 0 1 186 38"
           fill="none"
@@ -279,7 +252,6 @@ function BrassBalanceScaleStage({
         <Line x1={145} y1={26} x2={147} y2={31} stroke={brassMid} strokeWidth={1.4} />
         <Line x1={175} y1={26} x2={173} y2={31} stroke={brassMid} strokeWidth={1.4} />
 
-        {/* Central brass pedestal base & fluted column */}
         <Path
           d="M 118 186 L 202 186 L 194 176 L 126 176 Z"
           fill={`url(#${brassGradId})`}
@@ -302,11 +274,9 @@ function BrassBalanceScaleStage({
           stroke={brassDark}
           strokeWidth={1.1}
         />
-        {/* Decorative brass collar rings on column */}
         <Rect x={149} y={96} width={22} height={6} rx={3} fill={`url(#${brassGradId})`} />
         <Rect x={148} y={146} width={24} height={6} rx={3} fill={`url(#${brassGradId})`} />
 
-        {/* Left & right vertical pan chains */}
         <G>
           <Line x1={lx} y1={ly} x2={lx - 26} y2={leftPanY} stroke={chainColor} strokeWidth={1.5} />
           <Line x1={lx} y1={ly} x2={lx + 26} y2={leftPanY} stroke={chainColor} strokeWidth={1.5} />
@@ -314,14 +284,12 @@ function BrassBalanceScaleStage({
           <Line x1={rx} y1={ry} x2={rx + 26} y2={rightPanY} stroke={chainColor} strokeWidth={1.5} />
         </G>
 
-        {/* Left curved brass pan saucer */}
         <Path
           d={`M ${lx - 34} ${leftPanY} Q ${lx} ${leftPanY + 15} ${lx + 34} ${leftPanY} Z`}
           fill={`url(#${brassGradId})`}
           stroke={leftWinner ? t.mint : brassDark}
           strokeWidth={leftWinner ? 2 : 1.3}
         />
-        {/* Right curved brass pan saucer */}
         <Path
           d={`M ${rx - 34} ${rightPanY} Q ${rx} ${rightPanY + 15} ${rx + 34} ${rightPanY} Z`}
           fill={`url(#${brassGradId})`}
@@ -329,7 +297,6 @@ function BrassBalanceScaleStage({
           strokeWidth={rightWinner ? 2 : 1.3}
         />
 
-        {/* Tilting sculpted brass balance beam */}
         <Line
           x1={lx}
           y1={ly}
@@ -349,11 +316,9 @@ function BrassBalanceScaleStage({
           strokeLinecap="round"
         />
 
-        {/* End-cap brass finials */}
         <Circle cx={lx} cy={ly} r={5.2} fill={brassLight} stroke={brassDark} strokeWidth={1.4} />
         <Circle cx={rx} cy={ry} r={5.2} fill={brassLight} stroke={brassDark} strokeWidth={1.4} />
 
-        {/* Pointer needle */}
         <Line
           x1={cx}
           y1={cy}
@@ -370,7 +335,6 @@ function BrassBalanceScaleStage({
           strokeWidth={0.9}
         />
 
-        {/* Central fulcrum jewel medallion */}
         <Circle cx={cx} cy={cy} r={10} fill={`url(#${brassGradId})`} stroke={brassDark} strokeWidth={1.6} />
         <Circle
           cx={cx}
@@ -386,7 +350,6 @@ function BrassBalanceScaleStage({
         />
       </Svg>
 
-      {/* Crisp positioned Left & Right ratio weight medallions */}
       <View
         style={[styles.medallionOverlay, { pointerEvents: 'none' }]}>
         <View
@@ -487,7 +450,6 @@ function BrassBalanceScaleStage({
         </View>
       </View>
 
-      {/* Post-round exact comparison bar + points badge */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackBarWrap, { pointerEvents: 'none' }]}
@@ -544,9 +506,6 @@ function BrassBalanceScaleStage({
 
 type ChoiceButtonTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Physical 3D tactile comparison keycap (`minHeight: 60`, `borderBottomWidth: 4`).
- */
 function ScaleChoiceButton({
   choice,
   primaryText,
@@ -689,9 +648,6 @@ function ScaleChoiceButton({
   );
 }
 
-/**
- * Three-way comparison choice dock (`LEFT` / `EQUAL` / `RIGHT`).
- */
 function ScaleChoiceBar({
   leftDisplay,
   rightDisplay,
@@ -766,11 +722,6 @@ function ScaleChoiceBar({
   );
 }
 
-/**
- * Interactive 2-step guided tutorial mounted inside `<TutorialFrame>`:
- *  - Step 0: `3/4` vs `1/2` -> tap LEFT
- *  - Step 1: `2/5` vs `40%` -> tap EQUAL
- */
 function RatioScalesTutorial({
   onComplete,
   onSkip,
@@ -933,7 +884,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
     [tutorialStore],
   );
 
-  // Subtle stage spring entrance & miss-shake animations (native driver off on web).
   const [stageScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -996,14 +946,12 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1023,7 +971,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat showing exact comparison & tilted scale before next round.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1044,7 +991,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1191,7 +1137,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`ArrowLeft`/`A` -> Left, `ArrowDown`/`=`/`Space` -> Equal, `ArrowRight`/`D` -> Right).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1320,7 +1265,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Tier/Scale badge + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1390,7 +1334,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1405,7 +1348,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
             />
           </View>
 
-          {/* Clockwork Spire Brass Balance Scale */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1423,7 +1365,6 @@ export default function RatioScalesScreen(props: RatioScalesScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 3-way Comparison Choice Bar */}
           <ScaleChoiceBar
             leftDisplay={currentRound.left.display}
             rightDisplay={currentRound.right.display}

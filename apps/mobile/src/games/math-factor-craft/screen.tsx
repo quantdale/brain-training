@@ -1,14 +1,3 @@
-/**
- * Prime Split (`math-factor-craft`) — Tactile Multiplicative Factor-Pair Gear Forge screen.
- *
- * Clockwork Gear Hub stage:
- *  - Sculpted Clockwork Gear Hub displaying the bold TARGET PRODUCT,
- *    live selected factors slot (`[ a ] × [ b ] = product`), and gear-train countdown bar.
- *  - 3×2 (6 gears on Tiers 0–3) or 3×3 (9 gears on Tiers 4–6) rack of sculpted
- *    metallic gear buttons (`minHeight >= 62`).
- *  - Instant emerald gear lock when ANY valid factor pair multiplies to target;
- *    brief coral shake showing `a × b = product` on wrong pairs with instant retry.
- */
 import { Check, Cog, Flame, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -106,18 +95,12 @@ const TUTORIAL_GEARS: readonly GearTile[] = [
 
 export interface FactorCraftScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
 type GearVisualTone = 'idle' | 'selected' | 'cleared' | 'mismatch' | 'solution-hint';
 
-/**
- * Clockwork Gear Hub — displays the bold TARGET PRODUCT, live factor-pair
- * equation slots (`[ 7 ] × [ ? ] = ?`), mismatch readout, and countdown bar.
- */
 function ClockworkGearHub({
   target,
   slotA,
@@ -216,7 +199,6 @@ function ClockworkGearHub({
           borderBottomColor: lipColor,
         },
       ]}>
-      {/* Decorative riveted clockwork plate */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -248,7 +230,6 @@ function ClockworkGearHub({
       </View>
 
       <View style={styles.hubTopRow}>
-        {/* Bold Target Product */}
         <View style={styles.hubTargetBlock}>
           <Text
             style={[
@@ -275,7 +256,6 @@ function ClockworkGearHub({
           </View>
         </View>
 
-        {/* Live Factor Pair Slot Readout */}
         <View style={styles.equationBlock}>
           <View
             testID={equationTestID}
@@ -338,7 +318,6 @@ function ClockworkGearHub({
         </View>
       </View>
 
-      {/* Brief Coral Mismatch Equation Pill (non-blocking retry) */}
       {mismatchText !== null ? (
         <View
           testID={mismatchTestID}
@@ -357,7 +336,6 @@ function ClockworkGearHub({
         </View>
       ) : null}
 
-      {/* Per-round Gear Train Countdown Bar */}
       {timerProgress !== null ? (
         <View
           testID={timerTestID}
@@ -374,7 +352,6 @@ function ClockworkGearHub({
         </View>
       ) : null}
 
-      {/* Instant Cleared / Stalled Feedback Pill */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -402,9 +379,6 @@ function ClockworkGearHub({
   );
 }
 
-/**
- * Sculpted Metallic Clockwork Gear Button (`minHeight >= 62`, tactile 3D lip).
- */
 function GearTileButton({
   gear,
   tone,
@@ -499,7 +473,6 @@ function GearTileButton({
           ],
         },
       ]}>
-      {/* Subtle engraved toothed gear ring */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -525,7 +498,6 @@ function GearTileButton({
         </Svg>
       </View>
 
-      {/* Corner rivets / lock indicator */}
       <View
         accessibilityElementsHidden
         importantForAccessibility="no"
@@ -550,10 +522,6 @@ function GearTileButton({
   );
 }
 
-/**
- * Interactive guided tutorial mounted inside `<TutorialFrame>`:
- * 4 gears `[4, 6, 7, 9]` with target `42` -> tap `6` and `7`.
- */
 function FactorCraftTutorial({
   onComplete,
   onSkip,
@@ -820,14 +788,12 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
     return () => anim.stop();
   }, [isTimeoutShake, mismatchTriggerId, reducedMotion, shakeX]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round gear train countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -847,7 +813,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
     TICK_MS,
   );
 
-  // Brief non-blocking mismatch display clear (player can still tap immediately).
   useGameTimeout(
     state.phase === 'playing' && !state.paused && state.mismatchFeedback !== null,
     () => {
@@ -857,7 +822,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
     `mismatch-${mismatchTriggerId}`,
   );
 
-  // Brief pause-safe feedback beat before advancing to the next gear rack.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'cleared' ? CLEARED_FEEDBACK_MS : TIMEOUT_FEEDBACK_MS;
 
@@ -878,7 +842,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1197,7 +1160,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak + Mean solve */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1252,7 +1214,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
             </View>
           </View>
 
-          {/* Clockwork Gear Hub: Target Product + Factor Slots + Countdown */}
           <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
             <ClockworkGearHub
               target={currentRound.target}
@@ -1274,7 +1235,6 @@ export default function FactorCraftScreen(props: FactorCraftScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* Sculpted 3×2 or 3×3 Metallic Gear Rack */}
           <Animated.View
             testID={testId(GAME_ID, 'gear-rack')}
             style={[

@@ -1,10 +1,3 @@
-/**
- * Tutorial — first-play interactive tutorial for the Visual Search game.
- *
- * Teaches Treisman conjunction search: a Target Cue Card displays the exact
- * (shape + pattern/color) pair to match, and the 2×2 demo board contains
- * conjunction distractors (some sharing shape, some sharing tone).
- */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -21,7 +14,6 @@ import { ConjunctionGlyph } from './conjunction-glyph-view';
 import { TileGrid } from './grid';
 import type { TileVisualState } from './tile';
 
-/** Deterministic demo seed so the tutorial board is identical on every device. */
 export const TUTORIAL_DEMO_SEED = 'attention-visual-search-tutorial-v1';
 const DEMO_GRID_SIZE = 4;
 
@@ -29,7 +21,6 @@ type TutorialStep = 'intro' | 'demo' | 'done';
 
 export interface TutorialProps {
   onComplete: () => void;
-  /** Dev-only QA skip; the parent passes it only when `isDevBuild()`. */
   onSkip?: () => void;
 }
 
@@ -98,7 +89,6 @@ interface DemoGridProps {
   onSkip?: () => void;
 }
 
-/** One demo run: shows the conjunction target cue card and 4-tile grid. */
 function DemoGrid({ attempt, onWrong, onDone, onSkip, deliveredPresses }: DemoGridProps) {
   const theme = useTheme();
   const [round] = useState<ConjunctionRound>(() =>

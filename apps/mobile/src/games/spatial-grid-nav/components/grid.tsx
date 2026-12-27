@@ -1,15 +1,3 @@
-/**
- * Live interactive SVG GridBoard for the Spatial Grid Navigator game.
- *
- * Replaces the old 4 tiny 96dp mini-boards with ONE direct tap-the-cell SVG
- * board:
- *  - Renders an N×N SVG grid with crisp tiles and obstacle cells (hatched blocks).
- *  - Speaks the start coordinates and facing direction in `accessibilityLabel` (PR-19).
- *  - Accepts direct taps on any non-obstacle cell to submit the final destination.
- *  - On reveal (`revealPath`), draws the executed SVG polyline and smoothly glides
- *    a marker along the executed path using React Native's `Animated` API
- *    (respecting `useReducedMotion()`).
- */
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Rect } from 'react-native-svg';
@@ -26,7 +14,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { GAME_ID, cellsEqual } from '../types';
 import type { Cell, Command, Dir } from '../types';
 
-/** Unicode arrow glyphs per facing direction (4-way + 8-way diagonals). */
 export const DIR_ARROW: Readonly<Record<Dir, string>> = {
   N: '↑',
   NE: '↗',
@@ -38,7 +25,6 @@ export const DIR_ARROW: Readonly<Record<Dir, string>> = {
   NW: '↖',
 };
 
-/** Spoken direction names for screen readers (PR-19). */
 export const DIR_NAME: Readonly<Record<Dir, string>> = {
   N: 'north',
   NE: 'northeast',
@@ -50,7 +36,6 @@ export const DIR_NAME: Readonly<Record<Dir, string>> = {
   NW: 'northwest',
 };
 
-/** Human-readable label for a command (supports multi-step moves and 45° diagonal turns). */
 export function commandLabel(command: Command, directions: 4 | 8 = 4): string {
   const steps = command.steps ?? 1;
   switch (command.type) {
@@ -66,20 +51,10 @@ export function commandLabel(command: Command, directions: 4 | 8 = 4): string {
 }
 
 export interface GridMarker {
-  /** Tile fill. Verdict markers use the `*Soft` family (see screen.tsx). */
   readonly cell: Cell;
   readonly color: string;
-  /**
-   * Tile border. Defaults to the decorative hairline; verdict markers pass
-   * the verdict-family base so the boundary carries the verdict too.
-   */
   readonly border?: string;
-  /**
-   * Centered ✓/✕ icon. Decorative for assistive tech; hidden from the
-   * accessibility tree where rendered.
-   */
   readonly icon?: 'check' | 'close';
-  /** Glyph colour. */
   readonly iconColor?: string;
 }
 
@@ -87,25 +62,14 @@ export interface GridBoardProps {
   readonly side: number;
   readonly start?: Cell | null;
   readonly startDir?: Dir;
-  /** Obstacle cells rendered as hatched impassable blocks. */
   readonly obstacles?: readonly Cell[];
-  /** Executed cell-by-cell path from start to finalCell (drawn on `revealPath`). */
   readonly path?: readonly Cell[];
-  /** When true (on verdict), draws the executed path and glides the marker along it. */
   readonly revealPath?: boolean;
   readonly markers?: readonly GridMarker[];
-  /** Direct tap-the-cell handler; omitted on read-only previews. */
   readonly onPressCell?: (cell: Cell) => void;
-  /** Disables cell taps (e.g., after the round verdict is shown). */
   readonly disabled?: boolean;
-  /** Optional board pixel size (default 264). */
   readonly size?: number;
   readonly testID: string;
-  /**
-   * Optional accessibility label override. When omitted and `start`/`startDir`
-   * are provided, a spoken label including the start coordinates is generated
-   * automatically (PR-19).
-   */
   readonly accessibilityLabel?: string;
 }
 
@@ -113,10 +77,6 @@ export const DEFAULT_BOARD_SIZE = 328;
 const CELL_GAP = 4;
 const GLIDE_STEP_MS = 180;
 
-/**
- * Compute responsive board pixel size so 5×5, 6×6, and 7×7 grids stay >= 44dp
- * per cell whenever viewport width permits, clamped safely inside the screen.
- */
 export function computeResponsiveBoardSize(side: number, windowWidth: number): number {
   const minForTouchTarget = side * MIN_TOUCH_TARGET + CELL_GAP * Math.max(0, side - 1);
   const desired = Math.max(DEFAULT_BOARD_SIZE, minForTouchTarget);
@@ -124,7 +84,6 @@ export function computeResponsiveBoardSize(side: number, windowWidth: number): n
   return Math.min(desired, maxForViewport);
 }
 
-/** Build the PR-19 spoken accessibility label including start coordinates. */
 export function buildBoardAccessibilityLabel(
   side: number,
   start?: Cell | null,
@@ -143,7 +102,6 @@ export function buildBoardAccessibilityLabel(
   return parts.join(' ');
 }
 
-/** One live interactive N×N SVG board with obstacles, direct cell tap, and path glide. */
 export function GridBoard({
   side,
   start,
@@ -237,7 +195,6 @@ export function GridBoard({
       style={[styles.boardWrap, { width: boardSize, height: boardSize }]}
       testID={testID}
       accessibilityLabel={resolvedLabel}>
-      {/* Vector board layer: tiles, hatched obstacles, and revealed path */}
       <Svg
         width={boardSize}
         height={boardSize}
@@ -302,7 +259,6 @@ export function GridBoard({
           );
         })}
 
-        {/* Executed path polyline + step dots on reveal */}
         {polylinePoints.length > 0 ? (
           <G>
             <Polyline
@@ -327,7 +283,6 @@ export function GridBoard({
         ) : null}
       </Svg>
 
-      {/* Interactive cell overlay (direct tap targets + start/verdict icons) */}
       {Array.from({ length: side * side }, (_, index) => {
         const row = Math.floor(index / side);
         const col = index % side;
@@ -406,7 +361,6 @@ export function GridBoard({
         );
       })}
 
-      {/* Gliding marker along executed path on reveal */}
       {revealPath && path.length >= 2 ? (
         <Animated.View
           pointerEvents="none"
@@ -438,7 +392,6 @@ export interface CommandListProps {
   readonly testID: string;
 }
 
-/** Readable list of the command sequence. */
 export function CommandList({ commands, directions = 4, testID }: CommandListProps) {
   return (
     <View style={styles.commandList} testID={testID}>

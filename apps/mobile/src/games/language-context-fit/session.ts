@@ -82,7 +82,6 @@ export function buildContextFitRawResult(input: BuildRawResultInput): ContextFit
   };
 }
 
-// Re-exported from the shared SDK (single source: canonicalSeedToNumber).
 export { seedToNumber };
 
 export interface BuildSessionRecordInput {

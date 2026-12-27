@@ -1,18 +1,3 @@
-/**
- * Origami Box (`spatial-cube-net`) — 3D Cube-Net Mental Folding screen.
- *
- * Inspired by Monument Valley's Escher Citadel paper architecture:
- *  - Renders all 11 mathematically valid cube hexomino nets inside a framed
- *    cut-paper blueprint card with subtle dashed fold hinges.
- *  - One anchor face bears the glowing golden star (`★`); the other 5 faces are
- *    labeled `A`–`E` with distinct subtle paper tints.
- *  - Players can tap either directly on a net face (`minHeight >= 44`) OR on the
- *    sculpted 3D `A`–`E` tactile buttons below (`minHeight: 50`) to select the
- *    unique face that lands opposite `★` when folded into a closed cube.
- *  - Post-answer feedback illuminates the exact opposite face in emerald and
- *    surfaces the fold pair and fold distance (`★ ↔ C · 2 folds`) to build real
- *    3D spatial intuition.
- */
 import { Check, Flame, Sparkles, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
@@ -96,9 +81,7 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 
 export interface OrigamiBoxScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -109,10 +92,6 @@ interface FaceTintPalette {
   readonly ink: string;
 }
 
-/**
- * Distinct subtle Escher Citadel cut-paper tints for faces A–E.
- * High WCAG AA contrast in both Daylight and Starlight themes.
- */
 function faceTintFor(choice: FaceChoice, dark: boolean): FaceTintPalette {
   if (dark) {
     switch (choice) {
@@ -176,11 +155,6 @@ function resolveFaceVisual(
   return faceTintFor(choice, t.dark);
 }
 
-/**
- * Interactive Escher Citadel cut-paper cube-net stage.
- * Displays the unfolded 6-face net with fold creases, glowing golden star face,
- * and directly tappable A–E tiles (every tile >= 44 dp).
- */
 function CubeNetStage({
   round,
   onSelectChoice,
@@ -203,7 +177,6 @@ function CubeNetStage({
   readonly t: BrioTheme;
 }) {
   const maxDim = Math.max(round.cols, round.rows);
-  // Guarantee every interactive tile meets the 44 dp touch-target floor while fitting 5×2 / 2×5 nets.
   const cellSize = compact ? 46 : maxDim >= 5 ? 44 : 52;
   const step = cellSize + TILE_GAP;
   const netWidth = round.cols * cellSize + Math.max(0, round.cols - 1) * TILE_GAP;
@@ -262,11 +235,9 @@ function CubeNetStage({
           borderWidth: feedbackKind !== null ? 2 : 1.5,
         },
       ]}>
-      {/* Architectural Escher Citadel blueprint grid backdrop */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 300 260" preserveAspectRatio="none">
           <Rect x={0} y={0} width={300} height={260} fill={blueprintBg} />
-          {/* Fine drafting grid */}
           {[30, 60, 90, 120, 150, 180, 210, 240, 270].map((x) => (
             <Line
               key={`vx-${x}`}
@@ -289,7 +260,6 @@ function CubeNetStage({
               strokeWidth={1}
             />
           ))}
-          {/* Corner registration brackets */}
           <Path d="M 12 24 L 12 12 L 24 12" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
           <Path d="M 276 12 L 288 12 L 288 24" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
           <Path d="M 12 236 L 12 248 L 24 248" fill="none" stroke={blueprintCorner} strokeWidth={1.6} />
@@ -297,7 +267,6 @@ function CubeNetStage({
         </Svg>
       </View>
 
-      {/* Top prompt chip */}
       <View style={[styles.promptChipRow, { pointerEvents: 'none' }]}>
         <View
           style={[
@@ -318,10 +287,8 @@ function CubeNetStage({
         </View>
       </View>
 
-      {/* Centered unfolded 6-face cube net */}
       <View style={styles.netCenterStage}>
         <View style={{ width: netWidth, height: netHeight, position: 'relative' }}>
-          {/* Dashed fold-crease hinges connecting adjacent faces */}
           <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
             <Svg width={netWidth} height={netHeight}>
               {round.hingeEdges.map(([aIdx, bIdx]) => {
@@ -369,7 +336,6 @@ function CubeNetStage({
             </Svg>
           </View>
 
-          {/* 6 Cube Net Faces */}
           {round.faces.map((face) => {
             const left = face.col * step;
             const top = face.row * step;
@@ -459,7 +425,6 @@ function CubeNetStage({
         </View>
       </View>
 
-      {/* Post-answer feedback pill showing opposite pair & fold distance */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -491,9 +456,6 @@ function CubeNetStage({
   );
 }
 
-/**
- * Single tactile 3D choice button (`A`–`E`, `minHeight: 50`, `borderBottomWidth: 4`).
- */
 function ChoiceKeycap({
   choice,
   onPress,
@@ -569,9 +531,6 @@ function ChoiceKeycap({
   );
 }
 
-/**
- * 5-button tactile answer row (`A`, `B`, `C`, `D`, `E`) with `minHeight: 50`.
- */
 function FaceChoiceBar({
   onSelectChoice,
   disabled,
@@ -619,11 +578,6 @@ function FaceChoiceBar({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`.
- * - Step 0: Classic vertical cross net with `★` at center `(1,1)` -> opposite is `E` at bottom `(1,3)`.
- * - Step 1: Classic vertical cross net with `★` at left wing `(0,1)` -> opposite is `C` at right wing `(2,1)`.
- */
 function OrigamiBoxTutorial({
   onComplete,
   onSkip,
@@ -648,7 +602,7 @@ function OrigamiBoxTutorial({
         templateId: 'net-141-cross',
         rotation: 0,
         mirrored: false,
-        targetIndex: 2, // Center (1,1) -> opposite is (1,3) = 'E'
+        targetIndex: 2,
         timeLimitMs: 14000,
       });
       return {
@@ -661,7 +615,7 @@ function OrigamiBoxTutorial({
       templateId: 'net-141-cross',
       rotation: 0,
       mirrored: false,
-      targetIndex: 1, // Left wing (0,1) -> opposite is (2,1) = 'C'
+      targetIndex: 1,
       timeLimitMs: 14000,
     });
     return {
@@ -853,14 +807,12 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -880,7 +832,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
     TICK_MS,
   );
 
-  // Pause-safe feedback beat before advancing to the next cube net.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -901,7 +852,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1047,7 +997,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
     [applyAction, clock, session],
   );
 
-  // Web keyboard shortcuts (`A`–`E` or `1`–`5`) for desktop accessibility.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1166,7 +1115,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean think time */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1215,7 +1163,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1230,7 +1177,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
             />
           </View>
 
-          {/* Escher Citadel Cut-Paper Cube-Net Blueprint Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1247,7 +1193,6 @@ export default function OrigamiBoxScreen(props: OrigamiBoxScreenProps = {}) {
             />
           </Animated.View>
 
-          {/* 5 Sculpted A–E Tactile Choice Buttons */}
           <FaceChoiceBar
             onSelectChoice={handleChoice}
             disabled={state.phase !== 'playing' || state.paused}

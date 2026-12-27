@@ -1,14 +1,3 @@
-/**
- * Current Compass (`speed-arrow-reflex`) — Speed + Spatial directional reflex screen.
- *
- * Coral Currents visual craft:
- *  - Sculpted Coral Currents SVG compass stage with a bold directional arrow
- *    inside either a teal solid Calm Ring (`DIRECT`) or a golden-amber dashed
- *    swirling octagon Eddy Ring (`↻ TURN 90° CW`), 100% colorblind-accessible
- *    through distinct shape + text + color encoding.
- *  - Ergonomic 3D 4-way Compass D-Pad below the stage (`minHeight: 58`,
- *    instant `onPressIn` with double-fire guard, plus Web arrow/WASD keys).
- */
 import {
   ArrowDown,
   ArrowLeft,
@@ -114,11 +103,9 @@ const GAME_DEF = parseGameDefinitionJson(gameJson);
 const STAGE_CX = COMPASS_VIEWBOX_WIDTH / 2;
 const STAGE_CY = COMPASS_VIEWBOX_HEIGHT / 2 + 10;
 
-/** Regular octagon polygon vertices centered at `(cx, cy)` with radius `r`. */
 function buildOctagonPoints(cx: number, cy: number, r: number): string {
   const pts: string[] = [];
   for (let i = 0; i < 8; i += 1) {
-    // Rotate by 22.5 deg so top/bottom/left/right edges are cleanly flat.
     const angle = ((i * 45 + 22.5) * Math.PI) / 180;
     const x = cx + Math.cos(angle) * r;
     const y = cy + Math.sin(angle) * r;
@@ -132,9 +119,7 @@ const INNER_OCTAGON_POINTS = buildOctagonPoints(STAGE_CX, STAGE_CY, 56);
 
 export interface CurrentCompassScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
@@ -159,13 +144,6 @@ function DirectionArrowIcon({
   }
 }
 
-/**
- * Sculpted Coral Currents SVG compass stage.
- * - Calm Ring (`isEddy === false`): solid teal circular ring + `DIRECT` badge.
- * - Eddy Ring (`isEddy === true`): golden-amber dashed octagonal ring with
- *   clockwise current-swirl arcs + `↻ TURN 90° CW` badge.
- * Uses unique `gradientPrefix` so main stage and tutorial never share SVG ids.
- */
 function CoralCompassStage({
   arrowDirection,
   isEddy,
@@ -188,7 +166,6 @@ function CoralCompassStage({
   const seaGradId = `${gradientPrefix}-sea`;
   const glowGradId = `${gradientPrefix}-glow`;
 
-  // Coral Currents palette: sunlit turquoise lagoon in Daylight, bioluminescent abyss in Starlight.
   const seaTop = t.dark ? '#0B243A' : '#CFF5F2';
   const seaMid = t.dark ? '#0F364C' : '#8ADDE2';
   const seaLow = t.dark ? '#114A5E' : '#3AB3C1';
@@ -274,7 +251,6 @@ function CoralCompassStage({
           </LinearGradient>
         </Defs>
 
-        {/* Sunlit / abyssal Coral Currents ocean backdrop */}
         <Rect
           x={0}
           y={0}
@@ -283,7 +259,6 @@ function CoralCompassStage({
           fill={`url(#${seaGradId})`}
         />
 
-        {/* Subtle golden atmospheric wash during Eddy Twist trials */}
         {isEddy ? (
           <Rect
             x={0}
@@ -295,10 +270,8 @@ function CoralCompassStage({
           />
         ) : null}
 
-        {/* Luminous current halo behind compass */}
         <Circle cx={STAGE_CX} cy={STAGE_CY} r={82} fill={`url(#${glowGradId})`} />
 
-        {/* Flowing ocean current ribbons */}
         <Path
           d={`M 8 ${58 + waveShift * 0.4} Q 42 ${48 + waveShift * 0.4} 72 ${58 + waveShift * 0.4}`}
           fill="none"
@@ -328,7 +301,6 @@ function CoralCompassStage({
           strokeLinecap="round"
         />
 
-        {/* Stylized coral reef silhouettes along the sea floor */}
         <Path
           d="M 0 192 Q 24 176 48 188 T 104 186 Q 150 194 196 184 T 256 188 Q 278 176 300 190 L 300 212 L 0 212 Z"
           fill={reefBack}
@@ -340,7 +312,6 @@ function CoralCompassStage({
           opacity={t.dark ? 0.65 : 0.32}
         />
 
-        {/* Cardinal compass ticks around the ring */}
         <G opacity={0.62}>
           <Line
             x1={STAGE_CX}
@@ -380,10 +351,8 @@ function CoralCompassStage({
           />
         </G>
 
-        {/* Distinct Ring Geometry: Solid Teal Circle (Calm) vs Dashed Golden Octagon + CW Swirl (Eddy) */}
         {isEddy ? (
           <G>
-            {/* Outer dashed golden-amber octagon */}
             <Polygon
               points={OUTER_OCTAGON_POINTS}
               fill={eddyDiscFill}
@@ -392,7 +361,6 @@ function CoralCompassStage({
               strokeDasharray="9 5"
               strokeLinejoin="round"
             />
-            {/* Inner highlight octagon */}
             <Polygon
               points={INNER_OCTAGON_POINTS}
               fill="none"
@@ -401,7 +369,6 @@ function CoralCompassStage({
               strokeDasharray="4 4"
               opacity={0.9}
             />
-            {/* Two explicit clockwise swirl arcs with tangent arrowheads */}
             <Path
               d={`M ${STAGE_CX - 34} ${STAGE_CY - 34} A 48 48 0 0 1 ${STAGE_CX + 38} ${STAGE_CY - 28}`}
               fill="none"
@@ -431,7 +398,6 @@ function CoralCompassStage({
           </G>
         ) : (
           <G>
-            {/* Outer solid teal circle ring */}
             <Circle
               cx={STAGE_CX}
               cy={STAGE_CY}
@@ -440,7 +406,6 @@ function CoralCompassStage({
               stroke={calmRingStroke}
               strokeWidth={3.2}
             />
-            {/* Inner crisp concentric ring */}
             <Circle
               cx={STAGE_CX}
               cy={STAGE_CY}
@@ -462,16 +427,13 @@ function CoralCompassStage({
           </G>
         )}
 
-        {/* Bold sculpted Coral Current Directional Arrow (base points UP) */}
         <G transform={`translate(${STAGE_CX}, ${STAGE_CY}) rotate(${deg})`}>
-          {/* Soft drop shadow */}
           <Path
             d="M 0 -36 L 26 2 L 10 -2 L 10 32 L -10 32 L -10 -2 L -26 2 Z"
             fill="#061826"
             opacity={0.18}
             transform="translate(0, 4)"
           />
-          {/* Left sunlit facet */}
           <Path
             d="M 0 -37 L -27 2 L -10 -2 L -10 31 L 0 25 Z"
             fill={arrowLeftFill}
@@ -479,7 +441,6 @@ function CoralCompassStage({
             strokeWidth={1.8}
             strokeLinejoin="round"
           />
-          {/* Right shaded facet */}
           <Path
             d="M 0 -37 L 27 2 L 10 -2 L 10 31 L 0 25 Z"
             fill={arrowRightFill}
@@ -487,12 +448,10 @@ function CoralCompassStage({
             strokeWidth={1.8}
             strokeLinejoin="round"
           />
-          {/* High-contrast arrow tip chevron */}
           <Path
             d="M 0 -37 L 10.5 -13 L 0 -17.5 L -10.5 -13 Z"
             fill={arrowCoreFill}
           />
-          {/* Center spine keel */}
           <Line
             x1={0}
             y1={-17}
@@ -505,7 +464,6 @@ function CoralCompassStage({
         </G>
       </Svg>
 
-      {/* Rule Badge — always visible, color + icon + text coded */}
       <View
         style={[styles.ruleBannerWrap, { pointerEvents: 'none' }]}
         testID={testId(GAME_ID, compact ? 'tutorial-rule-badge' : 'rule-badge')}>
@@ -528,7 +486,6 @@ function CoralCompassStage({
         </View>
       </View>
 
-      {/* Instant emerald/coral feedback pill overlay */}
       {feedbackKind !== null ? (
         <View
           style={[styles.feedbackOverlayWrap, { pointerEvents: 'none' }]}
@@ -562,10 +519,6 @@ function CoralCompassStage({
 
 type KeycapFeedbackTone = 'idle' | 'correct' | 'wrong' | 'hint';
 
-/**
- * Physical 3D Directional Compass Keycap (`minHeight: 58`, `borderBottomWidth: 4`).
- * Fires immediately on `onPressIn` with a double-fire guard for `onPress`.
- */
 function CompassKeycap({
   direction,
   onPress,
@@ -675,9 +628,6 @@ function CompassKeycap({
   );
 }
 
-/**
- * Ergonomic 3D 4-Way Compass D-Pad (`UP`, `LEFT`, `RIGHT`, `DOWN`).
- */
 function CompassDPad({
   onDirection,
   disabled,
@@ -784,11 +734,6 @@ function CompassDPad({
   );
 }
 
-/**
- * Interactive 2-step guided practice mounted inside `<TutorialFrame>`:
- * - Step 0: Calm teal circle ring with arrow pointing Left -> tap Left.
- * - Step 1: Golden amber dashed eddy octagon with arrow pointing Up -> tap Right (90° CW).
- */
 function CurrentCompassTutorial({
   onComplete,
   onSkip,
@@ -945,7 +890,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
     [tutorialStore],
   );
 
-  // Subtle compass entrance & miss-shake animations (native driver disabled on web).
   const [stageScale] = useState(() => new Animated.Value(1));
   const [shakeX] = useState(() => new Animated.Value(0));
 
@@ -1008,14 +952,12 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe per-round countdown timer.
   useGameInterval(
     state.phase === 'playing' && !state.paused,
     () => {
@@ -1035,7 +977,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
     TICK_MS,
   );
 
-  // Brief pause-safe feedback beat before bringing in the next compass heading.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : MISS_FEEDBACK_MS;
 
@@ -1059,7 +1000,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1204,7 +1144,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
     [applyAction, clock, session],
   );
 
-  // Web keyboard arrow / WASD shortcut support.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'playing' || state.paused) return;
@@ -1320,7 +1259,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Mean RT */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1369,7 +1307,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
             </View>
           </View>
 
-          {/* Per-round countdown bar */}
           <View
             testID={testId(GAME_ID, 'round-timer-bar')}
             style={[styles.timerTrack, { backgroundColor: t.track }]}>
@@ -1388,7 +1325,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
             />
           </View>
 
-          {/* Sculpted Coral Currents Compass Stage */}
           <Animated.View
             style={{
               transform: [{ scale: stageScale }, { translateX: shakeX }],
@@ -1404,7 +1340,6 @@ export default function CurrentCompassScreen(props: CurrentCompassScreenProps = 
             />
           </Animated.View>
 
-          {/* Ergonomic 3D 4-Way Compass D-Pad */}
           <CompassDPad
             onDirection={handleDirection}
             disabled={state.phase !== 'playing' || state.paused}

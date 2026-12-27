@@ -1,14 +1,3 @@
-/**
- * Chime Sequence — Harmonic Blossom Pad Chord Sequence game screen.
- *
- * Tactile jewel-pad symphony stage:
- *  - Harmonic status bar with sequence progress dots above the pad cluster.
- *  - Symmetric 2x2 (4 pads, Tiers 0-2) scaling to 3x2 (6 pads, Tiers 3-6)
- *    blossom chime pads with colorblind-safe distinct SVG emblems, numeral
- *    badges (1-6), and vivid ripple illumination highlights.
- *  - Crisp dark inter-pulse gap beat makes consecutive repeat taps unmistakably
- *    clear; immediate wrong-pad feedback spotlights the expected pad briefly.
- */
 import {
   Check,
   Eye,
@@ -113,15 +102,10 @@ export const TUTORIAL_SEQUENCE: readonly ChimePadId[] = [0, 2, 0] as const;
 
 export interface ChimeSequenceScreenProps extends GameScreenProps {
   persistSession?: StudioSessionPersistence;
-  /** Injectable monotonic clock for deterministic tests. */
   clock?: Clock;
-  /** Fixed session seed for deterministic replays/tests. */
   sessionSeed?: string | number;
 }
 
-/**
- * Distinct colorblind-safe SVG geometric emblem for each harmonic chime pad.
- */
 function ChimePadGlyph({
   shape,
   color,
@@ -192,9 +176,6 @@ function ChimePadGlyph({
   );
 }
 
-/**
- * Harmonic status banner + sequence progress dots mounted directly above the pad cluster.
- */
 function HarmonicStatusStage({
   phase,
   sequence,
@@ -280,7 +261,6 @@ function HarmonicStatusStage({
         />
       </Svg>
 
-      {/* Top phase badge */}
       <View style={styles.stageHeaderRow}>
         {phase === 'showing' ? (
           <View
@@ -345,7 +325,6 @@ function HarmonicStatusStage({
         )}
       </View>
 
-      {/* Progress dots showing sequence length and live step state */}
       <View
         style={styles.progressDotsRow}
         testID={testId(GAME_ID, 'progress-dots')}>
@@ -409,9 +388,6 @@ function HarmonicStatusStage({
   );
 }
 
-/**
- * Tactile Harmonic Jewel Chime Pad (`minHeight >= 84` in all layouts).
- */
 function HarmonicChimePad({
   pad,
   isLit,
@@ -533,7 +509,6 @@ function HarmonicChimePad({
             ],
           },
         ]}>
-        {/* Vivid ripple ring overlay when illuminated */}
         {highlighted ? (
           <Animated.View
             style={[
@@ -548,7 +523,6 @@ function HarmonicChimePad({
           />
         ) : null}
 
-        {/* Top-left high-contrast numeral badge (1..6) */}
         <View
           style={[
             styles.padNumeralBadge,
@@ -562,7 +536,6 @@ function HarmonicChimePad({
           </Text>
         </View>
 
-        {/* Top-right expected/wrong feedback marker when applicable */}
         {isExpectedHint ? (
           <View
             testID={testId(GAME_ID, 'expected-pad-hint', String(pad.id))}
@@ -575,16 +548,12 @@ function HarmonicChimePad({
           </View>
         ) : null}
 
-        {/* Centered distinct SVG emblem */}
         <ChimePadGlyph shape={pad.shape} color={symbolColor} size={glyphSize} />
       </Animated.View>
     </Pressable>
   );
 }
 
-/**
- * Symmetric 2x2 (4 pads) or 3x2 (6 pads) tactile pad cluster.
- */
 function ChimePadCluster({
   padCount,
   litPadId,
@@ -643,11 +612,6 @@ function ChimePadCluster({
   );
 }
 
-/**
- * Interactive guided practice mounted inside `<TutorialFrame>`:
- * Replays the 3-note chord `[0, 2, 0]` (Rose Circle -> Jade Diamond -> Rose Circle)
- * including a repeat, with an optional rhythm demo replay button.
- */
 function ChimeSequenceTutorial({
   onComplete,
   onSkip,
@@ -763,7 +727,6 @@ function ChimeSequenceTutorial({
         Replay the 3-note chord — repeats included!
       </Text>
 
-      {/* Visual 3-note sequence ribbon for [0, 2, 0] */}
       <View
         style={styles.tutorialRibbonRow}
         testID={testId(GAME_ID, 'tutorial-sequence')}>
@@ -832,7 +795,6 @@ function ChimeSequenceTutorial({
         })}
       </View>
 
-      {/* Optional rhythm demo button */}
       <Pressable
         testID={testId(GAME_ID, 'tutorial-replay')}
         accessibilityRole="button"
@@ -929,7 +891,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
   const inSession =
     state.phase === 'showing' || state.phase === 'input' || state.phase === 'feedback';
 
-  // Brief horizontal shake on wrong pad tap.
   useEffect(() => {
     if (
       state.phase !== 'feedback' ||
@@ -969,14 +930,12 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
     return () => anim.stop();
   }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
 
-  // First play opens the interactive tutorial automatically.
   useEffect(() => {
     if (tutorial.shouldShowTutorial(GAME_ID)) {
       dispatch({ type: 'tutorial-open' });
     }
   }, [tutorial]);
 
-  // Pause-safe rhythmic pulse & inter-pulse gap cadence during `phase === 'showing'`.
   const pulseDelayMs = currentRound
     ? state.showLit
       ? currentRound.pulseMs
@@ -995,7 +954,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
     `show-${state.roundIndex}-${state.showIndex}-${state.showLit ? 'lit' : 'gap'}`,
   );
 
-  // Clear local tap ripple highlight after a brief beat.
   useGameTimeout(
     tapFlash.padId !== null && !state.paused,
     () => {
@@ -1005,7 +963,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
     `tap-${tapFlash.seq}`,
   );
 
-  // Pause-safe feedback beat before advancing to the next chord or results.
   const feedbackDurationMs =
     state.lastFeedback?.kind === 'correct' ? CORRECT_FEEDBACK_MS : WRONG_FEEDBACK_MS;
 
@@ -1029,7 +986,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  // Persist completed session atomically via shared studio-persist helper.
   useEffect(() => {
     if (
       state.phase !== 'results' ||
@@ -1175,7 +1131,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
     [applyAction, clock, session],
   );
 
-  // Web keyboard numeric shortcut support (1-6 map to pads 0-5).
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (state.phase !== 'input' || state.paused || currentRound === null) return;
@@ -1305,7 +1260,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
       }>
       {inSession && currentRound !== null ? (
         <View style={styles.sessionBody}>
-          {/* Live telemetry strip: Streak flame + Chord badge */}
           <View style={styles.telemetryRow}>
             <View
               testID={testId(GAME_ID, 'streak-badge')}
@@ -1357,7 +1311,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
             </View>
           </View>
 
-          {/* Harmonic Status Bar + Progress Dots */}
           <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
             <HarmonicStatusStage
               phase={state.phase}
@@ -1374,7 +1327,6 @@ export default function ChimeSequenceScreen(props: ChimeSequenceScreenProps = {}
             />
           </Animated.View>
 
-          {/* Symmetric 2x2 or 3x2 Harmonic Jewel Pad Cluster */}
           <ChimePadCluster
             padCount={currentRound.padCount}
             litPadId={litPadId}

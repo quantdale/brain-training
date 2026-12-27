@@ -1,13 +1,3 @@
-/**
- * Durable profile-backed storage adapter for `sdk/seen-items` (Campaign 1 closeout).
- *
- * Persists per-game seen-item LRU decks inside `profile.settings[seenItemsByGame]`
- * with zero SQLite schema changes. Hydrates into a synchronous in-memory mirror
- * during startup bootstrap and writes through asynchronously on the shared
- * `enqueuePreferenceWrite` lane so concurrent profile settings writes and
- * authoritative import/wipe flows stay serialized. Strictly fail-open: storage
- * errors never block gameplay or startup.
- */
 import { enqueuePreferenceWrite } from '@/components/settings/profile-preferences';
 import type { ProfileRepository } from '@/db/profile';
 import {
@@ -16,7 +6,6 @@ import {
   type SeenItemsStorageAdapter,
 } from '@/sdk/seen-items';
 
-/** Key inside `profile.settings` storing per-game seen-item LRU arrays. */
 export const SEEN_ITEMS_SETTINGS_KEY = 'seenItemsByGame';
 
 type ProfileSettingsRepo = Pick<ProfileRepository, 'get' | 'update'>;
@@ -56,10 +45,6 @@ function snapshotCache(cache: ReadonlyMap<string, readonly string[]>): Record<st
   return out;
 }
 
-/**
- * Hydrate persisted per-game seen-item decks from `profile.settings` and
- * register a fail-open write-through adapter with `@/sdk/seen-items`.
- */
 export async function hydrateAndConfigureSeenItemsStorage(
   profileRepo: ProfileSettingsRepo | null | undefined,
 ): Promise<void> {
@@ -81,8 +66,6 @@ export async function hydrateAndConfigureSeenItemsStorage(
       cache.set(gameId, ids);
     }
   } catch {
-    // Fail-open: corrupted or temporarily unreadable profile settings must
-    // never block startup or gameplay.
   }
 
   const adapter: SeenItemsStorageAdapter = {
@@ -111,7 +94,6 @@ export async function hydrateAndConfigureSeenItemsStorage(
           },
         }),
       ).catch(() => {
-        // Fail-open: persistence errors must never surface or block gameplay.
       });
       pendingWrite = pendingWrite.then(() => writeOp);
     },
@@ -120,12 +102,10 @@ export async function hydrateAndConfigureSeenItemsStorage(
   configureSeenItemsStorage(adapter);
 }
 
-/** Await any in-flight asynchronous seen-item persistence writes (useful in tests). */
 export async function flushSeenItemsStorageWrites(): Promise<void> {
   await pendingWrite;
 }
 
-/** Reset pending write chain and clear the registered storage adapter (tests only). */
 export function resetSeenItemsStorageForTests(): void {
   pendingWrite = Promise.resolve();
   configureSeenItemsStorage(null);

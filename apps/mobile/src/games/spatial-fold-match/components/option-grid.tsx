@@ -1,18 +1,3 @@
-/**
- * OptionGrid — a selectable option displaying a folded result grid.
- *
- * Used in the choice phase to present the player with candidate folded
- * versions of the source grid.
- *
- * Verdicts are multi-channel (PATTERNS-PLAY 6, spatial-transform-match
- * canary): the correct option gets a success-soft fill plus a ✓ badge, the
- * wrong pick a danger-soft fill plus a ✕ badge, and the verdict border
- * thickens — so a wrong tap never reads as correct through any single
- * channel. Badges are decorative for screen readers; the button's
- * accessibility label carries the verdict in words. Both states stay visible
- * together on the round result, and the choice prompt stays mounted above
- * them (see screen.tsx).
- */
 import { AppIcon } from '@/components/ui/app-icon';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -27,17 +12,11 @@ import { describeGrid, GridView } from './grid-view';
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
 
 export interface OptionGridProps {
-  /** 0-based option index; used for the testID. */
   index: number;
-  /** The grid to display. */
   grid: ReadonlyGrid;
-  /** Whether this option is currently selected. */
   selected: boolean;
-  /** Whether this option is the correct answer (for reveal in roundResult). */
   correct: boolean;
-  /** Whether the option is disabled (e.g. after selection). */
   disabled?: boolean;
-  /** Stable tap handler supplied by the parent; receives this option's index. */
   onPressOption?: (index: number) => void;
 }
 
@@ -51,9 +30,6 @@ export const OptionGrid = memo(function OptionGrid({
 }: OptionGridProps) {
   const theme = useTheme();
 
-  // Verdicts change fill AND border AND glyph, never colour alone. Badges are
-  // opaque verdict-family fills with their `*On` glyph, so the icon reads on
-  // any board behind it.
   const isWrongPick = selected && !correct;
   const verdictIcon = correct ? 'check' : isWrongPick ? 'close' : null;
   const backgroundColor = correct
@@ -90,12 +66,6 @@ export const OptionGrid = memo(function OptionGrid({
           opacity: pressed || disabled ? 0.8 : 1,
         },
       ]}>
-      {/* The outer button describes the actual cells and any resolved verdict.
-       * A labeled a11y container nested inside an
-       * accessibility button collapses the Android a11y tree on Fabric
-       * (campaign 011 device finding: the session PauseOverlay subtree
-       * vanished from uiautomator/TalkBack entirely), so hide the whole
-       * inner grid from accessibility. */}
       <View importantForAccessibility="no-hide-descendants">
         <GridView
           grid={grid}

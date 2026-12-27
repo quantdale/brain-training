@@ -1,12 +1,3 @@
-/**
- * Public entry point for the local data-portability engine.
- *
- * The engine is pure and backend-agnostic: it reads/writes through the
- * canonical `AppDatabase` facade and serializes to a versioned, checksummed
- * text envelope. All mutation is transactional and validates the backup before
- * touching data.
- */
-
 export {
   exportLocalData,
   exportLocalDataBundle,
@@ -26,10 +17,6 @@ export {
   mergeProfileSettings,
 } from './apply';
 export { previewImport } from './preview';
-// 070: the crash-safe replacement sequence, the forward-compatibility detector
-// and the diagnostics budget are exported so the transport seam, the validator
-// and the data-management screen all use the SAME implementations the tests
-// pin, rather than each keeping a private copy that can drift.
 export {
   isPreviousBackupName,
   previousBackupName,

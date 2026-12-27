@@ -1,21 +1,3 @@
-/**
- * Advisory context builder for the assistant seam (campaign 010, W19).
- *
- * Pure aggregation of ALREADY-PERSISTED data shapes into the immutable
- * {@link AssistantContextSummary} a future assistant provider would consume
- * as grounding input. No db access, no network, no inference — callers pass
- * repository results (e.g. `db.ratings.getRatings()`,
- * `db.sessions.getAggregates()`, `db.sessions.listRecent(...)`), the
- * reconstructed streak, and an injected clock. Malformed inputs are tolerated
- * defensively (non-finite numbers dropped, normalized results clamped to
- * [0, 1]) so one corrupt row cannot poison a whole summary.
- *
- * Determinism: identical inputs with the same injected `nowMs` always build a
- * deep-equal summary; ordering is fully specified (weakest domain first,
- * deterministic tiebreaks) and lists are capped. Omitting `nowMs` yields
- * `generatedAtMs: null` and disables staleness verdicts.
- */
-
 import { levelForXp } from '@/rating';
 
 import type {
@@ -36,29 +18,14 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Arguments for {@link buildAssistantContextSummary}; every field optional. */
 export interface AssistantContextArgs {
-  /** Current domain-rating rows (`db.ratings.getRatings()`). */
   ratings?: readonly DomainRatingView[];
-  /** Lifetime per-game aggregates (`db.sessions.getAggregates()`). */
   aggregates?: readonly GameAggregateView[];
-  /**
-   * Recent sessions across all games, NEWEST FIRST (`db.sessions.listRecent`
-   * convention); order is preserved, only length is capped.
-   */
   recentSessions?: readonly RecentSessionView[];
-  /** Cumulative XP total for level derivation (sanitized defensively). */
   totalXp?: number;
-  /** Currency balance when available; omitted → `coinBalance: null`. */
   coinBalance?: number;
-  /** Reconstructed streak state; omitted → `streak: null`. */
   streak?: StreakStateView | null;
-  /**
-   * Injected clock (Unix epoch ms) enabling staleness verdicts and the
-   * `generatedAtMs` stamp. Pure functions never read the wall clock.
-   */
   nowMs?: number;
-  /** Staleness horizon override in days (default {@link STALE_DOMAIN_DAYS}). */
   staleDays?: number;
 }
 
@@ -66,7 +33,6 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Defensive row filter: keeps only well-formed rating rows. */
 function sanitizeRatings(
   ratings: readonly DomainRatingView[] | undefined,
 ): DomainRatingView[] {
@@ -81,7 +47,6 @@ function sanitizeRatings(
   );
 }
 
-/** Defensive row filter: keeps only well-formed aggregate rows. */
 function sanitizeAggregates(
   aggregates: readonly GameAggregateView[] | undefined,
 ): GameAggregateView[] {
@@ -98,11 +63,6 @@ function sanitizeAggregates(
   );
 }
 
-/**
- * Defensive session filter: keeps only well-formed sessions and clamps their
- * normalized result into [0, 1] (the canonical scale). Order is preserved
- * (newest first) and the list is capped at {@link RECENT_SESSION_LIMIT}.
- */
 function sanitizeRecentSessions(
   sessions: readonly RecentSessionView[] | undefined,
 ): RecentSessionView[] {
@@ -131,7 +91,6 @@ function sanitizeRecentSessions(
   return out;
 }
 
-/** Sanitize cumulative XP the same way the level curve treats it. */
 function sanitizeXp(xp: number | undefined): number {
   if (!isFiniteNumber(xp)) {
     return 0;
@@ -139,12 +98,6 @@ function sanitizeXp(xp: number | undefined): number {
   return Math.max(0, Math.floor(xp));
 }
 
-/**
- * Build the immutable advisory summary. Weakest domains come first (rating
- * ascending, name-ascending tiebreak so equal ratings never reorder between
- * runs); top games are the most-played aggregates (count descending,
- * lastCompletedAt descending, gameId-ascending tiebreaks).
- */
 export function buildAssistantContextSummary(
   args: AssistantContextArgs = {},
 ): AssistantContextSummary {
