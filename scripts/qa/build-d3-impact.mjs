@@ -11,8 +11,6 @@ const ids = fs.readdirSync(ROWS, { withFileTypes: true })
 
 const SHARED_DISABLED_DESC =
   /(submit|answer|primary|cta|force|response|go button)[^\n]{0,90}(disabled|desaturat|dim dark|dim,|unauthoris|muted)/i;
-// Exclude descriptions of an ENABLED control whose secondary fill is merely
-// dark/grey (Resume / Quit), which is not a disabled state at all.
 const ENABLED_BUTTON_DESC =
   /"(resume|quit|play again|done)"[^\n]{0,60}(red|pink|filled|primary|outlined)/i;
 

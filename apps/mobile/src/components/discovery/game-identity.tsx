@@ -1,19 +1,9 @@
-/**
- * Catalog-wide game identity language.
- *
- * The library has one identity vocabulary for all games: a small family
- * motif, a mechanic verb, and one sentence that tells a player what they do.
- * This is deliberately presentation-only. Stable game ids, registry metadata,
- * scoring, and session records remain owned by the SDK and game modules.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import type { GameDefinition } from '@/sdk';
 import { Radii, Spacing } from '@/theme/tokens';
 import { GameCoverArtwork } from './game-cover-artwork';
 
-/** The eight mechanic families used by the catalog-wide identity system. */
 export type GameIdentityFamily =
   | 'attention-visual-search'
   | 'memory-recall'
@@ -24,7 +14,6 @@ export type GameIdentityFamily =
   | 'flexibility-rule-switching'
   | 'spatial-transformation';
 
-/** Internal motif shape; the shape is decorative and never replaces text. */
 export type IdentityMotif =
   | 'search'
   | 'recall'
@@ -38,9 +27,7 @@ export type IdentityMotif =
 export interface GameIdentity {
   readonly family: GameIdentityFamily;
   readonly motif: IdentityMotif;
-  /** A short imperative that can lead a card or detail screen. */
   readonly verb: string;
-  /** One concise sentence describing the player interaction. */
   readonly interaction: string;
 }
 
@@ -66,12 +53,6 @@ const FAMILY_MOTIFS: Readonly<Record<GameIdentityFamily, IdentityMotif>> = {
   'spatial-transformation': 'transformation',
 };
 
-/**
- * Stable presentational metadata for every generated catalog id.
- *
- * Keep this map keyed by ids rather than names: names are player-facing copy
- * and can be localized later, while ids are the catalog's durable identity.
- */
 export const GAME_IDENTITIES = {
   'attention-sustained-vigilance': {
     family: 'attention-visual-search',
@@ -702,7 +683,6 @@ export type GameIdentitySource = Pick<
   'id' | 'name' | 'primaryCategory' | 'description'
 >;
 
-/** Resolve stable identity metadata with a category-safe fallback for fixtures. */
 export function getGameIdentity(game: GameIdentitySource): GameIdentity {
   const identity = (GAME_IDENTITIES as Readonly<Record<string, GameIdentity>>)[game.id];
   if (identity) {
@@ -735,7 +715,6 @@ interface MotifProps {
   size: number;
 }
 
-/** Decorative, code-native family motif. Text beside it remains authoritative. */
 function Motif({ motif, color, size }: MotifProps) {
   const stroke = Math.max(1.5, Math.round(size * 0.08));
   const dot = Math.max(3, Math.round(size * 0.18));
@@ -853,11 +832,6 @@ function Motif({ motif, color, size }: MotifProps) {
   }
 }
 
-/**
- * A compact, decorative identity mark shared by cards and detail surfaces.
- * It is intentionally not accessible on its own: the adjacent family label,
- * verb, and interaction sentence provide the semantic channel.
- */
 export function IdentityMark({ family, size = 36, color = '#1D4ED8', testID }: IdentityMarkProps) {
   const motif = FAMILY_MOTIFS[family];
   const radius = size <= 36 ? Radii.small : Radii.medium;
@@ -873,17 +847,14 @@ export function IdentityMark({ family, size = 36, color = '#1D4ED8', testID }: I
   );
 }
 
-/** Size presets for the code-native world illustration. */
 export type GameWorldArtSize = 'card' | 'hero' | 'stage' | 'thumbnail';
 
 export interface GameWorldArtProps {
-  /** Game metadata only; no game logic or registry mutation is involved. */
   game: GameIdentitySource;
   size?: GameWorldArtSize;
   testID?: string;
 }
 
-/** Same per-game identity in every presentation surface; no domain substitution. */
 export function GameWorldArt({ game, size = 'card', testID }: GameWorldArtProps) {
   const height = size === 'thumbnail' ? 64 : size === 'stage' ? 180 : size === 'hero' ? 120 : 112;
   return <GameCoverArtwork gameId={game.id} height={height} testID={testID} />;

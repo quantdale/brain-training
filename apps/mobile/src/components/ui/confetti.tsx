@@ -1,50 +1,26 @@
-/**
- * `Confetti` — deterministic, code-native celebration burst.
- *
- * Campaign 026 identity rule: celebration is built from Views/transforms (no
- * new dependency, no image asset) and is reproducible — the piece layout is
- * derived from a seeded RNG, so screenshots and tests are stable.
- *
- * Placement rules (reference research): pieces are confined to the margins of
- * the host, never behind body text or the primary CTA; the burst is bounded
- * (`Motion.celebration`) and non-interactive. Under reduced motion the burst
- * renders its settled end state (nothing falling) instead of animating.
- */
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Dimensions, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { DomainColors, Families, Motion, Radii } from '@/theme/tokens';
 
-/**
- * Fixed identity palette for confetti pieces (never invented per call).
- * Derived from the token families — not raw literals — so the colour sweep
- * (Campaign 026 R6) holds: accent/volt/violet/success/info/memory hues that
- * pop on both themes. Bright light-scheme bases read as celebration on the
- * dark canvas too, which is exactly what a confetti burst needs.
- */
 const CONFETTI_COLORS = [
   Families.light.accent.base,
-  Families.light.warning.base, // volt
-  Families.light.xp.base, // violet
-  DomainColors.light.spatial.base, // success green
-  DomainColors.light.math.base, // info blue
-  DomainColors.light.memory.base, // memory pink
+  Families.light.warning.base,
+  Families.light.xp.base,
+  DomainColors.light.spatial.base,
+  DomainColors.light.math.base,
+  DomainColors.light.memory.base,
 ] as const;
 
 export interface ConfettiProps {
-  /** Number of pieces (bounded: margins only, never a full-screen storm). */
   count?: number;
-  /** Deterministic seed — same seed, identical layout. */
   seed?: string;
-  /** Burst height in dp; pieces fall within it from the top of the host. */
   height?: number;
-  /** Whether to animate; defaults to respecting reduced motion. */
   enabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Tiny deterministic string hash → 32-bit seed (mulberry32). */
 function seededRng(seed: string): () => number {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i += 1) {
@@ -80,7 +56,6 @@ export function Confetti({ count = 18, seed = 'spark', height = 240, enabled = t
   const pieces = useMemo<ConfettiPieceLayout[]>(() => {
     const rng = seededRng(seed);
     return Array.from({ length: count }, (_, index) => {
-      // Keep pieces in the left/right margins so centre copy stays legible.
       const side = index % 2 === 0 ? rng() * 0.22 : 0.78 + rng() * 0.22;
       return {
         x: side * width,
@@ -96,8 +71,6 @@ export function Confetti({ count = 18, seed = 'spark', height = 240, enabled = t
   }, [count, seed, width]);
 
   if (!animate) {
-    // Settled end state: no falling pieces. The celebration headline carries
-    // the moment on its own under reduced motion.
     return null;
   }
 
@@ -113,8 +86,6 @@ export function Confetti({ count = 18, seed = 'spark', height = 240, enabled = t
 }
 
 function Piece({ piece, height }: { piece: ConfettiPieceLayout; height: number }) {
-  // One Animated.Value per piece, created once via lazy useState (never
-  // re-created per render, never read from a ref during render).
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {

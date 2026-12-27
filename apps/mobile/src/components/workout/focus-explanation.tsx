@@ -1,23 +1,3 @@
-/**
- * WorkoutFocusExplanation — "why this workout" panel (campaign 012 / W07;
- * campaign 026 identity).
- *
- * Explains a focus workout in two layers, mirroring the engine's own
- * explanation split (`src/workout/reasons.ts`):
- *
- * 1. Static targeting — the template's generated description (which domain
- *    it trains and why it exists).
- * 2. Personalization layer — a compact summary of the `WorkoutSelectionReason`
- *    vocabulary (weak-domain / stale-domain / recency-avoided), computed by
- *    the caller from the same pure explainer the engine records into instance
- *    metadata. Reasons never change the selection; they only explain it.
- *
- * The panel is an outlined card with the code-native `Spark` identity mark,
- * so it reads as a quiet sub-panel inside the surface that hosts it. Purely
- * presentational and deterministic: `reasons === null` (inputs not yet
- * computable, e.g. empty catalog) degrades to the static copy only.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +7,6 @@ import { Spacing } from '@/theme/tokens';
 import type { WorkoutSelectionReason } from '@/workout/personalize';
 import type { WorkoutTemplate } from '@/workout/templates';
 
-/** One human-readable line per reason kind that has at least one hit. */
 export function summarizeSelectionReasons(
   reasons: readonly WorkoutSelectionReason[],
 ): string[] {
@@ -59,7 +38,6 @@ export function WorkoutFocusExplanation({
   testID = 'workout-focus-explanation',
 }: {
   template: WorkoutTemplate;
-  /** Reasons for this template's personalized order; null → static copy only. */
   reasons: readonly WorkoutSelectionReason[] | null;
   testID?: string;
 }) {

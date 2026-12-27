@@ -1,14 +1,5 @@
-/**
- * Shared Game SDK — public surface (Phase 1 skeleton).
- *
- * Every game integrates through this barrel; import from `@/sdk`.
- * Version metadata: `SDK_VERSION` / `RNG_ALGORITHM_VERSION` (`version.ts`).
- */
-
-// Version metadata
 export { SDK_VERSION, RNG_ALGORITHM_VERSION } from './version';
 
-// Core services
 export { createRng, normalizeSeed, canonicalSeedToNumber } from './rng';
 export type { Rng } from './rng';
 export { canonicalClamp01 } from './numeric';
@@ -80,7 +71,6 @@ export type {
   WriteThroughTutorialStoreOptions,
 } from './tutorial';
 
-// Contracts (types/…)
 export {
   GAME_CATEGORIES,
   isGameCategory,
@@ -114,8 +104,6 @@ export { createDiagnosticMetadata } from './types/diagnostics';
 export type { DiagnosticMetadata, GeneratorInfo } from './types/diagnostics';
 export { isDevBuild, assertDevOnly, createNoopQaForceStateHooks } from './types/qa';
 export type { QaForceStateHooks } from './types/qa';
-// Performance instrumentation (campaign 010, debt D4) — dev-only, no-op in
-// production builds. Also importable directly via '@/sdk/perf'.
 export {
   PERF_SCHEMA_VERSION,
   PERF_RING_CAPACITY,
@@ -135,12 +123,7 @@ export type {
   PerfEventContext,
 } from './perf';
 
-// 075: reducer exhaustiveness — the compile-time assertion plus the honest
-// runtime fallback, expressed once so 42 reducers do not each reinvent it.
 export { assertExhaustive } from './exhaustive';
-// 074: the runtime module-surface contract the host depends on. The
-// GameDefinition (game.json) contract is validated at import; this guards the
-// module the generated loader actually renders, which no type check can see.
 export {
   assertGameModuleSurface,
   inspectGameModuleSurface,

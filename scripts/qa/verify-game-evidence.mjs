@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/** Verify the historical per-game image index; this cannot infer a screenshot's semantic state. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';

@@ -1,11 +1,3 @@
-/**
- * `SegmentedControl` — animated single-select for time windows and scopes.
- *
- * Options share the row equally; a pill indicator behind the selected option
- * glides to its measured slot in `Motion.quick`. Under reduced motion the
- * indicator snaps with no transition while selection itself stays immediate.
- */
-
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
@@ -17,24 +9,17 @@ import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import { RADIUS_CAP } from './radius';
 import { Tappable } from './tappable';
 
-/** One selectable segment. */
 export interface SegmentOption {
   value: string;
   label: string;
   testID?: string;
 }
 
-/** Props accepted by {@link SegmentedControl}. */
 export interface SegmentedControlProps {
   options: SegmentOption[];
   value: string;
   onChange: (value: string) => void;
   testID?: string;
-  /**
-   * Denser labels and padding. The row still lays out at the 44 dp floor:
-   * uiautomator exposes the option's visual bounds to assistive tech, so a
-   * 32 dp row would read as an undersized target even with hit-slop expansion.
-   */
   compact?: boolean;
 }
 
@@ -45,12 +30,8 @@ export function SegmentedControl({ options, value, onChange, testID, compact = f
     0,
     options.findIndex((option) => option.value === value),
   );
-  // Lazy state (not a ref) so the animated value is created once without
-  // being read through a ref during render.
   const [position] = useState(() => new Animated.Value(selectedIndex));
   const [innerWidth, setInnerWidth] = useState(0);
-  // The initial Animated.Value already equals `selectedIndex`, so a mount-time
-  // timing run would only burn frames without any visual change.
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -145,7 +126,6 @@ const styles = StyleSheet.create({
   trackCompact: {
     borderRadius: Radii.medium,
   },
-  // The pill sits behind the labels; the labels paint above it in DOM order.
   indicator: {
     position: 'absolute',
     top: Spacing.half,
@@ -161,9 +141,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS_CAP,
   },
   optionCompact: {
-    // The compact variant shrinks type and padding, never the target. The
-    // minimum WIDTH keeps the shortest label (e.g. "All") at the 44dp square
-    // touch contract, not just the height (076 review fix).
     minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
     paddingHorizontal: Spacing.one,

@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * 076-f tasks 3.21 / 3.22 — publish the one-row-per-game current-device
- * assessment.
- *
- * One row per registered game, using ONLY the four permitted values:
- *   PASS         the current-device check ran and every required state was
- *                observed on the installed terminal candidate
- *   FIXED        as PASS, and a reproduced defect was repaired with a guard
- *   NOT VALIDATED the check did not establish the states
- *   N/A          a state legitimately does not apply (justification required)
- *
- * Deliberately conservative: a row is PASS only when the controller produced a
- * substantive review note for THAT game. An intro, an unanswered board, a
- * placeholder note, a note describing a different game, or a filename is never
- * counted as scored feedback or as acceptance.
- *
- * Usage: node scripts/certification/build-assessment.mjs
- */
-
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -27,7 +8,6 @@ const EV = path.join(
 );
 const ROWS = path.join(EV, 'current-device');
 
-/** The 42 registered games, grouped by domain, from the game registry. */
 const GAMES = [
   ['attention', 'attention-odd-one-out', '6.1'],
   ['attention', 'attention-sustained-vigilance', '6.2'],
@@ -73,24 +53,8 @@ const GAMES = [
   ['speed', 'speed-tap-rush', '13.5'],
 ];
 
-/**
- * Manual reviewer verdicts, authored after this reviewer opened the filed
- * controller note AND the filed device frame and confirmed the row really shows
- * that game. This file is the decisive input for identity: structural checks
- * cannot tell a note about the wrong game from a note about the right one.
- */
 const MANUAL = path.join(ROWS, 'manual-review.json');
 
-/**
- * The APK the current-device rows were actually graded on.
- *
- * This used to be a hardcoded `de6c5fcd…`, which is how the assessment kept
- * publishing the pre-defect-repair artifact after the 076-f repairs had moved
- * the candidate to `e243341f…`.  It is now READ from the filed rows' own
- * `APK under test:` line, so it always names the artifact those rows really
- * describe — and it is reported beside the terminal identity, never in place
- * of it.
- */
 function gradedApk() {
   const seen = new Map();
   for (const [, id] of GAMES) {
@@ -111,8 +75,6 @@ function expectedTitle(id) {
   return rest.replace(/-/g, ' ');
 }
 
-/** Structural check only: does the row hold substantive, non-skeleton content
- *  for every state the requirement names? Identity is NOT decided here. */
 function structure(id) {
   const review = path.join(ROWS, id, 'review.md');
   if (!existsSync(review)) {
@@ -136,10 +98,6 @@ function structure(id) {
     return { ok: false, note: 'present', reason: `states not evidenced: ${missing.join(', ')}` };
   }
 
-  // SCORED FEEDBACK must be a QUOTED verdict, not a description of the game's
-  // feedback mechanism. The change spec is explicit: "Feedback is not
-  // inferred" - an intro, an unanswered board or a filename is never scored
-  // feedback, and neither is prose about how feedback generally works.
   const fbMatch = body.match(/##[^\n]*Scored\s+Feedback[^\n]*\n([\s\S]*?)(?=\n##|$)/i);
   const fb = (fbMatch ?? [])[1] ?? '';
   if (!/["'\u201c\u201d].{2,120}["'\u201c\u201d]/.test(fb)) {
@@ -156,10 +114,7 @@ function classify(id, manual) {
   const s = structure(id);
   const m = manual[id];
 
-  // FAIL CLOSED FIRST: a manual verdict can refine a structurally sound row,
-  // but it must never promote a row that lacks the required states. A reviewer
-  // note saying "PASS" over an empty or partial row is exactly how the
-  // flexibility-card-sort over-claim got published (076-f review finding F6).
+  // INVARIANT: Fail closed first; a manual verdict must never promote a row lacking required states.
   if (!s.ok && (!m || m.status === 'PASS' || m.status === 'FIXED')) {
     return {
       status: 'NOT VALIDATED',
@@ -169,7 +124,6 @@ function classify(id, manual) {
     };
   }
 
-  // A manual verdict wins only over a structurally complete row.
   if (m) {
     return {
       status: m.status === 'N-A' ? 'N/A' : m.status,
@@ -179,9 +133,6 @@ function classify(id, manual) {
     };
   }
 
-  // Structurally complete but not yet manually verified for identity: the
-  // change spec forbids accepting a state from anything but inspection, so this
-  // stays NOT VALIDATED until a reviewer confirms it is the right game.
   return {
     status: 'NOT VALIDATED',
     reason: `structurally complete but not yet identity-verified by the reviewer for \`${expectedTitle(id)}\``,
@@ -190,7 +141,6 @@ function classify(id, manual) {
   };
 }
 
-/** Load the manual identity verdicts, failing closed on a malformed file. */
 function loadManualVerdicts() {
   if (!existsSync(MANUAL)) return {};
   let raw;
@@ -307,9 +257,7 @@ writeFileSync(
   `${JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
-      // The APK the rows were graded on - read from the rows, never hardcoded.
       apk: graded.apk,
-      // The terminal artifact this change is published against.
       terminalApk: terminalIdentity?.terminalApkSha256 ?? null,
       terminalSource: terminalIdentity?.terminalSourceSha ?? null,
       mixedArtifactRows: graded.disagreement.length > 0,

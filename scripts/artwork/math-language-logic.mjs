@@ -1,9 +1,7 @@
-/** Mechanic-first Math, Language and Logic art; labels are native overlays. */
 import {
   INK, PAPER, PIGMENTS, arrow, circle, disc, label, line, path, rect, scene, symbol, tile,
 } from './primitives.mjs';
 
-/** Opaque narrow paper edging preserves action cues on both app themes. */
 function edgedArrow(x1, y1, x2, y2, color, width = 4) {
   return arrow(x1, y1, x2, y2, PAPER, width + 3)
     + arrow(x1, y1, x2, y2, color, width);
@@ -43,7 +41,6 @@ function fastMath() {
     svg += tile(x, y, 42, 25, index === 1 ? pale : PAPER, 6);
     labels.push(label(x + 21, y + 11, String(value), 20, deep));
   });
-  // A small stopwatch is subordinate to the calculator's answer-entry face.
   svg += rect(248, 28, 13, 8, deep, 3)
     + disc(254, 59, 25, PAPER)
     + circle(254, 59, 20, pale)
@@ -70,8 +67,6 @@ function missingOperator() {
 
 function wordChain() {
   const [cyan, pale, deep] = PIGMENTS.language;
-  // The final letter feeds the next word's first letter. A descending chain
-  // silhouette keeps this separate from a sentence's single assembly rail.
   const svg = path('M109 51 Q150 51 150 73', 'none', deep, 4)
     + arrow(150, 66, 150, 74, deep, 3)
     + path('M210 102 Q251 102 251 124', 'none', deep, 4)
@@ -147,8 +142,6 @@ function sentenceBuilder() {
     tile(29, 28, 66, 43, PAPER, 9)
     + tile(111, 28, 93, 43, pale, 9)
     + tile(222, 28, 69, 43, PAPER, 9)
-    // Complete before/after rows show whole-sentence reordering, rather than
-    // another single-word gap. Crossing routes move two shuffled word chips.
     + edgedPath('M62 80 C62 107 253 85 253 116', deep, 3)
     + edgedArrow(253, 109, 253, 118, deep, 3)
     + edgedPath('M156 80 Q107 86 77 116', deep, 3)
@@ -272,8 +265,6 @@ function orderPath() {
 
 function ruleGrid() {
   const [teal, pale, deep] = PIGMENTS.logic;
-  // A true 3×3 Latin square: its center must be 3 because both crossing
-  // constraints contain 1 and 2. This grid carries a real deduction.
   const values = [[1, 2, 3], [2, '?', 1], [3, 1, 2]];
   let svg = rect(69, 75, 184, 51, pale, 9)
     + rect(135, 23, 50, 153, pale, 9);
@@ -291,8 +282,6 @@ function ruleGrid() {
 function brevityTrim() {
   const [cyan, pale, deep] = PIGMENTS.language;
   const strike = '#E11D48';
-  // Three word pills where the middle redundant filler is struck through and
-  // trimmed out, letting the outer two tighten into a crisp two-word phrase.
   const svg = tile(20, 34, 80, 44, PAPER, 11)
     + tile(112, 30, 96, 48, '#E0F2FE', 11)
     + rect(112, 30, 96, 48, 'none', 11, `stroke="${deep}" stroke-width="2.5" stroke-dasharray="5 4"`)
@@ -314,8 +303,6 @@ function brevityTrim() {
 
 function wordConnections() {
   const [teal, pale, deep] = PIGMENTS.logic;
-  // A 2x4 tile board where four linked words resolve upward into one solved
-  // teal category banner.
   let svg = tile(24, 22, 272, 46, teal, 12)
     + [0, 1, 2, 3].map((i) => circle(44 + i * 11, 45, 3, pale)).join('')
     + [0, 1, 2, 3].map((i) => circle(243 + i * 11, 45, 3, pale)).join('')
@@ -347,8 +334,6 @@ function wordConnections() {
 
 function dealHunter() {
   const [blue, pale, deep] = PIGMENTS.math;
-  // Two facing retail discount tags ($80 -25% = $60 vs $70 -10% = $63) with
-  // the mathematically better deal crowned by a BEST highlight.
   const svg = rect(22, 42, 122, 128, deep, 16)
     + tile(26, 46, 114, 120, PAPER, 13)
     + circle(44, 62, 6, pale, `stroke="${deep}" stroke-width="2.5"`)

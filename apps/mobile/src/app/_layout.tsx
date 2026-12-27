@@ -1,21 +1,3 @@
-/**
- * Root layout — app-level providers + navigation stack.
- *
- * - Runs the classified startup pipeline (`runBootstrap`): database
- *   initialization, game registry registration, and progression seeding are
- *   FOUNDATIONAL stages — a failure surfaces an honest recovery-safe screen
- *   instead of a normal shell (`StorageUnavailable` for the storage stage,
- *   `BootstrapRecovery` for catalog/progression). Preference reads are
- *   ANCILLARY: a failure falls back to provider defaults with a stage
- *   diagnostic and the shell still becomes ready.
- * - Theme + settings providers wrap everything, including the game route.
- *   The selected theme id (profile settings, default 'system') is resolved
- *   against the OS scheme by `RootNavigator` so theme changes apply live.
- * - Navigation structure: `(tabs)` group (index/flow/games/progress/profile)
- *   plus stack routes such as `game/[id]` OUTSIDE the tab navigator so
- *   full-screen and detail routes push cleanly above the tab bar.
- */
-
 import { useFonts } from "expo-font";
 import {
   DarkTheme,
@@ -57,20 +39,12 @@ import { THEME_SETTINGS_KEY, resolveThemeMode } from "@/theme/registry";
 import { Colors } from "@/theme/tokens";
 import { ToastHost, showToast } from "@/components/ui/toast";
 
-// Hold the native splash screen until bootstrap settles (ready or recovery) so
-// no blank frame flashes during SQLite / registry / progression startup.
 try {
   void SplashScreen.preventAutoHideAsync?.()?.catch(() => {});
 } catch {
-  // No-op on platforms or test runtimes without a native splash controller.
 }
 
-/**
- * Root Expo Router ErrorBoundary (Change 082, AT-12).
- *
- * Uses the dependency-free `RecoveryScreen` (OS scheme + static tokens) so
- * even a provider-level crash renders an honest, accessible recovery surface.
- */
+// SAFETY: Uses dependency-free RecoveryScreen so provider-level crashes still render a recovery surface.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <RecoveryScreen
@@ -92,7 +66,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-/** Shell state driven by the classified bootstrap outcome. */
 type ShellState =
   | { readonly kind: "loading" }
   | { readonly kind: "ready" }
@@ -102,11 +75,6 @@ type ShellState =
       readonly error: Error | null;
     };
 
-/**
- * Log one ancillary/foundational stage diagnostic with its classification, so
- * a degraded-but-ready shell leaves a stage-specific trace instead of the old
- * generic post-initialization message.
- */
 function logBootstrapDiagnostic(diagnostic: BootstrapDiagnostic): void {
   console.error(
     "[bootstrap] stage failed",
@@ -140,12 +108,6 @@ export default function RootLayout() {
   >(undefined);
   const cancelledRef = useRef(false);
 
-  /**
-   * Persist the sensory toggles into the profile settings JSON. Fire-and-forget
-   * for interaction responsiveness, but a rejected write is disclosed: the
-   * optimistic in-session toggle stays, and the toast warns it may revert on
-   * restart (same pattern as the Profile theme persist).
-   */
   const persistSettings = useCallback((settings: Settings) => {
     const onPersistFailure = (error: unknown) => {
       console.error("[startup] failed to persist sensory settings", error);
@@ -177,25 +139,13 @@ export default function RootLayout() {
     });
   }, []);
 
-  /**
-   * Run the classified bootstrap pipeline. Every stage is idempotent, so
-   * Retry and cold relaunch safely re-run the whole pipeline; a foundational
-   * failure returns early with its stage named and the recovery-safe screen
-   * renders in place of the shell.
-   */
   const bootstrap = useCallback(async () => {
     setShellState({ kind: "loading" });
 
     const outcome = await runBootstrap({
       initializeDatabase: async () => {
-        // Storage-critical: a failed open/migrate means the canonical local
-        // DB is unavailable, so the recovery screen must appear instead of a
-        // silently broken app.
         const dbInitMeasure = startPerfMeasure("bootstrap-db-init");
         try {
-          // Rating pipeline: per-domain XP/rating/currency applied atomically
-          // with every completed session. Primary category moves at full
-          // weight, secondary domains at half (see src/rating/pipeline.ts).
           await initDatabase({
             rating: createRatingPipeline({
               getDomains: (gameId) => {
@@ -217,18 +167,11 @@ export default function RootLayout() {
         }
       },
       registerCatalog: () => {
-        // Pass the loader map so the registry can validate each module's
-        // runtime surface (a missing or non-component `default` export is
-        // invisible to `tsc` and breaks only when a player opens the game).
-        // Validation is lazy — see the note in `registry.ts` for why game
-        // modules are not awaited before the shell renders.
         registerGameDefinitions(registry, { loaders: gameScreenLoaders });
       },
       initializeProgression: async (now) => {
         const progressionMeasure = startPerfMeasure("bootstrap-progression");
         try {
-          // Seed versioned quest/achievement definitions and sync
-          // progression (idempotent).
           await initializeProgression(getDb(), now);
           progressionMeasure.end({ outcome: "success" });
         } catch (error) {
@@ -237,8 +180,6 @@ export default function RootLayout() {
         }
       },
       readPreferences: async () => {
-        // Persisted theme + sensory selections (profile settings), applied
-        // through the providers' initial values.
         const profile = await getDb().profile.get();
         const theme = profile?.settings?.[THEME_SETTINGS_KEY];
         const sfx = profile?.settings?.sfx;
@@ -291,8 +232,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     cancelledRef.current = false;
-    // Initial app bootstrap must set the shell state on mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial app bootstrap must populate shell state on mount
     bootstrap();
     return () => {
       cancelledRef.current = true;
@@ -301,8 +241,6 @@ export default function RootLayout() {
 
   const fontsReady = fontsLoaded || Boolean(fontError);
 
-  // Dismiss the held native splash screen as soon as bootstrap and custom
-  // fonts settle into either the normal ready shell or a recovery-safe screen.
   useEffect(() => {
     if (shellState.kind === "loading" || !fontsReady) {
       return;
@@ -310,14 +248,10 @@ export default function RootLayout() {
     try {
       void SplashScreen.hideAsync?.()?.catch(() => {});
     } catch {
-      // No-op on platforms or test runtimes without a native splash controller.
     }
   }, [fontsReady, shellState.kind]);
 
   if (shellState.kind === "recovery") {
-    // The storage stage keeps its dedicated copy/testIDs; every other
-    // foundational failure gets stage-specific recovery copy. Either way the
-    // normal shell is withheld until a retry succeeds.
     if (shellState.stage === "database") {
       return <StorageUnavailable error={shellState.error} onRetry={bootstrap} />;
     }
@@ -348,22 +282,14 @@ export default function RootLayout() {
   );
 }
 
-/**
- * Navigation + theme wiring. Lives under SettingsProvider so the selected
- * theme id re-renders the ThemeProvider value live on change.
- */
 function RootNavigator() {
   const colorScheme = useColorScheme();
   const { themeId } = useSettings();
-  // 'unspecified' (iOS) and null behave like the light scheme for resolution.
   const mode = resolveThemeMode(
     themeId,
     colorScheme === "dark" ? "dark" : "light",
   );
 
-  // The status bar was never configured, so system icons kept their default
-  // light styling and washed out against the app's light background
-  // (campaign-024 baseline screenshot). Style follows the resolved theme.
   const statusBarScheme = mode === "dark" ? "dark" : "light";
 
   return (
@@ -386,9 +312,6 @@ function RootNavigator() {
         <Stack.Screen name="rewards" />
         <Stack.Screen name="data-management" />
       </Stack>
-      {/* Non-blocking confirmations (claim, equip, export) and reward
-          celebrations render once above every route; both hosts are
-          pointer-transparent so they never trap input. */}
       <ToastHost testID="app-toast-host" />
       <RewardCelebrationHost />
     </ThemeProvider>

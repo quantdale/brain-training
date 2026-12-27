@@ -1,17 +1,3 @@
-/**
- * `StatRow` — shared label/value row for result surfaces (task 10.2).
- *
- * Used on per-game results screens and the global `/results` screen.
- * No game mechanics: just themed typography + layout.
- *
- * Each row is ONE accessible statement (`label: value`): the two visual
- * columns are read as a single fact instead of two unrelated nodes (065).
- *
- * 071: the `ResultRow` component that used to share this file is removed — it
- * had zero importers, and `StatRow` is the live twin every result surface
- * actually renders. Two names for one layout in one file is how a reader ends
- * up editing the one nothing uses.
- */
 import { StyleSheet, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
@@ -23,7 +9,6 @@ import { Spacing } from '@/constants/theme';
 export interface StatRowProps {
   label: string;
   value: string;
-  /** Optional semantic testID for the value node (callers compose via `testId`). */
   testID?: string;
 }
 

@@ -1,12 +1,3 @@
-/**
- * Per-game analytics drill-down — `/progress-game?gameId=...` (Atelier Light & Dark).
- *
- * Surfaces personal records, available-metric trends, rolling average, personal
- * best milestones, and window-scoped recent-vs-lifetime comparisons without
- * statistical jargon (`±1σ`, `pp/day`, or `explainMetric` walls). Preserves
- * retired-game attribution via `resolveGameMetadata`.
- */
-
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -62,7 +53,6 @@ import { parseCanonicalGameId } from '@/routing/route-params';
 
 const EMPTY: GameSessionRecord[] = [];
 
-/** Rolling-average width (sessions) for the per-game smoothing view. */
 const ROLLING_AVERAGE_SESSIONS = 5;
 
 export default function ProgressGameScreen() {

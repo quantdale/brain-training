@@ -1,11 +1,3 @@
-/**
- * `Badge` — small status/label pill.
- *
- * Always the family's soft fill with the matching `softText`, so a status
- * never invents its own colour. Static (non-interactive); screen readers get
- * the label as ordinary text.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,22 +6,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { Spacing, type ColorTheme, type ThemeColor } from '@/theme/tokens';
 import { RADIUS_CAP } from './radius';
 
-/** Sizes of {@link Badge}. */
 export type BadgeSize = 'sm' | 'md';
 
-/** Props accepted by {@link Badge}. */
 export interface BadgeProps {
   label: string;
-  /** Family base (`success`), soft slot (`successSoft`) or any theme slot. */
   tone?: ThemeColor;
   size?: BadgeSize;
   icon?: ReactNode;
   testID?: string;
 }
 
-// A tone may arrive as the family base (`success`), the soft slot itself
-// (`successSoft`), or the soft-text slot; every spelling resolves to the
-// same soft fill + soft text pair. Unknown slots fall back to accent.
 function resolveSoft(
   theme: ColorTheme,
   tone: ThemeColor,

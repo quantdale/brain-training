@@ -1,43 +1,3 @@
-/**
- * Game module surface validation (Change 074 §1).
- *
- * WHAT THIS GUARDS
- * -----------------
- * `GameDefinition` (from `game.json`) is validated today, but the RUNTIME
- * module surface — the object the generated `gameScreenLoaders` map actually
- * imports and renders — is not. The two can disagree: a game can ship a perfect
- * `game.json` and a module whose default export is missing, is not a
- * component, or is a component with the wrong props. Nothing catches that at
- * boot. The failure surfaces when a player opens that game, as a blank screen or
- * a crash deep inside React, long after the app looked healthy.
- *
- * The surface is small and explicit because it is what the host ACTUALLY
- * depends on, and that was measured rather than assumed. A first draft of this
- * validator also required `gameDefinition`; a repo-wide search showed nothing
- * outside `src/games/` ever reads a module's `gameDefinition` — the catalog
- * comes from `game.json` through the generated registry. Requiring it would
- * have rejected games over an export nobody uses, which is precisely the
- * failure mode this module warns about in its own docstring.
- *
- * So the contract is exactly:
- *
- *   - `default` — the screen component the route renders. Without it (or with
- *     something that is not a component) the route falls through to
- *     `GameNotReady`, which reads as "not implemented" for a game that IS
- *     shipped, and a non-component `default` instead renders and then fails
- *     inside React with a stack pointing at React rather than at the game.
- *
- * `gameDefinition` is checked ONLY when present, and only for id agreement with
- * the directory. That catches a module whose definition drifted from its
- * game.json without making an unused export mandatory.
- *
- * WHY IT FAILS AT BOOT RATHER THAN AT USE
- * -----------------------------------------
- * `catalog-registry` is a FOUNDATIONAL bootstrap stage, so a thrown error here
- * produces the `recovery-required` outcome — a named, retryable screen — rather
- * than a shell that appears healthy and breaks later on one game.
- */
-
 import type { GameDefinition, GameScreenProps } from './types/game-definition';
 
 /** A module as the host actually receives it, after a dynamic `import()`. */
@@ -70,13 +30,11 @@ export class GameModuleSurfaceError extends Error {
   }
 }
 
-/** Is this a renderable component? */
 function isComponentLike(value: unknown): boolean {
   if (typeof value === 'function') {
-    // A plain function is a component; class components are functions too.
     return true;
   }
-  // memo()/forwardRef() objects carry `$$typeof` and a `render`.
+  // INVARIANT: React.memo/forwardRef components are objects exposing $$typeof or render, not functions.
   if (typeof value === 'object' && value !== null) {
     const record = value as { $$typeof?: unknown; render?: unknown };
     return typeof record.render === 'function' || record.$$typeof !== undefined;
@@ -116,16 +74,10 @@ export function inspectGameModuleSurface(
   if (screen === undefined) {
     missing.push('default');
   } else if (!isComponentLike(screen)) {
-    // A `default` that is not a component is worse than a missing one: the
-    // route would render it and fail inside React with an error whose stack
-    // points at React, not at the game.
     problems.push(`"default" is ${typeof screen}, not a component`);
   }
 
-  // Optional member, checked only when present. The directory name, the
-  // game.json id and a module's own definition must agree, or QA and the
-  // registry disagree about which game is which — but its absence is not a
-  // breach, because nothing in the host reads it.
+  // INVARIANT: gameDefinition is optional on the runtime module (catalog comes from game.json), but when present its id must match gameId.
   const definition = moduleSurface.gameDefinition;
   if (definition !== undefined) {
     if (!isFrozenDefinition(definition)) {

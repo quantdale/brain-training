@@ -1,11 +1,6 @@
-/** One writer lane for sensory/theme changes and authoritative import/wipe.
- * Reserve the barrier synchronously, drain accepted writes BEFORE restoration,
- * and ignore controls until canonical preferences have been hydrated. A write
- * queued behind an import would otherwise replay pre-import sibling values. */
+// SAFETY: Serialize preference writes and import/wipe behind one writer lane, draining accepted writes before restore and latching failed canonical reads so pre-import values cannot replay.
 let pending: Promise<unknown> = Promise.resolve();
 let authoritativeChanges = 0;
-// A failed canonical read is not a completed restoration. Keep this latch
-// beyond the mutation's queue slot and the DataManagement route's lifetime.
 let hydrationRequired = false;
 
 export function requirePreferenceHydration(): void {

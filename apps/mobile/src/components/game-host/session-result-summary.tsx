@@ -1,11 +1,3 @@
-/**
- * `<SessionResultSummary>` — shared session outcome summary (change 083, task 1.5).
- *
- * Unifies the duplicated score/accuracy/XP/rating-delta/personal-best
- * presentation between `<GameResults>` (`src/components/game-host/results.tsx`)
- * and `/results` (`src/app/results.tsx`). Both surfaces keep their distinct
- * outer chrome and action slots while sharing one Atelier visual contract.
- */
 import type { ReactNode } from 'react';
 import {
   Animated,
@@ -49,11 +41,8 @@ export interface SessionResultReward {
   readonly xp?: number;
   readonly coins?: number;
   readonly caption?: string;
-  /** Optional tone for the reward card border/surface. */
   readonly tone?: 'neutral' | 'success';
-  /** Optional animated wrapper style (used by GameResults entrance). */
   readonly animatedStyle?: StyleProp<ViewStyle>;
-  /** Optional confetti burst rendered with the reward card. */
   readonly celebrate?: boolean;
   readonly confettiSeed?: string;
   readonly confettiCount?: number;
@@ -76,40 +65,24 @@ export interface SessionResultSummaryTestIds {
 
 export interface SessionResultSummaryProps {
   readonly game?: GameDefinition;
-  /** Optional player-facing game name shown above the headline. */
   readonly gameName?: string;
-  /** Primary outcome headline (e.g. "Strong run", "Session complete"). */
   readonly headline: string;
-  /** Normalized session outcome (0..1); renders animated percentage when finite. */
   readonly normalizedResult?: number;
-  /** True when the session earned a qualifying personal best. */
   readonly isPersonalBest?: boolean;
-  /** True when the hero card should render a bounded confetti celebration. */
   readonly celebrate?: boolean;
   readonly confettiSeed?: string;
   readonly confettiCount?: number;
-  /** Optional relative-day timestamp line (e.g. "Played Today"). */
   readonly timestampLabel?: string;
-  /** Optional extra badges (retired notice, forced-session badge, game notice). */
   readonly badges?: ReactNode;
-  /** Optional reward block (XP and/or coins). */
   readonly reward?: SessionResultReward | null;
-  /** Optional content rendered between the hero/reward and metrics (e.g. CTAs). */
   readonly between?: ReactNode;
-  /** Optional structured metric rows (Score, Accuracy, Time, Difficulty). */
   readonly metrics?: readonly SessionResultMetric[];
   readonly metricsTitle?: string;
-  /** Optional domain rating movements. */
   readonly ratingDeltas?: readonly SessionResultRatingDelta[];
-  /** When true and `ratingDeltas` is empty, renders the quiet empty-rating row. */
   readonly showEmptyRatingNotice?: boolean;
   readonly testIDs?: SessionResultSummaryTestIds;
 }
 
-/**
- * Shared reward card for XP and coin deltas. Exported so `<GameResults>` can
- * also mount it at its exact persistence-gated slot when needed.
- */
 export function SessionResultRewardCard({
   reward,
   testID,

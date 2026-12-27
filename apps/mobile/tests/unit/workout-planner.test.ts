@@ -52,7 +52,6 @@ describe('Daily workout deterministic selection & diversity', () => {
     assert.equal(first.length, WORKOUT_SIZE);
     assert.equal(new Set(first.map((g) => g.id)).size, WORKOUT_SIZE);
 
-    // Direct stratified diversity guarantee across 8 categories
     const diverse = pickDiverse(catalog, WORKOUT_SIZE, createRng('diverse-seed'));
     assert.equal(diverse.length, WORKOUT_SIZE);
     assert.equal(new Set(diverse.map((g) => g.primaryCategory)).size, WORKOUT_SIZE);
@@ -118,14 +117,11 @@ describe('Workout reconciliation & metadata parsing', () => {
     assert.equal(first.changed, true);
     assert.ok(first.instance);
     const repaired = first.instance;
-    // Played prefix untouched even though 'g-retired-played' is no longer eligible
     assert.equal(repaired.gameIds[0], 'g-retired-played');
-    // Unplayed retired + duplicate replaced deterministically without advancing index
     assert.equal(repaired.currentIndex, 1);
     assert.equal(repaired.gameIds.length, 4);
     assert.deepEqual(repaired.gameIds.slice(1), ['g-live', 'g-sub-1', 'g-sub-2']);
 
-    // Idempotent on second pass
     const second = reconcileWorkout(repaired, eligible);
     assert.equal(second.changed, false);
   });
@@ -178,7 +174,6 @@ describe('Workout reconciliation & metadata parsing', () => {
     assert.equal(parsed?.version, WORKOUT_METADATA_VERSION);
     assert.equal(parsed?.focus, 'Memory');
 
-    // Drifted category degrades to null; malformed inputs drop cleanly without losing metadata
     const degraded = parseWorkoutMetadata({
       ...meta,
       focus: 'NotARealDomain',

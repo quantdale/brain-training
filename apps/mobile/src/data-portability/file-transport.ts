@@ -93,9 +93,7 @@ let fsCache: FileSystemModule | undefined;
 function fileSystem(): FileSystemModule {
   fsCache ??= requireNativeModule(
     "expo-file-system",
-    // Lazy native load: keeps this module importable on web and in tests
-    // without evaluating native filesystem modules up front.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy native load keeps module importable on web and in Node tests
     () => require("expo-file-system") as FileSystemModule,
   );
   return fsCache;
@@ -105,8 +103,7 @@ let pickerCache: PickerModule | undefined;
 function documentPicker(): PickerModule {
   pickerCache ??= requireNativeModule(
     "expo-document-picker",
-    // Lazy native load: defer native module evaluation until first native pick.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy native load defers document-picker evaluation until first native pick
     () => require("expo-document-picker") as PickerModule,
   );
   return pickerCache;
@@ -116,8 +113,7 @@ let sharingCache: SharingModule | undefined;
 function sharing(): SharingModule {
   sharingCache ??= requireNativeModule(
     "expo-sharing",
-    // Lazy native load: defer native module evaluation until first native share.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy native load defers sharing evaluation until first native share
     () => require("expo-sharing") as SharingModule,
   );
   return sharingCache;

@@ -1,18 +1,3 @@
-/**
- * Workout template picker chips (campaign 010 / W24; campaign 026 identity).
- *
- * Surfaces Workout V2's length variants and the daily rotation menu
- * (`src/workout/templates.ts` + `rotation.ts`) as kit `Chip` rows:
- * selected chips take the accent fill with `accentOn` copy, unselected chips
- * sit on the surface with a hairline border, 44 dp touch targets, and
- * `accessibilityState.selected` so screen readers announce the radio-like
- * selection. The kit owns press feedback, haptics and reduced-motion
- * behaviour, so the chips match every other selector in the app.
- *
- * Presentational only: selection state and the start/resume action live at
- * the call site, so these components stay router-free and deterministic.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/ui';
@@ -25,24 +10,18 @@ import {
 } from '@/workout/templates';
 import type { WorkoutStatus } from '@/db';
 
-/** Per-template today progress for resume/completed chip markers. */
 export interface TemplateResumeInfo {
   completedGames: number;
   totalGames: number;
   status: WorkoutStatus;
 }
 
-/**
- * Length-variant chips (Short / Standard / Extended). Defaults to the
- * engine's canonical `WORKOUT_LENGTHS` order; callers may pass a subset.
- */
 export function WorkoutLengthChips({
   selected,
   onSelect,
   lengths = WORKOUT_LENGTHS,
   testIDPrefix = 'workout-length',
 }: {
-  /** Currently selected length id. */
   selected: WorkoutLength;
   onSelect: (length: WorkoutLength) => void;
   lengths?: readonly WorkoutLengthSpec[];
@@ -68,14 +47,6 @@ export function WorkoutLengthChips({
   );
 }
 
-/**
- * Focus-template chips for one rotation menu. Templates whose id is in
- * `startedIds` get a progress marker — still selectable, because starting an
- * already-started template RESUMES the same persisted instance
- * (`useWorkoutTemplates.startTemplate` is idempotent per day). Pass
- * `resumeById` to surface durable progress on the marker ("2 of 4 done" or
- * "Completed") so partially played workouts are visibly resumable.
- */
 export function WorkoutTemplateChips({
   templates,
   selectedId,
@@ -85,11 +56,8 @@ export function WorkoutTemplateChips({
   testIDPrefix = 'workout-template',
 }: {
   templates: readonly WorkoutTemplate[];
-  /** Highlighted template id; null highlights nothing (empty menu). */
   selectedId: string | null;
-  /** Template ids already started today (shown with a progress marker). */
   startedIds?: ReadonlySet<string>;
-  /** Today's per-template progress (optional enrichment of the marker). */
   resumeById?: ReadonlyMap<string, TemplateResumeInfo>;
   onSelect: (templateId: string) => void;
   testIDPrefix?: string;
@@ -118,7 +86,6 @@ export function WorkoutTemplateChips({
   );
 }
 
-/** Chip/a11y label for a started template: plain Started, progress, or done. */
 function resumeMarkerLabel(
   name: string,
   started: boolean,

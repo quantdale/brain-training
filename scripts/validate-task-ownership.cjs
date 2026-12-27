@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Task-ownership validator (006R task 11.1 / 11.2).
- *
- * Validates `.agent/task-ownership.json` against governance rules:
- *  - no two parallel coder packets may claim overlapping write surfaces
- *    (unless a surface is explicitly shared);
- *  - coder write surfaces must not be orchestrator-only surfaces;
- *  - coder write surfaces must not be generated outputs;
- *  - coder write surfaces must not overlap top-level or per-packet prohibited surfaces.
- *
- * CommonJS so it runs under `node` directly AND is `require()`-able by jest
- * without --experimental-vm-modules.
- */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -49,8 +36,6 @@ function normalize(glob) {
 function globOverlap(a, b) {
   const na = normalize(a);
   const nb = normalize(b);
-  // If one is a concrete file and the other is a recursive directory, check
-  // if the file is actually under the directory via globMatch, not just base prefix.
   if (na.concrete && nb.recursive) return globMatch(b, a);
   if (nb.concrete && na.recursive) return globMatch(a, b);
   if (na.base === nb.base) {
@@ -62,11 +47,6 @@ function globOverlap(a, b) {
   return false;
 }
 
-// Additional intersection check: a broad coder surface like `apps/mobile/src/**`
-// overlaps a generated/orchestrator pattern like `**/*.generated.ts` even though
-// literal glob strings differ. Detect by testing whether a synthetic concrete
-// path that matches the protected pattern would also be matched by the coder surface,
-// and vice-versa.
 function overlapsViaExample(coderSurface, protectedPattern) {
   const candidates = [];
   if (protectedPattern.includes('*.generated')) {
@@ -97,11 +77,6 @@ function validateTaskOwnership(config) {
   const generated = config.generatedFilePatterns || [];
   const prohibited = config.prohibitedSurfaces || [];
 
-  // Change binding — while work is executable, bind to the ACTIVE campaign;
-  // after a terminal VALIDATED closure, bind to the recorded last campaign so
-  // the historical ownership record remains attributable without pretending
-  // that packets are still active. Resolve repo root from this script's
-  // location (`REPO_ROOT`) so validation is CWD-independent.
   try {
     const gov = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.agent', 'GOVERNANCE.json'), 'utf8'));
     const terminal = gov.activeCampaign === null;
@@ -126,12 +101,9 @@ function validateTaskOwnership(config) {
       }
     }
   } catch (e) {
-    // If governance or change.json cannot be read, surface the underlying error
-    // but do not hide other ownership errors.
     errors.push(`Failed to validate change binding: ${e.message}`);
   }
 
-  // 015: unique packet IDs
   const seenIds = new Set();
   for (const packet of packets) {
     if (seenIds.has(packet.id)) {
@@ -140,7 +112,6 @@ function validateTaskOwnership(config) {
     seenIds.add(packet.id);
   }
 
-  // 015: per-packet validation field
   for (const packet of packets) {
     if (!packet.validation || typeof packet.validation !== 'string' || packet.validation.trim() === '') {
       errors.push(`Packet ${packet.id}: missing or empty 'validation' field (cheap completion validation required).`);
@@ -207,7 +178,6 @@ function validateTaskOwnership(config) {
   }
 
   for (const p of packets) {
-    // Use a fresh DFS per packet to detect any cycle reachable from it
     const cycleStack = new Set();
     const recStack = new Set();
     function dfs(curr) {
@@ -235,19 +205,13 @@ function validateTaskOwnership(config) {
 
 module.exports = { validateTaskOwnership, globOverlap, globMatch, globToRegExp };
 
-// CLI entrypoint.
 if (require.main === module) {
   const argv = process.argv.slice(2);
   if (argv.some((a) => a.startsWith('-'))) {
-    // Previously any flag (e.g. `--check`) was taken as a config PATH and died
-    // with a raw ENOENT stack trace (explore finding F-7). Reject options and
-    // print usage instead; exit 2 follows the repo's usage-error convention.
     console.error(`Unknown option: ${argv.find((a) => a.startsWith('-'))}`);
     console.error('Usage: node scripts/validate-task-ownership.cjs [<task-ownership.json>]');
     process.exit(2);
   }
-  // Default config resolves from REPO_ROOT derived from THIS FILE's
-  // location (scripts/), not the caller's CWD (explore finding F-5 class).
   const configPath = argv[0] || path.join(REPO_ROOT, '.agent', 'task-ownership.json');
   let config;
   try {

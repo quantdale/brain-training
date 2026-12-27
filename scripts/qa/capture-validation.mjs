@@ -1,11 +1,7 @@
-/** Pure certification checks shared by the device capture harness and tests. */
 import { createRequire } from 'node:module';
 
-// QA-only dependency installed alongside the app; examine the PNG actually
-// filed as evidence, not a second framebuffer sample taken after rendering.
 const { PNG } = createRequire(new URL('../../apps/mobile/package.json', import.meta.url))('pngjs');
 
-/** Inspect the actual PNG, not a later framebuffer with different pixels. */
 export function inspectPng(buffer) {
   const { width, height, data } = PNG.sync.read(buffer);
   if (width < 100 || height < 100) return { colors: 0, statusBarDiscontinuity: true };
@@ -13,9 +9,6 @@ export function inspectPng(buffer) {
   const belowStatus = Math.floor(height * 0.05);
   const topOffset = middle * 4;
   const belowOffset = (belowStatus * width + middle) * 4;
-  // The product sets the system bar to the screen background in both themes.
-  // A black strip with clipped status icons above a light app is a transient
-  // compositor failure, not a valid screenshot of the route.
   const statusBarDiscontinuity = [0, 1, 2].reduce(
     (delta, channel) => delta + Math.abs(data[topOffset + channel] - data[belowOffset + channel]), 0,
   ) > 240;
@@ -30,12 +23,10 @@ export function inspectPng(buffer) {
   return { colors: unique.size, statusBarDiscontinuity };
 }
 
-/** Distinct sampled colors in the app content, excluding status/nav chrome. */
 export const contentColorCount = (buffer) => inspectPng(buffer).colors;
 
 export const captureKey = ({ profile, theme, surface }) => `${profile}/${theme}/${surface}`;
 
-/** A screenshot cannot certify arrival without an app-owned hierarchy and a route marker. */
 export function routeArrived(xml, pkg, markers, requireAll = false) {
   const firstNodePackage = /<node\b[^>]*\bpackage="([^"]+)"/.exec(xml)?.[1];
   if (!firstNodePackage || firstNodePackage !== pkg || markers.length === 0) return false;
@@ -43,10 +34,7 @@ export function routeArrived(xml, pkg, markers, requireAll = false) {
   return requireAll ? markers.every(hasId) : markers.some(hasId);
 }
 
-/** One screenshot/hierarchy transaction; callbacks keep actual ADB I/O in the CLI. */
 export function captureFramePair({ capture, readHierarchy, isReady }) {
-  // A later hierarchy cannot certify an earlier screenshot: native route
-  // delivery and React data loading can settle during uiautomator's dump.
   const before = readHierarchy('before');
   if (!isReady(before)) return { shot: null, before, after: before, ready: false };
   const shot = capture();
@@ -54,7 +42,6 @@ export function captureFramePair({ capture, readHierarchy, isReady }) {
   return { shot, before, after, ready: isReady(after) && before === after };
 }
 
-/** Loading routes are useful diagnostics, but cannot qualify settled surfaces. */
 export function settledRoute(xml, pkg, markers, requireAll = false, expectedText) {
   return routeArrived(xml, pkg, markers, requireAll) &&
     (!expectedText || xml.includes(`text="${expectedText}"`)) &&
@@ -63,7 +50,6 @@ export function settledRoute(xml, pkg, markers, requireAll = false, expectedText
 
 export const hasLoadingContent = (xml) => /resource-id="[^"]*(?:-loading|-skeleton)(?:-[^"]*)?"/.test(xml);
 
-/** A requested matrix is complete only when EVERY unique key has valid content. */
 export function captureIssues(manifest) {
   if (!Array.isArray(manifest.profiles) || !Array.isArray(manifest.themes) ||
       !Array.isArray(manifest.requestedSurfaces) || !Array.isArray(manifest.surfaces) ||

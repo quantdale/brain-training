@@ -1,19 +1,3 @@
-/**
- * FeedbackCard — shared vibrant feedback surface (campaign 023).
- *
- * One tinted card for success/failure/warning/accent/streak moments:
- * session rewards, streak nudges, at-risk notices, celebration summaries.
- * Purely presentational: no clock, db, or haptics access; callers own the
- * data and animation.
- *
- * Tone semantics:
- * - `success`  completion/reward (green soft fill)
- * - `danger`   failure/error (rose soft fill)
- * - `warning`  caution/at-risk (amber soft fill)
- * - `accent`   informational/brand (indigo soft fill)
- * - `streak`   streak surfaces (flame-orange soft fill)
- * - `neutral`  plain card on the surface token
- */
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -26,18 +10,14 @@ export type FeedbackCardTone = 'success' | 'danger' | 'warning' | 'accent' | 'st
 
 export interface FeedbackCardProps {
   tone?: FeedbackCardTone;
-  /** Optional leading emoji rendered in a tinted circle. */
   emoji?: string;
   title: string;
   detail?: string;
   testID?: string;
-  /** Extra rows rendered under the title/detail block. */
   children?: React.ReactNode;
-  /** Announce to screen readers when the card content changes (default polite). */
   accessibilityLiveRegion?: 'none' | 'polite' | 'assertive';
 }
 
-/** Background token per tone; `neutral` keeps the plain card surface. */
 const TONE_BACKGROUND: Record<FeedbackCardTone, ThemeColor> = {
   success: 'successSoft',
   danger: 'dangerSoft',
@@ -47,7 +27,6 @@ const TONE_BACKGROUND: Record<FeedbackCardTone, ThemeColor> = {
   neutral: 'surface',
 };
 
-/** Foreground accent token per tone (emoji circle + title emphasis). */
 const TONE_FOREGROUND: Record<FeedbackCardTone, ThemeColor> = {
   success: 'success',
   danger: 'danger',

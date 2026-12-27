@@ -11,11 +11,7 @@ function isInsideSubdir(parent, child) {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-// Synthetic fixture tests (src/governance/__tests__/repo-state.test.ts) invoke
-// this script with cwd set to a temp directory outside the repository so each
-// failure class runs against the fixture tree instead of the real checkout.
-// When invoked from a repository subdirectory (e.g. apps/mobile) that is not
-// itself a fixture root, resolve up to the repository root.
+// INVARIANT: Resolve up to scriptRoot from repo subdirectories unless cwd is itself a fixture root with GOVERNANCE.json.
 function resolveValidatedRoot() {
   const cwd = path.resolve(process.cwd());
   if (isInsideSubdir(scriptRoot, cwd) && !fs.existsSync(path.join(cwd, '.agent', 'GOVERNANCE.json'))) {
@@ -59,24 +55,6 @@ for (const rel of required) {
   if (!fs.existsSync(p)) errors.push(`Missing required file: ${rel}`);
   else if (fs.statSync(p).size === 0) errors.push(`Required file is empty: ${rel}`);
 }
-// Repository-root hygiene: allowlist of expected top-level entries; reject
-// shell/editor residue at the repository root. Covers the residue classes that
-// have actually occurred here (explore finding F-4 / audit L08-F05):
-//   1. Windows reserved device names (`nul`, `con`, `com1`…) — the classic
-//      `command > nul` redirection artifact; previously invisible because the
-//      detector only looked at zero-byte files;
-//   2. zero-byte leftovers (unchanged);
-//   3. suspicious redirection-mangled names (unchanged);
-//   4. TRACKED command-output dumps (`*.log`/`*.txt` at the root must stay
-//      untracked) — `campaign-log.txt`, a UTF-16 `git log` dump, was `git
-//      add`-ed at the root and became invisible to every UTF-8 scanner,
-//      including validate-secrets.mjs;
-//   5. unrecognised root FILES (extension outside the allowlist).
-// Directories keep their current lenient treatment: machine-installed
-// assistant-config trees (.cline/, .cursor/, …) must not fail this gate merely
-// by existing (see .gitignore). Narrowly scoped to the repository root;
-// empty fixtures elsewhere are allowed. `--self-test` exercises the pure
-// predicate below with synthetic residue (this path had no self-test at all).
 const allowedRootEntries = new Set([
   'README.md', 'AGENTS.md', 'LICENSE', '.editorconfig', '.gitattributes', '.gitignore',
   'apps', 'docs', 'scripts', 'openspec', 'qa-artifacts', 'qa-canaries.log',
@@ -84,17 +62,9 @@ const allowedRootEntries = new Set([
 ]);
 const allowedRootExtensions = new Set(['.md', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.log', '.txt', '.yml', '.yaml', '.toml', '.lock', '.gradle', '.properties', '.xml', '.bat', '.sh', '.exe']);
 const knownRootDotfiles = ['.env', '.nvmrc', '.npmrc', '.yarnrc', '.DS_Store'];
-// Root-level *.log/*.txt may exist as local, untracked tool output (emulator
-// logs, scratch notes) but must never be committed: every such tracked file so
-// far has been an accidental command-output dump.
 const rootDumpExtensions = new Set(['.log', '.txt']);
 const windowsReservedName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
-/**
- * Pure root-entry classifier (also driven by --self-test).
- * @param {{ name: string, statError?: string, isFile?: boolean, size?: number, tracked?: boolean }} entry
- * @returns {string[]} problems (empty = clean)
- */
 export function rootHygieneProblems(entry) {
   const { name, statError, isFile = false, size = 0, tracked = false } = entry;
   const problems = [];
@@ -104,8 +74,7 @@ export function rootHygieneProblems(entry) {
     );
   }
   if (statError) {
-    // A failed stat previously fell into `catch {}`, silently exempting the
-    // entry from every check. Fail closed instead.
+    // INVARIANT: Fail closed on stat errors rather than silently exempting unreadable root entries.
     problems.push(`Cannot stat repository-root entry '${name}': ${statError}`);
     return problems;
   }
@@ -119,8 +88,6 @@ export function rootHygieneProblems(entry) {
     problems.push(`Tracked command-output dump at repository root: '${name}' — remove it from git (keep local logs untracked); see audit L08-F05`);
   }
   if (isFile && !name.startsWith('.') && !allowedRootEntries.has(name) && !allowedRootExtensions.has(path.extname(name)) && problems.length === 0) {
-    // Only for otherwise-clean names: a residue name (reserved/suspicious) is
-    // already reported above, and piling on a second message adds noise.
     problems.push(`Unrecognised root file '${name}' — extension is not in the root allowlist; add the file explicitly or fix scripts/validate-repo-state.mjs`);
   }
   return problems;
@@ -133,8 +100,6 @@ function trackedRootFileNames() {
       out.toString('utf8').split('\0').filter(Boolean).filter((p) => !p.includes('/')),
     );
   } catch {
-    // Not a git checkout (e.g. exported archive): the tracked-dump rule cannot
-    // be evaluated, so it is skipped rather than guessed. Name/size rules still run.
     return null;
   }
 }
@@ -235,23 +200,7 @@ if (governance) {
   if (governance.hardening?.automaticFullHardening !== false) errors.push('automatic full hardening must be disabled');
 }
 
-// ——— Deterministic campaign field extraction (3.1 / 1.4) ———
-// Each durable document has authoritative machine-readable campaign fields.
-// Human prose elsewhere is NOT authoritative and substring presence is NOT
-// sufficient. An executable repository has one ACTIVE campaign. A terminal
-// repository has no active campaign and records the last VALIDATED campaign so
-// a future owner can deliberately open a successor instead of an agent
-// mistaking historical state for executable work.
-//   GOVERNANCE.json:  .activeCampaign (JSON), or .lastCampaign + status
-//   STATE.md:         `**Active campaign:** <id|none>` + terminal last campaign
-//   CURRENT_CAMPAIGN.md: `**Campaign id:** `<id>`` + status
-//   EXECUTION_PROMPT.md: `**Change:** `<id>`` + status
-//   OpenSpec:         change.json .id + .status
-//   task-ownership.json: .change
-// See STATE.md "Authoritative campaign state" section for the relation between
-// these structured fields and surrounding human Markdown.
 function parseStateCampaignMd(content) {
-  // STATE.md authoritative line: "**Active campaign:** 015-..." or "none".
   const m = content.match(/^\*\*Active campaign:\*\*\s*([^\s*\n]+)/m);
   if (!m) return undefined;
   const value = m[1].trim().replace(/^`|`$/g, '');
@@ -267,7 +216,6 @@ function parseStateLastCampaignStatus(content) {
   return m ? m[1].trim() : null;
 }
 function parseCurrentCampaignId(content) {
-  // CURRENT_CAMPAIGN.md: "**Campaign id:** `015-...`"  (backticked) or plain
   let m = content.match(/^\*\*Campaign id:\*\*\s*`([^`]+)`/m);
   if (m) return m[1].trim();
   m = content.match(/^\*\*Campaign id:\*\*\s*([^\s*\n]+)/m);
@@ -288,11 +236,6 @@ function parseExecutionPromptStatus(content) {
   return m ? m[1].trim() : null;
 }
 
-/**
- * Ownership binding: `.agent/task-ownership.json` must be readable, valid JSON
- * and bound to the governed campaign. Parse failures are reported as errors —
- * never silently skipped (campaign 028, task 4.4).
- */
 function checkOwnershipBinding(campaign, sourceLabel) {
   const ownershipPath = path.join(root, '.agent/task-ownership.json');
   let raw;
@@ -330,10 +273,6 @@ const activeCampaign = governanceHasActiveField ? governance.activeCampaign : un
 const terminalCampaign = governance?.lastCampaign;
 const terminalStatus = governance?.lastCampaignStatus;
 
-// 3.2 — Detect contradictions across all authoritative sources.
-// Collect identifiers from each source and ensure they agree on one executable
-// campaign, or on one explicit terminal campaign. Substring presence in
-// historical prose does NOT satisfy this invariant.
 if (!governanceHasActiveField) {
   errors.push('GOVERNANCE.activeCampaign field is missing — use a campaign id while active or null in a terminal state');
 } else if (typeof activeCampaign === 'string' && activeCampaign.trim()) {
@@ -359,7 +298,6 @@ if (!governanceHasActiveField) {
   if (executionStatus && executionStatus !== 'ACTIVE') {
     errors.push(`EXECUTION_PROMPT.md status is '${executionStatus}', expected 'ACTIVE'`);
   }
-  // Ownership binding — task-ownership.json .change must agree
   checkOwnershipBinding(campaign, 'GOVERNANCE.activeCampaign');
 } else if (activeCampaign === null) {
   if (typeof terminalCampaign !== 'string' || !terminalCampaign.trim()) {
@@ -399,12 +337,6 @@ if (!governanceHasActiveField) {
   errors.push('GOVERNANCE.activeCampaign must be a non-empty campaign id or null in an explicit terminal state');
 }
 
-// ——— Owner-authorized multi-change program (065) ———
-// A program runs several numbered OpenSpec changes sequentially on top of a
-// terminal campaign. Governance must name it, the prompt/ledger must exist,
-// the current change must be a real IN_PROGRESS change, and STATE.md must
-// mention the program so a fresh session cannot mistake the repository for
-// idle. A program and an active campaign are mutually exclusive.
 const activeProgram = governance?.activeProgram;
 if (activeProgram !== undefined) {
   if (!activeProgram || typeof activeProgram !== 'object' || Array.isArray(activeProgram)) {
@@ -435,9 +367,6 @@ if (activeProgram !== undefined) {
     } else {
       const currentChange =
         typeof activeProgram.currentChange === 'string' ? activeProgram.currentChange.trim() : '';
-      // The ledger is the program's durable cursor; it must agree with the
-      // governance binding (campaign 065 closure: a stale ledger otherwise
-      // passes while the two sources drift).
       if (typeof activeProgram.ledger === 'string' && fs.existsSync(path.join(root, activeProgram.ledger))) {
         const ledgerRaw = fs.readFileSync(path.join(root, activeProgram.ledger), 'utf8');
         const ledgerMatch = ledgerRaw.match(/^\*\*Current change:\*\*\s*`([^`]+)`/m);
@@ -469,9 +398,6 @@ if (activeProgram !== undefined) {
           }
         }
       }
-      // Phase 2 (post-067 hardening) must name its evidence root, and the
-      // directory must exist so the phase cannot start without a home for
-      // its evidence.
       if (activeProgram.state === 'PHASE_2_HARDENING') {
         const evidenceRoot = activeProgram.hardeningEvidenceRoot;
         if (typeof evidenceRoot !== 'string' || !evidenceRoot.trim()) {
@@ -484,10 +410,6 @@ if (activeProgram !== undefined) {
   }
 }
 
-// Workflow-referenced script existence (campaign 028, task 4.4): every
-// repo-relative `node <script>` invocation in .github/workflows/** must point
-// at an existing file, so a rename cannot turn a CI gate into a silent no-op.
-// Inline `node -e` snippets and `npx` invocations are ignored.
 function workflowScriptRefs() {
   const dir = path.join(root, '.github/workflows');
   if (!fs.existsSync(dir)) return [];
@@ -514,18 +436,6 @@ for (const { file, line, ref } of workflowScriptRefs()) {
   }
 }
 
-// Declared-gate-set integrity (Change 069, task 6.3). The point of the
-// declaration is that an UNDECLARED red gate is detectable: two gates were red
-// on `main` while GOVERNANCE named only `typecheck` and `test`, so by
-// construction nothing could report the drift. A declaration that is not
-// checked against reality is just prose, so this gate reconciles the declared
-// set against the scripts the workflows actually invoke.
-//
-// Coverage rule: a gate script is "declared" when its repo-relative path (or
-// its bare `scripts/...` form) appears in any of the declared buckets. The
-// buckets are distinguished on purpose — a hermetic push-path gate that
-// quietly starts needing the network is a defect, and so is a network gate
-// that quietly moves onto the push path.
 const enforcedGateSet = governance?.greenMain?.enforcedGateSet;
 if (!enforcedGateSet || typeof enforcedGateSet !== 'object' || Array.isArray(enforcedGateSet)) {
   errors.push('GOVERNANCE.greenMain.enforcedGateSet is missing — declare every gate CI enforces so an undeclared red gate is detectable');
@@ -554,8 +464,6 @@ if (!enforcedGateSet || typeof enforcedGateSet !== 'object' || Array.isArray(enf
         + undeclared.join(', '),
     );
   }
-  // A hermetic push-path declaration must not name a network host: that is the
-  // exact inversion that made `expo-doctor` unfixable on the push path.
   const NETWORK_HOSTS = /api\.expo\.dev|registry\.npmjs|npmjs\.com|api\.github\.com/;
   for (const entry of enforcedGateSet.hermeticPushPath ?? []) {
     if (NETWORK_HOSTS.test(String(entry))) {
@@ -567,10 +475,6 @@ if (!enforcedGateSet || typeof enforcedGateSet !== 'object' || Array.isArray(enf
   }
 }
 
-// Spec-driven campaign integrity. An active or terminal campaign must have a
-// matching OpenSpec change directory with a complete execution surface,
-// regardless of whether the directory happens to exist. No campaign special
-// cases.
 const governedCampaign = typeof activeCampaign === 'string' && activeCampaign.trim()
   ? activeCampaign.trim()
   : activeCampaign === null && typeof terminalCampaign === 'string' ? terminalCampaign.trim() : null;
@@ -591,7 +495,6 @@ if (governedCampaign) {
       const meta = JSON.parse(fs.readFileSync(path.join(changeDir, 'change.json'), 'utf8'));
       if (meta.id !== governedCampaign) errors.push('OpenSpec change id does not match governance campaign binding');
       if (meta.status !== expectedStatus) errors.push(`Governed OpenSpec change metadata status must be ${expectedStatus}`);
-      // 3.2 extended: OpenSpec id/status must also agree with the other sources.
       if (activeCampaign !== null && stateCampaign && meta.id !== stateCampaign) errors.push(`OpenSpec change id '${meta.id}' contradicts STATE.md active campaign '${stateCampaign}'`);
       if (activeCampaign === null && stateLastCampaign && meta.id !== stateLastCampaign) errors.push(`OpenSpec change id '${meta.id}' contradicts STATE.md last campaign '${stateLastCampaign}'`);
       if (currentCampaignId && meta.id !== currentCampaignId) errors.push(`OpenSpec change id '${meta.id}' contradicts CURRENT_CAMPAIGN.md campaign id '${currentCampaignId}'`);

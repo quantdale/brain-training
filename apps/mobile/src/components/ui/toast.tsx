@@ -1,14 +1,3 @@
-/**
- * `Toast` — non-blocking confirmation surface.
- *
- * Module-level queue plus `showToast()` and `<ToastHost />`. Toasts queued
- * with no host mounted wait in the queue and flush on mount, so callers never
- * need a provider. The host shows one toast at a time above the bottom inset,
- * auto-dismissing after `Motion.celebration * 4`; the container is
- * `pointerEvents="none"` and the card is a polite live region, so toasts
- * never trap input or interrupt assistive tech.
- */
-
 import { useContext, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -18,7 +7,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { Elevation, Motion, Radii, Spacing, type ThemeColor } from '@/theme/tokens';
 import { RADIUS_CAP } from './radius';
 
-/** Options accepted by {@link showToast}. */
 export interface ToastOptions {
   title: string;
   detail?: string;
@@ -34,15 +22,9 @@ let nextToastId = 1;
 const toastQueue: QueuedToast[] = [];
 const toastListeners = new Set<() => void>();
 
-/**
- * Max toasts held for a not-yet-mounted host (061). Queued bursts must
- * not accumulate unboundedly while no host exists to drain them; beyond
- * the cap the oldest unshown toast is dropped. (Bootstrap itself never
- * toasts — this is cheap insurance for failure-burst paths.)
- */
+// INVARIANT: Cap unmounted toast queue to bound memory during failure bursts.
 export const MAX_QUEUED_TOASTS = 8;
 
-/** Enqueue a toast; flushed by the mounted host, or held until one mounts. */
 export function showToast(options: ToastOptions): void {
   toastQueue.push({ ...options, id: nextToastId++ });
   while (toastQueue.length > MAX_QUEUED_TOASTS) {
@@ -51,30 +33,21 @@ export function showToast(options: ToastOptions): void {
   toastListeners.forEach((notify) => notify());
 }
 
-/** Empties the module queue without rendering. Test isolation only. */
 export function resetToastQueueForTests(): void {
   toastQueue.length = 0;
 }
 
-/** Queued-toast titles, oldest first. Test isolation only. */
 export function toastQueueTitlesForTests(): readonly string[] {
   return toastQueue.map((toast) => toast.title);
 }
 
-// Bounded visibility from the celebration token: long enough to read,
-// never long enough to trap attention.
 const TOAST_VISIBLE_MS = Motion.celebration * 4;
 
-/** Renders the active toast. Mount at most once, near the app root. */
 export function ToastHost({ testID }: { testID?: string }) {
   const theme = useTheme();
-  // Defensive context read (not the hook) so an isolated harness without a
-  // provider still renders instead of throwing.
   const insets = useContext(SafeAreaInsetsContext);
   const [active, setActive] = useState<QueuedToast | null>(null);
-  // Ref mirror: the pump must read the current toast without re-subscribing,
-  // and queue shifts stay out of state updaters (StrictMode double-invokes
-  // updaters, which would drop toasts).
+  // INVARIANT: Keep queue shifts out of setState updaters so StrictMode double-invocation cannot drop queued toasts.
   const activeRef = useRef<QueuedToast | null>(null);
   const show = (toast: QueuedToast | null) => {
     activeRef.current = toast;

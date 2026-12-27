@@ -1,67 +1,3 @@
-/**
- * artifact-integrity.mjs — the SINGLE AUTHORITATIVE evidence-verification
- * implementation for Campaign 080 (and its successor campaigns).
- *
- * Why this module exists
- * ----------------------
- * `verify-artifacts.mjs` originally carried its own verdict/exit logic inline,
- * and that logic was defective in two independently reported ways:
- *
- *   F-080-NEW-001 (fail-open exit) — the exit expression was
- *
- *       const failNow = verdict === 'FAIL' ||
- *         (strict && mandatoryProblems === 0 && verdict !== 'PASS');
- *
- *   so a `BLOCKED` verdict produced by MISSING/UNREADABLE mandatory artifacts
- *   made `mandatoryProblems` positive, the second clause false, and the process
- *   exited 0 — an automated gate read an unverified certification as success.
- *   Only `FAIL` ever failed closed.
- *
- *   F-080-NEW-002 (mixed-build pass) — `counters.mixedBuild` was counted and
- *   diagnosed but never consulted by the verdict, so evidence assembled from
- *   several different application builds could certify as a single-build
- *   observation.
- *
- * The repair is architectural, not a patched conditional: verdict derivation,
- * build-scope policy and the process exit code live HERE, in one pure,
- * exhaustively testable place. `verify-artifacts.mjs` is reduced to argument
- * parsing + I/O + `process.exit(deriveVerificationExitCode(...))`, so the two
- * can never disagree.
- *
- * Verification principle
- * -----------------------
- * A digest is only evidence when it is recomputed FROM THE REAL BYTES on disk
- * and compared with what the ledger claims. Comparing two values copied out of
- * the same untrusted record (the dead `expectedSha1 !== sha1` check) verifies
- * nothing. Every check below therefore reads the artifact file.
- *
- * Historical evidence is never "repaired". An artifact whose recorded digest no
- * longer matches the file on disk stays a mismatch forever; it is reported, not
- * re-hashed into agreement.
- *
- * Verdicts
- * --------
- *   PASS                    every mandatory artifact independently verified and
- *                           no integrity/scope/duplicate finding
- *   FAIL                    an integrity violation: hash/size mismatch, wrong
- *                           attempt, cross-build, reused evidence, duplicate
- *                           attempt id, missing build identity, unsafe path
- *   BLOCKED                 required evidence is unavailable in this mode
- *                           (local mode: mandatory artifacts missing/unreadable)
- *   NOT_VERIFIABLE          portable mode only: the checkout legitimately does
- *                           not carry git-ignored native evidence. Never a pass,
- *                           never a false failure.
- *   NO_EVIDENCE             nothing was inspected at all.
- *
- * Exit contract (authoritative — see deriveVerificationExitCode)
- * ---------------------------------------------------------------
- *   0  PASS only, and only when strict certification was not asked for or was
- *      genuinely satisfied.
- *   1  FAIL / BLOCKED / NOT_VERIFIABLE / NO_EVIDENCE / any non-PASS verdict.
- *      In strict mode, ANYTHING other than PASS is 1.
- *   2  usage error or malformed input (the CLI layer's concern).
- */
-
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,17 +19,10 @@ import {
   projectHierarchyGameplayValues,
 } from './coverage-contract.mjs';
 
-// Loaded only when hierarchy XML is parsed. A top-level require made
-// `--help` and unknown-option probes exit 1 on a clean checkout before
-// `apps/mobile` dependencies exist (Repository Integrity CLI-contract gate).
 function loadSaxesParser() {
   const require = createRequire(new URL('../../apps/mobile/package.json', import.meta.url));
   return require('saxes').SaxesParser;
 }
-
-// ---------------------------------------------------------------------------
-// Verdict vocabulary — one authoritative list
-// ---------------------------------------------------------------------------
 
 export const VerificationVerdict = Object.freeze({
   PASS: 'PASS',
@@ -103,19 +32,6 @@ export const VerificationVerdict = Object.freeze({
   NO_EVIDENCE: 'NO_EVIDENCE',
 });
 
-/**
- * Evidence modes.
- *
- *   local    — the machine that produced the native evidence. Every mandatory
- *              artifact must exist and hash to its recorded digest.
- *   portable — a fresh checkout: git-ignored native evidence is legitimately
- *              absent, so absence is NOT_VERIFIABLE (never a pass, never a
- *              false fail). Everything still checkable is checked.
- *   source   — source/fixture testing. Artifact presence is advisory; the
- *              intentionally different fixture-evaluation contract is preserved
- *              and a source-fixture pass may never stand in for native
- *              artifact verification (see `certifiesNativeEvidence`).
- */
 export const EvidenceMode = Object.freeze({
   LOCAL: 'local',
   PORTABLE: 'portable',
@@ -124,19 +40,6 @@ export const EvidenceMode = Object.freeze({
 
 export const EVIDENCE_MODES = Object.freeze(Object.values(EvidenceMode));
 
-/**
- * Build-scope policy.
- *
- *   single (default) — single-build certification. All certifying runs must
- *                      belong to ONE actual application build, bound by source
- *                      SHA + APK SHA-256 + package identity + versionName +
- *                      versionCode. Mixed-build evidence fails the gate.
- *   archive          — multi-build archive verification. Evidence from several
- *                      builds may be archived together, but runs are
- *                      PARTITIONED by build identity, each partition is checked
- *                      independently, and the result explicitly states that it
- *                      does NOT describe the current application revision.
- */
 export const BuildScope = Object.freeze({
   SINGLE: 'single',
   ARCHIVE: 'archive',
@@ -144,7 +47,6 @@ export const BuildScope = Object.freeze({
 
 export const BUILD_SCOPES = Object.freeze(Object.values(BuildScope));
 
-/** Fields that bind evidence to one actual build. All are required. */
 export const REQUIRED_BUILD_FIELDS = Object.freeze([
   'gitSha',
   'apkSha256',
@@ -153,68 +55,22 @@ export const REQUIRED_BUILD_FIELDS = Object.freeze([
   'versionCode',
 ]);
 
-/**
- * Capabilities that may not be certified without at least one bound,
- * independently verified artifact of the listed kinds (Campaign 080 P1-C).
- * Kept here (not in the CLI) so the policy has exactly one home.
- */
 export const CAPABILITY_ARTIFACT_REQUIREMENTS = CONTRACT_CAPABILITY_REQUIREMENTS;
 
-// ---------------------------------------------------------------------------
-// THE authoritative exit contract
-// ---------------------------------------------------------------------------
-
-/**
- * Derive the process exit code for a verification result.
- *
- * This is the ONE place the exit contract is defined. It is deliberately
- * total over the verdict vocabulary and deliberately fail-closed:
- *
- *   - FAIL                          -> 1
- *   - BLOCKED                       -> 1   (F-080-NEW-001: the defective
- *                                           expression returned 0 here)
- *   - NOT_VERIFIABLE                -> 1   (never silently certification)
- *   - NO_EVIDENCE                   -> 1
- *   - unknown/undefined verdict     -> 1   (fail closed on the unexpected)
- *   - PASS with --strict            -> 0
- *   - PASS without --strict         -> 0
- *
- * `strict` cannot make a non-PASS verdict exit 0; it can only ever tighten the
- * requirement that the verdict BE exactly PASS. Non-strict mode is likewise
- * never allowed to treat BLOCKED/NOT_VERIFIABLE as success.
- *
- * @param {string} verdict  one of VerificationVerdict
- * @param {object} [opts]   { mode, strict, buildScope }
- * @returns {0|1}
- */
 export function deriveVerificationExitCode(verdict, opts = {}) {
   const { strict = false } = opts;
   const normalised = typeof verdict === 'string' ? verdict.trim().toUpperCase() : '';
-  // Anything that is not exactly PASS exits nonzero, in both strict and
-  // non-strict mode. This single rule subsumes the historical defect: there is
-  // no path on which a missing mandatory artifact (BLOCKED) can reach 0.
   if (normalised === VerificationVerdict.PASS) return 0;
-  // An explicitly strict request additionally refuses to call a non-PASS
-  // verdict "satisfied" — but the branch above already settles that, so the
-  // strict flag can only confirm, never loosen. Kept explicit (and named) so
-  // the intent is auditable and a future edit cannot resurrect the defect by
-  // making strict mode the only failing path.
   if (strict) return 1;
   return 1;
 }
 
-/** True only for a genuine, non-strict-or-strict-satisfying PASS. */
 export function isCertificationSuccess(result) {
   if (!result || typeof result !== 'object') return false;
   return result.verdict === VerificationVerdict.PASS
     && deriveVerificationExitCode(result.verdict, { strict: result.strict === true }) === 0;
 }
 
-/**
- * Source-fixture results are a DIFFERENT contract and can never substitute for
- * native artifact verification. Callers must consult this before describing a
- * source-mode pass as certified native evidence.
- */
 export function certifiesNativeEvidence(result) {
   return !!result
     && result.verdict === VerificationVerdict.PASS
@@ -223,15 +79,6 @@ export function certifiesNativeEvidence(result) {
     && result.currentIdentityVerified === true;
 }
 
-// ---------------------------------------------------------------------------
-// Build identity
-// ---------------------------------------------------------------------------
-
-/**
- * Canonical key for one build. A run whose identity is incomplete yields
- * `null` — an incomplete identity can never certify and never joins a
- * partition, so it cannot hide inside a "single build" set.
- */
 export function buildIdentityKey(buildIdentity) {
   const b = buildIdentity && typeof buildIdentity === 'object' ? buildIdentity : {};
   const parts = REQUIRED_BUILD_FIELDS.map((f) => {
@@ -242,7 +89,6 @@ export function buildIdentityKey(buildIdentity) {
   return parts.join('|');
 }
 
-/** Human-readable list of the build-identity fields that are missing. */
 export function missingBuildFields(buildIdentity) {
   const b = buildIdentity && typeof buildIdentity === 'object' ? buildIdentity : {};
   return REQUIRED_BUILD_FIELDS.filter((f) => {
@@ -251,11 +97,6 @@ export function missingBuildFields(buildIdentity) {
   });
 }
 
-/**
- * Partition runs by build identity WITHOUT losing the unidentifiable ones.
- * Unpartitionable runs are reported so a caller can never read a partition set
- * as "everything is accounted for".
- */
 export function partitionByBuild(runs) {
   const partitions = new Map();
   const unidentifiable = [];
@@ -268,37 +109,18 @@ export function partitionByBuild(runs) {
   return { partitions, unidentifiable };
 }
 
-// ---------------------------------------------------------------------------
-// Artifact path safety
-// ---------------------------------------------------------------------------
-
-/**
- * Resolve an artifact path safely.
- *
- * A ledger is untrusted input. It must never be able to point the verifier at
- * an arbitrary filesystem location (`../../.ssh/id_rsa`, an absolute path
- * outside the repository, a UNC/device path) and have that location read and
- * called verified evidence. Paths are resolved against `repoRoot` and must stay
- * inside it.
- *
- * @returns {{ok: boolean, absolute?: string, relative?: string, reason?: string}}
- */
+// SAFETY: Reject absolute, drive, UNC, Windows alias/ADS, and escaping paths so untrusted ledgers stay inside repoRoot.
 export function resolveArtifactPath(file, repoRoot) {
   if (typeof file !== 'string' || file.trim() === '') {
     return { ok: false, reason: 'artifact path is empty or not a string' };
   }
   if (file.includes('\0')) return { ok: false, reason: 'artifact path contains a NUL byte' };
-  // Windows device/UNC forms and POSIX absolute paths are rejected outright: a
-  // relative evidence path is the only shape this verifier accepts.
   if (path.isAbsolute(file)) return { ok: false, reason: 'artifact path is absolute — evidence paths must be repository-relative' };
   if (/^[a-zA-Z]:/.test(file)) return { ok: false, reason: 'artifact path names a drive — evidence paths must be repository-relative' };
   if (/^\\\\|^\/\//.test(file)) return { ok: false, reason: 'artifact path is a network/device path' };
   if (path.win32.isAbsolute(file)) return { ok: false, reason: 'artifact path is absolute (win32)' };
 
   const root = path.resolve(repoRoot);
-  // Treat both slash spellings as separators even when auditing Windows ledgers
-  // on POSIX. Windows strips trailing dots/spaces and supports ADS; reject those
-  // aliases instead of allowing them to evade ownership tracking.
   const components = file.replace(/\\/g, '/').split('/');
   if (components.some((part) => /[. ]$/.test(part) && part !== '.' && part !== '..') || file.includes(':')) {
     return { ok: false, reason: 'artifact path contains a Windows alias or alternate data stream' };
@@ -308,8 +130,7 @@ export function resolveArtifactPath(file, repoRoot) {
   if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
     return { ok: false, reason: 'artifact path escapes the repository root' };
   }
-  // Resolve symlink/junction aliases before assigning ownership. Existing paths
-  // must stay inside the real repository; a lexical prefix is not sufficient.
+  // SAFETY: Resolve symlink/junction targets against realRoot before assigning ownership.
   let canonical = absolute;
   try {
     canonical = fs.realpathSync(absolute);
@@ -322,19 +143,10 @@ export function resolveArtifactPath(file, repoRoot) {
   return { ok: true, absolute, relative: rel.split(path.sep).join('/'), ownershipKey: canonical.replace(/\\/g, '/').toLowerCase() };
 }
 
-// ---------------------------------------------------------------------------
-// Digest helpers
-// ---------------------------------------------------------------------------
-
 export function computeSha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-/**
- * Read committed blob bytes for a list of repo-relative paths at `commitSha`
- * in a single `git cat-file --batch` invocation (orders of magnitude faster
- * than spawning `git show` per file while hashing the exact committed blobs).
- */
 export function readCommittedBlobs(root, commitSha, relativePaths) {
   if (relativePaths.length === 0) return new Map();
   const request = relativePaths.map((rel) => `${commitSha}:${rel}\n`).join('');
@@ -368,7 +180,6 @@ export function readCommittedBlobs(root, commitSha, relativePaths) {
   return blobs;
 }
 
-/** Load the parent build manifest, verify its APK and every tracked app input. */
 export function loadBuildManifest(file, repoRoot = process.cwd()) {
   const manifestPath = path.resolve(file);
   const root = path.resolve(repoRoot);
@@ -407,10 +218,6 @@ export function loadBuildManifest(file, repoRoot = process.cwd()) {
     throw new Error(`build manifest APK drift: expected ${manifest.apk.bytes} bytes/${manifest.apk.sha256}, found ${apkBytes.length} bytes/${apkSha256}`);
   }
 
-  // Bind verification to the resolved Git commit tree for `manifest.sourceSha`
-  // (PR-14 / PR-22 / PR-23): reading working-tree files via `git ls-files` and
-  // `fs.readFileSync` let working-tree edits spoof or drift from the claimed
-  // commit. Every app input must exist in and hash against `git show <sha>:<path>`.
   let resolvedCommitSha;
   try {
     resolvedCommitSha = execFileSync(
@@ -503,21 +310,6 @@ export function computeSha1(bytes) {
   return crypto.createHash('sha1').update(bytes).digest('hex');
 }
 
-// ---------------------------------------------------------------------------
-// Artifact byte verification (independent re-hash)
-// ---------------------------------------------------------------------------
-
-/**
- * Verify one artifact against real bytes.
- *
- * Mirrors (and is the single source of truth for) the contract's
- * `verifyArtifactBytes`, adding byte-length checking for both digest grades and
- * a `grade` that distinguishes modern SHA-256 content verification from legacy
- * SHA-1 — so legacy evidence is real but never described as equivalent.
- *
- * @param {object} artifact  {file, sha256?, sha1?, bytes?, kind?}
- * @param {Buffer} bytes     bytes independently read from disk
- */
 export function verifyArtifactBytes(artifact, bytes) {
   const problems = [];
   const notes = [];
@@ -561,11 +353,6 @@ export function verifyArtifactBytes(artifact, bytes) {
   return { ok: false, grade: 'none', problems, notes, computedSha256 };
 }
 
-/**
- * Is a screenshot artifact actually a PNG? A file named `obs-01-launch.png`
- * that contains arbitrary bytes is not a screenshot, and a filename that
- * resembles the expected artifact is never accepted on its own.
- */
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -634,7 +421,6 @@ export function sniffScreenshot(bytes) {
   return { ok: true };
 }
 
-/** Parse actual UIAutomator hierarchy bytes into root/node attributes. */
 export function parseHierarchy(bytes) {
   const bad = (reason) => ({ ok: false, reason: `not valid hierarchy XML: ${reason}` });
   if (!Buffer.isBuffer(bytes) || !bytes.length) return bad('empty');
@@ -666,13 +452,11 @@ export function parseHierarchy(bytes) {
   return { ok: true, root, nodes };
 }
 
-/** Strict XML parsing, not prefix sniffing. DTDs/entities are never evaluated. */
 export function sniffHierarchy(bytes) {
   const parsed = parseHierarchy(bytes);
   return parsed.ok ? { ok: true } : { ok: false, reason: parsed.reason };
 }
 
-/** Compare ledger hierarchy claims with IDs and packages in captured XML bytes. */
 function hierarchyObservationProblems(parsed, run, observation, gameMetadata, expectedPackage) {
   const problems = [];
   if (!parsed?.ok || !observation) return { problems: ['hierarchy is not bound to a run observation'], capturedValues: null };
@@ -814,12 +598,10 @@ function tutorialStateArtifactProblems(bytes, run, artifact) {
   return [];
 }
 
-/** Empty hierarchy dumps are a known tooling failure, never a valid state. */
 export function hierarchyIsEmpty(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length === 0) return true;
   const text = bytes.toString('utf8');
   if (!/<node\b/.test(text)) return true;
-  // A hierarchy with zero node elements (or a single bare root) proves nothing.
   return false;
 }
 
@@ -827,7 +609,6 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 const sha256Shape = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
 const gitShaShape = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 
-/** Load and verify the externally supplied acquisition index. */
 function loadCaptureReceiptIndex(input, repoRoot, readArtifact) {
   if (input === undefined || input === null || input === '') return { present: false, valid: false, entries: new Map(), errors: [] };
   let document = input;
@@ -897,10 +678,6 @@ function loadCaptureReceiptIndex(input, repoRoot, readArtifact) {
   return { present: true, valid: errors.length === 0, entries, errors };
 }
 
-// ---------------------------------------------------------------------------
-// The verifier
-// ---------------------------------------------------------------------------
-
 function emptyCounters() {
   return {
     verified: 0,
@@ -927,17 +704,10 @@ function emptyCounters() {
     captureReceiptIndexMissing: 0,
     currentIdentityMissing: 0,
     invalidExpectedIdentity: 0,
-    // Informational only: byte-identical artifacts at DIFFERENT paths. The
-    // emulator renders the same screen to the same pixels, so two attempts that
-    // both sit on the launcher legitimately produce identical bytes. That is
-    // determinism, NOT evidence reuse — it is reported for an auditor but never
-    // fails a verdict. Reuse through a SHARED FILE PATH is the real signal and
-    // does fail (reusedEvidence).
     identicalContentAcrossAttempts: 0,
   };
 }
 
-/** Integrity-related counters that make a verdict FAIL in every mode. */
 const INTEGRITY_COUNTERS = Object.freeze([
   'mismatch',
   'wrongAttempt',
@@ -958,27 +728,8 @@ const INTEGRITY_COUNTERS = Object.freeze([
   'invalidExpectedIdentity',
 ]);
 
-/** Counters that make native verification unavailable rather than successful. */
 const ABSENCE_COUNTERS = Object.freeze(['missing', 'unreadable', 'captureReceiptIndexMissing', 'currentIdentityMissing']);
 
-/**
- * Verify a set of run records.
- *
- * @param {object[]} runs  ledger run records
- * @param {object} opts
- * @param {string} [opts.mode='portable']       EvidenceMode
- * @param {boolean} [opts.strict=false]         strict certification request
- * @param {string} [opts.buildScope='single']   BuildScope
- * @param {string} [opts.repoRoot=process.cwd()]
- * @param {string|object} [opts.captureReceipts] externally supplied schemaVersion-1 acquisition index
- * @param {string} [opts.expectedGitSha]        externally supplied current source identity
- * @param {string} [opts.expectedApkSha256]     externally supplied current APK identity
- * @param {boolean} [opts.sniffContent=true]    validate artifact content shape
- * @param {(absPath: string) => Buffer} [opts.readArtifactBytes]  injectable
- *        byte reader (defaults to fs.readFileSync; tests inject to exercise
- *        absence/unreadability without touching the filesystem)
- * @returns {object} result (see module header for verdict semantics)
- */
 export function verifyArtifactLedger(runs, opts = {}) {
   const mode = opts.mode || EvidenceMode.PORTABLE;
   const strict = opts.strict === true;
@@ -1027,9 +778,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     }
   }
 
-  // -- duplicate execution attempts ----------------------------------------
-  // The same executionAttemptId twice is either a copy/paste error or a
-  // fabricated attempt. Either way one attempt plus one attempt is one attempt.
   const attemptSeen = new Map();
   const duplicateAttempts = new Set();
   for (const run of list) {
@@ -1048,7 +796,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     attemptSeen.set(id, run);
   }
 
-  // -- input/run policy validation -----------------------------------------
   const runValidations = new Map();
   for (const [index, run] of list.entries()) {
     const validation = validateEvidenceRun(run, knownGames, gameMetadata);
@@ -1063,7 +810,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     }
   }
 
-  // -- build identity completeness ----------------------------------------
   for (const run of list) {
     if (!isRecord(run)) continue;
     const missing = missingBuildFields(run.buildIdentity);
@@ -1081,7 +827,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     }
   }
 
-  // -- build scope ---------------------------------------------------------
   const { partitions, unidentifiable } = partitionByBuild(list.filter(isRecord));
   counters.mixedBuild = partitions.size > 1 ? partitions.size : 0;
   const buildPartitionReport = [];
@@ -1095,7 +840,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
 
   if (buildScope === BuildScope.SINGLE) {
     if (partitions.size > 1) {
-      // F-080-NEW-002: mixed-build evidence may never certify a single build.
       counters.mixedBuildBlocking = partitions.size;
       for (const p of buildPartitionReport) {
         record('mixed-build-single-scope', `single-build certification refuses evidence from build ${p.buildKey} (attempts: ${p.attempts.join(', ')})`);
@@ -1106,8 +850,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
       record('mixed-build-single-scope', `${unidentifiable.length} run(s) have no usable build identity and cannot join a single-build certification`);
     }
   } else {
-    // Archive scope: evidence from several builds is allowed, but it is
-    // partitioned and never presented as the current revision's behaviour.
     for (const p of buildPartitionReport) {
       record('build-partition', `archive partition ${p.buildKey}: ${p.runs} run(s) [${p.attempts.join(', ')}]`);
     }
@@ -1117,12 +859,9 @@ export function verifyArtifactLedger(runs, opts = {}) {
     }
   }
 
-  // -- cross-attempt evidence reuse ---------------------------------------
-  // A screenshot produced by attempt A is evidence for A only. If attempt B
-  // cites the same file, one of the two observations was never actually made.
-  const fileOwner = new Map(); // canonical Windows ownership key -> {attempt, observationKey, digest}
-  const receiptOwner = new Map(); // canonical receipt path -> { attempt, observationKey }
-  const observedDigests = new Map(); // digest -> Set(attemptId) for reuse detection
+  const fileOwner = new Map();
+  const receiptOwner = new Map();
+  const observedDigests = new Map();
   let meaningfulArtifacts = 0;
   const verifyCaptureReceipt = (artifact, resolvedArtifact, actualSha256, run, label, explicitObservation = null) => {
     if (mode === EvidenceMode.SOURCE && artifact.captureReceipt === undefined) {
@@ -1205,7 +944,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     return { observation, observationKey };
   };
 
-  // -- per-run verification ------------------------------------------------
   for (const [runIndex, run] of list.entries()) {
     if (!isRecord(run)) continue;
     const validation = runValidations.get(runIndex);
@@ -1216,24 +954,14 @@ export function verifyArtifactLedger(runs, opts = {}) {
     let runMeaningfulBindings = 0;
     let verifiedHierarchyIdentity = false;
     const verifiedHierarchyObservations = new Map();
-    // Executed event windows are evidence claims even if a missing endpoint
-    // prevents the pure contract from awarding the intended capability.
     const eventObservationSequences = new Set((run.events || [])
       .filter((event) => event.actionExecuted === true)
       .flatMap((event) => [event.observationBeforeSeq, event.observationAfterSeq])
       .filter(Number.isInteger));
-    // Absence in local mode is a BLOCKED condition, not an integrity violation.
-    // The capability-sufficiency check below must not double-report the same
-    // absence as a FAIL: if any required artifact was simply not present, the
-    // verdict is already BLOCKED and re-labelling it FAIL would misdescribe a
-    // machine that merely lacks the evidence.
     let absenceInRun = false;
 
     const verifyOne = (artifact, label, mandatory, explicitObservation = null) => {
       if (!artifact || typeof artifact !== 'object') {
-        // An absent NON-mandatory artifact is normal (a harness only captures
-        // what it needs). Only a required one is a problem — and a missing
-        // requirement is an ABSENCE finding, not an integrity violation.
         if (mandatory) {
           counters.missing++;
           absenceInRun = true;
@@ -1247,13 +975,11 @@ export function verifyArtifactLedger(runs, opts = {}) {
         record('unbound-artifact', `${attemptId}: ${label} records a digest but no file binding — cannot be independently verified`);
         return null;
       }
-      // Wrong-attempt binding.
       if (artifact.executionAttemptId && artifact.executionAttemptId !== attemptId) {
         counters.wrongAttempt++;
         record('artifact-wrong-attempt', `${attemptId}: ${label} claims artifact from attempt '${artifact.executionAttemptId}'`);
         return null;
       }
-      // Path safety — a ledger must never redirect the verifier elsewhere.
       const resolved = resolveArtifactPath(artifact.file, repoRoot);
       if (!resolved.ok) {
         counters.unsafePath++;
@@ -1276,7 +1002,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
           counters.unreadable++;
           record('artifact-unreadable', `${attemptId}: ${label} — ${artifact.file}: ${e.code || e.message}`);
         } else {
-          // Absence in a portable/source checkout is NOT a pass and NOT a fail.
           counters.missing++;
           record('artifact-not-present', `${attemptId}: ${label} — ${artifact.file} not present in this checkout (${mode} mode: NOT_VERIFIABLE, not a pass)`);
         }
@@ -1290,7 +1015,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
         return null;
       }
 
-      // Content shape: a filename resemblance is never evidence.
       if (sniffContent) {
         const kind = artifact.kind;
         if (kind === 'screenshot') {
@@ -1310,9 +1034,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
         }
       }
 
-      // A valid acquisition receipt binds the actual bytes, attempt, build, and
-      // exact observation. Repeated fields referencing the SAME observation do
-      // not represent a new acquisition; distinct observations need new receipts.
       const receiptBinding = verifyCaptureReceipt(artifact, resolved, res.computedSha256, run, label, explicitObservation);
       if (!receiptBinding) return null;
       const observationKey = receiptBinding.observationKey;
@@ -1348,9 +1069,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
         }
       }
 
-      // Digest reuse across DIFFERENT paths is reported, never failed: two
-      // independently receipted captures may legitimately render identical
-      // static frames. A shared canonical path remains invalid above.
       const digestKey = res.grade === 'sha256' ? res.computedSha256 : `sha1:${computeSha1(bytes)}`;
       if (!observedDigests.has(digestKey)) observedDigests.set(digestKey, new Set());
       const owners = observedDigests.get(digestKey);
@@ -1374,7 +1092,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
       return { grade: res.grade, kind: artifact.kind || null, relative: resolved.relative };
     };
 
-    // Observations -------------------------------------------------------
     const verifiedKinds = new Set();
     for (const o of run.observations || []) {
       if (!o || typeof o !== 'object') continue;
@@ -1385,7 +1102,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
       const hierarchyOk = verifyOne(o.hierarchyArtifact, `${label} hierarchy`, eventObservationSequences.has(o.seq) && ok?.kind !== 'hierarchy', o);
       if (hierarchyOk && hierarchyOk.kind) verifiedKinds.add(hierarchyOk.kind);
     }
-    // Run-level artifacts -------------------------------------------------
     for (const a of run.artifacts || []) {
       if (!a || typeof a !== 'object') continue;
       const label = `artifact[${a.kind || 'unknown'}]`;
@@ -1401,23 +1117,12 @@ export function verifyArtifactLedger(runs, opts = {}) {
       record('no-meaningful-artifact', `${attemptId}: no screenshot or hierarchy artifact was independently verified`);
     }
 
-    // Capability-level artifact sufficiency (P1-C). A capability the contract
-    // certifies must be backed by the kinds of artifact it requires. Only
-    // checked when the run actually claims the capability, and only when the
-    // artifacts were readable in this mode (otherwise absence is already
-    // accounted for above).
     const axes = safeDeriveCapabilities(run);
-    // Re-derive behavior from verified XML values, never from ledger-only
-    // score/board/target assertions. Unverified observations cannot witness an
-    // axis; an artifact elsewhere in the run cannot substitute for an endpoint.
     const capturedAxes = safeDeriveCapabilities({
       ...run,
       observations: (run.observations || []).map((observation) => {
         const values = verifiedHierarchyObservations.get(observation.seq);
         return values ? { ...observation, ...values } : {
-          // Keep chronology, not cached screen claims. A schema-invalid null
-          // hierarchy artifact would poison the WHOLE re-derived record and
-          // discard unrelated, independently verified earlier witnesses.
           seq: observation.seq, timestamp: observation.timestamp,
           executionAttemptId: observation.executionAttemptId, phase: observation.phase,
           controls: [], hierarchyControlIds: [], screenMarkers: [],
@@ -1449,25 +1154,18 @@ export function verifyArtifactLedger(runs, opts = {}) {
       const axis = axes && axes[capability];
       if (!axis || axis.status !== 'VERIFIED') continue;
       const lacking = kinds.filter((k) => !verifiedKinds.has(k));
-      // Only an INTEGRITY gap counts here: a capability whose backing artifact
-      // was simply absent is reported by the absence counters (BLOCKED in local
-      // mode, NOT_VERIFIABLE in portable), never re-labelled as a hash/binding
-      // failure.
       if (lacking.length && !absenceInRun) {
         counters.capabilityUnbound++;
         record('capability-artifact-missing', `${attemptId}: ${capability} is certified but no verified ${lacking.join('/')} artifact backs it`);
       }
     }
 
-    // Build provenance presence is already covered by the identity check; the
-    // per-run binding of gitSha is what makes the sweep attributable.
     if (buildOk && (!run.buildIdentity || !run.buildIdentity.gitSha)) {
       counters.wrongBuild++;
       record('missing-build-provenance', `${attemptId}: no source SHA — cannot bind this evidence to a revision`);
     }
   }
 
-  // -- verdict -------------------------------------------------------------
   const integrityProblems = INTEGRITY_COUNTERS.reduce((n, k) => n + (counters[k] || 0), 0)
     + (counters.mixedBuildBlocking || 0);
   const absenceProblems = ABSENCE_COUNTERS.reduce((n, k) => n + (counters[k] || 0), 0);
@@ -1477,8 +1175,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
   else if (list.length === 0) verdict = VerificationVerdict.NO_EVIDENCE;
   else if (integrityProblems > 0) verdict = VerificationVerdict.FAIL;
   else if (mode === EvidenceMode.LOCAL) {
-    // Local mode: required evidence must be present. Absence is BLOCKED — a
-    // distinct verdict from FAIL, and never a pass (F-080-NEW-001).
     verdict = absenceProblems > 0 ? VerificationVerdict.BLOCKED : VerificationVerdict.PASS;
   } else if (absenceProblems > 0) {
     verdict = VerificationVerdict.NOT_VERIFIABLE;
@@ -1487,7 +1183,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
   }
 
   if (buildScope === BuildScope.SINGLE && partitions.size > 1 && verdict === VerificationVerdict.PASS) {
-    // Belt-and-braces: mixed builds can never pass single-build certification.
     verdict = VerificationVerdict.FAIL;
   }
 
@@ -1514,7 +1209,6 @@ export function verifyArtifactLedger(runs, opts = {}) {
     buildPartitions: buildPartitionReport,
     counters,
     findings,
-    // Honest scope statement: what this result does and does not certify.
     scope: buildScope === BuildScope.SINGLE
       ? (currentIdentityMatches
         ? 'single build matches externally supplied expected source/APK identities'
@@ -1533,15 +1227,8 @@ export function verifyArtifactLedger(runs, opts = {}) {
   };
 }
 
-/**
- * Capability derivation is a shared policy from the coverage contract. A run
- * that makes the deriver throw yields no axes, which means the capability
- * artifact check simply does not run for that run — it never passes by
- * accident, because the run's own structural validity is judged elsewhere.
- */
 function safeDeriveCapabilities(run) {
   try { return deriveCapabilities(run); } catch { return null; }
 }
 
-/** The phase-based artifact requirement policy, re-exported for the CLI. */
 export const DEFAULT_ARTIFACT_REQUIRED_PHASES = ARTIFACT_REQUIRED_PHASES;

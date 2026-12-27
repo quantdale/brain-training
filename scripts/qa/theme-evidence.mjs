@@ -1,5 +1,3 @@
-// A system night-mode request does not prove the theme of an app with a persisted
-// preference. Keep requested modes separate; absent observed evidence is UNKNOWN.
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -30,7 +28,6 @@ export function pairThemeStatus(before, after) {
   return before === after ? 'MATCHED' : 'THEME-MISMATCHED';
 }
 
-/** Exact inventories, excluding unrelated/superseded certification PNGs. */
 export function loadThemeInventory() {
   const entries = [];
   for (const dir of ['before-captures', 'before']) {

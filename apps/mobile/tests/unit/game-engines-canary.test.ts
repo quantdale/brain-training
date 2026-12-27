@@ -42,12 +42,10 @@ describe('Classic game canary: flexibility-card-sort', () => {
     });
     stateB = flexibilityGameReducer(stateB, startAction);
 
-    // Same seed produces identical opening rule and target card
     assert.equal(stateA.phase, 'roundActive');
     assert.equal(stateA.rule, stateB.rule);
     assert.deepEqual(stateA.round, stateB.round);
 
-    // Verify generated round always has a matching candidate under the active rule
     const round = stateA.round;
     assert.ok(round);
     const matchingIdx = round.candidates.findIndex((card) =>
@@ -55,13 +53,11 @@ describe('Classic game canary: flexibility-card-sort', () => {
     );
     assert.equal(matchingIdx, round.correctIndex);
 
-    // Pause freezes interaction; resume restores
     const paused = flexibilityGameReducer(stateA, { type: 'pause' });
     assert.equal(paused.paused, true);
     const resumed = flexibilityGameReducer(paused, { type: 'resume' });
     assert.equal(resumed.paused, false);
 
-    // Pick the correct card and verify transition to roundResult with increased score
     const afterPick = flexibilityGameReducer(resumed, {
       type: 'pick-card',
       index: matchingIdx,
@@ -152,7 +148,6 @@ describe('Studio game canary: attention-flanker-arrows', () => {
     assert.equal(state.phase, 'playing');
     const initialDeadline = state.roundDeadlineMs;
 
-    // Pause at t=1400, resume 5000ms later: remaining time must be preserved
     state = beaconDriftReducer(state, { type: 'pause', nowMs: 1_400 });
     assert.equal(state.paused, true);
     const savedRemaining = state.roundRemainingMs;
@@ -161,7 +156,6 @@ describe('Studio game canary: attention-flanker-arrows', () => {
     assert.equal(state.roundDeadlineMs, 6_400 + savedRemaining);
     assert.equal(state.roundDeadlineMs - initialDeadline, 5_000);
 
-    // Answer expected direction -> correctCount increments
     const currentRound = state.rounds[state.roundIndex];
     state = beaconDriftReducer(state, {
       type: 'answer',

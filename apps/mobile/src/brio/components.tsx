@@ -1,15 +1,3 @@
-/**
- * Brain Training — Living Game World & Sculpted 3D Tactile Primitives.
- *
- * Monument Valley × Two Dots × Alto's Odyssey inspired craft:
- *  - `<WorldBackdrop>` / `<BrioScreen>`: full-bleed painted environments with
- *    subtle breathing starlight/sun-mote particles and soft atmospheric depth.
- *  - `<TactileButton>`: true physical 3D sculpted game key that compresses
- *    downward (`translateY: 3`) into its curved shadow lip on press.
- *  - `<TactileCard>`: frosted translucent game surface over the painted world,
- *    with luminous rim border and subtle physical bottom depth.
- *  - `<ShinyProgressBar>`: glowing rounded energy meter with top glass gleam.
- */
 import * as Haptics from 'expo-haptics';
 import { useIsFocused } from 'expo-router';
 import { Moon, Sun } from 'lucide-react-native';
@@ -56,13 +44,7 @@ import {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/**
- * Safe wrapper around `expo-router`'s `useIsFocused` that falls back to `true`
- * when rendered outside a NavigationContainer (e.g. standalone unit tests).
- * Inside a navigator, tracks live tab/screen focus so continuous `Animated.loop`
- * effects pause when a tab is unfocused (fixing Android UiAutomator idle
- * timeouts and saving battery).
- */
+// INVARIANT: Pause continuous Animated.loop effects on unfocused tabs to prevent Android UiAutomator idle timeouts; fall back to true outside NavigationContainer.
 export function useSafeIsFocused(): boolean {
   try {
     return useIsFocused();
@@ -88,7 +70,6 @@ function fireHaptic(kind: 'light' | 'medium' | 'selection' | 'success', enabled:
       ).catch(() => {});
     }
   } catch {
-    // Ignore unsupported haptic environments.
   }
 }
 
@@ -103,11 +84,6 @@ const AMBIENT_MOTES = [
   { left: '82%', top: '74%', size: 6, delay: 1200, kind: 'star' as const },
 ];
 
-/**
- * Full-bleed living painted game world backdrop with delicate breathing
- * starlight / sun-mote particles so the surroundings actively contribute to
- * the mood — especially in Dark Mode.
- */
 export function WorldBackdrop({
   scene = 'world',
   realmArt,
@@ -186,7 +162,6 @@ export function WorldBackdrop({
         style={styles.backdropImg}
         accessibilityIgnoresInvertColors
       />
-      {/* Soft atmospheric readability veil keeping aurora/clouds & horizon vivid */}
       <View
         style={[
           StyleSheet.absoluteFill,
@@ -205,7 +180,6 @@ export function WorldBackdrop({
           ]}
         />
       ) : null}
-      {/* Ambient breathing starlight & drifting sun motes */}
       {!reduced
         ? AMBIENT_MOTES.map((mote, i) => (
             <Animated.View
@@ -267,13 +241,6 @@ export function BrioScreen({
   );
 }
 
-/**
- * Physical 3D Sculpted Game Key Button.
- *
- * Features a face-sized curved bottom lip (`lipColor`), delicate upper specular
- * gleam, and genuine downward compression (`translateY: 3`) on press — tactile
- * like a handcrafted Nintendo / Duolingo / Monument Valley stone switch.
- */
 export type TactileButtonTone = 'primary' | 'mint' | 'amber' | 'coral' | 'surface' | 'custom';
 
 export function TactileButton({
@@ -404,7 +371,6 @@ export function TactileButton({
       }}
       style={style}>
       <View style={{ paddingBottom: lipDepth }}>
-        {/* Curved 3D physical bottom shadow lip */}
         {!disabled ? (
           <View
             style={[
@@ -429,7 +395,6 @@ export function TactileButton({
               transform: [{ translateY: pressY }],
             },
           ]}>
-          {/* Delicate top specular edge gleam */}
           {!disabled && tone !== 'surface' ? (
             <View
               style={[
@@ -474,10 +439,6 @@ export function TactileButton({
   );
 }
 
-/**
- * Sculpted translucent glass game card resting over the painted world.
- * Features luminous rim borders and physical underside depth.
- */
 export function TactileCard({
   children,
   onPress,
@@ -564,9 +525,6 @@ export function TactileCard({
   );
 }
 
-/**
- * Springy tactile pressable for pills, game nodes, and icon medallions.
- */
 export function BrioPressable({
   children,
   onPress,
@@ -633,9 +591,6 @@ export function BrioPressable({
   );
 }
 
-/**
- * Luminous game energy progress bar with subtle upper specular glass highlight.
- */
 export function ShinyProgressBar({
   progress,
   color,
@@ -689,9 +644,6 @@ export function ShinyProgressBar({
   );
 }
 
-/**
- * Gentle buoyant island hover animation (automatically honors reduced motion).
- */
 export function FloatingBob({
   children,
   amplitude = 4,
@@ -739,9 +691,6 @@ export function FloatingBob({
   );
 }
 
-/**
- * Relic companion badge callout (retains export name for seamless compatibility).
- */
 export function PipCompanion({
   mood = 'happy',
   size = 46,
@@ -793,9 +742,6 @@ export function PipCompanion({
   );
 }
 
-/**
- * Jewel-toned geometric diamond & star celebration burst.
- */
 const JEWEL_CELEBRATION = ['#FF6B57', '#FFD166', '#22D3C5', '#A678FF', '#4CE8C2', '#FF85A1'];
 
 export function ConfettiBurst({
@@ -869,9 +815,6 @@ export function ConfettiBurst({
   );
 }
 
-/**
- * Smooth rolling tabular numeral readout.
- */
 export function AnimatedScore({
   value,
   prefix = '',
@@ -927,9 +870,6 @@ export function AnimatedScore({
   );
 }
 
-/**
- * Playful Daylight ↔ Starlight lantern toggle pill.
- */
 export function ThemeSwitchPill() {
   const t = useBrioTheme();
   const ctx = useOptionalSettings();

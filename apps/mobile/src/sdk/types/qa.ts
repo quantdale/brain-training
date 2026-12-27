@@ -1,13 +1,4 @@
 /**
- * QA force-state hooks contract (constitution §29: "Dangerous QA hooks are
- * unavailable in production builds"; §11 QA instrumentation requirements:
- * fast force-win/force-lose paths where safe).
- *
- * Games implement `QaForceStateHooks` and expose them ONLY in dev builds
- * (e.g. behind `isDevBuild()`); the shared default is a no-op that throws
- * outside dev builds. Production builds must never reference these hooks.
- */
-/**
  * True in development builds. `__DEV__` is provided by the React Native
  * runtime and is `false` in release builds.
  */
@@ -17,6 +8,7 @@ export function isDevBuild(): boolean {
 
 /** Guard for dev-only hooks: throws when invoked outside a dev build. */
 export function assertDevOnly(): void {
+  // SAFETY: QA force-state hooks are strictly dev-only and must fail closed in production builds.
   if (!isDevBuild()) {
     throw new Error('QA force-state hooks are dev-only and must not run in production builds.');
   }
@@ -28,11 +20,8 @@ export function assertDevOnly(): void {
  */
 export interface QaForceStateHooks {
   readonly gameId: string;
-  /** Force an immediate win/completion of the current session. */
   forceWin(): void;
-  /** Force an immediate loss/failure of the current session. */
   forceLose(): void;
-  /** Optional: apply an arbitrary typed state patch (game-defined keys). */
   forceState?(patch: Readonly<Record<string, unknown>>): void;
 }
 

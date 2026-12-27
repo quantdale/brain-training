@@ -61,7 +61,6 @@ describe('Sync conflict resolution determinism', () => {
       label: 'beta',
     };
 
-    // Commutativity: both devices must pick the exact same winner
     assert.deepEqual(resolveLastWriteWins(a, b), resolveLastWriteWins(b, a));
 
     const descriptor: FieldMergeDescriptor<SampleDto> = {
@@ -229,16 +228,14 @@ describe('Game registry resolution & lazy module-surface validation', () => {
     });
 
     try {
-      // Transient import error is NOT cached as a static rejection
       await assert.rejects(() => getValidatedGameModule('memory-canary'), /could not be imported/);
       assert.deepEqual(getRejectedGameIds(), []);
 
-      // Second open retries and succeeds
       const mod = await getValidatedGameModule('memory-canary');
       assert.equal(typeof mod.default, 'function');
       assert.equal(transientCalls, 2);
 
-      // Static surface violation IS cached (silence expected registry console.error)
+      // SAFETY: Silence expected registry rejection console.error output during negative surface-validation assertions and restore in finally.
       const origError = console.error;
       console.error = () => undefined;
       try {
@@ -250,7 +247,6 @@ describe('Game registry resolution & lazy module-surface validation', () => {
       assert.equal(badSurfaceCalls, 1);
       assert.deepEqual(getRejectedGameIds(), ['bad-surface']);
 
-      // Retired tombstones resolve when not in active catalog
       const retired = resolveGameMetadata('memory-sequence-memory');
       assert.equal(retired?.retired, true);
       assert.equal(retired?.supersededByGameId, 'memory');

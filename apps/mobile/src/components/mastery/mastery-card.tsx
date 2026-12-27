@@ -1,9 +1,3 @@
-/**
- * Mastery UI primitives (Campaign 014 W6). Small, self-contained presenters
- * over {@link MasterySummary} — no data fetching here; screens pass summaries
- * from `useMasterySummaries`. First-viewport friendly: compact rows, tier
- * chip + one honest milestone line.
- */
 import { StyleSheet, View } from "react-native";
 
 import { domainKeyFor, SectionHeader } from "@/components/shell";
@@ -18,7 +12,6 @@ import { getGameDefinition } from "@/registry/registry";
 import { MASTERY_TIERS, type MasterySummary } from "@/mastery";
 import { router } from "expo-router";
 
-/** Domain identity dot for a game row; renders nothing for unknown categories. */
 function DomainDot({ domain }: { domain: string }) {
   const scheme = useBrioTheme().dark ? "dark" : "light";
   const key = domainKeyFor(domain);
@@ -32,11 +25,6 @@ interface MilestoneItem {
   summary: MasterySummary;
 }
 
-/**
- * "Closest milestones" strip: the games nearest their next mastery step,
- * ordered by remaining-work heuristic (tier rank desc, then fewest missing
- * strong clears). Tap-through to the game detail screen.
- */
 export function MilestoneStrip({
   items,
   max = 4,

@@ -1,4 +1,3 @@
-// PASS verifies an honest, byte-linked record; missing comparisons do not pass.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { EV, normalPath, loadThemeInventory, checkIndexedImage, resolveTheme, pairThemeStatus } from './theme-evidence.mjs';

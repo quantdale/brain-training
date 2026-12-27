@@ -32,7 +32,6 @@ describe('Tier 2 Smoke: Generated catalog + SQLite mastery & adaptive warm-start
       const db = new AppDatabase(adapter, { now: () => 1_750_000_000_000 });
       await db.profile.ensureExists();
 
-      // Persist 6 sessions (including 2 strong Hard clears) for the canary game
       for (let i = 0; i < 6; i += 1) {
         const isHard = i >= 4;
         await db.sessions.completeSession({
@@ -58,13 +57,11 @@ describe('Tier 2 Smoke: Generated catalog + SQLite mastery & adaptive warm-start
         });
       }
 
-      // SQLite GROUP BY pushdown feeds pure computeMastery() cleanly
       const masteryInput = await db.sessions.getMasteryInputByGame(canary.id);
       assert.ok(masteryInput);
       const summary = computeMastery(masteryInput);
       assert.equal(summary.tier, 'proficient');
 
-      // Cross-session adaptive warm-start reads most recent persisted challengeRating
       const lastCr = await readLastChallengeRating(db, canary.id);
       assert.equal(lastCr, 0.78);
     } finally {

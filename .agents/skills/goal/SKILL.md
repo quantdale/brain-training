@@ -17,7 +17,7 @@ Use `$ARGUMENTS` as the user's goal-mode arguments.
 5. Inspect the current branch/worktree, recent commits, and implementation before changing code.
 6. If the planner prompt is `ACTIVE`, reconcile it against work completed since `Planned-From`, then resume the first genuinely incomplete requirement.
 7. Execute autonomously across the coherent campaign. Preserve existing behavior unless an intentional requirement says otherwise; avoid unrelated rewrites.
-8. Run the prompt's required tests and integration/E2E validation. Never fabricate a pass. Repair introduced Critical/High regressions before completion.
+8. Run the prompt's required tests, `node scripts/check-fast.mjs` (including `validate-comments` — never raise `.agent/comment-budget.json`), and integration/E2E validation. Never fabricate a pass. Repair introduced Critical/High regressions and encode recurring review findings as deterministic lints rather than prose (see `AGENTS.md`).
 9. Update the repository's durable state at meaningful checkpoints and commit/push according to its existing Git policy.
 10. Mark the execution prompt `COMPLETED` only when its acceptance criteria and completion gate are actually satisfied. Mark/document `BLOCKED` only for a genuine blocker.
 11. If no active planner prompt exists, fall back to the repository's native continuation mechanism. If none exists, report that a planner pass is required instead of inventing a major campaign.

@@ -1,11 +1,8 @@
-/** Mechanic-first Spatial/Flexibility artwork. Build-time geometry only. */
 import { PIGMENTS, INK, PAPER, rect, line, path, circle, tile, disc, group, arrow, symbol, label } from './primitives.mjs';
 
 const [GREEN, MINT, GREEN_EDGE] = PIGMENTS.spatial;
 const [PURPLE, LILAC, PURPLE_EDGE] = PIGMENTS.flexibility;
 
-// Important action marks float over both light and dark domain surfaces.
-// A small opaque paper edge preserves their silhouette without SVG filters.
 function action(d, color, width = 4, extra = '') {
   return path(d, 'none', PAPER, width + 3.5, extra) + path(d, 'none', color, width, extra);
 }
@@ -25,9 +22,6 @@ function paperCells(x, y, cols, rows, cell, filled, fill = GREEN) {
 }
 
 function foldMatch() {
-  // One physical sheet mid-fold, not a pair of generic grids. The left half
-  // is raised in perspective; the right half is the kept 2×4 base. Incoming
-  // marks (hollow) occupy exactly the mirrored OR destinations of the flap.
   const base = tile(146, 61, 76, 108, PAPER, 3) +
     [1, 2, 3].map((row) => line(148, 61 + row * 27, 220, 61 + row * 27, '#C4D9CB', 1)).join('') +
     line(184, 63, 184, 167, '#C4D9CB', 1) +
@@ -39,13 +33,10 @@ function foldMatch() {
     return line(74, y, 146, y + 32, '#8CBA9A', 1);
   }).join('') + line(110, 45, 110, 149, '#8CBA9A', 1);
   return base +
-    // A trapezoidal cast shadow and doubled lower edge make the paper lift
-    // legible at card size. Its marks remain visible on the raised face.
     path('M146 63 L217 107 L217 169 L146 169Z', INK, 'none', 0, 'opacity=".12"') +
     path('M74 133 L146 165 L146 171 L74 139Z', '#8CB89C', GREEN_EDGE, 1) +
     path('M74 29 L146 61 L146 165 L74 133Z', '#D7F0E0', GREEN_EDGE, 2) +
     flapGrid +
-    // The leftmost source column maps to the far right of the kept half.
     `<ellipse cx="92" cy="50" rx="9" ry="8" fill="${GREEN}" transform="rotate(24 92 50)"/>` +
     `<ellipse cx="128" cy="118" rx="9" ry="8" fill="${GREEN}" transform="rotate(24 128 118)"/>` +
     line(146, 61, 146, 169, GREEN_EDGE, 3, 'stroke-dasharray="5 5"') +
@@ -63,8 +54,6 @@ function blockShape(blocks, x, y, cell) {
 }
 
 function mentalRotation() {
-  // The asymmetric F pentomino is connected, rotation-distinct and chiral.
-  // Colors stay attached to the blocks through the exact clockwise turn.
   const cyan = '#4CBBD0', gold = '#E9B445';
   const target = [
     { col: 1, row: 0, color: GREEN },
@@ -133,8 +122,6 @@ function colorStroop() {
 }
 
 function cueShift() {
-  // Three independent attribute cues, with shape selected. The two number-
-  // bearing cards disagree in color and number, matching only their shape.
   return disc(111, 47, 19, PAPER) + circle(107, 47, 8, PURPLE) + circle(116, 47, 8, LILAC) +
     circle(160, 47, 24, PURPLE_EDGE) + disc(160, 47, 19, PAPER) + symbol('triangle', 160, 47, 24, PURPLE) +
     disc(209, 47, 19, PAPER) +
@@ -146,7 +133,6 @@ function cueShift() {
 
 function ruleFlip() {
   return rect(107, 56, 106, 115, INK, 9, 'opacity=".14"') +
-    // Hinged lower face and strongly foreshortened lifted upper rule face.
     rect(107, 92, 106, 76, PURPLE_EDGE, 6) +
     rect(111, 96, 98, 68, PURPLE, 4) +
     path('M107 91 L213 91 L202 34 L118 34Z', '#B88CE2', PURPLE_EDGE, 2) +
@@ -165,8 +151,6 @@ function taskSwitch() {
 }
 
 function prismSort() {
-  // Top dual-mode Aurora Rule pill (COLOR / SHAPE), central faceted prism relic,
-  // and LEFT / RIGHT sorting sanctuary bins with an active right-hand route.
   const rulePill = tile(72, 18, 176, 36, PURPLE_EDGE, 18) +
     rect(77, 23, 81, 26, PURPLE, 13) +
     rect(162, 23, 81, 26, PAPER, 13);
@@ -185,15 +169,12 @@ function prismSort() {
 }
 
 function mirrorMosaic() {
-  // A 3x2 stone mosaic on the left reflected symmetrically across a glowing
-  // vertical golden mirror axis onto a 3x2 courtyard board on the right.
   const gold = '#D97706';
   const goldBright = '#FACC15';
   const goldPale = '#FEF08A';
   const stone = '#E4EEE9';
   const leftBoard = tile(24, 58, 118, 86, PAPER, 9);
   const rightBoard = tile(178, 58, 118, 86, PAPER, 9);
-  // 3 cols x 2 rows (index = row * 3 + col)
   const palette = new Map([
     [0, GREEN],
     [2, gold],
@@ -210,12 +191,10 @@ function mirrorMosaic() {
       tiles += rect(lx, ly, 34, 34, color, 5);
       if (idx === 0) tiles += symbol('diamond', lx + 17, ly + 17, 14, MINT);
 
-      // Mirrored column across the vertical axis: col -> 2 - col
       const mCol = 2 - col;
       const rx = 182 + mCol * 38;
       const ry = 64 + row * 38;
       if (idx === 5) {
-        // Highlight one mirrored cell as actively snapping into place.
         tiles += rect(rx, ry, 34, 34, MINT, 5, `stroke="${GREEN_EDGE}" stroke-width="2.5" stroke-dasharray="4 3"`);
       } else {
         tiles += rect(rx, ry, 34, 34, color, 5);

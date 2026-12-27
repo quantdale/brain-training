@@ -1,8 +1,3 @@
-/**
- * Brain Training — Floating Sculpted Game Dock (Web).
- * Matches the native floating dock 1:1 so the painted world horizon glows
- * seamlessly underneath the translucent capsule dock.
- */
 import type { Href } from 'expo-router';
 import {
   TabList,

@@ -1,13 +1,3 @@
-/**
- * Result contract (GAME_SDK.md scoring rule; constitution §15: raw result →
- * normalized performance → expected-difficulty comparison → domain update →
- * overall composite).
- *
- * Games own raw scoring and must convert it through `PerformanceNormalizer`
- * before any shared rating/XP logic runs. Real XP/rating computation is
- * Phase 2 work; the contract ships now with a no-op default so Phase 1 games
- * can already flow results end-to-end.
- */
 import type { DifficultyLevel } from './difficulty';
 import type { GameCategory } from './game-definition';
 
@@ -19,10 +9,8 @@ export type PerformanceScale = '0..1';
 
 /** Normalized performance on a documented scale — the shared result currency. */
 export interface NormalizedPerformance {
-  /** Normalized value on `scale` (for `0..1`: 0 = worst, 1 = best possible). */
   readonly value: number;
   readonly scale: PerformanceScale;
-  /** Optional snapshot of the raw result for diagnostics. */
   readonly raw?: unknown;
 }
 
@@ -30,7 +18,6 @@ export interface NormalizedPerformance {
 export interface NormalizeContext {
   readonly gameId: string;
   readonly difficulty: DifficultyLevel;
-  /** Active (non-paused) session duration in ms. */
   readonly durationMs: number;
 }
 
@@ -53,7 +40,6 @@ export interface RatingDelta {
 export interface XpRatingContext {
   readonly gameId: string;
   readonly difficulty: DifficultyLevel;
-  /** Active (non-paused) session duration in ms. */
   readonly durationMs: number;
 }
 
@@ -66,9 +52,7 @@ export interface XpRatingContext {
  * pre-pipeline behavior.
  */
 export interface XpRatingHook {
-  /** XP awarded for the session (engagement reward; poor attempts still earn some). */
   computeXp(performance: NormalizedPerformance, context: XpRatingContext): number;
-  /** Rating deltas per domain (empty = no change). */
   computeRatingDeltas(performance: NormalizedPerformance, context: XpRatingContext): readonly RatingDelta[];
 }
 

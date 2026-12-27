@@ -1,16 +1,3 @@
-/**
- * `<GameHost>` — shared game screen shell (campaign 010, architecture-debt
- * D1; campaign-024 reference-grade chrome).
- *
- * Every game screen renders through this host, so the intro/session/results
- * chrome is written once and inherits the app-wide design language: a
- * game-world Stage with the identity kicker and name, one rules block, one
- * primary action, and a single-row instrument strip during play.
- *
- * Contracts preserved: pause overlay opacity/focus behaviour, hardware-back
- * interception, dev-only QA panel placement, tutorial completion, and
- * every `testId(gameId, …)` the automation harness depends on.
- */
 import {
   Children,
   createContext,
@@ -53,13 +40,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { getDb } from '@/db';
 import { useWorkoutSessionLaunch } from '@/workout/session-launch-context';
 
-/** Which chrome the host renders around the game's content. */
 export type GameHostView = 'intro' | 'session' | 'results';
 
-/** Host presentation mode: standalone (default) or embedded inside `/workout/[key]`. */
 export type GameHostMode = 'standalone' | 'workout';
 
-/** Workout leg metadata passed to `<GameHost mode="workout">`. */
 export interface WorkoutLegInfo {
   readonly legIndex: number;
   readonly totalLegs: number;
@@ -67,7 +51,6 @@ export interface WorkoutLegInfo {
   readonly onSkipLeg?: () => void;
 }
 
-/** Completion payload forwarded to the continuous workout runner when a leg finishes. */
 export interface WorkoutLegOutcome {
   readonly sessionId: string;
   readonly normalizedResult: number;
@@ -77,13 +60,11 @@ export interface WorkoutLegOutcome {
   readonly accuracy?: number | null;
 }
 
-/** Context payload supplied by `/workout/[key]` so embedded game screens run in workout mode. */
 export interface WorkoutRunnerHostConfig {
   readonly mode: GameHostMode;
   readonly workoutLegInfo?: WorkoutLegInfo;
   readonly onWorkoutLegComplete?: (outcome: WorkoutLegOutcome) => void;
   readonly onWorkoutExit?: () => void;
-  /** When true, the surrounding workout runner is holding an overlay (e.g. exit confirm) and the active leg should stay paused. */
   readonly externalPaused?: boolean;
 }
 
@@ -107,7 +88,6 @@ export function useWorkoutRunnerHost(): WorkoutRunnerHostConfig | null {
   return useContext(WorkoutRunnerHostContext);
 }
 
-/** Context payload shared from `<GameHost>` down to `<GameResults>` (difficulty & session identity). */
 export interface GameHostResultsContextValue {
   readonly difficulty: DifficultyLevel | null;
   readonly sessionId: string | null;
@@ -123,7 +103,6 @@ interface ExtractedResultsProps {
   readonly hasPersistState: boolean;
   readonly persistState?: 'idle' | 'started' | 'succeeded' | 'failed';
   readonly normalizedResult?: number;
-  /** True accuracy percentage (0..100) only when explicitly reported, never fabricated from composite score. */
   readonly accuracy?: number | null;
   readonly xp?: number;
   readonly currency?: number;
@@ -131,11 +110,6 @@ interface ExtractedResultsProps {
   readonly onRetrySave?: () => void | Promise<void>;
 }
 
-/**
- * Search `<GameResults>` children for a genuine `<StatRow label="Accuracy" value="...%" />`
- * so workout leg summaries report true accuracy instead of mislabeling composite
- * `normalizedResult` as Accuracy.
- */
 function extractAccuracyFromChildren(node: ReactNode): number | null {
   for (const child of Children.toArray(node)) {
     if (!isValidElement(child)) continue;
@@ -172,10 +146,6 @@ function normalizeExplicitAccuracy(raw: unknown): number | null {
   return Math.round(Math.min(100, raw));
 }
 
-/**
- * Inspect `GameHost`'s `results` children to read `<GameResults>` persistence
- * and reward props without mounting standalone results chrome in workout mode.
- */
 function extractGameResultsProps(node: ReactNode): ExtractedResultsProps {
   for (const child of Children.toArray(node)) {
     if (!isValidElement(child)) continue;
@@ -224,11 +194,6 @@ function extractGameResultsProps(node: ReactNode): ExtractedResultsProps {
   return { hasPersistState: false };
 }
 
-/**
- * Registry category → domain identity colour key. Categories are player-facing
- * labels ("Logic & Problem Solving"), domain keys are single words, so the
- * mapping is explicit instead of a case-fold that silently misses one.
- */
 const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
   Memory: 'memory',
   Attention: 'attention',
@@ -240,13 +205,6 @@ const DOMAIN_BY_CATEGORY: Record<string, DomainName> = {
   Spatial: 'spatial',
 };
 
-/**
- * HUD score display format: an integer string, matching the board readout
- * (AnimatedNumber rounds by default). Game score math may legitimately
- * produce floats (e.g. fractional speed bonuses); the raw float once leaked
- * into the stage HUD as "Score 144.1511312699999" on device. Non-numeric
- * strings pass through untouched.
- */
 export function formatHudScore(score: string): string {
   return /^-?\d+(\.\d+)?$/.test(score) ? String(Math.round(Number(score))) : score;
 }
@@ -256,14 +214,12 @@ function domainTone(category: string | undefined): DomainName | null {
   return DOMAIN_BY_CATEGORY[category] ?? null;
 }
 
-/** Keep the intro's rule readable at a glance while leaving full detail to the tutorial. */
 function conciseMechanic(description: string | undefined): string | undefined {
   if (description === undefined) return undefined;
   const firstSentence = description.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim();
   return firstSentence && firstSentence.length > 0 ? firstSentence : description;
 }
 
-/** Player-facing label for the selected difficulty on the intro meta strip. */
 const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
   easy: 'Easy',
   normal: 'Normal',
@@ -273,63 +229,31 @@ const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
 };
 
 export interface GameHostProps {
-  /** Stable game id (testIDs, pause overlay spec). */
   readonly gameId: string;
-  /** Existing reducer-owned identity for this core session. The host must not synthesize a substitute. */
   readonly sessionId?: string | null;
-  /** Game description shown on the intro view (optional in game.json). */
   readonly description?: string;
-  /** Top-level view to render; `results` renders `children` verbatim. */
   readonly view: GameHostView;
-  /** True while the session is paused (freezes + obscures the challenge). */
   readonly paused: boolean;
-  /** Intro difficulty selection. */
   readonly difficulty: DifficultyLevel | null;
   readonly onSelectDifficulty: (level: DifficultyLevel) => void;
   readonly onStart: () => void;
-  /** "How to play" — opens the tutorial replay. */
   readonly onHelp: () => void;
-  /** Pause button + hardware-back guard target. */
   readonly onPause: () => void;
   readonly onResume: () => void;
   readonly onQuit: () => void;
-  /** Left slot of the in-session header (round/problem label). */
   readonly header?: React.ReactNode;
-  /** Score line rendered in the in-session header (`Score <value>`). */
   readonly score?: string;
-  /**
-   * Rounds completed / planned, rendered as the HUD progress bar. Games that
-   * do not report progress simply omit it.
-   */
   readonly roundProgress?: { value: number; total: number };
-  /** Estimated reward shown on the intro meta strip (e.g. `up to 40 XP`). */
   readonly rewardHint?: string;
-  /**
-   * Per-game QA panel (built on the shared `QaPanelShell`). Rendered by the
-   * host ONLY behind `isDevBuild()`, in the intro and session views.
-   */
   readonly qaPanel?: React.ReactNode;
-  /**
-   * Placement of the dev-only QA panel in the session view. `'above'` (the
-   * default) renders before the game children so tall boards cannot push the
-   * panel out of the automation-reachable viewport on short screens;
-   * `'below'` renders after them. Production builds never render the panel.
-   */
   readonly qaPanelPosition?: 'above' | 'below';
-  /** Tutorial element; mounted by the host while `tutorialOpen`. */
   readonly tutorial?: React.ReactNode;
   readonly tutorialOpen?: boolean;
-  /** True during an active session: hardware back pauses instead of leaving. */
   readonly interceptBack?: boolean;
-  /** Host mode: `'standalone'` (default) or `'workout'` inside `/workout/[key]`. */
   readonly mode?: GameHostMode;
-  /** Workout leg metadata when `mode === 'workout'`. */
   readonly workoutLegInfo?: WorkoutLegInfo;
-  /** Called once when a workout leg completes and persists (instead of rendering standalone results). */
   readonly onWorkoutLegComplete?: (outcome: WorkoutLegOutcome) => void;
-  /** Called when the player quits from pause in workout mode. */
   readonly onWorkoutExit?: () => void;
-  /** Session body (`view === 'session'`) or results content (`results`). */
   readonly children?: React.ReactNode;
 }
 
@@ -373,19 +297,10 @@ export function GameHost({
   const effectiveOnWorkoutExit = onWorkoutExit ?? runnerContext?.onWorkoutExit;
   const externalPaused = runnerContext?.externalPaused ?? false;
 
-  // iOS has no hardware back: its edge swipe would pop a live session past the
-  // guard above. Read from context because bare harnesses have no navigator.
+  // SAFETY: Disable iOS edge-swipe gesture during active sessions so players cannot pop past the pause guard; read NavigationContext defensively for bare test harnesses.
   const navigation = useContext(NavigationContext);
 
-  // Apply validated route launch preferences (?difficulty=...&skipIntro=1)
-  // once per mount while preserving first-play tutorials. Routed standalone
-  // launches and workout-mode launches default unspecified `initialDifficulty`
-  // to `'adaptive'` while honoring explicit `?difficulty=` overrides (bare
-  // standalone unit test harnesses without NavigationContext or skipIntro
-  // preserve their reducer default).
-  // Defer `onStart()` to a cancellable microtask so parent game screens' own
-  // mount `useEffect` (which opens first-play tutorials) commits and cancels
-  // auto-start first.
+  // INVARIANT: Defer skipIntro auto-start to a cancellable microtask so parent first-play tutorial mount effects commit and cancel auto-start first.
   const effectiveInitialDifficulty: DifficultyLevel | undefined =
     launchParams.initialDifficulty ??
     (isWorkoutMode || navigation !== undefined || launchParams.skipIntro
@@ -419,9 +334,6 @@ export function GameHost({
         return;
       }
     }
-    // Eliminate the redundant Leg-1 `Tutorial -> Begin Leg 1` double-gate in
-    // workout mode: once a player completes or skips a tutorial, transition
-    // straight into play without requiring an extra Begin tap.
     const shouldAutoStartAfterWorkoutTutorial =
       isWorkoutMode && !tutorialOpen && tutorialWasOpenInWorkoutRef.current;
     if (
@@ -453,9 +365,6 @@ export function GameHost({
     onStart,
   ]);
 
-  // Pause/resume active leg when workout runner holds an exit confirmation
-  // overlay so the mounted game preserves its reducer/session state without
-  // overriding a pre-existing manual pause.
   const prevExternalPausedRef = useRef(externalPaused);
   const pausedByExternalRef = useRef(false);
   useEffect(() => {
@@ -477,17 +386,11 @@ export function GameHost({
     }
   }, [externalPaused, view, paused, onPause, onResume]);
 
-  // Latest paused/onPause via refs so each focused Back subscription stays stable.
   const backStateRef = useRef({ paused, onPause });
   useEffect(() => {
     backStateRef.current = { paused, onPause };
   });
 
-  // Dev-only perf seam (campaign 010, debt D4): the first touch on the
-  // session body closes the game-start→first-interaction latency window
-  // opened by `useGameSession.begin()`. Passive observation only —
-  // onTouchStart does not participate in responder negotiation, so child
-  // controls behave unchanged.
   const handleSessionTouchStart = useCallback(() => {
     markGameFirstInteraction(gameId);
   }, [gameId]);
@@ -498,11 +401,9 @@ export function GameHost({
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!backStateRef.current.paused) {
-        // Active session: pause (the overlay becomes the confirm dialog).
         backStateRef.current.onPause();
       }
-      // Consumed in both cases: while paused, only the overlay's explicit
-      // Resume/Quit may proceed — no accidental abandonment (audit B6).
+      // SAFETY: Consume hardware back while active or paused so only explicit Resume/Quit can leave a session.
       return true;
     });
     return () => subscription.remove();
@@ -518,35 +419,16 @@ export function GameHost({
   const categoryLabel = definition?.primaryCategory;
   const gameName = definition?.name ?? gameId;
   const rules = conciseMechanic(description ?? definition?.description);
-  // The intro is always a GameStage. An unregistered id (bare test harness,
-  // renamed game) still gets a valid identity source rather than different
-  // chrome, so the same composition renders in every case.
   const stageGame: GameIdentitySource =
     definition ?? {
       id: gameId,
       name: gameName,
-      // Bare-harness ids have no category; the empty string keeps
-      // getGameIdentity's generic fallback instead of inventing a domain.
       primaryCategory: '' as GameCategory,
       description: rules,
     };
   const identity = getGameIdentity(stageGame);
   const workoutLaunch = useWorkoutSessionLaunch();
-  // 073 §4.2 — the "Game N of M" indicator describes the PLAN's real
-  // position, which comes from the stored workout row, not from the launch
-  // tuple. The tuple is caller-supplied input (deep-link parameters are
-  // validated for shape, not for truth), so a stale or forged leg index must
-  // never be presented as the plan's position.
-  //
-  // A launch-gated effect rather than `useDbData`: that hook resolves the
-  // store unconditionally, and GameHost is rendered by every game screen —
-  // including bare harnesses where no store exists — so an unconditional read
-  // would report a failure for a state that is normal here. The asserted index
-  // stays the documented fallback while the row loads or when no store is
-  // available; the advance path re-reads the store regardless.
-  // The row key is stored WITH the position so a launch change makes the old
-  // value stale by derivation instead of by a state reset inside the effect
-  // (a synchronous `setState` in an effect body cascades renders).
+  // SAFETY: Derive "Game N of M" from the stored workout row rather than caller-supplied route params; store rowKey with position so stale values expire by derivation without setState-in-effect.
   const [stored, setStored] = useState<{ key: string; index: number } | null>(null);
   const launchKey = workoutLaunch?.instanceKey ?? null;
   useEffect(() => {
@@ -561,8 +443,6 @@ export function GameHost({
           setStored({ key: launchKey, index: instance.currentIndex });
         }
       } catch {
-        // Store unavailable (recovery, bare harness): keep the asserted-index
-        // fallback. Presentational only — nothing durable depends on this.
       }
     })();
     return () => {
@@ -577,14 +457,9 @@ export function GameHost({
     workoutLaunch?.gameId === gameId
       ? (storedPosition ?? workoutLaunch.legIndex) + 1
       : null;
-  // The route's ScreenShell owns vertical scrolling. A tutorial must take
-  // the intro's place in that flow: an absolute card contributes no scroll
-  // height and leaves a painted/touchable Start behind its clipped content.
   const showingTutorial = view === 'intro' && tutorialOpen && tutorial !== undefined;
 
-  // Workout mode: intercept `view === 'results'` so standalone `GameResults`
-  // never mounts inside `/workout/[key]`. Instead, inspect the results child's
-  // persistence/reward props and notify the runner once per session.
+  // INVARIANT: Intercept results in workout mode so standalone GameResults never mounts inside /workout/[key], and never mislabel composite normalizedResult as true Accuracy.
   const extractedResults =
     isWorkoutMode && view === 'results'
       ? extractGameResultsProps(children)
@@ -731,8 +606,6 @@ export function GameHost({
           : extractedResults.normalizedResult !== undefined
             ? `Score ${Math.round(extractedResults.normalizedResult * 100)}%`
             : undefined,
-      // Only report true accuracy when explicitly supplied; never mislabel
-      // composite `normalizedResult` as Accuracy.
       accuracy: extractedResults.accuracy ?? null,
     });
   }, [
@@ -771,9 +644,6 @@ export function GameHost({
         accessibilityElementsHidden={paused}
         accessible={false}>
         {view === 'intro' && isWorkoutMode ? (
-          // Change 083 (Task 1.4): concise Leg Ready card for continuous
-          // workout mode. Suppresses standalone "Back to games" and difficulty
-          // chrome while never starting gameplay clocks until Begin Leg N.
           <View style={styles.legReadyWrapper} testID="workout-leg-ready">
             <Card
               variant="raised"
@@ -839,9 +709,6 @@ export function GameHost({
         ) : null}
 
         {view === 'intro' && !isWorkoutMode ? (
-          // Campaign 055: the intro is a game-world Stage — world art leads,
-          // the identity kicker and title follow, then workout context, rules,
-          // difficulty, the Start key and How to play.
           <GameStage
             game={stageGame}
             testID={testId(gameId, 'intro')}
@@ -861,10 +728,6 @@ export function GameHost({
                 </ThemedText>
               ) : null
             }>
-            {/* R3 residual: a cold deep link lands on the intro with an empty
-                navigation stack, so the intro needs its own exit. Routes
-                through the game's standard quit path (safe back to /games),
-                never a bare router.back(). */}
             <Button
               testID={testId(gameId, 'intro-back')}
               label="Back to games"
@@ -935,9 +798,6 @@ export function GameHost({
               accessibilityHint="Begin this game"
               onPress={onStart}
             />
-            {/* While the first-run tutorial is on screen it already explains
-                the game and offers its own demo action, so the replay button
-                would duplicate it in the same viewport. */}
             {tutorialOpen ? null : (
               <Button
                 testID={testId(gameId, 'help')}
@@ -953,8 +813,6 @@ export function GameHost({
         ) : null}
 
         {view === 'session' ? (
-          // Transparent stage container so the painted realm glows around
-          // the floating HUD strip and the sculpted frosted puzzle table.
           <View
             style={styles.stagePanel}
             onTouchStart={handleSessionTouchStart}>
@@ -981,8 +839,6 @@ export function GameHost({
                   }}
                 />
               }>
-              {/* Games that pass a non-string header (custom round chip) keep
-                  the legacy row so their own composition still renders. */}
               {header !== undefined && typeof header !== 'string' ? header : null}
             </SessionHeader>
 
@@ -1054,8 +910,6 @@ export function GameHost({
       </View>}
 
       {(view === 'session' || view === 'results') && sessionId ? (
-        // Read-only correlation marker: keep it in the native hierarchy without
-        // changing layout, accepting input, or adding player-facing content.
         <View
           testID={`${gameId}.session-token.${encodeURIComponent(sessionId)}`}
           nativeID={`${gameId}.host-phase.${view}.tutorial-phase.${tutorialOpen ? 'open' : 'closed'}`}
@@ -1083,12 +937,8 @@ const styles = StyleSheet.create({
     width: 1,
     height: 1,
     pointerEvents: 'none',
-    // Empty/transparent draws nothing. Alpha zero made Android omit this
-    // node from real hierarchy captures, defeating session correlation.
+    // INVARIANT: Avoid opacity: 0 on the 1x1 session correlation marker because Android omits alpha-zero nodes from hierarchy captures.
   },
-  // This is a page in the route's reading flow, not a bottom sheet. Short
-  // steps start at the top; taller steps grow the same accessible scroll range.
-  // ScreenShell supplies the actual safe-area inset.
   tutorialContent: {
     paddingBottom: Spacing.four,
   },
@@ -1149,8 +999,6 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
     marginTop: Spacing.one,
   },
-  // Two-column reward box (reference: pre-game intro promises level + reward
-  // in one hairline-divided strip rather than two competing cards).
   metaStrip: {
     flexDirection: 'row',
     alignItems: 'center',

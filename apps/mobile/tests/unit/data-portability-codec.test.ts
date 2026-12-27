@@ -89,14 +89,12 @@ describe('Canonical JSON & FIPS 180-4 SHA-256', () => {
       '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
     );
 
-    // Streaming in uneven chunks + multibyte UTF-8 emoji must match single-shot hash
     const text = `brain-training-\u{1F9E0}-${'x'.repeat(130)}`;
     const inc = new Sha256();
     inc.update(text.slice(0, 7));
     inc.update(text.slice(7, 25));
     inc.update(text.slice(25));
     const firstDigest = inc.digestHex();
-    // digestHex is non-destructive
     assert.equal(inc.digestHex(), firstDigest);
     assert.equal(firstDigest, sha256Hex(text));
   });
@@ -104,24 +102,20 @@ describe('Canonical JSON & FIPS 180-4 SHA-256', () => {
 
 describe('Backup deserialization gates & forward compatibility', () => {
   it('enforces all 4 independent rejection gates before any mutation', () => {
-    // 1. Malformed JSON / wrong format / non-positive version
     assert.throws(() => parseAndValidateBackup('{not-json'), MalformedBackupError);
     assert.throws(() => parseAndValidateBackup(makeValidEnvelope({ format: 'other' })), MalformedBackupError);
     assert.throws(() => parseAndValidateBackup(makeValidEnvelope({ version: 0 })), MalformedBackupError);
     assert.throws(() => assertBackupTextFits('abcdef', 5), MalformedBackupError);
 
-    // 2. Unsupported future version
     assert.throws(
       () => parseAndValidateBackup(makeValidEnvelope({ version: BACKUP_FORMAT_VERSION + 1 })),
       UnsupportedVersionError,
     );
 
-    // 3. Tampered checksum
     const valid = JSON.parse(makeValidEnvelope()) as Record<string, unknown>;
     valid.createdAt = 1;
     assert.throws(() => parseAndValidateBackup(JSON.stringify(valid)), ChecksumMismatchError);
 
-    // 4. Valid checksum but invalid data section shape
     assert.throws(
       () => parseAndValidateBackup(makeValidEnvelope({ data: { gameSessions: 'not-an-array' } })),
       BackupDataValidationError,
@@ -139,7 +133,6 @@ describe('Backup deserialization gates & forward compatibility', () => {
     budget.note('structural', 'missing section');
     assert.equal(budget.total, 6);
     assert.equal(budget.dropped, 3);
-    // Structural messages survive truncation ahead of noisy row messages
     assert.ok(budget.messages().some((m) => m.includes('missing section')));
 
     const parsed = parseAndValidateBackup(

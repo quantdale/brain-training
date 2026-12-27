@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/** Verify the complete screenshot matrix and its actual image/XML bytes. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';

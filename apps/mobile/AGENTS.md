@@ -59,17 +59,22 @@ Follow this exact order when adding or updating a mini-game's metadata or cover 
    node scripts/validate-provenance.mjs --check
    ```
 
+## Deterministic ESLint Guardrails & Comment Ratchet
+
+`apps/mobile/eslint.config.js` (backed by `apps/mobile/plugins/eslint-guardrails.js`) deterministically enforces the repository's comment allowlist, escape-hatch bans, offline-first network bans, deterministic RNG (`createRng`), ADR-0008 Skia ban, pure game-logic / SDK module boundaries, and zero-sleep test rules with actionable fix messages. When editing mobile files, keep new files at `0` disallowed comments and run `node scripts/validate-comments.mjs --ratchet` after removing legacy comments (see root `AGENTS.md` for full policy; never touch untouched game challenge-identity files purely for comment cleanup).
+
 ## Fast Local Commands & Windows Notes
 
 Run from the repository root unless noted (Node 22 per `.nvmrc`):
 
 ```bash
-node scripts/check-fast.mjs                                # 12 hermetic repo validators (~1.2s)
-node scripts/check-fast.mjs --file <path>                  # impact plan + ESLint
+node scripts/check-fast.mjs                                # 13 hermetic repo validators incl. validate-comments
+node scripts/check-fast.mjs --file <path>                  # impact plan + comment check + targeted ESLint
+node scripts/validate-comments.mjs --ratchet               # permanently lower .agent/comment-budget.json after cleanup
 npm --prefix apps/mobile test                              # Tier 1 fast inner-loop suite (<1s warm)
 npm --prefix apps/mobile run test:smoke                    # Tier 2 milestone smoke suite (SQLite/backup)
 npm --prefix apps/mobile run typecheck                     # incremental tsc --noEmit (~4.9s warm)
-npm --prefix apps/mobile run lint                          # expo lint (app source tree)
+npm --prefix apps/mobile run lint                          # expo lint + local ESLint guardrails
 ```
 
 Use **Tier 1** (`npm --prefix apps/mobile test`) for iterative development loops and **Tier 2** (`npm --prefix apps/mobile run test:smoke`) plus production build (`npm --prefix apps/mobile run build:web`) for milestone sign-off.

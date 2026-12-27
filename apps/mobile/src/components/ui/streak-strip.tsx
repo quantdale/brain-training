@@ -1,11 +1,3 @@
-/**
- * `StreakStrip` — the identity streak element: a 5–7 day dot strip plus a
- * count pill, never a plain text row (owner anti-pattern).
- *
- * States per day: `done` filled accent, `today` ring, `pending` muted. The
- * strip is decorative for assistive tech; the wrapper carries one accessible
- * sentence with the current count and today's state.
- */
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,11 +6,8 @@ import { Radii, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface StreakStripProps {
-  /** Completed consecutive days (>= 0). */
   count: number;
-  /** Days shown in the strip (default 7). */
   days?: number;
-  /** 0-based index of today within the strip; defaults to the last slot. */
   todayIndex?: number;
   testID?: string;
 }

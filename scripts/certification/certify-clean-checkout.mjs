@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Reproducible clean-checkout certification for Campaign 016, extended by
- * Campaign 028 to mirror the CI gate set (secrets boundary, workflow hygiene,
- * production dependency audit, affected-area map sync).
- *
- * Run from the repository root after creating a fresh checkout/worktree:
- *   node scripts/certification/certify-clean-checkout.mjs
- *
- * 076-f campaign prompt section 6.1: the Expo step runs the DECLARED hermetic
- * gate (`scripts/validate-expo-alignment.mjs`). It used to run the network
- * `npx expo-doctor` as a hard gate while `.agent/GOVERNANCE.json` classifies
- * that command as network-dependent, weekly-schedule-only and advisory — "NOT a
- * repository-defect signal; the hermetic expo-alignment gate is the push-path
- * equivalent" — so the composite certified a harsher check than the gate the
- * project declares and could not run offline. The self-test gained four checks
- * that fail closed in both directions (hermetic gate present; network doctor
- * NOT a composite gate; governance classification unchanged; App CI still runs
- * the hermetic gate). No threshold was lowered.
- *
- * The repository has no root package manifest/lockfile. The Expo app is the
- * install boundary, so npm ci and app commands deliberately run in
- * apps/mobile. Root governance/content validators run from the repository
- * root.
- */
-
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -32,55 +7,19 @@ import path from 'node:path';
 const root = process.cwd();
 const app = path.join(root, 'apps', 'mobile');
 
-/**
- * Declared governance/CI OpenSpec gate.
- *
- * This MUST stay byte-identical to the command in `.agent/GOVERNANCE.json`
- * (`openspec-validate-strict`) and `.github/workflows/repository-integrity.yml`.
- * 076-f task 7.2: an older pin here reported a weaker validation than the
- * declared CI gate, so the composite and the gate disagreed. The self-test
- * below asserts the three stay aligned; thresholds are never lowered.
- */
+// INVARIANT: OPENSPEC_GATE_LABEL must stay byte-identical to .agent/GOVERNANCE.json and repository-integrity.yml.
 const OPENSPEC_GATE_LABEL = '@fission-ai/openspec@1.9.0 validate --all --strict';
 const OPENSPEC_GATE_PKG = '@fission-ai/openspec@1.9.0';
 const OPENSPEC_GATE_ARGS = ['validate', '--all', '--strict'];
 
-/**
- * Declared governance/CI Expo gate.
- *
- * 076-f campaign prompt section 6.1: the composite used to run the NETWORK
- * `npx expo-doctor` as a hard gate while the declared CI gate set explicitly
- * does NOT. `.agent/GOVERNANCE.json` puts `expo-doctor` in
- * `networkDependentGates` ("needs https://api.expo.dev/v2/versions/latest;
- * weekly schedule only, tolerated and classified as upstream drift. NOT a
- * repository-defect signal") and in `advisoryOnlyGates`, and its
- * `notACiGate.expo-doctor-21/21` entry says: "Never record `Expo Doctor 21/21`
- * as a push-path result ... Record scripts/validate-expo-alignment.mjs
- * instead."
- *
- * The consequence was that the composite went FAIL on upstream patch drift
- * while the repository-owned Expo gate passed, certifying a different (and
- * harsher) check than the gate the project declares. The composite now runs
- * the HERMETIC declared gate, which answers the repository-owned question
- * ("does the app declare the Expo-family versions its own installed SDK
- * requires?") and cannot go red on an upstream patch release.
- *
- * This is an alignment, not a relaxation: the hermetic gate is strictly the
- * declared one, and the network doctor is recorded as the separate,
- * advisory, weekly-only result it actually is. Jest, audit and OpenSpec
- * thresholds are untouched.
- */
 const EXPO_HERMETIC_GATE = { command: 'node', args: ['scripts/validate-expo-alignment.mjs'] };
 const EXPO_HERMETIC_GATE_LABEL = 'scripts/validate-expo-alignment.mjs';
 const EXPO_NETWORK_GATE_LABEL = 'expo-doctor';
 
 const skipInstall = process.argv.includes('--skip-install');
-// This switch is useful for diagnostics on constrained hosts, but it
-// deliberately makes this invocation non-certifying. A release gate must not
-// report PASS when a required boundary was skipped or could not be validated.
+// INVARIANT: --skip-install marks the run non-certifying so a skipped boundary can never report PASS.
 const nonCertifyingOptions = skipInstall;
 const selfTestMode = process.argv.includes('--self-test');
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
   if (a === '--skip-install' || a === '--self-test') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
@@ -116,16 +55,7 @@ function run(label, command, args, cwd = root, options = {}) {
   return true;
 }
 
-/**
- * Resolve a non-HEAD provenance base (frontier audit `certify-provenance-parity`).
- *
- * `validate-provenance` defaults to `origin/main`; immediately after a push
- * that ref IS HEAD, so `git diff` is empty and the gate passed without doing
- * any work. App CI resolves the real pre-change SHA (`github.event.before` / PR
- * base). Certify mirrors that policy: an explicit `PROVENANCE_BASE_REF` wins,
- * else `origin/main` when it differs from HEAD, else the parent commit; an
- * orphan history with no parent fails closed instead of passing vacuously.
- */
+// INVARIANT: Resolve a non-HEAD provenance base (PROVENANCE_BASE_REF > diverged origin/main > HEAD^) and fail closed on orphan history.
 function resolveProvenanceBase({ envRef = process.env.PROVENANCE_BASE_REF, cwd = root } = {}) {
   const rev = (ref) => {
     const result = spawnSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], {
@@ -151,12 +81,6 @@ function resolveProvenanceBase({ envRef = process.env.PROVENANCE_BASE_REF, cwd =
   return { base: null, source: 'no non-HEAD base resolvable (no parent commit)' };
 }
 
-/**
- * Offline self-test for the provenance-base policy (no repository state
- * required): single-commit history fails closed, `origin/main == HEAD` falls
- * back to the parent, a diverged `origin/main` is preferred, and an explicit
- * env ref wins.
- */
 function selfTest() {
   const failures = [];
   const check = (name, condition, detail) => {
@@ -175,26 +99,21 @@ function selfTest() {
     git(['config', 'user.name', 'certify self-test']);
     commit('first');
 
-    // Orphan history (no parent, no origin/main) → fail closed.
     let resolved = resolveProvenanceBase({ envRef: null, cwd: dir });
     check('single commit fails closed', resolved.base === null, JSON.stringify(resolved));
 
     commit('second');
-    // No origin/main ref: the parent is the only non-HEAD base.
     resolved = resolveProvenanceBase({ envRef: null, cwd: dir });
     check('no origin/main falls back to HEAD^', resolved.base === 'HEAD^', JSON.stringify(resolved));
 
-    // origin/main == HEAD after a push: must still diff against HEAD^.
     git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
     resolved = resolveProvenanceBase({ envRef: null, cwd: dir });
     check('origin/main == HEAD falls back to HEAD^', resolved.base === 'HEAD^', JSON.stringify(resolved));
 
-    // origin/main behind HEAD (local commits not pushed): prefer origin/main.
     commit('third');
     resolved = resolveProvenanceBase({ envRef: null, cwd: dir });
     check('diverged origin/main is preferred', resolved.base === 'origin/main', JSON.stringify(resolved));
 
-    // Explicit env ref wins even when it equals HEAD.
     resolved = resolveProvenanceBase({ envRef: 'HEAD', cwd: dir });
     check('explicit base wins', resolved.base === 'HEAD', JSON.stringify(resolved));
     resolved = resolveProvenanceBase({ envRef: 'does-not-exist', cwd: dir });
@@ -205,11 +124,6 @@ function selfTest() {
     rmSync(dir, { recursive: true, force: true });
   }
 
-  // 076-f task 7.2: the OpenSpec pin must equal the declared governance/CI
-  // gate, or the composite certifies a different (weaker) validation than the
-  // gate the project claims to run. Checked against this file's own source,
-  // `.agent/GOVERNANCE.json` and the Repository Integrity workflow so a drift
-  // in any one of the three fails closed instead of passing vacuously.
   try {
     const selfSource = readFileSync(new URL(import.meta.url), 'utf8');
     check(
@@ -219,7 +133,7 @@ function selfTest() {
     );
     check(
       'self source has no superseded OpenSpec pin',
-      // Built at runtime so this guard does not match its own literal.
+      // INVARIANT: Build the superseded pin at runtime so this guard does not match its own source literal.
       !selfSource.includes(`@fission-ai/openspec@${'1.6.0'}`),
       'found the superseded pre-076-f pin',
     );
@@ -245,14 +159,6 @@ function selfTest() {
     failures.push(`OpenSpec pin alignment check failed — ${error.message}`);
   }
 
-  // 076-f campaign prompt section 6.1: the composite must run the DECLARED
-  // hermetic Expo gate and must NOT hard-gate the network `expo-doctor`.
-  // This is the same class of script-versus-declared-gate contradiction that
-  // the OpenSpec checks above close, and the guard has to fail closed in BOTH
-  // directions: the hermetic gate present, the network doctor absent as a
-  // composite gate. Without the second half the script can silently drift back
-  // to the pre-076-f behaviour that produced a 19/20 composite on upstream
-  // patch drift.
   try {
     const selfSource = readFileSync(new URL(import.meta.url), 'utf8');
     check(
@@ -317,7 +223,6 @@ function assertCleanPrerequisites() {
     }
   }
 
-  // Native folders and dependency trees must not be inherited by this run.
   const forbidden = [
     'node_modules',
     '.expo',
@@ -357,7 +262,6 @@ if (selfTestMode) {
 } else if (root !== path.resolve(root)) {
   fail('unexpected non-absolute working directory');
 } else if (!assertCleanPrerequisites()) {
-  // Keep the failure message above as the actionable result.
 } else {
   const results = [];
   if (skipInstall) {
@@ -368,10 +272,6 @@ if (selfTestMode) {
   results.push(run('task ownership', 'node', ['scripts/validate-task-ownership.cjs']));
   results.push(run('OpenSpec', 'npx', ['--yes', OPENSPEC_GATE_PKG, ...OPENSPEC_GATE_ARGS]));
   results.push(run('registry', 'node', ['scripts/generate-game-registry.mjs', '--check']));
-  // Provenance must diff against a real pre-change base: on a clean pushed
-  // `main`, `origin/main` IS HEAD and the default invocation did no work
-  // (frontier audit `certify-provenance-parity`). Resolve the same class of
-  // base App CI uses, or fail closed when none exists.
   const provenanceBase = resolveProvenanceBase();
   if (!provenanceBase.base) {
     fail(`provenance base unresolved: ${provenanceBase.source}`);
@@ -389,10 +289,6 @@ if (selfTestMode) {
   results.push(run('typecheck', 'npm', ['run', 'typecheck'], app));
   results.push(run('lint', 'npm', ['run', 'lint'], app));
   results.push(run('web export', 'npx', ['expo', 'export', '--platform', 'web'], app));
-  // 076-f campaign prompt section 6.1: run the DECLARED hermetic Expo gate,
-  // not the network doctor. The network doctor remains a weekly-only advisory
-  // CI gate per GOVERNANCE.json; running it here as a hard gate certified a
-  // harsher check than the project declares.
   results.push(run('expo alignment', EXPO_HERMETIC_GATE.command, EXPO_HERMETIC_GATE.args));
   results.push(trackedMutation());
 

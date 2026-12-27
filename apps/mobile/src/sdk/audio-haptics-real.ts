@@ -1,21 +1,3 @@
-/**
- * Real, platform-backed audio/haptics engine (constitution §20).
- *
- * Uses `expo-audio` for short SFX playback and `expo-haptics` for vibration.
- * This module imports those native packages, so it must NOT be imported by the
- * shared SDK barrel or by unit tests directly — only the app-level
- * `AudioHapticsProvider` imports it. Everything else talks to the
- * `AudioHapticsService` interface via `liveAudioHaptics`.
- *
- * Design invariants:
- * - Every method is synchronous and fire-and-forget; audio/haptic latency can
- *   never affect gameplay timing or scoring.
- * - Disabled channels (sfx/haptics off, or globally muted) are no-ops; games
- *   remain fully playable. feedback()/playSfx()/haptic() all short-circuit.
- * - Unsupported platforms (e.g. web without vibration, or a native call that
- *   rejects) are swallowed so a missing capability never crashes gameplay.
- * - Assets are preloaded in `prepare()` and released in `release()`.
- */
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 
@@ -36,7 +18,6 @@ export type SfxAssetMap = Record<SfxName, number>;
 
 export interface AudioHapticsEngineOptions {
   initialSettings?: Partial<AudioHapticsSettings>;
-  /** Canonical sound-name → asset id. Only canonical names need entries. */
   sfxAssets: SfxAssetMap;
 }
 
@@ -70,19 +51,9 @@ function notificationFor(type: HapticType): Haptics.NotificationFeedbackType | n
   }
 }
 
-/**
- * Fire-and-forget a haptic promise, attaching the rejection handler the
- * promise needs (campaign009 audit platform branch). The expo-haptics calls
- * are `async`, so a missing native backend surfaces as an ASYNC rejection —
- * the synchronous try/catch around the call site cannot catch it, and a bare
- * `void promise` would escalate to an unhandled-rejection warning. Attaching
- * `.catch` here keeps the fail-open invariant on every platform (web's
- * vibration fallbacks and permission-less devices included).
- */
+// SAFETY: expo-haptics calls reject asynchronously on unsupported platforms; attach .catch to avoid unhandled rejections and preserve fail-open gameplay.
 function fireAndForgetHaptic(promise: Promise<void>): void {
-  promise.catch(() => {
-    /* platform/hardware lacks the capability: ignore */
-  });
+  promise.catch(() => {});
 }
 
 /**
@@ -131,13 +102,11 @@ export function createAudioHaptics(options: AudioHapticsEngineOptions): AudioHap
         return;
       }
       try {
-        // Expo seek is asynchronous: neither its rejection nor a subsequent
-        // play failure may escape this fire-and-forget capability boundary.
+        // SAFETY: seekTo() is async; swallow rejections so audio failures never escape this fire-and-forget boundary.
         void Promise.resolve(player.seekTo(0)).then(() => {
           if (!disposed && settings.sfxEnabled) player.play();
         }).catch(() => undefined);
       } catch {
-        /* unsupported or not-ready source: ignore */
       }
     },
 
@@ -156,7 +125,6 @@ export function createAudioHaptics(options: AudioHapticsEngineOptions): AudioHap
           fireAndForgetHaptic(Haptics.notificationAsync(notification));
         }
       } catch {
-        /* synchronous failure (module unavailable): ignore */
       }
     },
 
@@ -191,18 +159,12 @@ export function createAudioHaptics(options: AudioHapticsEngineOptions): AudioHap
       }
       prepared = true;
       try {
-        // Respect the iOS hardware silent/mute switch while still mixing with
-        // other audio. Android ignores `playsInSilentMode` and honors
-        // `interruptionMode`; on web expo-audio's `setAudioModeAsync` is a
-        // no-op stub, so this call is intentionally harmless there rather
-        // than branched away (keeps one code path; fail-open via catch).
+        // INVARIANT: Honor iOS silent switch while mixing with other audio; single code path fails open on web.
         await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' });
       } catch {
-        /* audio session configuration is best-effort */
       }
-      // release() can run while the native configuration promise is pending.
+      // SAFETY: release() may run while setAudioModeAsync is pending; do not create players after disposal.
       if (disposed) return;
-      // Preload every known asset so first playback is near-instant.
       for (const name of Object.keys(assets) as SfxName[]) {
         getPlayer(name);
       }
@@ -214,7 +176,6 @@ export function createAudioHaptics(options: AudioHapticsEngineOptions): AudioHap
         try {
           player.remove();
         } catch {
-          /* ignore */
         }
       }
       players.clear();

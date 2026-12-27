@@ -41,7 +41,7 @@ describe('Analytics personal-best chain & rolling-window rates', () => {
     const points = [
       { t: 5 * day, value: 0.85, sessionId: 's4' },
       { t: 1 * day, value: 0.6, sessionId: 's1' },
-      { t: 3 * day, value: 0.6, sessionId: 's2-tie' }, // tie keeps earliest holder
+      { t: 3 * day, value: 0.6, sessionId: 's2-tie' },
       { t: 5 * day, value: 0.7, sessionId: 's3-same-ts-lower' },
       { t: 7 * day, value: 0.92, sessionId: 's5' },
     ];
@@ -82,7 +82,7 @@ describe('Analytics personal-best chain & rolling-window rates', () => {
       makeSession('old', 2 * day),
       makeSession('recent-1', 28 * day),
       makeSession('recent-2', 29 * day),
-      makeSession('future-skew', 45 * day), // must be excluded
+      makeSession('future-skew', 45 * day),
     ];
     const rates = compareRates(sessions, now, '7d');
     assert.equal(rates.recentPerWeek, 2);
@@ -127,7 +127,6 @@ describe('Cosmetics ownership & equipped slot fallback', () => {
   };
 
   it('enforces ownership rules and falls back to slot default when equipped item is unowned', () => {
-    // Equipping an unowned purchased item falls back to slot default
     const unownedEquipped = equipCosmetic({}, 'accent', 'accent-starlight');
     assert.equal(isCosmeticOwned(defs[1], progression, unownedEquipped), false);
     assert.equal(isCosmeticOwned(defs[2], progression, unownedEquipped), true);
@@ -135,7 +134,6 @@ describe('Cosmetics ownership & equipped slot fallback', () => {
     const resolvedUnowned = resolveEquipped(defs, unownedEquipped, progression);
     assert.equal(resolvedUnowned.accent?.id, 'accent-default');
 
-    // Granting ownership makes the equipped cosmetic active and is idempotent
     const owned = grantOwned(grantOwned(unownedEquipped, 'accent-starlight'), 'accent-starlight');
     assert.deepEqual(readCosmeticSettings(owned).owned, ['accent-starlight']);
     const resolvedOwned = resolveEquipped(defs, owned, progression);

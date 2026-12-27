@@ -1,14 +1,3 @@
-// 076-f — check the parent game tasks whose 42-row evidence is UNAFFECTED by the
-// D3 shared-Button disabled-colour repair.
-//
-// evidence/d3-impact.json proves the repair cannot change any rendered pixel of
-// an ENABLED control and cannot change behaviour, so the 40 unaffected rows
-// remain valid evidence for the states they assert. The 2 affected rows were
-// re-observed on the new APK (evidence/d3-affected-games-reobserved.json), so
-// their tasks are checked too, citing the re-observation.
-//
-// Writes a full-line replacement for each matched task, which is far safer than
-// in-place index surgery (that is how the ledger got truncated before).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,8 +13,6 @@ const NL = String.fromCharCode(10);
 const BT = String.fromCharCode(96);
 const code = (s) => BT + s + BT;
 
-// Parent task id -> game id. Only tasks that still get their evidence from the
-// 42-row current-device review are listed here.
 const MAP = [
   ['7.2', 'flexibility-color-stroop'],
   ['7.5', 'flexibility-task-switch'],

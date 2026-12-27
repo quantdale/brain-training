@@ -1,40 +1,4 @@
 #!/usr/bin/env node
-/**
- * workout-journey.mjs — Workout V3 FULL native lifecycle + reward
- * reconciliation driver (Campaign 080 §Phase C).
- *
- * What this proves (and how)
- * --------------------------
- * The previous driver verified only the start/interrupt/resume spine and could
- * not finish a leg. This driver completes the campaign's required journey
- * end-to-end against the REAL installed build:
- *
- *   build identity -> profile/progression baseline -> generated plan verified
- *   -> workout start -> leg 1 played to results -> transition to next leg
- *   -> leg 2 played -> controlled interrupt (process terminate) -> relaunch
- *   -> resume surface -> remaining legs -> workout-complete state ->
- *   reward/XP/coin/quest/achievement reconciliation from the APP DATABASE ->
- *   persistence across one more restart -> one abandoned/quit workout
- *   scenario through the product's own skip path.
- *
- * Evidence model: every step is bound to before/after control inventories and
- * an out-of-band screenshot + hierarchy dump. Reward claims are NOT taken from
- * a screenshot of a celebration screen — they are reconciled from the
- * authoritative SQLite state (game_sessions, xp_awards, currency_ledger,
- * currency_balance, quest_progress, achievement_unlocks, workout_instances),
- * snapshotted through a WAL-consistent copy of the live database.
- *
- * Play is REAL play: the installed release build hides the dev-only force-state
- * QA panels (`isDevOnly`), so a leg ends through genuine play or genuine
- * failure/timeout only. Guided tutorials are cleared by the deterministic
- * family solvers in `tutorial-solver.mjs` (their tier is recorded per step and
- * is never presented as gameplay evidence); gameplay rounds use the shared
- * family action policy in `gameplay-actions.mjs`.
- *
- * Usage: node scripts/qa/workout-journey.mjs [--out FILE] [--legs N]
- *        [--legs-before-interrupt N] [--skip-abandon] [--skip-main]
- * Exit: 0 = journey ran (outcomes recorded), 3 = no device, 2 = usage.
- */
 'use strict';
 
 import { execFileSync } from 'node:child_process';
@@ -54,7 +18,6 @@ const ARTIFACT_ROOT = path.join(REPO_ROOT, 'qa-artifacts', '080', 'workout-v3', 
 const DB_ROOT = path.join(ARTIFACT_ROOT, 'db');
 const PACKAGE = 'com.braintraining.app';
 
-// --- argv ------------------------------------------------------------------
 const argv = process.argv.slice(2);
 let outFile = DEFAULT_OUT;
 let maxLegs = 4;
@@ -70,7 +33,6 @@ for (let i = 0; i < argv.length; i++) {
   else { console.error(`unknown option '${argv[i]}'`); process.exit(2); }
 }
 
-// --- device + tools --------------------------------------------------------
 const SDK = process.env.ANDROID_SDK_ROOT || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk');
 const ADB = path.join(SDK, 'platform-tools', 'adb.exe');
 const SQLITE = path.join(SDK, 'platform-tools', 'sqlite3.exe');
@@ -93,12 +55,6 @@ function adb(sub, opts = {}) {
   } catch (e) { if (opts.tolerant) return ''; throw e; }
 }
 
-// --- observation -----------------------------------------------------------
-/**
- * Parse the UI hierarchy into keyed control nodes. Keys are resource-ids with
- * the package prefix removed, i.e. the app's `gameId.control` semantic surface
- * (`memory.tile.3`, `home-workout-continue`, `math-fast-math.results`, …).
- */
 function dumpControls() {
   adb(['shell', 'uiautomator', 'dump', '/sdcard/bt-workout-dump.xml'], { timeout: 60000, tolerant: true });
   const xml = adb(['shell', 'cat', '/sdcard/bt-workout-dump.xml'], { tolerant: true }) || '';
@@ -107,7 +63,8 @@ function dumpControls() {
   let m = re.exec(xml);
   while (m !== null) {
     const tag = m[0];
-    m = re.exec(xml); // advance FIRST so a `continue` below can never loop
+    // INVARIANT: Advance regex cursor before any continue so the loop cannot stall.
+    m = re.exec(xml);
     const rid = /resource-id="([^"]*)"/.exec(tag)?.[1] || '';
     if (!rid) continue;
     const key = rid.replace(/^com\.braintraining\.app:id\//, '');
@@ -116,8 +73,6 @@ function dumpControls() {
       bounds: bounds ? [+bounds[1], +bounds[2], +bounds[3], +bounds[4]] : null,
       text: /text="([^"]*)"/.exec(tag)?.[1] || '',
       desc: /content-desc="([^"]*)"/.exec(tag)?.[1] || '',
-      // A disabled control still renders and still has bounds; recording the
-      // attribute keeps a no-op tap distinguishable from a missed tap.
       enabled: /enabled="([^"]*)"/.exec(tag)?.[1] !== 'false',
       clickable: /clickable="([^"]*)"/.exec(tag)?.[1] === 'true',
     };
@@ -125,10 +80,6 @@ function dumpControls() {
   return { nodes, xml };
 }
 
-/**
- * Derive the current game's id from the observed `gameId.control` surface and
- * return the solver's observation dialect (suffix-keyed controls).
- */
 function gameView(nodes) {
   const counts = new Map();
   for (const k of Object.keys(nodes)) {
@@ -137,8 +88,6 @@ function gameView(nodes) {
     const gameId = k.slice(0, i);
     counts.set(gameId, (counts.get(gameId) || 0) + 1);
   }
-  // Home/global surfaces (`home-*`, `tab-*`, `results-*`) have no dotted game
-  // prefix; the dominant dotted prefix wins when a game screen is present.
   let gameId = null;
   for (const [g, n] of counts) if (!gameId || n > counts.get(gameId)) gameId = g;
   if (!gameId) return null;
@@ -185,7 +134,6 @@ function screenshot(name) {
   } catch { return null; }
 }
 
-// --- step evidence log -----------------------------------------------------
 const steps = [];
 function recordStep(name, before, after, expect, observed, extra = {}) {
   const shot = screenshot(`step-${String(steps.length).padStart(2, '0')}-${name}`);
@@ -230,7 +178,6 @@ async function step(name, act, expect, extra) {
 
 const has = (n, ...ids) => ids.some((id) => n[id]);
 
-// --- database evidence -----------------------------------------------------
 function sqliteJson(dbFile, sql) {
   try {
     const out = execFileSync(SQLITE, ['-json', dbFile, sql], {
@@ -243,11 +190,6 @@ function sqliteJson(dbFile, sql) {
   }
 }
 
-/**
- * WAL-consistent snapshot of the live app database. The copy runs while the
- * app is idle (between journey steps); the -wal/-shm sidecars are copied with
- * the main file so sqlite3 replays the same committed state the app sees.
- */
 function snapshotDb(tag) {
   fs.mkdirSync(DB_ROOT, { recursive: true });
   for (const ext of ['', '-wal', '-shm']) {
@@ -258,7 +200,7 @@ function snapshotDb(tag) {
     try {
       execFileSync(ADB, ['-s', SERIAL, 'pull', `/sdcard/bt-journey${ext}.db`, local + ext],
         { timeout: 60000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch { /* sidecars may be absent */ }
+    } catch { }
   }
   const summary = {
     tag,
@@ -290,9 +232,6 @@ function reconcile(pre, post) {
   const newLedger = (post.currencyLedger || []).filter((r) => !preLedger.has(r.id));
   const newXp = (post.xpAwards || []).filter((r) => !preXp.has(r.id));
 
-  // Idempotency probes: the schema forbids duplicate operation_id and forbids
-  // UPDATE/DELETE on the ledgers, but the journey also CHECKS that the run did
-  // not double-credit the same session with the same reason.
   const dupOpIds = Object.entries(
     (post.currencyLedger || []).reduce((m, r) => {
       if (r.operation_id) m[r.operation_id] = (m[r.operation_id] || 0) + 1;
@@ -324,8 +263,6 @@ function reconcile(pre, post) {
     newXpAwards: newXp.map((r) => ({ id: r.id, amount: r.amount, reason: r.reason, source: r.source })),
     questProgressAfter: post.questProgress,
     achievementUnlocksAfter: post.achievementUnlocks,
-    // Row-level quest/achievement deltas: WHICH quests moved, not just that
-    // something did. Rows are captured in stable (rowid) order.
     questProgressDelta: (post.questProgress || []).filter((r, i) =>
       JSON.stringify(r) !== JSON.stringify((pre.questProgress || [])[i])),
     achievementUnlocksDelta: (post.achievementUnlocks || []).filter((r, i) =>
@@ -338,13 +275,6 @@ function reconcile(pre, post) {
   };
 }
 
-// --- leg gameplay ----------------------------------------------------------
-/**
- * Play ONE workout leg until the game reaches its results surface. Tutorial
- * demos (if this player has not seen the game) are cleared by the deterministic
- * family solvers; gameplay rounds use the shared family action policy. Both
- * are REAL taps on OBSERVED controls. Returns how the leg ended.
- */
 async function playLeg(legIndex, budgetIterations = 80) {
   console.log(`[workout] playing leg ${legIndex} (budget ${budgetIterations} iterations)`);
   const tutorialSolveLog = [];
@@ -362,8 +292,6 @@ async function playLeg(legIndex, budgetIterations = 80) {
     const { nodes } = dumpControls();
     const view = gameView(nodes);
     if (!view) {
-      // No game surface: results may be up (global `results-*` keys) or we are
-      // back on Home. Either way the leg loop is done.
       if (has(nodes, 'results-workout-complete') || has(nodes, 'home-title')) {
         return { ended: 'no-game-surface', iteration: i, tutorialSolveLog, gameplayLog };
       }
@@ -373,12 +301,10 @@ async function playLeg(legIndex, budgetIterations = 80) {
     lastGameId = view.gameId;
     const c = view.controls;
 
-    // Results surface reached?
     if (Object.keys(c).some((k) => /^results$|^results[.\-]/.test(k)) || c['workout-complete']) {
       return { ended: 'results', gameId: view.gameId, iteration: i, tutorialSolveLog, gameplayLog };
     }
 
-    // Tutorial surface? solve it with the family solver (tier recorded).
     const tutorialUp = Object.keys(c).some((k) => /^tutorial/.test(k));
     if (tutorialUp) {
       const obsView = solverView(view);
@@ -421,10 +347,6 @@ async function playLeg(legIndex, budgetIterations = 80) {
       continue;
     }
 
-    // Gameplay round: shared family action policy. The used-control set is
-    // keyed to the OBSERVED round counter (same policy as the sweep): a new
-    // round re-opens every control, and a stale used-set would otherwise make
-    // ordered/sequence answers unplayable after their first attempt.
     const roundControl = Object.keys(c).find((x) => /^round\.\d+$/.test(x));
     const roundNow = roundControl ? Number(roundControl.split('.')[1]) : null;
     if (lastRound !== null && roundNow !== null && roundNow !== lastRound) tappedThisRound.clear();
@@ -436,7 +358,6 @@ async function playLeg(legIndex, budgetIterations = 80) {
       gameplayLog.push({ iteration: i, round: roundNow, target: action.target, executed: ok });
       await sleep(1100);
     } else {
-      // Passive / timed stimulus: wait and observe. NOT counted as input.
       gameplayLog.push({ iteration: i, round: roundNow, target: null, executed: false, passive: true });
       await sleep(1400);
     }
@@ -444,7 +365,6 @@ async function playLeg(legIndex, budgetIterations = 80) {
   return { ended: 'budget-exhausted', iteration: budgetIterations, gameId: lastGameId, tutorialSolveLog, gameplayLog };
 }
 
-// --- screens ---------------------------------------------------------------
 function currentProgressText(nodes) {
   return nodes['home-workout-progress'] ? (nodes['home-workout-progress'].text || '') : null;
 }
@@ -455,12 +375,10 @@ function planFromUi(nodes) {
     .map((k) => ({ gameId: k.replace('home-workout-game-', ''), label: nodes[k].desc || nodes[k].text || '' }));
 }
 
-// --- main ------------------------------------------------------------------
 (async function main() {
   console.log(`[workout] serial=${SERIAL} legs=${maxLegs} interruptAfter=${legsBeforeInterrupt}`);
   fs.mkdirSync(ARTIFACT_ROOT, { recursive: true });
 
-  // 0. Build identity (device + source) — evidence must name the build it ran on.
   const apkPath = adb(['shell', 'pm', 'path', PACKAGE]).trim().split('package:')[1] || '';
   const apkBuf = execFileSync(ADB, ['-s', SERIAL, 'exec-out', 'cat', apkPath], {
     encoding: 'buffer', timeout: 120000, windowsHide: true, maxBuffer: 128 * 1024 * 1024,
@@ -478,10 +396,8 @@ function planFromUi(nodes) {
   };
   console.log(`[workout] build ${buildIdentity.apkSha256.slice(0, 16)}… version ${buildIdentity.versionName} (${buildIdentity.versionCode})`);
 
-  // 1. Baseline state (database + UI).
   const pre = snapshotDb('pre');
 
-  // Main-journey outputs (null in --abandon-only mode).
   let uiPlan = [];
   let activeInstance = null;
   let plannedLegs = [];
@@ -490,10 +406,6 @@ function planFromUi(nodes) {
   let post = null;
   let reconciliation = null;
   let persistence = null;
-  // Every mode starts from a KNOWN app state: launch (or re-launch) to Home.
-  // The abandon-only mode once ran against a closed app (the previous run's
-  // exit ladder had left the launcher in front) and every step recorded the
-  // launcher — a harness artifact, not app evidence.
   await step('cold-start-home', async () => {
     adb(['shell', 'am', 'force-stop', PACKAGE]);
     await sleep(1500);
@@ -508,13 +420,8 @@ function planFromUi(nodes) {
   try {
     plannedLegs = activeInstance ? JSON.parse(activeInstance.game_ids_json) : [];
   } catch {
-    // A malformed plan row is a FINDING, not a crash: the journey records the
-    // disagreement below and continues to exercise the visible plan.
     plannedLegs = [];
   }
-  // The Home plan surface is a WINDOW onto the plan ("up now" / "up next"),
-  // not the full list, so the honest check is: the visible window matches the
-  // head of the durable plan, in order.
   const uiPlanIds = uiPlan.map((p) => p.gameId);
   planAgreement = {
     uiPlan: uiPlanIds,
@@ -542,7 +449,6 @@ function planFromUi(nodes) {
 
     if (outcome.ended !== 'results') break;
 
-    // Transition to the next leg (or the workout-complete state).
     const isLastBeforeInterrupt = leg === legsBeforeInterrupt && !interrupted && leg < maxLegs;
     const advance = dumpControls().nodes;
     const advanceView = gameView(advance);
@@ -577,16 +483,14 @@ function planFromUi(nodes) {
       || Object.keys(n).some((k) => /\.screen$/.test(k) || /\.intro$/.test(k) || /\.results$/.test(k)),
       { workoutProgressAtResults, advanceControl: nextKey || finishKey || null });
 
-    if (finishKey && !nextKey) break; // workout finished at the results screen
+    if (finishKey && !nextKey) break;
   }
 
-  // 2. Completion evidence + reward reconciliation.
   post = snapshotDb('post');
   reconciliation = reconcile(pre, post);
   await step('completion-evidence', null, (n) =>
     has(n, 'results-workout-complete', 'home-workout-complete-panel', 'home-workout-complete'));
 
-  // 3. Persistence across one more restart.
   await step('persistence-restart', async () => {
     adb(['shell', 'am', 'force-stop', PACKAGE]);
     await sleep(2000);
@@ -603,16 +507,6 @@ function planFromUi(nodes) {
 
   }
 
-  // 4. Abandoned/quit workout scenario. The daily skip control is bound to
-  //    TODAY's daily instance (use-workout `skipCurrentLeg` reads
-  //    `getByDate(date)`), and today's daily is already completed, so the
-  //    exercised path is the product's QUIT route on an in-progress TEMPLATE
-  //    workout: start it, walk away before playing, and prove the walk-away is
-  //    safe — no phantom rewards, resumable after restart. The skip control's
-  //    disabled state + hint are recorded as the documented skip boundary.
-  // uiautomator only reports VISIBLE nodes on this app's scroll views (a
-  // scrolled-away `home-title` is absent from the dump), so every Home
-  // interaction targets its control by scrolling until it is in the window.
   const scrollUntil = async (keyRe, maxSwipes = 4) => {
     for (let i = 0; i < maxSwipes; i++) {
       const n = dumpControls().nodes;
@@ -622,8 +516,6 @@ function planFromUi(nodes) {
     }
     return dumpControls().nodes;
   };
-  // Home is PROVEN by the tab bar or any Home section — `home-title` alone is
-  // scroll-position dependent and produced false negatives.
   const isHome = (n) => n['tab-home'] || n['home-title'] || n['home-workout-templates']
     || n['home-workout-list'] || n['home-workout-history'] || n['home-workout-complete-panel'];
   let abandon = null;
@@ -631,14 +523,10 @@ function planFromUi(nodes) {
     const t0 = snapshotDb('abandon-pre');
     await step('abandon-select-template', async () => {
       const n = await scrollUntil(/^home-workout-template-(?!row|start|selected|details)/);
-      // Chip ids are `home-workout-template-<templateId>`. Deterministic pick:
-      // the alphabetically first chip.
       const chip = Object.keys(n).filter((k) => /^home-workout-template-/.test(k)
         && !/-(row|start|selected|details)$/.test(k) && n[k].bounds).sort()[0];
       if (chip) tap(n[chip]);
       await sleep(2000);
-      // The selected-details + start surfaces render BELOW the chips row; the
-      // expectation must see them, so scroll them into the window explicitly.
       await scrollUntil(/home-workout-template-start/);
     }, (n) => has(n, 'home-workout-selected', 'home-workout-focus', 'home-workout-template-start'));
     await step('abandon-start-template', async () => {
@@ -648,8 +536,6 @@ function planFromUi(nodes) {
       await sleep(3500);
     }, (n) => Object.keys(n).some((k) => /\.(workout-context|intro|screen)$/.test(k))
       || has(n, 'home-workout-continue'));
-    // Walk away WITHOUT playing: intro-back first, else Back -> pause-quit
-    // ladder. Never blind-double-Back (that closes the app).
     await step('abandon-quit-workout', async () => {
       for (let i = 0; i < 4; i++) {
         const n = dumpControls().nodes;
@@ -668,8 +554,6 @@ function planFromUi(nodes) {
         }
       }
     }, (n) => !!isHome(n));
-    // The daily skip control's CURRENT boundary is recorded (control + hint +
-    // enabled state): with today's daily completed it is honestly disabled.
     await step('abandon-skip-boundary', async () => {
       await scrollUntil(/home-workout-skip/, 5);
     }, null, { note: 'skip is daily-only (use-workout skipCurrentLeg -> getByDate(date)); recorded, not asserted' });
@@ -680,10 +564,6 @@ function planFromUi(nodes) {
       await sleep(5000);
     }, (n) => !!isHome(n), { note: 'walk-away must leave the template workout resumable, with no phantom rewards' });
     const t1 = snapshotDb('abandon-post');
-    // SKIP attribution: compare the TEMPLATE instance rows (keys containing
-    // '::') by identity, not the whole table — the table legitimately changed
-    // when the template instance was CREATED, and calling that a recorded skip
-    // would be a false claim.
     const templateRows = (rows) => (rows || []).filter((r) => String(r.date).includes('::'));
     const t0Templates = new Map(templateRows(t0.workoutInstances).map((r) => [r.date, r]));
     const templateChanges = templateRows(t1.workoutInstances).map((r) => {
@@ -704,15 +584,11 @@ function planFromUi(nodes) {
       sessionsAdded: (t1.gameSessions || []).length - (t0.gameSessions || []).length,
       ledgerAdded: (t1.currencyLedger || []).length - (t0.currencyLedger || []).length,
       xpAwardsAdded: (t1.xpAwards || []).length - (t0.xpAwards || []).length,
-      // A walk-away with zero play must land zero rewards; anything else is a
-      // FINDING, and the counts above are the exact evidence either way.
       noPhantomRewards: (t1.gameSessions || []).length === (t0.gameSessions || []).length
         && (t1.currencyLedger || []).length === (t0.currencyLedger || []).length
         && (t1.xpAwards || []).length === (t0.xpAwards || []).length,
       workoutInstancesAfter: t1.workoutInstances,
     };
-    // Final state is RECORDED, not asserted: the honest evidence is the DB
-    // diff above plus the visible history/status surface.
     await step('abandon-final-state', null, null);
   }
 

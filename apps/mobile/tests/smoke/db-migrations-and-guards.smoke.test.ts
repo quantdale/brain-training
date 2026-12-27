@@ -25,17 +25,14 @@ describe('Tier 2 Smoke: SQLite migrations, WAL invariants, and append-only trigg
       await runMigrations(adapter);
       assert.equal(await getSchemaVersion(adapter), SCHEMA_VERSION);
 
-      // Re-running migrations is a safe no-op
       await runMigrations(adapter);
       assert.equal(await getSchemaVersion(adapter), SCHEMA_VERSION);
 
-      // Connection invariants hold on file-backed DB (WAL, foreign_keys=1)
       const journal = await adapter.get<{ journal_mode: string }>('PRAGMA journal_mode');
       assert.equal(journal?.journal_mode.toLowerCase(), 'wal');
       const fk = await adapter.get<{ foreign_keys: number }>('PRAGMA foreign_keys');
       assert.equal(fk?.foreign_keys, 1);
 
-      // Append-only triggers block UPDATE/DELETE on currency_ledger
       await adapter.run(
         'INSERT INTO currency_ledger (amount, reason, session_id, created_at) VALUES (?, ?, ?, ?)',
         [25, 'smoke_credit', null, 1_750_000_000_000],
@@ -49,10 +46,8 @@ describe('Tier 2 Smoke: SQLite migrations, WAL invariants, and append-only trigg
         /append-only|ABORT/i,
       );
 
-      // ensureSchemaGuards heals a missing trigger idempotently
       await ensureSchemaGuards(adapter);
 
-      // Opening a newer schema version fails closed
       await assert.rejects(
         () => runMigrations(adapter, { targetVersion: SCHEMA_VERSION - 1 }),
         /newer than supported/,
@@ -67,7 +62,7 @@ describe('Tier 2 Smoke: SQLite migrations, WAL invariants, and append-only trigg
     const adapter = createNodeSqliteAdapter(':memory:');
     try {
       await initializeConnection(adapter);
-      // Migrate to v10 (before v11 integer-storage triggers and v14 backfill)
+      // INVARIANT: Seed the legacy REAL row at v10 before v11 integer-storage triggers reject non-integer writes.
       await runMigrations(adapter, { targetVersion: 10 });
       await adapter.run(
         `INSERT INTO game_sessions
@@ -88,17 +83,16 @@ describe('Tier 2 Smoke: SQLite migrations, WAL invariants, and append-only trigg
           35,
           1_750_000_000_000,
           1_750_000_030_000,
-          30_000.4, // legacy REAL value
+          30_000.4,
         ],
       );
 
-      // Migrate up to v13 (v11 triggers now active while legacy REAL row exists)
+      // INVARIANT: Pause at v13 so v11 integer-storage triggers are active while the legacy REAL row still awaits normalization before v14 backfill.
       await runMigrations(adapter, { targetVersion: 13 });
       const report = await normalizeLegacyIntegerStorage(adapter);
       assert.equal(report.applicable, true);
       assert.equal(report.normalizedRows, 1);
 
-      // Complete migration through v14..SCHEMA_VERSION cleanly
       await runMigrations(adapter);
       assert.equal(await getSchemaVersion(adapter), SCHEMA_VERSION);
       const row = await adapter.get<{ duration_ms: number; t: string }>(

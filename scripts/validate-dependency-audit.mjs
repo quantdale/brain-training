@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Production dependency-audit gate (Campaign 027, spec `tooling-ci` R2).
- *
- * Runs `npm audit --json --omit=dev` in the mobile app package and fails
- * (exit 1) on any advisory affecting a production-tree dependency at
- * moderate+ severity that is not explicitly accepted in the reviewed
- * allowlist (scripts/certification/dependency-audit-allowlist.json).
- *
- * Why an allowlist at all: the `--omit=dev` tree still contains Expo's
- * Node-side CLI/prebuild/Metro toolchain (it hangs off the `expo` runtime
- * package), so tree membership alone cannot distinguish "ships in the app
- * bundle" from "executes on developer/CI machines only". Every accepted
- * entry names one package + one advisory id and carries a rationale and a
- * classification; a NEW advisory on the same package does NOT inherit the
- * acceptance and still fails.
- *
- * Fail-closed contract (never a silent pass):
- *   - exit 0  PASS    — no unallowlisted moderate+ production advisories
- *   - exit 1  FAIL    — at least one unallowlisted moderate+ advisory
- *   - exit 2  BLOCKED — audit or allowlist cannot be read/parsed, or an
- *                       advisories' dependency chain cannot be resolved
- *
- * `--self-test` exercises the classifier offline with synthetic audit JSON
- * (no network). `--offline` skips the network but still classifies BLOCKED.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -34,17 +9,11 @@ const DEFAULT_PACKAGE_DIR = path.join(ROOT, 'apps', 'mobile');
 const DEFAULT_ALLOWLIST = path.join(ROOT, 'scripts', 'certification', 'dependency-audit-allowlist.json');
 const MODERATE_PLUS = new Set(['moderate', 'high', 'critical']);
 
-/** Extract a GHSA id from either an allowlist entry or an advisory URL. */
 export function advisoryId(value) {
   const m = /GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}/i.exec(String(value ?? ''));
   return m ? m[0].toLowerCase() : null;
 }
 
-/**
- * Classifications the allowlist policy recognizes (campaign 028). Any other
- * string is a schema error: an unclassified waiver is exactly the silent
- * acceptance the reviewed-allowlist policy exists to prevent.
- */
 export const KNOWN_CLASSIFICATIONS = new Set([
   'build-dev-toolchain',
   'runtime-accepted-debt',
@@ -55,22 +24,12 @@ function parseIsoDate(value) {
   return Date.parse(value);
 }
 
-/**
- * True when a `runtime-accepted-debt` entry's acceptance has expired (or its
- * expiry is unparseable/absent — the schema gate rejects those separately).
- * Expired acceptance never matches an advisory: the entry must be renewed or
- * the advisory fixed. `nowMs` is injectable so self-tests are deterministic.
- */
 export function isExpiredAcceptance(entry, nowMs = Date.now()) {
   if (!entry || entry.classification !== 'runtime-accepted-debt') return false;
   const expiry = parseIsoDate(entry.expires);
   return !Number.isFinite(expiry) || expiry <= nowMs;
 }
 
-/**
- * Parse raw `npm audit --json` stdout. Malformed, empty, error-only, or
- * vulnerabilities-missing payloads are BLOCKED by the caller, never PASS.
- */
 export function parseAuditJson(text) {
   if (typeof text !== 'string' || !text.trim()) {
     return { ok: false, reason: 'npm audit produced no output' };
@@ -93,7 +52,6 @@ export function parseAuditJson(text) {
   return { ok: true, audit: data };
 }
 
-/** Parse and schema-check the reviewed allowlist. Returns `{ok, entries|reason}`. */
 export function parseAllowlist(raw) {
   let data = raw;
   if (typeof data === 'string') {
@@ -147,24 +105,12 @@ export function parseAllowlist(raw) {
   return { ok: true, entries: data.allowlist };
 }
 
-/**
- * Classify a parsed audit against the allowlist. Advisories are resolved
- * through `via` chain strings so a transitive dependent (e.g. `metro` via
- * `image-size`) is accepted only when the root advisory it resolves to is
- * itself allowlisted. A `runtime-accepted-debt` match whose expiry has passed
- * is a VIOLATION, never an acceptance (campaign 028). Returns
- * `{status: 'pass'|'fail'|'blocked', ...}`.
- */
 export function classifyAudit(audit, entries, options = {}) {
   const nowMs = options.now ?? Date.now();
   if (!audit || typeof audit !== 'object' || !audit.vulnerabilities || typeof audit.vulnerabilities !== 'object') {
     return { status: 'blocked', reason: 'audit payload is missing the vulnerabilities map', accepted: [], violations: [] };
   }
   const vulnerabilities = audit.vulnerabilities;
-  // Reachability is a fixed point over the `via` graph, not per-path DFS:
-  // npm reports real cycles (`metro` -> `metro-config` -> `metro`), so a
-  // path-scoped traversal both truncates siblings and poisons memoized
-  // results. Sets only grow toward a finite union, so this terminates.
   const advisoryKey = (a) => `${a.package}@${a.id}`;
   const reachable = new Map();
   const unresolvedEdges = new Map();
@@ -223,7 +169,7 @@ export function classifyAudit(audit, entries, options = {}) {
       continue;
     }
     for (const adv of advisories) {
-      if (!MODERATE_PLUS.has(adv.severity)) continue; // below the gate threshold
+      if (!MODERATE_PLUS.has(adv.severity)) continue;
       if (!adv.id) {
         unresolved.push(`${name} -> ${adv.package} (advisory has no GHSA id)`);
         continue;
@@ -233,8 +179,7 @@ export function classifyAudit(audit, entries, options = {}) {
         (entry) => entry.package === adv.package && advisoryId(entry.advisory) === adv.id,
       );
       if (match && isExpiredAcceptance(match, nowMs)) {
-        // The waiver itself has expired: the advisory is effectively
-        // unallowlisted. Fail closed and name the expired acceptance.
+        // INVARIANT: Expired acceptance waivers fail closed as unallowlisted violations.
         if (!seenViolation.has(key)) {
           seenViolation.add(key);
           violations.push({
@@ -266,11 +211,9 @@ export function classifyAudit(audit, entries, options = {}) {
   return { status: violations.length ? 'fail' : 'pass', accepted, violations, reason: null };
 }
 
-/** Run the real network audit. Never throws; failures are BLOCKED data. */
 export function runNpmAudit(packageDir, spawn = spawnSync) {
   const windows = process.platform === 'win32';
-  // Windows needs cmd.exe for npm.cmd. The command text is fixed; the package
-  // path travels only through cwd, never through shell arguments.
+  // SAFETY: Windows requires cmd.exe for npm.cmd; command text is constant and packageDir passes only via cwd.
   const result = spawn(windows ? 'cmd.exe' : 'npm', windows
     ? ['/d', '/s', '/c', 'npm.cmd audit --json --omit=dev']
     : ['audit', '--json', '--omit=dev'], {
@@ -299,7 +242,7 @@ export function runNpmAudit(packageDir, spawn = spawnSync) {
 export function statusToExit(status) {
   if (status === 'pass') return 0;
   if (status === 'fail') return 1;
-  return 2; // blocked
+  return 2;
 }
 
 function loadAllowlist(file) {
@@ -307,7 +250,6 @@ function loadAllowlist(file) {
   return parseAllowlist(fs.readFileSync(file, 'utf8'));
 }
 
-// ——— Self-test: classifier semantics on synthetic audits (no network)
 function selfTest() {
   let pass = 0;
   let fail = 0;
@@ -324,14 +266,12 @@ function selfTest() {
   const devEntry = { package: 'devpkg', advisory: DEV, classification: 'build-dev-toolchain', rationale: 'fixture dev toolchain' };
   const allow = [devEntry];
 
-  // Production advisory => FAIL.
   const prod = classifyAudit(auditOf({
     prodpkg: { severity: 'moderate', via: [adv('GHSA-dddd-eeee-ffff', 'prodpkg', 'moderate')] },
   }), allow);
   expect(prod.status === 'fail' && prod.violations.length === 1, 'production advisory fails');
   expect(statusToExit(prod.status) === 1, 'production advisory exit 1');
 
-  // Allowlisted dev advisory => PASS, with the acceptance recorded.
   const dev = classifyAudit(auditOf({
     devpkg: { severity: 'moderate', via: [adv(DEV, 'devpkg', 'moderate')] },
   }), allow);
@@ -339,32 +279,27 @@ function selfTest() {
   expect(dev.accepted[0].rationale === 'fixture dev toolchain', 'acceptance carries rationale');
   expect(statusToExit(dev.status) === 0, 'pass exit 0');
 
-  // Transitive via chain resolves to the allowlisted root advisory.
   const chain = classifyAudit(auditOf({
     rootpkg: { severity: 'high', via: [adv(DEV, 'rootpkg', 'high')] },
     childpkg: { severity: 'high', via: ['rootpkg'] },
   }), [{ ...devEntry, package: 'rootpkg' }]);
   expect(chain.status === 'pass' && chain.accepted.length === 1, 'allowlisted root covers its via-chain dependents');
 
-  // Precision: a NEW advisory on an allowlisted package still fails.
   const newAdv = classifyAudit(auditOf({
     devpkg: { severity: 'moderate', via: [adv(NEW, 'devpkg', 'moderate')] },
   }), allow);
   expect(newAdv.status === 'fail' && newAdv.violations.length === 1, 'new advisory on allowlisted package still fails');
 
-  // One unallowlisted advisory in a mixed via list still fails the package.
   const mixed = classifyAudit(auditOf({
     devpkg: { severity: 'high', via: [adv(DEV, 'devpkg', 'moderate'), adv(NEW, 'devpkg', 'high')] },
   }), allow);
   expect(mixed.status === 'fail' && mixed.violations.length === 1, 'partially allowlisted via list fails');
 
-  // Below-threshold severities pass without an allowlist entry.
   const low = classifyAudit(auditOf({
     lowpkg: { severity: 'low', via: [adv('GHSA-1111-2222-3333', 'lowpkg', 'low')] },
   }), []);
   expect(low.status === 'pass' && low.violations.length === 0, 'low severity is below the gate threshold');
 
-  // Malformed / absent / error audits are BLOCKED, never silently passed.
   expect(parseAuditJson('').ok === false, 'empty audit output blocked');
   expect(parseAuditJson('npm ERR! network').ok === false, 'non-JSON audit output blocked');
   expect(parseAuditJson('null').ok === false, 'null audit JSON blocked');
@@ -378,7 +313,6 @@ function selfTest() {
   }), allow);
   expect(unresolvedChain.status === 'blocked', 'unresolvable via chain blocks');
 
-  // T09: one resolved advisory never excuses another unresolved graph edge.
   for (const waived of [false, true]) {
     for (const cyclic of [false, true]) {
       const mixedChain = classifyAudit(auditOf({
@@ -397,9 +331,6 @@ function selfTest() {
     a: { severity: 'high', via: ['b'] }, b: { severity: 'high', via: ['a'] },
   }), []).status === 'blocked', 'rootless cycle remains blocked');
 
-  // Allowlist schema: version + reviewedAt at the top level; every entry needs
-  // package + GHSA + a KNOWN classification + rationale; runtime-accepted-debt
-  // additionally requires a future expiry and a tracking follow-up.
   const allowDoc = (entries) => JSON.stringify({ version: 1, reviewedAt: '2026-09-13', allowlist: entries });
   const debtEntry = (over = {}) => ({
     package: 'debtpkg',
@@ -425,7 +356,6 @@ function selfTest() {
   expect(parseAllowlist(allowDoc([devEntry])).ok === true, 'well-formed allowlist ok');
   expect(parseAllowlist(allowDoc([debtEntry()])).ok === true, 'well-formed accepted-debt allowlist ok');
 
-  // A success-looking report is insufficient if the process was interrupted.
   const cleanAudit = JSON.stringify(auditOf({}));
   const resultFrom = (status, stdout = cleanAudit, signal = null) =>
     runNpmAudit(DEFAULT_PACKAGE_DIR, () => ({ status, stdout, signal }));
@@ -436,8 +366,6 @@ function selfTest() {
   expect(!resultFrom(2).ok, 'unexpected npm process failure is blocked even with clean-looking JSON');
   expect(!resultFrom(null, cleanAudit, 'SIGTERM').ok, 'interrupted npm process is blocked even with clean-looking JSON');
 
-  // Expiry semantics: an unexpired waiver accepts; an expired waiver is a
-  // violation (never an acceptance), so the gate fails closed after expiry.
   const debtAdv = auditOf({
     debtpkg: { severity: 'moderate', via: [adv('GHSA-dddd-dddd-dddd', 'debtpkg', 'moderate')] },
   });
@@ -451,7 +379,6 @@ function selfTest() {
   expect(isExpiredAcceptance(debtEntry(), Date.parse('2026-12-30T00:00:00.000Z')) === false, 'isExpiredAcceptance before expiry');
   expect(isExpiredAcceptance(devEntry) === false, 'dev-toolchain entries have no expiry semantics');
 
-  // The shipped allowlist itself must always be schema-valid.
   const shipped = loadAllowlist(DEFAULT_ALLOWLIST);
   expect(shipped.ok, `shipped allowlist parses (${shipped.reason || 'ok'})`);
   if (shipped.ok) {
@@ -470,9 +397,6 @@ function printAccepted(accepted) {
 }
 
 const args = process.argv.slice(2);
-// CLI contract (079): unknown options and stray arguments are a deterministic
-// usage error (exit 2) — never silently ignored, so a typo'd gate flag cannot
-// fall through to the default path and report a misleading pass.
 for (const a of args) {
   const known = a === '--self-test' || a === '--offline' || a.startsWith('--package-dir=');
   if (!known) {

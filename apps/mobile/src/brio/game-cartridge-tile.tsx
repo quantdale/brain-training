@@ -1,16 +1,3 @@
-/**
- * GameCartridgeTile — Visual, interactive Worlds game tile.
- *
- * Interaction contract:
- *  - Hover (web/pointer): immediately animates the embedded gameplay preview
- *    stage with a gentle luminous lift.
- *  - Short press (< 450ms): launches the game immediately.
- *  - 1-tap info button (44×44 corner target) OR accessibility action (`preview`)
- *    OR 450ms hold: expands the GamePreviewModal directly out of this tile's
- *    screen bounds (exposing Difficulty, Stats, and Favorites to every user).
- *  - Mobile web safe: suppresses text selection and native context-menu popups
- *    on touch holds and cancels holds if the finger scrolls away.
- */
 import * as Haptics from 'expo-haptics';
 import { Heart, Info } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -46,9 +33,8 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const DISPLAY_WEIGHT = Platform.OS === 'web' ? '400' : '700';
 const SEMIBOLD_WEIGHT = Platform.OS === 'web' ? '400' : '600';
 
-/** Hold threshold (450ms) before expanding the tile preview modal. */
 export const TILE_LONG_PRESS_MS = 450;
-/** Grace window so quick taps and scroll gestures never flash the hold bar. */
+// INVARIANT: Delay hold-bar animation by CHARGE_GRACE_MS so quick taps and scroll gestures never flash the charge track.
 const CHARGE_GRACE_MS = 100;
 const MASTERY_PIP_COUNT = 5;
 
@@ -80,7 +66,6 @@ function TileMasteryStar({
 export interface GameCartridgeTileProps {
   readonly game: GameDefinition;
   readonly playedSessions: number;
-  /** Real mastery rank (0..5) computed by `computeMastery()` in `@/mastery/engine`. */
   readonly masteryRank?: number;
   readonly width: number;
   readonly isFavorite?: boolean;
@@ -167,7 +152,7 @@ export function GameCartridgeTile({
     };
   }, [clearHoldTimers]);
 
-  // Suppress native browser context menu on touch/mouse long-press on web.
+  // INVARIANT: Suppress web contextmenu and cancel long-press hold on >12px pointer movement so touch-holds and scrolls do not collide.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const node = tileRef.current as unknown as HTMLElement | null;
@@ -383,7 +368,6 @@ export function GameCartridgeTile({
               transform: [{ scale: pressScale }],
             },
           ]}>
-          {/* Top Visual Gameplay Preview Stage */}
           <View
             style={[
               styles.stageWrap,
@@ -412,7 +396,6 @@ export function GameCartridgeTile({
               ]}
             />
 
-            {/* Live Mini Gameplay Scene (still frame at rest, animates on hover/hold) */}
             <View style={[styles.stageCanvas, { pointerEvents: 'none' }]}>
               <GamePreviewStage
                 gameId={game.id}
@@ -422,7 +405,6 @@ export function GameCartridgeTile({
               />
             </View>
 
-            {/* Top Floating Realm Chip & Live/Hold Status Pill */}
             <View style={[styles.stageBadgesRow, { pointerEvents: 'none' }]}>
               <View
                 style={[
@@ -500,7 +482,6 @@ export function GameCartridgeTile({
             </View>
           </View>
 
-          {/* 3px Hold-Charge Seam Track (fills cleanly over ~1s long press) */}
           <View
             style={[
               styles.chargeTrack,
@@ -520,7 +501,6 @@ export function GameCartridgeTile({
             />
           </View>
 
-          {/* Scannable Tile Info Body */}
           <View style={styles.tileBody}>
             <Text
               numberOfLines={1}
@@ -586,7 +566,7 @@ export function GameCartridgeTile({
         </Animated.View>
       </Pressable>
 
-      {/* Sibling 44×44 1-tap Preview / Options trigger (no nested buttons on Web) */}
+      {/* INVARIANT: Render as a sibling Pressable to avoid invalid nested buttons on React Native Web. */}
       <Pressable
         testID={`game-card-info-${game.id}`}
         accessibilityRole="button"

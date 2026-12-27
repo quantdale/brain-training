@@ -1,34 +1,3 @@
-/**
- * Lightweight performance instrumentation (campaign 010; campaign 009 debt
- * item D4, `docs/audits/campaign009-architecture-debt.md`).
- *
- * Dependency-free mark/measure helpers feeding a fixed-capacity ring buffer
- * of recent records plus a dev-only readout seam for QA tooling. Every entry
- * point is a no-op in production release builds (`isDevBuild()`), mirroring
- * the QA-hook gating contract in `types/qa.ts` — constitution §29 keeps
- * diagnostic machinery out of production paths.
- *
- * Records are emitted as single-line JSON behind a stable `[perf]` prefix,
- * matching the repo's structured-log convention (`[game-id] message`), so QA
- * artifacts capture them alongside existing logs. The record shape is
- * versioned (`PERF_SCHEMA_VERSION`) and carries wall-clock `atMs`, so marks
- * correlate with persisted `DiagnosticMetadata.startedAtMs`.
- *
- * Instrumentation ONLY: nothing here samples frames, benchmarks, or alters
- * measured code paths beyond reading a monotonic clock. Durations come from
- * the shared injectable clock (`timing.ts`) so tests stay deterministic —
- * swap it via `setPerfClockForTests` and reset module state (buffer, pending
- * windows, clock) via `resetPerfForTests`.
- *
- * Current instrumented flows (call sites):
- * - `game-session-start` / `game-first-interaction-latency`: GameHost-based
- *   sessions (`components/game-host`) — latency from session begin to the
- *   first touch on the session body.
- * - `session-persist-duration`: `<GameResults>` brackets the completion DB
- *   write as observed through its `persistState` prop transitions.
- * - `progress-snapshot-load`: the Progress projection query
- *   (`analytics/projections.ts`).
- */
 import { systemClock } from './timing';
 import type { Clock } from './timing';
 import { isDevBuild } from './types/qa';
@@ -45,8 +14,6 @@ export type PerfEventName =
   | 'game-first-interaction-latency'
   | 'session-persist-duration'
   | 'progress-snapshot-load'
-  // Campaign 027: bootstrap attribution so a slow first screen can be split
-  // into database init vs progression seeding costs on the dev channel.
   | 'bootstrap-db-init'
   | 'bootstrap-progression';
 
@@ -62,9 +29,7 @@ export interface PerfRecord {
   readonly schemaVersion: number;
   readonly kind: 'mark' | 'measure';
   readonly name: PerfEventName;
-  /** Wall-clock epoch ms — correlates with persisted session metadata. */
   readonly atMs: number;
-  /** Monotonic duration in ms (measures only). */
   readonly durationMs?: number;
   readonly gameId?: string;
   readonly detail?: PerfDetail;
@@ -79,9 +44,6 @@ export interface PerfEventContext {
   readonly gameId?: string;
   readonly detail?: PerfDetail;
 }
-
-// ---- Module state (dev-only in practice: every reader/writer gates on
-// isDevBuild(), so production builds never allocate the buffer).
 
 const recentRecords: PerfRecord[] = [];
 const pendingFirstInteraction = new Map<string, number>();
@@ -110,14 +72,10 @@ function pushRecord(record: PerfRecord): void {
 }
 
 function emitPerfRecord(record: PerfRecord): void {
-  // Jest captures this line as console noise and the QA artifact channel is
-  // the device logcat, not the test runner. Suppress only under jest so
-  // device/dev-build logging is unchanged; the ring buffer (the in-process
-  // seam tests read) is still written by pushRecord above.
+  // INVARIANT: Suppress stdout under Jest to avoid test log noise while still recording into the in-process ring buffer.
   if (process.env.JEST_WORKER_ID !== undefined) {
     return;
   }
-  // Single-line JSON keeps QA-artifact logs greppable (`[perf] {…}`).
   console.log(`[perf] ${JSON.stringify(record)}`);
 }
 
@@ -143,8 +101,6 @@ function recordEvent(
   emitPerfRecord(record);
 }
 
-// ---- Generic primitives.
-
 /** Record an instant mark (no duration). No-op outside dev builds. */
 export function markPerfEvent(name: PerfEventName, context?: PerfEventContext): void {
   recordEvent('mark', name, context);
@@ -167,7 +123,7 @@ export function startPerfMeasure(name: PerfEventName, context?: PerfEventContext
         return;
       }
       ended = true;
-      // Math.max guards against non-monotonic test clocks going backwards.
+      // INVARIANT: Clamp at 0 so a backwards-moving test clock never emits a negative duration.
       recordEvent(
         'measure',
         name,
@@ -179,8 +135,6 @@ export function startPerfMeasure(name: PerfEventName, context?: PerfEventContext
 }
 
 const noopMeasure: PerfMeasure = { end: () => {} };
-
-// ---- Domain helpers (the three D4 flows).
 
 /**
  * Mark a game session start and open its game-start→first-interaction
@@ -233,8 +187,6 @@ export function trackSessionPersist(gameId: string): PerfMeasure {
 export function trackProgressSnapshotLoad(): PerfMeasure {
   return startPerfMeasure('progress-snapshot-load');
 }
-
-// ---- Dev-only readout seam for QA tooling.
 
 /**
  * Snapshot of the most recent records, oldest → newest. Empty outside dev

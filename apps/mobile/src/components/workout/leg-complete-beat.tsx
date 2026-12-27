@@ -1,14 +1,3 @@
-/**
- * LegCompleteBeat — Joyful frosted stage-clear card for workout legs 1..N-1.
- *
- * Sculpted frosted `<TactileCard>` resting over the living game world,
- * gleaming `BRIO_ART.heroVictoryChest` relic emblem with `<FloatingBob>` and
- * `<ConfettiBurst />`, crisp "Nice work!" headline, jewel-tinted score / +XP /
- * +coins pills, painted Next Realm preview portal, physical 3D realm-tinted
- * `<TactileButton>` "Continue" CTA, and quiet "Skip next" / "Take a break"
- * actions. Preserves all exported props, busy disabling, accessibility labels,
- * and testIDs.
- */
 import { ArrowRight, Check, Coins, Sparkles, Target } from 'lucide-react-native';
 import { useEffect, useMemo } from 'react';
 import {
@@ -36,33 +25,19 @@ import { launchAnimation } from '@/components/ui/motion';
 import { Motion, type DomainName } from '@/constants/theme';
 
 export interface LegCompleteBeatProps {
-  /** Completed game display name. */
   readonly completedGameName: string;
-  /** Optional formatted score string (e.g. "420 pts"). */
   readonly scoreLabel?: string;
-  /** Optional accuracy percentage 0..100 when genuinely reported by the game. */
   readonly accuracyPercent?: number | null;
-  /** Optional composite normalized outcome (0..1) for honest celebration gating and Score display. */
   readonly normalizedResult?: number | null;
-  /** XP earned for the completed leg. */
   readonly xp: number;
-  /** Coins earned for the completed leg, when > 0. */
   readonly currency?: number;
-  /** Next leg game display name. */
   readonly nextGameName: string;
-  /** Next leg domain display label (e.g. "Math"). */
   readonly nextDomainLabel?: string;
-  /** Next leg domain theme tone key (e.g. "math"). */
   readonly nextDomainTone?: DomainName;
-  /** Advance directly into the next leg inside `/workout/[key]`. */
   readonly onContinue: () => void;
-  /** Whether the upcoming leg can still be skipped. */
   readonly canSkipNext?: boolean;
-  /** Optional handler to skip the upcoming leg when skips remain. */
   readonly onSkipNext?: () => void;
-  /** Disables forward/skip actions while an async workout mutation is in flight. */
   readonly busy?: boolean;
-  /** Pause/leave the workout cleanly (completed legs stay saved). */
   readonly onExit: () => void;
   readonly testID?: string;
 }
@@ -107,9 +82,6 @@ export function LegCompleteBeat({
     );
   }, [entrance, prefersReducedMotion]);
 
-  // Honest outcome gating: celebrate with confetti & "Nice work!" only on
-  // genuine strong runs (>= 0.65); lower/0% runs get calm, warm encouragement
-  // without unearned confetti.
   const performanceRatio =
     normalizedResult !== null &&
     normalizedResult !== undefined &&
@@ -169,7 +141,6 @@ export function LegCompleteBeat({
         backgroundColor={t.cardGlassStrong}
         style={styles.card}>
         <View accessibilityLiveRegion="polite" style={styles.cardInner}>
-          {/* Honest Stage-Clear Hero (confetti gated strictly to >= 0.65 runs) */}
           <View style={styles.heroBlock}>
             <View
               style={[
@@ -268,7 +239,6 @@ export function LegCompleteBeat({
               {completedGameName}
             </Text>
 
-            {/* Jewel-Tinted Reward Pills */}
             <View style={styles.rewardRow}>
               {statSummary.length > 0 ? (
                 <View
@@ -333,7 +303,6 @@ export function LegCompleteBeat({
             </View>
           </View>
 
-          {/* Painted Next Realm Preview Card */}
           <View
             testID="workout-beat-up-next"
             style={[
@@ -410,7 +379,6 @@ export function LegCompleteBeat({
             </View>
           </View>
 
-          {/* Actions */}
           <View style={styles.actions}>
             <TactileButton
               testID="workout-continue-next-leg"

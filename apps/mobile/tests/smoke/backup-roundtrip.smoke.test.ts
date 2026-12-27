@@ -67,33 +67,27 @@ describe('Tier 2 Smoke: Backup Export → Preview → Wipe → Replace & Idempot
       assert.equal(beforeCounts.workoutInstances, 1);
       assert.ok(beforeBalance > 0);
 
-      // Single-pass export + validate
       const bundle = await exportLocalDataBundle(db, { now: () => 1_750_000_100_000 });
       const parsed = parseAndValidateBackup(bundle.text);
       assert.equal(parsed.data.gameSessions.length, 1);
 
-      // Wipe all local data
       await wipeLocalData(db);
       const wipedCounts = await countLocalData(db);
       assert.equal(wipedCounts.gameSessions, 0);
       assert.equal(wipedCounts.currencyLedger, 0);
       assert.equal(wipedCounts.hasProfile, false);
 
-      // Dry-run preview must NOT mutate the wiped database
       const preview = await previewImport(db, bundle.text, 'replace');
       assert.equal(preview.valid, true);
       assert.equal((await countLocalData(db)).gameSessions, 0);
 
-      // Replace restore brings back exact counts, profile, balance, and triggers
       const replaceRes = await applyImport(db, parsed, 'replace');
       assert.equal(replaceRes.sessionsAdded, 1);
       assert.equal(await db.ledger.getBalance(), beforeBalance);
       assert.equal((await db.profile.get())?.displayName, 'Explorer');
 
-      // Append-only trigger is re-enabled after replace import
       await assert.rejects(() => adapter.run('DELETE FROM currency_ledger'), /append-only|ABORT/i);
 
-      // Idempotent merge import adds zero duplicates and preserves balance
       const mergeRes = await applyImport(db, parsed, 'merge');
       assert.equal(mergeRes.sessionsAdded, 0);
       assert.equal(mergeRes.ledgerAdded, 0);

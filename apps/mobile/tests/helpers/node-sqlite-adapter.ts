@@ -1,11 +1,4 @@
-/**
- * Node SQLiteAdapter backed by `better-sqlite3` for Tier 2 smoke tests.
- *
- * Mirrors the exact transaction-scope, re-entrancy, poisoned-connection,
- * read-fencing, and foreign-key contract of `src/db/adapters/expo.ts` so
- * real SQLite schema migrations, triggers, ACID rollbacks, and backup
- * round-trips execute faithfully in Node.
- */
+// INVARIANT: Mirrors src/db/adapters/expo.ts transaction-scope, re-entrancy, poisoning, read-fencing, and foreign-key contracts so Tier 2 Node smoke tests match native SQLite semantics.
 import { createRequire } from 'node:module';
 import type { SQLiteAdapter, SQLiteRunResult } from '@/db/adapter';
 import { SQL } from '@/db/schema';
@@ -129,10 +122,6 @@ function buildAdapter(
   return adapter;
 }
 
-/**
- * Open a `better-sqlite3` database wrapped in `SQLiteAdapter`.
- * Defaults to `:memory:`; pass a temp file path when testing file-backed WAL.
- */
 export function createNodeSqliteAdapter(filename = ':memory:'): SQLiteAdapter {
   const db = new BetterSqlite3(filename);
   return buildAdapter(db);

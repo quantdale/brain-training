@@ -1,10 +1,3 @@
-/**
- * Unmatched route fallback (`+not-found.tsx`, Change 082 AT-12).
- *
- * Catches any unknown deep link or retired route (e.g. removed dev prototypes
- * or relocated recovery components) and offers a clean Atelier path back to
- * the Home screen.
- */
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 

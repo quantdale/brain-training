@@ -1,10 +1,3 @@
-/**
- * Structured diagnostic metadata (constitution §21: historical results
- * preserve scoring/generator/version metadata; §29 QA diagnostics).
- *
- * Games build one `DiagnosticMetadata` per completed session and persist it
- * with the result so any session can be replayed/audited exactly.
- */
 import { SDK_VERSION } from '../version';
 import type { DifficultyLevel } from './difficulty';
 
@@ -15,22 +8,14 @@ export interface GeneratorInfo {
 
 export interface DiagnosticMetadata {
   readonly gameId: string;
-  /** SDK contract version (see `SDK_VERSION`). */
   readonly sdkVersion: string;
-  /** Game mechanics/content version at the time of play. */
   readonly gameVersion: string;
-  /** Generator version, or null for non-procedural games. */
   readonly generatorVersion: string | null;
-  /** Canonical seed (see `rng.ts`), or null when not seeded. */
   readonly seed: string | null;
   readonly difficulty: DifficultyLevel;
-  /** Wall-clock session start (ms epoch). */
   readonly startedAtMs: number;
-  /** Active (non-paused) duration in ms — the authoritative play time. */
   readonly activeDurationMs: number;
-  /** Paused duration in ms. */
   readonly pausedDurationMs: number;
-  /** Optional generator details for full reproducibility. */
   readonly generatorInfo?: GeneratorInfo;
 }
 

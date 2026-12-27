@@ -1,12 +1,3 @@
-// Verify every source image in the 076 visual evidence package: file exists,
-// byte length matches the index, SHA-256 matches the index, and the inventory
-// identity (APK / source commit) is stated. A missing or rehashed image is a
-// broken reference and must fail rather than be silently dropped.
-//
-// Inventories checked:
-//   before-captures/index.json      272 game-board states  on d631ab9a
-//   before/index.json                20 route captures     on d631ab9a
-//   final-matrix-de6c5fcd/captures.json  90 route captures on de6c5fcd
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +30,6 @@ export function checkIndex(label, indexPath, dirField, evidenceRoot = ROOT) {
   const baseDir = path.join(evidenceRoot, dirField || path.dirname(indexPath));
   const res = { label, index: indexPath, apk: j.apkSha256 || (j.build && j.build.apkSha256), source: j.sourceSha || (j.build && j.build.codeSha), declared: j.count || (j.surfaces ? j.surfaces.length : 0), listed: j.images ? j.images.length : 0, missing: [], sizeMismatch: [], hashMismatch: [], verified: 0 };
   if (!j.images) {
-    // Surface-shaped index: images live beside an index and are referenced by name.
     const seen = new Set();
     for (const s of (j.surfaces || [])) {
       const p = path.join(baseDir, `${s.name}.png`);
@@ -67,24 +57,17 @@ export function checkIndex(label, indexPath, dirField, evidenceRoot = ROOT) {
 }
 
 export function checkMatrixDir(evidenceRoot = ROOT) {
-  // The 90 PNGs in final-matrix-de6c5fcd are referenced by surface name in
-  // captures.json. Compare bytes against the original recorded digest; never
-  // repair a mismatch by rehashing the manifest to fit files on disk.
   const fmPath = path.join(evidenceRoot, 'final-matrix-de6c5fcd/captures.json');
   const j = JSON.parse(fs.readFileSync(fmPath, 'utf8'));
   const base = path.join(evidenceRoot, 'final-matrix-de6c5fcd');
   const res = { label: 'final-matrix (90 surfaces)', index: 'final-matrix-de6c5fcd/captures.json', apk: j.build.apkSha256, source: j.build.codeSha, declared: j.expectedCount, listed: j.surfaces.length, missing: [], sizeMismatch: [], hashMismatch: [], verified: 0, identityMismatch: [] };
   for (const s of j.surfaces) {
-    // Surface name is `<profile>-<route>-<theme>`; the file on disk is
-    // `<profile>/<theme>/<route>.png`. Derive the path rather than assuming the
-    // name is a filename, which would report every image as missing.
     const m = /^([a-z0-9]+)-(.+)-(light|dark)$/i.exec(s.name);
     const rel = m ? `${m[1]}/${m[3]}/${m[2]}.png` : `${s.name}.png`;
     const p = path.join(base, rel);
     if (!fs.existsSync(p)) { res.missing.push(rel); continue; }
     const buf = fs.readFileSync(p);
     let valid = true;
-    // The matrix surfaces carry per-capture identity; require it to equal the build identity.
     if (s.apkSha256 && s.apkSha256 !== j.build.apkSha256) {
       res.identityMismatch.push(`${rel}: ${s.apkSha256.slice(0, 10)} != ${j.build.apkSha256.slice(0, 10)}`);
       valid = false;
@@ -102,7 +85,6 @@ export function checkMatrixDir(evidenceRoot = ROOT) {
       valid = false;
     }
     const hashOk = checkHash(res, rel, buf, s.pngSha256, 'pngSha256');
-    // A failed row must not inflate the count of successfully verified PNGs.
     if (valid && hashOk) res.verified += 1;
   }
   return res;

@@ -1,27 +1,17 @@
 #!/usr/bin/env node
-/**
- * Deterministic tactile marimba & wood-block SFX synthesizer.
- * Generates 7 crisp 1ch 16-bit 44.1 kHz PCM WAV cues in apps/mobile/assets/sfx/.
- *
- * Usage:
- *   node scripts/audio/generate-sfx.mjs [--check] [--help]
- *     --check   verify every emitted byte without modifying the checkout
- *     --help    print usage and exit 0
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const USAGE = 'Usage: node scripts/audio/generate-sfx.mjs [--check] [--help]';
 const args = process.argv.slice(2);
 for (const a of args) {
   if (a === '--check' || a === '--help') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
-  console.error(USAGE);
+  console.error(`Usage: node scripts/audio/generate-sfx.mjs [--check] [--help]`);
   process.exit(2);
 }
 if (args.includes('--help')) {
-  console.log(USAGE);
+  console.log(`Usage: node scripts/audio/generate-sfx.mjs [--check] [--help]`);
   process.exit(0);
 }
 
@@ -32,7 +22,7 @@ const check = args.includes('--check');
 const SAMPLE_RATE = 44_100;
 const TWO_PI = Math.PI * 2;
 
-/** Deterministic Mulberry32 PRNG for subtle mallet-strike wood texture. */
+// INVARIANT: Mulberry32 PRNG guarantees byte-identical synthesized WAV output across runs.
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -44,7 +34,6 @@ function mulberry32(seed) {
   };
 }
 
-/** Mix a warm rosewood marimba bar strike into `buffer` starting at `startSec`. */
 function addMarimbaNote(buffer, {
   freq,
   startSec,
@@ -65,14 +54,11 @@ function addMarimbaNote(buffer, {
     if (idx < 0 || idx >= buffer.length) continue;
     const t = i / SAMPLE_RATE;
 
-    // Smooth raised-cosine attack (zero pop) and gentle tail fade-out.
     const attack = i < attackSamples ? 0.5 * (1 - Math.cos((Math.PI * i) / attackSamples)) : 1;
     const tail = i > length - releaseSamples
       ? 0.5 * (1 + Math.cos((Math.PI * (i - (length - releaseSamples))) / releaseSamples))
       : 1;
 
-    // Rosewood marimba partials: strong fundamental + tuned 4th harmonic (2 octaves up)
-    // that decays ~3.5x faster, plus subtle 2nd/3rd warm body overtones.
     const env0 = Math.exp(-t / decaySec);
     const env2 = Math.exp(-t / (decaySec * 0.42));
     const env4 = Math.exp(-t / (decaySec * 0.28));
@@ -82,7 +68,6 @@ function addMarimbaNote(buffer, {
     const body3 = 0.035 * Math.sin(TWO_PI * freq * 3 * t) * env2;
     const overtone4 = brightness * Math.sin(TWO_PI * freq * 4 * t) * env4;
 
-    // Brief wooden mallet contact transient (~3 ms)
     const malletEnv = Math.exp(-t / 0.0018);
     const mallet = 0.08 * ((rand() * 2 - 1) * 0.45 + Math.sin(TWO_PI * freq * 6.2 * t) * 0.55) * malletEnv;
 
@@ -90,7 +75,6 @@ function addMarimbaNote(buffer, {
   }
 }
 
-/** Mix a crisp, organic muted wood-block tap into `buffer`. */
 function addWoodTap(buffer, { startSec = 0, durationSec = 0.055, gain = 0.52, seed = 42 }) {
   const startIdx = Math.floor(startSec * SAMPLE_RATE);
   const length = Math.floor(durationSec * SAMPLE_RATE);
@@ -108,7 +92,6 @@ function addWoodTap(buffer, { startSec = 0, durationSec = 0.055, gain = 0.52, se
       ? 0.5 * (1 + Math.cos((Math.PI * (i - (length - releaseSamples))) / releaseSamples))
       : 1;
 
-    // Hollow resonant wood cavity modes (non-beepy rapid decay)
     const body = 0.72 * Math.sin(TWO_PI * 760 * t) * Math.exp(-t / 0.011)
       + 0.34 * Math.sin(TWO_PI * 1190 * t) * Math.exp(-t / 0.0075)
       + 0.14 * Math.sin(TWO_PI * 2140 * t) * Math.exp(-t / 0.003);
@@ -118,7 +101,6 @@ function addWoodTap(buffer, { startSec = 0, durationSec = 0.055, gain = 0.52, se
   }
 }
 
-/** Encode mono float samples [-1, 1] into a standard 16-bit PCM RIFF/WAV buffer. */
 function encodeWav(samples) {
   const dataBytes = samples.length * 2;
   const wav = Buffer.alloc(44 + dataBytes);
@@ -127,18 +109,18 @@ function encodeWav(samples) {
   wav.writeUInt32LE(36 + dataBytes, 4);
   wav.write('WAVE', 8, 'ascii');
   wav.write('fmt ', 12, 'ascii');
-  wav.writeUInt32LE(16, 16); // PCM chunk size
-  wav.writeUInt16LE(1, 20); // PCM format
-  wav.writeUInt16LE(1, 22); // Mono
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(SAMPLE_RATE, 24);
-  wav.writeUInt32LE(SAMPLE_RATE * 2, 28); // Byte rate
-  wav.writeUInt16LE(2, 32); // Block align
-  wav.writeUInt16LE(16, 34); // Bits per sample
+  wav.writeUInt32LE(SAMPLE_RATE * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
   wav.write('data', 36, 'ascii');
   wav.writeUInt32LE(dataBytes, 40);
 
   for (let i = 0; i < samples.length; i += 1) {
-    // Gentle soft limiter prevents any digital clipping on warm multi-note chords
+    // SAFETY: Soft tanh limiter prevents digital clipping on multi-note chords.
     const limited = Math.tanh(samples[i] * 1.05);
     const clamped = Math.max(-1, Math.min(1, limited));
     wav.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
@@ -163,7 +145,6 @@ function emit(file, bytes) {
   fs.writeFileSync(file, bytes);
 }
 
-// Pentatonic & warm major pitches (Hz)
 const C4 = 261.63;
 const E4 = 329.63;
 const G4 = 392.00;
@@ -176,24 +157,20 @@ const C6 = 1046.50;
 const D6 = 1174.66;
 
 const CUES = {
-  // Soft muted wood-block tactile click
   tap: () => synthesize(0.055, (buf) => {
     addWoodTap(buf, { startSec: 0, durationSec: 0.055, gain: 0.54, seed: 101 });
   }),
 
-  // Warm ascending two-note pentatonic marimba chime (C5 -> G5)
   correct: () => synthesize(0.16, (buf) => {
     addMarimbaNote(buf, { freq: C5, startSec: 0.0, durationSec: 0.11, gain: 0.48, decaySec: 0.048, brightness: 0.16, seed: 201 });
     addMarimbaNote(buf, { freq: G5, startSec: 0.046, durationSec: 0.114, gain: 0.54, decaySec: 0.058, brightness: 0.18, seed: 202 });
   }),
 
-  // Gentle low muted dual-tone wood marimba (E4 -> C4)
   wrong: () => synthesize(0.17, (buf) => {
     addMarimbaNote(buf, { freq: E4, startSec: 0.0, durationSec: 0.095, gain: 0.44, decaySec: 0.042, brightness: 0.07, seed: 301 });
     addMarimbaNote(buf, { freq: C4, startSec: 0.055, durationSec: 0.115, gain: 0.48, decaySec: 0.052, brightness: 0.05, seed: 302 });
   }),
 
-  // Ascending pentatonic marimba arpeggio (C5 -> E5 -> G5 -> C6)
   success: () => synthesize(0.275, (buf) => {
     addMarimbaNote(buf, { freq: C5, startSec: 0.0, durationSec: 0.13, gain: 0.40, decaySec: 0.055, brightness: 0.14, seed: 401 });
     addMarimbaNote(buf, { freq: E5, startSec: 0.048, durationSec: 0.14, gain: 0.44, decaySec: 0.06, brightness: 0.16, seed: 402 });
@@ -201,21 +178,18 @@ const CUES = {
     addMarimbaNote(buf, { freq: C6, startSec: 0.145, durationSec: 0.13, gain: 0.50, decaySec: 0.078, brightness: 0.2, seed: 404 });
   }),
 
-  // Gentle descending soft wood-marimba cadence (G4 -> E4 -> C4)
   failure: () => synthesize(0.255, (buf) => {
     addMarimbaNote(buf, { freq: G4, startSec: 0.0, durationSec: 0.10, gain: 0.40, decaySec: 0.045, brightness: 0.08, seed: 501 });
     addMarimbaNote(buf, { freq: E4, startSec: 0.068, durationSec: 0.11, gain: 0.42, decaySec: 0.05, brightness: 0.07, seed: 502 });
     addMarimbaNote(buf, { freq: C4, startSec: 0.136, durationSec: 0.119, gain: 0.44, decaySec: 0.058, brightness: 0.05, seed: 503 });
   }),
 
-  // Crisp sparkling high pentatonic double-chime (G5 -> A5 -> C6)
   record: () => synthesize(0.195, (buf) => {
     addMarimbaNote(buf, { freq: G5, startSec: 0.0, durationSec: 0.10, gain: 0.42, decaySec: 0.05, brightness: 0.18, seed: 601 });
     addMarimbaNote(buf, { freq: A5, startSec: 0.042, durationSec: 0.11, gain: 0.46, decaySec: 0.055, brightness: 0.2, seed: 602 });
     addMarimbaNote(buf, { freq: C6, startSec: 0.084, durationSec: 0.111, gain: 0.52, decaySec: 0.068, brightness: 0.22, seed: 603 });
   }),
 
-  // Warm celebratory marimba major-9th chord bloom (C5 + D5 + E5 + G5 + D6)
   reward: () => synthesize(0.295, (buf) => {
     addMarimbaNote(buf, { freq: C5, startSec: 0.0, durationSec: 0.295, gain: 0.34, decaySec: 0.11, brightness: 0.14, seed: 701 });
     addMarimbaNote(buf, { freq: E5, startSec: 0.022, durationSec: 0.273, gain: 0.34, decaySec: 0.105, brightness: 0.16, seed: 702 });

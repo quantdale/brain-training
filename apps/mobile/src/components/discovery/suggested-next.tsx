@@ -1,11 +1,3 @@
-/**
- * Suggested Next — Atelier single Recommended card (change 087).
- *
- * Surfaces the personalization kernel's top pick as one domain-tinted card
- * with flat-2D artwork, uppercase domain kicker, title, and a direct Play
- * pill CTA (`skipIntro=1`). Tapping the card opens `/game-detail/[id]`.
- */
-
 import { router } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 

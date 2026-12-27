@@ -1,20 +1,3 @@
-/**
- * BLITZ ARCADE — Twilight Crystal 5-Realm Cognitive Arcade
- * (Monument Valley × Two Dots × Nintendo Arcade Craft).
- *
- * Three focused phases:
- *  1. Lobby   — Full-bleed twilight crystal amphitheater (`env-arcade-arena.jpg`),
- *               frosted obsidian-indigo glass cards, 3 sculpted 3D game cartridges
- *               (60s Blitz · Endless Run · Zen Practice) with mode-scoped trophy
- *               badges, 5 circular painted realm artworks, and Sunset Coral 3D CTA.
- *  2. Playing — Full-screen Modal stage (`statusBarTranslucent`) over the painted
- *               amphitheater with floating translucent HUD (timer/lives capsule,
- *               animated ×2..×5 combo flame, rolling score gem, Pause), tactile 3D
- *               sculpted tiles/buttons, and milestone streak confetti bursts.
- *  3. Summary — Floating relic chest, rolling score, frosted stat tiles, atomic
- *               SQLite reward persistence with honest saving/saved/failed + Retry,
- *               and completion confetti burst.
- */
 import * as Haptics from 'expo-haptics';
 import {
   Check,
@@ -74,10 +57,6 @@ import {
   useBrioHapticsEnabled,
 } from '../theme';
 
-// ---------------------------------------------------------------------------
-// Types & Constants
-// ---------------------------------------------------------------------------
-
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 type BlitzPhase = 'lobby' | 'playing' | 'summary';
@@ -86,11 +65,7 @@ type ChannelId = 'tile-flash' | 'color-clash' | 'hyper-tap' | 'snap-math' | 'odd
 type PersistStatus = 'idle' | 'saving' | 'saved' | 'failed';
 type StroopColorId = 'red' | 'blue' | 'green' | 'gold';
 
-/**
- * Twilight Obsidian-Indigo Arcade Palette.
- * Used across both Light and Dark app themes so every element over the dark
- * painted crystal amphitheater maintains >= 4.5:1 WCAG AA contrast.
- */
+// INVARIANT: Keep ARCADE tokens dark-mode high-contrast (>= 4.5:1 vs #FFFFFF) across both app themes over the dark amphitheater backdrop.
 const ARCADE = {
   bgFallback: '#0A1026',
   glass: 'rgba(14, 20, 48, 0.78)',
@@ -103,43 +78,36 @@ const ARCADE = {
   ink: '#F6F8FF',
   inkSecondary: '#C2CEF0',
   inkMuted: '#96A8D6',
-  // Sunset Coral (Hero CTA & active flare — >= 4.9:1 vs #FFFFFF)
   coral: '#C9402A',
   coralLip: '#922818',
   coralSoft: 'rgba(84, 30, 36, 0.86)',
   coralBorder: 'rgba(255, 160, 145, 0.48)',
   coralText: '#FFB0A1',
-  // Crystal Turquoise (Beacon glow & Endless highlight — >= 4.9:1 vs #FFFFFF)
   teal: '#0A7B8A',
   tealLip: '#065863',
   tealSoft: 'rgba(12, 54, 68, 0.86)',
   tealBorder: 'rgba(132, 238, 247, 0.45)',
   tealText: '#84EEF7',
-  // Luminous Mint (Success & Correct feedback — >= 5.3:1 vs #FFFFFF)
   mint: '#0F7A58',
   mintLip: '#09573E',
   mintSoft: 'rgba(14, 58, 50, 0.88)',
   mintBorder: 'rgba(124, 242, 202, 0.46)',
   mintText: '#7CF2CA',
-  // Radiant Amber Gold (Trophies & Combo crown — >= 5.0:1 vs #FFFFFF)
   amber: '#A85C0B',
   amberLip: '#783F04',
   amberSoft: 'rgba(66, 44, 16, 0.88)',
   amberBorder: 'rgba(255, 214, 130, 0.46)',
   amberText: '#FFD682',
-  // Aurora Violet (Zen Practice — >= 6.1:1 vs #FFFFFF)
   violet: '#7045CF',
   violetLip: '#4C299B',
   violetSoft: 'rgba(46, 28, 86, 0.86)',
   violetBorder: 'rgba(212, 194, 255, 0.44)',
   violetText: '#D4C2FF',
-  // Danger Rose-Coral (Errors & False starts — >= 5.4:1 vs #FFFFFF)
   danger: '#C42E45',
   dangerLip: '#8E1B2D',
   dangerSoft: 'rgba(78, 22, 38, 0.88)',
   dangerBorder: 'rgba(255, 166, 180, 0.48)',
   dangerText: '#FFA6B4',
-  // Popup feedback colors (high-contrast dark-safe)
   popupCoral: '#FFB0A1',
   popupMint: '#7CF2CA',
 } as const;
@@ -259,13 +227,9 @@ const CHANNELS: readonly ChannelMeta[] = [
 const SPRINT_DURATION_MS = 60_000;
 const ENDLESS_MAX_LIVES = 3;
 const TILE_FLASH_PREVIEW_MS = 950;
-/**
- * Minimum genuine solved puzzles required before awarding completion XP/coins
- * (closes GAME-01 Zen/Pause 2-second infinite XP & coin farming).
- */
+// SAFETY: Require at least 3 solved puzzles before awarding XP/coins to prevent rapid Zen/Pause reward farming.
 export const MIN_BLITZ_SOLVED_FOR_REWARD = 3;
 
-/** Pure reward calculation for a finished Blitz Arcade run. */
 export function computeBlitzRewards(
   solved: number,
   score: number,
@@ -404,10 +368,6 @@ interface LiveRunStats {
   channelSolves: number;
 }
 
-// ---------------------------------------------------------------------------
-// Puzzle Generators
-// ---------------------------------------------------------------------------
-
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -543,25 +503,22 @@ function generateOddShapePuzzle(): OddShapePuzzle {
     rotation: 0,
   };
 
+  // INVARIANT: Oddity anomalies must be non-color (CVD-safe) and must never rotate a square 45deg into a diamond.
   const anomalyRoll = Math.random();
   let oddSpec: OddShapeTileSpec;
 
   if (anomalyRoll < 0.45) {
-    // Distinct geometric shape (CVD-safe non-color difference)
     const otherShapes = SHAPE_KINDS.filter((s) => s !== baseShape);
     oddSpec = {
       ...baseSpec,
       shape: pickOne(otherShapes),
     };
   } else if (anomalyRoll < 0.75) {
-    // Hollow vs. filled figure difference (CVD-safe non-color difference)
     oddSpec = {
       ...baseSpec,
       hollow: !baseHollow,
     };
   } else {
-    // Inner dot difference (+ inverted triangle orientation; never color-only,
-    // and never rotating a square 45deg to mimic a diamond)
     oddSpec = {
       ...baseSpec,
       innerDot: !baseInnerDot,
@@ -595,10 +552,6 @@ function generatePuzzleForChannel(channel: ChannelId, streak: number): ActivePuz
       return generateOddShapePuzzle();
   }
 }
-
-// ---------------------------------------------------------------------------
-// Geometric SVG Renderer (Visual Oddity — CVD-Safe)
-// ---------------------------------------------------------------------------
 
 function ShapeGlyph({
   spec,
@@ -682,10 +635,6 @@ function ShapeGlyph({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Main Component
-// ---------------------------------------------------------------------------
-
 export default function BrioBlitzScreen() {
   const hapticsEnabled = useBrioHapticsEnabled();
   const { reduceAnimations: reducedMotion } = useReducedMotionSetting();
@@ -696,7 +645,6 @@ export default function BrioBlitzScreen() {
     journalRefreshRef.current = journal.refresh;
   }, [journal.refresh]);
 
-  // Lobby & top-level phase state
   const [phase, setPhase] = useState<BlitzPhase>('lobby');
   const [mode, setMode] = useState<BlitzMode>('sprint');
   const [localSprintBestScore, setLocalSprintBestScore] = useState(0);
@@ -704,7 +652,6 @@ export default function BrioBlitzScreen() {
   const [localEndlessBestScore, setLocalEndlessBestScore] = useState(0);
   const [localEndlessBestStreak, setLocalEndlessBestStreak] = useState(0);
 
-  // Hydrate Endless mode personal bests from profile settings (mode-scoped)
   useEffect(() => {
     let cancelled = false;
     void getDb()
@@ -744,7 +691,6 @@ export default function BrioBlitzScreen() {
     endlessBestStreakRef.current = endlessBestStreak;
   }, [endlessBestScore, endlessBestStreak, sprintBestScore, sprintBestStreak]);
 
-  // Live HUD state
   const [paused, setPaused] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -754,7 +700,6 @@ export default function BrioBlitzScreen() {
   const [channelIndex, setChannelIndex] = useState(0);
   const [channelSolves, setChannelSolves] = useState(0);
 
-  // Active exercise state
   const [puzzle, setPuzzle] = useState<ActivePuzzle>(() => generateTileFlashPuzzle(0));
   const [tilePhase, setTilePhase] = useState<'watch' | 'input'>('watch');
   const [tilePicked, setTilePicked] = useState<number[]>([]);
@@ -765,7 +710,6 @@ export default function BrioBlitzScreen() {
   const [reflexStage, setReflexStage] = useState<'arming' | 'go' | 'false-start' | 'hit'>('arming');
   const [reflexMs, setReflexMs] = useState<number | null>(null);
 
-  // Summary & honest persistence state
   const [scorePopup, setScorePopup] = useState<ScorePopup | null>(null);
   const [milestoneBurst, setMilestoneBurst] = useState(0);
   const [summaryBurst, setSummaryBurst] = useState(0);
@@ -773,7 +717,6 @@ export default function BrioBlitzScreen() {
   const [summaryScoreDisplay, setSummaryScoreDisplay] = useState(0);
   const [persistStatus, setPersistStatus] = useState<PersistStatus>('idle');
 
-  // Authoritative mutable refs (avoid stale closures in timers & rapid taps)
   const mountedRef = useRef(true);
   const runGenRef = useRef(0);
   const puzzleGenRef = useRef(0);
@@ -796,8 +739,7 @@ export default function BrioBlitzScreen() {
   const persistedRunIdRef = useRef<string | null>(null);
   const persistInFlightRef = useRef<string | null>(null);
   const popupIdRef = useRef(1);
-  // Deduplicate physical onPressIn followed by onPress on puzzle answer buttons
-  // while keeping onPress fallback for accessibility/tests.
+  // INVARIANT: Deduplicate onPressIn + onPress on puzzle answers while retaining onPress for accessibility and tests.
   const lastPressInKeyRef = useRef<string | null>(null);
 
   const statsRef = useRef<LiveRunStats>({
@@ -813,20 +755,14 @@ export default function BrioBlitzScreen() {
     channelSolves: 0,
   });
 
-  // Tracked timers (cleaned up on exit, finish, and unmount)
   const timeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Tactile arcade animations
   const [shakeAnim] = useState(() => new Animated.Value(0));
   const [popupAnim] = useState(() => new Animated.Value(0));
   const [stageAnim] = useState(() => new Animated.Value(1));
   const [comboScaleAnim] = useState(() => new Animated.Value(1));
   const [pulseAnim] = useState(() => new Animated.Value(0));
-
-  // -------------------------------------------------------------------------
-  // Timer Management
-  // -------------------------------------------------------------------------
 
   const clearPuzzleTimeouts = useCallback(() => {
     timeoutsRef.current.forEach((id) => clearTimeout(id));
@@ -866,7 +802,6 @@ export default function BrioBlitzScreen() {
     };
   }, [clearAllTimers]);
 
-  // Subtle pulsing outer ring for Reaction target
   useEffect(() => {
     if (phase !== 'playing' || paused || puzzle.kind !== 'hyper-tap' || reducedMotion) {
       pulseAnim.setValue(0);
@@ -885,10 +820,6 @@ export default function BrioBlitzScreen() {
     return () => loop.stop();
   }, [paused, phase, pulseAnim, puzzle.kind, reducedMotion, reflexStage]);
 
-  // -------------------------------------------------------------------------
-  // Sensory Feedback & Arcade Micro-Animations
-  // -------------------------------------------------------------------------
-
   const triggerHaptic = useCallback(
     (kind: 'tap' | 'correct' | 'wrong' | 'milestone') => {
       if (!hapticsEnabled || Platform.OS === 'web') return;
@@ -903,7 +834,6 @@ export default function BrioBlitzScreen() {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         }
       } catch {
-        // Ignore unsupported haptic environments.
       }
     },
     [hapticsEnabled],
@@ -964,10 +894,6 @@ export default function BrioBlitzScreen() {
     [popupAnim],
   );
 
-  // -------------------------------------------------------------------------
-  // Atomic, Honest Offline SQLite Persistence (Idempotent Per runId)
-  // -------------------------------------------------------------------------
-
   const persistRunRewards = useCallback(async (runSummary: RunSummary) => {
     const { runId, prevBestScore, prevBestStreak } = runSummary;
     if (runSummary.totalSolved < MIN_BLITZ_SOLVED_FOR_REWARD) {
@@ -993,12 +919,10 @@ export default function BrioBlitzScreen() {
 
     try {
       const db = getDb();
-      // Preserve canonical persistence keys for existing records & backup dedupe.
+      // SAFETY: Keep canonical brio-blitz operationId/xpSource keys and check operationId inside one transaction so retries are strictly idempotent.
       const operationId = `brio-blitz:${runId}`;
       const xpSource = `brio-blitz:${runSummary.mode}:${runId}`;
 
-      // Persist XP award and coin ledger entry atomically in a single transaction.
-      // Checking operationId inside the transaction makes retries strictly idempotent.
       await db.transaction(async (txn) => {
         const existing = await db.ledger.getByOperation(operationId, txn);
         if (existing) {
@@ -1024,8 +948,7 @@ export default function BrioBlitzScreen() {
         }
       });
 
-      // Mode-scoped personal bests: 60s Blitz and Endless Run are stored separately,
-      // and Zen Practice (zen) runs never overwrite or pollute competitive bests.
+      // INVARIANT: Store Sprint and Endless personal bests under separate keys; Zen runs never overwrite competitive bests.
       if (
         runSummary.mode === 'sprint' &&
         (runSummary.finalScore > prevBestScore || runSummary.bestStreak > prevBestStreak)
@@ -1087,10 +1010,6 @@ export default function BrioBlitzScreen() {
     if (!summary) return;
     void persistRunRewards(summary);
   }, [persistRunRewards, summary]);
-
-  // -------------------------------------------------------------------------
-  // Run Lifecycle (Mount Puzzle / Finish Run / Start / Exit)
-  // -------------------------------------------------------------------------
 
   const mountPuzzle = useCallback(
     (next: ActivePuzzle) => {
@@ -1269,7 +1188,6 @@ export default function BrioBlitzScreen() {
       startSprintTick();
     }
 
-    // Resume any pending puzzle transition or timer that was suspended on pause.
     const pending = pendingResumeActionRef.current;
     if (pending !== 'none') {
       pendingResumeActionRef.current = 'none';
@@ -1292,7 +1210,7 @@ export default function BrioBlitzScreen() {
         setTilePhase('input');
       }, TILE_FLASH_PREVIEW_MS);
     } else if (active.kind === 'hyper-tap' && reflexStageRef.current !== 'hit') {
-      // Re-arm cleanly so pause cannot inflate or exploit reaction timing.
+      // SAFETY: Re-arm reaction delay on resume so pausing cannot inflate or exploit reaction timing.
       reflexGoAtRef.current = null;
       reflexStageRef.current = 'arming';
       setReflexStage('arming');
@@ -1307,7 +1225,6 @@ export default function BrioBlitzScreen() {
     }
   }, [advanceNextPuzzle, finishRun, scheduleTimeout, startSprintTick, triggerHaptic]);
 
-  // Auto-pause and freeze timer/puzzles whenever the app leaves active foreground.
   useEffect(() => {
     if (phase !== 'playing') return;
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -1340,7 +1257,6 @@ export default function BrioBlitzScreen() {
       triggerComboPop();
 
       const popupText = customLabel ? `${customLabel} · +${earned}` : `+${earned}`;
-      // High-contrast dark-safe floating popup ink (#FFB0A1 / #7CF2CA)
       showFloatingPopup(popupText, mult >= 4 ? ARCADE.popupCoral : ARCADE.popupMint);
 
       if (nextStreak > 0 && nextStreak % 5 === 0) {
@@ -1476,10 +1392,6 @@ export default function BrioBlitzScreen() {
     }
   }, [handleExitToLobby, pauseRun, resumeRun]);
 
-  // -------------------------------------------------------------------------
-  // Exercise Input Handlers
-  // -------------------------------------------------------------------------
-
   const handlePuzzlePressIn = useCallback((key: string, action: () => void) => {
     lastPressInKeyRef.current = key;
     action();
@@ -1503,7 +1415,7 @@ export default function BrioBlitzScreen() {
       ) {
         return;
       }
-      // Synchronous ref-backed double-tap guard prevents duplicate credit in rapid taps.
+      // SAFETY: Check tilePickedRef synchronously to prevent duplicate credit from rapid double-taps before React re-renders.
       if (tilePickedRef.current.includes(idx)) return;
 
       if (puzzle.targets.includes(idx)) {
@@ -1617,10 +1529,6 @@ export default function BrioBlitzScreen() {
     [handleCorrect, handleWrong, puzzle],
   );
 
-  // -------------------------------------------------------------------------
-  // Derived Presentation Values
-  // -------------------------------------------------------------------------
-
   const activeModeMeta = useMemo(
     () => MODES.find((m) => m.id === mode) ?? MODES[0],
     [mode],
@@ -1664,16 +1572,9 @@ export default function BrioBlitzScreen() {
     outputRange: [0.42, 0.22, 0],
   });
 
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
-
   return (
     <BrioScreen scene="arcade" veilOpacity={0.22}>
       {phase === 'summary' && summary ? (
-        // -------------------------------------------------------------------
-        // PHASE 3: TWILIGHT CRYSTAL VICTORY SUMMARY
-        // -------------------------------------------------------------------
         <View testID="brio-blitz-summary" style={styles.summaryHost}>
           <ConfettiBurst
             trigger={summaryBurst}
@@ -1686,7 +1587,6 @@ export default function BrioBlitzScreen() {
               { paddingBottom: Math.max(118, insets.bottom + 118) },
             ]}
             showsVerticalScrollIndicator={false}>
-            {/* Mode Pill & Victory Relic Emblem */}
             <View style={styles.summaryHeroWrap}>
               <View style={styles.summaryBadgeRow}>
                 <View
@@ -1745,7 +1645,6 @@ export default function BrioBlitzScreen() {
               </FloatingBob>
             </View>
 
-            {/* Rolling Score Showcase */}
             <View style={styles.summaryScoreBlock}>
               <AnimatedScore
                 value={summaryScoreDisplay}
@@ -1761,7 +1660,6 @@ export default function BrioBlitzScreen() {
               </Text>
             </View>
 
-            {/* 3 Frosted Obsidian Stat Tiles */}
             <View style={styles.summaryStatsRow}>
               <View style={styles.summaryStatTile}>
                 <Text
@@ -1815,7 +1713,6 @@ export default function BrioBlitzScreen() {
               </View>
             </View>
 
-            {/* Honest Reward Persistence Card */}
             {summary.totalSolved >= MIN_BLITZ_SOLVED_FOR_REWARD ? (
               <View
                 testID="brio-blitz-persist-status"
@@ -1906,7 +1803,6 @@ export default function BrioBlitzScreen() {
               </View>
             )}
 
-            {/* Summary Actions */}
             <View style={styles.summaryActions}>
               <TactileButton
                 testID="brio-blitz-play-again"
@@ -1931,9 +1827,6 @@ export default function BrioBlitzScreen() {
           </ScrollView>
         </View>
       ) : (
-        // -------------------------------------------------------------------
-        // PHASE 1: TWILIGHT CRYSTAL BLITZ ARCADE LOBBY
-        // -------------------------------------------------------------------
         <ScrollView
           testID="brio-blitz-lobby"
           contentContainerStyle={[
@@ -1941,7 +1834,6 @@ export default function BrioBlitzScreen() {
             { paddingBottom: Math.max(118, insets.bottom + 118) },
           ]}
           showsVerticalScrollIndicator={false}>
-          {/* Glowing Twilight Header */}
           <View style={styles.topBar}>
             <View style={styles.headerTitleCol}>
               <View style={styles.arenaEyebrowPill}>
@@ -1965,7 +1857,6 @@ export default function BrioBlitzScreen() {
             <ThemeSwitchPill />
           </View>
 
-          {/* 3 Sculpted 3D Game Cartridges */}
           <View style={styles.cartridgeRow}>
             {MODES.map((m) => {
               const active = mode === m.id;
@@ -1993,7 +1884,6 @@ export default function BrioBlitzScreen() {
                           : '0 8px 20px rgba(4, 7, 22, 0.34)',
                       },
                     ]}>
-                    {/* Top Cartridge Grip Accent Bar */}
                     <View
                       style={[
                         styles.cartridgeNotch,
@@ -2003,7 +1893,6 @@ export default function BrioBlitzScreen() {
                       ]}
                     />
 
-                    {/* Mode Emblem Medallion */}
                     <View
                       style={[
                         styles.cartridgeIconCircle,
@@ -2034,7 +1923,6 @@ export default function BrioBlitzScreen() {
                       )}
                     </View>
 
-                    {/* Cartridge Title */}
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
@@ -2058,7 +1946,6 @@ export default function BrioBlitzScreen() {
                       {m.shortRule}
                     </Text>
 
-                    {/* Personal Best Trophy Badge */}
                     <View
                       style={[
                         styles.cartridgeBadge,
@@ -2115,7 +2002,6 @@ export default function BrioBlitzScreen() {
             })}
           </View>
 
-          {/* Frosted Obsidian Active Mode Telemetry Card */}
           <View
             style={[
               styles.telemetryCard,
@@ -2211,7 +2097,6 @@ export default function BrioBlitzScreen() {
             </View>
           </View>
 
-          {/* 5-Discipline Circular Painted Realm Artwork Strip */}
           <View style={styles.realmsCard}>
             <View style={styles.realmsHeader}>
               <Text
@@ -2263,7 +2148,6 @@ export default function BrioBlitzScreen() {
             </View>
           </View>
 
-          {/* Bold Physical 3D Sunset Coral Launch CTA */}
           <TactileButton
             testID="brio-blitz-start"
             label="Enter the Arena"
@@ -2278,9 +2162,6 @@ export default function BrioBlitzScreen() {
         </ScrollView>
       )}
 
-      {/* ------------------------------------------------------------------- */}
-      {/* PHASE 2: FULL-SCREEN TWILIGHT CRYSTAL LIVE STAGE MODAL              */}
-      {/* ------------------------------------------------------------------- */}
       <Modal
         visible={phase === 'playing'}
         animationType="fade"
@@ -2298,16 +2179,12 @@ export default function BrioBlitzScreen() {
                 paddingBottom: Math.max(20, insets.bottom + 12),
               },
             ]}>
-            {/* Glowing Twilight Crystal Amphitheater Backdrop */}
             <WorldBackdrop scene="arcade" veilOpacity={0.34} />
 
-            {/* Milestone Streak Celebration Burst */}
             <ConfettiBurst trigger={milestoneBurst} count={18} radius={96} />
 
-            {/* Sleek Floating Translucent Arcade HUD Bar */}
             <View style={styles.hudGlassCard}>
               <View style={styles.hudTopRow}>
-                {/* Exit */}
                 <BrioPressable
                   testID="brio-blitz-exit"
                   accessibilityLabel="Exit Blitz Arcade"
@@ -2316,7 +2193,6 @@ export default function BrioBlitzScreen() {
                   <X size={18} color={ARCADE.inkSecondary} strokeWidth={2.4} />
                 </BrioPressable>
 
-                {/* Glowing Timer / Lives / Zen Capsule */}
                 {mode === 'sprint' ? (
                   <View
                     style={[
@@ -2389,7 +2265,6 @@ export default function BrioBlitzScreen() {
                   </View>
                 )}
 
-                {/* Animated Combo Flame Badge (×2..×5) */}
                 <Animated.View
                   style={[
                     styles.comboPill,
@@ -2434,7 +2309,6 @@ export default function BrioBlitzScreen() {
                   </Text>
                 </Animated.View>
 
-                {/* Rolling Score Gem */}
                 <View style={styles.scoreGemPill}>
                   <Gem size={13} color={ARCADE.tealText} strokeWidth={2.3} />
                   <AnimatedScore
@@ -2444,7 +2318,6 @@ export default function BrioBlitzScreen() {
                   />
                 </View>
 
-                {/* Tactile Pause */}
                 <BrioPressable
                   testID="brio-blitz-pause"
                   accessibilityLabel="Pause Blitz Arcade"
@@ -2454,7 +2327,6 @@ export default function BrioBlitzScreen() {
                 </BrioPressable>
               </View>
 
-              {/* Glowing Energy Progress Bar */}
               <ShinyProgressBar
                 progress={progressRatio}
                 height={7}
@@ -2463,9 +2335,7 @@ export default function BrioBlitzScreen() {
               />
             </View>
 
-            {/* Centered Live Gameplay Arena */}
             <View style={styles.stageBody}>
-              {/* High-Contrast Dark-Safe Floating Score Delta */}
               {scorePopup ? (
                 <Animated.View
                   style={[
@@ -2488,7 +2358,6 @@ export default function BrioBlitzScreen() {
                 </Animated.View>
               ) : null}
 
-              {/* Realm Channel Header */}
               <View style={styles.channelHeader}>
                 <View
                   style={[
@@ -2520,7 +2389,6 @@ export default function BrioBlitzScreen() {
                 </Text>
               </View>
 
-              {/* Main Exercise Stage */}
               <Animated.View
                 style={[
                   styles.stageArena,
@@ -2528,7 +2396,6 @@ export default function BrioBlitzScreen() {
                     transform: [{ translateX: shakeAnim }, { scale: stageAnim }],
                   },
                 ]}>
-                {/* 1. Pattern Grid (Memory) — Sculpted 3D Crystal Tiles */}
                 {puzzle.kind === 'tile-flash' ? (
                   <View style={styles.puzzleColumn}>
                     <Text
@@ -2614,7 +2481,6 @@ export default function BrioBlitzScreen() {
                   </View>
                 ) : null}
 
-                {/* 2. Ink Match (Flexibility / Stroop) — Tactile 3D Keys */}
                 {puzzle.kind === 'color-clash' ? (
                   <View style={styles.puzzleColumn}>
                     <View style={styles.promptGlassCard}>
@@ -2699,7 +2565,6 @@ export default function BrioBlitzScreen() {
                   </View>
                 ) : null}
 
-                {/* 3. Reaction (Speed) — Glowing Crystal Beacon Orb */}
                 {puzzle.kind === 'hyper-tap' ? (
                   <View style={styles.reflexStageWrap}>
                     <Animated.View
@@ -2802,7 +2667,6 @@ export default function BrioBlitzScreen() {
                   </View>
                 ) : null}
 
-                {/* 4. Mental Math (Math) — Sculpted 3D Keypad */}
                 {puzzle.kind === 'snap-math' ? (
                   <View style={styles.puzzleColumn}>
                     <View style={styles.promptGlassCard}>
@@ -2879,7 +2743,6 @@ export default function BrioBlitzScreen() {
                   </View>
                 ) : null}
 
-                {/* 5. Visual Oddity (Attention) — CVD-Safe Sculpted 3D Tiles */}
                 {puzzle.kind === 'odd-shape' ? (
                   <View style={styles.puzzleColumn}>
                     <View style={styles.grid3x3}>
@@ -2943,7 +2806,6 @@ export default function BrioBlitzScreen() {
               </Animated.View>
             </View>
 
-            {/* Zen Practice Finish Action */}
             {mode === 'zen' && solvedCount > 0 ? (
               <View style={styles.zenFinishWrap}>
                 <BrioPressable
@@ -2962,7 +2824,6 @@ export default function BrioBlitzScreen() {
               </View>
             ) : null}
 
-            {/* Opaque Twilight Pause / Exit Confirmation Overlay (obscures active puzzle) */}
             {paused ? (
               <View
                 testID="brio-blitz-pause-overlay"
@@ -3051,12 +2912,7 @@ export default function BrioBlitzScreen() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const styles = StyleSheet.create({
-  // Lobby
   lobbyContent: {
     paddingHorizontal: 18,
     paddingTop: 12,
@@ -3096,7 +2952,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 8,
   },
 
-  // 3 Sculpted 3D Game Cartridges
   cartridgeRow: {
     flexDirection: 'row',
     gap: 10,
@@ -3158,7 +3013,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Active Mode Telemetry Card
   telemetryCard: {
     backgroundColor: ARCADE.glass,
     borderRadius: 20,
@@ -3208,7 +3062,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // 5-Discipline Realm Art Strip
   realmsCard: {
     backgroundColor: ARCADE.glass,
     borderRadius: 20,
@@ -3267,7 +3120,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Live Play Stage (Modal)
   playRoot: {
     flex: 1,
     paddingHorizontal: 16,
@@ -3497,7 +3349,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  // 3x3 Grid (Pattern Grid & Visual Oddity) — Sculpted 3D Crystal Tiles
   grid3x3: {
     width: 294,
     flexDirection: 'row',
@@ -3521,7 +3372,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.34)',
   },
 
-  // Prompt + 2x2 Grid (Ink Match & Mental Math)
   promptGlassCard: {
     width: '100%',
     minHeight: 116,
@@ -3582,7 +3432,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Reaction Target
   reflexStageWrap: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -3612,7 +3461,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Zen Practice Finish Pill
   zenFinishWrap: {
     alignItems: 'center',
     paddingTop: 8,
@@ -3635,7 +3483,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Summary
   summaryHost: {
     flex: 1,
   },

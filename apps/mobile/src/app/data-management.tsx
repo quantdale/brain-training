@@ -1,24 +1,3 @@
-/**
- * Data Management — local backup / restore / wipe (Session 05 portability,
- * campaign 012 W12 maturity).
- *
- * - Everything is local-first: backups live in the app documents folder via a
- *   file transport; the app itself uploads nothing (the OS device backup
- *   may still carry exported files — see the Data Management header copy).
- * - Previews never write; Replace/Delete are two-tap (shared ConfirmButton);
- *   wipe additionally requires typing DELETE.
- * - Imports require a matching preview; loss of unsupported backup fields
- *   additionally requires acknowledgement of that preview's loss list.
- * - Destructive actions are two-tap (Replace import, per-backup Delete) using
- *   the shared ConfirmButton — same arm/confirm pattern as reward purchases.
- * - The share sheet is offered where available; when the platform reports it
- *   unavailable we say so plainly instead of failing silently.
- *
- * Campaign 077: compact local status, early backup action, disclosed record
- * counts and explicit data ownership. Import validation/preview, live consent,
- * busy guards and destructive confirmations remain owned by existing handlers.
- */
-
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { plural } from "@/analytics/format";
@@ -64,20 +43,13 @@ import { useDbData } from "@/hooks/use-db-data";
 import { refreshProgression } from "@/progression";
 import { invalidateProgressionFocusSync } from "@/progression/focus-sync";
 import { emitWorkoutChanged } from "@/workout/events";
-// Imported directly rather than via the barrel: this module pulls in native
-// filesystem modules that Node-side engine tests must not load transitively.
-// The native requires inside are LAZY (campaign 011 fix), so importing this
-// module — even at route-table startup — never touches native code until an
-// export/import/pick/share operation actually runs.
+// INVARIANT: Import file-transport directly (not via barrel) so Node-side engine tests do not load native filesystem modules.
 import {
   createFileBackupTransport,
   pickBackupFile,
   shareBackupFile,
 } from "@/data-portability/file-transport";
 
-// Durable backup store (Campaign 010 file transport, debt D2): saved backups
-// live under the app document directory and survive restarts. Import can also
-// source files from outside the sandbox via the document picker.
 const backupTransport: BackupTransport = createFileBackupTransport();
 
 const EMPTY_COUNTS: LocalDataCounts = {
@@ -118,20 +90,15 @@ export default function DataManagementScreen() {
       try {
         await mutation();
       } finally {
-        // Also reconcile a partially successful mutation/reseed failure. Never
-        // persist this read back: missing keys after wipe mean provider defaults.
+        // SAFETY: Reconcile preferences in finally even on partial failure, and never write missing post-wipe keys back.
         if (reconcilePreferences) {
           await reconcilePreferences(async () => (await getDb().profile.get())?.settings ?? {});
         }
       }
     }), [reconcilePreferences]);
   const [refreshKey, setRefreshKey] = useState(0);
-  // 072: the shared empty-stack fallback, so a cold deep link into this
-  // screen lands on Profile instead of stranding the user.
   const goBack = useSafeBack('/profile');
-  // 072: the counts and the backup inventory are separate reads and BOTH can
-  // fail. Each carries its own status so a failed read can never be painted as
-  // "you have no backups" / "nothing to delete" — a claim the user would act on.
+  // SAFETY: Counts and backup inventory track independent load statuses so a read error never renders as empty/zero data.
   const { data: counts, status: countsStatus, retry: retryCounts } = useDbData(
     loadCounts,
     [refreshKey],
@@ -139,10 +106,7 @@ export default function DataManagementScreen() {
     { label: 'data-management/counts' },
   );
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
-  // The SQLite backend may be unable to report PRAGMA page metrics even when
-  // initialization has created the local profile/catalog/workout state. Do
-  // not call that populated local store "Empty"; the exact table counts below
-  // remain the source of truth for what is actually present.
+  // INVARIANT: Fallback to table counts when SQLite PRAGMA storageBytes is 0 so initialized stores are not labeled Empty.
   const hasInitializedLocalState =
     counts.hasProfile ||
     [
@@ -186,8 +150,7 @@ export default function DataManagementScreen() {
   const [messageTarget, setMessageTarget] = useState<'export' | 'backups' | 'import' | 'wipe'>('export');
   const [wipeConfirm, setWipeConfirm] = useState("");
   const invalidatePreview = useCallback(() => {
-    // A revision also rejects an old asynchronous result when the text is
-    // edited and then changed back to the same bytes before that result lands.
+    // SAFETY: Monotonic preview revision rejects stale async preview results even if text is edited and reverted.
     const revision = ++previewRevisionRef.current;
     setPreviewSnapshot(null);
     acknowledgedPreviewRef.current = null;
@@ -196,12 +159,10 @@ export default function DataManagementScreen() {
   }, []);
   const hasFocusedRef = useRef(false);
   useFocusEffect(useCallback(() => {
-    // The normal mount load owns the first read (including its error). A
-    // retained route refreshes only on return, never masking a failed first
-    // read behind an automatic duplicate request.
+    // INVARIANT: Skip the initial focus refresh so a failed first mount load is not masked by a duplicate request.
     if (hasFocusedRef.current) refresh();
     else hasFocusedRef.current = true;
-    // Leaving must synchronously revoke stale preview consent too.
+    // SAFETY: Revoke preview and lossy-import consent synchronously on blur.
     return () => {
       invalidatePreview();
       setMessage(null);
@@ -229,8 +190,7 @@ export default function DataManagementScreen() {
     }
     const next =
       acknowledgedPreviewRef.current === previewSnapshot ? null : previewSnapshot;
-    // Keep consent current even if a captured apply callback runs before
-    // React has rendered a withdrawal of the acknowledgement.
+    // SAFETY: Mirror consent in a ref so a captured apply callback sees withdrawals before React re-renders.
     acknowledgedPreviewRef.current = next;
     setAcknowledgedPreview(next);
   }, [busy, importText, previewSnapshot]);
@@ -242,18 +202,8 @@ export default function DataManagementScreen() {
     preview.valid &&
     (!preview.forwardCompatibility?.lossy ||
       acknowledgedPreview === previewSnapshot);
-  // Names currently held by the transport. Loaded through the shared db-data
-  // hook so backups saved by earlier sessions are visible on arrival and the
-  // inventory re-lists whenever `refreshKey` bumps (save/delete/load).
   const loadSavedBackups = useCallback(async () => {
-    // 072: the previous `catch { return [] }` was THE reason a failed read
-    // rendered as "you have no backups". The hook could not distinguish a real
-    // empty folder from a storage failure, because this handler converted one
-    // into the other before the hook ever saw it. The failure is re-thrown so
-    // the hook reports `status: 'error'` and the screen renders its failure
-    // state with a retry — which is where "must never take the screen down"
-    // is actually satisfied. Swallowing it here only moved the failure
-    // somewhere it could not be seen.
+    // SAFETY: Propagate listBackups failures to useDbData so a storage read error never masquerades as an empty folder.
     return backupTransport.listBackups();
   }, []);
   const {
@@ -265,12 +215,8 @@ export default function DataManagementScreen() {
     label: 'data-management/backups',
   });
 
-  // Hidden legacy backups and unresolved rotation files may hold the only
-  // copy of earlier history. Offer normal import preview without consuming them.
   const loadStrandedArtifacts = useCallback(async (): Promise<string[]> => {
-    // Same reasoning as `loadSavedBackups`: a failure here is reported, not
-    // converted into "there are no stranded files", which would tell a user
-    // whose backup is stuck that everything is fine.
+    // SAFETY: Propagate listStrandedArtifacts failures so a read error never claims no stranded backups exist.
     if (!backupTransport.listStrandedArtifacts) return [];
     return backupTransport.listStrandedArtifacts();
   }, []);
@@ -315,8 +261,7 @@ export default function DataManagementScreen() {
     try {
       const { envelope, text } = await exportLocalDataBundle(getDb());
       const preferredName = backupName.trim() || defaultBackupName(new Date(), savedBackups);
-      // Export never uses rotation to overwrite another user backup. Share
-      // must point to the actual committed file, not the requested name.
+      // SAFETY: Use saveNew so exports never overwrite existing backups, and share the committed filename.
       const name = await backupTransport.writeBackup(preferredName, text, { saveNew: true });
       setExportText(text);
       setLastExportName(name);
@@ -347,7 +292,6 @@ export default function DataManagementScreen() {
     }
   }, [backupName, busy, isWeb, refresh, savedBackups]);
 
-  /** Offer the fresh/saved export to the system share sheet (or browser download on web). */
   const onShareBackup = useCallback(async (name: string, target: 'export' | 'backups' = 'backups') => {
     if (busy) {
       return;
@@ -434,7 +378,6 @@ export default function DataManagementScreen() {
     try {
       const picked = await pickBackupFile();
       if (!picked) {
-        // User canceled the picker — not an error.
         setMessage(null);
         return;
       }
@@ -451,9 +394,7 @@ export default function DataManagementScreen() {
 
   const onPreview = useCallback(
     async (mode: "merge" | "replace") => {
-      // Same in-flight guard as the sibling handlers: a fast double-tap (or a
-      // re-entrant dispatch racing the disabled state) must not start a second
-      // preview pass while one is still running.
+      // SAFETY: Guard with restoreInFlightRef against concurrent or same-tick preview/import dispatches.
       if (busy || restoreInFlightRef.current) {
         return;
       }
@@ -462,8 +403,7 @@ export default function DataManagementScreen() {
         setMessage("Paste a backup JSON first.");
         return;
       }
-      // 062: refuse oversized pastes before preview parsing materializes
-      // multiples of the text in memory (parse + canonical copy).
+      // SAFETY: Reject oversized paste input before parsing allocates duplicate buffers.
       if (importText.length > MAX_BACKUP_TEXT_LENGTH) {
         setMessage(
           `That text is too large to preview (limit ${MAX_BACKUP_TEXT_LENGTH} characters). Load it from a file instead — large files are size-checked before reading.`,
@@ -483,10 +423,6 @@ export default function DataManagementScreen() {
             `Preview rejected (${result.error?.kind}): ${result.error?.message}`,
           );
         } else if (result.forwardCompatibility?.lossy) {
-          // 070: the lossy notice LEADS, not the counter line. A user who sees
-          // "142 sessions would be added" and scrolls past a warning will
-          // import anyway; the number is what makes proceeding feel safe. The
-          // warning is the thing that makes it not.
           setMessage(
             `Preview ${mode}: this backup was written by a NEWER version of the app. ` +
               `${result.forwardCompatibility.summary} ` +
@@ -518,7 +454,7 @@ export default function DataManagementScreen() {
         setMessage("Paste a backup JSON first.");
         return;
       }
-      // 062: retain the size guard at the mutation caller as well as preview.
+      // SAFETY: Enforce MAX_BACKUP_TEXT_LENGTH at apply time as well as preview.
       if (importText.length > MAX_BACKUP_TEXT_LENGTH) {
         setMessage(
           `That text is too large to import (limit ${MAX_BACKUP_TEXT_LENGTH} characters). Load it from a file instead.`,
@@ -549,12 +485,8 @@ export default function DataManagementScreen() {
       setMessage(null);
       try {
         await changePreferences(async () => {
-            // Apply the payload that passed the displayed dry-run. Exact text,
-            // mode, revision and consent were checked before any mutation; the
-            // portability engine retains its validation and transaction guards.
             const parsed =
               previewResult.parsed ?? parseAndValidateBackup(importText);
-            // Record the same loss list that was displayed and explicitly accepted.
             const acknowledgedLossy = previewResult.forwardCompatibility?.lossy
               ? {
                   count: previewResult.forwardCompatibility.items.length,
@@ -564,15 +496,9 @@ export default function DataManagementScreen() {
               : undefined;
             const result = await applyImport(getDb(), parsed, mode, acknowledgedLossy);
             invalidateProgressionFocusSync();
-            // 065: the import rewrote (replace) or added to (merge) persisted
-            // workout rows behind mounted consumers' backs. Emit the existing
-            // workout-changed signal so Home refetches instead of rendering a
-            // deleted instance (dead Reroll, standalone save).
+            // INVARIANT: Emit workout-changed after import so mounted consumers drop stale workout instances.
             emitWorkoutChanged();
-            // A replace import erases definitions along with the rest of the data;
-            // re-seed the singleton profile + catalogs in-process so the app is a
-            // usable first-run product without a restart. Merges keep existing
-            // definitions (and seed only when the fingerprint is stale).
+            // INVARIANT: Re-seed profile and progression catalogs after replace import so the app remains usable without restart.
             let restoreFailed = false;
             if (mode === "replace") {
               try {
@@ -618,13 +544,9 @@ export default function DataManagementScreen() {
       await changePreferences(async () => {
       await wipeLocalData(getDb());
       invalidateProgressionFocusSync();
-      // 065: every workout row is gone; mounted workout consumers must drop
-      // the deleted instance and render the durable (empty) state.
+      // INVARIANT: Emit workout-changed after wipe so mounted consumers drop deleted workout instances.
       emitWorkoutChanged();
-      // The wipe clears the profile and definition catalogs; restore the
-      // singleton profile + versioned definitions in this same process so
-      // Home/Profile/play stay usable without an app restart. Sessions, XP and
-      // ledger rows stay empty (the engine's pure-clear semantics are kept).
+      // INVARIANT: Re-seed singleton profile and catalogs after wipe so the app remains usable in-process.
       let restoreFailed = false;
       try {
         await refreshProgression(getDb());
@@ -650,8 +572,6 @@ export default function DataManagementScreen() {
     }
   }, [busy, changePreferences, invalidatePreview, refresh, wipeConfirm]);
 
-  // Keep write and validation outcomes beside their controls. The old footer
-  // hid restore feedback below the unrelated destructive-data section.
   const operationMessage = (target: typeof messageTarget) => message && messageTarget === target ? (
     <View testID="data-message" accessibilityLiveRegion="polite"
       style={[styles.operationMessage, { borderTopColor: theme.border }]}>
@@ -661,10 +581,6 @@ export default function DataManagementScreen() {
 
   return (
     <ScreenShell>
-      {/* 072: this screen had no back affordance, so a user who deep-linked
-          into it (or arrived from a cold start) had no way out but the tab
-          bar. Profile is its only owning destination, which is also the
-          fallback a cold deep-link landing needs. */}
       <BackLink
         testID="data-management-back"
         label="Back"
@@ -700,9 +616,7 @@ export default function DataManagementScreen() {
           <Skeleton width="60%" />
         </Card>
       ) : countsStatus === 'error' ? (
-        // 072: a failed count read must not render the storage hero and the
-        // Local Data table built from the zeroed fallback. "0 sessions / 0
-        // ledger entries" is a claim the user would act on.
+        // SAFETY: Never render zeroed fallback counts when the read failed.
         <Card testID="data-counts-error">
           <ThemedText type="body" themeColor="warningText">
             Could not read your local data.
@@ -723,7 +637,6 @@ export default function DataManagementScreen() {
         </Card>
       ) : (
         <>
-          {/* Storage-summary hero: the screen's metric. */}
           <Entrance index={1}>
             <Card variant="outlined" padding="sm" testID="data-counts-hero">
               <View style={styles.heroRow}>
@@ -874,7 +787,6 @@ export default function DataManagementScreen() {
         </Card>
       </Entrance>
 
-      {/* Saved backups (file transport — persists in the app documents folder). */}
       <Entrance index={4}>
         <Card testID="data-saved-backups" style={styles.card}>
           <CardHeader
@@ -888,14 +800,7 @@ export default function DataManagementScreen() {
               : "Plain JSON files in this app's backups folder on your phone. They survive restarts and are NOT removed by deleting your training data below. For real safety keep a copy outside the device (Share)."}
           </ThemedText>
           {operationMessage('backups')}
-          {/* 072: four distinct outcomes. The pre-fix ternary had no failure
-              branch, so a read that THREW rendered "No saved backups yet" —
-              telling a user who may have six backups on disk that they have
-              none. The empty state is now unreachable without a successful
-              read that returned nothing. */}
           {backupsStatus === 'loading' ? (
-            // A named, announced loading block: an untitled skeleton cannot be
-            // asserted on and is invisible to a screen reader.
             <View
               testID="data-saved-backups-loading"
               accessible
@@ -972,8 +877,6 @@ export default function DataManagementScreen() {
                       disabled={busy}
                       onPress={() => void onShareBackup(name)}
                     />
-                    {/* Deleting a backup is destructive and irreversible —
-                        require the confirming second tap. */}
                     <ConfirmButton
                       testID={`data-backup-delete-${name}`}
                       label="Delete"
@@ -990,9 +893,6 @@ export default function DataManagementScreen() {
             </View>
           )}
           {strandedStatus === 'error' ? (
-            // Same honesty contract as the backups list above: a failed read
-            // must never render identically to "none found", or a user whose
-            // only backup copy is stuck sees nothing at all.
             <View testID="data-stranded-error" style={styles.rows}>
               <ThemedText type="body" themeColor="warningText">
                 Could not check for hidden backup files.
@@ -1077,8 +977,6 @@ export default function DataManagementScreen() {
             Paste a previously exported backup JSON (or load a saved backup or
             file below), then preview — previews never write data.
           </ThemedText>
-          {/* Mode rows carry their own identity: merge is safe (success),
-              replace erases first (danger). */}
           <Card variant="outlined" padding="sm" testID="data-import-modes">
             <ListRow
               title="Merge"
@@ -1152,8 +1050,6 @@ export default function DataManagementScreen() {
               multiline
               autoCapitalize="none"
               autoCorrect={false}
-              // 062: native-side cap matching the supported backup maximum —
-              // equal-to-cap pastes still preview (deserialize uses `>`).
               maxLength={MAX_BACKUP_TEXT_LENGTH}
               style={[
                 styles.textArea,
@@ -1192,10 +1088,6 @@ export default function DataManagementScreen() {
                 </ThemedText>
               )}
               {preview.valid && preview.forwardCompatibility?.lossy && (
-                // Rendered inline with the counters, not only in the transient
-                // message above: that message is gone the moment the user
-                // interacts, and this is a decision they must make with the
-                // consequences in front of them.
                 <View style={styles.rows}>
                   <ThemedText
                     type="caption"
@@ -1251,8 +1143,6 @@ export default function DataManagementScreen() {
               ))}
             </Card>
           ) : null}
-          {/* Keep the armed Replace label in the same full-width row. A
-              wrapping action row moved the second tap below the viewport. */}
           <View style={styles.rows}>
             <Button
               label="Merge Import"
@@ -1263,8 +1153,6 @@ export default function DataManagementScreen() {
               disabled={busy || !canApplyImport("merge")}
               onPress={() => void onImport("merge")}
             />
-            {/* Replace is destructive: first tap arms ("Tap again…"), second
-                tap applies. Same pattern as deleting saved backups. */}
             <ConfirmButton
               testID="data-import-replace"
               label="Replace Import"
@@ -1312,8 +1200,6 @@ export default function DataManagementScreen() {
           <TextField
             label="Confirmation"
             value={wipeConfirm}
-            // The kit field has no auto-caps; normalise so typing "delete" on
-            // an auto-capitalising keyboard still arms the wipe, as before.
             onChangeText={(text) => setWipeConfirm(text.toUpperCase())}
             placeholder="Type DELETE to confirm"
             hint="Typing DELETE enables the wipe button below."
@@ -1360,7 +1246,6 @@ function Count({ label, value, testID }: { label: string; value: number; testID:
   return <ReportRow label={label} value={String(value)} testID={testID} divider />;
 }
 
-/** One vector vocabulary, with the operation named beside its icon. */
 function CardHeader({ title, soft, ink }: { title: string; soft: ThemeColor; ink: ThemeColor }) {
   const theme = useTheme();
   const icon = soft === 'dangerSoft' ? 'delete' : soft === 'xpSoft' ? 'upload' : soft === 'accentSoft' ? 'layers' : 'save';
@@ -1380,7 +1265,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
   },
   card: {
-    // Card has no built-in gap; these cards stack controls directly.
     gap: Spacing.two,
   },
   headerRow: {
@@ -1424,8 +1308,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   backupRow: {
-    // Filenames need the full row; action labels grow with system text and
-    // wrap below instead of squeezing the name beside three controls.
     flexDirection: "column",
     alignItems: "stretch",
     gap: Spacing.two,
@@ -1439,9 +1321,7 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 120,
-    // Cap growth: a loaded backup is ~20KB of JSON; uncapped, the field
-    // grows to full-screen height and buries the Preview/Import buttons
-    // below the fold with all touches intercepted (device-verified).
+    // INVARIANT: Cap JSON input maxHeight so a ~20KB backup cannot push Preview/Import buttons off-screen.
     maxHeight: 240,
     borderWidth: 1,
     borderRadius: Radii.medium,

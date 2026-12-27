@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Compatibility wrapper for the canonical SFX generator at
- * `scripts/audio/generate-sfx.mjs`.
- *
- * Delegates all arguments (including `--check`) directly to the canonical
- * marimba/wood-block synthesizer so invoking this legacy path never overwrites
- * the committed assets under `apps/mobile/assets/sfx/` with outdated waveforms.
- */
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

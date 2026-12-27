@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Offline contract check for the Android runtime-QA boundary.
- *
- * ARTEMIS is installed outside this repository, so CI cannot (and must not)
- * require a device, model credential, or network service. This check guards
- * the repository-side handoff: the former custom driver is absent, the
- * authoritative setup documentation names the external ARTEMIS location and
- * MCP surface, and the app's semantic/deep-link seams remain available to the
- * runtime agent.
- *
- * Structure, not substrings: the Expo scheme is asserted from parsed JSON and
- * every documented `braintraining://` deep link is resolved against the real
- * router tree. The resolution logic is pure and fixture-testable via
- * `--self-test`, so it needs neither a device nor repository state.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +36,6 @@ function requireText(relative, needle) {
 const SCHEME_PREFIX = 'braintraining://';
 const PLACEHOLDER_RE = /[<>]/;
 const SELF_TEST = process.argv.includes('--self-test');
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
   if (a === '--self-test') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
@@ -59,13 +43,6 @@ for (const a of process.argv.slice(2)) {
   process.exit(2);
 }
 
-/**
- * Extract every `braintraining://<path>` occurrence from documentation text.
- * Handles backtick-quoted and bare forms and drops trailing punctuation such
- * as `.`, `,`, `;`, `:`, `!`, `?`, `)` or `"` that prose wraps around a link.
- *
- * Pure: depends only on the supplied text.
- */
 function extractDeepLinks(text) {
   const links = [];
   const re = new RegExp(`${SCHEME_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\s\`'"\\])}\\],;:!?]+)`, 'g');
@@ -79,13 +56,6 @@ function extractDeepLinks(text) {
   return links;
 }
 
-/**
- * Build a route index from an Expo Router `app/` directory. Each route file
- * maps to its slash-joined segments with the extension removed, e.g.
- * `game/[id].tsx` → `game/[id]`.
- *
- * Pure over the supplied directory: no globals beyond the filesystem.
- */
 function buildRouteIndex(appDir) {
   const index = new Map();
   const walk = (dir, prefix) => {
@@ -105,19 +75,6 @@ function buildRouteIndex(appDir) {
   return index;
 }
 
-/**
- * Resolve a documented deep-link path against a route index produced by
- * `buildRouteIndex`. Pure: `(linkPath, routeIndex)` in, verdict out.
- *
- * Resolution order:
- *   - paths with a file extension already match that exact route;
- *   - exact `foo/bar`, `foo/bar.ts`, and `foo/bar/index.tsx` candidates;
- *   - a placeholder segment (`<id>`) must match a real dynamic route of the
- *     same depth (`game/<id>` → `game/[id]`); a placeholder never resolves on
- *     its own, so the check cannot go vacuous;
- *   - a path whose first segment is a directory owning a `[param].tsx`
- *     dynamic route also resolves, since the param accepts any id.
- */
 function resolveDeepLink(linkPath, routeIndex) {
   const raw = linkPath.startsWith(SCHEME_PREFIX)
     ? linkPath.slice(SCHEME_PREFIX.length)
@@ -212,10 +169,6 @@ function deepLinkFailures(routeIndex) {
   return problems;
 }
 
-/**
- * Offline self-test: exercises the pure resolver and link extraction with
- * fixtures only. No device, no repository filesystem state.
- */
 function runSelfTest() {
   const routeIndex = new Map([
     ['(tabs)', 'fixture/(tabs)/_layout.tsx'],
@@ -301,8 +254,6 @@ function runSelfTest() {
 if (SELF_TEST) {
   runSelfTest();
 } else {
-  // The custom orchestrator was intentionally removed. Historical campaign
-  // records may still mention its name, but no executable or lockfile may remain.
   if (exists('scripts/qa/autobot.mjs')) {
     failures.push('obsolete custom QA driver still exists: scripts/qa/autobot.mjs');
   }
@@ -326,7 +277,6 @@ if (SELF_TEST) {
   requireText('AGENTS.md', 'ARTEMIS');
   requireText('README.md', 'ARTEMIS');
 
-  // Product instrumentation seams required for resilient natural-language QA.
   const schemeFailure = appSchemeFailure();
   if (schemeFailure) failures.push(schemeFailure);
 

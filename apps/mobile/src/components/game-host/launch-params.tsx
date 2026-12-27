@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { DifficultyLevel } from '@/sdk';
 
-/** Route-level launch preferences forwarded from `/game-detail/[id]`. */
 export interface GameLaunchParams {
   readonly initialDifficulty?: DifficultyLevel;
   readonly skipIntro: boolean;
@@ -28,7 +27,6 @@ export function GameLaunchParamsProvider({
   );
 }
 
-/** Read validated `?difficulty=` and `?skipIntro=1` launch params for the current game route. */
 export function useGameLaunchParams(): GameLaunchParams {
   return useContext(GameLaunchParamsContext);
 }

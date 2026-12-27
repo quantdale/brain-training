@@ -1,15 +1,3 @@
-/**
- * Continuous Workout Runner — `/workout/[key]` (Change 083 / Task 1.4).
- *
- * Single-route owner for both Daily and Focus workouts. Replaces unbounded
- * per-leg `/game/[id]` stack pushes with:
- *   - Persistent `WorkoutStepper` header (`[Pause/Exit]` + N segments + `Leg X / N`)
- *   - Active leg mounted via `<ErrorBoundary key={...}>` inside `GameHost mode="workout"`
- *   - Concise Leg Ready card & first-play interactive tutorial gate
- *   - Sleek inline `LegCompleteBeat` between legs 1..N-1
- *   - Unified `WorkoutCompletionCard` after the final leg (or when reopening a
- *     completed workout), returning cleanly to Today via `finishWorkout()`.
- */
 import { useLocalSearchParams } from 'expo-router';
 import {
   lazy,
@@ -280,9 +268,7 @@ export default function ContinuousWorkoutScreen() {
   const [summary, setSummary] = useState<WorkoutCompletionSummary | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [skipping, setSkipping] = useState(false);
-  // True only when advancing from `LegCompleteBeat` ("Continue →") so Legs 2..N
-  // enter gameplay directly without a redundant "Begin Leg N" double-tap while
-  // initial entry/resume from Home keeps a safe non-running ready card.
+  // INVARIANT: Auto-start only when advancing from LegCompleteBeat; initial entry and resume keep a non-running ready card.
   const [autoStartLeg, setAutoStartLeg] = useState(false);
 
   const completedLegsRef = useRef<CompletedLegRecord[]>(completedLegs);
@@ -290,13 +276,7 @@ export default function ContinuousWorkoutScreen() {
     completedLegsRef.current = completedLegs;
   }, [completedLegs]);
 
-  // Lifecycle & async-operation coordination refs:
-  // - `mountedRef` prevents post-unmount state updates from delayed DB writes.
-  // - `opEpochRef` invalidates in-flight async continuations upon reload or exit.
-  // - `skippingRef` / `completingLegRef` enforce synchronous mutual exclusion
-  //   between `handleSkipLeg`, `handleContinueNextLeg`, and `handleLegComplete`
-  //   even across rapid same-tick taps before React commits state updates.
-  // - `pendingBeatRef` avoids stale `pendingBeat` closures after async awaits.
+  // INVARIANT: opEpochRef, mountedRef, skippingRef, and completingLegRef guard against post-unmount updates and same-tick double taps.
   const mountedRef = useRef(true);
   const opEpochRef = useRef(0);
   const skippingRef = useRef(false);
@@ -358,7 +338,6 @@ export default function ContinuousWorkoutScreen() {
           return dbSummary;
         }
       } catch {
-        // Fallback to pure in-session summary below when DB summary is unavailable.
       }
       return buildFallbackSummary(targetInstance, inSessionRecords);
     },
@@ -372,8 +351,6 @@ export default function ContinuousWorkoutScreen() {
     completingLegRef.current = false;
 
     (async () => {
-      // Multi-leg Quest Pack path (`?games=<csv>&title=<label>`): run all
-      // requested games sequentially without overwriting the Daily Workout row.
       if (hasGamesParam) {
         if (packGameIds.length === 0) {
           if (!cancelled) {
@@ -431,9 +408,7 @@ export default function ContinuousWorkoutScreen() {
       setStreakDays(null);
       try {
         const db = getDb();
-        // Reconcile persisted daily/template workouts against the active catalog
-        // on direct launch/reload so pre-upgrade workouts referencing retired
-        // game IDs safely swap unplayed retired legs instead of deadlocking.
+        // INVARIANT: Reconcile persisted workouts against the active catalog so retired game IDs cannot deadlock unplayed legs.
         let loaded: WorkoutInstance | null = null;
         if (typeof db.workouts.reconcile === 'function') {
           const eligible =
@@ -447,12 +422,7 @@ export default function ContinuousWorkoutScreen() {
         }
         if (cancelled) return;
 
-        // Day-1 Golden Trio: `useWorkout` seeds the 3-game Golden Trio for new
-        // 0-session users so Today and the runner never disagree. Never silently
-        // overwrite an existing daily workout (e.g. an explicit Quick (2) or
-        // shuffled plan); only create Golden Trio if no row exists yet on direct
-        // deep link, and show the welcome pill whenever the active workout IS
-        // the Day-1 Golden Trio.
+        // INVARIANT: Never overwrite an existing daily workout row; only seed Golden Trio when absent on direct deep link.
         let goldenTrioActive = false;
         if (BARE_DATE_KEY_RE.test(instanceKey)) {
           const totalSessions =
@@ -528,7 +498,7 @@ export default function ContinuousWorkoutScreen() {
 
   const GameScreenComponent = useMemo(
     () => (activeGameId ? getLazyGameComponent(activeGameId) : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadAttempt forces retry lookup for a rejected lazy component
     [activeGameId, loadAttempt],
   );
 
@@ -538,8 +508,7 @@ export default function ContinuousWorkoutScreen() {
       : undefined,
   );
 
-  // Quest Pack runs leave `legProvenance` null so each game persists its session
-  // normally without overwriting or advancing the main Daily Workout record.
+  // INVARIANT: Quest Pack runs omit legProvenance so sessions persist without overwriting or advancing the Daily Workout.
   const legProvenance = useMemo<WorkoutSessionProvenance | null>(() => {
     if (isQuestPack || !instance || !activeGameId || instance.status !== 'active') {
       return null;
@@ -590,17 +559,13 @@ export default function ContinuousWorkoutScreen() {
               });
               updatedInstance = advanceResult.instance;
             } catch {
-              // If atomic commit already advanced or DB is mocked, re-read or derive next position.
               try {
                 updatedInstance = await getDb().workouts.getByDate(instance.date);
               } catch {
                 updatedInstance = null;
               }
             }
-            // Always notify subscribers (e.g. Home's useWorkout) after a persisted leg:
-            // SessionRepository.completeSession advances the workout atomically in-tx,
-            // so the follow-up advanceWorkoutForSession call idempotently returns
-            // advanced: false and would otherwise leave Home stale.
+            // INVARIANT: Emit workout-changed unconditionally after a persisted leg because completeSession advances in-tx and makes advanceWorkoutForSession a no-op.
             emitWorkoutChanged();
           }
 
@@ -873,7 +838,6 @@ export default function ContinuousWorkoutScreen() {
         const inSession = byLeg.get(entry.position);
         if (inSession !== undefined) return sum + inSession;
         const persistedXp = entry.session?.xp ?? 0;
-        // Canonical per-session currency award formula (`Math.floor(xp / 5)`).
         return sum + Math.floor(Math.max(0, persistedXp) / 5);
       }, 0);
     }

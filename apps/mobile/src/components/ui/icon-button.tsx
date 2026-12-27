@@ -1,11 +1,3 @@
-/**
- * `IconButton` — circular icon-only control.
- *
- * The accessible name is required at the type level: an icon alone never
- * carries meaning for assistive technology. Press physics, haptics and the
- * touch-target floor come from {@link Tappable}.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -14,16 +6,11 @@ import type { ThemeColor } from '@/theme/tokens';
 import { pressStyles, Tappable } from './tappable';
 import { ICON_BUTTON_SIZE } from './radius';
 
-/** Props accepted by {@link IconButton}. */
 export interface IconButtonProps {
-  /** Glyph rendered centred in the circle. */
   icon: ReactNode;
-  /** Accessible name — required, an unlabelled icon button is a bug. */
   label: string;
   onPress: () => void;
-  /** Soft-fill family for the circle; defaults to the sunken surface. */
   tone?: ThemeColor;
-  /** Diameter; defaults to the 44 dp touch-target floor. */
   size?: number;
   disabled?: boolean;
   testID?: string;

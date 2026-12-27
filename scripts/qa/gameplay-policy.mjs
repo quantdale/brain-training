@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * Source-backed Campaign 080 gameplay policy.
- *
- * Tutorial applicability is read from each shipping game.json. Passive credit
- * is deliberately allowlisted here rather than accepted from ledger fields:
- * the entries below name transitions implemented by each game's reducer.
- */
 'use strict';
 
 import fs from 'node:fs';
@@ -23,7 +16,6 @@ for (const directory of fs.readdirSync(GAMES_DIR).sort()) {
     const game = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (typeof game.id === 'string' && typeof game.hasTutorial === 'boolean') metadata.set(game.id, Object.freeze(game));
   } catch {
-    // Invalid metadata is absent; it can never be used to certify a run.
   }
 }
 
@@ -31,14 +23,6 @@ export function gameMetadata(gameId) {
   return metadata.get(gameId) || null;
 }
 
-/**
- * Only transitions whose reducer semantics are genuinely input-independent.
- * Context Fit transitions to round-timeout on its monotonic round deadline;
- * Visual Search changes to round-failed on its monotonic round timeout;
- * vigilance advances through its generated stream on trial timers and reaches
- * results after the last slot. Pair Recall and other answer-driven games are
- * intentionally absent.
- */
 export const PASSIVE_GAMEPLAY_POLICY = Object.freeze({
   'language-context-fit': Object.freeze({
     roundFailureMarkers: Object.freeze(['round-timeout']),

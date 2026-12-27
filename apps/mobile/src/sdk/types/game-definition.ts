@@ -1,11 +1,3 @@
-/**
- * `GameDefinition` metadata contract (constitution §8 library taxonomy; §11
- * game module architecture).
- *
- * The orchestrator's registry generator consumes `GameDefinition` objects
- * from each game's `game.json` file via `parseGameDefinitionJson` — games
- * must not hand-edit any shared registry.
- */
 import { SDK_VERSION } from '../version';
 import type { TutorialStore } from '../tutorial';
 
@@ -27,38 +19,19 @@ export function isGameCategory(value: unknown): value is GameCategory {
   return typeof value === 'string' && (GAME_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** Stable, kebab-case game id — never changes once shipped (records depend on it). */
+// INVARIANT: Game IDs are permanent kebab-case primary keys referenced by persisted records; never relax or rename.
 const GAME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export interface GameDefinition {
-  /** Stable unique id, kebab-case (e.g. `memory-sequence`). Never rename once shipped. */
   id: string;
-  /** Player-facing display name. */
   name: string;
-  /** Primary browse category; exactly one. */
   primaryCategory: GameCategory;
-  /** Optional secondary cognitive domains (may overlap with rating domains). */
   secondaryDomains?: readonly GameCategory[];
-  /** One-line player-facing description shown in the library. */
   description?: string;
-  /** SDK contract version the game was built against; see `SDK_VERSION`. */
   sdkVersion: string;
-  /** Game mechanics/content version; bump on any change that alters gameplay or scoring. */
   gameVersion: string;
-  /**
-   * Generator version, or `null` for non-procedural games (curated packs,
-   * validated templates). Bump whenever generated challenges may change.
-   */
   generatorVersion: string | null;
-  /**
-   * Content bank version, or `null` for games without external content packs.
-   * Bump when the content bank (word lists, sentence banks, pack.json) changes
-   * in a way that affects challenge identity. For curated games, this is the
-   * primary version tracking challenge changes. For hybrid games, this tracks
-   * content bank changes while generatorVersion tracks algorithm changes.
-   */
   contentVersion: string | null;
-  /** Whether the game ships a first-play tutorial (see `tutorial.ts`). */
   hasTutorial: boolean;
 }
 
@@ -113,7 +86,7 @@ export function defineGame(definition: GameDefinition): Readonly<GameDefinition>
     }
   }
 
-  // Normalize: drop an empty secondaryDomains array so serialized forms are uniform.
+  // INVARIANT: Omit empty secondaryDomains so serialized definitions stay canonical.
   const secondaryDomains =
     definition.secondaryDomains !== undefined && definition.secondaryDomains.length > 0
       ? (definition.secondaryDomains.slice() as readonly GameCategory[])
@@ -213,10 +186,5 @@ export const CURRENT_SDK_VERSION: string = SDK_VERSION;
  * working. The default in-memory store in `sdk/tutorial.ts` covers that.
  */
 export interface GameScreenProps {
-  /**
-   * Durable tutorial completion for this game. The host injects the persisted
-   * store so first-play completion survives process death; omit it and the
-   * screen falls back to the in-memory default (isolated tests).
-   */
   tutorialStore?: TutorialStore;
 }

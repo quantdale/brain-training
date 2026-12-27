@@ -1,11 +1,3 @@
-/**
- * Activity calendar — `/progress-activity` (Atelier Light & Dark).
- *
- * Full-frequency view over 182 days (~26 weeks) with a calm emerald activity
- * heatmap, training rhythm, session frequency buckets, a single weekday bar
- * chart (no duplicate weekday row list), and monthly totals.
- */
-
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -43,7 +35,7 @@ import type { AppDatabase } from '@/db';
 import { useDbData } from '@/hooks/use-db-data';
 import { useTheme } from '@/hooks/use-theme';
 
-const CALENDAR_DAYS = 182; // ~26 weeks
+const CALENDAR_DAYS = 182;
 
 const EMPTY: ProgressSnapshot = {
   ratings: [],
@@ -251,7 +243,6 @@ function FullEmeraldHeatmap({
   const activeDays = days.filter((day) => day.count > 0).length;
   const summary = `${activeDays} of ${days.length} days active, ${plural(totalSessions, 'session')}`;
 
-  // Show the most recent 12 weeks as crisp emerald rounded-square columns.
   const recentDays = days.slice(-84);
   const columns: CalendarDay[][] = [];
   for (let i = 0; i < recentDays.length; i += 7) {

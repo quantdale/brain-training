@@ -1,7 +1,3 @@
-/** Mechanic-led Memory, Attention and Speed cover scenes.
- * Geometry uses the common 320×200 space; type belongs to native overlays.
- * All 17 covers share one unified flat-2D geometric Atelier vocabulary.
- */
 import {
   PIGMENTS, INK, PAPER, MUTE, rect, line, path, circle, group, tile, disc, symbol, grid, arrow, label,
 } from './primitives.mjs';
@@ -14,9 +10,6 @@ function cover(domain, concept, mechanic, interaction, object, distinction, svg,
   return { domain, concept, mechanic, interaction, object, distinction, svg, labels };
 }
 
-/** A narrow opaque under-stroke preserves mechanic cues on both themes.
- * Lowering opacity on a dark pigment would erase the motion in dark mode.
- */
 function motion(d, color, width = 3, extra = '') {
   return path(d, 'none', PAPER, width + 2.5, extra) + path(d, 'none', color, width, extra);
 }
@@ -27,8 +20,6 @@ function motionArrow(x1, y1, x2, y2, color, width = 3) {
 
 function memory() {
   const board = grid(99, 27, 3, 3, 35, [0, 5, 6], MEMORY, 7);
-  // Long dashed jumps distinguish arbitrary ordered recall from an adjacent
-  // path; the native step numerals are retained at small card sizes.
   const jumps = motion('M140 47 L185 79 M185 104 L140 126', MEMORY_DARK, 3,
     'stroke-dasharray="4 6"');
   const flash = line(87, 31, 77, 25, MEMORY_LIGHT, 4)
@@ -43,8 +34,6 @@ function memory() {
 }
 
 function gridRecall() {
-  // A simultaneous static pattern has no arrows or sequence numbers. The
-  // offset ghost is the same arrangement being reconstructed from memory.
   const ghost = group(grid(177, 78, 3, 3, 24, [], MEMORY, 4), '', 'opacity=".48"')
     + [0, 2, 4, 7].map((i) => rect(177 + (i % 3) * 28, 78 + Math.floor(i / 3) * 28,
       24, 24, 'none', 4, `stroke="${MEMORY_DARK}" stroke-width="2.5" stroke-dasharray="4 3"`)).join('');
@@ -86,8 +75,6 @@ function patternTapBack() {
 }
 
 function cueKeeper() {
-  // A pinned pocket represents the retained watchlist. The live symbol is
-  // free of a second card/relocation arrow, keeping this distinct from Tracker.
   const pocket = tile(34, 39, 74, 111, PAPER, 15)
     + rect(41, 46, 60, 97, 'none', 9,
       `stroke="${MEMORY_LIGHT}" stroke-width="2" stroke-dasharray="5 4"`)
@@ -112,8 +99,6 @@ function cueKeeper() {
 }
 
 function runningOrder() {
-  // Earlier shapes disappear while the trailing three stay in one crisp
-  // retained window. These are symbol identities, never number-order cards.
   const old = symbol('circle', 30, 77, 24, '#E6CAD8')
     + symbol('diamond', 67, 77, 27, MEMORY_LIGHT)
     + motionArrow(22, 110, 77, 110, MEMORY, 3);
@@ -134,8 +119,6 @@ function runningOrder() {
 }
 
 function sequenceMemory() {
-  // A single tactile four-pad console is the Simon-style game's distinctive
-  // object; a pulse on one pad conveys flashing rather than a static pattern.
   const chassis = tile(77, 24, 166, 148, INK, 25)
     + rect(85, 32, 150, 132, MEMORY_DARK, 19);
   const pads = tile(94, 42, 60, 51, '#E469A0', 13)
@@ -155,16 +138,6 @@ function sequenceMemory() {
 }
 
 function oddOneOut() {
-  // Campaign 080 Wave I (owner-authorized, reversible candidate — aesthetic
-  // acceptance PENDING OWNER). The earlier composition merged a paper chip, a
-  // ring, an enlarged rotated triangle and an up-arrow into one cluster, so the
-  // motif read as a circled play/arrow-key affordance — i.e. the pattern itself
-  // looked tappable. The corrected scene keeps the motif a bare triangle row
-  // (four upright, one sideways at the original slot, all identical size and
-  // fill, oddness by ORIENTATION only) and marks the odd item with a DETACHED
-  // bracket, the signal-watch cue idiom, clear of the triangle so no button or
-  // arrow-key gestalt can form. The row is re-seated y 74 -> 83 to preserve the
-  // original composition footprint now that the lower affordance is gone.
   const centers = [[59, 83], [112, 83], [165, 83], [218, 83], [271, 83]];
   const majority = centers.map(([x, y], index) => index === 3 ? ''
     : symbol('triangle', x, y, 32, ATTENTION)).join('');
@@ -275,8 +248,6 @@ function quickCompare() {
 }
 
 function reactionTime() {
-  // One stationary flat-2D emerald signal button framed by concentric Speed
-  // readiness arcs and kinetic response rays — zero 3D clay shading.
   const goGreen = '#15803D';
   const goBright = '#22C55E';
   const goSoft = '#DCFCE7';
@@ -286,7 +257,6 @@ function reactionTime() {
     + circle(160, 100, 44, goGreen)
     + circle(160, 100, 32, goBright)
     + circle(160, 100, 12, goSoft);
-  // Four clean kinetic signal bursts at 45° corners
   const bursts = [
     [92, 44, 78, 32],
     [228, 44, 242, 32],
@@ -318,8 +288,6 @@ function tapRush() {
 }
 
 function flankerArrows() {
-  // Five horizontal sky-glider chevrons: four pale flankers point right while
-  // the framed center glider points left, paired with L/R directional response pills.
   const gliderRight = (x, y, fill, stroke) => path(
     `M${x - 14} ${y - 14} L${x + 16} ${y} L${x - 14} ${y + 14} L${x - 5} ${y}Z`,
     fill, stroke, 2,
@@ -342,8 +310,6 @@ function flankerArrows() {
 }
 
 function nbackPulse() {
-  // A 3x3 garden lantern grid with one brightly pulsing cell paired with a
-  // 2-BACK echo badge and return arc, distinct from ordered multi-step Memory.
   const housing = tile(32, 28, 144, 144, MEMORY_DARK, 16);
   const cells = Array.from({ length: 9 }, (_, i) => {
     const cx = 44 + (i % 3) * 42;
@@ -377,8 +343,6 @@ function nbackPulse() {
 }
 
 function symbolMatch() {
-  // Faded previous reef emblem on the left flows into a bright active emblem
-  // perched on a pedestal, above NO and highlighted YES decision controls.
   const prior = group(
     tile(32, 30, 86, 94, PAPER, 16)
       + symbol('diamond', 75, 77, 42, SPEED_LIGHT),
@@ -629,7 +593,6 @@ function focusFilter() {
   const pill = tile(96, 16, 128, 30, ATTENTION_DARK, 10);
   const stage = tile(56, 54, 208, 124, PAPER, 16)
     + rect(56, 54, 208, 124, 'none', 16, `stroke="${ATTENTION}" stroke-width="3.5"`);
-  // Large triangle silhouette built out of small circles (Navon global vs local)
   const pts = [[160, 74], [134, 102], [186, 102], [110, 134], [160, 134], [210, 134], [134, 156], [186, 156]];
   const dots = pts.map(([x, y]) => circle(x, y, 8, ATTENTION)).join('');
   const outline = path('M160 66 L222 158 L98 158 Z', 'none', ATTENTION_DARK, 2.5, 'stroke-dasharray="5 4"');

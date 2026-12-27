@@ -1,19 +1,3 @@
-/**
- * Results — `/results` (Starlight Observatory / Sunlit Sanctuary Results Screen).
- *
- * Full-bleed `<BrioScreen scene="observatory">` backdrop, frosted sculpted
- * `<TactileCard>` ceremony summary with `BRIO_ART.heroVictoryChest` (on
- * personal-best or strong outcomes >= 0.72) or painted realm art inside
- * `<FloatingBob>`, jewel `<ConfettiBurst />`, crisp tabular `%` score,
- * painted realm thumbnails across rating deltas & recent sessions, high-
- * contrast dark-safe semantic tokens (`t.mintText`, `t.coralText`,
- * `t.primarySoftText`), and physical 3D `<TactileButton>` CTAs.
- *
- * Preserves ALL DB queries, personal-best COUNT pushdown, workout-advance CAS
- * hook, once-per-session celebration guard, retired-game handling, accessibility
- * contracts, and every `results-*` testID.
- */
-
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react-native";
 import {
   Link,
@@ -75,18 +59,10 @@ interface ResultsData {
     delta: number;
     ratingAfter: number;
   }[];
-  /**
-   * True when no earlier-or-equal same-game session reaches this session's
-   * normalized result — i.e. this session raised (or set) the personal best.
-   */
   isPersonalBest: boolean;
 }
 
-/**
- * Personal-best check via the sessions COUNT pushdown: sessions matching
- * `{ gameIds, toMs: completedAt, minNormalized }` include the session
- * itself, so exactly one match means nothing earlier beat or tied it.
- */
+// INVARIANT: countSessions includes this session itself (toMs: completedAt), so === 1 means no earlier session tied or beat it.
 async function loadPersonalBest(
   db: AppDatabase,
   session: GameSessionRecord,
@@ -142,10 +118,7 @@ const EMPTY: ResultsData = {
   isPersonalBest: false,
 };
 
-/**
- * Sessions already celebrated on this JS session. Prevents replaying
- * personal-best feedback across focus reloads or remounts.
- */
+// INVARIANT: Module-scoped set prevents replaying personal-best feedback across focus reloads or remounts.
 const celebratedResults = new Set<string>();
 
 export default function ResultsScreen() {
@@ -367,7 +340,6 @@ export default function ResultsScreen() {
             <>
               <Entrance index={0}>
                 <View style={styles.summaryRoot}>
-                  {/* Frosted Sculpted Victory / Results Ceremony Card */}
                   <TactileCard
                     testID="results-summary"
                     padding={22}
@@ -929,8 +901,7 @@ export default function ResultsScreen() {
                           accessibilityLabel={`${rowMeta?.name ?? s.gameId} result from ${formatDayLabel(s.completedAt)}, ${Math.round(s.normalizedResult * 100)} percent`}
                           accessibilityHint="Shows this session's results"
                           accessibilityState={{ selected: active }}
-                          // Flattened: expo-router's <Link asChild> (Radix Slot) THROWS
-                          // on array styles in dev builds.
+                          // SAFETY: Flatten styles because expo-router's <Link asChild> throws on array styles in dev builds.
                           style={StyleSheet.flatten([
                             styles.recentRow,
                             index < recent.slice(0, 10).length - 1 && {

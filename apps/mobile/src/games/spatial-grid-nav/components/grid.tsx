@@ -213,7 +213,7 @@ export function GridBoard({
     return () => {
       anim.stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart reveal glide animation only when path, board geometry, or reducedMotion changes
   }, [revealPath, path, side, boardSize, reducedMotion]);
 
   const markerAt = (row: number, col: number): GridMarker | undefined =>

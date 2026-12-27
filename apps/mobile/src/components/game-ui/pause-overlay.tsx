@@ -1,23 +1,3 @@
-/**
- * PauseOverlay — shared opaque pause shrine (task 10.2).
- *
- * Canonical pause contract: see `@/sdk/pause` (`createPauseOverlaySpec`).
- * The backdrop is fully opaque (`bt.canvas` under a softly blurred realm haze)
- * so zero challenge pixels peek through while paused; the parent screen hides
- * its content from the accessibility tree while paused
- * (`importantForAccessibility` / `accessibilityElementsHidden`).
- *
- * Theme-aware, generic: callers supply `gameId`, `onResume`, `onQuit`.
- *
- * Reachability contract (campaign 009 + 011 device findings):
- * - The root must stay a NON-grouping, unlabeled container. Adding
- *   `accessibilityLabel` (+ `importantForAccessibility="yes"`) turns the
- *   overlay into a single Android a11y leaf that absorbs Resume/Quit —
- *   uiautomator then sees a childless "Paused." node and the session becomes
- *   unresumable (reproduced on 3 games in the 011 catalog run). The paused
- *   state is announced imperatively instead, and the SR cursor is parked on
- *   Resume so TalkBack users land inside the overlay.
- */
 import { Pause } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Image, Platform, StyleSheet, Text, View } from "react-native";
@@ -47,21 +27,18 @@ export function PauseOverlay({ gameId, onResume, onQuit }: PauseOverlayProps) {
   const resumeRef = useRef<View | null>(null);
 
   useEffect(() => {
-    // No live region on the root: a labeled/grouping root collapses the
-    // subtree into one a11y leaf on Android (see contract above). Announce
-    // imperatively on every platform instead.
+    // INVARIANT: Keep root non-grouping and unlabeled (no accessibilityLabel/liveRegion) so Android TalkBack/uiautomator never collapses Resume/Quit into a childless leaf; announce imperatively instead.
     announce(spec.accessibilityLabel);
     requestAccessibilityFocus(resumeRef);
   }, [spec.accessibilityLabel]);
 
+  // SAFETY: Root backdrop uses solid opaque bt.canvas so zero challenge pixels peek through while paused.
   return (
     <View
       style={[styles.overlay, { backgroundColor: bt.canvas }]}
       testID={spec.testID}
       importantForAccessibility="auto"
     >
-      {/* Atmospheric realm haze rendered over solid `bt.canvas` so challenge
-          content underneath is 100% obscured while keeping the world mood. */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
         <Image
           source={world.art}
@@ -263,8 +240,6 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
   actions: {
-    // Wraps and centers instead of clipping Resume/Quit at a 2x system font
-    // scale or on a compact width (065).
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",

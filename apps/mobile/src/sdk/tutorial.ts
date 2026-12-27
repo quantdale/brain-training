@@ -1,20 +1,8 @@
-/**
- * Tutorial lifecycle contract (constitution §12: first play shows a short
- * interactive tutorial, skipped after completion but replayable from
- * help/info; QA can bypass tutorials instantly).
- *
- * Reference implementation is in-memory; persistence wiring into the db
- * packet happens via the pluggable `TutorialStore` (the db module can
- * implement it without touching this file).
- */
 import { assertDevOnly } from './types/qa';
 
 export interface TutorialState {
-  /** Tutorial finished (or QA-skipped). */
   readonly completed: boolean;
-  /** Player requested a replay from help/info. */
   readonly replayRequested: boolean;
-  /** Tutorial version for content tracking (null = not yet seen). */
   readonly version: string | null;
 }
 
@@ -25,15 +13,10 @@ export interface TutorialStore {
 }
 
 export interface TutorialLifecycle {
-  /** True when the tutorial should show (first play or replay requested). */
   shouldShowTutorial(gameId: string): boolean;
-  /** Mark the tutorial completed for this game; clears any pending replay. */
   complete(gameId: string): void;
-  /** Request a replay; the tutorial shows again on the next play. */
   requestReplay(gameId: string): void;
-  /** Clear a pending replay without marking completion. */
   clearReplay(gameId: string): void;
-  /** QA-only: mark completed without playing the tutorial. Throws outside dev builds. */
   skipForQa(gameId: string): void;
   getState(gameId: string): TutorialState;
 }
@@ -56,11 +39,8 @@ export type TutorialPersist = (
 ) => void | Promise<void>;
 
 export interface WriteThroughTutorialStoreOptions {
-  /** Hydrated snapshot read from the durable store before first paint. */
   initial?: Readonly<Record<string, TutorialState>>;
-  /** Durable sink, called in mutation order. */
   persist: TutorialPersist;
-  /** Receives persistence failures; the local state stays as the player saw it. */
   onPersistError?: (gameId: string, error: unknown) => void;
 }
 
@@ -77,7 +57,6 @@ export interface WriteThroughTutorialStoreOptions {
  * honest state (the write is replayed on the next completion).
  */
 export interface WriteThroughTutorialStore extends TutorialStore {
-  /** Resolves after every queued persistence write has settled. */
   flush(): Promise<void>;
 }
 
@@ -115,7 +94,6 @@ export function createTutorialLifecycle(store: TutorialStore = createInMemoryTut
   return {
     shouldShowTutorial: (gameId) => {
       const state = stateFor(gameId);
-      // Show if never seen, or if version changed (new tutorial content), or replay requested
       return !state.completed || state.version !== tutorialVersion || state.replayRequested;
     },
     complete: (gameId) => {

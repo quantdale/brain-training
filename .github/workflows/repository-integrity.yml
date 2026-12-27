@@ -43,6 +43,11 @@ jobs:
           node scripts/validate-secrets.mjs --self-test
           node scripts/validate-secrets.mjs --check
 
+      - name: Validate comment hygiene and monotonic ratchet
+        run: |
+          node scripts/validate-comments.mjs --self-test
+          node scripts/validate-comments.mjs --check
+
       # Shell-hygiene guard for the `yes |` SIGPIPE / `|| true` masking
       # failure class that red-flagged the Android release gate (campaign 021).
       # Self-test first so the guard itself cannot silently regress.

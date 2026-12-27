@@ -1,15 +1,3 @@
-/**
- * `CollectibleTile` — the collectible object plate (campaign 055).
- *
- * Campaign 052: "the cosmetics are small and the locked catalog feels more like
- * inventory than a desirable collection", and the emoji previews "read as
- * finished reward art". This tile keeps the exact economy semantics (same
- * cosmetic definitions, prices and unlock rules) but renders each cosmetic as a
- * code-native object derived from its own preview colour and slot, inside a
- * consistent plate. Owned, equipped and locked items share one grid so the
- * collection reads as a set the player is completing.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -21,33 +9,24 @@ import { useTheme } from '@/hooks/use-theme';
 import { Radii, Spacing, type ThemeColor } from '@/theme/tokens';
 import type { CosmeticSlot } from '@/cosmetics';
 
-/** Ownership state of a collectible. */
 export type CollectibleState = 'equipped' | 'owned' | 'locked';
 
 export interface CollectibleTileProps {
   name: string;
   slot: CosmeticSlot;
-  /** Registry preview descriptor (colour and optional emoji accent). */
   preview: { emoji?: string; color?: string };
   state: CollectibleState;
-  /** Supporting line: unlock condition for locked, state for owned. */
   detail?: string;
   onPress?: () => void;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  /** Compact collection rows prevent oversized square media at large text. */
   layout?: 'grid' | 'row';
-  /** Stable cosmetic id differentiates the preview without reading its name. */
   identityKey?: string;
 }
 
 const DEFAULT_OBJECT_COLOR = '#6C5CE7';
 
-/**
- * The object itself, one shape language per slot:
- * `avatarFrame` a keyed ring, `accent` a colour ramp, `celebration` a burst.
- */
 function CollectibleObject({ slot, color, identityKey }: { slot: CosmeticSlot; color: string; identityKey?: string }) {
   if (slot === 'accent') {
     return (
@@ -109,7 +88,6 @@ function CollectibleObject({ slot, color, identityKey }: { slot: CosmeticSlot; c
   );
 }
 
-/** One collectible plate with its identity plinth. */
 export function CollectibleTile({
   name,
   slot,
@@ -273,13 +251,10 @@ const styles = StyleSheet.create({
   },
   name: {
     minHeight: 36,
-    // Wrap instead of clip inside any cell/plinth width (F-10b: the Bronze
-    // Ring unlock hint was visually truncated at expanded width).
     alignSelf: 'stretch',
     flexShrink: 1,
   },
   detail: {
-    // Same wrap-not-clip guarantee for the secondary unlock/state line.
     alignSelf: 'stretch',
     flexShrink: 1,
   },

@@ -1,15 +1,3 @@
-/**
- * Discovery data seam (Campaign 024). One bounded load feeds the featured
- * hero, the discovery shelves and the library grid's mastery/favourite
- * badges, so the Games screen renders a single consistent snapshot instead of
- * three staggered queries.
- *
- * Ranking reuses the personalization kernel untouched (same signals Workout
- * V3 orders by); this module only shapes its output into shelves. Reloads on
- * screen focus so tiers earned elsewhere land without a remount, and degrades
- * to the evidence-free snapshot when storage is unavailable.
- */
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
@@ -26,7 +14,6 @@ import {
 import { scoreGames, type ScoredRecommendation } from '@/personalization/scoring';
 import { getPlayableGames, type GameDefinition } from '@/registry/registry';
 
-/** Stored evidence a shelf ranking reads (structural subset of the db rows). */
 export interface ShelfEvidence {
   ratings: {
     domain: string;
@@ -49,17 +36,12 @@ export interface ShelfEvidence {
   nowMs: number;
 }
 
-/** Ranked shelves over one evidence snapshot (pure; directly unit-testable). */
 export interface Shelves {
-  /** Positive-evidence leaders first — the same ranking Workout V3 uses. */
   recommended: ScoredRecommendation[];
-  /** Recent form sitting close under the lifetime best. */
   nearBest: GameDefinition[];
-  /** One pick per stale/never-trained primary domain. */
   rusty: GameDefinition[];
 }
 
-/** Caps keep rails short; shelves expand past them through "See all". */
 const RECOMMENDED_CAP = 6;
 const NEAR_BEST_CAP = 6;
 const RUSTY_CAP = 6;
@@ -115,10 +97,8 @@ export function computeShelves(
   return { recommended, nearBest, rusty };
 }
 
-/** Everything the Games screen renders below its header. */
 export interface DiscoverySnapshot extends Shelves {
   favorites: Set<string>;
-  /** Tier summary for every registered game id (unplayed fallback included). */
   masteryByGame: Map<string, MasterySummary>;
 }
 
@@ -165,7 +145,6 @@ async function loadDiscovery(db: AppDatabase): Promise<DiscoverySnapshot> {
   };
 }
 
-/** Evidence-free snapshot: novelty still ranks the unplayed catalog. */
 function fallbackSnapshot(): DiscoverySnapshot {
   const games = getPlayableGames();
   return {
@@ -181,13 +160,7 @@ export interface DiscoveryData extends DiscoverySnapshot {
   retry: () => void;
 }
 
-/**
- * Pure snapshot stabilization (061, unit-tested): reuse the previous
- * load's per-game mastery object when its content is identical
- * (JSON-equal: same constructor, stable key order), and the favorites Set
- * when membership is identical. Changed games yield fresh objects so tiles
- * re-render normally. Never mutates either snapshot.
- */
+// INVARIANT: Reuse structurally equal per-game mastery objects and favorites Sets without mutating snapshots so memoized catalog tiles avoid full-grid re-renders on focus.
 export function stabilizeDiscoverySnapshot(
   prev: DiscoverySnapshot | null,
   next: DiscoverySnapshot,
@@ -208,31 +181,15 @@ export function stabilizeDiscoverySnapshot(
 }
 
 export function useDiscoveryData(): DiscoveryData {
-  // Every focus bumps the token so the snapshot reflects sessions completed
-  // elsewhere; the throw-safe hook degrades to the fallback without storage.
   const [token, setToken] = useState(0);
   useFocusEffect(useCallback(() => setToken((t) => t + 1), []));
   const { data, loaded, error } = useDbData(loadDiscovery, [token], fallbackSnapshot(), { label: 'game activity' });
   const retry = useCallback(() => setToken((t) => t + 1), []);
-  // 061: stabilize per-game mastery identity across reloads. Fresh loads
-  // rebuild every summary object, defeating tile memoization (42 tiles
-  // re-render per focus). Reuse the previous object when its content is
-  // identical (JSON-equal: same constructor, stable key order); changed
-  // games yield fresh objects and re-render normally. Favorites reuse when
-  // membership is identical. Shelves stay fresh-computed (few nodes).
-  // A new snapshot object is built (no state mutation); the ref write is
-  // idempotent across StrictMode double-renders.
   const prevRef = useRef<DiscoverySnapshot | null>(null);
   const stable = useMemo(() => {
-    // Deliberate render-phase ref use (no compliant alternative preserves
-    // single-paint bailouts): the operation is pure, idempotent, and
-    // convergent — re-running it with the same inputs yields the same
-    // stabilized snapshot, so StrictMode double-render and concurrent
-    // tearing cannot diverge it. An effect-based version would paint twice
-    // per load (raw full tile render, then stable), defeating the purpose.
-    // eslint-disable-next-line react-hooks/refs
+    // eslint-disable-next-line react-hooks/refs -- render-time snapshot stabilization avoids double paint while remaining pure on the prior ref
     const next = stabilizeDiscoverySnapshot(prevRef.current, data);
-    // eslint-disable-next-line react-hooks/refs
+    // eslint-disable-next-line react-hooks/refs -- persist stabilized snapshot reference for next render comparison
     prevRef.current = next;
     return next;
   }, [data]);

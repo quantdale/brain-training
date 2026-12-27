@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * Provenance drift validator (006R task 2.6).
- *
- * Detects when generator/content files change without a corresponding version
- * bump. For each game, tracks which files affect challenge identity and
- * requires a version bump when those files change.
- *
- * Usage: node scripts/validate-provenance.mjs [--check] [--json] [--base=<ref>]
- *   --check  exit 1 if drift detected (default: report only)
- *   --json   output JSON instead of human-readable text
- *   --base   explicit base ref (default: PROVENANCE_BASE_REF / origin/main)
- *   --self-test  offline fixture self-test (no git history required)
- *   --check-allowlist  verify waiver reasons/expiries (no git history required);
- *                      exits 1 on invalid/expired waivers and warns when a
- *                      waiver expires within 45 days
- *
- * Allowlist: files listed in `.agent/provenance-allowlist.json` are excluded
- * from drift detection (for non-semantic edits like comments, formatting).
- */
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,36 +7,18 @@ import { execFileSync } from 'node:child_process';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const GAMES_DIR = join(REPO_ROOT, 'apps', 'mobile', 'src', 'games');
 const ALLOWLIST_PATH = join(REPO_ROOT, '.agent', 'provenance-allowlist.json');
-/** Waivers expiring within this window are reported (non-fatal) by --check-allowlist. */
 const ALLOWLIST_WARN_WINDOW_DAYS = 45;
 
-/**
- * Files that affect challenge identity for each game type.
- * Procedural: generator.ts
- * Curated: content-validation.ts, content/pack.json, content/*.ts
- * Hybrid: generator.ts, content/*.ts
- * Studio: engine.ts (consolidates generation, difficulty, and scoring)
- */
 const CHALLENGE_IDENTITY_PATTERNS = {
-  // All classic games have a generator
   generator: 'generator.ts',
-  // Studio games consolidate generation, difficulty, and scoring in engine.ts
   engine: 'engine.ts',
-  // Games with content banks have these
   contentPack: 'content/pack.json',
   contentBank: /^content\/.+\.ts$/,
   contentValidation: 'content-validation.ts',
-  // Scoring/normalization semantics (SCORING_VERSION in versions.ts)
   scoring: 'scoring.ts',
-  // Difficulty curve selects which challenges appear (generatorVersion domain)
   difficulty: 'difficulty.ts',
 };
 
-/**
- * Load the allowlist (non-semantic edits that don't require a version bump).
- * Entries without a future expiry are deliberately ignored later, so a
- * legacy/permanent exemption cannot become a silent bypass.
- */
 function loadAllowlist() {
   if (!existsSync(ALLOWLIST_PATH)) {
     return {};
@@ -76,7 +39,6 @@ function loadAllowlist() {
   }
 }
 
-/** Get files changed since a base commit. */
 function getChangedFiles(baseRef = 'origin/main') {
   try {
     execFileSync('git', ['rev-parse', '--verify', `${baseRef}^{commit}`], {
@@ -99,7 +61,7 @@ function getChangedFiles(baseRef = 'origin/main') {
   }
 }
 
-/** Read a path from a validated git base without invoking a shell. */
+// SAFETY: Read base files via execFileSync without invoking a shell.
 function readBaseFile(baseRef, filePath) {
   try {
     return execFileSync('git', ['show', `${baseRef}:${filePath}`], {
@@ -112,12 +74,8 @@ function readBaseFile(baseRef, filePath) {
   }
 }
 
-/** Check if a file matches a challenge identity pattern. */
 function isChallengeIdentityFile(filePath, gameId) {
-  // Changed-file paths are repo-root relative (git diff --name-only runs at
-  // REPO_ROOT). Strip the full game-module prefix; the old partial replace
-  // (`src/games/<id>/` mid-string) left `apps/mobile/...` and made every
-  // exact-equality pattern below dead code.
+  // INVARIANT: Strip the full repo-root-relative prefix so exact identity-file checks match git diff paths.
   const prefix = `apps/mobile/src/games/${gameId}/`;
   const relativePath = filePath.startsWith(prefix)
     ? filePath.slice(prefix.length)
@@ -163,11 +121,7 @@ function compareSemver(a, b) {
   return 0;
 }
 
-/**
- * Pack a semantic version into the exact integer stored in SQLite
- * (`MAJOR * 1_000_000 + MINOR * 1_000 + PATCH`, matching `@/sdk/version-pack`).
- * Rejects components >= 1000 so minor/patch bumps can never collide across lanes.
- */
+// INVARIANT: Pack semver as MAJOR*1_000_000 + MINOR*1_000 + PATCH (matching @/sdk/version-pack) and reject components >= 1000.
 function packSemver(value) {
   const parts = parseSemver(value);
   if (!parts) return null;
@@ -176,11 +130,6 @@ function packSemver(value) {
   return major * 1_000_000 + minor * 1_000 + patch;
 }
 
-/**
- * Extract relative ES/TS import specifiers from a source file so helper modules
- * imported by `generator.ts`, `difficulty.ts`, `scoring.ts`, or `content/*`
- * cannot mutate challenge/scoring behavior without a version bump.
- */
 function extractRelativeImports(sourceText) {
   const imports = [];
   const pattern = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/g;
@@ -191,14 +140,9 @@ function extractRelativeImports(sourceText) {
   return imports;
 }
 
-/**
- * Resolve transitive local helper dependencies inside `apps/mobile/src/games/<gameId>/`
- * for each provenance domain (`generator`, `scoring`, `content`, `engine`).
- */
 function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
   const gameDir = join(GAMES_DIR, gameId);
-  // Version metadata files are updated *to* record bumps; never treat them as
-  // challenge-identity logic when re-exported by engine.ts or helpers.
+  // INVARIANT: Exclude version metadata files so recording a bump never self-triggers drift.
   const VERSION_METADATA_FILES = new Set(['versions.ts', 'game.json']);
   const readRel =
     readLocalFile ??
@@ -211,7 +155,6 @@ function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
     const fromDir = dirname(fromRel);
     const joined = (fromDir === '.' ? spec : `${fromDir}/${spec}`)
       .replace(/\\/g, '/');
-    // Normalize `./` and `../` segments while refusing escapes above the game dir.
     const segments = [];
     for (const part of joined.split('/')) {
       if (part === '' || part === '.') continue;
@@ -272,11 +215,6 @@ function resolveTransitiveIdentityGraph(gameId, readLocalFile = null) {
   };
 }
 
-/**
- * Behavior-level provenance verification across the shipped game catalog:
- * verifies every game's `game.json` and `versions.ts` produce valid,
- * collision-free packed SQLite version integers and export `versionToNumber`.
- */
 function verifyCatalogProvenanceBehavior() {
   const errors = [];
   if (!existsSync(GAMES_DIR)) {
@@ -329,7 +267,6 @@ function verifyCatalogProvenanceBehavior() {
   return { ok: errors.length === 0, gamesChecked, errors };
 }
 
-/** Get version info for a game from the current checkout or a base snapshot. */
 function getGameVersions(gameId, source = 'current', baseRef = null) {
   const gameJsonPath = join(GAMES_DIR, gameId, 'game.json');
   const versionsPath = join(GAMES_DIR, gameId, 'versions.ts');
@@ -340,9 +277,6 @@ function getGameVersions(gameId, source = 'current', baseRef = null) {
         ? readFileSync(gameJsonPath, 'utf8')
         : null
       : readBaseFile(baseRef, `apps/mobile/src/games/${gameId}/game.json`);
-  // Legacy studio revisions stored SCORING_VERSION inline in engine.ts before
-  // versions.ts was extracted. Allow reading the base snapshot from engine.ts
-  // while keeping current checkouts strictly bound to versions.ts.
   const versionsText =
     source === 'current'
       ? existsSync(versionsPath)
@@ -380,26 +314,17 @@ function getGameVersions(gameId, source = 'current', baseRef = null) {
   return { gameVersion, generatorVersion, contentVersion, scoringVersion };
 }
 
-/** Whether a temporary allowlist entry is currently valid. */
 function isValidAllowlistEntry(entry, now = new Date()) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
   if (typeof entry.reason !== 'string' || entry.reason.trim() === '') return false;
   if (typeof entry.expires !== 'string') return false;
-  // Route through the shared parser so an impossible calendar date cannot be
-  // silently rolled over here while the freshness gate rejects it.
   const expiry = parseWaiverExpiry(entry.expires);
   return expiry !== null && expiry > now.getTime();
 }
 
-/** ISO-8601 date or date-time with optional zone (2026-11-11 or 2026-11-11T18:14:06.296Z). */
 const ISO_DATE_PATTERN =
   /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/**
- * Parse a waiver expiry to epoch ms; null when it is not a real instant.
- * Date-only values get a UTC calendar round-trip so impossible dates
- * (2027-02-30) are rejected instead of silently rolling over to March.
- */
 function parseWaiverExpiry(value) {
   const text = String(value).trim();
   const datePrefix = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(text);
@@ -415,27 +340,12 @@ function parseWaiverExpiry(value) {
     ) {
       return null;
     }
-    // Date-only values are the whole instant; date-time values still need the
-    // generic parse for the time component (the calendar date is now proven).
     if (text.length === datePrefix[0].length) return date.getTime();
   }
   const parsed = new Date(text).getTime();
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/**
- * Pure waiver-freshness policy shared by `--check-allowlist` and `selfTest`.
- *
- * Every entry must carry a non-empty `reason` and a parseable ISO `expires`.
- * Entries already past their expiry are fatal errors; entries expiring within
- * `warnWindowDays` are non-fatal warnings so owners get a renewal window
- * before the gate starts failing.
- *
- * Returns `{ errors, warnings, earliestExpiry }`: `errors`/`warnings` are the
- * exact report tokens, and `earliestExpiry` is the stored date string of the
- * soonest parseable expiry (null when the allowlist is empty or unparseable).
- * `now` is injected so the policy is deterministic under test.
- */
 function checkAllowlistFreshness(
   allowlist,
   now = new Date(),
@@ -491,13 +401,6 @@ function checkAllowlistFreshness(
   return { errors, warnings, earliestExpiry };
 }
 
-/**
- * Main validation logic.
- *
- * `overrides` is the fixture-injection seam used by `--self-test`: it lets the
- * pure drift policy run against synthetic changed-file/version inputs without
- * a git base (self-test and negative fixtures).
- */
 function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', overrides = {}) {
   const loadAllowlistFn = overrides.loadAllowlist ?? loadAllowlist;
   const getChangedFilesFn = overrides.getChangedFiles ?? getChangedFiles;
@@ -536,7 +439,6 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     return { valid: true, drifts: [], message: 'No changed files detected', baseRef };
   }
   
-  // Group changed files by game
   const changedByGame = {};
   for (const file of changed.files) {
     const match = file.match(/^apps\/mobile\/src\/games\/([^/]+)\//);
@@ -556,7 +458,6 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     const graph = resolveIdentityGraphFn(gameId);
     const engineGraph = graph.engine ?? new Set();
     const relOf = (f) => (f.startsWith(prefix) ? f.slice(prefix.length) : f);
-    // Check if any direct OR transitively-imported challenge identity files changed
     const challengeFiles = files.filter((f) => {
       const rel = relOf(f);
       return (
@@ -572,8 +473,6 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
     const versions = getGameVersionsFn(gameId, 'current');
     const baseVersions = getGameVersionsFn(gameId, 'base', baseRef);
     if (!versions) {
-      // Intentionally retired games (ADR-0009) remove their game directory and
-      // register an append-only tombstone in `src/registry/retired.ts`.
       const gameDir = join(GAMES_DIR, gameId);
       const retiredFile = join(REPO_ROOT, 'apps', 'mobile', 'src', 'registry', 'retired.ts');
       const isRetiredTombstone =
@@ -595,13 +494,11 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
       continue;
     }
 
-    // Permanent/malformed allowlist entries are treated as absent.
     const unlistedFiles = challengeFiles.filter(
       f => !isValidAllowlistEntry(allowlist[f], now),
     );
     if (unlistedFiles.length === 0) continue;
 
-    // difficulty.ts and any local helper imported by generator/difficulty → generatorVersion domain.
     const hasGeneratorChange = unlistedFiles.some((f) => {
       const rel = relOf(f);
       return rel === 'generator.ts' || rel === 'difficulty.ts' || graph.generator.has(rel);
@@ -610,12 +507,10 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
       const rel = relOf(f);
       return rel.includes('content/') || rel === 'content-validation.ts' || graph.content.has(rel);
     });
-    // scoring.ts and any local helper imported by scoring.ts → SCORING_VERSION domain.
     const hasScoringChange = unlistedFiles.some((f) => {
       const rel = relOf(f);
       return rel === 'scoring.ts' || graph.scoring.has(rel);
     });
-    // Studio engine.ts and its local helpers → generatorVersion and/or SCORING_VERSION domain.
     const hasEngineChange = unlistedFiles.some((f) => {
       const rel = relOf(f);
       return rel === 'engine.ts' || engineGraph.has(rel);
@@ -692,13 +587,6 @@ function validate(baseRef = process.env.PROVENANCE_BASE_REF || 'origin/main', ov
   };
 }
 
-/**
- * Offline self-test (frontier audit `certify-provenance-parity`).
- *
- * Proves the drift policy on synthetic inputs, including the required negative
- * fixture: an unversioned `generator.ts` edit must fail closed. Runs without a
- * git base so it can execute in repository-integrity CI.
- */
 function selfTest() {
   const failures = [];
   let checkCount = 0;
@@ -718,7 +606,6 @@ function selfTest() {
       scoringVersion,
     });
 
-  // Negative fixture: synthetic generator edit without a version bump.
   const drift = validate('fixture-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: memoryFiles(['apps/mobile/src/games/memory/generator.ts']),
@@ -732,7 +619,6 @@ function selfTest() {
     JSON.stringify(drift),
   );
 
-  // Control: the same edit WITH a strictly increasing generator version passes.
   const bumped = validate('fixture-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: memoryFiles(['apps/mobile/src/games/memory/generator.ts']),
@@ -741,7 +627,6 @@ function selfTest() {
   });
   check('bumped generator version passes', bumped.valid === true, JSON.stringify(bumped));
 
-  // Non-identity files never trigger drift.
   const readmeOnly = validate('fixture-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: memoryFiles(['apps/mobile/src/games/memory/README.md']),
@@ -749,7 +634,6 @@ function selfTest() {
   });
   check('non-identity file change passes', readmeOnly.valid === true, JSON.stringify(readmeOnly));
 
-  // Unresolvable base fails closed with a named reason (certify's orphan case).
   const unresolved = validate('missing-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: () => ({ ok: false, files: [], error: 'unknown revision' }),
@@ -761,7 +645,6 @@ function selfTest() {
     JSON.stringify(unresolved),
   );
 
-  // Clean diff is valid (no drift work needed).
   const empty = validate('fixture-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: () => ({ ok: true, files: [] }),
@@ -769,9 +652,6 @@ function selfTest() {
   });
   check('empty diff is valid', empty.valid === true, JSON.stringify(empty));
 
-  // Allowlist freshness policy. The fixed `now` keeps the outcomes below
-  // deterministic: the shipped waivers expire at 2026-11-11T18:14:06.296Z,
-  // which is ~27.8 days after this pinned date -> inside the 45-day window.
   const FRESHNESS_TEST_NOW = new Date('2026-10-15T00:00:00.000Z');
 
   const farFuture = checkAllowlistFreshness(
@@ -892,11 +772,6 @@ function selfTest() {
     JSON.stringify(impossibleDateTime),
   );
 
-  // Shipped-allowlist invariants (renewal-safe): the real file must load and
-  // every waiver must be schema-valid and unexpired at the REAL now. An empty
-  // allowlist is valid (no exemptions); exact dates/counts are deliberately
-  // NOT pinned — a legitimate renewal must not turn the self-test (and CI)
-  // red, while a genuinely expired waiver must.
   const shipped = loadAllowlist();
   const shippedFreshness = checkAllowlistFreshness(shipped ?? {}, new Date());
   check(
@@ -909,9 +784,6 @@ function selfTest() {
     JSON.stringify(shippedFreshness),
   );
 
-  // Behavior-level provenance checks (PR-14 / PR-22 / PR-23):
-  // 1. Editing a local helper transitively imported by generator.ts without
-  //    bumping generatorVersion must fail closed.
   const helperGraph = resolveTransitiveIdentityGraph('synthetic', (rel) => {
     const files = {
       'generator.ts': "import { buildSeededBoard } from './puzzle-helper';\n",
@@ -935,8 +807,6 @@ function selfTest() {
     JSON.stringify(transitiveGenDrift),
   );
 
-  // 2. Editing a local helper transitively imported by scoring.ts without
-  //    bumping SCORING_VERSION must fail closed.
   const transitiveScoringDrift = validate('fixture-base', {
     loadAllowlist: () => ({}),
     getChangedFiles: memoryFiles(['apps/mobile/src/games/synthetic/score-helper.ts']),
@@ -951,7 +821,6 @@ function selfTest() {
     JSON.stringify(transitiveScoringDrift),
   );
 
-  // 3. Packed SQLite version monotonicity: minor/patch overflow (>= 1000) fails closed.
   check(
     'packSemver preserves strict monotonicity and rejects lane overflow',
     packSemver('1.0.0') === 1_000_000 &&
@@ -960,9 +829,6 @@ function selfTest() {
     JSON.stringify({ v1: packSemver('1.0.0'), overflow: packSemver('1.1000.0') }),
   );
 
-  // 4. Studio engine.ts and its transitive local helpers require bumping
-  //    generatorVersion and/or SCORING_VERSION; re-exported versions.ts is
-  //    metadata and must not self-trigger drift.
   const studioGraph = resolveTransitiveIdentityGraph('synthetic-studio', (rel) => {
     const files = {
       'engine.ts':
@@ -1034,7 +900,6 @@ function selfTest() {
     JSON.stringify(studioBumpedScoring),
   );
 
-  // 5. Shipped catalog behavior-level provenance check passes across all games.
   const catalogBehavior = verifyCatalogProvenanceBehavior();
   check(
     'shipped game catalog passes behavior-level version packing and export checks',
@@ -1050,7 +915,6 @@ function selfTest() {
   console.log(`provenance self-test: PASS (${checkCount} checks)`);
 }
 
-/** Generate allowlist template for current state. */
 function generateAllowlist() {
   const allowlist = {};
   const gameDirs = existsSync(GAMES_DIR) ? 
@@ -1071,7 +935,7 @@ function generateAllowlist() {
     
     for (const file of files) {
       if (existsSync(file)) {
-        // Repo-relative forward-slash key so it matches git's relative paths on both Windows and Unix
+        // INVARIANT: Use repo-relative forward-slash keys so allowlist paths match git output on Windows and POSIX.
         const relativePath = relative(REPO_ROOT, file).split(sep).join('/');
         allowlist[relativePath] = {
           reason: 'Temporary non-semantic edit; replace with a version bump before expiry',
@@ -1085,18 +949,11 @@ function generateAllowlist() {
   return allowlist;
 }
 
-/**
- * `--check-allowlist` entry point: freshness gate over the shipped waivers.
- * Deliberately git-free — it inspects only the allowlist file, so it runs
- * where no base ref (and no git history) is available.
- */
 function runAllowlistCheck(overrides = {}) {
   const loadAllowlistFn = overrides.loadAllowlist ?? loadAllowlist;
   const now = overrides.now ?? new Date();
 
-  // A missing file must not read as "zero waivers, all fresh": the freshness
-  // gate exists to prove the shipped waivers are reviewed, so absence is an
-  // error (an intentionally empty allowlist file still passes).
+  // INVARIANT: Fail closed when the allowlist file is missing instead of treating absence as zero waivers.
   if (!existsSync(ALLOWLIST_PATH)) {
     console.error(`provenance allowlist check: FAIL — allowlist file missing at ${ALLOWLIST_PATH}`);
     process.exit(1);
@@ -1127,7 +984,6 @@ function runAllowlistCheck(overrides = {}) {
   );
 }
 
-// CLI
 const checkOnly = process.argv.includes('--check');
 const jsonOutput = process.argv.includes('--json');
 const selfTestMode = process.argv.includes('--self-test');
@@ -1135,7 +991,6 @@ const generateMode = process.argv.includes('--generate-allowlist');
 const allowlistCheckMode = process.argv.includes('--check-allowlist');
 const baseArg = process.argv.find(arg => arg.startsWith('--base='));
 const baseRef = baseArg ? baseArg.slice('--base='.length) : undefined;
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
   const known = a === '--check' || a === '--json' || a === '--self-test'
     || a === '--generate-allowlist' || a === '--check-allowlist' || a.startsWith('--base=');

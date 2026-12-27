@@ -1,38 +1,4 @@
 #!/usr/bin/env node
-/**
- * reclassify-historical.mjs — replay the ORIGINAL Campaign 080 v1 coverage
- * evidence through the corrected contract (coverage-contract 2.0) WITHOUT
- * editing history (prompt §6).
- *
- * What this does:
- *   1. Backs up the original v1 ledgers byte-for-byte under
- *      scripts/qa/historical/080/ (sha256 recorded) — the originals in place
- *      are never modified.
- *   2. Synthesizes CONSERVATIVE schema-2 run records from the v1 records:
- *        - controlLog phases -> ordered observations (states DERIVED from the
- *          actual recorded control inventories, never asserted),
- *        - phase-to-phase state changes -> synthesized wait/transition events
- *          (real observation-level evidence from the historical dumps),
- *        - v1 milestone booleans (started / inputSubmitted / roundAdvanced /
- *          safeExit) -> ATTEMPTED actions only. v1 recorded these when an adb
- *          command was issued, not when the application responded, so they are
- *          never credited as outcomes (F-080-001 / F-080-004).
- *   3. Classifies every synthesized run through the corrected classifier twice:
- *        - CERTIFIED level  — full contract incl. provenance. The v1 ledger
- *          recorded only a free-text build label (no git SHA, package version,
- *          APK hash, device serial), so provenance FAILS (F-080-005) and no
- *          historical run can be certified. That is the truthful result.
- *        - EVIDENCE DEPTH   — deriveLevelFromAxes() over the same evidence,
- *          explicitly labelled depth-only: what the recorded observations
- *          would prove if provenance were complete. Never certification.
- *   4. Emits a schema-2 run ledger for the merger plus a reclassification
- *      report naming EVERY downgraded game with its explanation.
- *
- * Usage:
- *   node scripts/qa/reclassify-historical.mjs [--out FILE] [--report FILE]
- *        [--backup-dir DIR]
- * Exit codes: 0 = reclassified, 2 = usage/missing input.
- */
 'use strict';
 
 import crypto from 'node:crypto';
@@ -75,25 +41,21 @@ if (inputs.length === 0) {
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
-// --- 1. byte-for-byte backup of the original evidence ----------------------
 const backups = [];
 fs.mkdirSync(backupDir, { recursive: true });
 for (const f of inputs) {
   if (!fs.existsSync(f)) continue;
   const raw = fs.readFileSync(f);
   const dest = path.join(backupDir, `original-${path.basename(f)}`);
-  if (!fs.existsSync(dest)) fs.writeFileSync(dest, raw); // never overwrite history
+  if (!fs.existsSync(dest)) fs.writeFileSync(dest, raw);
   backups.push({ source: path.relative(REPO_ROOT, f).replace(/\\/g, '/'), backup: path.relative(REPO_ROOT, dest).replace(/\\/g, '/'), bytes: raw.length, sha256: sha256(raw) });
 }
 
-// --- 2. conservative v1 -> schema-2 synthesis ------------------------------
 function synthesizeRun(game, v1, sourceFile) {
   const gameId = game.id;
   const attemptId = `hist-${path.basename(sourceFile, '.json')}--${gameId}`;
   const phases = Array.isArray(game.controlLog) ? game.controlLog : [];
 
-  // Observations: derived from the recorded control inventories. The '(screen)'
-  // marker from v1 parseControls is normalized to 'screen'.
   const observations = phases.map((p, i) => {
     const controls = (p.controls || []).map((c) => (c === '(screen)' ? 'screen' : c));
     const obs = {
@@ -111,11 +73,6 @@ function synthesizeRun(game, v1, sourceFile) {
     return obs;
   });
 
-  // Synthesized events:
-  //  - one deeplink (launch was attempted; no pre-observation to acknowledge).
-  //  - one transition event per consecutive observation pair whose DERIVED
-  //    state changed (real observation-level evidence from the dumps).
-  //  - v1 milestone booleans -> attempted actions with NO acknowledgment.
   const events = [];
   let seq = 0;
   const ts = v1.generatedAt || null;
@@ -140,9 +97,6 @@ function synthesizeRun(game, v1, sourceFile) {
       synthesizedFrom: 'v1.controlLog phase delta',
     });
   }
-  // v1 milestone booleans were ACTION records, never outcome records. They are
-  // preserved as attempted actions and deliberately carry no observation
-  // binding (v1 never bound actions to before/after observations).
   const m = game.milestones || {};
   const attempted = (flag, action, target, note) => {
     if (!m[flag]) return;
@@ -174,8 +128,6 @@ function synthesizeRun(game, v1, sourceFile) {
     name: game.name,
     category: game.category,
     hasTutorial: game.hasTutorial,
-    // F-080-005: the v1 ledger recorded only a free-text build label. Provenance
-    // fields are therefore genuinely UNKNOWN and stay null — never fabricated.
     buildIdentity: {
       gitSha: null,
       packageName: 'com.braintraining.app',
@@ -205,7 +157,6 @@ function synthesizeRun(game, v1, sourceFile) {
   };
 }
 
-// --- 3. classify -----------------------------------------------------------
 const runs = [];
 const rows = [];
 for (const f of inputs) {
@@ -270,7 +221,6 @@ const ledger = {
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify(ledger, null, 2));
 
-// --- 4. report -------------------------------------------------------------
 const downgrades = rows.filter((r) => r.depthLevel < (r.claimedLevel ?? 0));
 const claimedDist = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
 const depthDist = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };

@@ -1,13 +1,3 @@
-/**
- * `ProgressBar` — determinate meter for progress, mastery and game chrome.
- *
- * The fill moves as a `scaleX` transform over a full-width inner bar (the only
- * transform-friendly way to grow a fill on the native driver) anchored to the
- * leading edge through `transformOrigin`. Game-chrome rollback meters reuse
- * the same component: `rollbackValue` paints a second, muted segment behind
- * the live fill so the pending loss reads as part of the same meter.
- */
-
 import { Animated, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -15,23 +5,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { Radii, Spacing, type ThemeColor } from '@/theme/tokens';
 import { useAnimatedProgress } from './motion';
 
-/** Props accepted by {@link ProgressBar}. */
 export interface ProgressBarProps {
-  /** Fill fraction, clamped to 0..1. */
   value: number;
-  /** Fill family; defaults to the primary accent. */
   tone?: ThemeColor;
-  /** Optional muted segment behind the fill (game-chrome rollback preview). */
   rollbackValue?: number;
-  /** Track colour for meters on a surface other than the page background. */
   trackColor?: string;
-  /** Track height; defaults to the standard meter thickness. */
   height?: number;
-  /** Visible caption above the track. */
   label?: string;
-  /** Visible trailing value (defaults to the integer percentage). */
   valueLabel?: string;
-  /** Explicit accessible name; wins over the synthesised label. */
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -48,7 +29,6 @@ export function ProgressBar({
   testID,
 }: ProgressBarProps) {
   const theme = useTheme();
-  // NaN reads as empty, never as full; both fractions share the same domain.
   const clamped = Number.isNaN(value) ? 0 : Math.min(1, Math.max(0, value));
   const percent = Math.round(clamped * 100);
   const rollback =
@@ -100,8 +80,7 @@ export function ProgressBar({
             {
               backgroundColor: fillColor,
               transform: [{ scaleX: fill }],
-              // Without the leading-edge origin the fill would grow from the
-              // centre of the track instead of the start.
+              // INVARIANT: Anchor scaleX fill at left center over a full-width bar so native-driver growth expands from the leading edge instead of the center.
               transformOrigin: 'left center',
             },
           ]}
@@ -129,8 +108,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'center',
   },
-  // Both segments pin to the leading edge; the fill additionally spans the
-  // full track so `scaleX` maps 0..1 onto 0..100% of the width.
   segment: {
     position: 'absolute',
     top: 0,

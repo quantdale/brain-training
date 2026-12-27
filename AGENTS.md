@@ -30,14 +30,16 @@ The repository, code, and Git history outrank remembered chat context.
 All fast validators are zero-dependency Node scripts that work identically from the repository root or `apps/mobile`:
 
 ```bash
-node scripts/check-fast.mjs                         # ~1.2s — 12 hermetic repo validators (CWD-independent)
-node scripts/check-fast.mjs --file <path>           # strict impact-map plan + targeted ESLint from apps/mobile CWD
-node scripts/check-fast.mjs --all                   # ~4.3s — 12 default checks + secret scan + CLI contracts
+node scripts/check-fast.mjs                         # 13 hermetic repo validators incl. validate-comments (CWD-independent)
+node scripts/check-fast.mjs --file <path>           # strict impact-map plan + comment check + targeted ESLint
+node scripts/check-fast.mjs --all                   # 13 default checks + secret scan + CLI contracts
+node scripts/validate-comments.mjs --check          # enforce comment allowlist + monotonic .agent/comment-budget.json
+node scripts/validate-comments.mjs --ratchet        # permanently lower .agent/comment-budget.json after cleaning comments
 node scripts/validate-affected.mjs --strict <paths...> # strict impact-map coverage check (exit 1 on unmatched)
 npm --prefix apps/mobile test                       # Tier 1 fast inner-loop suite (<1s warm, pure in-memory)
 npm --prefix apps/mobile run test:smoke             # Tier 2 milestone smoke suite (SQLite migrations/tx/backup)
 npm --prefix apps/mobile run typecheck              # incremental tsconfig.json (~4.9s warm)
-npm --prefix apps/mobile run lint                   # expo lint (app source tree)
+npm --prefix apps/mobile run lint                   # expo lint + deterministic guardrails (apps/mobile/eslint.config.js)
 ```
 
 Use **Tier 1** (`npm --prefix apps/mobile test`) during routine edit-verify loops, and run **Tier 2** (`npm --prefix apps/mobile run test:smoke`) plus full build (`npm --prefix apps/mobile run build:web` / native build) for milestone sign-off.
@@ -218,7 +220,7 @@ Medium/Low findings may be documented into durable debt/backlog without derailin
 
 Never fake green. If a required check cannot run, record `NOT VALIDATED` or `BLOCKED`, not `PASS`.
 
-Do not hide flaky tests with blind retries, arbitrary sleeps, or disabling. Quarantine only understood non-blocking flakes with documented closure criteria.
+Quarantine only understood non-blocking flakes with documented closure criteria; arbitrary sleeps/timers in `apps/mobile/tests/**` are rejected by `apps/mobile/eslint.config.js`.
 
 ## QA instrumentation requirements
 
@@ -238,16 +240,12 @@ Dangerous QA controls must be disabled/unavailable in production builds.
 
 ## Architecture rules
 
-- React Native + Expo + TypeScript is the preferred stack unless a documented ADR demonstrates a serious blocker.
-- SQLite is canonical local persistence.
-- Core app is offline-first.
-- Motion in `apps/mobile/src/` currently uses React Native's `Animated` through the shared `usePressFeedback` hook (alongside `react-native-svg` for vector graphics). `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` remain installed as required/optional peers of `expo-router`/`react-native-drawer-layout` and are authorized for first-party gameplay/motion by `docs/adr/0008-first-party-reanimated-gesture-svg.md`, currently with 0 direct imports in `apps/mobile/src/`. Skia is allowed only if profiling proves SVG + Reanimated insufficient (ADR-0008).
-- For mobile-specific navigation (5-tab Brio shell), the 30-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
+- React Native + Expo + TypeScript is the preferred stack unless a documented ADR demonstrates a serious blocker; SQLite is canonical local persistence.
+- Offline-first network bans, deterministic RNG (`createRng`), ADR-0008 motion/Skia bans, self-contained game/pure-logic isolation, and pure `src/sdk/` leaf boundaries are enforced deterministically by `apps/mobile/eslint.config.js` and `scripts/validate-offline.mjs`.
+- For mobile-specific navigation (5-tab Brio shell), the 94-game classic/studio catalog layouts, cover-artwork wiring, and Windows-safe mobile commands, see `apps/mobile/AGENTS.md`.
 - Do not introduce Swift/Kotlin native modules without demonstrated need and an ADR for substantial native architecture.
-- Each game is a self-contained module plugging into a shared mandatory Game SDK.
 - Maximize independently editable modules and minimize shared-file hotspots to support swarm development.
-- Generated registries/indexes/types must be deterministic and generated, not hand-maintained.
-- Persistent formats and scoring/generator rules must be versioned.
+- Generated registries/indexes/types must be deterministic and generated, not hand-maintained; persistent formats and scoring/generator rules must be versioned.
 
 ## Major architecture changes
 
@@ -272,9 +270,17 @@ After each meaningful swarm wave or major milestone:
 
 Do not update durable state after every trivial edit; checkpoint at meaningful recovery boundaries.
 
-## Comments
+## Deterministic Guardrails & No-Comment Discipline
 
-Preserve and add useful inline comments for invariants, algorithms, synchronization assumptions, QA hooks, and non-obvious intent. Do not add noise comments that merely restate obvious code.
+- **No comment permission slips:** Never explain obvious code or justify workarounds with comments — refactor into clear names/types or fix the root cause.
+- **Exact comment allowlist (count = 0):**
+  - `// INVARIANT: <why>` and `// SAFETY: <why>`
+  - Scoped, reasoned directives: `// eslint-disable-next-line <rule> -- <reason>`, `// @ts-expect-error -- <reason>`, `/* istanbul ignore ... -- <reason> */`, `/// <reference ... />`
+  - Auto-generated banners (`@generated`) and standard shebangs (`#!/usr/bin/env node`)
+  - Exported public API JSDoc (`/** ... */` immediately preceding `export`) inside `apps/mobile/src/sdk/**`
+- **Hard-banned escape hatches (zero budget everywhere):** `@ts-ignore`, `@ts-nocheck`, bare/unreasoned `eslint-disable`, unreasoned `@ts-expect-error`, raw `TODO`/`FIXME`/`HACK`/`XXX` (without a tracked ID like `TODO(campaign-NNN): ...`), and commented-out code.
+- **Inverse Trust Pyramid (Prose → Lint):** When a mistake or review finding recurs, do **not** add another paragraph to `AGENTS.md`. Encode it as a deterministic rule in `apps/mobile/eslint.config.js` or a check in `scripts/check-fast.mjs` whose error message instructs agents on the exact fix, then delete redundant prose.
+- **Monotonic ratchet (`.agent/comment-budget.json`):** New files must have `0` disallowed comments; legacy files may never exceed their recorded budget. After cleaning comments, run `node scripts/validate-comments.mjs --ratchet` to lower the ceiling permanently. Do **not** edit untouched game challenge-identity files purely for comment cleanup — let them burn down on the next versioned gameplay edit so `scripts/validate-provenance.mjs` stays honest.
 
 ## Success contract for a normal goal session
 

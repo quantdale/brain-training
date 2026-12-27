@@ -1,7 +1,3 @@
-/** Resolve the installed app's actual palette from runtime inputs, never pixels
- * or the requested capture mode. The evidence must bind to the installed APK.
- * Cold-start capture rehydrates this persisted setting before route acceptance.
- */
 export function resolvedThemeWitness(witness, installedApkSha256, activityConfig) {
   if (!witness || witness.apkSha256 !== installedApkSha256 || !/^[a-f0-9]{64}$/.test(witness.settingsSnapshotSha256 ?? '')) {
     return { observedTheme: 'UNKNOWN', reason: 'missing or differently bound persisted-setting witness' };

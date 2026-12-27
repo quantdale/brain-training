@@ -1,7 +1,3 @@
-/** Build-time SVG vocabulary: matte faces, small hard contact shadow, exact geometry.
- * Coordinates are in the single 320×200 design space. Words/numerals are native
- * overlays, never baked into generated raster art. No runtime SVG filters.
- */
 export const PIGMENTS = {
   memory: ['#C82D6B', '#F472B6', '#A82257'], attention: ['#D9531E', '#FB923C', '#B54114'],
   speed: ['#CA8A04', '#FACC15', '#8A5E00'], math: ['#2563EB', '#60A5FA', '#1D4ED8'],

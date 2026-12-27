@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Two-tier test runner for `apps/mobile` built on Node's native `node:test`.
- *
- * Usage (from `apps/mobile` or repository root):
- *   node apps/mobile/scripts/run-tests.mjs                 # Tier 1: fast inner-loop suite
- *   node apps/mobile/scripts/run-tests.mjs --smoke         # Tier 2: milestone smoke suite
- *   node apps/mobile/scripts/run-tests.mjs --all           # Tier 1 + Tier 2
- *   node apps/mobile/scripts/run-tests.mjs <file...>       # Targeted test file(s)
- *   node apps/mobile/scripts/run-tests.mjs --verbose       # Detailed spec reporter
- *   node apps/mobile/scripts/run-tests.mjs --help          # Print usage and exit 0
- *
- * Exit codes: 0 = pass, 1 = test failure, 2 = usage error.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

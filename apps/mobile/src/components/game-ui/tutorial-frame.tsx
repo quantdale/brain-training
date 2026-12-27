@@ -1,10 +1,3 @@
-/**
- * TutorialFrame — Calm Elevate-style interactive tutorial stage.
- *
- * Clean 1px hairline card (`t.surface`, `t.border`) with a restrained neutral
- * header bar, crisp Skip pill, focused interactive stage, and a calm sage /
- * crimson inline feedback banner. Preserves all props and testIDs.
- */
 import { AlertCircle, ArrowRight, Check, Sparkles } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
 import {
@@ -22,32 +15,18 @@ import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/constants/theme';
 import { testId } from '@/sdk';
 
-/** Inline Brilliant-style feedback drawer model for interactive tutorials. */
 export interface TutorialFeedback {
   readonly status: 'correct' | 'wrong';
   readonly message: string;
-  /** Optional primary action label inside the feedback drawer (e.g. "Start Playing"). */
   readonly actionLabel?: string;
-  /** Optional handler invoked when the feedback drawer action button is pressed. */
   readonly onAction?: () => void;
 }
 
 export interface TutorialFrameProps extends PropsWithChildren {
   gameId: string;
-  /** Long interactive steps need a bounded viewport rather than clipped choices. */
   scrollable?: boolean;
-  /**
-   * Optional Brilliant-style inline feedback drawer rendered below the
-   * interactive tutorial body in high-contrast emerald (`correct`) or coral
-   * (`wrong`) surface.
-   */
   feedback?: TutorialFeedback | null;
-  /**
-   * Optional instant bypass handler (experienced players & QA). When provided,
-   * renders an accessible Skip control at the top right of the frame.
-   */
   onSkip?: () => void;
-  /** Label for the optional Skip control; defaults to `'Skip'`. */
   skipLabel?: string;
 }
 

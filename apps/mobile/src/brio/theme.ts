@@ -1,16 +1,3 @@
-/**
- * Brain Training — The Mind Atlas Design System
- * (Monument Valley × Two Dots × Alto's Odyssey Craft)
- *
- * Principles:
- *  - Living painted environments behind every screen and game stage.
- *  - Daylight Atlas (Light): sunlit gouache ivory, warm terracotta coral CTA,
- *    sculpted tactile cards with real physical depth over a painted archipelago.
- *  - Starlight Observatory (Dark): deep luminous midnight-indigo sky, warm
- *    lantern coral & aurora teal accents, frosted obsidian-indigo glass cards
- *    with delicate starlight rim borders so the painted twilight shines through.
- *  - Zero corporate SaaS gray; zero cheap neon slop; crisp WCAG AA legibility.
- */
 import { Platform, useColorScheme } from 'react-native';
 
 import { DEFAULT_SETTINGS, useOptionalSettings } from '@/components/settings/settings-provider';

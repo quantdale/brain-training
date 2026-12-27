@@ -1,10 +1,3 @@
-/**
- * Shared persistence + XP/rating helper for studio games built on `<GameHost>`.
- *
- * Keeps session record creation, canonical seed hashing, normalized scoring,
- * and atomic `getDb().sessions.completeSession(...)` persistence uniform across
- * newly added games while preserving all native & web SQLite invariants.
- */
 import {
   RNG_ALGORITHM_VERSION,
   canonicalSeedToNumber,
@@ -23,10 +16,6 @@ export interface StudioSessionCommitInput {
   readonly generatorVersion?: string | null;
   readonly scoringVersion?: string;
   readonly difficulty: DifficultyLevel;
-  /**
-   * Optional live adaptive/session challenge estimate in `[0, 1]`.
-   * When omitted, falls back to `challengeRatingForDifficulty(difficulty)`.
-   */
   readonly challengeRating?: number;
   readonly difficultyParams: Record<string, number | string | boolean>;
   readonly seed: string;
@@ -46,7 +35,6 @@ export interface StudioSessionCommitOutcome {
   readonly error?: string;
 }
 
-/** Injectable completion boundary shared with the existing catalog test seams. */
 export interface StudioSessionPersistence {
   completeSession(input: CompleteSessionInput): Promise<CompleteSessionResult>;
 }
@@ -57,8 +45,6 @@ export function clamp01(value: number): number {
 }
 
 export function challengeRatingForDifficulty(level: DifficultyLevel): number {
-  // The rating pipeline consumes the SDK's 0..1 challenge estimate, not an
-  // Elo-style score. Keep all new-game callers on the canonical mapping.
   return resolveDifficulty(level).challengeRating;
 }
 
@@ -68,10 +54,7 @@ export async function persistStudioGameSession(
 ): Promise<StudioSessionCommitOutcome> {
   const normalized = clamp01(input.normalizedResult);
   const optimisticXp = computeXp(normalized, input.difficulty);
-  // Refuse unit mistakes before any progress write. Valid adaptive estimates
-  // remain unchanged; clamping an incompatible value would silently award
-  // maximum-challenge ratings again. When omitted, fall back to the canonical
-  // difficulty mapping for backward compatibility.
+  // SAFETY: Reject out-of-range adaptive challenge estimates before any DB write instead of clamping, preventing unit mismatches (e.g. Elo scale) from corrupting ratings.
   if (
     input.challengeRating !== undefined &&
     (!Number.isFinite(input.challengeRating) ||

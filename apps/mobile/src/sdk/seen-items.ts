@@ -1,15 +1,3 @@
-/**
- * Deterministic Seen-Item LRU Deck (`@/sdk/seen-items`).
- *
- * Defeats the Birthday Paradox repeat wall in curated verbal/puzzle games by
- * exhausting all unseen items before recycling the oldest-seen items first.
- *
- * Pure helpers (`orderUnseenFirst`, `selectUnseenFirst`, `recordSeenIds`) are
- * deterministic and side-effect free. The lightweight in-memory session
- * registry (`getSeenIds` / `markSeenIds` / `hydrateSeenIds`) supports an
- * optional storage adapter so games stay offline-first with zero DB schema
- * changes.
- */
 import type { Rng } from './rng';
 
 /** Default maximum number of seen item IDs retained per game. */
@@ -26,10 +14,7 @@ export interface SeenItemsStorageAdapter {
   write(gameId: string, seenIds: readonly string[]): void;
 }
 
-/**
- * Deduplicate an ordered ID list while preserving recency: index 0 is oldest
- * seen, and the final index is most recently seen.
- */
+// INVARIANT: Deduplicate keeping each ID's last occurrence so index 0 stays oldest-seen and tail stays most-recently-seen.
 function normalizeSeenIds(ids: readonly string[]): string[] {
   const lastIndexById = new Map<string, number>();
   for (let i = 0; i < ids.length; i += 1) {
@@ -139,8 +124,6 @@ export function selectUnseenFirst<T extends SeenItem>(
   return orderUnseenFirst(pool, seenIds, rng).slice(0, target);
 }
 
-// ---- Lightweight in-memory session registry with optional storage hook ----
-
 const registry = new Map<string, readonly string[]>();
 const hydratedGames = new Set<string>();
 let storageAdapter: SeenItemsStorageAdapter | null = null;
@@ -184,7 +167,7 @@ export function getSeenIds(gameId: string): readonly string[] {
         registry.set(gameId, recordSeenIds(persisted, existing));
       }
     } catch {
-      // Fail-open: storage hydration errors must not break offline gameplay.
+      // SAFETY: Fail open so storage hydration errors never break offline gameplay.
     }
   }
   return registry.get(gameId) ?? [];
@@ -207,7 +190,7 @@ export function markSeenIds(
     try {
       storageAdapter.write(gameId, next);
     } catch {
-      // Fail-open: storage persistence errors must not break gameplay.
+      // SAFETY: Fail open so storage persistence errors never interrupt active gameplay.
     }
   }
   return next;

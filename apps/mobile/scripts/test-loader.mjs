@@ -1,16 +1,3 @@
-/**
- * Minimal ESM loader hook for running TypeScript tests under Node's built-in
- * `node:test` runner with zero external test framework dependencies.
- *
- * Responsibilities:
- *   1. Resolve `@/*` path aliases and extensionless `.ts`/`.tsx`/`.json`/index
- *      imports matching `apps/mobile/tsconfig.json`.
- *   2. Provide narrow Node shims for native-only React Native / Expo modules
- *      that appear on top-level barrel imports (`react-native`, `expo-sqlite`).
- *   3. Transpile `.ts`/`.tsx` via the already-installed `typescript` compiler,
- *      with an atomic disk cache under `.expo/cache/test-ts/` so warm runs
- *      skip loading the TypeScript compiler completely.
- */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -74,7 +61,6 @@ function resolveCandidateFile(basePath) {
     const stat = fs.statSync(basePath);
     if (stat.isFile()) return basePath;
   } catch {
-    // Try extension candidates below.
   }
 
   for (const ext of EXTENSIONS) {
@@ -109,7 +95,6 @@ function transpileCached(filePath) {
   try {
     return fs.readFileSync(cacheFile, 'utf8');
   } catch {
-    // Cache miss — transpile lazily and atomically populate the disk cache.
   }
 
   const ts = getTypeScript();
@@ -130,14 +115,13 @@ function transpileCached(filePath) {
     ensureCacheDir();
     const tmpFile = `${cacheFile}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     fs.writeFileSync(tmpFile, transpiled, 'utf8');
+    // SAFETY: Atomic temp-file rename prevents parallel test workers from reading partial transpiled cache entries.
     try {
       fs.renameSync(tmpFile, cacheFile);
     } catch {
-      // Another parallel worker won the race; clean up our temp file.
       fs.rmSync(tmpFile, { force: true });
     }
   } catch {
-    // Cache writes are best-effort; never fail a test run on cache I/O.
   }
 
   return transpiled;

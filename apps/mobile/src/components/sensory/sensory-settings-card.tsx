@@ -1,11 +1,3 @@
-/**
- * Sensory settings card — the single, real settings UI for sound and haptics.
- *
- * Background music is intentionally NOT exposed here: BGM is deferred
- * (constitution §20 / DEFERRED_DECISIONS.md) and a silent, non-functional music
- * toggle would misrepresent reality. The engine still supports `musicEnabled`
- * for when BGM lands.
- */
 import { Switch, View } from 'react-native';
 
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
@@ -42,8 +34,6 @@ export function SensorySettingsCard({ title = 'Settings' }: { title?: string }) 
             style={styles.toggle}
             value={settings[row.key]}
             onValueChange={(value) => setSetting(row.key, value)}
-            // Label carries the descriptive caption too so screen readers
-            // announce what the toggle controls while keeping visual rows clean.
             accessibilityLabel={`${row.label}. ${row.caption}`}
           />
         </View>
@@ -76,8 +66,7 @@ const styles = {
     justifyContent: 'space-between',
     gap: Spacing.three,
   },
-  // Android's intrinsic switch is only about 46×27dp. Expand the native
-  // control's frame (not its drawing scale) so focus and touch share a 48dp target.
+  // INVARIANT: Expand Android's ~46x27dp intrinsic Switch frame (not scale) so focus and touch share a 48dp target.
   toggle: {
     minWidth: 48,
     minHeight: 48,

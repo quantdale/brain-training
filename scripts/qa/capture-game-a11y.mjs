@@ -1,26 +1,3 @@
-/**
- * 076-f Phase 5 — capture live GAME CONTROL accessibility from a real device.
- *
- * The route-level audit (scripts/qa/a11y-audit.mjs over ui-capture.mjs dumps)
- * measures route components and explicitly does not certify game controls: the
- * change spec says "game-control reachability, labels, and target size remain
- * unaccepted until those controls are measured". This tool measures them.
- *
- * For each requested game it launches the game on the device, dumps the live
- * board hierarchy, and records for the game's own control namespace:
- *   - every interactive node, with its accessible name (text OR content-desc),
- *   - its visible bounds converted to dp at the capture density,
- *   - whether it meets the Android 48dp floor,
- *   - whether it is clipped or occluded.
- *
- * Device-only: this never drives gameplay beyond launching the game. The
- * resulting dump is analysed by scripts/qa/a11y-audit.mjs, which owns the 48dp
- * contract and the occlusion rule.
- *
- * Usage:
- *   node scripts/qa/capture-game-a11y.mjs --out <dir> [--device <serial>]
- *       [--games a,b,c] [--density 420]
- */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,7 +21,6 @@ const adb = (args, timeout = 120000) => {
   }
 };
 
-/** The 42 registered games, from the generated registry. */
 function loadGames() {
   const src = fs.readFileSync(path.join(ROOT, 'apps/mobile/src/registry/registry.generated.ts'), 'utf8');
   const out = [];
@@ -68,8 +44,6 @@ const main = async () => {
   for (const g of games) {
     adb(['shell', 'am', 'force-stop', PKG]);
     await sleep(900);
-    // Launch the game directly; the loader lands on the intro, whose controls
-    // are the same game-owned namespace the live board uses.
     adb(['shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', `braintraining://game/${g.id}`]);
     await sleep(3600);
 
@@ -78,7 +52,7 @@ const main = async () => {
     const local = path.join(OUT, `${g.id}.xml`);
     try {
       execFileSync('adb', ['-s', DEVICE, 'pull', remote, local], { stdio: ['ignore', 'pipe', 'pipe'] });
-    } catch { /* handled below */ }
+    } catch { }
 
     if (!fs.existsSync(local) || fs.statSync(local).size < 200) {
       manifest.push({ game: g.id, name: g.name, captured: false, reason: 'hierarchy dump unavailable' });

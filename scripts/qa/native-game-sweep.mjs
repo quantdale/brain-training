@@ -1,41 +1,4 @@
 #!/usr/bin/env node
-/**
- * native-game-sweep.mjs — deterministic, emulator-local native QA driver
- * (Campaign 080, evidence contract 2.0). Replaces the v1 sweep whose
- * classification conflated "action attempted" with "action succeeded"
- * (independent review F-080-001..005).
- *
- * What changed vs v1:
- *  - Emits STRUCTURED EVIDENCE EVENTS (actionRequested / actionExecuted /
- *    actionAcknowledged / stateBefore / stateAfter / transitionObserved /
- *    transitionValid / timestamps / artifact / executionAttemptId) plus ordered
- *    OBSERVATIONS with parsed control inventories, score and board values.
- *  - Every claimed outcome is proven by before/after hierarchy observations:
- *    gameplay entry requires an observed intro/tutorial -> playing transition;
- *    input acceptance requires an observed gameplay-state change after the tap;
- *    feedback must be NEW after an in-playing input; round advancement requires
- *    an observed round-counter increase.
- *  - Safe exit (F-080-002) is proven by a POST-Back observation of the
- *    destination (app screen or launcher), never assumed.
- *  - Results currency (F-080-004): a results screen only counts when it follows
- *    playing-state observations inside the same execution attempt.
- *  - Provenance (F-080-005): every run binds git SHA, package/versionCode,
- *    installed-APK sha256, device profile and artifact hashes.
- *  - Tutorial demos can no longer masquerade as gameplay: the driver only acts
- *    on gameplay controls while the OBSERVED state is 'playing'.
- *  - Passive/timed games get input-independent progression evidence instead of
- *    a fake interaction contract (prompt §3.3).
- *
- * The classification itself is delegated to scripts/qa/coverage-contract.mjs so
- * the same rules are unit-tested adversarially (coverage-contract.test.mjs).
- *
- * Usage:
- *   node scripts/qa/native-game-sweep.mjs [--games a,b,c] [--out FILE]
- *        [--serial SERIAL] [--steps N] [--dry-run]
- *
- * Exit codes: 0 = sweep ran (per-game records emitted), 2 = usage error,
- * 3 = no device / harness error.
- */
 'use strict';
 
 import { execFileSync } from 'node:child_process';
@@ -70,24 +33,6 @@ const { SaxesParser } = requireFromMobile('saxes');
 const BetterSqlite3 = requireFromMobile('better-sqlite3');
 const IS_MAIN = !!process.argv[1] && path.resolve(process.argv[1]) === __filename;
 const GAMES_DIR = path.join(REPO_ROOT, 'apps', 'mobile', 'src', 'games');
-/**
- * Artifact root — ONE DIRECTORY PER SWEEP RUN.
- *
- * This was a fixed path (`sweep-v2`), so every subsequent sweep overwrote the
- * previous sweep's screenshots and hierarchies while the older ledgers still
- * recorded the ORIGINAL digests for those paths. The independent verifier
- * caught it exactly as designed: 18 hash + byte-length mismatches on a second
- * sweep, i.e. ledgers whose cited evidence had been replaced by different bytes.
- *
- * That is precisely the "evidence reuse between execution attempts must be
- * detected" and "a screenshot must not be accepted because its filename
- * resembles the expected artifact" failure class, and it would silently
- * invalidate any coverage claim built on a superseded run.
- *
- * Each run therefore gets a unique directory keyed by start time plus UUID, so
- * evidence for one attempt can never be clobbered by another. Historical
- * evidence is preserved rather than rewritten.
- */
 export function makeArtifactRoot() {
   const stamp = new Date().toISOString().replace(/[:.]/g, '').replace('Z', 'Z');
   return path.join(REPO_ROOT, 'qa-artifacts', '080', 'sweeps', `${stamp}-${crypto.randomUUID()}`);
@@ -96,7 +41,6 @@ const ARTIFACT_ROOT = makeArtifactRoot();
 export const DEFAULT_OUT = path.join(ARTIFACT_ROOT, 'ledger.json');
 const PACKAGE = 'com.braintraining.app';
 
-// --- args ------------------------------------------------------------------
 function usage() {
   console.log('usage: native-game-sweep.mjs [--games a,b,c] [--out FILE] [--serial S] [--steps N] [--dry-run] [--capture-receipts FILE] [--build-manifest FILE]');
 }
@@ -125,7 +69,6 @@ for (let i = 0; i < argv.length; i++) {
   else { console.error(`unknown option '${a}'`); usage(); process.exit(2); }
 }
 
-// --- adb -------------------------------------------------------------------
 function findAdb() {
   const candidates = [
     process.env.ANDROID_SDK_ROOT && path.join(process.env.ANDROID_SDK_ROOT, 'platform-tools', 'adb.exe'),
@@ -138,8 +81,6 @@ function findAdb() {
   for (const c of candidates) if (fs.existsSync(c)) return c;
   throw new Error('adb not found; set ANDROID_SDK_ROOT');
 }
-// Refuse existing outputs before even querying a device. Exclusive writes below
-// also protect against another process creating either path after this check.
 function assertSweepOutputsAvailable(ledgerFile, receiptsFile) {
   for (const file of [ledgerFile, receiptsFile]) {
     try { fs.lstatSync(file); }
@@ -191,7 +132,6 @@ function resolveSerial() {
 const sha256 = (buf) => createSha256(buf);
 const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
 
-/** Read the app's persisted tutorial fact without changing device state. */
 export function tutorialStateFromPersistedRow(row) {
   if (row == null) {
     return { previouslyCompleted: false, completed: false, replayRequested: false, version: null, source: 'tutorial_state' };
@@ -200,18 +140,14 @@ export function tutorialStateFromPersistedRow(row) {
       (row.version !== null && typeof row.version !== 'string')) return null;
   const completed = row.completed === 1;
   const replayRequested = row.replay_requested === 1;
-  // The SDK's createTutorialLifecycle default is 1.0.0; a replay request,
-  // incomplete row or different version means the current tutorial is due.
   return {
     previouslyCompleted: completed && !replayRequested && row.version === '1.0.0',
     completed, replayRequested, version: row.version, source: 'tutorial_state',
   };
 }
 
-/** Query a read-only local copy of the SQLite database and its WAL sidecar. */
 export const TUTORIAL_STATE_QUERY = 'SELECT game_id, completed, replay_requested, version, updated_at FROM tutorial_state WHERE game_id = ?';
 
-/** Run the exact read-only tutorial_state query against a copied SQLite snapshot. */
 export function queryTutorialStateFromDatabaseBytes(databaseBytes, walBytes, gameId, tempRoot = os.tmpdir()) {
   if (!Buffer.isBuffer(databaseBytes) || !gameId || typeof gameId !== 'string') return null;
   const dir = fs.mkdtempSync(path.join(tempRoot, 'bt080-tutorial-state-'));
@@ -229,8 +165,8 @@ export function queryTutorialStateFromDatabaseBytes(databaseBytes, walBytes, gam
   } catch {
     return null;
   } finally {
-    try { db?.close(); } catch { /* best-effort close of disposable read copy */ }
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* disposable temp cleanup must not invent tutorial facts */ }
+    try { db?.close(); } catch { }
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
   }
 }
 
@@ -254,7 +190,7 @@ function persistedTutorialState(serial, gameId, ctx) {
     if (!dbCommand) return null;
     const db = adbBuffer(serial, dbCommand);
     let wal = null;
-    try { wal = adbBuffer(serial, tutorialDatabaseReadCommand(uid, debuggable, 'brain-training.db-wal')); } catch { /* no WAL is a valid checkpointed database */ }
+    try { wal = adbBuffer(serial, tutorialDatabaseReadCommand(uid, debuggable, 'brain-training.db-wal')); } catch { }
     const query = queryTutorialStateFromDatabaseBytes(db, wal, gameId);
     if (!query) return null;
     const observationTimestamp = new Date().toISOString();
@@ -278,13 +214,11 @@ function persistedTutorialState(serial, gameId, ctx) {
     evidence.artifact = artifact;
     return evidence;
   } catch {
-    // A failed read is UNKNOWN, never an invented completed tutorial.
     return null;
   }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// --- provenance (F-080-005) ----------------------------------------------
 function gitSha() {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true }).trim();
@@ -324,7 +258,6 @@ function deviceProfile(serial) {
   };
 }
 
-// --- observations ----------------------------------------------------------
 export function hierarchyStatus(xml) {
   if (typeof xml !== 'string' || !xml.trim()) return 'empty';
   let root = null;
@@ -346,8 +279,7 @@ export function hierarchyStatus(xml) {
 export function dumpHierarchy(serial, run = adb) {
   const remote = '/sdcard/bt-sweep-dump.xml';
   try {
-    // Never let a failed dump read the PREVIOUS capture. Every acquisition
-    // invalidates the remote path and all three commands must succeed.
+    // INVARIANT: Delete the remote dump path before capture so a failed dump can never return a stale hierarchy.
     run(serial, ['shell', 'rm', '-f', remote], { timeout: 15000 });
     run(serial, ['shell', 'uiautomator', 'dump', remote], { timeout: 60000 });
     return run(serial, ['shell', 'cat', remote], { timeout: 30000 }) || '';
@@ -405,9 +337,6 @@ function rawScreenFor(serial, xml, appExpectedRunning = true) {
   };
 }
 
-/** Write a receipt only for bytes actually acquired by this attempt. The
- * independent index is accumulated at acquisition, never reconstructed from
- * the ledger's claims. Static frames may legitimately have identical pixels. */
 export function captureArtifact(ctx, file, bytes, kind, observation) {
   if (!Buffer.isBuffer(bytes) || !fs.existsSync(file)) throw new Error('capture receipt requires acquired artifact bytes on disk');
   if (!observation || !Number.isSafeInteger(observation.seq) || !isIsoTimestamp(observation.timestamp)) {
@@ -443,7 +372,6 @@ export function captureArtifact(ctx, file, bytes, kind, observation) {
   };
 }
 
-/** The sidecar index is the independent acquisition boundary, not proof by itself. */
 export function writeCaptureReceiptIndex(file, refs) {
   const unique = new Set();
   for (const ref of refs) {
@@ -458,11 +386,6 @@ export function writeCaptureReceiptIndex(file, refs) {
   fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, receipts: refs.map(({ file: receiptFile, sha256: digest }) => ({ file: receiptFile, sha256: digest })) }, null, 2), { flag: 'wx' });
 }
 
-/**
- * Take one observation. `key` decides whether the full evidence bundle
- * (screenshot + hierarchy dump) is stored; the parsed control inventory,
- * score and board values are captured for EVERY observation either way.
- */
 function observe(ctx, phase, key) {
   const { serial, gameId, artDir } = ctx;
   const xml = dumpHierarchy(serial);
@@ -489,14 +412,8 @@ function observe(ctx, phase, key) {
     evidenceArtifact: null,
     requireArtifact: false,
   };
-  // Cache the parsed inventory (with bounds) so the driving loops can act
-  // WITHOUT re-dumping the hierarchy — on this emulator a dump costs ~3-4s
-  // against 9-10s game timers, and a duplicate dump per step made rounds time
-  // out before any tap landed (the v1 bottleneck class).
   ctx.lastControls = controls;
   obs.state = observeState({ ...obs, gameId }).state;
-  // P1-C artifact policy: certification-critical observations MUST be bound to
-  // a real artifact. `requireArtifact` is now genuinely set by the real sweep.
   obs.requireArtifact = observationRequiresArtifact(obs);
   if (key || obs.requireArtifact) {
     const pngPath = path.join(artDir, `obs-${String(obs.seq).padStart(2, '0')}-${phase}.png`);
@@ -509,11 +426,8 @@ function observe(ctx, phase, key) {
       const art = captureArtifact(ctx, pngPath, buf, 'screenshot', { seq: obs.seq, timestamp: obs.timestamp });
       ctx.artifacts.push(art);
       obs.evidenceArtifact = { ...art };
-    } catch { /* screenshot failure stays visible as evidenceArtifact: null */ }
+    } catch { }
   }
-  // Every acquired XML observation can become an event endpoint. Preserve its
-  // own already-acquired bytes even for ordinary play (no extra device dump
-  // or screenshot): another phase's artifacts cannot prove input causality.
   if (rawScreen.hierarchyStatus === 'ok') {
     const xmlPath = path.join(artDir, `obs-${String(obs.seq).padStart(2, '0')}-${phase}.xml`);
     fs.mkdirSync(artDir, { recursive: true });
@@ -527,7 +441,6 @@ function observe(ctx, phase, key) {
   return obs;
 }
 
-// --- events ----------------------------------------------------------------
 const LEGAL_TRANSITIONS = new Set([
   'intro>playing', 'tutorial>intro', 'tutorial>playing', 'playing>results',
   'playing>intro', 'intro>exited', 'tutorial>exited', 'playing>exited',
@@ -560,20 +473,8 @@ function emitEvent(ctx, e) {
   return ev;
 }
 
-// --- input-family adapters (prompt §7.3) ----------------------------------
-// The answer-surface family policy now lives in gameplay-actions.mjs so the
-// workout driver and any future harness share ONE action selector. The old
-// private copy that lived here is what let a stale advance-control list
-// stall a leg (math-fast-math false negative), so there is exactly one site
-// to extend when a game's control vocabulary grows.
-
-// --- per-game driver -------------------------------------------------------
 async function driveGame(ctx) {
   const { serial, gameId } = ctx;
-  // P1-B / review Q11: the command result is reported truthfully. Previously
-  // `actionExecuted: true` was emitted unconditionally while the adb call ran
-  // with `tolerant: true`, so a FAILED input was recorded as executed. A
-  // command that never executed can never prove anything.
   const tap = (pt) => {
     if (!pt) return false;
     try {
@@ -596,8 +497,6 @@ async function driveGame(ctx) {
     else if (action === 'wait') executed = true;
     await sleep(action === 'back' ? 1200 : 900);
     const after = observe(ctx, phase, key !== false);
-    // Acknowledgment: only when the application-level state changed
-    // (fingerprint delta). A successful adb process is never acceptance.
     const changed = before ? stateFingerprint(before) !== stateFingerprint(after) : true;
     return emitEvent(ctx, {
       action, target,
@@ -607,23 +506,8 @@ async function driveGame(ctx) {
     });
   };
 
-  // 0. Pre-launch observation binds the deeplink transition (an acknowledged
-  //    action must reference before/after observations — contract 2.0). The app
-  //    is not expected to be running yet, so absence here is NOT a crash.
   observe(ctx, 'pre-launch', true);
 
-  // 1. Launch via deep link (identity proof comes from the observation).
-  //
-  // Launch is RETRIED, and its result is reported truthfully. A single tolerant
-  // `am start` was not enough: when the previous game's activity was still
-  // tearing down, the intent was delivered to a dying instance and the run
-  // captured `launch:exited` / `launch:launcher` for the whole attempt. That
-  // surfaced as `L0 FAILED no trustworthy native smoke evidence` — a FALSE
-  // app-quality signal (an app defect is not indicated by a missed deep link
-  // while a previous activity is still finishing). Two games were mis-reported
-  // this way in one sweep and verified healthy on a re-run, so the harness now
-  // waits for the app to settle, retries the intent, and records honestly
-  // whether the launch actually executed.
   let launchExecuted = false;
   let launchObs = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -637,28 +521,11 @@ async function driveGame(ctx) {
     ctx.appLaunched = true;
     await sleep(attempt === 0 ? 2800 : 3500);
     launchObs = observe(ctx, `launch${attempt === 0 ? '' : `-retry-${attempt}`}`, true);
-    // The deep link landed when the game's own screen is observed. Anything
-    // else (launcher / exited) means the intent did not take effect yet.
     if (launchObs.state === GameStates.TUTORIAL || launchObs.state === GameStates.INTRO ||
         launchObs.state === GameStates.PLAYING || launchObs.state === GameStates.RESULTS) break;
   }
   emitEvent(ctx, { action: 'deeplink', target: `braintraining://game/${gameId}`, actionExecuted: launchExecuted, actionAcknowledged: launchObs.observedGameId === gameId, before: ctx.observations[ctx.observations.length - 2], after: launchObs });
 
-  // 2. Tutorial traversal — only while the OBSERVED state is 'tutorial'.
-  //
-  //    Wave D replaced a generic blind-tap loop with the deterministic family
-  //    solvers in scripts/qa/tutorial-solver.mjs. That matters because a guided,
-  //    answer-driven demo validates a SPECIFIC answer: blind tapping cannot
-  //    clear one, which is why 24 games previously stalled at L0. The solver
-  //    proposes ONE step at a time with a stated reason and a solve TIER, and
-  //    the harness still has to PROVE every transition — a plan is a proposal,
-  //    never a certification.
-  //
-  //    Demo interaction is never credited as gameplay input: the contract only
-  //    accepts input in the observed 'playing' state, so a solved tutorial can
-  //    never inflate the gameplay axes. The tutorial-derived tier is recorded
-  //    on the run so a reveal-guided clear is never described as
-  //    knowledge-derived play.
   const tappedInTutorial = new Set();
   const tutorialKnownCorrect = new Set();
   const tutorialSolveLog = [];
@@ -670,8 +537,6 @@ async function driveGame(ctx) {
     if (cur.state !== GameStates.TUTORIAL) break;
     const c = ctx.lastControls || parseControls(dumpHierarchy(serial), gameId);
 
-    // Build the solver's view of the CURRENT observation from the parsed
-    // control inventory (the same shape the recorded ledger uses).
     const obsView = {
       gameId,
       phase: `tutorial-${hop}`,
@@ -688,24 +553,15 @@ async function driveGame(ctx) {
       enteredDigits,
       equation: equationStaged,
       lastTapped: lastTutorialTarget,
-      // Retry at most once per demo: taking it twice in a row means the demo is
-      // not clearing for a reason the harness should report, not spin on.
       retriedThisDemo: tutorialSolveLog.some((e) => e && /^tutorial-(demo-)?retry$/.test(e.target || '')),
-      // Accumulated across the whole tutorial attempt so knowledge survives a
-      // board reset (the app clears selections but does not re-reveal targets).
       knownCorrect: tutorialKnownCorrect,
     });
 
     if (!plan) {
-      // No legitimate step exists. Record the gap honestly instead of tapping
-      // blindly — a blind tap here would be exactly the falsification the
-      // certification contract exists to prevent.
       tutorialSolveLog.push({ hop, outcome: 'NO_LEGITIMATE_STEP', remaining: Object.keys(c).length });
       break;
     }
 
-    // The solver may name a control that the parsed inventory has under a
-    // different key form; resolve it before tapping.
     const key = c[plan.target] ? plan.target : Object.keys(c).find((k) => k === plan.target || k.endsWith(`.${plan.target}`));
     if (!key || !center(c[key].bounds)) {
       tutorialSolveLog.push({ hop, outcome: 'TARGET_NOT_TAPPABLE', target: plan.target });
@@ -718,14 +574,10 @@ async function driveGame(ctx) {
       tier: plan.tier,
       reason: plan.reason,
     });
-    // A demo that RESETS its board on "Clear and retry" requires the harness to
-    // reset its own used-control set; otherwise every cell looks already-used
-    // after one retry and the demo can never be re-attempted.
     if (plan.knownCorrect) {
       for (const k of plan.knownCorrect) tutorialKnownCorrect.add(k);
     }
     if (plan.resetsTapped) {
-      // Clear only the USED set: learned targets are retained separately.
       tappedInTutorial.clear();
       enteredDigits = '';
       equationStaged = [];
@@ -742,8 +594,6 @@ async function driveGame(ctx) {
     await act(`tutorial-demo-${hop}`, 'tap', `${gameId}.${key}`, center(c[key].bounds), hop === 0);
   }
 
-  // 3. Start the game from the intro (tap is recorded; entry is PROVEN only if
-  //    the next observation shows the playing state).
   for (let attempt = 0; attempt < 3; attempt++) {
     const cur = ctx.observations[ctx.observations.length - 1];
     if (cur.state !== GameStates.INTRO) break;
@@ -753,7 +603,6 @@ async function driveGame(ctx) {
     await act('start', 'tap', `${gameId}.${pick}`, center(c[pick].bounds), attempt === 0);
   }
 
-  // 4. Gameplay loop — every action bound to before/after observations.
   const tappedThisRound = new Set();
   let lastRound = null;
   for (let step = 0; step < steps; step++) {
@@ -769,7 +618,6 @@ async function driveGame(ctx) {
     const c = ctx.lastControls || parseControls(dumpHierarchy(serial), gameId);
     const action = chooseGameplayAction(c, tappedThisRound);
     if (!action) {
-      // Passive/timed family: no input; observe for autonomous progression.
       await sleep(2500);
       observe(ctx, `passive-${step}`, step % 3 === 0);
       continue;
@@ -778,15 +626,8 @@ async function driveGame(ctx) {
     await act(`play-${step}`, 'tap', `${gameId}.${action.target}`, action.point, step < 4);
   }
 
-  // 5. Terminal capture (results currency is derived from observation order).
   const terminalObs = observe(ctx, 'terminal', true);
 
-  // 6. Safe exit — proven by the POST-Back destination observation. Exit
-  //    ladder mirrors the app's real navigation: from gameplay Back opens the
-  //    PAUSE overlay (observed native behaviour) whose quit control ends the
-  //    session; from the intro there is intro-back; a stuck tutorial is first
-  //    skipped to reach the intro. Exiting is only credited when a destination
-  //    (app screen or launcher) is OBSERVED.
   for (let i = 0; i < 4; i++) {
     const cur = ctx.observations[ctx.observations.length - 1];
     if (cur.state === GameStates.EXITED || cur.state === GameStates.LAUNCHER) break;
@@ -806,22 +647,10 @@ async function driveGame(ctx) {
     const after = ctx.observations[ctx.observations.length - 1];
     if (after.state === GameStates.EXITED || after.state === GameStates.LAUNCHER) break;
   }
-  // Wave D: the tutorial solve trail is persisted on the run. It records every
-  // proposed step WITH its solve tier, so an auditor can distinguish a
-  // knowledge-derived clear (DERIVED) from a reveal-guided one
-  // (REVEAL_GUIDED) — and can see exactly where a demo defeated automation.
   ctx.tutorialSolveLog = tutorialSolveLog;
   return { terminalObs };
 }
 
-/**
- * Summarise a tutorial solve trail for the run record.
- *
- * The tier counts are deliberately NOT combined: a `derivedSteps` count means
- * the harness computed the answer, while `revealGuidedSteps` means the app
- * showed it. Reporting a single "solved" number would let a reveal-guided clear
- * be read as knowledge-derived play.
- */
 function summariseTutorialSolve(log) {
   const entries = Array.isArray(log) ? log : [];
   const steps = entries.filter((e) => e && e.tier !== undefined);
@@ -831,19 +660,13 @@ function summariseTutorialSolve(log) {
     steps: steps.length,
     derivedSteps: steps.filter((e) => e.tier === SolveTier.DERIVED).length,
     revealGuidedSteps: steps.filter((e) => e.tier === SolveTier.REVEAL_GUIDED).length,
-    // Pure advancement steps (acknowledging a demo the app marked complete, or
-    // continuing past a notice). Counted separately: no answer was solved.
     navigationSteps: steps.filter((e) => e.tier === SolveTier.NAVIGATION).length,
-    // The last step taken, so a reader sees WHAT cleared the demo.
     last: steps.length ? steps[steps.length - 1] : null,
-    // Where automation gave up, if it did. This is an automation gap to fix,
-    // never an app defect to assume.
     blocked: stalled ? stalled.outcome : null,
     trail: entries,
   };
 }
 
-// --- main ------------------------------------------------------------------
 export async function main() {
   let serial;
   try { serial = resolveSerial(); } catch (e) { console.error('[sweep] ' + e.message); process.exit(3); }
@@ -920,8 +743,6 @@ export async function main() {
         observations: ctx.observations,
         artifacts: ctx.artifacts,
         resilience: null,
-        // Wave D tutorial-solver trail (see driveGame step 2). Empty for a
-        // returning player whose tutorial does not appear this attempt.
         tutorialSolve: summariseTutorialSolve(ctx.tutorialSolveLog),
       };
       const c = classifyRun(record);

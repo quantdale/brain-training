@@ -126,7 +126,7 @@ jobs:
       - name: Restore ESLint cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         env:
-          LINT_KEY: ${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/eslint.config.js') }}
+          LINT_KEY: ${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/eslint.config.js', 'apps/mobile/plugins/eslint-guardrails.js', '.agent/comment-budget.json') }}
         with:
           path: apps/mobile/.expo/cache/eslint
           key: eslint-${{ runner.os }}-${{ env.LINT_KEY }}

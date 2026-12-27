@@ -1,41 +1,14 @@
-/**
- * Deterministic seeded RNG (constitution §10: "Generators use explicit seeds,
- * difficulty parameters, and versions"; GAME_SDK.md generator rule).
- *
- * Algorithm: xmur3 string hash → mulberry32 (both pure 32-bit integer math,
- * specified by ECMA-262 — `Math.imul` and `>>>` — so results are identical
- * across Hermes, V8, and JavaScriptCore).
- *
- * Reproducibility rule: a given `(RNG_ALGORITHM_VERSION, seed)` always yields
- * the same sequence. Games must record `(gameVersion, generatorVersion, seed,
- * difficulty)` with their results so any generated challenge can be
- * reconstructed later. Never use `Math.random()` inside generators.
- */
 import { RNG_ALGORITHM_VERSION } from './version';
 
 /** Deterministic seeded RNG stream. */
 export interface Rng {
-  /** Canonical seed string (numbers are stringified, so `42` and `'42'` are identical). */
   readonly seed: string;
-  /** Algorithm version that produced this stream; see `RNG_ALGORITHM_VERSION`. */
   readonly algorithmVersion: string;
-  /** Next float in [0, 1). */
   next(): number;
-  /** Next integer in [0, maxExclusive). */
   nextInt(maxExclusive: number): number;
-  /** Next integer in [minInclusive, maxExclusive). */
   nextIntRange(minInclusive: number, maxExclusive: number): number;
-  /** Uniformly pick one item. */
   pick<T>(items: readonly T[]): T;
-  /** Fisher–Yates shuffle of a copy; the input array is never mutated. */
   shuffle<T>(items: readonly T[]): T[];
-  /**
-   * Derive an independent child stream from a salt. Deterministic: the same
-   * salt on the same parent always yields the same child sequence, and
-   * different salts yield different child sequences. Use forks for
-   * sub-generators (round layout, distractor selection, ...) so changing one
-   * generator's seed source does not reshuffle the others.
-   */
   fork(salt: string | number): Rng;
 }
 
@@ -71,10 +44,7 @@ export function canonicalSeedToNumber(seed: string): number {
   return hash >>> 0;
 }
 
-/**
- * xmur3: fast 32-bit string hash with good avalanche. Deterministic across
- * engines because it only uses `Math.imul` and bitwise ops.
- */
+// INVARIANT: xmur3 32-bit integer hash (Math.imul + bitwise ops only) must stay bit-exact across Hermes, V8, and JSC for RNG_ALGORITHM_VERSION.
 function hashSeedToUint32(seed: string): number {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i += 1) {
@@ -86,7 +56,7 @@ function hashSeedToUint32(seed: string): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** mulberry32: 32-bit-state PRNG producing floats in [0, 1). */
+// INVARIANT: mulberry32 PRNG sequence must remain bit-exact for RNG_ALGORITHM_VERSION; bump the version constant before altering.
 function mulberry32(state: number): () => number {
   let a = state >>> 0;
   return () => {
@@ -135,7 +105,6 @@ export function createRng(seed: string | number): Rng {
     },
     shuffle: <T>(items: readonly T[]): T[] => {
       const copy = items.slice();
-      // Fisher–Yates, bounded by `items.length - 1` so `pick`-style indexes stay in range.
       for (let i = copy.length - 1; i > 0; i -= 1) {
         const j = rng.nextInt(i + 1);
         const tmp = copy[i];

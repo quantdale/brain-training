@@ -45,7 +45,6 @@ describe('Calendar helpers & Compassionate Rhythm reconstruction', () => {
 
   it('reconstructs streaks from messy inputs and bridges one missed day via Earned Grace Day', () => {
     const today = '2026-08-10';
-    // Unsorted, duplicate, malformed, and future dates are sanitized
     const active = reconstructStreak(
       ['2026-08-10', '2026-08-09', '2026-08-09', 'bad-date', '2026-08-15', '2026-08-08'],
       today,
@@ -56,7 +55,6 @@ describe('Calendar helpers & Compassionate Rhythm reconstruction', () => {
     assert.equal(effectiveCurrent(active, today), 3);
     assert.equal(streakRhythmStatus(active, today), 'active');
 
-    // After >= EARNED_GRACE_MIN_RUN (3) consecutive days, missing yesterday is bridged today
     assert.equal(EARNED_GRACE_MIN_RUN, 3);
     const graced = reconstructStreak(['2026-08-06', '2026-08-07', '2026-08-08'], today);
     assert.equal(graced.graceUsed, true);
@@ -64,13 +62,11 @@ describe('Calendar helpers & Compassionate Rhythm reconstruction', () => {
     assert.equal(effectiveCurrent(graced, today), 3);
     assert.equal(streakRhythmStatus(graced, today), 'grace');
 
-    // Only 2 days prior does NOT earn automatic grace
     const ungraced = reconstructStreak(['2026-08-07', '2026-08-08'], today);
     assert.equal(ungraced.graceUsed, undefined);
     assert.equal(effectiveCurrent(ungraced, today), 0);
     assert.equal(streakRhythmStatus(ungraced, today), 'fresh-start');
 
-    // Two consecutive missed days break even a 3-day run
     const twoMissed = reconstructStreak(['2026-08-05', '2026-08-06', '2026-08-07'], today);
     assert.equal(effectiveCurrent(twoMissed, today), 0);
     assert.equal(streakRhythmStatus(twoMissed, today), 'fresh-start');
@@ -96,7 +92,7 @@ describe('Streak item inventory, Freeze cap, Shield & Recovery rules', () => {
   });
 
   it('applies Freeze only when at risk, and Shield adapts to both at-risk and broken windows', () => {
-    const now = new Date(2026, 7, 10, 12, 0, 0); // logical date 2026-08-10
+    const now = new Date(2026, 7, 10, 12, 0, 0);
     const atRiskState = reconstructStreak(['2026-08-08', '2026-08-09'], '2026-08-10');
     assert.equal(atRiskState.atRisk, true);
 
@@ -111,14 +107,12 @@ describe('Streak item inventory, Freeze cap, Shield & Recovery rules', () => {
     assert.equal(readInventory(afterFreeze).freeze, 0);
     assert.deepEqual(readCoveredDates(afterFreeze), ['2026-08-10']);
 
-    // Shield works in broken window within RECOVERY_MAX_STREAK_RESTORE_DAYS
-    const brokenState = reconstructStreak(['2026-08-06', '2026-08-07'], '2026-08-10'); // 2 missed days
+    const brokenState = reconstructStreak(['2026-08-06', '2026-08-07'], '2026-08-10');
     assert.equal(canApplyShield(brokenState, settings, now), true);
     const afterShield = applyShieldToSettings(settings, brokenState, now);
     assert.equal(readInventory(afterShield).shield, 0);
     assert.deepEqual(readCoveredDates(afterShield), ['2026-08-08', '2026-08-09', '2026-08-10']);
 
-    // Recovery refuses gaps larger than RECOVERY_MAX_STREAK_RESTORE_DAYS and alive streaks
     const tooOld = reconstructStreak(['2026-08-01'], '2026-08-10');
     const withRecovery = grantItems({}, { recovery: 1 });
     assert.equal(canApplyRecovery(tooOld, withRecovery, now), false);

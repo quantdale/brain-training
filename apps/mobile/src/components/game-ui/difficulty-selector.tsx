@@ -1,10 +1,3 @@
-/**
- * DifficultySelector — Sculpted tactile game difficulty keys.
- *
- * Renders `Easy`, `Normal`, `Hard`, `Expert`, `Adaptive` as physical stone-key
- * pills with bottom lip depth (`borderBottomWidth: 2.5`) and a luminous
- * glowing selected state inside a frosted recessed tray.
- */
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 

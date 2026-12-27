@@ -1,12 +1,3 @@
-/**
- * `ListRow` — the app's standard row (session history, settings, domain
- * breakdown).
- *
- * Static rows are plain `View`s with no press affordance; rows with `onPress`
- * are {@link Tappable} buttons with a chevron. The accessible name folds the
- * subtitle in, mirroring {@link Button}'s label + sublabel contract.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,29 +9,19 @@ import { Tappable } from './tappable';
 import { AppIcon } from './app-icon';
 import { useStackedRow, type RowLayout } from './row-layout';
 
-/** Props accepted by {@link ListRow}. */
 export interface ListRowProps {
   title: string;
   subtitle?: string;
-  /** Trailing metadata (time, score, value). */
   meta?: string;
-  /**
-   * testID for the trailing metadata text. Automation reads a row's *status*
-   * from this node (it is the node that carries the text), so rows whose meta
-   * is meaningful state must pass one.
-   */
   metaTestID?: string;
-  /** Leading glyph; tinted by `tone` when one is given. */
   icon?: ReactNode;
   tone?: ThemeColor;
   onPress?: () => void;
   testID?: string;
   accessibilityHint?: string;
   accessibilityLabel?: string;
-  /** Defaults to true on pressable rows; never shown on static rows. */
   showChevron?: boolean;
   disabled?: boolean;
-  /** Auto stacks metadata at compact widths or enlarged system text. */
   layout?: RowLayout;
 }
 
@@ -95,7 +76,6 @@ export function ListRow({
       </View>
       {stacked ? null : metadata}
       {chevron ? (
-        // No decorative testID: prefix-based discovery must count the row once.
         <AppIcon name="chevron" color={theme.textMuted} size={20} />
       ) : null}
     </>
@@ -128,7 +108,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.twoHalf,
-    // minHeight (not height) so wrapped subtitles grow the row.
     minHeight: MIN_TOUCH_TARGET,
     paddingVertical: Spacing.two,
   },

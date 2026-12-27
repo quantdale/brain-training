@@ -1,5 +1,3 @@
-// Brightness is diagnostic only. Resolve theme from hash-linked metadata,
-// separating requested capture mode from observed app theme; uncertainty stays UNKNOWN.
 import fs from 'node:fs';
 import { analyseImage } from './image-theme.mjs';
 import { EV, loadThemeInventory, checkIndexedImage, resolveTheme } from './theme-evidence.mjs';

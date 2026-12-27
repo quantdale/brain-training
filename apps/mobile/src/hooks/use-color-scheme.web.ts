@@ -8,8 +8,7 @@ export function useColorScheme() {
   const [hasHydrated, setHasHydrated] = useState(false);
 
   useEffect(() => {
-    // Hydration flag for static rendering — must set state on mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration flag for static rendering must set state on mount
     setHasHydrated(true);
   }, []);
 

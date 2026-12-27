@@ -1,8 +1,3 @@
-// Correct stale 076-f annotations that contradict the current parent disposition.
-//
-// Each annotation in tasks.md is ONE long line, so matches use short single-line
-// anchors and each correction is APPENDED, leaving the original claim visible as
-// history rather than deleting it.
 import fs from 'node:fs';
 const NL = String.fromCharCode(10);
 const BT = String.fromCharCode(96);
@@ -19,9 +14,6 @@ function correct(anchor, correction, label) {
   console.log('corrected: ' + label);
 }
 
-// 1. Task 5.3 inferred "parent 14.3 is therefore checked" from the profile and
-//    gameplay conditions being satisfied. That inference is exactly the over-claim
-//    5.3 exists to prevent.
 correct(
   'Parent task 14.3 is therefore checked, with the linked evidence at `evidence/ROUTES_AND_A11Y.md` and the 42 `current-device/<game>/review.md` rows.',
   ['',
@@ -35,7 +27,6 @@ correct(
    '  ' + code('evidence/VISUAL_DECISION.md') + ' §6.'].join(NL),
   'task 5.3 inference');
 
-// 2. Task 8.1's residual list carried 14.7 as unchecked.
 correct(
   '**14.7 — LEFT UNCHECKED.** Per-game manifest, APK SHA, device hash, residual debt and explicit gaps are all present, and no game is missing. What is owed is the **3-direction scorecard / reference lock as a 076 artifact** and the matched before/after images; the Campaign 051 lock predates this APK. Owner: repository-owned follow-up.',
   ['',
@@ -49,7 +40,6 @@ correct(
    '    restated as terminal-APK evidence.'].join(NL),
   'task 8.1 14.7 disposition');
 
-// 3. The same paragraph claimed 14.3 was checked.
 correct(
   'Parent 14.3 is checked from the 076-f side and its own parent row records the same matched-image gap.',
   ['',
@@ -63,7 +53,6 @@ correct(
    '  after-only observations.'].join(NL),
   'task 8.1 14.3 claim');
 
-// 4. Task 8.5's verdict reason named both 14.3 and 14.7 as open.
 correct(
   'The remaining blockers are the two repository-owned, independently-executable gates the parent ledger still names: the matched terminal-APK before/after image set and the 3-direction scorecard / reference lock as a 076 artifact (**parent 14.3, 14.7**).',
   ['',

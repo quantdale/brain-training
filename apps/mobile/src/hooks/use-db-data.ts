@@ -180,7 +180,7 @@ export function useDbData<T>(
     // `deps` is the caller-declared refresh trigger; the load closure is stable.
     // `isEmpty` is deliberately NOT a dependency: callers pass an inline arrow,
     // so including it would re-run the load on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- caller-declared deps trigger refresh; inline isEmpty callback is intentionally excluded
   }, [...deps, attempt]);
 
   const retry = useCallback(() => {

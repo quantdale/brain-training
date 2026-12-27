@@ -1,59 +1,4 @@
 #!/usr/bin/env node
-/**
- * validate-expo-alignment.mjs — hermetic Expo-family dependency alignment gate
- * (Change 069, `dependency-gate-integrity` R1).
- *
- * WHY THIS EXISTS
- * ---------------
- * `npx expo-doctor` is a *time-dependent* gate. It resolves the expected
- * version of every Expo package from `https://api.expo.dev/v2/versions/latest`
- * (a network fetch), not from the repository. That makes it structurally
- * incapable of being a per-push gate: it turns red with ZERO repository
- * changes the moment Expo publishes a patch, and the durable state then
- * disagrees with CI. This repository already decided that principle once —
- * Change 064 moved the network-dependent `npm audit` gate out of hermetic App
- * CI for exactly the same reason — and then added `expo-doctor` to App CI
- * anyway, reintroducing the failure mode.
- *
- * The question an alignment gate actually needs to answer is narrower, and it
- * is answerable offline: *does the app declare the Expo-family versions the
- * installed SDK requires?* The answer is authoritative, hermetic, and stable:
- * the installed SDK ships `expo/bundledNativeModules.json`, which is the exact
- * set of native-module versions that SDK release was built and tested against.
- * A repository defect is a declared range that does not *accept* the version
- * its own installed SDK mandates (a drifted pin, a wrong major, a stale range
- * that excludes the bundled version). Upstream "Expo has a newer patch"
- * drift is a different thing and belongs in the scheduled observation lane.
- *
- * The check
- * ---------
- * For every Expo-family runtime dependency (the `expo` / `expo-*` / `react*`
- * family) that the installed SDK's bundled manifest covers:
- *   declared range MUST satisfy the bundled range.
- *
- * "Satisfies the bundled range" = the declared range accepts every version the
- * bundled range accepts, i.e. `semver subset` semantics. Implemented directly
- * here over the range interval algebra rather than by shelling out to a
- * semver package, so the push path needs no extra dependency and no network.
- *
- * Fail-closed contract (never a silent pass):
- *   exit 0  PASS    — every covered Expo-family pin accepts its bundled range
- *   exit 1  FAIL    — at least one declared pin does not accept its bundled range
- *   exit 2  BLOCKED — manifest, bundled manifest, or a declared range cannot be
- *                     read/parsed, or a package is in a family the range parser
- *                     does not understand. A gate that cannot evaluate a pin
- *                     must not report success.
- *
- * Usage (from the repo root):
- *   node scripts/validate-expo-alignment.mjs
- *   node scripts/validate-expo-alignment.mjs --self-test
- *   node scripts/validate-expo-alignment.mjs --package-dir=<dir> \
- *        --bundled-manifest=<path>   # injected fixtures, used by the self-test
- *
- * No dependencies: plain ESM over node:fs / node:path / node:url. Deterministic
- * output (findings sorted by package name).
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,12 +7,6 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SCRIPT_DIR, '..');
 const DEFAULT_PACKAGE_DIR = path.join(ROOT, 'apps', 'mobile');
 
-/**
- * Expo-family runtime dependencies this gate owns. Membership is what makes a
- * package in scope; the bundled manifest then decides which of them are
- * actually checkable (the `expo` package itself is the SDK root and is NOT in
- * its own bundled manifest, so it is deliberately out of the checkable set).
- */
 export function isExpoFamily(name) {
   if (typeof name !== 'string' || !name) return false;
   return (
@@ -81,9 +20,6 @@ export function isExpoFamily(name) {
   );
 }
 
-// ——— Semver range interval algebra (offline, dependency-free) ———
-
-/** Parse `1.2.3` / `1.2` / `1` into a comparable triple, or null. */
 export function parseVersion(value) {
   if (typeof value !== 'string') return null;
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim());
@@ -100,7 +36,6 @@ function cmpVersion(a, b) {
   if (a.major !== b.major) return a.major < b.major ? -1 : 1;
   if (a.minor !== b.minor) return a.minor < b.minor ? -1 : 1;
   if (a.patch !== b.patch) return a.patch < b.patch ? -1 : 1;
-  // A prerelease sorts below its own release (semver §11).
   if (a.prerelease === b.prerelease) return 0;
   if (a.prerelease === null) return 1;
   if (b.prerelease === null) return -1;
@@ -111,13 +46,6 @@ const bumpMajor = (v) => ({ major: v.major + 1, minor: 0, patch: 0, prerelease: 
 const bumpMinor = (v) => ({ major: v.major, minor: v.minor + 1, patch: 0, prerelease: null });
 const bumpPatch = (v) => ({ major: v.major, minor: v.minor, patch: v.patch + 1, prerelease: null });
 
-/**
- * Turn a single npm range comparator set into `{min, minInclusive, max, maxInclusive}`
- * plus `exact` when it is a pinned version. Only the forms this repository's
- * manifest actually uses are understood (`*`/`x`/empty, exact, `~`, `^`, and
- * the `>=`-style comparators Expo manifests occasionally carry). Anything else
- * returns `{unsupported: reason}` so the caller can BLOCK rather than guess.
- */
 export function parseRange(range) {
   if (typeof range !== 'string') return { unsupported: 'range is not a string' };
   const raw = range.trim();
@@ -125,8 +53,6 @@ export function parseRange(range) {
     return { min: { major: 0, minor: 0, patch: 0, prerelease: null }, minInclusive: true, max: null, maxInclusive: false };
   }
 
-  // Union (`||`) is out of scope for this gate; an Expo manifest that uses it
-  // must be handled explicitly rather than silently mis-evaluated.
   if (raw.includes('||')) return { unsupported: 'union ranges (||) are not supported' };
   if (/\s-\s/.test(raw)) return { unsupported: 'hyphen ranges are not supported' };
 
@@ -148,7 +74,6 @@ export function parseRange(range) {
   const hasPatch = !wildcard(patRaw);
 
   if (op === '^') {
-    // Caret keeps the left-most non-zero component stable (semver §11.1).
     let upper;
     if (major !== 0) upper = bumpMajor(base);
     else if (!hasMinor) upper = bumpMajor(base);
@@ -158,7 +83,6 @@ export function parseRange(range) {
     return { min: base, minInclusive: true, max: upper, maxInclusive: false };
   }
   if (op === '~' || op === '~>') {
-    // Tilde allows patch-level drift when a minor is pinned, minor-level when not.
     const upper = hasMinor ? bumpMinor(base) : bumpMajor(base);
     return { min: base, minInclusive: true, max: upper, maxInclusive: false };
   }
@@ -182,20 +106,12 @@ function intervalEmpty(iv) {
   return false;
 }
 
-/**
- * `a ⊇ b` (a accepts everything b accepts) over the parsed interval algebra.
- * The gate's central predicate: a declared pin must ACCEPT the bundled range,
- * not merely overlap it. An overlapping-but-narrower pin is a real defect —
- * it silently pins away versions the SDK requires.
- */
 export function rangeAccepts(outer, inner) {
   if (outer.unsupported || inner.unsupported) return { ok: false, reason: outer.unsupported || inner.unsupported };
   if (outer.exact && inner.exact) {
     return { ok: cmpVersion(outer.exact, inner.exact) === 0 };
   }
-  // An exact outer pin cannot contain a nonsingleton SDK range.
   if (outer.exact) return { ok: false };
-  // outer is a range, inner is exact: the range must contain the exact version.
   if (inner.exact) {
     if (outer.min !== null) {
       const c = cmpVersion(inner.exact, outer.min);
@@ -207,15 +123,12 @@ export function rangeAccepts(outer, inner) {
     }
     return { ok: true };
   }
-  // Lower edge: an outer bound of null means -infinity, which covers any inner
-  // lower bound. An inner bound of null with a bounded outer does not.
   if (outer.min !== null) {
     if (inner.min === null) return { ok: false };
     const c = cmpVersion(outer.min, inner.min);
     if (c > 0) return { ok: false };
     if (c === 0 && !outer.minInclusive && inner.minInclusive) return { ok: false };
   }
-  // Upper edge: symmetric. An unbounded outer covers any inner upper bound.
   if (outer.max !== null) {
     if (inner.max === null) return { ok: false };
     const c = cmpVersion(outer.max, inner.max);
@@ -225,13 +138,6 @@ export function rangeAccepts(outer, inner) {
   return { ok: true };
 }
 
-// ——— Gate logic ———
-
-/**
- * Evaluate alignment from already-read inputs. Returns
- * `{status: 'pass'|'fail'|'blocked', findings, checked, skipped, reason}`.
- * Extracted from IO so the self-test can drive it with synthetic fixtures.
- */
 export function checkAlignment(packageJson, bundled) {
   if (!packageJson || typeof packageJson !== 'object' || Array.isArray(packageJson)) {
     return { status: 'blocked', reason: 'package manifest is not an object', findings: [], checked: [], skipped: [] };
@@ -253,7 +159,6 @@ export function checkAlignment(packageJson, bundled) {
     const declared = deps[name];
     const required = bundled[name];
     if (required === undefined) {
-      // The installed SDK does not pin this package (e.g. the `expo` root).
       skipped.push({ name, declared, reason: 'not covered by the installed SDK bundled manifest' });
       continue;
     }
@@ -325,8 +230,6 @@ function resolvePaths(args) {
   return { pkgDir, manifestFile: path.join(pkgDir, 'package.json'), bundledFile };
 }
 
-// ——— Self-test: offline fixtures, no network, no repository dependency ———
-
 function selfTest() {
   let pass = 0;
   let fail = 0;
@@ -338,7 +241,6 @@ function selfTest() {
     }
   };
 
-  // Version parsing + ordering.
   expect(parseVersion('1.2.3') !== null, 'parses a three-part version');
   expect(parseVersion('1.2.3-beta.1')?.prerelease === 'beta.1', 'parses a prerelease tag');
   expect(parseVersion('57.0.24') !== null, 'parses an Expo-style version');
@@ -348,7 +250,6 @@ function selfTest() {
   expect(cmpVersion(parseVersion('1.2.0'), parseVersion('1.10.0')) === -1, 'minor ordering is numeric, not lexical');
   expect(cmpVersion(parseVersion('1.0.0-rc.1'), parseVersion('1.0.0')) === -1, 'prerelease sorts below release');
 
-  // Range parsing.
   const tilde = parseRange('~57.0.24');
   expect(!tilde.unsupported && tilde.min.major === 57 && tilde.min.minor === 0 && tilde.max.major === 57 && tilde.max.minor === 1, 'tilde pins the minor and allows patch drift only');
   const caret = parseRange('^1.2.3');
@@ -368,7 +269,6 @@ function selfTest() {
   expect(parseRange(null).unsupported !== undefined, 'non-string range is rejected');
   expect(parseRange('~=1.2').unsupported !== undefined, 'unsupported tilde-slash operator is rejected');
 
-  // rangeAccepts: the central subset predicate.
   expect(rangeAccepts(parseRange('~57.0.24'), parseRange('~57.0.24')).ok === true, 'identical ranges accept');
   expect(rangeAccepts(parseRange('~57.0.24'), parseRange('~57.0.26')).ok === true, 'a tilde pin accepts a newer bundled patch inside the same minor');
   expect(rangeAccepts(parseRange('~57.0.24'), parseRange('~57.1.0')).ok === false, 'a tilde pin excludes a bundled minor outside its range');
@@ -384,7 +284,6 @@ function selfTest() {
   expect(rangeAccepts(parseRange('^56.0.0'), parseRange('~57.0.2')).ok === false, 'a wrong-major caret does not cover the bundled range');
   expect(rangeAccepts(parseRange('*'), parseRange('~57.0.2')).ok === true, 'an unconstrained pin accepts anything');
 
-  // T08: containment, not overlap; equal endpoint inclusion is directional.
   for (const required of ['~57.0.24', '>=57.0.24', '<=57.0.26', '*']) {
     try {
       expect(rangeAccepts(parseRange('57.0.25'), parseRange(required)).ok === false, `exact pin cannot contain ${required}`);
@@ -402,13 +301,11 @@ function selfTest() {
     }
   }
 
-  // Family membership.
   expect(isExpoFamily('expo') && isExpoFamily('expo-router') && isExpoFamily('react-native-screens'), 'expo family membership');
   expect(isExpoFamily('react') && isExpoFamily('react-native'), 'react family membership');
   expect(isExpoFamily('jest') === false && isExpoFamily('@testing-library/react-native') === false, 'dev tooling is out of scope');
   expect(isExpoFamily('') === false && isExpoFamily(null) === false, 'non-strings are not family members');
 
-  // Gate semantics on synthetic manifests.
   const manifest = (deps) => ({ dependencies: deps });
   const clean = checkAlignment(
     manifest({ expo: '~57.0.24', 'expo-router': '~57.0.22', react: '19.2.3', lodash: '4.17.21' }),
@@ -422,15 +319,12 @@ function selfTest() {
   expect(drift.status === 'fail' && drift.findings.length === 1 && drift.findings[0].kind === 'mismatch', 'stale pin fails');
   expect(drift.findings[0].reason.includes('~57.1.0'), 'the failure names the bundled range');
 
-  // A narrower-but-still-accepting pin is NOT drift: that is the normal shape of
-  // a `~x.y.z` pin that the SDK has already patch-bumped past.
   const notDrift = checkAlignment(manifest({ 'expo-router': '~57.0.20' }), { 'expo-router': '~57.0.22' });
   expect(notDrift.status === 'pass', 'a same-minor bundled patch bump is not drift');
 
   const wrongMajor = checkAlignment(manifest({ 'expo-router': '^56.0.0' }), { 'expo-router': '~57.0.22' });
   expect(wrongMajor.status === 'fail', 'wrong-major pin fails');
 
-  // Fail-closed paths.
   expect(checkAlignment(null, {}).status === 'blocked', 'missing manifest blocks');
   expect(checkAlignment({ dependencies: [] }, {}).status === 'blocked', 'non-object dependencies block');
   expect(checkAlignment(manifest({ 'expo-router': '~57.0.22' }), null).status === 'blocked', 'missing bundled manifest blocks');
@@ -439,9 +333,6 @@ function selfTest() {
   const blockedReason = checkAlignment(manifest({ 'expo-router': 'workspace:*' }), { 'expo-router': '~57.0.22' });
   expect(blockedReason.status === 'blocked' && /cannot evaluate/.test(blockedReason.reason), 'blocked reason is explicit');
 
-  // The detector must actually detect: a self-test whose detector cannot see
-  // the injected fault is a false green, so assert the fault is visible in the
-  // finding itself (not just in the status).
   const injected = checkAlignment(manifest({ 'expo-file-system': '~56.0.1' }), { 'expo-file-system': '~57.0.7' });
   expect(injected.status === 'fail', 'injected drift is detected');
   expect(
@@ -449,8 +340,6 @@ function selfTest() {
     'the injected fault is named in the finding',
   );
 
-  // The REAL repository state must be self-consistent with the shipped gate:
-  // running the shipped fixtures through the shipped checker must not BLOCK.
   const { manifestFile, bundledFile } = resolvePaths([]);
   if (fs.existsSync(manifestFile) && fs.existsSync(bundledFile)) {
     const realPkg = readJsonFile(manifestFile, 'package manifest');
@@ -474,7 +363,6 @@ function selfTest() {
 }
 
 const args = process.argv.slice(2);
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of args) {
   const known = a === '--self-test' || a.startsWith('--package-dir=') || a.startsWith('--bundled-manifest=');
   if (!known) {

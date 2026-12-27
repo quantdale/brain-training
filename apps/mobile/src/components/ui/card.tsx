@@ -1,10 +1,3 @@
-/**
- * `Card` — Brain Training sculpted game-world surface primitive.
- *
- * Crisp 18–22px corners with luminous rim borders and physical 3D underside
- * depth so every screen and game module shares one tactile craft language.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 

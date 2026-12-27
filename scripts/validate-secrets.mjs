@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-
-/**
- * High-confidence repository secret scan. This intentionally checks only
- * provider/key formats that can be identified without guessing at ordinary
- * words such as "token" in documentation. It scans Git-tracked text files,
- * reports file/line/pattern only, and never prints the matched value.
- */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
@@ -48,14 +41,8 @@ function scanTrackedFiles() {
   let textFiles = 0;
   for (const file of trackedFiles()) {
     const absolutePath = resolve(root, file);
-    // `git ls-files` includes an unstaged deletion. There is no current
-    // worktree content to scan in that case, and attempting to read it makes
-    // an otherwise safe deletion fail the validator with ENOENT.
     if (!existsSync(absolutePath)) continue;
     const bytes = readFileSync(absolutePath);
-    // Binary files are not useful to this text-pattern scanner. Their content
-    // is still tracked and should be reviewed through the binary scanner that
-    // owns that format if one is introduced later.
     if (bytes.includes(0)) {
       continue;
     }
@@ -93,7 +80,6 @@ function selfTest() {
 }
 
 const args = new Set(process.argv.slice(2));
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
   if (a === '--help' || a === '--check' || a === '--self-test') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);

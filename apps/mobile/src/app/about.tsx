@@ -1,8 +1,3 @@
-/**
- * About & privacy — the in-app privacy statement App Review expects, plus the
- * version support needs. Every claim here is enforced elsewhere: the offline
- * gate (`scripts/validate-offline.mjs`) bans network APIs in production source.
- */
 import Constants from "expo-constants";
 import {
   ArrowLeft,
@@ -114,7 +109,6 @@ export default function AboutScreen() {
             </Pressable>
           </View>
 
-          {/* Sculpted Brain Training Brand Medallion Hero */}
           <TactileCard
             padding={22}
             radius={26}

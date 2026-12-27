@@ -1,52 +1,25 @@
-/**
- * SessionHeader — Floating sculpted game HUD strip.
- *
- * Translucent frosted HUD pill floating over each game's painted realm biome:
- * crisp Manrope round counter (or custom leading node), luminous 8px
- * `<ShinyProgressBar>`, jewel-styled tabular JetBrainsMono score pill, and a
- * pinned trailing pause control that never wraps away from its edge.
- * Preserves all props, layout invariants, and testIDs.
- */
-
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ShinyProgressBar } from '@/brio/components';
 import { BrioFonts, hexAlpha, useBrioTheme } from '@/brio/theme';
 import { Spacing } from '@/theme/tokens';
 
-/** Round progress shown as a luminous progress bar in the HUD centre. */
 export interface SessionProgress {
-  /** Completed units (rounds answered). */
   value: number;
-  /** Total units in the session. */
   total: number;
 }
 
 export interface SessionHeaderProps {
-  /** Render the strip in stage presentation. */
   onStage?: boolean;
-  /** Optional realm accent colour for the luminous progress meter. */
   accentColor?: string;
-  /** Custom leading content (round chip, exit control). Wins over `round`. */
   children?: React.ReactNode;
-  /** Plain round label, e.g. `Round 3 of 12`. */
   round?: string;
-  /** Session progress; renders the centre bar when provided. */
   progress?: SessionProgress;
-  /** Formatted score, rendered as the HUD's right-hand metric. */
   score?: string;
-  /**
-   * testID for the score metric. Game-screen suites and the automation harness
-   * address `<gameId>.score`, so the host passes it through.
-   */
   scoreTestID?: string;
-  /** Rendered at the right edge (the pause control). */
   trailing?: React.ReactNode;
 }
 
-/**
- * Floating translucent game HUD strip with luminous progress bar and jewel score pill.
- */
 export function SessionHeader({
   onStage = false,
   accentColor,

@@ -1,8 +1,3 @@
-/**
- * Progress → Mastery insights (Campaign 014 W5): a summary-first block over
- * the per-game mastery ladder — tier distribution now, plus the closest
- * milestones one tap away. Derived view only; no new persistence.
- */
 import { StyleSheet, View } from "react-native";
 
 import { SectionHeader } from "@/components/shell";
@@ -26,7 +21,6 @@ const TIER_LABEL: Record<MasteryTier, string> = {
   mastered: "Mastered",
 };
 
-/** Tier → semantic badge family (progression ramp: low = info, mastered = success). */
 const TIER_TONE: Record<MasteryTier, ThemeColor> = {
   unplayed: "info",
   learning: "info",

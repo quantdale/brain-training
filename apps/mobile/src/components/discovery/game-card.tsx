@@ -1,14 +1,3 @@
-/**
- * Game presentation helpers shared by discovery and the detail screen.
- *
- * 071: the `GameCard` COMPONENT that used to live here is removed — it had zero
- * importers after Campaign 032 replaced the grid with `GamePosterTile`, so it
- * was dead weight in the documented kit surface and in the bundle. The module
- * itself stays because these exports are LIVE: `game-detail/[id].tsx`,
- * `game-poster-tile.tsx` and `game-stage.tsx` all import from here, and a plan
- * step that said "delete this file" would have deleted working code.
- */
-
 import { domainKeyFor } from '@/components/shell/domain';
 import { useBrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,12 +13,10 @@ const TIER_LABEL: Record<MasteryTier, string> = {
   mastered: 'Mastered',
 };
 
-/** Player-facing label for a mastery tier (shared with detail + shelves). */
 export function masteryTierLabel(tier: MasteryTier): string {
   return TIER_LABEL[tier];
 }
 
-/** The four colour slots a surface needs from one domain family. */
 export interface DomainHue {
   base: string;
   soft: string;
@@ -37,15 +24,6 @@ export interface DomainHue {
   on: string;
 }
 
-/**
- * Resolve a domain identity family for the active theme.
- *
- * The v3 token table publishes domain families structurally (`DomainColors`);
- * the flat `Colors` palette may also expose them (`memory`, `memorySoft`, …).
- * Prefer the flat slot when the active theme has it and fall back to the
- * structured family otherwise, so a card can never render an undefined hue
- * while the theme foundation is still landing.
- */
 export function useDomainHue(category: string): DomainHue | null {
   const theme = useTheme() as unknown as Record<string, string | undefined>;
   const scheme = useBrioTheme().dark ? 'dark' : 'light';

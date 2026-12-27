@@ -1,16 +1,3 @@
-/**
- * `<GameResults>` — Painted Realm Victory / Results Shrine for GameHost games.
- *
- * Features a full-bleed painted realm emblem banner, floating double-rimmed
- * victory medallion (`BRIO_ART.heroVictoryChest` on strong outcomes >= 0.72 or
- * domain `world.art`), joyful `<ConfettiBurst />` on high scores & completion,
- * crisp Manrope outcome headline, bold tabular `%` score, gleaming amethyst XP
- * & golden Coins gem pills, frosted stat card wrapping `{children}`, and
- * physical 3D `<TactileButton>` actions.
- *
- * Preserves ALL workout-advance CAS logic, persistence error handling,
- * SessionResultRewardCard display, perf instrumentation, and testIDs.
- */
 import { router } from 'expo-router';
 import { ArrowRight, Coins, Compass, Sparkles, Trophy, Zap } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -60,7 +47,6 @@ const MASTERY_TIER_LABEL: Record<MasteryTier, string> = {
   mastered: 'Mastered',
 };
 
-/** Warm, non-punitive encouragement copy for off-day / warm-up runs (< 50%). */
 function offDayEncouragement(normalizedResult: number): string {
   if (normalizedResult < 0.25) {
     return 'Every run builds the habit — your brain is warming up.';
@@ -68,72 +54,38 @@ function offDayEncouragement(normalizedResult: number): string {
   return 'Solid practice — steady reps build lasting sharpness.';
 }
 
-/** Persistence lifecycle mirrored from the game reducers' `persistState`. */
 export type GameResultsPersistState = 'idle' | 'started' | 'succeeded' | 'failed';
 
-/** Authoritative reward outcome shown when the session persists successfully. */
 export interface GameResultsReward {
-  /** XP paid for this session (authoritative when available). */
   xp?: number;
-  /** Currency delta paid for this session, when nonzero. */
   coins?: number;
 }
 
-/**
- * Explicit workout actions for the results chrome. Screens that launch from a
- * workout get these automatically from the route's launch context; this prop
- * is the deterministic injection seam for tests and future non-route hosts.
- */
 export interface GameResultsWorkoutActions {
-  /** Next workout leg to launch, or null when there is none left. */
   nextGameId: string | null;
-  /** Optional exact ownership tuple for the next leg. */
   nextProvenance?: WorkoutSessionProvenance | null;
-  /** Total legs in the workout, used only for completion presentation. */
   totalGames?: number;
-  /** Activate Next Game (caller owns navigation). */
   onNextGame: () => void;
-  /** True when the workout is finished (completion copy, no Next Game). */
   completed?: boolean;
 }
 
 export interface GameResultsProps {
   readonly gameId: string;
-  /** Headline; defaults to the performance band when `normalizedResult` is known. */
   readonly title?: string;
-  /**
-   * Normalized session outcome (0..1) from the game's own result builder.
-   * When provided, the artifact headline uses the shared honest band language
-   * and celebration is reserved for strong/personal-best outcomes.
-   */
   readonly normalizedResult?: number;
-  /** Optional game-specific notice rendered directly under the headline. */
   readonly badge?: React.ReactNode;
-  /** True when the session ended via a dev-only QA force hook. */
   readonly forced?: boolean;
   readonly persistState?: GameResultsPersistState;
-  /** Persistence failure detail (shown alongside the error line). */
   readonly lastError?: string | null;
-  /** Explicit retry callback when primary DB session persistence fails. */
   readonly onRetrySave?: () => void | Promise<void>;
-  /** Optional difficulty level (auto-inherited from `<GameHost>` when omitted). */
   readonly difficulty?: DifficultyLevel | null;
-  /** Optional true accuracy (0..1 or 0..100) for workout handoff without mislabeling composite score. */
   readonly accuracy?: number | null;
-  /** Optional override indicating this run set or raised the Personal Best. */
   readonly isPersonalBest?: boolean;
-  /** Optional override for the Mastery next-step line. */
   readonly masteryStep?: string | null;
-  /** Authoritative XP/coin outcome for the reward moment. */
   readonly reward?: GameResultsReward;
-  /**
-   * Workout continuation after a successful persist. Omit to let the chrome
-   * resolve it from the route's launch context (in-game workouts).
-   */
   readonly workout?: GameResultsWorkoutActions;
   readonly onRestart: () => void;
   readonly onQuit: () => void;
-  /** Stat rows (`StatRow`/`ResultRow`). */
   readonly children: React.ReactNode;
 }
 
@@ -162,9 +114,7 @@ export function GameResults({
   const definition = getGameDefinition(gameId);
   const world = getBrioWorldByCategory(definition?.primaryCategory);
 
-  // Explicit Retry Save recovery state when primary DB persistence fails.
-  // Keyed by session identity + persistState so a new session or state reset
-  // discards stale retry state by derivation without setState-in-effect.
+  // INVARIANT: Key retry state by session identity + persistState so a new session discards stale retry state by derivation without setState-in-effect.
   const hostSessionId = hostContext?.sessionId ?? null;
   const retryScopeKey = `${gameId}:${hostSessionId ?? 'standalone'}:${persistState}`;
   const [retrySnapshot, setRetrySnapshot] = useState<{
@@ -283,8 +233,6 @@ export function GameResults({
     retryState,
   ]);
 
-  // Dev-only perf seam (campaign 010, debt D4): bracket the session-completion
-  // DB write as observed through the persistence lifecycle.
   const persistMeasureRef = useRef<PerfMeasure | null>(null);
   useEffect(() => {
     if (effectivePersistState === 'started') {
@@ -302,7 +250,6 @@ export function GameResults({
     }
   }, [effectivePersistState, gameId]);
 
-  // ---- Campaign 023 / 081 unified Peak-End reward moment (single render, no duplicate cards).
   const { reduceAnimations: prefersReducedMotion } = useReducedMotionSetting();
   const entrance = useMemo(() => new Animated.Value(0), []);
   const rewardFiredRef = useRef(false);
@@ -315,7 +262,6 @@ export function GameResults({
     effectiveReward !== undefined &&
     (rewardXp > 0 || rewardCoins > 0);
 
-  // ---- Campaign 055 / 081 honest Peak-End outcome logic.
   const hasScore = normalizedResult !== undefined && Number.isFinite(normalizedResult);
   const band = hasScore ? performanceBand(normalizedResult) : null;
   const headline = title ?? band?.label ?? 'Session complete';
@@ -330,7 +276,6 @@ export function GameResults({
     normalizedResult >= 0.72 &&
     normalizedResult <= 0.88;
 
-  // Lightweight read of real Mastery progress & Personal Best after save succeeds.
   const [dbProgress, setDbProgress] = useState<{
     readonly isPersonalBest: boolean;
     readonly masteryStep: string | null;
@@ -365,7 +310,6 @@ export function GameResults({
           normalizedResult >= input.bestNormalized - 1e-6;
         setDbProgress({ isPersonalBest: isPb, masteryStep });
       } catch {
-        // Bare test harness or unavailable DB: omit optional mastery readout silently.
       }
     })();
     return () => {
@@ -416,7 +360,6 @@ export function GameResults({
     [entrance],
   );
 
-  // ---- Workout continuation (durable CAS).
   const workoutLaunch = useWorkoutSessionLaunch();
   const launchOwnsThisGame = workoutLaunch !== null && workoutLaunch.gameId === gameId;
   const [derivedAdvance, setDerivedAdvance] =
@@ -492,7 +435,6 @@ export function GameResults({
   const nextWorld = nextGameDef ? getBrioWorldByCategory(nextGameDef.primaryCategory) : null;
   const scorePercent = hasScore ? Math.round(normalizedResult * 100) : 0;
   const heroArt = isCelebrate ? BRIO_ART.heroVictoryChest : world.art;
-  // Single honest confetti burst gated strictly to strong runs (>= 72%) or workout completion.
   const showConfetti = isCelebrate || strongOutcome || showWorkoutComplete;
 
   const nextPosition = nextProvenance ? nextProvenance.legIndex + 1 : null;
@@ -524,7 +466,6 @@ export function GameResults({
 
   return (
     <View style={styles.section} testID={testId(gameId, 'results')}>
-      {/* Painted Realm Victory / Results Shrine */}
       <View
         testID={testId(gameId, 'result-artifact')}
         accessibilityLiveRegion="polite"
@@ -547,7 +488,6 @@ export function GameResults({
           />
         ) : null}
 
-        {/* Painted realm emblem header banner */}
         <View
           style={[
             styles.realmHeaderBanner,
@@ -976,9 +916,7 @@ export function GameResults({
             sublabel="Back to Today"
             tone="mint"
             rightIcon={<ArrowRight size={18} color={mintOn} strokeWidth={2.5} />}
-            // Next Game uses push, so the navigation stack contains the prior
-            // legs. Finish must clear that stack and return to Today rather
-            // than using the generic game-level back action.
+            // INVARIANT: Next Game pushes prior legs onto the stack, so Finish must clear the stack back to Today rather than calling generic back.
             onPress={finishWorkout}
           />
         ) : null}

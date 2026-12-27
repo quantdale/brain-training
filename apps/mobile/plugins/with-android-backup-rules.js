@@ -1,36 +1,4 @@
-/**
- * withAndroidBackupRules — local Expo config plugin (campaign 011 closure).
- *
- * Codifies the campaign-010 audit-B7 auto-backup policy into committed
- * source-of-truth configuration so it survives `expo prebuild --clean`:
- *
- *   - `allowBackup` stays TRUE (platform default; no explicit manifest
- *     attribute is pinned in-repo — verified by inspection, not by test):
- *     non-progress settings (theme, sensory preferences) survive device
- *     restore; exported backup files in the files domain are likewise
- *     carried (see Change 062);
- *   - Expo SQLite's files/SQLite directory (database and sidecars) and the
- *     defensive `database` domain are EXCLUDED from cloud backup, device-to-
- *     device transfer, and (API <= 30) full backup to prevent progression
- *     resurrection. Other files, including explicit exports, remain eligible.
- *
- * Before this plugin these settings existed only as hand edits inside the
- * gitignored `android/` directory and silently vanished on every clean
- * prebuild. The mod:
- *
- *   1. writes `res/xml/data_extraction_rules.xml` (API 31+) and
- *      `res/xml/backup_rules.xml` (API <= 30) via a dangerous mod; and
- *   2. sets `android:dataExtractionRules` / `android:fullBackupContent` on
- *      `<application/>` via the manifest mod.
- *
- * XML-comment hazard: generated comments must never contain `--` (illegal
- * inside XML comments; broke a manifest merge once already). The strings
- * below are pinned by plugins/__tests__/with-android-backup-rules.test.ts.
- *
- * minSdk note: 24 (Expo root-plugin default) < 31, so BOTH rule files are
- * required for full coverage. Expo SDK 57 SQLite uses context.filesDir/SQLite,
- * not Android's database domain; both exclusions must survive clean prebuild.
- */
+// INVARIANT: Exclude files/SQLite and the Android database domain from cloud backup and device transfer across API <=30 and API 31+ so wiped progression cannot resurrect on restore; generated XML comments must never contain `--`.
 const { createRunOncePlugin, withAndroidManifest, withDangerousMod } =
   require("@expo/config-plugins");
 
@@ -72,7 +40,6 @@ const BACKUP_RULES_XML = `<?xml version="1.0" encoding="utf-8"?>
 </full-backup-content>
 `;
 
-/** Writes both rule files into the generated android project. */
 function writeRuleFiles(androidRoot) {
   const resXmlDir = path.join(androidRoot, "app", "src", "main", "res", "xml");
   fs.mkdirSync(resXmlDir, { recursive: true });
@@ -111,6 +78,5 @@ module.exports = createRunOncePlugin(
   "1.0.0",
 );
 
-// Exported for validators/tests that pin the generated XML content.
 module.exports.DATA_EXTRACTION_RULES_XML = DATA_EXTRACTION_RULES_XML;
 module.exports.BACKUP_RULES_XML = BACKUP_RULES_XML;

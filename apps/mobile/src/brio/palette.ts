@@ -1,19 +1,5 @@
-/**
- * Brain Training — The Mind Atlas Pure Palette Tokens.
- *
- * Kept free of React/storage imports so contrast audits (`@/theme/contrast`)
- * and design-system tests can verify every foreground/background pairing
- * deterministically without mounting providers or native modules.
- *
- * Contrast contract (WCAG 2.1 AA):
- *  - Every filled CTA (`primary`, `mint`, `amber`, `coral`, `violet`, `sky`,
- *    and all 8 `domains[*].accent`) pairs with crisp `#FFFFFF` ink at ≥ 4.5:1
- *    in both Daylight and Starlight.
- *  - Disabled tactile controls use explicit surface/ink tokens (`disabledFill` /
- *    `disabledInk`) instead of `opacity: 0.5`, achieving ≥ 4.5:1 in both modes.
- *  - Floating dock inks (`navActiveInk`, `navIdleInk`) pass ≥ 4.5:1 over the
- *    composited dock surface (`navBg`) and active pill (`navActiveBg`).
- */
+// INVARIANT: Keep pure (no React/storage imports) so @/theme/contrast audits run without mounting providers or native modules.
+// INVARIANT: Every filled CTA, domain accent, explicit disabled pair, and dock ink must maintain >= 4.5:1 WCAG AA contrast in both themes.
 import { Colors, type DomainName } from '@/theme/tokens';
 
 export interface DomainSwatch {
@@ -27,41 +13,26 @@ export interface DomainSwatch {
 
 export interface BrioTheme {
   readonly dark: boolean;
-  /** Base sky/canvas fallback beneath the painted backdrop. */
   readonly canvas: string;
-  /** Solid card surface (used for modals & opaque stages). */
   readonly surface: string;
-  /** Translucent frosted card letting the painted world breathe through. */
   readonly cardGlass: string;
-  /** Slightly denser glass for active hero controls & overlays. */
   readonly cardGlassStrong: string;
-  /** Quiet secondary/sunken surface for pills & chips. */
   readonly surfaceAlt: string;
-  /** Progress track background. */
   readonly track: string;
-  /** Crisp luminous border. */
   readonly border: string;
-  /** Physical 3D bottom lip under sculpted cards. */
   readonly cardLip: string;
-  /** Subtle top specular rim highlight. */
   readonly rimHighlight: string;
-  /** Primary ink. */
   readonly ink: string;
-  /** Secondary body ink. */
   readonly inkSecondary: string;
-  /** Tertiary metadata ink. */
   readonly inkMuted: string;
-  /** Explicit high-legibility disabled tactile control surface/border/ink. */
   readonly disabledFill: string;
   readonly disabledBorder: string;
   readonly disabledInk: string;
-  /** Hero game primary (Warm Sunset Coral-Terracotta — never corporate blue). */
   readonly primary: string;
   readonly primaryLip: string;
   readonly primarySoft: string;
   readonly primarySoftText: string;
   readonly primaryOn: string;
-  /** Vibrant jewel-gouache semantics. */
   readonly mint: string;
   readonly mintLip: string;
   readonly mintSoft: string;
@@ -85,13 +56,11 @@ export interface BrioTheme {
   readonly skyLip: string;
   readonly skySoft: string;
   readonly skyText: string;
-  /** Floating game dock styling. */
   readonly navBg: string;
   readonly navBorder: string;
   readonly navActiveBg: string;
   readonly navActiveInk: string;
   readonly navIdleInk: string;
-  /** 8 jewel-gouache realm palettes. */
   readonly domains: Record<DomainName, DomainSwatch>;
 }
 
@@ -246,13 +215,11 @@ export const BRIO_LIGHT: BrioTheme = {
   disabledFill: '#EAE0D2',
   disabledBorder: '#D4C3AE',
   disabledInk: '#5E556F',
-  // Warm Sunset Terracotta-Coral hero CTA (5.12:1 with #FFFFFF ink)
   primary: '#C63D27',
   primaryLip: '#942817',
   primarySoft: 'rgba(254, 236, 232, 0.94)',
   primarySoftText: '#A83220',
   primaryOn: '#FFFFFF',
-  // Jewel-Gouache Semantics (all >= 4.98:1 with #FFFFFF ink)
   mint: '#0F7A58',
   mintLip: '#09573E',
   mintSoft: 'rgba(230, 248, 240, 0.94)',
@@ -276,7 +243,6 @@ export const BRIO_LIGHT: BrioTheme = {
   skyLip: '#065863',
   skySoft: 'rgba(229, 248, 250, 0.94)',
   skyText: '#086673',
-  // Floating Frosted Parchment Dock (active 5.43:1 on pill / 6.46:1 on bar; idle 6.83:1)
   navBg: 'rgba(255, 250, 241, 0.94)',
   navBorder: 'rgba(214, 192, 168, 0.78)',
   navActiveBg: 'rgba(198, 61, 39, 0.12)',
@@ -302,13 +268,11 @@ export const BRIO_DARK: BrioTheme = {
   disabledFill: '#242F56',
   disabledBorder: 'rgba(168, 200, 255, 0.24)',
   disabledInk: '#B0BDE0',
-  // Warm Glowing Lantern Coral CTA (4.94:1 with #FFFFFF ink)
   primary: '#C9402A',
   primaryLip: '#922818',
   primarySoft: 'rgba(84, 34, 38, 0.80)',
   primarySoftText: '#FFB0A1',
   primaryOn: '#FFFFFF',
-  // Bioluminescent Starlight Semantics (all >= 4.85:1 with #FFFFFF ink)
   mint: '#0F7A58',
   mintLip: '#09573E',
   mintSoft: 'rgba(16, 58, 50, 0.80)',
@@ -332,7 +296,6 @@ export const BRIO_DARK: BrioTheme = {
   skyLip: '#065863',
   skySoft: 'rgba(14, 54, 68, 0.80)',
   skyText: '#84EEF7',
-  // Floating Midnight Glass Dock (active 8.04:1 on pill / 10.47:1 on bar; idle 7.83:1)
   navBg: 'rgba(12, 19, 44, 0.90)',
   navBorder: 'rgba(168, 200, 255, 0.22)',
   navActiveBg: 'rgba(230, 94, 71, 0.22)',

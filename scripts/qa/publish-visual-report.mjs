@@ -1,5 +1,3 @@
-// Publish evidence counts from current inventories, without turning requested
-// theme modes or after-only measurements into matched comparisons.
 import fs from 'node:fs';
 import path from 'node:path';
 import { EV, loadThemeInventory, checkIndexedImage } from './theme-evidence.mjs';

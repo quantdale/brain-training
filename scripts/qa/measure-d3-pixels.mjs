@@ -1,12 +1,3 @@
-// 076-f D3 — measure the rendered pixels of a DISABLED shared Button.
-//
-// The unit tests prove the treatment is applied; this measures what the DEVICE
-// actually painted. It reads the captured screenshot, samples the label area of
-// a disabled button and the button's own fill, and computes the WCAG contrast
-// ratio between them.
-//
-// PNG decoding is done with zlib (no image dependency): the device emits RGBA
-// PNGs straight from screencap.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +7,6 @@ const OUT = path.resolve('openspec/changes/076-f-final-product-certification/evi
 const PNG = path.join(OUT, process.argv[2] || 'e-profile.png');
 const DEVICE = 'emulator-5570';
 
-/** Minimal PNG decoder for the RGBA8/RGB8 output screencap produces. */
 function decodePng(buf) {
   if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
   let off = 8;
@@ -101,9 +91,6 @@ function main() {
   const img = decodePng(fs.readFileSync(PNG));
   const out = { image: path.basename(PNG), width: img.width, height: img.height, buttons: [] };
 
-  // Regions to measure, in `x1,y1,x2,y2` order. Defaults to the
-  // Profile route's disabled Buy controls; pass --region rid,x1,y1,x2,y2 to
-  // measure any other disabled control.
   let regions = [
     { rid: 'streak-buy-freeze', b: [793, 1492, 1038, 1618] },
     { rid: 'streak-buy-shield', b: [793, 1670, 1038, 1796] },
@@ -118,10 +105,6 @@ function main() {
   }
   for (const r of regions) {
     const [x1, y1, x2, y2] = r.b;
-    // Collect every pixel strictly inside the border, then classify by luminance
-    // against the region's own extremes. The fill is the dominant background
-    // band; the LABEL is the set of pixels furthest from it. Using the region's
-    // own extremes makes this scale-free and independent of which theme it is.
     const pxls = [];
     for (let dy = 2; dy < y2 - y1 - 2; dy++) {
       for (let dx = 2; dx < x2 - x1 - 2; dx++) {
@@ -129,9 +112,6 @@ function main() {
         pxls.push({ p, l: lum(p) });
       }
     }
-    // Classify by exact colour, not by luminance percentiles: a disabled
-    // Button's fill can be >95% of the region, which makes a 5th/95th
-    // percentile split degenerate (both land on the fill).
     const hexOf = (c) => c.map((v) => v.toString(16).padStart(2, '0')).join('');
     const counts = new Map();
     for (const s of pxls) {
@@ -144,11 +124,7 @@ function main() {
       parseInt(h.slice(2, 4), 16),
       parseInt(h.slice(4, 6), 16),
     ];
-    // FILL = the most common colour (the background band).
     const fillHex = ranked[0][0];
-    // LABEL = the most common colour that is NOT the fill. This is the glyph
-    // colour: it carries the same pixel count in both themes (the same text at
-    // the same size), while stray antialiasing/highlight pixels are far rarer.
     const nonFill = ranked.filter(([c]) => c !== fillHex);
     const labelHex = nonFill.length ? nonFill[0][0] : fillHex;
     const fill = parse(fillHex);

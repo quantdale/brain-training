@@ -1,10 +1,4 @@
-/**
- * QaPanelShell — shared dev-only QA controls shell (task 10.2).
- *
- * Generic wrapper for the per-game QA panels. The parent screen renders
- * this ONLY when `isDevBuild()`. Callbacks go through SDK `QaForceStateHooks`
- * (`assertDevOnly()` in production). No game mechanics live here.
- */
+// SAFETY: Dev-only QA shell; callers must gate rendering behind isDevBuild() and route callbacks through assertDevOnly() SDK hooks.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,7 +15,6 @@ export interface QaPanelShellProps {
   gameId: string;
   onForceWin: () => void;
   onForceLose: () => void;
-  /** Optional per-game extra dev actions (e.g. force-timeout / force-perfect). Kept generic so game mechanics stay local. */
   extraActions?: React.ReactNode;
 }
 
@@ -69,7 +62,6 @@ const styles = StyleSheet.create({
     padding: Spacing.twoHalf,
     gap: Spacing.two,
   },
-  // Dev-only control still honors the shared 44pt touch-target contract.
   toggle: {
     ...MinTouchTarget,
     alignSelf: 'flex-start',

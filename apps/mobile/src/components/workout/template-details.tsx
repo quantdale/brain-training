@@ -1,18 +1,3 @@
-/**
- * WorkoutTemplateDetails — selected-template panel (campaign 012 / W07;
- * campaign 026 identity).
- *
- * The "what am I about to play" block for the More-workouts picker: the
- * selected template's name and description, an explicit length line
- * (Short/Standard/Extended + game count) so length variants read as first
- * class, and the durable resume/completed state for today's instance of that
- * template ("2 of 4 done" / "Completed today"). The resume meter is the kit
- * `ProgressBar`; the panel is an outlined card so it reads as a quiet
- * sub-panel inside the surface it sits on. Purely presentational: all data
- * comes in through props (engine summary + engine template spec), no clock,
- * db or router access.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -21,7 +6,6 @@ import { Spacing } from '@/theme/tokens';
 import type { WorkoutStatus } from '@/db';
 import type { WorkoutLengthSpec, WorkoutTemplate } from '@/workout/templates';
 
-/** Today's persisted progress for one template (latest matching instance). */
 export interface TemplateDetailsResume {
   completedGames: number;
   totalGames: number;
@@ -35,9 +19,7 @@ export function WorkoutTemplateDetails({
   testID = 'workout-template-details',
 }: {
   template: WorkoutTemplate;
-  /** Selected length variant spec (label + game count). */
   lengthSpec: WorkoutLengthSpec;
-  /** Today's resume state for this template; null when never started. */
   resume: TemplateDetailsResume | null;
   testID?: string;
 }) {

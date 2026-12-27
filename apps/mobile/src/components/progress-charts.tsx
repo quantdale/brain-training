@@ -1,18 +1,3 @@
-/**
- * Dependency-free visualization primitives for the Progress / Insights feature.
- *
- * Everything here is built from React Native core components (no charting /
- * SVG library) so the analytics screens stay lightweight and fully testable.
- * Components never fetch data. Calendar disclosure holds only local display
- * state; all counts and comparison values come from their callers.
- *
- * Readability contract (campaign 024): every chart pairs its visual encoding
- * with day/label context, a zero state and a visible scale or value caption,
- * and exposes a textual summary through `accessibilityLabel`. Segment identity
- * colours resolve through `DomainColors` (domains) or the shared metric
- * families — never fixed hex — so charts follow the theme in dark mode.
- */
-
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
@@ -23,14 +8,8 @@ import { useBrioTheme } from '@/brio/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Button } from '@/components/ui/button';
 
-/** Resolved appearance used to pick the theme-correct identity fill. */
 type SchemeName = 'light' | 'dark';
 
-/**
- * Domain identity fill for a share-bar segment. `key` is the domain name as
- * produced by the analytics layer (any capitalisation); unknown keys fall
- * back to the shared accent so the bar never invents a colour.
- */
 function segmentColor(scheme: SchemeName, key: string): string {
   const name = key.toLowerCase() as DomainName;
   if (name in DomainColors.light) {
@@ -39,19 +18,11 @@ function segmentColor(scheme: SchemeName, key: string): string {
   return Families[scheme].accent.base;
 }
 
-/** Human label for a `YYYY-MM-DD` calendar key (`Jan 20`). */
 function calendarKeyLabel(dateKey: string): string {
   const ms = Date.parse(`${dateKey}T00:00:00Z`);
   return Number.isNaN(ms) ? dateKey : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-/**
- * Compact vertical bar chart for a trend (values mapped to bar heights).
- * `labels` gives each bar day/label context (shown under the bar when the
- * array lines up with `values`); `summary` is the textual equivalent exposed
- * to assistive technology. The empty window renders the zero state instead of
- * an empty track.
- */
 export function MiniBarChart({
   values,
   height = 48,
@@ -65,11 +36,8 @@ export function MiniBarChart({
   height?: number;
   testID?: string;
   emptyLabel?: string;
-  /** Fill family for non-negative bars (a metric identity, e.g. `success`). */
   tone?: ThemeColor;
-  /** Per-bar context labels (days, sessions); rendered when aligned. */
   labels?: readonly string[];
-  /** Textual summary for assistive technology. */
   summary?: string;
 }) {
   const theme = useTheme();
@@ -128,7 +96,6 @@ export function MiniBarChart({
   );
 }
 
-/** Square heatmap grid (calendar). `intensity` in [0,1]; 0 → empty cell. */
 export function HeatmapCell({
   intensity,
   testID,
@@ -136,7 +103,6 @@ export function HeatmapCell({
 }: {
   intensity: number;
   testID?: string;
-  /** Per-cell summary; the cell is hidden from AT when absent. */
   label?: string;
 }) {
   const theme = useTheme();
@@ -157,12 +123,6 @@ export function HeatmapCell({
   );
 }
 
-/**
- * Strip of heatmap cells (one calendar week). `weekLabel` is the region-level
- * summary ("Week of Jan 20: 4 sessions over 2 active days") — cells stay
- * hidden from assistive tech while the row carries the summary. Pass
- * `cellLabels` instead when each day needs its own announcement.
- */
 export function HeatmapRow({
   intensities,
   testID,
@@ -193,21 +153,11 @@ export function HeatmapRow({
   );
 }
 
-/** One proportional slice of a `StackedShareBar`. */
 export interface ShareSegment {
-  /** Stable identifier (the domain name); drives the identity colour. */
   key: string;
-  /** Fraction of the bar in [0, 1]; segments are rendered in the given order. */
   fraction: number;
 }
 
-/**
- * Horizontal stacked share bar (e.g. training balance across domains).
- * Presentational and deterministic: widths are exact fractions of the total
- * and fills come from `DomainColors` by segment key, so the bar follows the
- * theme instead of a fixed palette. Renders a neutral empty track when there
- * is nothing to show; the container always exposes the textual share summary.
- */
 export function StackedShareBar({
   segments,
   height = 10,
@@ -252,13 +202,6 @@ export function StackedShareBar({
   );
 }
 
-/**
- * Two-row horizontal comparison bar pair (Progress V2), e.g. this window's
- * session volume vs the previous window. Presentational and deterministic:
- * each row renders a track with a fill of exactly `fraction` of the track and
- * a caller-formatted value label. Fractions are clamped into [0, 1].
- * `summary` is the textual equivalent exposed to assistive technology.
- */
 export function CompareBars({
   rows,
   testID,
@@ -269,7 +212,6 @@ export function CompareBars({
     label: string;
     valueLabel: string;
     fraction: number;
-    /** Fill family; defaults to the primary accent. */
     tone?: ThemeColor;
   }[];
   testID?: string;
@@ -323,13 +265,6 @@ export function CompareBars({
   );
 }
 
-/**
- * Labeled vertical bars for small categorical distributions (Progress V2),
- * e.g. sessions per weekday. Deterministic: bar heights are exact fractions of
- * the tallest bucket; a zero bucket renders as a stub. Each bar carries its
- * formatted value as a visible caption and the container exposes the textual
- * summary.
- */
 export function LabeledBars({
   bars,
   height = 56,
@@ -398,13 +333,6 @@ export function LabeledBars({
   );
 }
 
-/**
- * Readable activity calendar: the week grid plus the month/day context that
- * makes it legible — a visible date-range caption and a region-level summary
- * per week ("Week of Jan 20: 4 sessions over 2 active days"). Weeks without
- * activity still render (visible zero states); a fully empty view renders the
- * zero-state sentence. The container exposes the whole-view textual summary.
- */
 export function CalendarHeatmap({
   days,
   maxCount,
@@ -414,7 +342,6 @@ export function CalendarHeatmap({
   days: readonly CalendarDay[];
   maxCount: number;
   testID?: string;
-  /** Whole-view textual summary; synthesised from the cells when absent. */
   summary?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -462,8 +389,6 @@ export function CalendarHeatmap({
       </View>
     );
   }
-  // Keep long calendars readable instead of wrapping independent week strips
-  // into a grid with no date coordinates. Disclosure preserves the whole view.
   const firstWeek = expanded ? 0 : Math.max(0, weeks.length - 8);
   const visibleWeeks = weeks.slice(firstWeek);
   const weekday = new Date(`${days[0].dateKey}T00:00:00Z`).getUTCDay();
@@ -487,8 +412,6 @@ export function CalendarHeatmap({
           <ThemedText type="caption" themeColor="textSecondary" style={{ width: dateWidth }}>From</ThemedText>
           {Array.from({ length: 7 }, (_, index) => (
             <View key={index} style={styles.calendarDay}>
-              {/* Short chart-axis labels keep their column geometry at 2×;
-                  each day also has a full date/count accessibility label. */}
               <ThemedText type="caption" themeColor="textSecondary" maxFontSizeMultiplier={1.5}>{weekdayNames[(weekday + index) % 7]}</ThemedText>
             </View>
           ))}

@@ -1,13 +1,3 @@
-/**
- * `Skeleton` — pulsing placeholder plus `SkeletonText` for paragraphs.
- *
- * The shimmer loops opacity between full strength and a kit-local floor
- * (tokens carry no opacity ramp); under reduced motion it stays static.
- * Placeholders are hidden from assistive tech on both platforms, so a screen
- * reader never lands on them — only the `SkeletonText` wrapper exposes the
- * "Loading" label.
- */
-
 import { useEffect, useState } from 'react';
 import {
   Animated,
@@ -23,7 +13,6 @@ import { usePrefersReducedMotion } from '@/components/a11y/reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { Motion, Radii, Spacing, Typography } from '@/theme/tokens';
 
-/** Props accepted by {@link Skeleton}. */
 export interface SkeletonProps {
   width?: DimensionValue;
   height?: DimensionValue;
@@ -88,7 +77,6 @@ export function Skeleton({
   );
 }
 
-/** Paragraph placeholder: `lines` bars, the last one shortened. */
 export function SkeletonText({ lines = 3, testID }: { lines?: number; testID?: string }) {
   const count = Math.max(1, Math.floor(lines));
 
@@ -98,7 +86,6 @@ export function SkeletonText({ lines = 3, testID }: { lines?: number; testID?: s
         <Skeleton
           key={index}
           testID={testID ? `${testID}-line-${index}` : undefined}
-          // Shortened final line is standard skeleton anatomy, not spacing.
           width={index === count - 1 ? '60%' : '100%'}
           height={Typography.body.lineHeight}
         />

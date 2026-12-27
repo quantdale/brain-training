@@ -59,25 +59,20 @@ describe('Rating Engine v2 calibration & boundaries', () => {
     assert.equal(difficultyAnchorFromChallenge(0.95), DIFFICULTY_RATING_ANCHOR.expert);
     assert.equal(difficultyAnchorFromChallenge(Number.NaN), DIFFICULTY_RATING_ANCHOR.normal);
 
-    // At currentRating === anchor, expected performance is exactly 0.5
     assert.equal(computeExpectedPerformance(1000, 'normal'), 0.5);
     assert.ok(computeExpectedPerformance(1200, 'normal') > 0.5);
     assert.ok(computeExpectedPerformance(800, 'normal') < 0.5);
   });
 
   it('never inflates rating on manual Easy (Constitution §9) and enforces fixed-tier ceilings', () => {
-    // Even a perfect 1.0 run on Easy at a low rating cannot increase rating
     assert.ok(computeRatingDelta(1.0, 'easy', 1, undefined, { currentRating: 600 }) <= 0);
-    // Normal ceiling caps upside once already at or above ceiling
     const normalCeiling = DIFFICULTY_RATING_CEILING.normal;
     assert.equal(
       computeRatingDelta(1.0, 'normal', 1, undefined, { currentRating: normalCeiling }),
       0,
     );
-    // Expert remains uncapped above Hard ceiling while respecting per-session ±15 cap
     const expertGain = computeRatingDelta(1.0, 'expert', 1, undefined, { currentRating: 1450 });
     assert.ok(expertGain > 0 && expertGain <= MAX_RATING_DELTA_PER_SESSION);
-    // Downside is also capped at -MAX_RATING_DELTA_PER_SESSION
     const worstLoss = computeRatingDelta(0.0, 'easy', 1, undefined, { currentRating: 1800 });
     assert.equal(worstLoss, -MAX_RATING_DELTA_PER_SESSION);
   });
@@ -89,9 +84,7 @@ describe('Rating Engine v2 calibration & boundaries', () => {
     assert.equal(k0, RATING_K_INITIAL);
     assert.ok(k0 > k20 && k20 > k200 && k200 > RATING_K_FLOOR);
 
-    // Inside 14-day grace window, K does not widen
     assert.equal(computeConfidenceK(50, 14), computeConfidenceK(50, 0));
-    // Beyond grace window, K recovers smoothly toward RATING_K_INITIAL
     const kStale = computeConfidenceK(50, 60);
     assert.ok(kStale > computeConfidenceK(50, 0) && kStale <= RATING_K_INITIAL);
   });
@@ -101,13 +94,12 @@ describe('Rating Engine v2 calibration & boundaries', () => {
     assert.equal(clamp01(Number.POSITIVE_INFINITY), 0);
     assert.equal(computeCurrency(Number.NaN), 0);
 
-    // Poor attempt still earns participation XP (Constitution §17)
     assert.ok(computeXp(0, 'normal') > 0);
     assert.ok(computeXp(1, 'expert') > computeXp(1, 'normal'));
 
     const outcome = computeRatingOutcome(
       makeSession({ normalizedResult: 0.9, difficulty: { level: 'hard' } }),
-      () => ['Memory', 'Attention', 'Memory'], // duplicate primary must be ignored
+      () => ['Memory', 'Attention', 'Memory'],
     );
     assert.equal(outcome.deltas.length, 2);
     assert.equal(outcome.deltas[0].domain, 'Memory');
@@ -127,11 +119,10 @@ describe('Composite score & global XP level curve', () => {
         { domain: 'Memory', rating: 1200, sessions: 10, updatedAt: sixtyDaysAgo },
         { domain: 'Speed', rating: Number.NaN, sessions: 3, updatedAt: now },
       ],
-      ['Memory', 'Speed', 'Math', 'Memory'], // duplicate known domain
+      ['Memory', 'Speed', 'Math', 'Memory'],
       now,
       30,
     );
-    // Memory=1200 (stale, full weight), Speed=corrupt->1000, Math=unseen->1000
     assert.equal(result.domainCount, 3);
     assert.equal(result.staleDomainCount, 1);
     assert.equal(result.composite, Math.round((1200 + RATING_INITIAL_ANCHOR * 2) / 3));

@@ -1,22 +1,9 @@
-// Verify every CI run ID recorded in VERDICT.md is a real, green run at the exact
-// SHA the record claims, and that exactly one push round is marked ENDING SHA.
-//
-// This exists because a run ID written into prose from memory is indistinguishable
-// from a real one until it is checked against the workflow list, and a wrong ID
-// looks exactly as plausible as a right one in durable evidence.
-//
-// Usage: node scripts/qa/verify-ci-record.mjs [--verbose]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const VERDICT = 'openspec/changes/076-f-final-product-certification/evidence/VERDICT.md';
 
-// Push-triggered rounds recorded in the "Every push-triggered round" list, in
-// file order. Rounds whose runs are expected in the push-triggered set are
-// listed. `bdde89c` is deliberately listed with expectedEvent 'workflow_dispatch':
-// it is a manual-dispatch round recorded under the push heading for completeness,
-// and the record says so explicitly.
 const PUSH_ROUNDS = [
   ['bdde89c', 4, 'workflow_dispatch', 'manual-dispatch round recorded for completeness'],
   ['31d7163', 4, 'push', ''],
@@ -31,9 +18,6 @@ const PUSH_ROUNDS = [
 
 const WORKFLOWS = ['App CI', 'Repository Integrity', 'Android Build Smoke', 'iOS Build Smoke'];
 
-// Cancelled run IDs the record discloses. These are excluded from the push-round
-// coverage check precisely because they were cancelled, so they need their own
-// check: the ID must be real, must be cancelled, and must be a release check.
 const CANCELLED = [
   ['38202372875', 'a79bae1, iOS Build Smoke'],
   ['38202372885', 'a79bae1, App CI'],
@@ -54,7 +38,6 @@ const verbose = process.argv.includes('--verbose');
 const problems = [];
 const runs = ghList();
 
-// 1. Parse every "- <sha> - <ids>" line and check each ID against the workflow list.
 const text = fs.readFileSync(path.resolve(VERDICT), 'utf8');
 const lines = text.split(/\r?\n/);
 const roundLines = lines.filter((l) => /^- [0-9a-f]{7} - [0-9, ]+/.test(l));
@@ -90,7 +73,6 @@ for (const l of roundLines) {
   console.log(`${sha}: ${covered.size}/${expectedCount} workflows covered (${expectedEvent}${note ? ', ' + note : ''})`);
 }
 
-// 2. Exactly one round must be marked ENDING SHA, and it must be the newest.
 const endingLines = lines.filter((l) => /^- [0-9a-f]{7} - /.test(l) && /\(ENDING SHA\)/.test(l));
 if (endingLines.length !== 1) problems.push(`expected exactly one round marked (ENDING SHA), found ${endingLines.length}`);
 for (const [sha, count, expectedEvent, note] of PUSH_ROUNDS) {
@@ -101,9 +83,6 @@ for (const [sha, count, expectedEvent, note] of PUSH_ROUNDS) {
   }
 }
 
-// 4. Disclosed cancelled runs must be real, cancelled, and release checks. A cancelled
-//    run that is actually green would mean the disclosure over-claims a gap; a
-//    cancelled run that is actually a failure would mean it under-claims one.
 for (const [id, why] of CANCELLED) {
   const r = runs.find((x) => String(x.databaseId) === id);
   if (!r) {
@@ -115,7 +94,6 @@ for (const [id, why] of CANCELLED) {
   if (verbose) console.log(`cancelled ${id} (${r.name} @${r.headSha.slice(0, 7)}) OK`);
 }
 
-// 3. Every workflow named in a round line must be one of the four release checks.
 for (const l of roundLines) {
   for (const id of /- ([0-9, ]+)/.exec(l)[1].split(',').map((s) => s.trim())) {
     const r = runs.find((x) => String(x.databaseId) === id);

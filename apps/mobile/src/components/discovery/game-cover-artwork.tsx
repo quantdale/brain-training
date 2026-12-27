@@ -1,7 +1,3 @@
-/** Mechanic-specific, offline cover. Titles and controls remain in native UI.
- * Static geometry decodes once; exact semantic glyphs stay native SVG text.
- * The viewBox keeps labels registered to the image at every caller size.
- */
 import { memo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Text as SvgText } from 'react-native-svg';
@@ -22,7 +18,6 @@ export const GameCoverArtwork = memo(function GameCoverArtwork({ gameId, height,
 }) {
   const theme = useTheme();
   const cover = getGameCover(gameId);
-  // Fixtures and future unregistered IDs do not impersonate an existing game.
   if (!cover) return null;
   const background = theme[`${cover.domain}Soft` as keyof ColorTheme] ?? theme.surfaceSunken;
   return (
@@ -33,8 +28,6 @@ export const GameCoverArtwork = memo(function GameCoverArtwork({ gameId, height,
         style={[styles.frame, { maxWidth: height * 1.6 }]}>
         <Image testID={testID ? `${testID}-artwork` : undefined} source={cover.source}
           accessible={false} resizeMode="contain" fadeDuration={0}
-          // Image supplies intrinsic dimensions internally. Absolute edges alone
-          // do not override those dimensions on Android; explicit percentages do.
           style={[StyleSheet.absoluteFill, styles.image]} />
         {cover.labels.length > 0 ? (
           <Svg width="100%" height="100%" viewBox="0 0 320 200" style={StyleSheet.absoluteFill}>
@@ -55,5 +48,6 @@ export const GameCoverArtwork = memo(function GameCoverArtwork({ gameId, height,
 const styles = StyleSheet.create({
   slot: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   frame: { width: '100%', aspectRatio: 1.6 },
+  // INVARIANT: Explicit 100% dimensions override Image intrinsic size on Android where absolute edges alone do not.
   image: { width: '100%', height: '100%' },
 });

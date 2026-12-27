@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-/**
- * Accessibility audit over captured uiautomator dumps.
- *
- * `ui-capture.mjs` writes a hierarchy dump next to every screenshot. This tool
- * turns those dumps into measurements the campaign can be judged against:
- *
- *   - interactive nodes smaller than the Android 48×48 dp contract
- *     (px bounds converted with the capture density),
- *   - interactive nodes with no accessible name (no text, no content-desc),
- *   - non-interactive ImageViews / Views that are exposed to assistive tech
- *     without a label (decorative art should be hidden from the a11y tree),
- *   - a per-surface summary of roles present.
- *
- * Clipping/occlusion rule (Campaign 026, revised Campaign 067 hardening):
- * uiautomator reports the VISIBLE bounds of a node, so a control scrolled under
- * the bottom tab bar (or past the screen edge) measures shorter than it lays
- * out (a 44 dp button measured 16 dp when 28 dp of it sat behind the bar). A
- * partially visible row is unmeasurable, not undersized; those nodes are
- * counted as `occluded` (with the reason: the tab-bar overlay or the screen
- * edge) and excluded from the violation list, and each is reported with its
- * visible size so the exclusion stays visible. The visible viewport falls back
- * to the dump's screen extent when no scroll container is inset, so stack
- * routes without a tab bar are measured against the screen edge instead of
- * being re-classified as undersized.
- *
- * Usage:
- *   node scripts/qa/a11y-audit.mjs --dir qa-artifacts/campaign024/after
- *   node scripts/qa/a11y-audit.mjs --dir <dir> --density 420 --package com.braintraining.app --json
- *
- * Exit codes: 0 no violation · 1 violations found · 2 BLOCKED (no dumps).
- */
-
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -54,7 +22,6 @@ function parseArgs(argv) {
   return options;
 }
 
-/** Every `.xml` dump under a directory tree (recursive). */
 function collectDumps(dir) {
   const found = [];
   for (const entry of readdirSync(dir)) {
@@ -65,7 +32,6 @@ function collectDumps(dir) {
   return found;
 }
 
-/** `[x1,y1][x2,y2]` → width/height in pixels. */
 function boundsSize(bounds) {
   const match = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(bounds ?? '');
   if (!match) return null;
@@ -73,11 +39,6 @@ function boundsSize(bounds) {
   return { width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
 }
 
-/**
- * Screen extent (px) from the dump: the furthest bottom edge across every
- * node. uiautomator clips node bounds to the visible window, so the root
- * frame's bottom is the screen height.
- */
 function screenBottom(parsed) {
   let bottom = 0;
   for (const node of parsed) {
@@ -87,16 +48,6 @@ function screenBottom(parsed) {
   return bottom;
 }
 
-/**
- * Visible content viewport (px) for a surface: the deepest scroll container
- * that ends above the screen bottom (the bottom tab bar clips it). When every
- * scroll container spans the full screen — a stack route with no tab bar — the
- * viewport is the screen bottom, so a node scrolled past the screen edge is
- * still classified as occluded instead of re-measured as short.
- *
- * Returns `{ bottom, reason }`: `tab-bar-overlay` when a tab-bar inset was
- * found, `screen-edge` when the screen extent itself is the limit.
- */
 function visibleViewport(parsed) {
   const screen = screenBottom(parsed);
   const bottoms = [];
@@ -109,19 +60,16 @@ function visibleViewport(parsed) {
   return { bottom: screen, reason: 'screen-edge' };
 }
 
-/** Top edge (px) of a node's bounds. */
 function boundsTop(bounds) {
   const match = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(bounds ?? '');
   return match ? Number(match[2]) : null;
 }
 
-/** Bottom edge (px) of a node's bounds. */
 function boundsBottom(bounds) {
   const match = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(bounds ?? '');
   return match ? Number(match[4]) : null;
 }
 
-/** Preserve ancestry: only a descendant of a horizontal rail can be rail-clipped. */
 function nodes(xml) {
   const out = [];
   const ancestors = [];
@@ -150,7 +98,6 @@ function nodes(xml) {
   return out;
 }
 
-/** Interactive = anything a user can activate. */
 function isInteractive(node) {
   return node.clickable || node.longClickable || node.checkable;
 }
@@ -179,8 +126,6 @@ function main() {
 
   for (const dump of dumps) {
     const surface = dump.slice(root.length + 1).replace(/\\/g, '/').replace(/\.xml$/, '');
-    // resource-id may be empty on both app controls and launcher widgets.
-    // The uiautomator `package` attribute is the ownership boundary.
     const allNodes = nodes(readFileSync(dump, 'utf8'));
     const parsed = allNodes.filter((n) => n.package === options.pkg);
     if (parsed.length === 0) {
@@ -206,10 +151,6 @@ function main() {
       if (node.contentDesc.length === 0 && node.text.length === 0) {
         unlabelled.push({ className: node.className, bounds: node.bounds });
       }
-      // A node that starts INSIDE the visible viewport but whose bottom pins to
-      // its edge is partially scrolled out of view; its visible bounds are not
-      // its laid-out size. Nodes below the viewport (the tab bar itself) are
-      // fully visible and excluded by the `top` condition.
       if (
         top !== null &&
         bottom !== null &&
@@ -225,8 +166,6 @@ function main() {
       }
       const widthDp = size.width / scale;
       const heightDp = size.height / scale;
-      // Only the actual horizontal scroll ANCESTOR can hide a control's
-      // width. Nearby rails must not excuse unrelated undersized controls.
       const rail = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(node.railBounds ?? '');
       const nb = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(node.bounds);
       const railClipped = rail && nb &&

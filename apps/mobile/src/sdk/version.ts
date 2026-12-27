@@ -1,12 +1,3 @@
-/**
- * Version metadata for the shared Game SDK.
- *
- * These constants are recorded in `GameDefinition` / `DiagnosticMetadata` so
- * historical results can always be interpreted against the exact code that
- * produced them (constitution §21: "Historical results preserve
- * scoring/generator/version metadata").
- */
-
 /** Version of the Game SDK contract surface. Bump on breaking SDK API changes. */
 export const SDK_VERSION = '0.1.0';
 

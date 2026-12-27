@@ -1,15 +1,3 @@
-/**
- * WorkoutCompletionCard — Celebratory Daily Quest Summit Victory Card.
- *
- * Frosted sculpted `<TactileCard>` showcasing `BRIO_ART.heroVictoryChest`
- * inside a radiant summit banner with `<FloatingBob>` and `<ConfettiBurst />`,
- * bold "Workout Complete!" headline, glowing progress meter, sculpted 3-tile
- * summary strip (Games Played / Total XP / Avg Score), per-leg breakdown rows
- * with painted realm thumbnails & scores, and a physical 3D
- * `<TactileButton label="Back to Today" tone="mint" />`.
- * Preserves all exported props, celebration-once guard, accessibility labels,
- * and testIDs.
- */
 import {
   ArrowRight,
   Check,
@@ -57,31 +45,18 @@ export interface WorkoutCompletionDomainInfo {
 
 export interface WorkoutCompletionCardProps {
   readonly summary: WorkoutCompletionSummary;
-  /** Optional game-id → display-name resolver (registry injected by caller). */
   readonly resolveGameName?: (gameId: string) => string | null;
-  /** Optional game-id → domain badge resolver for unified breakdown rows. */
   readonly resolveGameDomain?: (gameId: string) => WorkoutCompletionDomainInfo | null;
-  /** `'compact'` (default, Home card) or `'unified'` (continuous runner finish). */
   readonly mode?: 'compact' | 'unified';
-  /** Total coins earned during this workout (unified summary). */
   readonly totalCoins?: number;
-  /** Current active streak length in days, when known (unified summary). */
   readonly streakDays?: number | null;
-  /** Optional pack title override for Quest Packs (e.g. "Morning Spark"). */
   readonly packTitle?: string;
-  /** Optional per-run celebration key override so replaying a pack still celebrates. */
   readonly celebrationKey?: string;
-  /** Primary "Done" CTA callback (unified summary). */
   readonly onDone?: () => void;
   readonly testID?: string;
 }
 
-/**
- * Workout keys already celebrated on this JS session. Prevents replaying the
- * celebration every time Home re-focuses and remounts the card; a fresh app
- * launch re-celebrates the latest completion once, which is the desired
- * post-workout moment.
- */
+// INVARIANT: Track celebrated workout keys per JS session so Home focus remounts do not replay completion celebrations.
 const celebratedKeys = new Set<string>();
 
 export function WorkoutCompletionCard({
@@ -102,8 +77,6 @@ export function WorkoutCompletionCard({
   const isUnified = mode === 'unified';
   const [breakdownExpanded, setBreakdownExpanded] = useState(false);
 
-  // Performance band over matched sessions; null average (no matched
-  // session records) degrades to the neutral "Session complete" band.
   const band = performanceBand(summary.avgNormalized ?? -1);
   const parsed = parseInstanceKey(summary.key);
   const trimmedPackTitle = packTitle?.trim();
@@ -151,7 +124,6 @@ export function WorkoutCompletionCard({
     }
   }, [band.tone, t]);
 
-  // ---- Campaign 023 celebration (once per celebration key / workout instance key).
   const effectiveCelebrationKey = celebrationKey ?? summary.key;
   const { reduceAnimations: prefersReducedMotion } = useReducedMotionSetting();
   const entrance = useMemo(() => new Animated.Value(0), []);
@@ -212,7 +184,6 @@ export function WorkoutCompletionCard({
                   borderBottomColor: t.border,
                 },
               ]}>
-              {/* Atmospheric painted treasure summit backdrop */}
               <Image
                 source={BRIO_ART.heroVictoryChest}
                 blurRadius={Platform.OS === 'web' ? 5 : 8}
@@ -418,7 +389,6 @@ export function WorkoutCompletionCard({
               />
             </View>
 
-            {/* Sculpted 3-Tile Summary Strip: Games Played / Total XP / Average Score */}
             <View style={styles.statGrid} testID={`${testID}-stats`}>
               <View
                 style={[
@@ -499,7 +469,6 @@ export function WorkoutCompletionCard({
               </View>
             </View>
 
-            {/* Per-Leg Tactile Breakdown Rows with Painted Realm Thumbnails & Scores */}
             {isUnified && summary.outcomes.length > 0 ? (
               <View style={styles.breakdownSection}>
                 <Pressable

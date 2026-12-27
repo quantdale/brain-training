@@ -1,12 +1,3 @@
-/**
- * Training history — `/progress-detail` (Atelier Light & Dark).
- *
- * Consolidated deep-linkable training ledger: best session performance,
- * per-domain rating history (with flat-2D emblems), all-time game records
- * (via `resolveGameMetadata`), and recent sessions. Redundant trend charts
- * live in `/progress-domain` and `/progress-game`.
- */
-
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';

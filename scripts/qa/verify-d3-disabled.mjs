@@ -1,7 +1,3 @@
-// 076-f D3 — capture the shared Button in its DISABLED state on a real device,
-// via the rewards route where the Buy control is disabled when the balance is
-// insufficient. That is a real, deterministic disabled shared Button that
-// renders the repaired treatment, and it is reachable in one deep link.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +41,7 @@ function dump(tag) {
       execFileSync('adb', ['-s', DEVICE, 'pull', remote, path.join(OUT, `${tag}.xml`)], { stdio: ['ignore', 'pipe', 'pipe'] });
       const raw = fs.readFileSync(path.join(OUT, `${tag}.xml`), 'utf8');
       if (raw.includes('<node ')) return parseNodes(raw);
-    } catch { /* retry */ }
+    } catch { }
     sleepSync(600);
   }
   return [];
@@ -76,8 +72,6 @@ function captureBothThemes() {
   for (const theme of ['light', 'dark']) {
     adb(['shell', 'cmd', 'uimode', 'night', theme === 'dark' ? 'yes' : 'no']);
     sleepSync(4000);
-    // Force-stop AFTER the theme change so the app re-reads the scheme on a
-    // cold start instead of repainting a stale one.
     adb(['shell', 'am', 'force-stop', PKG]);
     sleepSync(2000);
     deepLink('braintraining://profile');
@@ -93,7 +87,6 @@ function captureBothThemes() {
       png: shot(`v-${theme}-profile`),
     });
   }
-  // Restore the system default theme.
   adb(['shell', 'cmd', 'uimode', 'night', 'auto']);
   return report;
 }

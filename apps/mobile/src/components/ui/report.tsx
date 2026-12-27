@@ -1,17 +1,3 @@
-/**
- * `Report` / `ReportRow` — the record-keeping surface (campaign 055).
- *
- * Campaign 052: "Home, Progress, Profile, Rewards, and Results could be
- * repurposed for fitness, education, finance, or habit tracking" — largely
- * because every grouping was a bordered card. Report is the deliberate
- * opposite: a borderless region on the page canvas, rows separated by
- * hairlines, label left in muted ink and value right in tabular ink.
- *
- * Use it for records, statistics, settings, history and drill-downs. A Report
- * is evidence, not an event: it never carries elevation and never competes
- * with the screen's one focal object.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
@@ -26,9 +12,7 @@ import { useStackedRow, type RowLayout } from './row-layout';
 
 export interface ReportProps extends Omit<ViewProps, 'style' | 'children'> {
   children: ReactNode;
-  /** Small caps section label above the rows. */
   title?: string;
-  /** Trailing slot on the title row (e.g. a quiet "See all" action). */
   action?: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -58,36 +42,21 @@ export function Report({ children, title, action, testID, style, ...rest }: Repo
 export interface ReportRowProps {
   label: string;
   value?: string;
-  /** Stable identifier for callers that expose an individual metric value. */
   valueTestID?: string;
-  /** Trailing node rendered after the value (e.g. a metric chip). */
   trailing?: ReactNode;
-  /** Colour role for the value (defaults to primary ink). */
   valueTone?: ThemeColor;
-  /** Typography slot for the value; defaults to `label`. */
   valueType?: TypographyName;
-  /** Supporting line under the label (state, hint, unlock condition). */
   hint?: string;
-  /** Leading node (identity mark, object chip). */
   icon?: ReactNode;
-  /** Makes the row an interactive target; renders a trailing chevron. */
   onPress?: () => void;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  /** Auto stacks evidence at compact widths or enlarged system text. */
   layout?: RowLayout;
-  /** Draws the hairline separator below the row (omit on the last row). */
   divider?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-/**
- * One report line. Static rows are plain views; interactive rows are buttons
- * with a disclosure chevron that carries no testID (kit convention). Both
- * satisfy the 44 dp floor because a report row is often the only way to reach
- * a detail surface.
- */
 export function ReportRow({
   label,
   value,
@@ -214,5 +183,4 @@ const styles = StyleSheet.create({
   },
 });
 
-/** Radius re-exported to keep Report consumers inside the lock's shape roles. */
 export const REPORT_RADIUS = Radii.medium;

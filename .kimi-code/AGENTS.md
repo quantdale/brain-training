@@ -14,4 +14,4 @@ When the user enters `/goal continue` (or an equivalent continuation request):
 6. If it is absent or completed, fall back to this repository's existing continuation semantics.
 7. If neither exists, do not invent a major campaign; report that the repository planner must create the next execution prompt.
 
-Do not redo already-landed work, do not perform unrelated rewrites, and do not declare completion with known Critical/High regressions.
+Do not redo already-landed work, do not perform unrelated rewrites, and do not declare completion with known Critical/High regressions. Always run `node scripts/check-fast.mjs` (including `validate-comments`), never raise `.agent/comment-budget.json` (run `--ratchet` after lowering), and convert recurring review findings into deterministic lints/validators rather than prose (see root `AGENTS.md`).

@@ -1,4 +1,3 @@
-/** Shared fail-closed input, registry, and historical-quarantine policy. */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +11,6 @@ const artifactKinds = new Set(Object.values(ArtifactKind));
 const HISTORICAL_LEDGER = /^native-coverage-ledger(?:-v([1-7]))?\.json$/i;
 const RFC3339_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
-/** Accept only a full RFC-3339 timestamp with timezone, not Date.parse coercions. */
 export function isIsoTimestamp(value) {
   if (typeof value !== 'string') return false;
   const match = RFC3339_TIMESTAMP.exec(value);
@@ -23,7 +21,6 @@ export function isIsoTimestamp(value) {
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth;
 }
 
-/** Read the checked-in game modules as the authoritative metadata registry. */
 export function loadEvidenceGameMetadata() {
   const dir = path.join(ROOT, 'apps/mobile/src/games');
   const metadataById = new Map();
@@ -40,12 +37,10 @@ export function loadEvidenceGameMetadata() {
   return metadataById;
 }
 
-/** Game ids remain available to contract callers that need membership only. */
 export function loadEvidenceGameRegistry() {
   return new Set(loadEvidenceGameMetadata().keys());
 }
 
-/** Read the actual Android package from the Expo application config. */
 export function loadExpectedApplicationPackage() {
   const file = path.join(ROOT, 'apps/mobile/app.json');
   const config = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -54,10 +49,7 @@ export function loadExpectedApplicationPackage() {
   return packageName;
 }
 
-/**
- * Validate untrusted run shape before any contract derivation can iterate it.
- * Every malformed collection/member is an error; no caller may filter it away.
- */
+// INVARIANT: Validate untrusted run shape fail-closed before derivation; never filter malformed entries away.
 export function validateEvidenceRun(run, knownGames, metadataById = null) {
   const errors = [];
   if (!isRecord(run)) return { valid: false, errors: ['run must be an object (not null, array, or primitive)'] };
@@ -150,9 +142,7 @@ export function validateEvidenceRun(run, knownGames, metadataById = null) {
   return { ...validation, errors: [...validation.errors], valid: validation.valid, safeToDerive: true };
 }
 
-// Pre-isolation evidence was overwritten by later attempts. Retain the original
-// run fingerprints so renamed copies cannot evade the v1-v7 quarantine. Newer
-// ledgers are never trusted by version number; they still pass every validator.
+// INVARIANT: Quarantine legacy v1-v7 runs by content fingerprint so renamed copies cannot evade quarantine.
 let quarantinedRunHashes;
 let quarantinedAttemptIds;
 const digest = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');

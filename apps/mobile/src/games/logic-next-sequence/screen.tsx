@@ -128,7 +128,7 @@ export default function LogicScreen(props: LogicScreenProps = {}) {
     if (state.phase === 'question' && !state.paused) {
       roundStartElapsedRef.current = session.elapsedMs();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- capture round onset timestamp only on phase transitions
   }, [state.phase]);
 
   // ---- First play: open the tutorial automatically.

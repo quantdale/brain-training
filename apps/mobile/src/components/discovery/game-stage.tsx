@@ -1,11 +1,3 @@
-/**
- * `GameStage` — Monument Valley Game Chapter Cover.
- *
- * Full-bleed 196px painted realm artwork banner with a feathered bottom
- * atmospheric scrim, floating sculpted realm badge (`world.realmTitle`) +
- * `<IdentityMark>`, delicate realm accent seam, crisp Manrope display title,
- * and translucent sculpted frosted card body (`bt.cardGlassStrong`).
- */
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -66,7 +58,6 @@ export function GameStage({
         },
         style,
       ]}>
-      {/* Full-bleed painted realm chapter banner */}
       <View
         testID={artTestID}
         style={[
@@ -83,15 +74,12 @@ export function GameStage({
           accessibilityIgnoresInvertColors
         />
 
-        {/* Delicate upper glass specular edge */}
         <View style={[styles.topGleam, { pointerEvents: 'none' }]} />
 
-        {/* Feathered 3-band bottom atmospheric scrim for crisp badge legibility */}
         <View style={[styles.scrimOuter, { pointerEvents: 'none' }]} />
         <View style={[styles.scrimMid, { pointerEvents: 'none' }]} />
         <View style={[styles.scrimBase, { pointerEvents: 'none' }]} />
 
-        {/* Floating sculpted realm badge + IdentityMark */}
         <View style={styles.bannerOverlayRow}>
           <View
             style={[
@@ -136,10 +124,8 @@ export function GameStage({
         </View>
       </View>
 
-      {/* Delicate realm-colored seam accent */}
       <View style={[styles.realmSeam, { backgroundColor: world.accent }]} />
 
-      {/* Translucent sculpted card body */}
       <View style={[styles.body, { backgroundColor: bt.cardGlassStrong }]}>
         <View style={styles.kickerRow}>
           <View

@@ -1,13 +1,3 @@
-/**
- * Shell state cards — one consistent presentation for empty / loading / error
- * states across the shell screens.
- *
- * Built on the kit so the three states look like the rest of the app: loading
- * shows skeleton lines (a bare spinner told the player nothing about what was
- * coming), empty/error show a titled block with exactly one next step, and the
- * card keeps a polite live region so state transitions are announced.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -19,7 +9,6 @@ export type StateCardVariant = 'empty' | 'loading' | 'error';
 export interface StateCardAction {
   label: string;
   onPress: () => void;
-  /** Overrides the default label-derived accessibility label. */
   accessibilityLabel?: string;
 }
 
@@ -31,12 +20,9 @@ export function StateCard({
   action,
 }: {
   variant: StateCardVariant;
-  /** Short headline for the state ("No sessions yet"). */
   title: string;
-  /** One-line explanation / next step for the player. */
   message: string;
   testID?: string;
-  /** Optional single recovery/navigation action. */
   action?: StateCardAction;
 }) {
   return (

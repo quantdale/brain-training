@@ -1,52 +1,4 @@
 #!/usr/bin/env node
-/**
- * merge-coverage.mjs — provenance-aware native-coverage merger (Campaign 080,
- * contract version 2.0). Replaces the Campaign 080 v1 merger, which had two
- * certification defects (independent review F-080-003):
- *
- *   1. "Milestone OR" was a shallow object spread
- *      (`{ ...g.milestones, ...prev.milestones }`) — object precedence, not a
- *      logical OR. Positive observations could be silently discarded.
- *   2. Blending events across runs could fabricate one "complete" lifecycle
- *      (Start from run A + Results from run B) that never happened anywhere.
- *
- * Corrected semantics:
- *   - Every execution attempt keeps its OWN record: run id, build identity
- *     (git SHA / package / version / APK hash), device profile, events,
- *     observations, artifact hashes, failures, partial results.
- *   - The CERTIFIED level of a game is the deepest fully proven level from a
- *     SINGLE sufficiently proven execution attempt (never a cross-run blend).
- *   - A capability UNION across runs is reported separately, explicitly
- *     labelled as union-of-observations. It may say "input observed in run A
- *     and completion in run B"; it never claims one continuous session.
- *   - Resilience subcapabilities are independent by contract and MAY union
- *     across runs; each keeps its own run provenance.
- *   - Genuine boolean unions use or3() (true > false > unknown), never object
- *     precedence. Conflicts are preserved with the authoritative rule stated.
- *   - Invalid runs (provenance gaps, hash mismatches, multi-attempt blends)
- *     contribute NOTHING to certification but are retained and diagnosed.
- *   - Failed attempts are never discarded because another attempt succeeded.
- *
- * Outputs (all requested by prompt §5):
- *   --out         raw per-run ledger + validated per-run ledger + consolidated
- *                 game coverage + evidence provenance + summary + diagnostics
- *   --matrix      human-readable matrix (ATTEMPTED / OBSERVED / VERIFIED /
- *                 FAILED / BLOCKED / NOT EXECUTED per axis)
- *
- * Usage:
- *   node scripts/qa/merge-coverage.mjs <runLedger.json> [more.json ...]
- *        [--capture-receipts INDEX] [--out FILE] [--matrix FILE] [--strict]
- *
- * Artifact attestation (Campaign 080 P1-3): certification additionally
- * requires a per-run PASS from the independent artifact verifier
- * (scripts/qa/artifact-integrity.mjs). A run whose mandatory artifacts are
- * absent, unreadable or hash-mismatched is marked NON-CERTIFYING and
- * contributes to no certified level or capability axis. The merged output
- * carries an explicit `artifactAttestation` block (verified counts + verdict).
- *
- * Exit codes: 0 = merged, 2 = usage/invalid top-level input, 1 = --strict and at least
- * one run failed contract/registry/quarantine validation OR lacks a PASS artifact attestation.
- */
 'use strict';
 
 import crypto from 'node:crypto';
@@ -70,7 +22,6 @@ function describeRunEntry(value) {
   return typeof value;
 }
 
-// --- args ------------------------------------------------------------------
 function usage() {
   console.log('usage: merge-coverage.mjs <runLedger.json> [...] [--capture-receipts INDEX] [--out FILE] [--matrix FILE] [--strict]');
 }
@@ -95,9 +46,8 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (inputs.length === 0 || !outJson) { usage(); process.exit(2); }
 
-// --- load run ledgers ------------------------------------------------------
-const runs = [];           // every run, valid or not — never discarded
-const diagnostics = [];    // coverage-validation diagnostics
+const runs = [];
+const diagnostics = [];
 const inputManifest = [];
 
 for (const file of inputs) {
@@ -116,10 +66,6 @@ for (const file of inputs) {
     console.error(`[merge] malformed ledger ${file}: top-level value must be an object or array`);
     process.exit(2);
   }
-  // Order matters: a REAL v1 ledger has no `runs[]` (it is a flat array of
-  // game records), so the schemaVersion check must come FIRST — otherwise the
-  // mandated `reclassify-historical.mjs` guidance is unreachable and the input
-  // is reported as merely "malformed" (docs-vs-code inconsistency #6).
   if (doc.schemaVersion !== 2) {
     diagnostics.push({ kind: 'schema-mismatch', file, detail: `schemaVersion ${doc.schemaVersion} != 2 (v1 historical ledgers must pass through reclassify-historical.mjs first)` , fatal: true });
     console.error(`[merge] ${file} is not a schemaVersion 2 run ledger; run scripts/qa/reclassify-historical.mjs for v1 evidence`);
@@ -137,9 +83,6 @@ for (const file of inputs) {
   const quarantinedLedger = isQuarantinedLedger(file, doc);
   inputManifest.push({ file: path.basename(file), sha256, runCount: fileRuns.length, generatedAt: doc.generatedAt || null, evidenceSource: doc.evidenceSource || 'runtime', quarantined: quarantinedLedger });
   fileRuns.forEach((r, i) => {
-    // B4: a type-corrupt entry must produce a deterministic, actionable
-    // validation result — never an uncontrolled crash downstream and never a
-    // silent omission. Corrupt entries are retained as INVALID runs.
     if (!r || typeof r !== 'object' || Array.isArray(r)) {
       diagnostics.push({
         kind: 'corrupt-run-entry',
@@ -156,7 +99,6 @@ for (const file of inputs) {
   });
 }
 
-// --- authoritative registry (B1) -------------------------------------------
 let gameMetadata = null;
 let knownGames = null;
 try {
@@ -171,7 +113,6 @@ catch (error) {
   });
 }
 
-// --- duplicate execution-attempt detection (B4) ----------------------------
 const attemptIdCount = new Map();
 for (const r of runs) {
   const id = r.executionAttemptId || '(missing)';
@@ -189,7 +130,6 @@ for (const [id, n] of attemptIdCount) {
   }
 }
 
-// --- validate + classify every run ----------------------------------------
 const validatedRuns = runs.map((r) => {
   const shape = validateEvidenceRun(r, knownGames, gameMetadata);
   const errors = [...(shape.errors || [])];
@@ -229,7 +169,6 @@ for (const v of validatedRuns.filter((x) => !x.valid)) {
   });
 }
 
-// --- per-run artifact attestation (Campaign 080 P1-3) ---------------------
 // INVARIANT: merge-coverage must NEVER report a certifying level for evidence
 // whose artifacts were not independently verified. The second independent
 // review merged the v8 ledger to 7x L3 in a checkout where every referenced
@@ -256,7 +195,6 @@ function attestRunArtifact(r, runValid) {
       findingsTotal: (res.findings || []).length,
     };
   } catch (e) {
-    // Fail closed: an attestation that cannot run is never a PASS.
     return {
       verdict: 'ATTESTATION_ERROR',
       certifying: false,
@@ -283,7 +221,6 @@ for (const v of validatedRuns.filter((x) => !x.artifactAttestation.certifying)) 
   });
 }
 
-// --- consolidation ---------------------------------------------------------
 const AXIS_ORDER = [
   'launch', 'identity', 'render',
   'tutorialObserved', 'tutorialCompleted',
@@ -316,8 +253,6 @@ function runSummary(v) {
     level: v.level,
     status: v.status,
     valid: v.valid,
-    // P1-3: every run carries its own artifact attestation so a reader can
-    // see exactly why a run is or is not certifying.
     artifactAttestation: v.artifactAttestation,
     errors: v.errors,
     reasons: v.reasons,
@@ -335,12 +270,7 @@ for (const v of validatedRuns) {
 }
 
 const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, list]) => {
-  // CERTIFYING runs are contract-valid AND artifact-attested (P1-3). A run
-  // without a PASS artifact attestation is NON-CERTIFYING even when its
-  // recorded events/observations would otherwise prove a level — the v8
-  // regression: levels must never be reported without verified artifacts.
   const certifiable = list.filter((v) => v.valid && v.artifactAttestation.certifying);
-  // CERTIFIED level: deepest FULLY proven level from ONE certifying run.
   const best = certifiable.reduce((acc, v) => (v.level > (acc ? acc.level : -1) ? v : acc), null);
   const certified = best
     ? { level: best.level, levelName: LEVEL_NAME[best.level], status: best.status, runId: best.executionAttemptId, reasons: best.reasons, artifactAttested: true }
@@ -357,13 +287,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
         artifactAttested: false,
       };
 
-  // ------------------------------------------------------------------
-  // B2: CERTIFIED capability axes come from CERTIFYING runs ONLY
-  // (contract-valid AND artifact-attested). Runs that are contract-invalid
-  // OR lack a PASS artifact attestation remain visible for transparency (in
-  // `historicalObservations`) but must never make a certified capability
-  // column look verified.
-  // ------------------------------------------------------------------
   const certifiedUnion = {};
   const historicalObservations = {};
   const conflicts = [];
@@ -385,8 +308,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
     const certified = topOf(validPerRun);
     certifiedUnion[a] = { status: certified.status, runs: certified.runs, perRun: validPerRun, provenance: 'certified-valid-runs' };
 
-    // Uncertifiable runs (contract-invalid and/or artifact attestation
-    // failed): recorded separately, explicitly non-certifying.
     const historical = topOf(invalidPerRun);
     historicalObservations[a] = {
       status: historical.status,
@@ -416,11 +337,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
     }
   }
 
-  // Union-of-observations may cross runs; it must NEVER be presented as a
-  // session. Emit an explicit warning whenever a union looks "complete" but no
-  // single run proves it. This deliberately considers ALL runs (including
-  // uncertifiable historical ones), because the misleading impression is
-  // exactly what an auditor needs flagged.
   const unionLooksComplete =
     list.some((v) => v.axes.gameplayEntered && v.axes.gameplayEntered.status === AxisStatus.VERIFIED) &&
     list.some((v) => v.axes.sessionEnded && v.axes.sessionEnded.status === AxisStatus.VERIFIED) &&
@@ -435,7 +351,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
     });
   }
 
-  // Explicit downgrade explanations (legacy claimed vs certified).
   const downgrades = [];
   for (const v of list) {
     const claimed = v.run.claimedLevelLegacy;
@@ -449,10 +364,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
     }
   }
 
-  // Build-mixing detection: if this game's runs came from different APKs or
-  // source revisions, say so explicitly. Certification is single-run so a
-  // fabrication is already impossible, but a reader must not mistake a mixed
-  // evidence set for one coherent build's behaviour.
   const builds = new Map();
   for (const v of certifiable) {
     const b = v.run.buildIdentity || {};
@@ -476,14 +387,10 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
     category: first.category || '',
     certified,
     runs: list.map(runSummary),
-    // B2: certified axes (valid runs only) vs historical uncertifiable
-    // observations (invalid runs) are NEVER blended.
     capabilityUnion: certifiedUnion,
     historicalObservations,
     conflicts,
     downgrades,
-    // Independent resilience subcapabilities MAY union across runs (contract
-    // explicitly defines them as independent), each with run provenance.
     resilience: Object.fromEntries([...UNIONABLE].map((k) => [k, certifiedUnion[k]])),
   };
 });
@@ -491,7 +398,6 @@ const games = [...byGame.entries()].sort((a, b) => a[0].localeCompare(b[0])).map
 const dist = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
 for (const g of games) dist[g.certified.level] = (dist[g.certified.level] || 0) + 1;
 
-// --- artifact attestation summary (P1-3) ---------------------------------
 const attestedRuns = validatedRuns.filter((v) => v.artifactAttestation.certifying);
 const attestationCounters = {};
 for (const v of validatedRuns) {
@@ -557,7 +463,6 @@ console.log(`[merge] ${runs.length} run(s) / ${games.length} game(s) -> ${outJso
 console.log('[merge] certified level distribution:', JSON.stringify(dist));
 console.log(`[merge] diagnostics: ${diagnostics.length}`);
 
-// --- human-readable matrix -------------------------------------------------
 if (outMatrix) {
   const short = {
     [AxisStatus.VERIFIED]: 'V',

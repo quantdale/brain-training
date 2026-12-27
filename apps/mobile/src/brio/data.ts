@@ -1,10 +1,3 @@
-/**
- * BRIO — Unified Local SQLite Journal Reader.
- *
- * Preserves 100% compatibility with the canonical offline SQLite database
- * (ratings, sessions, currency ledger, XP awards, streaks, claimable rewards,
- * streak protection inventory, and settings).
- */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 

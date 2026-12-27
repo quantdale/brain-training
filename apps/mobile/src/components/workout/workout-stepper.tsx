@@ -1,14 +1,3 @@
-/**
- * WorkoutStepper — Playful stepping-stone trail progress header for the
- * Continuous Workout Runner.
- *
- * Frosted glass header resting over the living game world, sculpted 3D exit
- * button, connected stepping-stone trail pips for legs 1..N (completed =
- * gleaming emerald stone with check seal, current = illuminated realm-accent
- * stone with halo ring, skipped = soft coral stone with dash mark, upcoming =
- * quiet frosted pebble), and a crisp tabular `1 / 4` pill. Purely
- * presentational; preserves all props, accessibility labels, and testIDs.
- */
 import { Check, X } from 'lucide-react-native';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -31,7 +20,6 @@ export interface WorkoutStepperSegment {
 
 export interface WorkoutStepperProps {
   readonly segments: readonly WorkoutStepperSegment[];
-  /** 1-based leg number displayed on the right (clamped to `[1, totalLegs]`). */
   readonly currentLegNumber: number;
   readonly totalLegs: number;
   readonly onExit: () => void;

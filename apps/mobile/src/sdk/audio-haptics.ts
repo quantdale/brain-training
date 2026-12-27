@@ -1,21 +1,3 @@
-/**
- * Audio/haptics service contract (constitution §20: SFX, optional conservative
- * background music, differentiated haptics, global off controls; "Games remain
- * playable muted").
- *
- * This module is intentionally dependency-free (no `expo-audio` / `expo-haptics`
- * imports) so it can be used and unit-tested in any environment, including the
- * Node jest runner. The real, platform-backed implementation lives in
- * `audio-haptics-real.ts` and is only imported by the app-level
- * `AudioHapticsProvider`, keeping native modules out of the shared test surface.
- *
- * The previous Phase 1 build shipped a documented no-op (`noopAudioHaptics`)
- * behind this interface. This module now also defines the canonical feedback
- * event vocabulary, a mapping from the many game-defined sound names to the
- * small set of real assets, and a stable "live" service accessor so production
- * can inject the real engine instead of the no-op.
- */
-
 /** Game-defined or canonical sound names. */
 export type SfxName = string;
 
@@ -101,7 +83,6 @@ export const SFX_ALIASES: Readonly<Record<string, SfxName>> = Object.freeze({
 
 export interface AudioHapticsSettings {
   sfxEnabled: boolean;
-  /** Background music — off by default (conservative BGM, deferred). */
   musicEnabled: boolean;
   hapticsEnabled: boolean;
 }
@@ -118,24 +99,15 @@ export const DEFAULT_AUDIO_HAPTICS_SETTINGS: Readonly<AudioHapticsSettings> = Ob
  * never affect scoring or timing-sensitive mechanics.
  */
 export interface AudioHapticsService {
-  /**
-   * Play a named sound effect. Implementations must no-op when `sfxEnabled`
-   * is false; callers may call unconditionally.
-   */
   playSfx(name: SfxName): void;
-  /** Trigger a haptic pattern. Implementations must no-op when `hapticsEnabled` is false. */
   haptic(type: HapticType): void;
-  /** Dispatch a canonical feedback event (sound + haptic together). */
   feedback(event: FeedbackEvent): void;
   setSfxEnabled(enabled: boolean): void;
   setMusicEnabled(enabled: boolean): void;
   setHapticsEnabled(enabled: boolean): void;
   getSettings(): Readonly<AudioHapticsSettings>;
-  /** True when sfx, music, and haptics are all disabled. */
   isGloballyMuted(): boolean;
-  /** Prepare/preload assets. Safe to call multiple times. */
   prepare(): Promise<void>;
-  /** Release native resources. */
   release(): void;
 }
 
@@ -149,15 +121,9 @@ export function createNoopAudioHaptics(
 ): AudioHapticsService {
   const settings: AudioHapticsSettings = { ...DEFAULT_AUDIO_HAPTICS_SETTINGS, ...initial };
   return {
-    playSfx: () => {
-      /* no-op */
-    },
-    haptic: () => {
-      /* no-op */
-    },
-    feedback: () => {
-      /* no-op */
-    },
+    playSfx: () => {},
+    haptic: () => {},
+    feedback: () => {},
     setSfxEnabled: (enabled) => {
       settings.sfxEnabled = enabled;
     },
@@ -170,24 +136,14 @@ export function createNoopAudioHaptics(
     getSettings: () => settings,
     isGloballyMuted: () =>
       !settings.sfxEnabled && !settings.musicEnabled && !settings.hapticsEnabled,
-    prepare: async () => {
-      /* no-op */
-    },
-    release: () => {
-      /* no-op */
-    },
+    prepare: async () => {},
+    release: () => {},
   };
 }
 
 /** Shared no-op singleton (default live service until production injects a real one). */
 export const noopAudioHaptics: AudioHapticsService = createNoopAudioHaptics();
 
-/**
- * Live service registry. Production's `AudioHapticsProvider` replaces this with
- * the real engine on mount; game code should reference `liveAudioHaptics` (a
- * stable delegating object) rather than the initial no-op so the swap is
- * transparent. Tests may inject their own service via `setLiveAudioHaptics`.
- */
 let liveService: AudioHapticsService = noopAudioHaptics;
 
 /** Returns the currently injected live audio/haptics service. */

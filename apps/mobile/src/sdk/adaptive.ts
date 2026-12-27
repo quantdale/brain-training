@@ -1,45 +1,15 @@
-/**
- * Shared adaptive staircase & cross-session warm-start helper.
- *
- * Pure, deterministic psychophysical staircases (Levitt 1971):
- * - `'2-up-1-down'` (~70.7% target accuracy) — ideal for short 5–8 round games.
- * - `'3-up-1-down'` (~79.4% target accuracy) — ideal for longer 16–30 trial games.
- *
- * Supports both continuous levels clamped to `[minLevel, maxLevel]` (default `[0, 1]`)
- * and discrete integer tier indices `[0, maxTier]`.
- *
- * Kept free of `@/db` imports so `@/sdk` stays strictly acyclic; `readLastChallengeRating`
- * accepts any compatible database/repository/adapter handle structurally.
- */
 import { canonicalClamp01 } from './numeric';
 import { ADAPTIVE_BASELINE } from './types/difficulty';
 
 export type StaircaseRule = '2-up-1-down' | '3-up-1-down';
 
 export interface StaircaseConfig {
-  /**
-   * Psychophysical staircase rule:
-   * - `'2-up-1-down'` (~70.7% target, best for 5–8 round games)
-   * - `'3-up-1-down'` (~79.4% target, best for 16–30 trial games)
-   * Defaults to `'2-up-1-down'`.
-   */
   readonly rule?: StaircaseRule;
-  /** Inclusive lower bound for `level`. Defaults to `0`. */
   readonly minLevel?: number;
-  /** Inclusive upper bound for `level`. Defaults to `maxTier` if set, else `1`. */
   readonly maxLevel?: number;
-  /**
-   * Convenience setting for discrete integer tier indices `[0, maxTier]`.
-   * When set to a finite non-negative number, implies `minLevel = 0`,
-   * `maxLevel = Math.floor(maxTier)`, `stepUp = 1`, `stepDown = 1`, and
-   * `discrete = true` unless explicitly overridden.
-   */
   readonly maxTier?: number;
-  /** Increment applied after `upThreshold` consecutive passes. */
   readonly stepUp?: number;
-  /** Decrement applied after a failure. Defaults to `stepUp`. */
   readonly stepDown?: number;
-  /** Round levels to integers (discrete tier indices). */
   readonly discrete?: boolean;
 }
 
@@ -54,19 +24,12 @@ export interface ResolvedStaircaseConfig {
 }
 
 export interface StaircaseState {
-  /** Current adaptive level, always clamped to `[config.minLevel, config.maxLevel]`. */
   readonly level: number;
-  /** Consecutive passing rounds/trials since the last step change or miss. */
   readonly consecutivePasses: number;
-  /** Consecutive failing rounds/trials since the last pass. */
   readonly consecutiveFailures: number;
-  /** Total rounds/trials stepped so far. */
   readonly trials: number;
-  /** Number of direction reversals (up→down or down→up) observed. */
   readonly reversals: number;
-  /** Direction of the most recent actual level movement, or `null` if unchanged. */
   readonly lastDirection: 'up' | 'down' | null;
-  /** Normalized, immutable staircase configuration. */
   readonly config: ResolvedStaircaseConfig;
 }
 
@@ -248,7 +211,6 @@ export function computeAdaptiveChallengeRating(
   return canonicalClamp01(normalized);
 }
 
-/** Minimal structural session shape needed by `readLastChallengeRating`. */
 interface SessionWithDifficulty {
   readonly difficulty?: unknown;
 }

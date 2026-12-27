@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * UI capture harness — native screenshot + hierarchy evidence for the frontend.
- *
- * Campaign 023 recorded "headless `screencap` returns a constant blank frame"
- * as an operational limitation. Root cause: the project's ATD AVDs ship
- * `hw.gpu.enabled=no`. On a GPU-enabled AVD real frames are returned, so this
- * harness turns "the UI looks better" into reproducible evidence:
- *
- *   - navigates by deep link (`<scheme>://<route>`) and by tapping tab items,
- *   - wakes the screen first (a sleeping device screenshots black),
- *   - writes `<out>/<profile>/<theme>/<surface>.png` plus the matching
- *     uiautomator dump, and a manifest describing device, app, build SHA and
- *     exactly which surfaces were captured or skipped and why.
- *
- * Everything is emulator-local: adb only, no host mouse/keyboard (constitution
- * §28 / AGENTS.md host-interaction prohibition).
- *
- * Usage:
- *   node scripts/qa/ui-capture.mjs --out qa-artifacts/campaign024/after
- *   node scripts/qa/ui-capture.mjs --surfaces home,games --theme dark
- *   node scripts/qa/ui-capture.mjs --list
- *
- * Always pass QA_DEVICE (or --device) on a host with more than one attached
- * device: resolving "first device" can select someone else's emulator.
- *
- * Exit codes: 0 all requested surfaces captured · 1 a surface failed ·
- * 2 BLOCKED (no usable device / app not installed).
- */
-
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
@@ -38,11 +9,6 @@ import { resolvedThemeWitness } from './resolved-theme-witness.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 
-/** Surfaces captured by default, in capture order.
- *
- * `expects` lists the root testIDs that prove the route actually arrived.
- * A dropped deep link under a cold bundle would otherwise file a valid-looking
- * Home frame as evidence for a different surface (campaign 028). */
 const SURFACES = [
   { id: 'home', route: '/', settleMs: 2500, expects: ['home-title'] },
   { id: 'games', route: '/games', settleMs: 2000, expects: ['games-title'] },
@@ -52,9 +18,6 @@ const SURFACES = [
     settleMs: 2500,
     expects: ['game-detail-title', 'game-detail-loading', 'game-detail-error'],
   },
-  // Focused visual checks for distinct game and domain artwork; not part of the
-  // default 15-route matrix. The title prevents a stale Memory route from
-  // masquerading as an individually reviewed game detail.
   ...[
     ['odd-one-out', 'attention-odd-one-out', 'Odd One Out'],
     ['number-line', 'math-number-line-estimation', 'Number Line'],
@@ -122,9 +85,6 @@ const SURFACES = [
     settleMs: 3000,
     expects: ['progress-game-title', 'progress-game-loading', 'progress-game-error'],
   },
-  // These use actually played preview03 workout games. Keep the original
-  // Memory routes as empty-state witnesses; populated analytics need their
-  // own explicit route/state provenance rather than relabeling those frames.
   {
     id: 'progress-domain-attention',
     route: '/progress-domain?domain=Attention',
@@ -157,17 +117,9 @@ const SURFACES = [
   },
 ];
 
-/**
- * Display profiles. `size`/`density` override the emulator's own resolution;
- * `fontScale` drives the Android system font scale so dynamic-type behaviour
- * can be inspected, and `orientation` rotates the activity.
- */
 const PROFILES = {
   default: {},
   compact: { size: '720x1600', density: 320 },
-  // On the dedicated 1080px AVD, density-only profiles exercise 320dp and
-  // 720dp widths without resizing its framebuffer. Keep historical profiles
-  // intact; verify actual Activity dimensions in each capture witness.
   'compact-320': { density: 540 },
   'expanded-native': { density: 240 },
   expanded: { size: '1600x2560', density: 320 },
@@ -219,7 +171,6 @@ function parseArgs(argv) {
   return options;
 }
 
-/** Pick the first adb device in `device` state when none was named. */
 function resolveDevice(explicit) {
   const out = execFileSync('adb', ['devices'], { encoding: 'utf8' });
   const devices = out
@@ -236,13 +187,11 @@ function adb(device, args, options = {}) {
   return execFileSync('adb', ['-s', device, ...args], { encoding: options.binary ? 'buffer' : 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 30_000 });
 }
 
-/** Wake the device — a sleeping screen captures as solid black. */
 function wake(device) {
   try {
     adb(device, ['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
     adb(device, ['shell', 'wm', 'dismiss-keyguard']);
   } catch {
-    /* older images may not support dismiss-keyguard; the wake key is enough */
   }
 }
 
@@ -250,20 +199,13 @@ function sleep(ms) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
-/** Apply a display profile, returning the profile actually in effect. */
 function applyProfile(device, name, originalMotion = '1') {
   const profile = PROFILES[name];
   if (!profile) throw new Error(`Unknown profile: ${name}`);
   adb(device, ['shell', 'wm', 'reset']);
   if (profile.size) adb(device, ['shell', 'wm', 'size', profile.size]);
   if (profile.density) adb(device, ['shell', 'wm', 'density', String(profile.density)]);
-  // Profiles are applied independently, even when multiple profiles are
-  // captured under the same theme. Reset the inherited system font scale so
-  // `compact` after `font-scale-2` is genuinely compact/default text rather
-  // than a mislabeled 2x capture.
   adb(device, ['shell', 'settings', 'put', 'system', 'font_scale', profile.fontScale ?? '1.0']);
-  // RN's AccessibilityInfo reads this exact setting. Preserve the owner's
-  // starting value and restore it between profiles and at run exit.
   adb(device, ['shell', 'settings', 'put', 'global', 'transition_animation_scale',
     profile.reduceMotion ? '0' : originalMotion]);
   adb(device, [
@@ -287,33 +229,18 @@ function applyProfile(device, name, originalMotion = '1') {
   return profile;
 }
 
-/**
- * Restart the app so it starts fresh under the new display configuration.
- *
- * Changing `wm size`/`wm density` under a running activity restarts it while
- * the JS runtime keeps its already-initialised native handles; the app then
- * boots into its storage-error boundary (observed on the database module).
- * A cold start under the new profile is both realistic and deterministic, so
- * every profile switch is followed by a relaunch.
- */
 function relaunchApp(device, pkg) {
   try {
     adb(device, ['shell', 'am', 'force-stop', pkg]);
   } catch {
-    /* force-stop is best effort */
   }
   try {
-    // Resolve the app's launcher activity then start that component directly.
-    // Implicit `am start -p <package>` does not resolve on this AVD; Monkey's
-    // repeated launcher cycle exposed a system launcher ANR in the failed
-    // 076 final-matrix attempt. This avoids relying on the host desktop.
     const resolver = adb(device, ['shell', 'cmd', 'package', 'resolve-activity', '--brief',
       '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', pkg]);
     const component = resolver.split(/\r?\n/).map((line) => line.trim()).find((line) => line.startsWith(`${pkg}/`));
     if (!component) throw new Error(`No launcher activity for ${pkg}`);
     adb(device, ['shell', 'am', 'start', '-n', component]);
   } catch {
-    /* the deep link below still starts the activity */
   }
 }
 
@@ -324,13 +251,11 @@ function resetProfile(device, originalMotion = '1') {
   adb(device, ['shell', 'settings', 'put', 'global', 'transition_animation_scale', originalMotion]);
 }
 
-/** Switch the OS night mode (the app's default theme follows the system). */
 function applyTheme(device, theme) {
   if (theme !== 'light' && theme !== 'dark') throw new Error(`Unknown theme: ${theme}`);
   adb(device, ['shell', 'cmd', 'uimode', 'night', theme === 'dark' ? 'yes' : 'no']);
 }
 
-/** Deep-link a route; returns true when the activity started. */
 function openRoute(device, scheme, route, pkg) {
   try {
     const out = adb(device, [
@@ -375,7 +300,6 @@ function fileSha256(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
-/** Presence report for the testIDs a surface is expected to expose. */
 function testIdsPresent(xml, expected) {
   return expected.filter((id) => xml.includes(id));
 }
@@ -385,8 +309,6 @@ function appBuildInfo(device, pkg) {
     const dump = adb(device, ['shell', 'dumpsys', 'package', pkg]);
     const version = /versionName=([^\s]+)/.exec(dump)?.[1] ?? 'unknown';
     const updated = /lastUpdateTime=([^\n]+)/.exec(dump)?.[1]?.trim() ?? 'unknown';
-    // Hash the installed base APK itself; a source Git SHA alone does not
-    // identify the binary actually rendering a screenshot on this device.
     const apkPath = /package:([^\s]+)/.exec(adb(device, ['shell', 'pm', 'path', pkg]))?.[1];
     const apkSha256 = apkPath
       ? /^([a-f\d]{64})\b/.exec(adb(device, ['shell', 'sha256sum', apkPath]))?.[1] ?? null
@@ -397,15 +319,6 @@ function appBuildInfo(device, pkg) {
   }
 }
 
-/**
- * Wait until the app exposes a real, non-black frame.
- *
- * A freshly relaunched dev build spends several seconds on the Metro bundle
- * before any RN view exists, and a theme switch can leave the window black
- * for seconds after the tree mounts (Campaign 026 recapture). Both states
- * produced black screenshots filed as evidence, so batch start waits for a
- * mounted tree AND a non-uniform framebuffer.
- */
 async function waitForWarm(device, pkg, timeoutMs = 90_000) {
   const started = Date.now();
   let sawTree = false;
@@ -413,26 +326,17 @@ async function waitForWarm(device, pkg, timeoutMs = 90_000) {
     try {
       adb(device, ['shell', 'uiautomator', 'dump', '--compressed', '/sdcard/qa-warm.xml']);
       const xml = adb(device, ['shell', 'cat', '/sdcard/qa-warm.xml']);
-      // An ANR or launcher tree can expose text and colorful pixels too;
-      // only an app-owned foreground tree is a warm app frame.
       if (xml.includes(`package="${pkg}"`) && foregroundPackage(device) === pkg && /text="[^"]+"/.test(xml)) {
         sawTree = true;
         if (frameColorCount(device) > 2) return true;
       }
     } catch {
-      /* the dump tool can fail while the activity restarts; retry */
     }
     await sleep(3000);
   }
-  // Tree present but the frame never became visible: report it so the caller
-  // does not silently file the batch as valid.
   return sawTree ? 'tree-only' : false;
 }
 
-/**
- * Sample decoded screenshot pixels, excluding the system bars. A PNG of a
- * blank app viewport is not evidence just because the status icons have color.
- */
 function frameColorCount(device) {
   return contentColorCount(adb(device, ['exec-out', 'screencap', '-p'], { binary: true }));
 }
@@ -446,8 +350,6 @@ async function main() {
     }
     return;
   }
-  // An evidence run is immutable. A focused recapture must have a fresh --out,
-  // never silently replace an earlier complete matrix with one screenshot.
   const outRoot = resolve(ROOT, options.out);
   if (existsSync(outRoot) && readdirSync(outRoot).length > 0) {
     console.error(`[BLOCKED] ${outRoot} already contains evidence; choose a fresh --out`);
@@ -499,11 +401,6 @@ async function main() {
   for (const theme of options.themes) {
     applyTheme(device, theme);
     for (const profileName of options.profiles) {
-      // Stop before changing display configuration as well as before launch.
-      // A live tutorial activity can otherwise recreate during wm/font changes
-      // while the next route is being prepared. Native11 observed Games after a
-      // requested Home on compact→2x; keep the old activity stopped throughout
-      // configuration rather than racing its recreation with a new link.
       adb(device, ['shell', 'am', 'force-stop', options.pkg]);
       applyProfile(device, profileName, originalMotion);
       relaunchApp(device, options.pkg);
@@ -528,9 +425,6 @@ async function main() {
 
         const opened = openRoute(device, options.scheme, surface.route, options.pkg);
         await sleep(surface.settleMs + options.settleMs);
-        // 076 review fix: verify the app OWNS the foreground before
-        // capturing. A dropped deep link can leave the launcher in front;
-        // those frames are launcher evidence, never app evidence.
         const focus = foregroundPackage(device);
         if (focus !== options.pkg) {
           console.log(`FOREGROUND-MISS ${profileName}/${theme}/${surface.id} (${focus}) - cold retry`);
@@ -549,13 +443,6 @@ async function main() {
         wake(device);
         await sleep(400);
 
-        // A theme switch or a cold route can leave the app surface black for a
-        // few seconds after the hierarchy looks warm; retry the frame instead
-        // of filing a black screenshot as evidence (Campaign 026 recapture).
-        // Campaign 028 adds arrival verification: if the deep link was dropped
-        // (cold-bundle `onNewIntent` gap), the frame belongs to another route;
-        // retry once from a cold start so the URL becomes the initial intent,
-        // and record honestly when the surface never arrived.
         let bytes = 0;
         let contentColors = 0;
         let xmlBytes = 0;
@@ -566,9 +453,6 @@ async function main() {
         let hierarchyBracketed = false;
         let reopenedCold = false;
         const markers = surface.expects ?? [];
-        // Wait on observed readiness under a bounded deadline. Restarting an
-        // already loading route after two dumps restarts its database reads
-        // and can prevent it from ever settling on a slow emulator.
         const frameDeadline = Date.now() + 90_000;
         let captureAttempts = 0;
         for (; Date.now() < frameDeadline;) {
@@ -594,26 +478,19 @@ async function main() {
             await sleep(4000);
             continue;
           }
-          // A missing hierarchy dump is a dump failure, not route evidence:
-          // only judge arrival when the dump actually produced a tree.
           routeVerified = frame.ready;
           hierarchyBracketed = frame.ready;
           if (routeVerified) {
             break;
           }
           if (!reopenedCold && xmlBytes > 0 && !hasLoadingContent(xml)) {
-            // Cold-start retry: force-stop first so the URL is delivered as
-            // the initial intent rather than a droppable onNewIntent.
             try {
               adb(device, ['shell', 'am', 'force-stop', options.pkg]);
             } catch {
-              /* best effort */
             }
             openRoute(device, options.scheme, surface.route, options.pkg);
             reopenedCold = true;
           }
-          // This is a readiness poll, not an acceptance retry: no frame is
-          // accepted until its two settled hierarchies match exactly.
           await sleep(1500);
           wake(device);
           await sleep(600);
@@ -621,11 +498,6 @@ async function main() {
         const testIds = testIdsPresent(xml, ['home-title', 'tab-home', 'games-title', 'progress-window-selector', 'profile-identity']);
         const foregroundVerified = foregroundPackage(device) === options.pkg;
 
-        // A uniform screen is the failure mode this harness exists to detect:
-        // a blank frame, a lost app surface, or the storage-error boundary all
-        // mean "this evidence is invalid", never "this looks fine".
-        // Exception (076 review fix): on the dedicated recovery routes the
-        // recovery screen IS the expected content, not a masked shell.
         const recoverySurface =
           surface.id === 'storage-unavailable' || surface.id === 'bootstrap-recovery';
         const renderedErrorBoundary = /Storage Unavailable/.test(xml) && !recoverySurface;

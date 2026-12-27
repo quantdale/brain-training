@@ -1,10 +1,3 @@
-/**
- * Token-efficient custom `node:test` reporter.
- *
- * - On PASS: emits one concise summary line (`PASS  <N> tests (<M> files) in <T>s`).
- * - On FAIL: emits full failure diagnostics (file, test name, error message,
- *   expected/actual diff, and compact stack) followed by the summary line.
- */
 import path from 'node:path';
 
 function formatValue(val) {
@@ -55,8 +48,7 @@ export default async function* compactReporter(source) {
     }
 
     if (event.type === 'test:pass') {
-      // Only count leaf tests (subtests / non-suites). In node:test, parent
-      // `describe` / file-level wrappers emit `details.type === 'suite'`.
+      // INVARIANT: Only count leaf tests (`details.type !== 'suite'`) so parent describe wrappers are not double-counted.
       if (data.details?.type !== 'suite') {
         if (data.skip) {
           skipped += 1;
@@ -69,8 +61,7 @@ export default async function* compactReporter(source) {
     } else if (event.type === 'test:fail') {
       const isSuite = data.details?.type === 'suite';
       const errCode = data.details?.error?.code;
-      // Record leaf failures and suite-level/uncaught crashes (skip redundant
-      // outer suite wrappers whose only error is ERR_TEST_FAILURE from a child).
+      // INVARIANT: Skip redundant outer suite wrappers whose only error is child ERR_TEST_FAILURE.
       if (!isSuite || (errCode && errCode !== 'ERR_TEST_FAILURE')) {
         failed += 1;
         const relFile = data.file ? path.relative(process.cwd(), data.file) : '<unknown>';

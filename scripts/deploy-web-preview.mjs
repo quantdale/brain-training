@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Deploy the current branch's Expo web build to the dedicated
- * `quantdales-projects/brain-training` Vercel project and update the stable
- * reusable evaluation alias (`https://brain-training-mu.vercel.app`).
- *
- * Usage (from repo root):
- *   node scripts/deploy-web-preview.mjs
- *
- * Or from apps/mobile:
- *   npm run deploy:preview
- */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

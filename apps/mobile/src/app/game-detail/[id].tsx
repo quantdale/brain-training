@@ -1,19 +1,3 @@
-/**
- * Game detail — `/game-detail/[id]` (Living Painted Realm Chapter Page).
- *
- * Wrapped in `<BrioScreen scene="realm" realmArt={world.art}>` so the game's
- * painted Monument Valley biome fills the atmosphere, topped by a full-bleed
- * realm chapter banner (`world.art`), sculpted realm title badge
- * (`world.realmTitle`), gleaming mastery stars, frosted `<TactileCard>` panels
- * for Personal Best / Sessions / Accuracy / Mastery / History, and a bold
- * physical 3D `<TactileButton label="Play Game" />` tinted in `world.accent` /
- * `world.lip` (single-step launch with `skipIntro=1`).
- *
- * Preserves all DB queries, favorite reconciliation, hooks above the
- * unknown-game early return, accessibility contracts, and `game-detail-*`
- * testIDs.
- */
-
 import {
   ArrowLeft,
   ChevronRight,
@@ -73,7 +57,6 @@ import { isDifficultyLevel, type DifficultyLevel } from "@/sdk";
 import { gameHref } from "@/workout/routing";
 
 interface DetailData {
-  /** Load-time clock for relative-day formatting (set outside render). */
   nowMs: number;
   favorite: boolean;
   aggregate: {
@@ -83,7 +66,6 @@ interface DetailData {
     lastCompletedAt: number;
   } | null;
   recent: readonly unknown[];
-  /** Campaign 014: mastery evidence for this game (null ⇒ unplayed). */
   masteryInput: MasteryInput | null;
 }
 
@@ -125,15 +107,11 @@ export default function GameDetailScreen() {
   const rawDiff = Array.isArray(rawDifficulty) ? rawDifficulty[0] : rawDifficulty;
   const initialDifficulty: DifficultyLevel =
     typeof rawDiff === "string" && isDifficultyLevel(rawDiff) ? rawDiff : "normal";
-  // App-owned input envelope (Campaign 053): malformed or oversized ids never
-  // reach catalog lookup or persistence and fall through to the unknown-game
-  // fallback below.
+  // SAFETY: Reject malformed or oversized route ids before catalog lookup or persistence.
   const routeGameId = parseCanonicalGameId(id);
   const game =
     routeGameId === null ? undefined : getGameDefinition(routeGameId);
 
-  // Reload persisted data whenever the screen regains focus (e.g. after a
-  // played session pops back from the game route).
   const [refreshKey, setRefreshKey] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -153,8 +131,7 @@ export default function GameDetailScreen() {
   const routeDifficultyKey = `${routeGameId ?? ""}:${initialDifficulty}`;
   const [difficultyIdentity, setDifficultyIdentity] = useState(routeDifficultyKey);
   if (favoriteIdentity !== routeGameId) {
-    // Drop old identity state in this render, including A → B → A navigation
-    // while A's write is still pending. Its eventual callback is invalidated below.
+    // INVARIANT: Reset pending favorite state synchronously on routeGameId change so A -> B -> A cannot show stale state.
     setFavoriteIdentity(routeGameId);
     setFavoriteOverride(null);
     setToggleError(null);
@@ -165,7 +142,7 @@ export default function GameDetailScreen() {
   }
   const favoriteGeneration = useRef(0);
   useLayoutEffect(() => () => {
-    // Route parameter changes and unmount invalidate deferred mutation callbacks.
+    // INVARIANT: Increment generation on routeGameId change or unmount to discard in-flight favorite writes.
     favoriteGeneration.current += 1;
   }, [routeGameId]);
   const [showInformation, setShowInformation] = useState(false);
@@ -175,8 +152,7 @@ export default function GameDetailScreen() {
     : (loaded ? data.favorite : false);
   const retryLoad = useCallback(() => setRefreshKey((k) => k + 1), []);
 
-  // Hooks stay above the unknown-game early return so the hook count cannot
-  // change across navigations between valid and invalid ids.
+  // INVARIANT: Keep all hooks above the unknown-game early return so hook order never changes across navigations.
   const backAffordance = useSafeBackAffordance('/games', {
     back: 'Back',
     fallback: 'Games',
@@ -377,7 +353,6 @@ export default function GameDetailScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.column}>
-          {/* Full-Bleed Painted Realm Chapter Banner */}
           <View
             testID="game-detail-mastery"
             style={[
@@ -395,7 +370,6 @@ export default function GameDetailScreen() {
               accessibilityIgnoresInvertColors
               testID="game-detail-world"
             />
-            {/* Soft dark bottom veil for crisp white realm title & star readability */}
             <View style={styles.chapterTopScrim} />
             <View style={styles.chapterBottomScrim} />
 
@@ -502,7 +476,6 @@ export default function GameDetailScreen() {
             </View>
           </View>
 
-          {/* Frosted Identity, Bento Stats, Difficulty & Realm-Tinted 3D Play CTA */}
           <TactileCard
             padding={20}
             radius={24}
@@ -577,7 +550,6 @@ export default function GameDetailScreen() {
               </Text>
             ) : null}
 
-            {/* 3-Tile Personal Best / Sessions / Accuracy Bento Strip */}
             <View
               style={styles.bentoStrip}
               testID={showPlayedRecords ? "game-detail-records" : undefined}>
@@ -675,8 +647,6 @@ export default function GameDetailScreen() {
               </TactileCard>
             </View>
 
-            {/* Single-step standalone launch: difficulty chosen once here and
-                forwarded via ?difficulty=&skipIntro=1 */}
             <View style={styles.difficultyBlock} testID="game-detail-difficulty">
               <Text
                 style={[
@@ -919,7 +889,6 @@ export default function GameDetailScreen() {
   );
 }
 
-/** One clean tactile list row with tabular numeral right value. */
 function FactRow({
   label,
   value,

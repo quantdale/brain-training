@@ -1,10 +1,3 @@
-/**
- * Brain Training — Adventurer's Camp & Relic Vault.
- *
- * Handcrafted Monument Valley × Two Dots camp screen resting over the living
- * Starlit Observatory (Dark) and Sunlit Botanical Sanctuary (Light) backdrops,
- * with full SQLite preference persistence.
- */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import {
@@ -93,9 +86,6 @@ interface EvaluatedMilestone {
   readonly status: string;
 }
 
-/**
- * Tactile spring-animated toggle switch (zero web-console warnings).
- */
 function BrioToggle({
   value,
   onToggle,
@@ -202,8 +192,7 @@ export default function BrioYouScreen() {
   }, [d.ratings]);
 
   const evaluatedMilestones = useMemo<readonly EvaluatedMilestone[]>(() => {
-    // Lantern Keeper is a permanent honor keyed off `longestStreak` (>= 3),
-    // never revoked if a player later breaks their active streak.
+    // INVARIANT: Key Lantern Keeper off longestStreak so breaking an active streak never revokes the unlocked honor.
     const stats: BrioTrophyProgress = {
       totalSessions: d.totalSessions,
       streak: longestStreak,
@@ -283,7 +272,7 @@ export default function BrioYouScreen() {
     if (!settingsCtx || preferencesUnavailable || preferenceChangesBlocked()) return;
     settingsCtx.setSetting('sfx', next);
     if (next) {
-      // Enable synchronously before playing sample feedback so the tap cue is heard immediately.
+      // INVARIANT: Enable SFX synchronously before playSfx('tap') so the confirmation tone plays before React commits.
       liveAudioHaptics.setSfxEnabled(true);
       liveAudioHaptics.playSfx('tap');
     }
@@ -336,7 +325,6 @@ export default function BrioYouScreen() {
           { paddingBottom: Math.max(insets.bottom + 100, 118) },
         ]}>
         <View style={styles.column}>
-          {/* 1. Camp Header */}
           <View style={styles.headerRow}>
             <Text
               style={[
@@ -349,7 +337,6 @@ export default function BrioYouScreen() {
           </View>
 
           <BrioJournalReadState state={journal} testIDPrefix="profile">
-          {/* 2. Hero Explorer Pavilion Card */}
           <TactileCard
             padding={22}
             radius={24}
@@ -357,7 +344,6 @@ export default function BrioYouScreen() {
             borderColor={t.dark ? 'rgba(255, 214, 130, 0.24)' : 'rgba(217, 174, 112, 0.56)'}
             testID="brio-you-hero"
             style={styles.heroCard}>
-            {/* Top specular pavilion rim highlight */}
             <View
               style={[
                 styles.pavilionRim,
@@ -436,7 +422,6 @@ export default function BrioYouScreen() {
               </View>
             </View>
 
-            {/* 3 Gleaming Stat Crystals */}
             <View style={styles.statsRow} testID="brio-you-stats">
               <View
                 style={[
@@ -554,7 +539,6 @@ export default function BrioYouScreen() {
             </View>
           </TactileCard>
 
-          {/* 3. Relic Trophy Vault */}
           <View style={styles.sectionHeaderRow}>
             <Text
               style={[
@@ -683,7 +667,6 @@ export default function BrioYouScreen() {
             })}
           </View>
 
-          {/* 4. Treasure Vault & Streak Shields Portal */}
           <TactileCard
             onPress={() => navigateTo('/rewards')}
             padding={16}
@@ -775,7 +758,6 @@ export default function BrioYouScreen() {
           </TactileCard>
 
           </BrioJournalReadState>
-          {/* 5. Game World Settings */}
           <View style={styles.sectionHeaderRow}>
             <Text
               style={[
@@ -806,7 +788,6 @@ export default function BrioYouScreen() {
             backgroundColor={t.cardGlassStrong}
             testID="brio-studio-settings"
             style={styles.settingsCard}>
-            {/* World Sky (Appearance) 3-way tactile segmented pill */}
             <View
               style={[
                 styles.settingsBlock,
@@ -894,7 +875,6 @@ export default function BrioYouScreen() {
               </View>
             </View>
 
-            {/* Sound Effects */}
             <View
               style={[
                 styles.settingsRow,
@@ -927,7 +907,6 @@ export default function BrioYouScreen() {
               />
             </View>
 
-            {/* Haptic Feedback */}
             <View
               style={[
                 styles.settingsRow,
@@ -960,7 +939,6 @@ export default function BrioYouScreen() {
               />
             </View>
 
-            {/* Reduce Motion */}
             <View
               style={[
                 styles.settingsRow,
@@ -1008,7 +986,6 @@ export default function BrioYouScreen() {
               />
             </View>
 
-            {/* Backups & Data */}
             <Pressable
               onPress={() => navigateTo('/data-management')}
               accessibilityRole="button"
@@ -1042,7 +1019,6 @@ export default function BrioYouScreen() {
               <ChevronRight size={17} color={t.inkMuted} strokeWidth={2} />
             </Pressable>
 
-            {/* About Brain Training */}
             <Pressable
               onPress={() => navigateTo('/about')}
               accessibilityRole="button"
@@ -1079,7 +1055,6 @@ export default function BrioYouScreen() {
         </View>
       </ScrollView>
 
-      {/* Relic Inspection Modal */}
       <Modal
         visible={inspected !== null}
         transparent
@@ -1095,7 +1070,6 @@ export default function BrioYouScreen() {
           />
           {inspected ? (
             <View style={styles.modalColumn}>
-              {/* Top-Right Close Button */}
               <View
                 style={[
                   styles.modalTopBar,
@@ -1118,7 +1092,6 @@ export default function BrioYouScreen() {
                 </BrioPressable>
               </View>
 
-              {/* Centered Floating Relic Showcase */}
               <View style={styles.modalStage}>
                 <FloatingBob amplitude={4} duration={3400}>
                   <View
@@ -1226,7 +1199,6 @@ export default function BrioYouScreen() {
                 </TactileCard>
               </View>
 
-              {/* Footer Close Action */}
               <View
                 style={[
                   styles.modalFooter,
@@ -1260,7 +1232,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 
-  /* Camp Header */
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1273,7 +1244,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
 
-  /* Hero Explorer Pavilion Card */
   heroCard: {
     gap: 18,
     position: 'relative',
@@ -1380,7 +1350,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Section Header */
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1406,7 +1375,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Relic Trophy Vault 2-Column Grid */
   milestoneGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1471,7 +1439,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Treasure Vault & Streak Shields Portal */
   rewardsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1532,7 +1499,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 
-  /* Game World Settings */
   settingsCard: {
     overflow: 'hidden',
   },
@@ -1609,7 +1575,6 @@ const styles = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(15, 23, 42, 0.18)',
   },
 
-  /* Relic Inspection Modal */
   modalRoot: {
     flex: 1,
     paddingHorizontal: 24,

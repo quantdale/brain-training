@@ -1,61 +1,4 @@
 #!/usr/bin/env node
-/**
- * verify-artifacts.mjs — INDEPENDENT artifact-integrity verifier CLI
- * (Campaign 080, P1-C + F-080-NEW-001 + F-080-NEW-002).
- *
- * This file is deliberately THIN. All verification semantics, the build-scope
- * policy and — critically — the exit contract live in `artifact-integrity.mjs`,
- * which is a pure, unit-tested module. The CLI parses arguments, reads ledgers,
- * prints, and calls `process.exit(deriveVerificationExitCode(...))`. There is no
- * second, divergent verdict/exit expression anywhere (the historical defect was
- * exactly such a second expression).
- *
- * Why independent verification exists: the old contract "verified" an artifact
- * by comparing `expectedSha1` to `sha1` — two values copied out of the SAME
- * untrusted record — and `expectedSha1` was never written, so the check could
- * not fire. This verifier reads each artifact from disk, recomputes its digest
- * FROM THE REAL BYTES, and compares that to what the ledger recorded.
- *
- * Evidence modes
- * --------------
- *   --mode local     Local runtime certification. Mandatory artifacts must
- *                    exist and hash to their recorded digest. Missing or
- *                    unreadable mandatory evidence = BLOCKED (nonzero exit).
- *   --mode portable  Portable evidence verification (DEFAULT). Git-ignored
- *                    native evidence is legitimately absent from a fresh
- *                    checkout, so absence is NOT_VERIFIABLE — never a pass and
- *                    never a false failure. Everything checkable is checked.
- *   --mode source    Source-level fixture testing. Artifact presence is
- *                    advisory; structure, binding and digests of present
- *                    artifacts are still validated. A source-mode pass is NEVER
- *                    native certification and must not be cited as such.
- *
- * Build scope
- * -----------
- *   --build-scope single   (DEFAULT) Single-build certification. Every
- *                          certifying run must belong to ONE actual build, bound
- *                          by source SHA + APK SHA-256 + package identity +
- *                          versionName + versionCode. Mixed-build evidence FAILS.
- *   --build-scope archive  Multi-build archive verification. Runs are
- *                          partitioned by build identity and every partition is
- *                          verified; the result explicitly does NOT describe the
- *                          current application revision.
- *
- * Exit contract (authoritative definition: deriveVerificationExitCode)
- * ------------------------------------------------------------------
- *   0  PASS and nothing else. A strict request cannot loosen this.
- *   1  FAIL, BLOCKED, NOT_VERIFIABLE, NO_EVIDENCE, or any non-PASS verdict —
- *      with or without --strict. A verification tool never reports process
- *      success for an unverified mandatory certification requirement.
- *   2  usage error or malformed/unreadable input ledger.
- *
- * Usage:
- *   node scripts/qa/verify-artifacts.mjs <ledger.json> [more.json ...]
- *        [--mode local|portable|source] [--build-scope single|archive]
- *        [--capture-receipts INDEX] [--build-manifest FILE]
- *        [--expected-git-sha SHA] [--expected-apk-sha256 SHA256]
- *        [--strict] [--json OUT] [--verbose]
- */
 'use strict';
 
 import fs from 'node:fs';
@@ -76,16 +19,20 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-const USAGE = 'usage: verify-artifacts.mjs <ledger.json> [...] [--mode local|portable|source] [--build-scope single|archive] [--capture-receipts INDEX] [--build-manifest FILE] [--expected-git-sha SHA] [--expected-apk-sha256 SHA256] [--strict] [--json OUT] [--verbose]';
+function printUsage(toError = false) {
+  if (toError) {
+    console.error(`usage: verify-artifacts.mjs <ledger.json> [...] [--mode local|portable|source] [--build-scope single|archive] [--capture-receipts INDEX] [--build-manifest FILE] [--expected-git-sha SHA] [--expected-apk-sha256 SHA256] [--strict] [--json OUT] [--verbose]`);
+  } else {
+    console.log(`usage: verify-artifacts.mjs <ledger.json> [...] [--mode local|portable|source] [--build-scope single|archive] [--capture-receipts INDEX] [--build-manifest FILE] [--expected-git-sha SHA] [--expected-apk-sha256 SHA256] [--strict] [--json OUT] [--verbose]`);
+  }
+}
 
-/** Print usage to stderr and exit 2 (usage/malformed-input class). */
 function usageError(message) {
   if (message) console.error(`[verify-artifacts] ${message}`);
-  console.error(USAGE);
+  printUsage(true);
   process.exit(2);
 }
 
-// --- args ------------------------------------------------------------------
 const argv = process.argv.slice(2);
 const inputs = [];
 let mode = EvidenceMode.PORTABLE;
@@ -127,14 +74,13 @@ for (let i = 0; i < argv.length; i++) {
     if (!out) usageError('--json requires a path');
     jsonOut = path.resolve(out);
   } else if (a === '-h' || a === '--help') {
-    console.log(USAGE);
+    printUsage(false);
     process.exit(0);
   } else if (a.startsWith('-')) usageError(`unknown option '${a}'`);
   else inputs.push(path.resolve(a));
 }
 if (inputs.length === 0) usageError('no ledger supplied');
 
-// --- load ------------------------------------------------------------------
 const runs = [];
 for (const file of inputs) {
   let doc;
@@ -144,9 +90,7 @@ for (const file of inputs) {
     console.error(`[verify-artifacts] unreadable input ${file}: ${e.message}`);
     process.exit(2);
   }
-  // A ledger is either a bare run array or `{ runs: [...] }`. Anything else is
-  // malformed input (exit 2) rather than a verdict — the verifier must not
-  // invent an empty-but-successful evidence set out of a wrong document shape.
+  // INVARIANT: Reject non-array/non-{runs} ledgers with exit 2 instead of treating them as empty evidence.
   let list = null;
   if (Array.isArray(doc)) list = doc;
   else if (doc !== null && typeof doc === 'object' && Array.isArray(doc.runs)) list = doc.runs;
@@ -156,15 +100,13 @@ for (const file of inputs) {
   }
   const quarantinedLedger = isQuarantinedLedger(file, doc);
   for (const r of list) {
-    // Keep malformed entries intact for explicit rejection by run-shape policy;
-    // never filter null/primitive entries into a partial successful ledger.
+    // INVARIANT: Preserve malformed run entries verbatim so run-shape validation rejects them explicitly.
     runs.push(quarantinedLedger && r && typeof r === 'object' && !Array.isArray(r)
       ? { ...r, _quarantined: true }
       : r);
   }
 }
 
-// --- verify ----------------------------------------------------------------
 let result;
 try {
   if (buildManifestFile) {
@@ -206,9 +148,7 @@ if (c.verifiedLegacy) {
   console.log(`  note: ${c.verifiedLegacy} artifact(s) verified against legacy SHA-1 digests (pre SHA-256 policy) — real evidence, graded lower`);
 }
 
-// Strict mode is a *statement of intent*, not the only failing path: the exit
-// code is derived by the single authoritative function and is nonzero for every
-// verdict except a genuine PASS.
+// INVARIANT: Exit code is always derived via deriveVerificationExitCode (0 only on genuine PASS).
 if (strict && result.verdict !== VerificationVerdict.PASS) {
   console.error(`[verify-artifacts] strict certification requested — '${result.verdict}' is not certification success`);
 }

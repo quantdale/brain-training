@@ -1,12 +1,3 @@
-/**
- * `GamePosterTile` — the Atelier catalog grid tile (change 087).
- *
- * Flat-2D game cover artwork sits in a rounded frame above a quiet plinth:
- * game title, optional favorite indicator, and a 5-dot mastery progression bar.
- * Full domain and mastery semantics remain exposed in the tile's accessible
- * name for screen readers.
- */
-
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';

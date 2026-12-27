@@ -1,11 +1,3 @@
-/**
- * Per-domain drill-down — `/progress-domain?domain=...` (Atelier Light & Dark).
- *
- * Shows one cognitive domain's flat-2D emblem, canonical rating, window-scoped
- * stats, rating trend, available metric trends, emerald activity heatmap,
- * contributing games (via `resolveGameMetadata`), and recent sessions.
- */
-
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -79,7 +71,6 @@ function load(db: AppDatabase): Promise<ProgressSnapshot> {
   return loadProgressSnapshot(db, Date.now());
 }
 
-/** Sessions whose game's primary or secondary domain matches. */
 function sessionsForDomain(
   sessions: readonly GameSessionRecord[],
   domain: string,

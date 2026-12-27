@@ -1,12 +1,3 @@
-// Compute the matched before/after pairs for the 076 visual evidence package.
-//
-// ROUTES:  before/ (20 captures on d631ab9a)  <->  final-matrix-de6c5fcd (90 on de6c5fcd)
-// GAMES:   before-captures/ (272 states on d631ab9a)  <->  076-f current-device/ (42 rows on the
-//          artifact named by each row's review.md)
-//
-// A pair MATCHES only when the surface key (route, or game+state) and the profile/theme
-// are the same. Pairs with no counterpart are reported as after-only or before-only;
-// nothing is inferred, and no synthetic before state is created.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,16 +8,14 @@ const beforeRoutes = JSON.parse(fs.readFileSync(path.join(EV, 'before/index.json
 const matrix = JSON.parse(fs.readFileSync(path.join(EV, 'final-matrix-de6c5fcd/captures.json'), 'utf8'));
 const beforeGames = JSON.parse(fs.readFileSync(path.join(EV, 'before-captures/index.json'), 'utf8'));
 
-// --- normalise a route path into a comparable key -----------------------------
 const normRoute = (p) => {
   let s = String(p).replace(/\\/g, '/').replace(/\.(png|xml|txt)$/i, '');
-  // font-scale-2 (historical) and fs2 (matrix) are the same profile.
   s = s.replace(/^font-scale-2\//, 'fs2/');
   s = s.replace(/^default\//, 'default/');
   return s;
 };
 
-const afterRouteKey = new Map(); // key -> file
+const afterRouteKey = new Map();
 for (const s of matrix.surfaces) {
   const m = /^([a-z0-9]+)-(.+)-(light|dark)$/i.exec(s.name);
   if (!m) continue;
@@ -50,11 +39,8 @@ for (const [key, file] of afterRouteKey) {
 }
 const routeBeforeOnly = beforeRoutes.images.filter((i) => !afterRouteKey.has(normRoute(i.file)));
 
-// --- games -------------------------------------------------------------------
-// Before game states are named `<prefix>-<game>-<state>` where prefix is `base` for
-// board states and absent for tutorial captures.
 const GAME_STATES = ['tutorial', 'tutorial-solved', 'tutorial-stuck', 'active', 'pause', 'result', 'feedback'];
-const beforeGameStates = new Map(); // game -> state -> file
+const beforeGameStates = new Map();
 for (const img of beforeGames.images) {
   const b = path.basename(img.file).replace(/\.png$/i, '');
   for (const st of GAME_STATES) {

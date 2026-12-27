@@ -1,9 +1,3 @@
-/**
- * ErrorBoundary — class component that catches render/lifecycle errors in its
- * subtree and shows a fallback UI with a "Try Again" reset button.
- *
- * Used at the game route level so a crash in any game screen is contained.
- */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,14 +9,12 @@ import { Radii, Spacing } from '@/constants/theme';
 export interface ErrorBoundaryProps {
   fallback?: ReactNode;
   onError?: (error: Error, info: ErrorInfo) => void;
-  /** Refresh caller-owned failed resources before remounting the subtree. */
   onRetry?: () => void;
   children: ReactNode;
 }
 
 interface ErrorBoundaryState {
   hasError: boolean;
-  /** Incremented on retry so the crashed subtree remounts fresh (task 10.5). */
   resetKey: number;
 }
 
@@ -34,12 +26,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Preserve diagnostic context for the consumer (e.g. game id, stack,
-    // component stack) so retry never silently discards the failure.
     this.props.onError?.(error, info);
-    // Screen readers get no DOM mutation cue from the default fallback swap,
-    // so announce it explicitly (only for our own fallback; a custom fallback
-    // owns its own UX).
     if (!this.props.fallback) {
       AccessibilityInfo.announceForAccessibility(
         'Something went wrong. An unexpected error occurred.',
@@ -47,12 +34,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   }
 
-  /**
-   * Retry resets the error state AND bumps the reset key. The key forces a
-   * fresh mount of the previously-crashed subtree (a new key = a new
-   * component identity) rather than re-rendering the same still-mounted
-   * crashing component. Persisted progression is untouched.
-   */
+  // INVARIANT: Incrementing resetKey forces a fresh subtree mount on retry instead of reusing the crashed instance; persisted progression stays untouched.
   private handleReset = () => {
     this.props.onRetry?.();
     this.setState((prev) => ({ hasError: false, resetKey: prev.resetKey + 1 }));
@@ -88,8 +70,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       );
     }
 
-    // Key the wrapper so a retry remounts the subtree instead of reusing the
-    // crashed component instance. `flex: 1` keeps the wrapper layout-neutral.
     return (
       <View key={this.state.resetKey} style={styles.container}>
         {this.props.children}

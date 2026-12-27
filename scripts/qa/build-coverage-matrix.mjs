@@ -1,4 +1,3 @@
-// One row per filed surface slot; uncertain themes never count as matched.
 import fs from 'node:fs';
 import { EV } from './theme-evidence.mjs';
 const gallery = JSON.parse(fs.readFileSync(EV + '/matched-gallery.json', 'utf8'));

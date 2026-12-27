@@ -28,7 +28,7 @@ import { Platform, type TextStyle } from 'react-native';
 // `Fonts` below. Kept out of the native/test bundles (jest has no CSS
 // transform, so a static import would break the test pipeline).
 if (Platform.OS === 'web') {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- load web CSS lazily so native and Node test bundles never parse CSS
   require('@/global.css');
 }
 

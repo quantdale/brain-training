@@ -74,7 +74,6 @@ describe('SDK RNG & seed determinism', () => {
     const hashed = canonicalSeedToNumber('workout::2026-08-21::0');
     assert.equal(hashed, canonicalSeedToNumber('workout::2026-08-21::0'));
     assert.ok(Number.isSafeInteger(hashed) && hashed >= 0);
-    // Overflow beyond MAX_SAFE_INTEGER falls back to deterministic FNV-1a hash
     const huge = canonicalSeedToNumber('99999999999999999999999999');
     assert.ok(Number.isSafeInteger(huge) && huge >= 0);
   });
@@ -125,7 +124,7 @@ describe('SDK SessionLifecycle state machine', () => {
     assert.throws(() => lifecycle.complete(), IllegalTransitionError);
 
     lifecycle.start();
-    now = 500; // clock moves backwards
+    now = 500;
     assert.equal(lifecycle.elapsedMs(), 0);
     lifecycle.pause();
     assert.equal(lifecycle.elapsedMs(), 0);
@@ -141,25 +140,21 @@ describe('SDK Adaptive staircase', () => {
     let state = createStaircaseState(2, { maxTier: 4, rule: '2-up-1-down' });
     assert.equal(state.level, 2);
 
-    // 1 pass is not enough to step up
     state = stepStaircase(state, true);
     assert.equal(state.level, 2);
     assert.equal(state.consecutivePasses, 1);
 
-    // 2nd consecutive pass steps up and resets consecutivePasses
     state = stepStaircase(state, true);
     assert.equal(state.level, 3);
     assert.equal(state.consecutivePasses, 0);
     assert.equal(state.lastDirection, 'up');
     assert.equal(state.reversals, 0);
 
-    // 1 failure immediately steps down and records a reversal
     state = stepStaircase(state, false);
     assert.equal(state.level, 2);
     assert.equal(state.lastDirection, 'down');
     assert.equal(state.reversals, 1);
 
-    // Clamps at minLevel = 0
     state = stepStaircase(stepStaircase(stepStaircase(state, false), false), false);
     assert.equal(state.level, 0);
   });
@@ -188,7 +183,7 @@ describe('SDK Adaptive staircase', () => {
 describe('SDK Seen-Item LRU deck', () => {
   it('exhausts unseen items before recycling oldest-seen items and respects capacity', () => {
     const pool = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
-    const seen = ['b', 'd', 'b']; // oldest -> newest after dedup: d, b
+    const seen = ['b', 'd', 'b'];
     const ordered = orderUnseenFirst(pool, seen, createRng('deck-1'));
     const unseenPrefix = ordered.slice(0, 3).map((x) => x.id).sort();
     assert.deepEqual(unseenPrefix, ['a', 'c', 'e']);
@@ -233,7 +228,6 @@ describe('SDK Version packing & module contracts', () => {
     assert.ok(v123 < v1100 && v1100 < v200);
     assert.equal(unpackVersion(v123), '1.2.3');
     assert.equal(unpackVersion(v1100), '1.10.0');
-    // Clamping prevents minor/patch overflow from corrupting major ordering
     assert.ok(packVersion('1.1200.0') < packVersion('2.0.0'));
 
     assert.throws(() => packVersion('1.2.x'), /not a version/);

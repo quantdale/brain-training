@@ -1,12 +1,3 @@
-/**
- * Today's Spotlight card (Campaign 014 W3/W6; Campaign 024 kit rebuild;
- * Campaign 026 identity rebuild): the deterministic daily featured challenge.
- *
- * Self-contained data seam — one bounded session-count read for completion
- * state; selection itself is pure/offline. The card wears the warning/amber
- * identity (the "daily featured" beat) with a code-native spark mark, so it
- * reads as a distinct moment rather than another library row.
- */
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";

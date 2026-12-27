@@ -1,20 +1,3 @@
-/**
- * Single shared semantic-version packer for integer DB columns
- * (`game_sessions.game_version`, `generator_version`, `scoring_version`).
- *
- * Per-game `versionToNumber` helpers delegate here so every game uses the
- * exact same order-preserving encoding in a shared table.
- *
- * Absent versions (`null`/`undefined`) are accepted because
- * `GameDefinition.generatorVersion` is `null` for non-procedural games
- * (curated packs, validated templates), while the DB column is `NOT NULL`;
- * absent versions map to {@link ABSENT_VERSION_NUMBER}.
- *
- * Full version strings always travel with raw results and diagnostic
- * metadata (constitution §21), so the packed integer is a sortable index,
- * not the provenance record of record.
- */
-
 import type { GameDefinition } from './types/game-definition';
 
 /**
@@ -28,7 +11,7 @@ import type { GameDefinition } from './types/game-definition';
  */
 export const ABSENT_VERSION_NUMBER = 0;
 
-/** Multipliers, named so the packing is readable at the call sites. */
+// INVARIANT: Base-1000 multipliers with 0..999 component clamps keep packed versions collision-free and strictly sortable.
 const MAJOR = 1_000_000;
 const MINOR = 1_000;
 const PATCH = 1;
@@ -51,10 +34,7 @@ export function packVersion(version: GameDefinition['generatorVersion'] | string
   if (version === null || version === undefined || version === '') {
     return ABSENT_VERSION_NUMBER;
   }
-  // Anchored and strict on numeric parts while allowing a semver
-  // prerelease/build suffix so inputs like `1.0.0-beta` parse cleanly instead
-  // of producing NaN for a `NOT NULL INTEGER` column. Non-numeric parts
-  // (e.g. `1.2.x`) are rejected rather than silently coerced.
+  // INVARIANT: Require numeric major[.minor[.patch]] while allowing semver suffixes so malformed strings throw instead of producing NaN in NOT NULL INTEGER columns.
   const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+].*)?$/.exec(version);
   if (match === null) {
     throw new Error(

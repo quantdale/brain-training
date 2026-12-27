@@ -1,11 +1,4 @@
 /**
- * Canonical numeric helpers shared by game modules and the rating pipeline.
- *
- * Games previously re-implemented these locally; the SDK is the single source
- * so the normalized-score clamp and seed mapping cannot drift between games.
- */
-
-/**
  * Clamp to [0, 1] — the canonical normalized-performance scale.
  *
  * Invariant: `NormalizedPerformance.value` is persisted and later drives XP

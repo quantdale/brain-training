@@ -1,4 +1,3 @@
-// Confirm both task ledgers are internally consistent after the correction pass.
 import fs from 'node:fs';
 const NL = String.fromCharCode(10);
 const count = (p, box) => fs.readFileSync(p, 'utf8').split(NL).filter((l) => l.startsWith(`- [${box}] `)).length;
@@ -12,9 +11,6 @@ const open = fs.readFileSync(P, 'utf8').split(NL).filter((l) => l.startsWith('- 
 console.log('\nopen parent tasks:');
 for (const l of open) console.log('  ' + l.slice(0, 72));
 
-// A claim is only stale if it is present WITHOUT its dated correction
-// immediately following it. The corrections append rather than replace, so the
-// original claim stays visible as history and must remain present.
 const stale = [];
 const text = fs.readFileSync(F, 'utf8');
 const adjacent = (claim, marker) => {

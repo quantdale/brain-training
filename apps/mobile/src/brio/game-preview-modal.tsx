@@ -1,15 +1,3 @@
-/**
- * Brain Training — Tactile Tile-to-Center Expanding Game Preview Modal.
- *
- * Monument Valley × Two Dots studio craft:
- *  - Expands smoothly from the tapped/long-pressed Worlds tile (`originRect`)
- *    into a sculpted frosted glass overlay card without leaving Worlds or
- *    losing scroll position, and collapses back toward its origin on close.
- *  - Stays open after finger lift (220ms backdrop release guard) and dismisses
- *    effortlessly via backdrop tap, top-right X orb, Android back, or Web Esc.
- *  - Uses non-nested sibling backdrop & card layout for zero React Native Web
- *    nested-button warnings.
- */
 import * as Haptics from 'expo-haptics';
 import { ChevronRight, Play, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -73,7 +61,6 @@ export interface GamePreviewModalProps {
   readonly game: GameDefinition | null;
   readonly originRect: TileOriginRect | null;
   readonly playedSessions: number;
-  /** Real mastery summary computed by `computeMastery()` in `@/mastery/engine`. */
   readonly mastery?: MasterySummary | null;
   readonly realmRating?: number;
   readonly onClose: () => void;
@@ -86,7 +73,6 @@ function fireLightHaptic(enabled: boolean): void {
   try {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   } catch {
-    // Ignore unsupported haptic environments.
   }
 }
 
@@ -130,8 +116,7 @@ export function GamePreviewModal({
   const { reduceAnimations: reduced } = useReducedMotionSetting();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-  // Keep local snapshots so the modal can animate smoothly back toward its
-  // originating tile before unmounting.
+  // INVARIANT: Snapshot props locally while closing so the modal animates back toward its origin tile before unmounting.
   const [renderedGame, setRenderedGame] = useState<GameDefinition | null>(game);
   const [renderedRect, setRenderedRect] = useState<TileOriginRect | null>(originRect);
   const [renderedSessions, setRenderedSessions] = useState<number>(playedSessions);
@@ -231,7 +216,6 @@ export function GamePreviewModal({
     [onClose, progress, reduced],
   );
 
-  // Sync incoming `game` prop with local animated lifecycle.
   useEffect(() => {
     if (game) {
       if (renderedGameIdRef.current !== game.id) {
@@ -241,7 +225,6 @@ export function GamePreviewModal({
         progress.stopAnimation();
         progress.setValue(0);
       } else if (closingRef.current) {
-        // Re-opened the same game while a close animation was still in flight.
         openedAtRef.current = Date.now();
         runOpenAnimation();
       } else if (openedAtRef.current === 0) {
@@ -255,7 +238,6 @@ export function GamePreviewModal({
     }
   }, [game, progress, runCloseAnimation, runOpenAnimation]);
 
-  // Kick off the tile-to-center expansion once the Modal mounts for a game.
   const activeGameId = renderedGame?.id ?? null;
   useEffect(() => {
     if (!activeGameId) return;
@@ -263,7 +245,6 @@ export function GamePreviewModal({
     runOpenAnimation();
   }, [activeGameId, haptics, runOpenAnimation]);
 
-  // Gentle breathing pulse for the "LIVE PREVIEW" status dot while open.
   useEffect(() => {
     if (!activeGameId || reduced) {
       liveDotPulse.setValue(0.6);
@@ -296,7 +277,7 @@ export function GamePreviewModal({
   }, [haptics, renderedGame, runCloseAnimation]);
 
   const handleBackdropPress = useCallback(() => {
-    // Ignore thumb-lift taps immediately after a long-press opens the preview.
+    // INVARIANT: Guard backdrop dismiss for BACKDROP_OPEN_GUARD_MS so releasing a long-press thumb does not immediately close the modal.
     if (Date.now() - openedAtRef.current < BACKDROP_OPEN_GUARD_MS) return;
     handleClose();
   }, [handleClose]);
@@ -330,7 +311,6 @@ export function GamePreviewModal({
     onDetails(targetId);
   }, [haptics, onClose, onDetails, progress, renderedGame]);
 
-  // Close cleanly on Escape key on web.
   useEffect(() => {
     if (Platform.OS !== 'web' || !activeGameId) return;
     const win = globalThis as unknown as {
@@ -467,7 +447,7 @@ export function GamePreviewModal({
       statusBarTranslucent
       onRequestClose={handleClose}>
       <View style={styles.root}>
-        {/* Sibling 1: Full-bleed frosted dismiss backdrop (not wrapping card) */}
+        {/* INVARIANT: Keep dismiss backdrop as a sibling of the modal card to avoid nested buttons on React Native Web. */}
         <Pressable
           testID="game-preview-backdrop"
           accessibilityRole="button"
@@ -488,7 +468,6 @@ export function GamePreviewModal({
           />
         </Pressable>
 
-        {/* Sibling 2: Centered expanding studio card */}
         <View
           style={[
             styles.centerHost,
@@ -510,7 +489,6 @@ export function GamePreviewModal({
                 transform: [{ translateX }, { translateY }, { scale }],
               },
             ]}>
-            {/* Top 3px luminous realm accent bar */}
             <View
               style={[
                 styles.topAccentBar,
@@ -522,7 +500,6 @@ export function GamePreviewModal({
               bounces={false}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.cardScrollContent}>
-              {/* Live Animated Gameplay Stage (196px) */}
               <View
                 style={[
                   styles.stageContainer,
@@ -533,7 +510,6 @@ export function GamePreviewModal({
                       : hexAlpha(world.accent, 0.18),
                   },
                 ]}>
-                {/* Soft painted realm artwork wash */}
                 <Image
                   source={world.art}
                   resizeMode="cover"
@@ -541,7 +517,6 @@ export function GamePreviewModal({
                   style={styles.stageArtwork}
                   accessibilityIgnoresInvertColors
                 />
-                {/* Rich tinted veil keeping live game geometry crisp */}
                 <View
                   style={[
                     StyleSheet.absoluteFill,
@@ -566,7 +541,6 @@ export function GamePreviewModal({
                   ]}
                 />
 
-                {/* Live Animated Gameplay Preview */}
                 <View style={[styles.stageCanvas, { pointerEvents: 'none' }]}>
                   <GamePreviewStage
                     gameId={renderedGame.id}
@@ -576,7 +550,6 @@ export function GamePreviewModal({
                   />
                 </View>
 
-                {/* Floating top-left LIVE PREVIEW pill */}
                 <View
                   style={[
                     styles.liveBadge,
@@ -623,7 +596,6 @@ export function GamePreviewModal({
                   </Text>
                 </View>
 
-                {/* Floating top-right X close orb */}
                 <Pressable
                   testID="game-preview-close"
                   accessibilityRole="button"
@@ -654,9 +626,7 @@ export function GamePreviewModal({
                 </Pressable>
               </View>
 
-              {/* Content Body */}
               <View style={styles.body}>
-                {/* Realm pill + Mechanic verb chip */}
                 <View style={styles.chipRow}>
                   <View
                     style={[
@@ -730,7 +700,6 @@ export function GamePreviewModal({
                   ) : null}
                 </View>
 
-                {/* Title */}
                 <Text
                   style={[
                     styles.title,
@@ -739,7 +708,6 @@ export function GamePreviewModal({
                   {renderedGame.name}
                 </Text>
 
-                {/* Gameplay overview */}
                 <Text
                   style={[
                     styles.overview,
@@ -748,9 +716,7 @@ export function GamePreviewModal({
                   {overviewText}
                 </Text>
 
-                {/* Compact 3-pill studio metadata strip */}
                 <View style={styles.metaStrip}>
-                  {/* Pill 1: Mastery stars */}
                   <View
                     testID="game-preview-mastery"
                     accessible
@@ -786,7 +752,6 @@ export function GamePreviewModal({
                     </View>
                   </View>
 
-                  {/* Pill 2: Sessions */}
                   <View
                     style={[
                       styles.metaPill,
@@ -813,7 +778,6 @@ export function GamePreviewModal({
                     </Text>
                   </View>
 
-                  {/* Pill 3: Focus skills */}
                   <View
                     style={[
                       styles.metaPill,
@@ -842,7 +806,6 @@ export function GamePreviewModal({
                   </View>
                 </View>
 
-                {/* Action Footer */}
                 <View style={styles.footer}>
                   <TactileButton
                     testID="game-preview-play-btn"

@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * data-management-journey.mjs — Campaign 080 Phase D: native backup/restore
- * qualification on the controlled emulator (isolated synthetic QA profile).
- *
- * Journey:
- *   baseline (DB + full app-data anchor) -> data-management screen -> export
- *   -> backup envelope validation (format/schema/checksum/manifest vs DB) ->
- *   failure matrix (malformed / truncated / bad schema / invalid values) with
- *   state-invariance proofs -> replace-import round trip -> merge idempotency
- *   -> wipe + restore (destructive round trip into wiped target) -> restart
- *   persistence.
- *
- * Safety: the profile is snapshotted to a tar anchor BEFORE any destructive
- * step; every failure fixture is a FILE in the app's own backups directory
- * loaded through the product's real Load path (no SAF automation, no host
- * input). The journey never touches any other device.
- *
- * Usage: node scripts/qa/data-management-journey.mjs --serial emulator-N
- *   --confirm-qa-profile [--out FILE] [--skip-wipe]
- * Parent must explicitly transfer the disposable emulator first. A normal
- * backup is never assumed to be a recovery anchor for a destructive test.
- * Exit: 0 = all requested assertions verified, 1 = failed/blocked, 2 = usage.
- */
 'use strict';
 
 import { execFileSync } from 'node:child_process';
@@ -30,12 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Importing this module for deterministic driver tests must never contact ADB.
 const nodeContent = (node) => (node?.content || node?.desc || node?.text || '').trim();
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
-// `currency_balance` is a VIEW. Query rows without rowid assumptions, then sort
-// canonical row values in JS so both tables and views compare deterministically.
 export const SNAPSHOT_TABLES = ['game_sessions', 'xp_awards', 'currency_ledger', 'currency_balance', 'quests',
   'quest_progress', 'achievements', 'achievement_unlocks', 'domain_ratings', 'rating_history',
   'tutorial_state', 'game_favorites', 'workout_instances', 'profile'];
@@ -61,8 +35,6 @@ export function validateRunConsent(serial, qaProfileConfirmed) {
   return /^emulator-\d+$/.test(serial) && qaProfileConfirmed === true;
 }
 
-// JSON.stringify on a sorted object reorders integer-like keys numerically.
-// Emit sorted member text directly to verify the current format independently.
 function canonicalBackupText(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalBackupText).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -72,20 +44,17 @@ function canonicalBackupText(value) {
   return JSON.stringify(value);
 }
 
-/** Recompute the product's canonical SHA-256 after changing a rejection fixture. */
 function withBackupChecksum(envelope) {
   const { checksum: _oldChecksum, ...payload } = envelope;
   return { ...payload, checksum: sha256(canonicalBackupText(payload)) };
 }
 
-/** Verify actual exported data bytes, not just the presence of a digest. */
 export function exportedBackupChecksumMatches(envelope) {
   if (!envelope || envelope.checksumAlgorithm !== 'sha256' ||
       typeof envelope.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(envelope.checksum)) return false;
   return withBackupChecksum(envelope).checksum === envelope.checksum;
 }
 
-/** Invalid fixtures carry a valid envelope checksum so rejection tests the intended gate. */
 export function buildFailureFixtures(raw) {
   const envelope = JSON.parse(raw);
   const sessions = envelope?.data?.gameSessions;
@@ -108,7 +77,6 @@ export function buildFailureFixtures(raw) {
   ];
 }
 
-/** Preserve signed RN bounds and descendant text (cards themselves have no text). */
 export function parseDataControls(xml) {
   if (!/^\s*(?:<\?xml[^>]*>\s*)?<hierarchy\b/.test(xml) || !/<\/hierarchy>\s*$/.test(xml)) {
     throw new Error('Missing or incomplete current hierarchy');
@@ -134,9 +102,6 @@ export function parseDataControls(xml) {
       enabled: attrs.enabled === 'true', clickable: attrs.clickable === 'true',
       content: [attrs.text, attrs['content-desc']].filter(Boolean).join(' '),
     };
-    // Compressed UIAutomator trees flatten the non-accessible data-message
-    // View into an empty sibling of its TextView. Read the actual app-owned
-    // status text rather than requiring a parent-child relation Android removed.
     if (attrs.package === 'com.braintraining.app' &&
         /^(?:Replace complete:|Merge complete:|All local training data wiped\.)/.test(node.text)) observedStatus = node;
     for (const parent of stack) parent.content += ` ${node.content}`;
@@ -153,9 +118,6 @@ export function parseDataControls(xml) {
   return nodes;
 }
 
-/** API 36 uses `Frames: ... frame=`, older Android uses `mFrame=`.
- * Edge-to-edge app frames include system bars, so intersect visible bar bounds.
- */
 export function parseDataViewport(windowDump, packageName) {
   const blocks = windowDump.split(/Window #/);
   const rect = (block) => /(?:\bmFrame|\bframe)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(block)?.slice(1).map(Number);
@@ -182,10 +144,6 @@ export function parseDataViewport(windowDump, packageName) {
   return viewport;
 }
 
-/** UIAutomator can retain fully clipped RN nodes above a ScrollView. Their
- * top is clamped to the content edge while their bottom remains offscreen.
- * Ignore only those provably outside nodes; inverted in-window bounds still fail.
- */
 export function visibleDataBoundsHealthy(nodes, viewport) {
   return Object.values(nodes).every((node) => {
     if (!node.bounds) return true;
@@ -198,7 +156,6 @@ export function visibleDataBoundsHealthy(nodes, viewport) {
   });
 }
 
-/** Entire rectangle must be in the current app window, never the system bars. */
 export function safeTapPoint(node, viewport) {
   if (!node?.enabled || !node.clickable || !Array.isArray(node.bounds)) return null;
   const [x1, y1, x2, y2] = node.bounds;
@@ -207,7 +164,6 @@ export function safeTapPoint(node, viewport) {
   return [Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)];
 }
 
-/** Drive the real preview/confirm contract, not a double-tap at stale coordinates. */
 export async function applyPreviewedImport(mode, io) {
   if (!['merge', 'replace'].includes(mode)) throw new Error('Invalid import mode');
   const previewId = `data-preview-${mode}`;
@@ -219,7 +175,6 @@ export async function applyPreviewedImport(mode, io) {
     throw new Error(`Matching valid ${mode} preview not observed`);
   }
   io.boundary('preview-validated', nodes);
-  // Never manufacture consent for unknown-field loss. Stop for explicit review.
   if (nodes['data-preview-lossy-warning']) throw new Error('Lossy backup requires explicit user consent');
   nodes = await io.find(actionId);
   if (!nodes[actionId]?.enabled) throw new Error(`${actionId} is disabled (preview/consent not current)`);
@@ -229,8 +184,6 @@ export async function applyPreviewedImport(mode, io) {
   const armedAt = io.now();
   await io.tap(nodes, actionId);
   if (mode === 'replace') {
-    // ConfirmButton expires after 4000ms. Reserve 100ms dispatch headroom and fail
-    // rather than treating a slow dump followed by a re-arm as an import.
     nodes = await io.read();
     io.boundary('replace-arm-observed', nodes);
     if (!/Tap again to erase and restore/.test(nodeContent(nodes[actionId])) || io.now() - armedAt >= 3900) {
@@ -247,10 +200,6 @@ export async function applyPreviewedImport(mode, io) {
   return { mode, completionObserved: true, message };
 }
 
-/** Match the export projection: these IDs are regenerated, not backup identity.
- * Profile refresh updates its clock/seed fingerprint after Replace by design.
- * Exact row digests remain separate for rejection/rollback comparisons.
- */
 export function portableRows(table, rows) {
   return canonicalRows(rows.map((original) => {
     const row = { ...original };
@@ -273,7 +222,6 @@ function hasCompleteSnapshot(snapshot) {
     ['sessionXp', 'ledgerSum', 'balance'].every((key) => Number.isFinite(snapshot.aggregates?.[key]));
 }
 
-/** Reject freshly seeded/empty QA profiles: equal empty snapshots prove no recovery. */
 export function wipedWorkoutsAreFresh(rows, previousMaxCreatedAt) {
   try {
     return Array.isArray(rows) && rows.length <= 1 && rows.every((row) => {
@@ -299,7 +247,6 @@ function snapshotComparison(before, after) {
     verified: substantive && countsEqualBaseline && aggregatesEqualBaseline && rowsEqualBaseline };
 }
 
-/** Equal counts without a matching completed product operation and full rows prove no recovery. */
 export function qualifyImportRoundTrip(operations, before, after, expectedMode) {
   const complete = operations.length > 0 && operations.every((op) =>
     op?.completionObserved === true && op.mode === expectedMode);
@@ -359,16 +306,12 @@ function adb(sub, opts = {}) {
   } catch (e) { if (opts.tolerant) return ''; throw e; }
 }
 
-// --- UI helpers ------------------------------------------------------------
 let captureSeq = 0;
 const actions = [];
 function dumpControls() {
   fs.mkdirSync(RUN_ROOT, { recursive: true });
   let xml;
   const acquisitionFailures = [];
-  // UIAutomator sometimes exits 0 without creating XML while scrolling is
-  // settling. Poll fresh observations only; never replay an input or reuse a
-  // failed dump. Preserve every acquisition failure instead of hiding a retry.
   for (let attempt = 0; attempt < 3; attempt++) {
     const remote = `/sdcard/bt-data-dump-${Date.now()}-${captureSeq}-${attempt}.xml`;
     try {
@@ -394,7 +337,6 @@ function dumpControls() {
   return nodes;
 }
 
-// Derive the visible content window from current WindowManager evidence.
 const windowDump = adb(['shell', 'dumpsys', 'window', 'windows']);
 const viewport = parseDataViewport(windowDump, PACKAGE);
 const { left, top, right, bottom } = viewport;
@@ -418,17 +360,10 @@ function tap(nodes, key) {
   }
 }
 
-/**
- * uiautomator reports only VISIBLE nodes for this app's scroll views, so any
- * control below the fold must be scrolled into the window before it can be
- * tapped or asserted. (Same lesson the workout driver learned.)
- */
 function layoutHealthy(nodes) {
   return visibleDataBoundsHealthy(nodes, viewport);
 }
 
-// The center crosses the multiline backup TextInput, whose own scrolling
-// consumes swipes. Use the content-window gutter to scroll the outer page.
 const centerX = right - Math.max(1, Math.round((right - left) * 0.01));
 const upperY = Math.round(top + (bottom - top) * 0.35);
 const lowerY = Math.round(top + (bottom - top) * 0.6);
@@ -436,12 +371,6 @@ const GENTLE_UP = ['shell', 'input', 'swipe', centerX, upperY, centerX, lowerY, 
 const GENTLE_DOWN = ['shell', 'input', 'swipe', centerX, lowerY, centerX, upperY, 450].map(String);
 
 async function scrollUntil(keyRe, maxSwipes = 14, fromTop = true, predicate = () => true) {
-  // Reset toward the top first when the target may sit ABOVE the current
-  // scroll position. SMALL steps only — flings corrupt this app's a11y layout
-  // bounds and silently detach taps from controls (the bug that looked like a
-  // dead Replace-Import button). A target BELOW the current position must NOT
-  // reset to top: the import card is ~3800px down and an 8-swipe budget from
-  // the top can never reach it (screenshot-proven silent no-op taps).
   if (fromTop) {
     for (let i = 0; i < 4; i++) {
       adb(GENTLE_UP);
@@ -502,7 +431,6 @@ async function step(name, act, expect, extra = {}) {
   return after;
 }
 
-// --- database --------------------------------------------------------------
 function sqliteJson(dbFile, sql) {
   try {
     const out = execFileSync(SQLITE, ['-json', dbFile, sql], {
@@ -521,8 +449,7 @@ function snapshotDb(tag) {
     const source = `/data/data/${PACKAGE}/files/SQLite/brain-training.db${ext}`;
     const remote = `/sdcard/bt-data${ext}.db`;
     adb(['shell', 'rm', '-f', remote]);
-    // Missing sidecars are allowed; a failed copy/pull is not. In particular
-    // never replay a previous snapshot's WAL against a new main database.
+    // SAFETY: Missing WAL/SHM sidecars are allowed, but never replay a prior snapshot WAL against a new main DB.
     if (ext && adb(['shell', `if [ -f ${source} ]; then echo present; fi`]).trim() !== 'present') continue;
     adb(['shell', 'cp', source, remote]);
     execFileSync(ADB, ['-s', SERIAL, 'pull', remote, local + ext],
@@ -536,8 +463,7 @@ function snapshotDb(tag) {
   for (const t of SNAPSHOT_TABLES) {
     const rows = sqliteJson(local, `SELECT COUNT(*) AS n FROM "${t}"`);
     counts[t] = rows[0].n;
-    // Never ORDER BY rowid here: currency_balance is a view. Canonical row
-    // sorting preserves stable comparisons for ordinary tables and views alike.
+    // INVARIANT: Never ORDER BY rowid because currency_balance is a view; sort canonical rows in JS instead.
     const data = sqliteJson(local, snapshotRowsSql(t));
     if (data.length !== counts[t]) throw new Error(`Snapshot rows changed while reading '${t}' (${counts[t]} count, ${data.length} rows)`);
     rowDigests[t] = sha256(JSON.stringify(canonicalRows(data)));
@@ -556,7 +482,6 @@ function snapshotDb(tag) {
   return summary;
 }
 
-// --- app-data anchor -------------------------------------------------------
 function anchorAppData(tag) {
   adb(['shell', 'rm', '-f', '/sdcard/bt-data-anchor.tgz']);
   adb(['shell', `cd /data/data && tar -czf /sdcard/bt-data-anchor.tgz ${PACKAGE}`], { timeout: 120000 });
@@ -565,8 +490,7 @@ function anchorAppData(tag) {
     execFileSync(ADB, ['-s', SERIAL, 'pull', '/sdcard/bt-data-anchor.tgz', local],
       { timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const buf = fs.readFileSync(local);
-    // GNU tar treats a Windows drive colon as a remote host. A basename
-    // under an explicit cwd is local on both GNU tar and Windows bsdtar.
+    // SAFETY: Pass basename with explicit cwd to tar so Windows drive colons are not parsed as remote hosts by GNU tar.
     const listing = execFileSync('tar', ['-tzf', path.basename(local)], {
       cwd: path.dirname(local), encoding: 'utf8', windowsHide: true,
     });
@@ -575,7 +499,6 @@ function anchorAppData(tag) {
   } catch { return null; }
 }
 
-// --- backups transport -----------------------------------------------------
 function listBackups() {
   const out = adb(['shell', 'ls', REMOTE_BACKUPS], { tolerant: true });
   return out.split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('.'));
@@ -608,15 +531,11 @@ const importIo = {
   },
   completion: async (mode) => {
     await sleep(500);
-    // Import invalidates/removes the preview, moving feedback UP.
     return scrollUntil(/^data-message$/, 18, true, (node) =>
       nodeContent(node).startsWith(mode === 'replace' ? 'Replace complete:' : 'Merge complete:'));
   },
 };
 async function loadBackup(name) {
-  // Loading a different backup invalidates preview consent anyway. Re-enter
-  // from a cold route so a long import card cannot leave the saved-file list
-  // several screens ABOVE a search that only scrolls downward.
   adb(['shell', 'am', 'force-stop', PACKAGE]);
   adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'braintraining://data-management']);
   await sleep(2500);
@@ -630,20 +549,16 @@ async function importBackup(name, mode) {
   return applyPreviewedImport(mode, importIo);
 }
 
-// --- main ------------------------------------------------------------------
 await (async function main() {
   fs.mkdirSync(RUN_ROOT, { recursive: true });
   console.log(`[data] serial=${SERIAL} run=${RUN_STAMP}`);
 
   const result = { schemaVersion: 1, journey: 'data-management-backup-restore', runStamp: RUN_STAMP, device: SERIAL, steps: [] };
 
-  // 0. Safety anchor + baseline.
   adb(['shell', 'am', 'force-stop', PACKAGE]);
   result.anchorBefore = anchorAppData('before');
   if (!result.anchorBefore) throw new Error('No readable app-data anchor; refusing all mutations');
 
-
-  // 1. Open the data-management surface through the documented deep link.
   await step('open-data-management', async () => {
     adb(['shell', 'am', 'force-stop', PACKAGE]);
     await sleep(1500);
@@ -684,7 +599,6 @@ await (async function main() {
     throw new Error('Refusing an empty/unseeded profile; require profile, session and currency-ledger rows before testing restore');
   }
 
-  // 2. Export a backup through the product UI.
   const before = new Set(listBackups());
   await step('export-backup', async (n) => {
     tap(n, 'data-export-button');
@@ -716,7 +630,6 @@ await (async function main() {
         actualTotalRecords: totalRecords,
         manifestMatchesContent: (envelope.manifest?.totalRecords ?? -1) === totalRecords,
         sectionCounts,
-        // Content-vs-database agreement for the headline sections.
         dbAgreement: {
           gameSessions: sectionCounts.gameSessions === baseline.counts.game_sessions,
           currencyLedger: sectionCounts.currencyLedger === baseline.counts.currency_ledger,
@@ -733,7 +646,6 @@ await (async function main() {
     }
     result.backupFile = { name: b1Name, local: path.relative(REPO_ROOT, b1Path).replace(/\\/g, '/'), envelope: envelope ? { format: envelope.format, schemaVersion: envelope.schemaVersion, engineVersion: envelope.engineVersion, version: envelope.version } : null, integrity };
 
-    // 4. Equal DB counts are not a round trip without observed completion.
     let replaced;
     await step('replace-import', async () => {
       replaced = await importBackup(b1Name, 'replace');
@@ -741,7 +653,6 @@ await (async function main() {
     const afterReplace = snapshotDb('after-replace');
     result.replaceRoundTrip = qualifyImportRoundTrip([replaced], baseline, afterReplace, 'replace');
 
-    // 5. Both merges must complete, with row content checked as well as counts.
     const merges = [];
     for (let round = 1; round <= 2; round++) {
       await step(`merge-import-${round}`, async () => {
@@ -751,8 +662,6 @@ await (async function main() {
     const afterMerge = snapshotDb('after-merge');
     result.mergeIdempotency = qualifyImportRoundTrip(merges, afterReplace, afterMerge, 'merge');
 
-    // Reject invalid backups after the real product round trip. Independent
-    // failed acquisition must not prevent us from observing the main action.
     const cases = [];
     const fixtures = buildFailureFixtures(fs.readFileSync(b1Path, 'utf8'));
     for (const fx of fixtures) {
@@ -782,7 +691,6 @@ await (async function main() {
     }
     result.failureMatrix = cases;
 
-    // 6. Wipe + restore into the wiped target (destructive round trip).
     if (!skipWipe) {
       const wiped = await step('wipe-local-data', async () => {
         const nodes = await scrollUntil(/^data-wipe-confirm$/, 24, true);
@@ -796,13 +704,6 @@ await (async function main() {
         nodeContent(node).startsWith('All local training data wiped.')));
       void wiped;
       const afterWipe = snapshotDb('after-wipe');
-      // User DATA must be gone. Catalog tables (quests/achievements), the
-      // local profile row and a freshly generated workout are APP-RESEEDED by
-      // design (wipe clears the local tables, then the app reseeds content),
-      // so their presence is not a wipe failure.
-      // quest_progress is deliberately excluded from the zero-check: the app
-      // RESEEDS zero-progress rows for its shipped quests after a wipe (9 rows
-      // here), which is catalog rehydration, not surviving user data.
       const userTables = ['game_sessions', 'xp_awards', 'currency_ledger', 'rating_history',
         'domain_ratings', 'tutorial_state', 'game_favorites',
         'achievement_unlocks'];
@@ -822,7 +723,6 @@ await (async function main() {
     }
   }
 
-  // 7. Persistence: restart and re-verify counts + a healthy Home.
   await step('persistence-restart', async () => {
     adb(['shell', 'am', 'force-stop', PACKAGE]);
     await sleep(2000);

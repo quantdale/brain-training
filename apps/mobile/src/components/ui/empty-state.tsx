@@ -1,13 +1,3 @@
-/**
- * `EmptyState` — the reference empty anatomy: glyph, ~22pt title, a
- * wrapping explanation (058: recovery guidance must never truncate for
- * sighted users), then a single action.
- *
- * Centered with generous vertical padding. The action is an intrinsic-width
- * {@link Button} (the column centers it; a stretched CTA would dominate the
- * empty surface) in the `secondary` variant unless `actionVariant` is passed.
- */
-
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,7 +5,6 @@ import { Spacing } from '@/theme/tokens';
 import { Button, type ButtonVariant } from './button';
 import { ThemedText } from '@/components/themed-text';
 
-/** Props accepted by {@link EmptyState}. */
 export interface EmptyStateProps {
   icon?: ReactNode;
   title: string;

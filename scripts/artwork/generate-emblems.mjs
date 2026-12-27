@@ -1,30 +1,19 @@
 #!/usr/bin/env node
-/**
- * Deterministic flat-2D Atelier domain & workout emblem compiler.
- * Generates 9 crisp 512x512 RGBA PNG emblems in apps/mobile/assets/artwork/.
- *
- * Usage:
- *   node scripts/artwork/generate-emblems.mjs [--check] [--help]
- *     --check   verify every emitted byte without modifying the checkout
- *     --help    print usage and exit 0
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const USAGE = 'Usage: node scripts/artwork/generate-emblems.mjs [--check] [--help]';
 const args = process.argv.slice(2);
-// Validate CLI args before loading @resvg/resvg-js so --help and usage-error
-// probes succeed in hermetic jobs (e.g. durable-state) without npm ci.
+// INVARIANT: Validate CLI args before loading @resvg/resvg-js so --help and usage-error probes succeed without npm ci.
 for (const a of args) {
   if (a === '--check' || a === '--help') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
-  console.error(USAGE);
+  console.error(`Usage: node scripts/artwork/generate-emblems.mjs [--check] [--help]`);
   process.exit(2);
 }
 if (args.includes('--help')) {
-  console.log(USAGE);
+  console.log(`Usage: node scripts/artwork/generate-emblems.mjs [--check] [--help]`);
   process.exit(0);
 }
 
@@ -51,12 +40,10 @@ function emit(file, bytes) {
   fs.writeFileSync(file, bytes);
 }
 
-/** Architectural flat offset shadow (no blur, works cleanly on Light and Dark). */
 const shadow = (body, dx = -8, dy = 10, opacity = 0.16) =>
   `<g transform="translate(${dx} ${dy})" opacity="${opacity}">${body}</g>`;
 
 const EMBLEMS = {
-  // 1. Memory — Rose (#C82D6B / #F472B6 / #FCE7F3): Interlocking stacked cards with dot motif
   memory: () => {
     const backCard = `<rect x="114" y="66" width="96" height="128" rx="14" fill="#F3A6BE"/>`;
     const backDots = [
@@ -78,7 +65,6 @@ const EMBLEMS = {
     );
   },
 
-  // 2. Attention — Vermilion (#D9531E / #FB923C / #F59E0B): Optical lens isolating one target tile on a 3x3 dot grid
   attention: () => {
     const coords = [64, 120, 176];
     const dots = [];
@@ -105,7 +91,6 @@ const EMBLEMS = {
     );
   },
 
-  // 3. Speed — Ochre Gold (#B47B00 / #CA8A04 / #FACC15 / #FEF3C7): Kinetic split-dial chronometer arc
   speed: () => {
     const cx = 128, cy = 152, rOuter = 94, rInner = 78;
     const toRad = (deg) => (deg * Math.PI) / 180;
@@ -113,7 +98,6 @@ const EMBLEMS = {
       (cx + r * Math.cos(toRad(deg))).toFixed(2),
       (cy + r * Math.sin(toRad(deg))).toFixed(2),
     ];
-    // 220° arch from 160° to 380° (20°)
     const [ox1, oy1] = pt(rOuter, 155);
     const [ox2, oy2] = pt(rOuter, 25);
     const [ix1, iy1] = pt(rInner, 155);
@@ -127,7 +111,6 @@ const EMBLEMS = {
       const [x2, y2] = pt(rInner - 6 - len, deg);
       return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8A5E00" stroke-width="${idx % 3 === 0 ? 7 : 5}" stroke-linecap="round"/>`;
     }).join('');
-    // Tapered needle pointing to ~315° (upper-right)
     const needle = `<path d="M114 166 L124 140 L182 104 L144 160 Z" fill="#B47B00"/>`
       + `<circle cx="${cx}" cy="${cy}" r="11" fill="#FEF3C7" stroke="#8A5E00" stroke-width="5"/>`;
 
@@ -140,7 +123,6 @@ const EMBLEMS = {
     );
   },
 
-  // 4. Math — Royal Blue (#2563EB / #60A5FA / #1D4ED8): Balanced geometric fulcrum with square & triangle
   math: () => {
     const beam = `<rect x="26" y="132" width="204" height="22" rx="6" fill="#2563EB"/>`;
     const square = `<rect x="44" y="64" width="54" height="54" rx="7" fill="#2563EB"/>`;
@@ -158,12 +140,10 @@ const EMBLEMS = {
     );
   },
 
-  // 5. Language — Sky Cerulean (#0284C7 / #38BDF8 / #E0F2FE): Open editorial folio + faceted speech prism
   language: () => {
     const spine = `<path d="M34 86 V190 C34 196 38 200 44 200 H112 C120 200 126 205 128 208 C130 205 136 200 144 200 H212 C218 200 222 196 222 190 V86 H144 C136 86 130 92 128 98 C126 92 120 86 112 86 Z" fill="#0369A1"/>`;
     const leftPage = `<path d="M46 72 H112 C121 72 128 79 128 88 V188 C124 184 118 182 110 182 H46 Z" fill="#0EA5E9"/>`;
     const rightPage = `<path d="M128 88 C128 79 135 72 144 72 H210 V182 H146 C138 182 132 184 128 188 Z" fill="#E0F2FE"/>`;
-    // Overlapping faceted speech bubble prism on upper-right
     const prismBase = `<path d="M140 50 H232 V132 H186 L158 158 V132 H140 Z" fill="#0284C7"/>`;
     const prismFacet = `<polygon points="140,50 232,50 140,132" fill="#7DD3FC"/>`;
 
@@ -177,13 +157,10 @@ const EMBLEMS = {
     );
   },
 
-  // 6. Logic — Teal (#0D9488 / #2DD4BF / #0F766E): Connected deductive node-and-key circuit path
   logic: () => {
-    // Secondary soft mint-teal branch
     const branch = `<path d="M62 188 H108 V92" fill="none" stroke="#5EEAD4" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
       + `<circle cx="108" cy="74" r="22" fill="#5EEAD4"/>`
       + `<path d="M148 134 H174 V196 H148 V148" fill="none" stroke="#5EEAD4" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
-    // Primary deep teal deductive route + key stem
     const route = `<path d="M62 188 V132 H134 V74 H198" fill="none" stroke="#0D9488" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
     const startNode = `<circle cx="62" cy="188" r="20" fill="#5EEAD4" stroke="#0F766E" stroke-width="11"/>`;
     const keyHead = `<circle cx="200" cy="74" r="20" fill="#CCFBF1" stroke="#0D9488" stroke-width="11"/>`;
@@ -199,7 +176,6 @@ const EMBLEMS = {
     );
   },
 
-  // 7. Flexibility — Violet (#7C3AED / #A78BFA / #6D28D9): Dual-arrow cycle between circle tile & triangle tile
   flexibility: () => {
     const leftTile = `<rect x="34" y="96" width="66" height="66" rx="14" fill="#7C3AED"/>`
       + `<circle cx="67" cy="129" r="19" fill="#DDD6FE"/>`;
@@ -221,9 +197,7 @@ const EMBLEMS = {
     );
   },
 
-  // 8. Spatial — Forest Green (#15803D / #4ADE80 / #166534): Isometric folded origami polyomino
   spatial: () => {
-    // Crisp isometric 4-tone origami V-fold cube
     const silhouette = `<polygon points="128,224 44,172 44,86 86,60 128,86 170,60 212,86 212,172" fill="#15803D"/>`;
     const leftWall = `<polygon points="44,86 128,138 128,224 44,172" fill="#15803D"/>`;
     const leftTop = `<polygon points="44,86 86,60 86,112" fill="#166534"/>`;
@@ -243,14 +217,11 @@ const EMBLEMS = {
     );
   },
 
-  // 9. Workout Assembly — Today's Workout hero composite (fulcrum + origami + chronometer + violet prism)
   'workout-assembly': () => {
-    // Fulcrum base (Math blue)
     const beam = `<rect x="20" y="168" width="216" height="18" rx="6" fill="#2563EB"/>`;
     const pivotL = `<polygon points="128,186 102,226 128,226" fill="#2563EB"/>`;
     const pivotR = `<polygon points="128,186 128,226 154,226" fill="#1D4ED8"/>`;
 
-    // Center chronometer arch (Speed gold)
     const cx = 128, cy = 152, rO = 56, rI = 45;
     const toRad = (d) => (d * Math.PI) / 180;
     const pt = (r, d) => [(cx + r * Math.cos(toRad(d))).toFixed(2), (cy + r * Math.sin(toRad(d))).toFixed(2)];
@@ -268,7 +239,6 @@ const EMBLEMS = {
       + `<path d="M120 158 L126 144 L158 122 L136 154 Z" fill="#B47B00"/>`
       + `<circle cx="${cx}" cy="${cy}" r="6" fill="#FEF3C7" stroke="#8A5E00" stroke-width="3"/>`;
 
-    // Left mini origami polyomino (Spatial green)
     const origami = `<g transform="translate(18 82) scale(0.36)">`
       + `<polygon points="44,86 128,138 128,224 44,172" fill="#15803D"/>`
       + `<polygon points="86,60 128,86 128,138 86,112" fill="#86EFAC"/>`
@@ -277,7 +247,6 @@ const EMBLEMS = {
       + `<polygon points="170,112 212,86 212,172 170,198" fill="#22C55E"/>`
       + `</g>`;
 
-    // Right faceted crystal prism (Flexibility violet)
     const prism = `<polygon points="204,80 180,124 204,164" fill="#A78BFA"/>`
       + `<polygon points="204,80 228,124 204,164" fill="#7C3AED"/>`
       + `<polygon points="204,80 192,124 204,124" fill="#DDD6FE"/>`

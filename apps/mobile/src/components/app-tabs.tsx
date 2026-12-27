@@ -1,10 +1,3 @@
-/**
- * Brain Training — Floating Sculpted Game Dock (Native).
- *
- * Hovers cleanly above the painted daylight/starlight game world so the
- * horizon islands and glowing water stay visible behind the dock.
- * Five destinations: Quest · Blitz · Worlds · Atlas · Camp
- */
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Compass, Map, Shield, Sparkles, Zap } from 'lucide-react-native';

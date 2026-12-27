@@ -22,7 +22,7 @@
  */
 import * as SQLite from 'expo-sqlite/web/wa-sqlite/sqlite-api';
 import WaSQLiteFactory from 'expo-sqlite/web/wa-sqlite/wa-sqlite';
-// @ts-expect-error wasm asset resolved by metro.config.js
+// @ts-expect-error -- wasm asset resolved by metro.config.js
 import wasmModule from 'expo-sqlite/web/wa-sqlite/wa-sqlite.wasm';
 import type { SQLiteAdapter, SQLiteRunResult } from '../adapter';
 import { SQL } from '../schema';

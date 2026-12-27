@@ -1,4 +1,3 @@
-// PNG brightness is diagnostic only; it cannot establish the selected app theme.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -33,7 +32,6 @@ export function analyseImage(file) {
     counted += 1;
   }
   const mean = sum / counted;
-  // dominant share of the single most common coarse colour
   let top = 0;
   for (const v of colours.values()) if (v > top) top = v;
   return {

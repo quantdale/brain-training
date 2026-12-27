@@ -1,7 +1,3 @@
-// Append a D3 re-observation addendum to the two 42-rows whose disabled submit
-// control the 076-f shared-Button repair repaints. The addendum states the new
-// APK identity, the measured contrast in both themes, and that the rest of the
-// row still holds, rather than silently rewriting the captured review log.
 import fs from 'node:fs';
 import path from 'node:path';
 

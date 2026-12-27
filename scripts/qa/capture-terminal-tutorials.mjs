@@ -1,20 +1,3 @@
-// Capture the 42 game TUTORIAL surfaces on the repaired terminal APK so a
-// theme-matched before/after pair exists for the "tutorial" requirement.
-//
-// Constraints honoured here, in order of importance:
-//   * ZERO ARTEMIS calls. A tutorial screen is reachable by deep link with no
-//     gameplay, so no journey is launched and no score is produced. Nothing here
-//     is acceptance evidence for gameplay; it is a static visual frame only.
-//   * No production source edit.
-//   * Emulator-local only: adb, no host mouse/keyboard (AGENTS.md host
-//     interaction prohibition).
-//   * Provenance preserved: every frame records the installed APK's SHA-256
-//     read from the device, the device serial, the requested system theme, and
-//     the hierarchy that proves which surface was on screen.
-//
-// Historical note: light/dark below are requested system modes. The old claim
-// that luminance proved historical light-theme tutorials is withdrawn. Neither
-// this request nor a filename proves observed app theme; uncertain pairs remain UNKNOWN.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -38,7 +21,6 @@ function adb(a, timeout = 120000) {
 }
 function sha256File(p) { return createHash('sha256').update(fs.readFileSync(p)).digest('hex'); }
 
-/** The 42 registered games, from the generated registry (single source of truth). */
 function loadGames() {
   const src = fs.readFileSync(path.join(ROOT, 'apps/mobile/src/registry/registry.generated.ts'), 'utf8');
   const out = [];
@@ -53,7 +35,6 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const manifest = { capturedAt: new Date().toISOString(), device: DEVICE, package: PKG, themes: [], games: [] };
 
-// --- device / APK identity, read from the device rather than assumed ---------
 adb(['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
 const apkPath = adb(['shell', 'pm', 'path', PKG]).replace(/^package:/, '').trim();
 const apkHash = apkPath ? adb(['exec-out', `sha256sum ${apkPath}`]).split(/\s+/)[0].trim() : null;
@@ -79,10 +60,9 @@ for (const theme of ['light', 'dark']) {
     adb(['shell', 'uiautomator', 'dump', remoteXml], 60000);
     let okPng = false;
     let okXml = false;
-    try { execFileSync('adb', ['-s', DEVICE, 'pull', remotePng, png], { stdio: ['ignore', 'pipe', 'pipe'] }); okPng = fs.existsSync(png) && fs.statSync(png).size > 1000; } catch { /* recorded below */ }
-    try { execFileSync('adb', ['-s', DEVICE, 'pull', remoteXml, xml], { stdio: ['ignore', 'pipe', 'pipe'] }); okXml = fs.existsSync(xml) && fs.statSync(xml).size > 200; } catch { /* recorded below */ }
+    try { execFileSync('adb', ['-s', DEVICE, 'pull', remotePng, png], { stdio: ['ignore', 'pipe', 'pipe'] }); okPng = fs.existsSync(png) && fs.statSync(png).size > 1000; } catch { }
+    try { execFileSync('adb', ['-s', DEVICE, 'pull', remoteXml, xml], { stdio: ['ignore', 'pipe', 'pipe'] }); okXml = fs.existsSync(xml) && fs.statSync(xml).size > 200; } catch { }
 
-    // Which surface is actually on screen? Read the hierarchy rather than assume.
     const controls = [];
     if (okXml) {
       const raw = fs.readFileSync(xml, 'utf8');
@@ -97,15 +77,12 @@ for (const theme of ['light', 'dark']) {
         if (clk) controls.push(`${rid}|${get('text') || get('content-desc')}|${en}`);
       }
     }
-    // The intro is on screen when the game's own namespace exposes a start control.
     const hasStart = controls.some((c) => c.startsWith(`${g.id}.start`));
     const hasBack = controls.some((c) => c.startsWith(`${g.id}.intro-back`));
 
     manifest.games.push({
       id: g.id, name: g.name, category: g.category, theme,
       captured: okPng, hierarchyCaptured: okXml,
-      // The tutorial surface is proven by the presence of the intro's own controls,
-      // not by the fact that a deep link was issued.
       introSurface: hasStart && hasBack,
       gameControlCount: controls.filter((c) => c.startsWith(`${g.id}.`)).length,
       file: okPng ? path.basename(png) : null,
@@ -117,7 +94,6 @@ for (const theme of ['light', 'dark']) {
     console.log(`${theme} ${g.id} ${okPng ? (hasStart && hasBack ? 'intro OK' : 'INTRO-NOT-PROVEN') : 'FAIL'}`);
   }
 }
-// Restore the system default theme.
 adb(['shell', 'cmd', 'uimode', 'night', 'auto']);
 
 manifest.apkSha256 = apkHash;

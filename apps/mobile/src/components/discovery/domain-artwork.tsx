@@ -1,12 +1,10 @@
-/** Original offline media. Essential names, values and controls stay native. */
 import { Image, View, type ImageSourcePropType, type ImageStyle, type StyleProp } from 'react-native';
 
 import type { DomainName } from '@/theme/tokens';
 
 export type ArtworkName = DomainName | 'workout';
 
-// Literal requires are necessary for Metro to include every accepted asset.
-// Unreviewed drafts deliberately have no mapping into the app.
+// INVARIANT: Literal require() calls are required so Metro bundles every accepted offline asset.
 const ARTWORK: Partial<Record<ArtworkName, ImageSourcePropType>> = {
   workout: require('../../../assets/artwork/workout-assembly.png'),
   memory: require('../../../assets/artwork/memory.png'),

@@ -1,5 +1,3 @@
-// Refresh evidence commentary only. Preserve both original task requirements
-// and their existing dispositions: 14.3 OPEN, 14.7 CHECKED.
 import fs from 'node:fs';
 import { EV } from './theme-evidence.mjs';
 const file = 'openspec/changes/076-product-wide-ui-ux-reboot/tasks.md';
@@ -12,8 +10,6 @@ function replaceComment(id, checked, block) {
   const index = lines.findIndex((line) => line.startsWith('- [' + (checked ? 'x' : ' ') + '] ' + id + ' '));
   if (index < 0) throw new Error('unexpected disposition for task ' + id);
   let end = index + 1;
-  // Older generated commentary contains an accidentally unindented count line.
-  // A task owns its whole block through the next task/section, not indentation.
   while (end < lines.length && !/^(?:- \[[ x]\] |## )/.test(lines[end])) end++;
   lines.splice(index + 1, end - index - 1, ...block.map((line) => line ? '  ' + line : ''), '');
 }

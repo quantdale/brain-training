@@ -17,10 +17,8 @@ import { computeMastery } from '@/mastery/engine';
 
 describe('Quest period keys & evaluation', () => {
   it('computes ISO week year boundaries accurately and rejects invalid dates', () => {
-    // 2025-12-29 is Monday of ISO week 2026-W01 (Thursday is 2026-01-01)
     assert.equal(periodKeyFor('weekly', '2025-12-29'), '2026-W01');
     assert.equal(isoWeekKey(new Date(2025, 11, 29)), '2026-W01');
-    // 2020-12-31 is Thursday of ISO week 2020-W53
     assert.equal(periodKeyFor('weekly', '2020-12-31'), '2020-W53');
     assert.equal(periodKeyFor('daily', '2026-08-21'), '2026-08-21');
     assert.equal(periodKeyFor('longterm', '2026-08-21'), LONGTERM_PERIOD_KEY);
@@ -61,12 +59,12 @@ describe('Quest period keys & evaluation', () => {
       },
     ];
 
-    const today = '2026-08-19'; // Wednesday of 2026-W34
+    const today = '2026-08-19';
     const snapshot = {
       sessions: [
         { completedAt: 1, completedLocalDate: '2026-08-19', gameId: 'g1', domain: 'Memory', xp: 40 },
-        { completedAt: 2, completedLocalDate: '2026-08-17', gameId: 'g1', domain: 'Memory', xp: 40 }, // Monday same week
-        { completedAt: 3, completedLocalDate: '2026-08-10', gameId: 'g2', domain: 'Memory', xp: 40 }, // Previous week
+        { completedAt: 2, completedLocalDate: '2026-08-17', gameId: 'g1', domain: 'Memory', xp: 40 },
+        { completedAt: 3, completedLocalDate: '2026-08-10', gameId: 'g2', domain: 'Memory', xp: 40 },
       ],
       lifetime: { sessionCount: 50, totalXp: 1200 },
     };
@@ -153,12 +151,10 @@ describe('Achievement evaluator & Mastery ladder', () => {
     };
 
     assert.equal(computeMastery(base).tier, 'unplayed');
-    // Volume gate: 4 perfect Expert sessions still stay in 'learning' (< 5 sessions)
     assert.equal(
       computeMastery({ ...base, sessions: 4, bestNormalized: 1, avgNormalized: 1, expertStrong: 4 }).tier,
       'learning',
     );
-    // Floor gate: 10 sessions with best < 0.5 stays 'learning'
     assert.equal(
       computeMastery({ ...base, sessions: 10, bestNormalized: 0.49, avgNormalized: 0.4 }).tier,
       'learning',

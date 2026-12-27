@@ -1,11 +1,3 @@
-/**
- * Brain Training — Living Game World Artwork, 8 Painted Realm Biomes,
- * Quest Packs & Explorer Milestones.
- *
- * Monument Valley × Two Dots × Alto's Odyssey cohesive gouache & cut-paper
- * visual world. Every screen and live game stage draws from these painted
- * environments and realm dioramas.
- */
 import type { ImageSourcePropType } from 'react-native';
 
 import type { DomainName } from '@/theme/tokens';

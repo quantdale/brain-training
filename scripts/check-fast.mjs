@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * check-fast.mjs — fast, zero-dependency, CWD-independent local pre-flight and
- * focused inner-loop runner (Windows + POSIX).
- *
- * Usage:
- *   node scripts/check-fast.mjs [--all] [--json]
- *   node scripts/check-fast.mjs --file <path> [--file <path>...] [--json]
- *   node scripts/check-fast.mjs [--json] -- <path...>
- *   node scripts/check-fast.mjs --help
- *
- * Exit codes: 0 = pass, 1 = check failed, 2 = usage error.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -22,12 +10,9 @@ const DEFAULT_CONCURRENCY = 4;
 
 const MOBILE_LINT_EXT_RE = /\.(?:ts|tsx|js|mjs|cjs)$/;
 
-/**
- * Fast hermetic validator checks ordered slowest-first so bounded concurrency
- * minimizes wall-clock time while reporting deterministic check metadata.
- */
 const DEFAULT_CHECKS = [
   { name: 'validate-provenance', args: ['scripts/validate-provenance.mjs', '--check'] },
+  { name: 'validate-comments', args: ['scripts/validate-comments.mjs', '--check'] },
   { name: 'validate-offline', args: ['scripts/validate-offline.mjs', '--check'] },
   { name: 'generate-spec-store', args: ['scripts/generate-spec-store.mjs', '--check'] },
   { name: 'generate-emblems', args: ['scripts/artwork/generate-emblems.mjs', '--check'] },
@@ -46,25 +31,37 @@ const EXTRA_ALL_CHECKS = [
   { name: 'validate-cli-contracts', args: ['scripts/certification/validate-cli-contracts.mjs'] },
 ];
 
-function usageText() {
-  return [
-    'Usage:',
-    '  node scripts/check-fast.mjs [--all] [--json]',
-    '  node scripts/check-fast.mjs --file <path> [--file <path>...] [--json]',
-    '  node scripts/check-fast.mjs [--json] -- <path...>',
-    '  node scripts/check-fast.mjs --help',
-    '',
-    'Options:',
-    '  --all            Also run secret scan and CLI contract checks',
-    '  --file <path>    Focused check for one path (repeatable; or pass paths after --)',
-    '  --json           Emit machine-readable JSON summary',
-    '  --help           Show this help and exit 0',
-  ].join('\n');
+function printUsage(toError = false) {
+  if (toError) {
+    console.error(`Usage:
+  node scripts/check-fast.mjs [--all] [--json]
+  node scripts/check-fast.mjs --file <path> [--file <path>...] [--json]
+  node scripts/check-fast.mjs [--json] -- <path...>
+  node scripts/check-fast.mjs --help
+
+Options:
+  --all            Also run secret scan and CLI contract checks
+  --file <path>    Focused check for one path (repeatable; or pass paths after --)
+  --json           Emit machine-readable JSON summary
+  --help           Show this help and exit 0`);
+  } else {
+    console.log(`Usage:
+  node scripts/check-fast.mjs [--all] [--json]
+  node scripts/check-fast.mjs --file <path> [--file <path>...] [--json]
+  node scripts/check-fast.mjs [--json] -- <path...>
+  node scripts/check-fast.mjs --help
+
+Options:
+  --all            Also run secret scan and CLI contract checks
+  --file <path>    Focused check for one path (repeatable; or pass paths after --)
+  --json           Emit machine-readable JSON summary
+  --help           Show this help and exit 0`);
+  }
 }
 
 function usageError(message) {
   console.error(`${message}\n`);
-  console.error(usageText());
+  printUsage(true);
   process.exit(2);
 }
 
@@ -115,7 +112,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** Run a subprocess asynchronously without a shell (Windows + POSIX safe). */
+// SAFETY: Spawn child processes without a shell so Windows and POSIX argument handling stays injection-safe.
 function runProcess(command, args, { cwd = REPO_ROOT, env = process.env } = {}) {
   return new Promise((resolve) => {
     const t0 = performance.now();
@@ -155,7 +152,6 @@ function runProcess(command, args, { cwd = REPO_ROOT, env = process.env } = {}) 
   });
 }
 
-/** Bounded-concurrency async map preserving input order. */
 async function mapConcurrent(items, limit, worker) {
   const results = new Array(items.length);
   let nextIndex = 0;
@@ -175,10 +171,7 @@ function toPosix(p) {
   return p.replaceAll('\\', '/');
 }
 
-/**
- * Resolve a user-supplied file path into a normalized repo-root-relative POSIX
- * path regardless of caller CWD (repo root, apps/mobile, or external dir).
- */
+// INVARIANT: Resolve file paths to repo-root-relative POSIX paths regardless of caller CWD.
 function normalizeRepoPath(rawPath) {
   let abs = null;
   if (path.isAbsolute(rawPath)) {
@@ -236,7 +229,6 @@ async function runFileLoop(rawFiles) {
   const steps = [];
   let affected = null;
 
-  // 1. Impact-map affected-area check (strict)
   const affectedArgs = ['scripts/validate-affected.mjs', '--strict', '--json', ...uniquePaths];
   const affectedRes = await runProcess(process.execPath, affectedArgs, { cwd: REPO_ROOT });
   try {
@@ -254,7 +246,21 @@ async function runFileLoop(rawFiles) {
     stderr: affectedRes.stderr,
   });
 
-  // 2. Targeted ESLint directly on apps/mobile JS/TS files (Windows-safe)
+  const commentArgs = [
+    'scripts/validate-comments.mjs',
+    ...uniquePaths.flatMap((p) => ['--file', p]),
+  ];
+  const commentRes = await runProcess(process.execPath, commentArgs, { cwd: REPO_ROOT });
+  steps.push({
+    name: 'validate-comments',
+    ok: commentRes.exitCode === 0,
+    exitCode: commentRes.exitCode,
+    elapsedMs: commentRes.elapsedMs,
+    repro: formatReproNode(commentArgs),
+    stdout: commentRes.stdout,
+    stderr: commentRes.stderr,
+  });
+
   const mobileLintRel = uniquePaths
     .filter((p) => p.startsWith('apps/mobile/') && MOBILE_LINT_EXT_RE.test(p))
     .map((p) => p.slice('apps/mobile/'.length));
@@ -316,7 +322,7 @@ function printFailures(failedSteps) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log(usageText());
+    printUsage(false);
     process.exit(0);
   }
 

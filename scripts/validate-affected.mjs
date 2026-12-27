@@ -1,49 +1,11 @@
 #!/usr/bin/env node
-/**
- * validate-affected.mjs — risk-based affected-area validation entrypoint (WP-F).
- *
- * Accepts a list of changed paths and prints the required light-validation
- * checks per `.agent/IMPACT_MAP.md`, so agents/orchestrators know exactly what
- * to run after a change instead of guessing.
- *
- * The rule table below mirrors the "Affected-Area Validation Map" table in
- * `.agent/IMPACT_MAP.md`. `--check-sync` enforces that the table's backticked
- * path patterns and this script's `RULES` match exactly, so the two stay in
- * sync (CI runs it).
- *
- * Usage:
- *   node scripts/validate-affected.mjs <path> [path...]
- *   node scripts/validate-affected.mjs --list-areas [--json]
- *   node scripts/validate-affected.mjs --check-sync
- *   node scripts/validate-affected.mjs --self-test
- *   node scripts/validate-affected.mjs --json <path> [path...]
- *   node scripts/validate-affected.mjs --strict <path> [path...]   # exit 1 on unmatched paths
- *   node scripts/validate-affected.mjs --help
- *
- * Exit codes: 0 = ok, 1 = internal error (or unmatched under --strict),
- *             2 = usage error.
- *
- * NOTE: this script only prints the required checks; it never executes them.
- * ARTEMIS owns runtime interaction externally; scripts/android/** is limited to
- * local provisioning and evidence capture helpers.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Repo root from THIS FILE's location (scripts/), not the caller's CWD, so the
-// IMPACT_MAP path resolves identically from repo root, apps/mobile, or any CWD.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IMPACT_MAP = path.join(REPO_ROOT, '.agent/IMPACT_MAP.md');
 
-/**
- * Area rules. `match` entries are repo-root-relative globs (`**` crosses
- * directories, `*` and `?` stay inside one segment). A path maps to an area if
- * it matches any pattern directly, or if it is a directory prefix of a
- * pattern (so `apps/mobile/src/games` selects the game-module area and
- * `apps/mobile/src/components` selects the component areas).
- * `checks` are the concrete light-validation commands/activities required.
- */
 const RULES = [
   {
     name: 'Android setup / diagnostics',
@@ -63,6 +25,7 @@ const RULES = [
       'node --check <script> / run the changed script locally where possible',
       'npm --prefix apps/mobile test',
       'npm --prefix apps/mobile run test:smoke',
+      'node scripts/validate-comments.mjs --check',
       'node scripts/validate-workflows.mjs',
       'node scripts/certification/validate-cli-contracts.mjs',
       'Final gate: GitHub Actions workflow run',
@@ -229,6 +192,7 @@ const RULES = [
     ],
     checks: [
       'node scripts/validate-repo-state.mjs',
+      'node scripts/validate-comments.mjs --check',
       'node scripts/validate-task-ownership.cjs',
       'node scripts/generate-spec-store.mjs --check',
       'npx --yes @fission-ai/openspec@1.9.0 validate --all --strict',
@@ -360,7 +324,6 @@ const RULES = [
   },
 ];
 
-/** Convert a glob to an anchored RegExp. `**` crosses directories. */
 function globToRegExp(glob) {
   let re = '';
   for (let i = 0; i < glob.length; i++) {
@@ -386,7 +349,6 @@ function globToRegExp(glob) {
 const compiled = RULES.map((rule) => ({
   ...rule,
   patterns: rule.match.map((m) => {
-    // Patterns ending in `/**` also select the directory itself.
     const isTree = m.endsWith('/**');
     const core = isTree ? m.slice(0, -3) : m;
     const firstGlob = core.search(/[*?]/);
@@ -406,7 +368,6 @@ const compiled = RULES.map((rule) => ({
   }),
 }));
 
-/** Normalize a user-supplied path: repo-relative if under REPO_ROOT, forward slashes, no leading ./ or trailing /. */
 function normalizeInput(p) {
   let raw = p;
   if (path.isAbsolute(raw)) {
@@ -430,10 +391,6 @@ function matchesRule(rule, normPath) {
   return false;
 }
 
-/**
- * Parse the IMPACT_MAP.md table: one entry per data row with the backticked
- * path patterns from the first column (the human-readable mirror of RULES).
- */
 function impactMapRows() {
   if (!fs.existsSync(IMPACT_MAP)) return null;
   const lines = fs.readFileSync(IMPACT_MAP, 'utf8').split(/\r?\n/);
@@ -443,9 +400,9 @@ function impactMapRows() {
     if (line.trim().startsWith('|')) {
       if (!inTable) {
         inTable = true;
-        continue; // header row
+        continue;
       }
-      if (/^\s*\|[\s\-:|]+\|\s*$/.test(line)) continue; // separator row
+      if (/^\s*\|[\s\-:|]+\|\s*$/.test(line)) continue;
       const firstCell = (line.split('|')[1] ?? '').trim();
       const patterns = [...firstCell.matchAll(/`([^`]+)`/g)]
         .map((m) => m[1].trim())
@@ -458,11 +415,6 @@ function impactMapRows() {
   return rows;
 }
 
-/**
- * Content-level drift check: each RULES area must have exactly one
- * IMPACT_MAP.md row with the identical pattern set. A global set comparison
- * is not enough — moving a pattern to a different row must fail too.
- */
 function syncIssues() {
   const rows = impactMapRows();
   if (rows === null) return ['WARNING: .agent/IMPACT_MAP.md not found — cannot check table sync.'];
@@ -503,27 +455,15 @@ function syncWarning() {
   return issues.length ? issues.join('\n') : null;
 }
 
-/** Area label = the impact text after the em dash in the table's first cell. */
 function impactOfLabel(label) {
   const parts = label.split('—');
   return parts.length > 1 ? parts[parts.length - 1].trim() : label.trim();
 }
 
-/**
- * The `--strict` exit predicate, extracted so the self-test pins the exact
- * semantics the CLI uses (unmatched path + strict flag => failure).
- */
 function strictFailure(plan, strict) {
   return Boolean(strict && plan.unmatched.length > 0);
 }
 
-/**
- * Offline self-test (campaign 064) for the matching semantics the area map
- * depends on: tree-prefix selection, segment boundaries, the CI rule's
- * `**` crossing, plan classification, strict exit semantics, and
- * IMPACT_MAP mirror sync. Pure in-process checks — no subprocesses, no
- * reliance on the caller's cwd.
- */
 function selfTest() {
   let pass = 0;
   let fail = 0;
@@ -618,7 +558,7 @@ function selfTest() {
 
 function buildPlan(changedPaths) {
   const norm = changedPaths.map(normalizeInput).filter(Boolean);
-  const matched = new Map(); // area name -> {rule, paths: []}
+  const matched = new Map();
   const unmatched = [];
   for (const p of norm) {
     let found = false;
@@ -689,12 +629,7 @@ for (const a of args) {
   else if (a === '--self-test') opts.selfTest = true;
   else if (a === '--help') { printUsage(); process.exit(0); }
   else if (a.startsWith('-')) {
-    // Unknown flags must be a usage error: a typo'd gate invocation (e.g.
-    // `--check` for `--check-sync`) previously fell through as a changed PATH,
-    // silently reporting a fake "1 changed path" plan (explore finding F-6).
-    // Invariant: every flag documented in printUsage() must be recognized in
-    // this loop. `--self-test` was documented but rejected here, which
-    // reddened the Repository Integrity self-test step at d26cd536.
+    // INVARIANT: Every flag documented in printUsage() must be recognized here; unknown flags exit 2.
     console.error(`Unknown option: ${a}\n`);
     printUsage();
     process.exit(2);

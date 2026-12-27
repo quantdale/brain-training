@@ -1,15 +1,3 @@
-/**
- * Brain Training — Living World Quest Map Home Screen ("Today").
- *
- * Monument Valley × Two Dots × Duolingo craft:
- *  - Full-bleed living painted archipelago (Daylight & Starlight Aurora)
- *  - Floating glass HUD header: Brain Training emblem + greeting + Streak/Coins/Theme pills
- *  - Translucent 7-day cadence orb strip with glowing amber flame checks,
- *    turquoise shields, and a pulsing coral-gold beacon on today
- *  - Winding S-curve 3D stepping-stone Daily Quest map with floating circular
- *    Realm Biome island medallions connected by a glowing SVG path
- *  - Illustrated Quick Portals row (60s Blitz Arena + Realm Spotlight) & Recent strip
- */
 import * as Haptics from 'expo-haptics';
 import { router, type Href } from 'expo-router';
 import {
@@ -124,10 +112,6 @@ function hashDateString(dateStr: string): number {
   return hash >>> 0;
 }
 
-/**
- * Gentle pulsing coral-gold halo ring for today's cadence orb.
- * Automatically honors the reduced-motion accessibility setting.
- */
 function TodayPulseRing({ color, size }: { color: string; size: number }) {
   const isFocused = useSafeIsFocused();
   const { reduceAnimations: reduced } = useReducedMotionSetting();
@@ -202,9 +186,7 @@ export default function BrioTodayScreen() {
   }, [playableGames]);
 
   const inst = w.instance;
-  // Preserve a 1-to-1 mapping with `inst.gameIds` so historical retired legs
-  // in the played prefix never shift `currentIndex`, `skippedIndices`, or
-  // completed counts out of alignment.
+  // INVARIANT: Keep stops 1-to-1 with inst.gameIds so retired games in the played prefix never shift currentIndex or skippedIndices.
   const stops: QuestStop[] = useMemo(() => {
     if (!inst) return [];
     return inst.gameIds.map((id) => {
@@ -307,7 +289,6 @@ export default function BrioTodayScreen() {
     : activeStop?.name;
   const ctaIconColor = !inst ? t.disabledInk : '#FFFFFF';
 
-  // Deterministic Daily Pick from playable catalog keyed by `today`
   const spotlightGame = useMemo<GameDefinition | null>(() => {
     if (playableGames.length === 0) return null;
     const idx = hashDateString(today) % playableGames.length;
@@ -318,7 +299,6 @@ export default function BrioTodayScreen() {
     ? getBrioWorldByCategory(spotlightGame.primaryCategory)
     : null;
 
-  // Up to 3 distinct recently played playable games
   const recentGames = useMemo<GameDefinition[]>(() => {
     const out: GameDefinition[] = [];
     const seen = new Set<string>();
@@ -333,7 +313,6 @@ export default function BrioTodayScreen() {
     return out;
   }, [j.data.recentGameIds, playableById]);
 
-  // Measured width of the winding Quest Trail canvas so SVG Bezier curves hit exact node centers
   const [mapWidth, setMapWidth] = useState(348);
   const handleMapLayout = useCallback((e: LayoutChangeEvent) => {
     const next = Math.round(e.nativeEvent.layout.width);
@@ -364,7 +343,6 @@ export default function BrioTodayScreen() {
         contentContainerStyle={styles.scrollOuter}>
         <View style={styles.scrollInner}>
           <BrioJournalReadState state={j} testIDPrefix="home">
-          {/* ── 1. Living World Floating Glass HUD Header ──────────────────── */}
           <View style={styles.topBar}>
             <View style={styles.brandCol}>
               <View style={styles.brandRow}>
@@ -458,7 +436,6 @@ export default function BrioTodayScreen() {
             </View>
           </View>
 
-          {/* ── 2. Translucent 7-Day Cadence Orb Strip ─────────────────────── */}
           <TactileCard
             testID="brio-streak-strip"
             padding={10}
@@ -565,9 +542,7 @@ export default function BrioTodayScreen() {
             </View>
           </TactileCard>
 
-          {/* ── 3. THE WINDING 3D STEPPING-STONE DAILY QUEST MAP ───────────── */}
           <View testID="brio-daily-workout-card" style={styles.questSection}>
-            {/* Translucent Quest Hero Card — Primary CTA stays above the fold */}
             <TactileCard
               padding={14}
               radius={22}
@@ -711,7 +686,6 @@ export default function BrioTodayScreen() {
                 />
               </View>
 
-              {/* Above-the-fold 3D Primary Daily Quest CTA */}
               <View style={styles.questCtaWrap}>
                 <TactileButton
                   testID="home-hero-cta"
@@ -736,7 +710,6 @@ export default function BrioTodayScreen() {
               </View>
             </TactileCard>
 
-            {/* Winding S-Curve Biome Island Trail */}
             {w.loadFailed ? (
               <TactileCard padding={18} radius={20} style={styles.loadFallback}>
                 <TactileButton
@@ -782,7 +755,6 @@ export default function BrioTodayScreen() {
               <View
                 onLayout={handleMapLayout}
                 style={[styles.trailCanvas, { height: trailHeight }]}>
-                {/* Winding SVG Curved Dotted/Glowing Trail connecting exact island centers */}
                 <View
                   style={[
                     StyleSheet.absoluteFill,
@@ -891,7 +863,6 @@ export default function BrioTodayScreen() {
                   </Svg>
                 </View>
 
-                {/* Sculpted Floating Biome Island Nodes */}
                 <View style={styles.trailRows}>
                   {stops.map((stop, idx) => {
                     const world = getBrioWorldByCategory(stop.primaryCategory);
@@ -951,7 +922,6 @@ export default function BrioTodayScreen() {
                           />
                         ) : null}
 
-                        {/* 3D Sculpted Bottom Shadow Pedestal */}
                         <View
                           style={[
                             styles.nodePedestal,
@@ -973,7 +943,6 @@ export default function BrioTodayScreen() {
                           ]}
                         />
 
-                        {/* 74×74 Circular Painted Realm Biome Artwork Disc */}
                         <View
                           style={[
                             styles.nodeDisc,
@@ -993,7 +962,6 @@ export default function BrioTodayScreen() {
                             resizeMode="cover"
                             accessibilityIgnoresInvertColors
                           />
-                          {/* Soft top glass rim sheen */}
                           <View
                             style={[
                               styles.nodeInnerSheen,
@@ -1002,7 +970,6 @@ export default function BrioTodayScreen() {
                           />
                         </View>
 
-                        {/* Crisp Floating PLAY NEXT Badge on Active Node */}
                         {isCurrent ? (
                           <View
                             style={[
@@ -1026,7 +993,6 @@ export default function BrioTodayScreen() {
                           </View>
                         ) : null}
 
-                        {/* Gleaming Emerald Check Seal / Muted Skip / Stage Numeral */}
                         {done ? (
                           <View
                             style={[
@@ -1121,7 +1087,6 @@ export default function BrioTodayScreen() {
                           medallion
                         )}
 
-                        {/* Tactile Sculpted Label Card beside the Island Medallion */}
                         <View
                           style={[
                             styles.nodeLabelCard,
@@ -1260,7 +1225,6 @@ export default function BrioTodayScreen() {
             )}
           </View>
 
-          {/* ── 4. Honest Rewards Banner (only when claimableCount > 0) ────── */}
           {j.data.claimableCount > 0 ? (
             <TactileCard
               testID="home-rewards-banner"
@@ -1295,7 +1259,6 @@ export default function BrioTodayScreen() {
             </TactileCard>
           ) : null}
 
-          {/* ── 5. Quick Portals Row ───────────────────────────────────────── */}
           <View style={styles.portalsSection}>
             <Text
               style={[
@@ -1306,7 +1269,6 @@ export default function BrioTodayScreen() {
             </Text>
 
             <View style={styles.portalsPair}>
-              {/* Portal 1: 60s Blitz Arena */}
               <View style={styles.portalCol}>
                 <TactileCard
                   testID="brio-blitz-card"
@@ -1361,7 +1323,6 @@ export default function BrioTodayScreen() {
                 </TactileCard>
               </View>
 
-              {/* Portal 2: Realm Spotlight */}
               {spotlightGame && spotlightWorld ? (
                 <View style={styles.portalCol}>
                   <TactileCard
@@ -1426,7 +1387,6 @@ export default function BrioTodayScreen() {
               ) : null}
             </View>
 
-            {/* Recent Expeditions Strip (only when user has recent sessions) */}
             {recentGames.length > 0 ? (
               <View style={styles.recentBlock}>
                 <Text

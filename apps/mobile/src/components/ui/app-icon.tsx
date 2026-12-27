@@ -1,4 +1,3 @@
-/** One functional vector family. Labels belong to the containing control. */
 import type { LucideProps } from 'lucide-react-native';
 import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -49,8 +48,7 @@ import { Platform } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import type { ThemeColor } from '@/theme/tokens';
 
-// Public per-icon exports bound Metro's graph without relying on barrel
-// tree-shaking; importing the root value barrel discovers every Lucide icon.
+// INVARIANT: Per-icon subpath imports bound Metro's bundle graph instead of pulling the full Lucide barrel.
 const ICONS = {
   back: ArrowLeft, next: ArrowRight, external: ArrowUpRight, check: Check,
   close: X, chevron: ChevronRight, expand: ChevronDown, home: House,

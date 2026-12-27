@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * Deterministic game-registry generator.
- *
- * Scans `apps/mobile/src/games/<id>/game.json` files and emits
- * `apps/mobile/src/registry/registry.generated.ts`. Games never hand-edit
- * the registry (constitution §11, §30): each self-contained game module
- * only provides its own `game.json`; the orchestrator runs this script.
- *
- * Deterministic: same game.json inputs always produce the same output file
- * (sorted by game id; no timestamps). Structural validation here mirrors
- * the SDK's `defineGame`/`parseGameDefinitionJson` contract in
- * `apps/mobile/src/sdk/types/game-definition.ts`; the app re-validates at
- * startup via `registerGameDefinitions`.
- *
- * Usage: node scripts/generate-game-registry.mjs [--check] [--self-check]
- *   --check       verify the generated file is up to date (exit 1 if stale).
- *   --self-check  run the in-memory validation contract fixtures and exit.
- */
-
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +8,6 @@ const GAMES_DIR = join(REPO_ROOT, 'apps', 'mobile', 'src', 'games');
 const OUT_FILE = join(REPO_ROOT, 'apps', 'mobile', 'src', 'registry', 'registry.generated.ts');
 const GENERATOR_VERSION = '1';
 
-/** Must stay in sync with SDK `GAME_CATEGORIES` (src/sdk/types/game-definition.ts). */
 const GAME_CATEGORIES = [
   'Memory',
   'Attention',
@@ -52,7 +32,6 @@ function assertString(value, file, field) {
   return value;
 }
 
-/** Validate one game.json; returns the object to embed in the generated file. */
 function parseGameJson(file, raw) {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     fail(file, 'game.json must be a JSON object');
@@ -81,12 +60,6 @@ function parseGameJson(file, raw) {
   }
   assertString(raw.sdkVersion, file, 'sdkVersion');
   assertString(raw.gameVersion, file, 'gameVersion');
-  // Mirror the runtime SDK contract exactly (parseGameDefinitionJson/defineGame
-  // in src/sdk/types/game-definition.ts): `generatorVersion` is null or a
-  // NON-EMPTY string, `contentVersion` is null/undefined or a non-empty string,
-  // and `description` (when present) is a non-empty string. The app re-validates
-  // at bootstrap, so a value accepted only here would surface as a startup crash
-  // — reject it at generation time instead, naming the game.
   if (
     raw.generatorVersion !== null &&
     (typeof raw.generatorVersion !== 'string' || raw.generatorVersion.length === 0)
@@ -118,14 +91,12 @@ function collectGameIds() {
   try {
     entries = readdirSync(GAMES_DIR, { withFileTypes: true });
   } catch {
-    return []; // games dir does not exist yet -> empty registry
+    return [];
   }
   return entries
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
-    // Test-support folders (`__tests__`, `__fixtures__`, …) may live alongside
-    // game modules by repository convention. They are not game ids and must not
-    // be treated as game directories missing a game.json.
+    // INVARIANT: Ignore __-prefixed support folders (e.g. __tests__, __fixtures__) so they are not treated as game IDs.
     .filter((name) => !name.startsWith('__'))
     .sort();
 }
@@ -159,9 +130,6 @@ function generate() {
     })
     .join('\n');
 
-  // Each game directory is expected to export a default React component (the
-  // game screen) from its index/module entry; the dynamic-import paths below
-  // are static literals so Metro can resolve them at build time.
   const loaders = games
     .map((game) => `  '${game.id}': () => import('@/games/${game.id}'),`)
     .join('\n');
@@ -203,7 +171,6 @@ function generate() {
 }
 
 const checkOnly = process.argv.includes('--check');
-// CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
   if (a === '--check' || a === '--self-check') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
@@ -211,13 +178,6 @@ for (const a of process.argv.slice(2)) {
   process.exit(2);
 }
 
-/**
- * In-memory fixtures pinning the SDK-mirrored validation contract. Runs the
- * SAME `parseGameJson` used for real game.json files, so a drift between this
- * generator and the runtime SDK (which rejects these at bootstrap) fails a
- * cheap, filesystem-free self-check. Invoked by `--self-check` and by the
- * governance test suite.
- */
 function selfCheck() {
   const valid = {
     id: 'memory-sequence',

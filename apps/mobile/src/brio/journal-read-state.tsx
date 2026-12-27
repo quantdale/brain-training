@@ -5,7 +5,7 @@ import type { DbDataResult } from '@/hooks/use-db-data';
 import { TactileButton, TactileCard } from './components';
 import { BrioFonts, useBrioTheme } from './theme';
 
-/** Unobserved fallback values must never look like the player's saved record. */
+// INVARIANT: Unobserved fallback values must never appear as saved records; only observed data or completed empty reads render children.
 export function BrioJournalReadState({
   state,
   testIDPrefix,
@@ -45,7 +45,6 @@ export function BrioJournalReadState({
           </View>
         </TactileCard>
       ) : null}
-      {/* A same-identity refresh retains observed content; success may be empty. */}
       {state.hasData || (!failed && !loading) ? children : null}
     </>
   );

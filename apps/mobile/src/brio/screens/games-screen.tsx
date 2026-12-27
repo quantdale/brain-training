@@ -1,18 +1,3 @@
-/**
- * Brain Training — Mind Atlas & 43-Game World Library.
- *
- * Monument Valley × Two Dots (Owen Davey) craft:
- *  - Living painted world backdrop subtly tinted by the selected realm's
- *    jewel-gouache accent.
- *  - 8 full-bleed Illustrated Realm Portal Cards + tactile "All Realms" pill.
- *  - Curated Quest Pack travel-poster tickets with honest "Starts with <Game>"
- *    subtitles and duration gems.
- *  - Responsive multi-column visual Game Cartridge Tile Grid:
- *      • Hover animates a live mini gameplay preview right inside the tile.
- *      • Short press immediately launches the game.
- *      • Long press (~1s) expands an animated Preview Modal directly out of
- *        the tapped tile into center screen, staying open until dismissed.
- */
 import { router, type Href } from 'expo-router';
 import {
   ChevronRight,
@@ -94,7 +79,6 @@ export default function BrioGamesScreen() {
     originRect: TileOriginRect | null;
   } | null>(null);
 
-  // Responsive multi-column cartridge tile grid math
   const gridColumns = windowWidth >= 860 ? 4 : windowWidth >= 560 ? 3 : 2;
   const contentMaxWidth = gridColumns === 4 ? 980 : gridColumns === 3 ? 760 : 560;
   const gridGap = gridColumns >= 4 ? 14 : 11;
@@ -284,7 +268,6 @@ export default function BrioGamesScreen() {
           },
         ]}>
         <View style={[styles.contentColumn, { maxWidth: contentMaxWidth }]}>
-          {/* 1. Worlds Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleCol}>
               <Text
@@ -305,7 +288,6 @@ export default function BrioGamesScreen() {
             <ThemeSwitchPill />
           </View>
 
-          {/* 2. Frosted Search Bar + Playful 3D "Surprise Me" Compass */}
           <View style={styles.controlsRow}>
             <View
               style={[
@@ -387,7 +369,6 @@ export default function BrioGamesScreen() {
             />
           </View>
 
-          {/* 3. 8 Illustrated Realm Portal Cards + Favorites / "All Realms" Pills */}
           <View style={styles.sectionHeaderRow}>
             <Text
               style={[
@@ -538,14 +519,12 @@ export default function BrioGamesScreen() {
                               : '0 6px 16px rgba(45, 32, 18, 0.14)',
                           },
                     ]}>
-                    {/* Full-bleed Monument Valley Realm Painting */}
                     <Image
                       source={world.art}
                       style={styles.realmFullBleedImg}
                       resizeMode="cover"
                     />
 
-                    {/* Top floating realm count badge + active beacon */}
                     <View style={styles.realmTopRow}>
                       {isSelected ? (
                         <View
@@ -582,7 +561,6 @@ export default function BrioGamesScreen() {
                       </View>
                     </View>
 
-                    {/* Sculpted Bottom Label Scrim */}
                     <View style={styles.realmScrimWrap}>
                       <View
                         style={[
@@ -628,7 +606,6 @@ export default function BrioGamesScreen() {
             })}
           </ScrollView>
 
-          {/* 4. Selected Realm Spotlight OR Curated Quest Packs */}
           {selectedWorld && selectedSwatch ? (
             <View style={styles.spotlightSection}>
               <TactileCard
@@ -760,7 +737,6 @@ export default function BrioGamesScreen() {
                       }
                       onPress={() => handleLaunchCollection(collection)}
                       style={styles.questTicket}>
-                      {/* Owen Davey Travel-Poster Painted Banner */}
                       <View style={styles.questBannerWrap}>
                         <Image
                           source={collection.art}
@@ -793,7 +769,6 @@ export default function BrioGamesScreen() {
                             </Text>
                           </View>
 
-                          {/* Duration Gem */}
                           <View
                             style={[
                               styles.questDurationGem,
@@ -819,7 +794,6 @@ export default function BrioGamesScreen() {
                         </View>
                       </View>
 
-                      {/* Sculpted Ticket Stub Divider */}
                       <View
                         style={[
                           styles.questPerforation,
@@ -831,7 +805,6 @@ export default function BrioGamesScreen() {
                         ]}
                       />
 
-                      {/* Ticket Footer with Honest Non-Truncated "Starts with <Game>" */}
                       <View style={styles.questTicketBody}>
                         <View style={styles.questTextCol}>
                           <Text
@@ -882,7 +855,6 @@ export default function BrioGamesScreen() {
             </View>
           ) : null}
 
-          {/* 5. Responsive Visual Game Cartridge Tile Grid */}
           <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
             <View style={styles.gamesHeaderLeft}>
               <Text
@@ -919,7 +891,6 @@ export default function BrioGamesScreen() {
 
           <View style={styles.gamesGridWrap}>
             {filteredGames.length === 0 ? (
-              /* 6. Clean Empty State */
               <TactileCard
                 testID="games-empty-state"
                 padding={28}
@@ -997,7 +968,6 @@ export default function BrioGamesScreen() {
         </View>
       </ScrollView>
 
-      {/* Expanding Tile-to-Center Live Gameplay Preview Overlay */}
       <GamePreviewModal
         game={previewState?.game ?? null}
         originRect={previewState?.originRect ?? null}

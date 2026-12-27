@@ -76,7 +76,6 @@ describe('Tier 2 Smoke: Atomic session completion, Rating v2, and economy transa
       assert.equal(outcome.workoutAdvance?.advanced, true);
       assert.equal(outcome.workoutAdvance?.instance?.currentIndex, 1);
 
-      // Re-submitting same session id is idempotent (no double ledger/rating/advance)
       const duplicate = await db.sessions.completeSession({ session });
       assert.equal(duplicate.balance, outcome.balance);
       const history = await db.ratings.getHistory();
@@ -91,17 +90,14 @@ describe('Tier 2 Smoke: Atomic session completion, Rating v2, and economy transa
   it('enforces balance safety, idempotent operationId, atomic rollback, and re-entrancy rejection', async () => {
     const { db, adapter } = await openSmokeDb();
     try {
-      // Seed 200 coins via ledger
       await db.ledger.append({ amount: 200, reason: 'seed_grant', operationId: 'seed-200' });
       assert.equal(await db.ledger.getBalance(), 200);
 
-      // Invalid spend amounts fail before touching DB
       await assert.rejects(
         () => spendCurrency(db, { amount: -10, reason: 'bad' }),
         InvalidCurrencyAmountError,
       );
 
-      // Atomic streak-item purchase with idempotent operationId
       const p1 = await purchaseStreakItem(db, {
         kind: 'freeze',
         cost: 100,
@@ -118,7 +114,6 @@ describe('Tier 2 Smoke: Atomic session completion, Rating v2, and economy transa
       assert.equal(p2.inventory.freeze, 1);
       assert.equal(await db.ledger.getBalance(), 100);
 
-      // Paid reroll rolls back debit completely if mutateWorkout throws
       await assert.rejects(
         () =>
           paidReroll(db, {
@@ -132,14 +127,12 @@ describe('Tier 2 Smoke: Atomic session completion, Rating v2, and economy transa
       );
       assert.equal(await db.ledger.getBalance(), 100);
 
-      // Overspend fails closed with InsufficientFundsError
       await assert.rejects(
         () => spendCurrency(db, { amount: 150, reason: 'overspend' }),
         InsufficientFundsError,
       );
       assert.equal(await db.ledger.getBalance(), 100);
 
-      // Re-entrant root write inside open transaction fails fast with typed error
       await assert.rejects(
         () =>
           db.transaction(async () => {

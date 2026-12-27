@@ -1,40 +1,4 @@
 #!/usr/bin/env node
-/**
- * coverage-contract.mjs — the Campaign 080 corrected native-coverage evidence
- * contract (contract version 2.0). Pure, deterministic, device-free.
- *
- * Motivation (independent review findings F-080-001..005):
- *  - F-080-001: Level 2 was awarded for attempted taps / Start presses while
- *    the game was still on its tutorial. "Action attempted" was conflated with
- *    "action succeeded".
- *  - F-080-002: safe exit was recorded unconditionally after sending Back.
- *  - F-080-003: the merger shallow-overwrote milestone objects instead of a
- *    logical OR, and could fabricate a journey that never happened in one run.
- *  - F-080-004: started/inputSubmitted/feedbackObserved/safeExit were recorded
- *    from action requests, not observed application transitions.
- *  - F-080-005: provenance (commit, APK, package, device, attempt, artifacts)
- *    was not bound to each execution attempt.
- *
- * This module separates three things the old harness conflated:
- *   1. ACTIONS   — what the harness requested/executed against the device.
- *   2. STATES    — what the application was observably doing, before and after.
- *   3. CAPABILITIES — what a coherent single execution attempt actually proved.
- *
- * Levels are DERIVED from proven capabilities only. Nothing in this module
- * talks to a device; it is exhaustively unit-testable, including with
- * deliberately false-positive historical fixtures (regression requirement).
- *
- * Exports (see JSDoc per symbol):
- *   CONTRACT_VERSION, GameStates, AxisStatus
- *   observeState(observation)            — raw hierarchy observation -> state
- *   stateFingerprint(observation)        — gameplay-meaningful change detector
- *   validateEvent(event)                 — structured evidence event contract
- *   validateRunRecord(record)            — full per-run provenance contract
- *   deriveCapabilities(record)           — evidence axes with statuses
- *   deriveLevel(record)                  — highest FULLY proven level
- *   or3(a, b)                            — real 3-valued logical OR
- *   classifyRun(record)                  — {level, status, axes, reasons}
- */
 'use strict';
 
 import crypto from 'node:crypto';
@@ -44,7 +8,6 @@ export const CONTRACT_VERSION = 'coverage-contract/2.1';
 
 const ISO_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 
-/** RFC-3339 timestamp profile: full date/time, seconds, and explicit zone. */
 export function isIsoTimestamp(value) {
   if (typeof value !== 'string') return false;
   const match = ISO_TIMESTAMP_RE.exec(value);
@@ -128,27 +91,20 @@ function tutorialEvidenceRow(record) {
   return row;
 }
 
-
-/** SHA-256 over real artifact bytes (P1-C). */
 export function createSha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
-/** Observable application states for a game screen. */
 export const GameStates = Object.freeze({
   INTRO: 'intro',
   TUTORIAL: 'tutorial',
   PLAYING: 'playing',
   RESULTS: 'results',
-  EXITED: 'exited', // game screen absent, app destination observed
-  LAUNCHER: 'launcher', // game screen absent, device home/launcher observed
+  EXITED: 'exited',
+  LAUNCHER: 'launcher',
   UNKNOWN: 'unknown',
 });
 
-/**
- * Status vocabulary for the evidence matrix (prompt §5):
- * ATTEMPTED / OBSERVED / VERIFIED / FAILED / BLOCKED / NOT EXECUTED.
- */
 export const AxisStatus = Object.freeze({
   ATTEMPTED: 'ATTEMPTED',
   OBSERVED: 'OBSERVED',
@@ -166,24 +122,6 @@ export const LEVEL_NAME = Object.freeze({
   4: 'verified resilience scenario',
 });
 
-// ---------------------------------------------------------------------------
-// State observation
-// ---------------------------------------------------------------------------
-
-/**
- * Derive the observable application state from one hierarchy observation.
- *
- * @param {object} obs
- * @param {string[]} obs.controls  control suffixes under `gameId.` (e.g.
- *        'intro', 'start', 'stage', 'round.2', 'tutorial', 'results')
- * @param {string[]} [obs.screenMarkers] non-game screen markers observed
- *        (e.g. 'games-title', 'home-title', 'game-detail-...'), or the literal
- *        'launcher' when the device home/launcher is in front.
- * @param {string} obs.gameId      expected game identity
- * @param {string} [obs.observedGameId] identity parsed from the screen marker
- * @returns {{state: string, round: number|null, feedbackMarkers: string[],
- *            identityVerified: boolean, markers: string[]}}
- */
 export function observeState(obs) {
   const controls = Array.isArray(obs?.controls) ? obs.controls.filter((c) => typeof c === 'string') : [];
   const markers = Array.isArray(obs?.screenMarkers) ? obs.screenMarkers : [];
@@ -199,16 +137,10 @@ export function observeState(obs) {
   );
   const roundControl = controls.find((c) => /^round\.\d+$/.test(c));
   const round = roundControl ? Number(roundControl.split('.')[1]) : null;
-  // Timed-expiry markers are gameplay-meaningful: a round/stimulus timeout is a
-  // real transition and MUST show up in the change detector, otherwise an
-  // autonomous expiry inside a tap window looks like "nothing happened".
   const timeoutMarkers = controls.filter((c) => TIMEOUT_MARKER_RE.test(c));
 
   let state = GameStates.UNKNOWN;
   switch (screenKind) {
-    // Proven non-game, non-destination surfaces. These are never an exit: a
-    // failed dump, a system/permission dialog drawn over the game, or a crash
-    // must not be read as successful navigation (P1-B).
     case ScreenKind.HIERARCHY_FAILURE:
     case ScreenKind.ADB_FAILURE:
     case ScreenKind.CRASH:
@@ -234,10 +166,6 @@ export function observeState(obs) {
         (has('stage') || has('round-result') || has('round-failed') || has('round-result-board') || feedbackMarkers.length > 0) &&
         !has('intro') && !has('start')
       )
-        // An in-round feedback / verdict board (e.g. `round-result-board` +
-        // `next-round`, no `stage`) is still the active gameplay session —
-        // treating it as 'unknown' stalls round advancement and mislabels
-        // acceptance.
         state = GameStates.PLAYING;
       else if (has('intro') || has('start')) state = GameStates.INTRO;
       else state = GameStates.PLAYING;
@@ -248,15 +176,7 @@ export function observeState(obs) {
   return { state, round, feedbackMarkers, timeoutMarkers, identityVerified, markers, screenKind };
 }
 
-/**
- * Gameplay-meaningful fingerprint of one observation, as a canonical STRING so
- * comparisons are by value. (A returned object would compare by reference and
- * silently report every observation pair as "changed" — the exact
- * action-attempted-as-action-succeeded bug class this contract exists to
- * prevent.) A changed fingerprint after an input action is the minimum
- * evidence that the application reacted; a successful `adb input tap` process
- * alone is never acceptance.
- */
+// INVARIANT: Return a canonical string fingerprint so observation equality is by value, never object reference.
 export function stateFingerprint(obs) {
   const s = observeState(obs);
   return JSON.stringify({
@@ -264,10 +184,7 @@ export function stateFingerprint(obs) {
     round: s.round,
     score: (obs && obs.score) != null ? String(obs.score) : null,
     feedback: [...s.feedbackMarkers].sort().join('|'),
-    // A timeout/expiry surface is a distinct gameplay state (P1-A).
     timeout: [...(s.timeoutMarkers || [])].sort().join('|'),
-    // control-text values the game exposes for the live board (e.g. word
-    // assembly display). Volatile bounds are deliberately excluded.
     board: ((obs && obs.boardValues) || []).slice().sort(),
   });
 }
@@ -276,23 +193,9 @@ export function fingerprintChanged(a, b) {
   return stateFingerprint(a) !== stateFingerprint(b);
 }
 
-// ---------------------------------------------------------------------------
-// Screen classification (P1-B)
-//
-// A missing or malformed hierarchy is NOT evidence of successful navigation.
-// The v1/v2 harness emitted `non-game-app-screen` whenever a `uiautomator dump`
-// parsed to zero game controls — which includes a transient dump FAILURE and a
-// system dialog drawn over the game — and `observeState` mapped that straight
-// to EXITED, so a failed Back plus a failed dump "proved" a safe exit.
-//
-// Exit destinations must now be PROVEN by foreground-window identity plus a
-// successfully parsed hierarchy plus a live process. Unknown/unparseable is
-// never a destination.
-// ---------------------------------------------------------------------------
-
 export const ScreenKind = Object.freeze({
   GAME_SCREEN: 'game-screen',
-  APP_DESTINATION: 'app-destination', // app foreground, game screen left
+  APP_DESTINATION: 'app-destination',
   LAUNCHER: 'launcher',
   SYSTEM_DIALOG: 'system-dialog',
   PERMISSION_DIALOG: 'permission-dialog',
@@ -302,7 +205,6 @@ export const ScreenKind = Object.freeze({
   UNKNOWN: 'unknown',
 });
 
-/** Screen kinds that may EVER be credited as a navigation destination. */
 export const DESTINATION_SCREEN_KINDS = Object.freeze([ScreenKind.APP_DESTINATION]);
 
 const LAUNCHER_PACKAGES = new Set([
@@ -315,37 +217,15 @@ const PERMISSION_PACKAGES = new Set([
 ]);
 const SYSTEM_DIALOG_PACKAGES = new Set(['com.android.systemui', 'android', 'com.android.phone']);
 
-/**
- * Classify what the device is actually showing, from proven harness signals.
- *
- * @param {object} input
- * @param {string} [input.expectedPackage] application package under test
- * @param {string} [input.focusPackage] foreground window package (dumpsys window)
- * @param {'ok'|'empty'|'malformed'|'adb-failure'} [input.hierarchyStatus]
- * @param {number} [input.controlCount] parsed game-control count
- * @param {boolean} [input.appAlive] process liveness (pidof). Only consulted
- *        when the app is EXPECTED to be running: an app that has not been
- *        launched yet is not a crash.
- */
 export function deriveScreenKind(input) {
   const {
     expectedPackage, focusPackage, hierarchyStatus, controlCount = 0, appAlive,
   } = input || {};
   if (hierarchyStatus === 'adb-failure') return ScreenKind.ADB_FAILURE;
   if (hierarchyStatus !== 'ok') return ScreenKind.HIERARCHY_FAILURE;
-  // A dead process cannot be showing a live game screen: any controls parsed in
-  // that situation are stale, so liveness outranks the control inventory.
   if (appAlive === false) return ScreenKind.CRASH;
-  // Parsed game controls are direct proof the game screen is rendered. The
-  // foreground-focus probe is only a SECONDARY signal: on an emulator the app
-  // can be running and rendering while the window manager reports the launcher
-  // as focused, so focus must never be allowed to override observed controls.
   if (controlCount > 0) return ScreenKind.GAME_SCREEN;
   if (!focusPackage) return ScreenKind.UNKNOWN;
-  // `dumpsys window` reports a COMPONENT (`package/activity`), not a bare
-  // package name. Comparing the raw token against the package silently never
-  // matched, so every genuine app destination fell through to UNKNOWN and safe
-  // exits could not be proven. Compare the package portion only.
   const focusPkg = String(focusPackage).split('/')[0];
   if (expectedPackage && focusPkg === expectedPackage && appAlive === true) return ScreenKind.APP_DESTINATION;
   if (LAUNCHER_PACKAGES.has(focusPkg)) return ScreenKind.LAUNCHER;
@@ -354,18 +234,8 @@ export function deriveScreenKind(input) {
   return ScreenKind.UNKNOWN;
 }
 
-/**
- * Backward-compatible screen-kind derivation from a raw observation.
- *
- * NOTE the deliberate change: a bare `non-game-app-screen` marker (which the
- * harness used to emit on ANY zero-control parse, including dump failure) is
- * UNKNOWN, never a destination. Only an explicit `app-destination` marker —
- * emitted by the harness with foreground-identity proof — may be an exit.
- */
 function screenKindOf(obs) {
   const m = Array.isArray(obs?.screenMarkers) ? obs.screenMarkers : [];
-  // Negative raw facts outrank a cached screenKind, including dialogs drawn
-  // over a still-mounted game. Positive labels alone prove nothing.
   if (m.includes('adb-failure')) return ScreenKind.ADB_FAILURE;
   if (m.includes('hierarchy-failure') || m.includes('malformed-hierarchy')) return ScreenKind.HIERARCHY_FAILURE;
   if (m.includes('crash') || m.includes('app-crashed')) return ScreenKind.CRASH;
@@ -378,21 +248,6 @@ function screenKindOf(obs) {
   return ScreenKind.UNKNOWN;
 }
 
-// ---------------------------------------------------------------------------
-// Causal attribution (P1-A)
-//
-// The prior contract credited a tap as "accepted input" whenever the gameplay
-// fingerprint differed between the observation before and after it. That
-// attributes AUTONOMOUS transitions to the nearest preceding tap: in
-// `language-word-chain` a tap on `chain-word.2` was certified as accepted input
-// while the actual observed change was a ROUND TIMEOUT.
-//
-// A fingerprint difference alone is therefore never sufficient. Certification
-// of input acceptance requires an ATTRIBUTABLE signal bound to the tapped
-// control or to an explicit answer acknowledgment, and no competing autonomous
-// marker in the same observation window.
-// ---------------------------------------------------------------------------
-
 export const CausalityVerdict = Object.freeze({
   INPUT_ACCEPTED: 'INPUT_ACCEPTED',
   AUTONOMOUS_TIMEOUT: 'AUTONOMOUS_TIMEOUT',
@@ -401,29 +256,12 @@ export const CausalityVerdict = Object.freeze({
   NO_RESPONSE: 'NO_RESPONSE',
 });
 
-/** Controls that mark an autonomous timed expiry (not an answer). */
 export const TIMEOUT_MARKER_RE =
   /(^|[.\-])(timeout|time-?up|times-?up|expired|expiry|countdown-zero|round-timeout|streak-expired|time-remaining-zero|missed|trial-missed|trial-timeout)([.\-]|$)/i;
 
-/**
- * Controls that mark an explicit answer verdict. `round-answer-reveal`,
- * `round-result-board` and `trial-wrong` are deliberately EXCLUDED: a reveal or
- * a shared `trial-wrong` vocabulary can be produced by an unanswered timeout as
- * well as by an answered trial (see the speed-color-match observation-vocabulary
- * conflation), so they cannot by themselves prove that an input was received.
- *
- * NOTE (Campaign 080 P2-B5, now closed app-side): `speed-color-match` used to
- * emit `trial-wrong` for BOTH an incorrect colour and an expired stimulus. It
- * now emits three distinct ids — `trial-correct` / `trial-wrong` /
- * `trial-missed` — so `trial-missed` is a genuine timeout signal and is listed
- * in TIMEOUT_MARKER_RE, while `trial-wrong` remains ambiguous for evidence from
- * OLDER builds that still conflated them. `trial-wrong` is therefore kept in
- * AMBIGUOUS_FEEDBACK_RE: the contract must stay correct for archived evidence.
- */
 export const ANSWER_FEEDBACK_RE =
   /(^|[.\-])(verdict-correct|verdict-wrong|verdict-incorrect|feedback-correct|feedback-wrong|feedback-incorrect|answer-correct|answer-incorrect|correct-answer|wrong-answer|trial-correct|trial-accepted)([.\-]|$)/i;
 
-/** Outcome vocabulary that is ambiguous between "answered wrong" and "missed". */
 export const AMBIGUOUS_FEEDBACK_RE =
   /(^|[.\-])(trial-wrong|round-answer-reveal|answer-reveal|round-result-board|round-result|round-failed)([.\-]|$)/i;
 
@@ -434,8 +272,6 @@ const delta = (a, b) => {
   return nb - na;
 };
 
-/** Project decoded hierarchy controls into the values used for causality.
- * Callers must supply text/description from parsed XML, not ledger assertions. */
 export function projectHierarchyGameplayValues(controls) {
   const suffixes = Object.keys(controls).sort();
   const scoreControlId = ['score-final', 'score-live', 'score'].find((id) => controls[id]) || null;
@@ -452,38 +288,18 @@ export function projectHierarchyGameplayValues(controls) {
   };
 }
 
-/** Text identity of one named control, or null when the control is absent. */
 function controlIdentity(obs, suffix) {
   const c = ((obs && obs.controlDetails) || {})[suffix];
   if (!c) return null;
   return `${c.text ?? ''}|${c.desc ?? ''}`;
 }
 
-/**
- * Classify the causal relationship between one input command and the state
- * change observed across its before/after window.
- *
- * @param {object} args
- * @param {string} [args.target] tapped/typed control suffix (e.g. 'chain-word.2')
- * @param {object} args.before observation before the command
- * @param {object} args.after observation after the command
- * @param {string} [args.action] 'tap' | 'type' | 'key' | ...
- * @param {boolean} [args.actionExecuted] whether the command was PROVEN
- *        executed. INPUT_ACCEPTED requires this to be exactly `true` — a
- *        missing/unset value is unproven and fails closed (P1-1/NF-080-001).
- * @param {boolean|null} [args.actionAcknowledged] explicit `false` rejects
- *        attribution even when `actionExecuted` is true.
- * @returns {{verdict: string, outcome: string|null, signals: string[], note: string}}
- */
 export function classifyInputCausality({ target, before, after, action, actionExecuted, actionAcknowledged } = {}) {
   const signals = [];
   if (!before || !after) {
     return { verdict: CausalityVerdict.AMBIGUOUS_CAUSALITY, outcome: null, signals, note: 'before/after observation missing — causality unprovable' };
   }
 
-  // Target-control identity change is computed FIRST: the tapped control
-  // changing (or vanishing) is itself a state change even when the coarse
-  // gameplay fingerprint is unchanged.
   let targetChanged = false;
   if (target) {
     const bi = controlIdentity(before, target);
@@ -504,7 +320,6 @@ export function classifyInputCausality({ target, before, after, action, actionEx
   const sb = observeState({ ...before, gameId: before.gameId || '' });
   const sa = observeState({ ...after, gameId: after.gameId || '' });
 
-  // Autonomous timed expiry in the window.
   const timeoutBefore = (sb.feedbackMarkers || []).some((c) => TIMEOUT_MARKER_RE.test(c)) ||
     (before.controls || []).some((c) => TIMEOUT_MARKER_RE.test(c));
   const timeoutAfter = (after.controls || []).some((c) => TIMEOUT_MARKER_RE.test(c));
@@ -525,10 +340,6 @@ export function classifyInputCausality({ target, before, after, action, actionEx
   const roundAdvanced = roundBefore != null && roundAfter != null && roundAfter > roundBefore;
   if (roundAdvanced) signals.push(`round-advance:${roundBefore}->${roundAfter}`);
 
-  // --- verdict -----------------------------------------------------------
-  // A competing autonomous timeout inside the window makes attribution
-  // impossible: the window contains BOTH a possible response and a timed
-  // expiry. Never certify such a window as accepted input (P1-A).
   if (freshTimeout) {
     if (targetChanged || scoreDelta || answerFb.length) {
       return {
@@ -548,12 +359,7 @@ export function classifyInputCausality({ target, before, after, action, actionEx
 
   const attributable = targetChanged || scoreDelta || answerFb.length;
   if (attributable) {
-    // P1-1 / NF-080-001 invariant: an action-caused milestone may only be
-    // attributed to a command that was PROVEN executed. `actionExecuted` must
-    // be exactly `true` (unknown/missing counts as unproven and fails closed)
-    // and the command must not have been explicitly un-acknowledged. A failed
-    // tap with a coincidental score/feedback change is coincidence (or an
-    // autonomous transition), NEVER accepted input.
+    // INVARIANT: Action-caused milestones require actionExecuted === true and actionAcknowledged !== false (fail closed).
     const executionProven = actionExecuted === true && actionAcknowledged !== false;
     if (!executionProven) {
       return {
@@ -563,9 +369,6 @@ export function classifyInputCausality({ target, before, after, action, actionEx
         note: `command not proven executed (actionExecuted=${actionExecuted === undefined ? 'missing' : String(actionExecuted)}, actionAcknowledged=${actionAcknowledged === undefined ? 'missing' : String(actionAcknowledged)}) — the observed change is autonomous/coincidental, never accepted input`,
       };
     }
-    // Only an answer-family action may be credited through answer feedback;
-    // a `back`/`wait` command that happens to sit in front of a verdict surface
-    // is coincidental, not causal.
     const answerFamilyAction = action == null || ['tap', 'type', 'key'].includes(action);
     if (!answerFamilyAction && !targetChanged && !scoreDelta) {
       return {
@@ -611,16 +414,6 @@ export function classifyInputCausality({ target, before, after, action, actionEx
   };
 }
 
-// ---------------------------------------------------------------------------
-// Artifact integrity policy (P1-C)
-//
-// `requireArtifact` was previously never set by the real sweep and
-// `expectedSha1` was never written, so the hash-mismatch check could not fire
-// on real data and "every proof is bound to an artifact hash" was an
-// overstatement. Certification-critical observations now REQUIRE a real
-// artifact, and verification independently re-reads the artifact bytes.
-// ---------------------------------------------------------------------------
-
 export const ArtifactKind = Object.freeze({
   SCREENSHOT: 'screenshot',
   HIERARCHY: 'hierarchy',
@@ -631,18 +424,10 @@ export const ArtifactKind = Object.freeze({
   TUTORIAL_STATE: 'tutorial-state',
 });
 
-/**
- * Observation phases whose evidence MUST be bound to a real artifact. The
- * sweep sets `requireArtifact: true` on these; `validateRunRecord` enforces it.
- */
 export const ARTIFACT_REQUIRED_PHASES = Object.freeze([
   'pre-launch', 'launch', 'terminal', 'exit',
 ]);
 
-/**
- * Capabilities that may not be certified without at least one bound artifact of
- * the listed kinds.
- */
 export const CAPABILITY_ARTIFACT_REQUIREMENTS = Object.freeze({
   launch: [ArtifactKind.SCREENSHOT, ArtifactKind.HIERARCHY],
   identity: [ArtifactKind.HIERARCHY],
@@ -651,25 +436,12 @@ export const CAPABILITY_ARTIFACT_REQUIREMENTS = Object.freeze({
   safeExit: [ArtifactKind.HIERARCHY],
 });
 
-/** True when an observation must carry a verifiable evidence artifact. */
 export function observationRequiresArtifact(obs) {
   if (!obs) return false;
   if (obs.requireArtifact === true) return true;
   return ARTIFACT_REQUIRED_PHASES.includes(obs.phase);
 }
 
-/**
- * Independent artifact digest verification.
- *
- * `selfAsserted` is what the capturing harness recorded. `actual` is computed
- * HERE from the real bytes on disk. The two must agree — a self-asserted hash
- * is never "verified" merely by comparing two values copied out of the same
- * untrusted record (the dead `expectedSha1 !== sha1` check).
- *
- * @param {object} artifact  {file, sha256, bytes, kind, executionAttemptId}
- * @param {Buffer} actualBytes  bytes independently read from artifact.file
- * @returns {{ok: boolean, problems: string[], computedSha256: string|null}}
- */
 export function verifyArtifactBytes(artifact, actualBytes) {
   const problems = [];
   const notes = [];
@@ -687,11 +459,6 @@ export function verifyArtifactBytes(artifact, actualBytes) {
     return { ok: problems.length === 0, problems, notes, computedSha256, grade: 'sha256' };
   }
 
-  // Legacy records (Campaign 080 contract 2.0 historical sweeps) recorded a
-  // SHA-1. It is still recomputed FROM REAL BYTES — a legacy digest verified
-  // against the artifact is real evidence; it is simply graded lower than
-  // SHA-256 and is explicitly labelled so it can never be presented as modern
-  // content verification.
   if (artifact.sha1) {
     const computedSha1 = crypto.createHash('sha1').update(actualBytes).digest('hex');
     if (artifact.sha1 !== computedSha1) {
@@ -705,7 +472,6 @@ export function verifyArtifactBytes(artifact, actualBytes) {
   return { ok: false, problems, notes, computedSha256, grade: 'none' };
 }
 
-/** One complete numeric score, optionally labelled Score (not parseFloat's prefix). */
 export function exactScore(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
@@ -713,16 +479,8 @@ export function exactScore(value) {
   return match && Number.isFinite(Number(match[1])) ? Number(match[1]) : null;
 }
 
-// ---------------------------------------------------------------------------
-// Structured evidence events
-// ---------------------------------------------------------------------------
-
 const EVENT_ACTIONS = ['deeplink', 'tap', 'back', 'key', 'type', 'wait'];
 
-/**
- * Validate one structured evidence event (prompt §3.1). Returns a list of
- * error strings; empty means valid.
- */
 export function validateEvent(e) {
   const errors = [];
   if (!e || typeof e !== 'object') return ['event is not an object'];
@@ -744,7 +502,6 @@ export function validateEvent(e) {
   if (e.transitionValid !== undefined && typeof e.transitionValid !== 'boolean') {
     errors.push('transitionValid must be boolean when present');
   }
-  // An acknowledged action MUST name the observations that prove it.
   if (e.actionAcknowledged === true) {
     if (e.observationBeforeSeq === undefined || e.observationAfterSeq === undefined) {
       errors.push('acknowledged action must reference observationBeforeSeq/observationAfterSeq');
@@ -755,34 +512,9 @@ export function validateEvent(e) {
   return errors;
 }
 
-// ---------------------------------------------------------------------------
-// Per-run record contract (provenance: F-080-005)
-// ---------------------------------------------------------------------------
-
 const REQUIRED_BUILD_FIELDS = ['gitSha', 'packageName', 'versionName', 'versionCode', 'apkSha256'];
 const REQUIRED_DEVICE_FIELDS = ['serial', 'model', 'abi', 'display', 'density'];
 
-/**
- * Validate one execution-attempt record. A run that fails provenance or
- * structure validation can never contribute a certified level.
- */
-/**
- * Validate one execution-attempt record. A run that fails provenance or
- * structure validation can never contribute a certified level.
- *
- * @param {object} r
- * @param {object} [opts]
- * @param {Set<string>|string[]} [opts.knownGames] AUTHORITATIVE game id registry.
- *        When supplied, a game id that is not in it can never certify (B1) —
- *        `knownGameId` is a caller-supplied flag and is not trusted on its own.
- * @param {'local'|'portable'|'source'} [opts.evidenceMode]
- *        'local'   — runtime certification: artifacts must be present and hash
- *                    to their recorded digest (used against a live checkout).
- *        'portable'— artifacts may be absent (gitignored native evidence is not
- *                    in a fresh checkout); structural binding is still required
- *                    and absence is reported as NOT VERIFIABLE, never a pass.
- *        'source'  — fixture/source testing: artifact presence is advisory.
- */
 export function validateRunRecord(r, opts = {}) {
   const errors = [];
   const warnings = [];
@@ -794,8 +526,6 @@ export function validateRunRecord(r, opts = {}) {
 
   if (!r.executionAttemptId || typeof r.executionAttemptId !== 'string') errors.push('missing executionAttemptId');
   if (!r.gameId || typeof r.gameId !== 'string') errors.push('missing gameId');
-  // B1: the caller's `knownGameId` flag is not evidence. When an authoritative
-  // registry is supplied, membership is checked against it.
   if (opts.knownGames) {
     const registry = opts.knownGames instanceof Set ? opts.knownGames : new Set(opts.knownGames);
     if (typeof r.gameId === 'string' && !registry.has(r.gameId)) {
@@ -940,16 +670,12 @@ export function validateRunRecord(r, opts = {}) {
     const acquiredArtifactOwners = new Map();
     r.observations.forEach((o, i) => {
       if (!o || typeof o !== 'object' || Array.isArray(o)) { errors.push(`observations[${i}]: not an object`); return; }
-      // Observation provenance: time and phase must identify the acquired frame.
       if (!isIsoTimestamp(o.timestamp)) errors.push(`observations[${i}]: timestamp must be strict ISO-8601/RFC-3339`);
       if (!o.phase) warnings.push(`observations[${i}]: missing phase`);
       if (o.state !== undefined) {
-        // Anti-spoofing: a claimed state must match what the raw controls and
-        // screen markers actually show (F-080-004 — claims must be observations).
         const derived = observeState({ ...o, gameId: r.gameId }).state;
         if (derived !== o.state) errors.push(`observations[${i}]: claimed state '${o.state}' contradicts observed controls (derived '${derived}')`);
       }
-      // --- artifact binding (P1-C) -------------------------------------
       const required = observationRequiresArtifact(o);
       const observationArtifacts = [
         ['evidenceArtifact', o.evidenceArtifact],
@@ -996,9 +722,6 @@ export function validateRunRecord(r, opts = {}) {
              !/^[a-f0-9]{64}$/i.test(art.captureReceipt.sha256 || ''))) {
           errors.push(`observations[${i}]: ${field}.captureReceipt must bind a receipt file and sha256`);
         }
-        // A self-asserted digest is never "verified" by comparing two values
-        // copied from the same record. Hash equality is checked independently
-        // by the artifact verifier against real file bytes.
         if (evidenceMode === 'local' && art.sha256 && art.verifiedSha256 && art.verifiedSha256 !== art.sha256) {
           errors.push(`observations[${i}]: artifact hash mismatch (recorded ${art.sha256} != independently computed ${art.verifiedSha256})`);
         }
@@ -1032,7 +755,6 @@ export function validateRunRecord(r, opts = {}) {
     });
   }
 
-  // Certification-critical observations must be artifact-bound at least once.
   if (boundArtifactCount === 0 && (r.observations || []).length > 0) {
     if (evidenceMode === 'local') errors.push('no observation carries a verifiable evidence artifact — no certified evidence');
     else {
@@ -1045,10 +767,6 @@ export function validateRunRecord(r, opts = {}) {
   return { valid: errors.length === 0, errors, warnings, notes, boundArtifactCount };
 }
 
-// ---------------------------------------------------------------------------
-// Capability derivation (evidence axes)
-// ---------------------------------------------------------------------------
-
 function obsBySeq(record) {
   const m = new Map();
   for (const o of record.observations || []) m.set(o.seq, o);
@@ -1059,21 +777,8 @@ function axis(status, runIds, note, evidence) {
   return { status, runs: runIds ? [runIds] : [], note: note || '', evidence: evidence || [] };
 }
 
-/**
- * P1-1 / NF-080-001 invariant: an action-caused milestone may only be
- * attributed to a command that was PROVEN executed (`actionExecuted === true`,
- * and not explicitly un-acknowledged). A missing/unknown execution flag is
- * unproven and fails closed. Transitions observed across unexecuted commands
- * are passive/autonomous coincidences — they are represented as autonomous
- * events (`autonomousGameplayEvent`), never as accepted input or as an
- * action-attributed milestone.
- */
 const eventSucceeded = (e) => !!e && e.actionExecuted === true && e.actionAcknowledged !== false;
 
-/**
- * Derive the evidence axes strictly from one execution attempt. Every axis
- * names the observation/event sequences that prove it.
- */
 export function deriveCapabilities(record) {
   const validation = validateRunRecord(record);
   if (!validation.valid) {
@@ -1091,7 +796,6 @@ export function deriveCapabilities(record) {
   const states = observations.map((o) => ({ o, s: observeState({ ...o, gameId: record.gameId }) }));
   const firstState = (pred) => states.find((x) => pred(x.s, x.o));
 
-  // -- launch / identity / render ------------------------------------------
   const identityObs = firstState((s, o) => s.identityVerified && s.state !== GameStates.UNKNOWN && observationHasCapturedHierarchy(o));
   const launchVerified = !!identityObs;
   const renderVerified =
@@ -1111,7 +815,6 @@ export function deriveCapabilities(record) {
       renderVerified ? [`obs#${identityObs.o.seq}`] : []),
   };
 
-  // -- tutorial -------------------------------------------------------------
   const tutorialObs = firstState((s) => s.state === GameStates.TUTORIAL);
   const tutorialExit = events.find((e) => {
     if (!eventSucceeded(e)) return false;
@@ -1143,10 +846,6 @@ export function deriveCapabilities(record) {
     axes.tutorialCompleted = axis(AxisStatus.NOT_EXECUTED, attemptId, 'tutorial applicability or persisted state is unknown');
   }
 
-  // -- gameplay entry -------------------------------------------------------
-  // P1-1/NF-080-001: entry is ACTION-CAUSED, so it requires a proven executed
-  // command. A failed Start tap whose window coincidentally shows intro ->
-  // playing is an autonomous transition, never gameplay-entry proof.
   const gameplayEntry = events.find((e) => {
     if (!eventSucceeded(e)) return false;
     const before = seqObs.get(e.observationBeforeSeq);
@@ -1164,15 +863,11 @@ export function deriveCapabilities(record) {
       : (playingObs.length ? 'playing state observed but no entry transition captured' : 'never observed in playing state'),
     gameplayEntry ? [`evt#${gameplayEntry.seq}`] : playingObs.map((x) => `obs#${x.o.seq}`));
 
-  // -- input acceptance (P1-A: CAUSALLY ATTRIBUTED, not merely observed) ----
   const playingInputEvents = events.filter((e) => {
     if (!['tap', 'type', 'key'].includes(e.action)) return false;
     const before = seqObs.get(e.observationBeforeSeq);
     return before && observeState({ ...before, gameId: record.gameId }).state === GameStates.PLAYING;
   });
-  // A fingerprint difference alone never certifies acceptance: the harness can
-  // observe an autonomous timeout inside the tap window and the old filter
-  // credited it to the tap (real case: language-word-chain `chain-word.2`).
   const targetSuffix = (e) => {
     const t = String(e.target || '');
     return record.gameId && t.startsWith(`${record.gameId}.`) ? t.slice(record.gameId.length + 1) : t;
@@ -1180,8 +875,6 @@ export function deriveCapabilities(record) {
   const causal = playingInputEvents.map((e) => {
     const before = seqObs.get(e.observationBeforeSeq);
     const after = seqObs.get(e.observationAfterSeq);
-    // Execution proof is forwarded so a failed/unacknowledged command can
-    // never be classified INPUT_ACCEPTED (P1-1/NF-080-001).
     return {
       e,
       before,
@@ -1211,13 +904,10 @@ export function deriveCapabilities(record) {
   }
   axes.inputAccepted = axis(inputAcceptedStatus, attemptId, inputAcceptedNote,
     accepted.map((x) => `evt#${x.e.seq}`));
-  // Expose the full causal ledger so an auditor can see exactly what was
-  // rejected and why (P1-A evidence, not just a verdict).
   axes.inputCausality = axis(AxisStatus.OBSERVED, attemptId,
     causal.map((x) => `evt#${x.e.seq}:${x.c.verdict}`).join('; ') || 'no input events',
     causal.flatMap((x) => [`evt#${x.e.seq}:${x.c.signals.join(',')}`]));
 
-  // -- feedback (must be NEW after a CAUSALLY ACCEPTED in-playing input) -----
   let feedback = null;
   for (const x of accepted) {
     const before = x.before;
@@ -1232,9 +922,6 @@ export function deriveCapabilities(record) {
     feedback ? `new feedback after an accepted input: ${feedback.fresh.join(', ')}` : 'no post-accepted-input feedback transition observed',
     feedback ? [`evt#${feedback.e.seq}`, `obs#${feedback.after.seq}`] : []);
 
-  // -- round advancement ----------------------------------------------------
-  // P1-1/NF-080-001: round advancement attributed to an input event requires
-  // that event to be proven executed (same invariant as inputAccepted).
   let roundAdvanced = null;
   for (const e of playingInputEvents) {
     if (!eventSucceeded(e)) continue;
@@ -1249,14 +936,6 @@ export function deriveCapabilities(record) {
     roundAdvanced ? `round ${roundAdvanced.from} -> ${roundAdvanced.to}` : 'no round counter increase observed',
     roundAdvanced ? [`evt#${roundAdvanced.e.seq}`] : []);
 
-  // -- input-independent (passive/timed) gameplay events --------------------
-  // Deliberately NOT globally rejecting timeouts: a passive/timed game may
-  // legitimately progress without input. Such a progression is credited here
-  // (the autonomous-gameplay capability), never fabricated as tap acceptance.
-  // P1-1/NF-080-001: only PROVEN EXECUTED input events count as an
-  // explanation for a state change. A change observed across an unexecuted
-  // command is autonomous/coincidental and is represented HERE — never as
-  // accepted input or an action-attributed milestone.
   let autonomous = null;
   for (let i = 1; i < states.length; i++) {
     const prev = states[i - 1];
@@ -1279,12 +958,6 @@ export function deriveCapabilities(record) {
       : 'no input-independent progression observed',
     autonomous ? [`obs#${autonomous.prev.seq}->obs#${autonomous.cur.seq}`] : []);
 
-  // -- session end / results currency --------------------------------------
-  // Terminal results may be reached by an input or passively by a timed game.
-  // A passive transition is credited from the adjacent, game-identified
-  // PLAYING -> RESULTS observations themselves; no synthetic tap/wait action is
-  // created. If a command did span those observations, only its successful
-  // event can explain the transition (P1-1/NF-080-001).
   const resultsAll = states.filter((x) => x.s.state === GameStates.RESULTS);
   let resultsObs = null;
   for (let i = resultsAll.length - 1; i >= 0; i--) {
@@ -1360,17 +1033,6 @@ export function deriveCapabilities(record) {
       [`obs#${autonomous.prev.seq}->obs#${autonomous.cur.seq}`]);
   }
 
-  // -- safe exit (F-080-002 + P1-B) -----------------------------------------
-  // A safe exit is PROVEN, never assumed. It requires ALL of:
-  //   1. successful action execution acknowledgment (actionExecuted === true,
-  //      and not explicitly un-acknowledged);
-  //   2. a VALID before-state (the app screen was actually observed);
-  //   3. a VALID after-state (hierarchy parsed — a failed dump is not a state);
-  //   4. a CONFIRMED expected destination under the run's explicit exit
-  //      contract (app destination by default; launcher only when declared);
-  //   5. no evidence of a crash, task termination, system dialog or transient
-  //      tooling failure.
-  // A missing/malformed hierarchy is never evidence of successful navigation.
   const EXIT_TARGET_RE = /(^|[.\-])(quit|intro-back|exit|discard|end-session)([.\-]|$)/;
   const exitContract = record.exitContract || {};
   const acceptableDestinations = new Set(
@@ -1390,13 +1052,10 @@ export function deriveCapabilities(record) {
 
   const exitAttempts = events.filter((e) => isExitIntent(e));
   const safeExit = exitAttempts.find((e) => {
-    // (1) the command must actually have been executed, not merely requested
     if (e.actionExecuted !== true) return false;
     if (e.actionAcknowledged === false) return false;
     const before = seqObs.get(e.observationBeforeSeq);
     const after = seqObs.get(e.observationAfterSeq);
-    // (2)/(3) valid before AND after observations and independently bound raw
-    // hierarchy evidence. Cached `screenKind` labels are never destinations.
     if (!obsIsProven(before) || !obsIsProven(after)) return false;
     if (!hasFreshHierarchy(before) || !hasFreshHierarchy(after)) return false;
     const sb = observeState({ ...before, gameId: record.gameId });
@@ -1404,10 +1063,8 @@ export function deriveCapabilities(record) {
     if (![GameStates.INTRO, GameStates.TUTORIAL, GameStates.PLAYING, GameStates.RESULTS].includes(sb.state) || !sb.identityVerified) return false;
     if (sb.screenKind !== ScreenKind.GAME_SCREEN || sa.state === sb.state || sb.screenKind === sa.screenKind) return false;
     if (sa.state === GameStates.UNKNOWN) return false;
-    // (5) crash / dialog / tooling failure is not navigation
     if ([ScreenKind.CRASH, ScreenKind.HIERARCHY_FAILURE, ScreenKind.ADB_FAILURE,
       ScreenKind.SYSTEM_DIALOG, ScreenKind.PERMISSION_DIALOG].includes(sa.screenKind)) return false;
-    // (4) confirmed expected destination under the explicit exit contract
     return acceptableDestinations.has(sa.screenKind);
   });
   const backAttempted = exitAttempts.some((e) => e.actionExecuted === true);
@@ -1426,12 +1083,9 @@ export function deriveCapabilities(record) {
   axes.safeExit = axis(safeExitStatus, attemptId, safeExitNote,
     safeExit ? [`evt#${safeExit.seq}`] : []);
 
-  // -- resilience subcapabilities (independent; may union across runs) ------
   for (const key of ['backgroundRelaunch', 'interruptionRecovery', 'offlineContinuity', 'a11yProfile', 'responsiveTransition']) {
     const claimed = (record.resilience && record.resilience[key]) || null;
     if (!claimed) axes[key] = axis(AxisStatus.NOT_EXECUTED, attemptId, '', []);
-    // No typed device-state/transition proof protocol exists for these axes.
-    // Arbitrary strings (even real observation IDs) cannot prove resilience.
     else axes[key] = axis(AxisStatus.ATTEMPTED, attemptId,
       'resilience verification unsupported: axis-specific device-state and transition evidence required',
       Array.isArray(claimed.evidence) ? claimed.evidence : []);
@@ -1440,34 +1094,11 @@ export function deriveCapabilities(record) {
   return axes;
 }
 
-// ---------------------------------------------------------------------------
-// Level derivation
-// ---------------------------------------------------------------------------
-
 const V = (axes, name) => axes[name] && axes[name].status === AxisStatus.VERIFIED;
 
-// Tutorial applicability gate (B6): a tutorial that was SHOWN this attempt and
-// never cleared blocks gameplay certification. Every other case does not — a
-// returning player who already completed the tutorial is never forced to
-// repeat it purely so QA can observe it.
 const tutorialBlocksGameplay = (axes) =>
   !axes.tutorialCompleted || ![AxisStatus.VERIFIED, AxisStatus.OBSERVED].includes(axes.tutorialCompleted.status);
 
-/**
- * Tutorial-completion semantics (B6) — the single authoritative rule.
- *
- * The human coverage matrix said "L2 requires tutorial completion where
- * applicable" while `deriveLevelFromAxes` never consulted `tutorialCompleted`.
- * The authoritative rule is now:
- *
- *   NOT_REQUIRED            — game has no tutorial; L2 unaffected.
- *   COMPLETED_THIS_ATTEMPT  — tutorial shown and cleared in-run; L2 unaffected.
- *   PREVIOUSLY_COMPLETED    — tutorial persisted complete by an earlier session
- *                             and legitimately not shown; L2 unaffected.
- *   REQUIRED_NOT_CLEARED    — tutorial shown but never cleared in-run; BLOCKS L2.
- *   UNKNOWN                 — applicability undetermined; L2 still permitted,
- *                             but the axis reports UNKNOWN, never VERIFIED.
- */
 export const TutorialStatus = Object.freeze({
   NOT_REQUIRED: 'NOT_REQUIRED',
   COMPLETED_THIS_ATTEMPT: 'COMPLETED_THIS_ATTEMPT',
@@ -1488,13 +1119,6 @@ export function deriveTutorialStatus({ metadata, tutorialStateRow, tutorialObser
     : TutorialStatus.REQUIRED_NOT_CLEARED;
 }
 
-/**
- * Pure level ladder over derived axes. Used by deriveLevel() for certification
- * and, labelled explicitly, by the historical reclassifier to report the
- * EVIDENCE DEPTH of legacy records that predate the provenance contract.
- * Depth is never certification: a run can show L2-deep evidence and still be
- * uncertifiable for provenance (F-080-005).
- */
 export function deriveLevelFromAxes(axes) {
   const reasons = [];
   const tutorialBlocked = tutorialBlocksGameplay(axes);
@@ -1519,23 +1143,16 @@ export function deriveLevelFromAxes(axes) {
     return { level: 2, status: 'VERIFIED', reasons };
   }
   if (tutorialBlocked) {
-    // B6: the tutorial was shown this attempt and never cleared, so gameplay
-    // interaction cannot be certified even if entry transitions were observed.
-    // This never INFLATES the level: it only explains why L2/L3 are withheld,
-    // and the level is whatever the smoke evidence actually proves. Blocking
-    // reasons ACCUMULATE so an auditor sees every gap, not just the first.
     reasons.push('tutorial shown this attempt but never cleared — L2/L3 blocked (tutorial required and not completed)');
     if (l1) {
       reasons.push('launch, identity, render and verified safe exit');
       return { level: 1, status: 'PARTIAL', reasons };
     }
-    // fall through: also report the smoke-level gaps below
   }
   if (l1) {
     reasons.push('launch, identity, render and verified safe exit');
     return { level: 1, status: 'VERIFIED', reasons };
   }
-  // Explain precisely what blocks the next level (truthful downgrade notes).
   if (V(axes, 'launch') && V(axes, 'identity') && V(axes, 'render')) {
     reasons.push('smoke INCOMPLETE: safe exit not verified — L1 requires a proven post-exit destination');
     return { level: 0, status: 'PARTIAL', reasons };
@@ -1548,12 +1165,6 @@ export function deriveLevelFromAxes(axes) {
   return { level: 0, status: 'FAILED', reasons };
 }
 
-/**
- * Highest FULLY proven level for a single execution attempt. A run that fails
- * provenance/structure validation is never certified, whatever its depth.
- * Partial progress toward the next level is reported separately, never
- * promoted.
- */
 export function deriveLevel(record, opts = {}) {
   const checks = validateRunRecord(record, opts);
   const axes = deriveCapabilities(record);
@@ -1568,14 +1179,6 @@ export function classifyRun(record, opts = {}) {
   return { ...d, validation: validateRunRecord(record, opts) };
 }
 
-// ---------------------------------------------------------------------------
-// 3-valued logical OR (F-080-003): true > false > undefined/unknown
-// ---------------------------------------------------------------------------
-
-/**
- * Real boolean OR over tri-state evidence. `null`/`undefined` = not observed.
- * Preserves "unknown" rather than silently coercing it to false or true.
- */
 export function or3(a, b) {
   const norm = (v) => (v === true ? true : v === false ? false : null);
   const [x, y] = [norm(a), norm(b)];
@@ -1584,60 +1187,16 @@ export function or3(a, b) {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// Advance/confirm control policy (Campaign 080, Wave D)
-//
-// The sweep's advance-control list used to be a fixed literal set
-// ('next-round', 'submit', 'check', 'confirm', 'next', 'continue', 'done',
-// 'skip', 'reveal'). The real catalog uses names it did not contain —
-// `next-problem` (Fast Math), `next-trial`, `submit-estimate` — and the
-// consequence was a CONFIRMED false negative, not a cosmetic gap:
-//
-//   math-fast-math round timed out -> feedback overlay rendered `next-problem`
-//   -> the literal set did not match -> chooseGameplayAction() returned null
-//   -> the loop fell through to its "passive" branch and never tapped again
-//   -> score stayed at 0, no post-input feedback transition was ever observed
-//   -> the run could not exceed L1 despite having already proven gameplay entry
-//      AND an accepted input.
-//
-// The policy is a PATTERN rather than more literals, and it lives here (not in
-// the CLI) so it is unit-testable: an advance control that the harness cannot
-// recognise stalls gameplay observation, and that failure mode must be caught by
-// a test rather than rediscovered on a device.
-// ---------------------------------------------------------------------------
-
-/** Matches an advance/confirm verb, optionally prefixed and as a path segment. */
 const ADVANCE_VERB_RE = /(^|[.\-])(next|continue|advance|submit|confirm|check|done|skip|reveal)([.\-]|$)/i;
 
-/** The shared GameButton renders a cosmetic `-lip` overlay above its base. */
 const DECORATIVE_SUFFIX_RE = /-lip$/;
 
-/**
- * True when `key` names a control that advances a round or confirms an answer.
- * Decorative `-lip` overlays are excluded: they sit ABOVE their base control, so
- * a tap aimed at the overlay's coordinate is a tap on the base anyway, and
- * preferring the base keeps event targets meaningful.
- */
 export function isAdvanceControl(key) {
   if (typeof key !== 'string' || key === '') return false;
   if (DECORATIVE_SUFFIX_RE.test(key)) return false;
   return ADVANCE_VERB_RE.test(key);
 }
 
-/**
- * Choose the best advance/confirm control from a control inventory.
- *
- * Preference order (a semantic round-advance beats a generic submit):
- *   0 next-round / next-problem / next-trial
- *   1 submit / submit-*
- *   2 confirm / check
- *   3 next / continue / advance
- *   4 anything else that matched the verb pattern
- * Ties break on the shorter key (the base control rather than a wrapper).
- *
- * @param {object|string[]} controls  control map (keyed by semantic suffix) or key list
- * @returns {string|null}
- */
 export function pickAdvanceControl(controls) {
   const keys = Array.isArray(controls)
     ? controls.filter((k) => isAdvanceControl(k))

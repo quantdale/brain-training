@@ -1,18 +1,3 @@
-/**
- * Brain Training — Lightweight 60fps Animated Gameplay Preview Engine.
- *
- * Covers all 30 registered games via bespoke visual gameplay archetypes
- * (with per-game variants) harmonized to Daylight Atlas & Starlight Dark themes
- * and each game's Monument Valley × Two Dots realm palette.
- *
- * Performance contract:
- *  - When `active === false` (or reduced motion is enabled), ZERO intervals
- *    and ZERO `Animated.loop` timers run; renders a crisp mid-action frame (`step = 1`).
- *  - When `active === true` and motion is allowed, advances a 4-beat step timer
- *    every 850ms with smooth native-driver-aware `Animated` transitions.
- *  - Zero web DOM warnings: `style={{ pointerEvents: 'none' }}`, `boxShadow`
- *    (no `shadow*` props), and `useNativeDriver: Platform.OS !== 'web'`.
- */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
@@ -27,11 +12,7 @@ const STEP_INTERVAL_MS = 850;
 const MIRROR_GOLD = '#FFD166';
 const MIRROR_GOLD_DARK = '#B88314';
 
-/**
- * Punchy 4–8 word taglines for all 94 registered Brain Training games.
- */
 const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
-  // Attention (12)
   'attention-change-flicker': 'Spot the sole tile changing across flickers',
   'attention-dual-signal': 'Check both beacons against active rules',
   'attention-flanker-arrows': 'Follow the center glider, ignore flankers',
@@ -44,7 +25,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'attention-symbol-tracker': 'Track glowing orbs, pick where they stop',
   'attention-trail-connect': 'Connect numbers and letters in order',
   'attention-visual-search': 'Find the cue glyph or odd anomaly fast',
-  // Flexibility (11)
   'flexibility-card-sort': 'Sort cards as hidden rules shift',
   'flexibility-category-shift': 'Judge shape, count, or fill as rules shift',
   'flexibility-color-stroop': 'Match ink color, resist the word',
@@ -56,7 +36,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'flexibility-sign-swap': 'Solve math under swapped operator rules',
   'flexibility-simon-arrow': 'Follow arrow or side as rules flip',
   'flexibility-size-value': 'Pick bigger value or size as rules flip',
-  // Language (10)
   'language-analogy-bridge': 'Complete each verbal analogy arch',
   'language-brevity-trim': 'Tap filler words to sharpen sentences',
   'language-compound-forge': 'Find the word linking all three clues',
@@ -67,7 +46,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'language-prefix-sense': 'Attach the exact prefix or suffix cleanly',
   'language-root-craft': 'Decode Latin and Greek word roots',
   'language-synonym-snap': 'Snap the closest synonym or opposite',
-  // Logic & Problem Solving (13)
   'logic-balance-scale': 'Deduce gem weights from balanced scales',
   'logic-circuit-switch': 'Toggle logic gates to light the bulb',
   'logic-code-cracker': 'Deduce the hidden jewel code fast',
@@ -81,7 +59,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'logic-truth-knights': 'Spot Truth-Tellers among temple Tricksters',
   'logic-venn-probe': 'Place values into exact Venn ring zones',
   'logic-word-connections': 'Group 16 words into 4 hidden sets',
-  // Math (13)
   'math-clock-delta': 'Shift brass clock hands by exact intervals',
   'math-deal-hunter': 'Spot the better discount or bundle',
   'math-equation-builder': 'Combine numbers and signs to hit target',
@@ -95,7 +72,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'math-ratio-mix': 'Scale visual potion recipes to exact drops',
   'math-unit-convert': 'Convert length, mass, volume, time, speed',
   'math-value-ordering': 'Tap values from smallest to largest',
-  // Memory (13)
   memory: 'Trace the glowing constellation path back',
   'memory-card-flip': 'Preview tiles, uncover matching pairs fast',
   'memory-color-chord': 'Echo the growing lantern chime melody',
@@ -109,7 +85,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'memory-spatial-order': 'Memorize numbered lanterns, tap 1→N masked',
   'memory-story-facts': 'Recall traveler facts from brief chronicles',
   'memory-word-list': 'Memorize scroll words, dodge close lures',
-  // Spatial (12)
   'spatial-angle-match': 'Estimate wedge angles or match rotations',
   'spatial-block-count': 'Count every cube in isometric stacks',
   'spatial-compass-turn': 'Chain compass turns to find final bearing',
@@ -122,7 +97,6 @@ const SHORT_GAME_TAGLINES: Readonly<Record<string, string>> = {
   'spatial-shadow-cast': 'Match 3D block towers to flat shadows',
   'spatial-slice-view': 'Slice 3D solids to match 2D cross sections',
   'spatial-tangram-fit': 'Rotate polyomino tiles to seal cavities',
-  // Speed (10)
   'speed-arrow-reflex': 'Steer direct or 90° clockwise fast',
   'speed-category-dash': 'Sort flashing nouns into buckets fast',
   'speed-color-match-fast': 'Match glowing swatches to color labels fast',
@@ -157,7 +131,6 @@ type PreviewArchetype =
   | 'number-line';
 
 const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
-  // 1. grid-recall
   'memory-grid-recall': 'grid-recall',
   memory: 'grid-recall',
   'memory-nback-pulse': 'grid-recall',
@@ -170,13 +143,11 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'memory-path-trace': 'grid-recall',
   'memory-spatial-order': 'grid-recall',
   'memory-story-facts': 'word-connections',
-  // 2. word-connections
   'logic-word-connections': 'word-connections',
   'language-odd-word': 'word-connections',
   'language-root-craft': 'word-connections',
   'language-compound-forge': 'word-connections',
   'speed-category-dash': 'word-connections',
-  // 3. prism-sort
   'flexibility-must-sort': 'prism-sort',
   'flexibility-card-sort': 'prism-sort',
   'flexibility-number-letter': 'prism-sort',
@@ -187,7 +158,6 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'flexibility-category-shift': 'prism-sort',
   'flexibility-odd-even-rule': 'prism-sort',
   'flexibility-go-reverse': 'reaction-beacon',
-  // 4. brevity-trim
   'language-brevity-trim': 'brevity-trim',
   'language-context-fit': 'brevity-trim',
   'language-synonym-snap': 'brevity-trim',
@@ -195,25 +165,21 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'language-grammar-polish': 'brevity-trim',
   'language-idiom-sense': 'brevity-trim',
   'language-prefix-sense': 'brevity-trim',
-  // 5. deal-hunter
   'math-deal-hunter': 'deal-hunter',
   'math-value-ordering': 'deal-hunter',
   'math-fraction-compare': 'deal-hunter',
   'math-percent-tip': 'deal-hunter',
   'math-unit-convert': 'deal-hunter',
   'math-ratio-mix': 'deal-hunter',
-  // 6. flanker-drift
   'attention-flanker-arrows': 'flanker-drift',
   'attention-sustained-vigilance': 'flanker-drift',
   'attention-dual-signal': 'deal-hunter',
   'attention-focus-filter': 'flanker-drift',
   'speed-arrow-reflex': 'flanker-drift',
-  // 7. mirror-mosaic
   'spatial-mirror-mosaic': 'mirror-mosaic',
   'spatial-fold-match': 'mirror-mosaic',
   'spatial-cube-net': 'mirror-mosaic',
   'spatial-path-mirror': 'mirror-mosaic',
-  // 8. symbol-stream
   'speed-symbol-match': 'symbol-stream',
   'speed-parity-dash': 'symbol-stream',
   'speed-pair-snap': 'symbol-stream',
@@ -221,20 +187,16 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'speed-color-match-fast': 'symbol-stream',
   'speed-vowel-sprint': 'symbol-stream',
   'memory-prospective-cue': 'symbol-stream',
-  // 9. fast-math
   'math-fast-math': 'fast-math',
   'math-equation-builder': 'fast-math',
   'math-make-sum': 'fast-math',
   'math-clock-delta': 'fast-math',
   'math-factor-craft': 'fast-math',
   'math-median-mean': 'fast-math',
-  // 10. color-stroop
   'flexibility-color-stroop': 'color-stroop',
-  // 11. reaction-beacon
   'speed-order-sweep': 'reaction-beacon',
   'speed-mirror-tap': 'reaction-beacon',
   'attention-trail-connect': 'reaction-beacon',
-  // 12. code-cracker
   'logic-code-cracker': 'code-cracker',
   'logic-deduction-table': 'code-cracker',
   'logic-rule-grid': 'code-cracker',
@@ -246,7 +208,6 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'logic-circuit-switch': 'code-cracker',
   'logic-set-trio': 'code-cracker',
   'logic-rank-order': 'code-cracker',
-  // 13. mental-rotation
   'spatial-mental-rotation': 'mental-rotation',
   'spatial-grid-nav': 'mental-rotation',
   'spatial-block-count': 'mental-rotation',
@@ -255,7 +216,6 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'spatial-angle-match': 'mental-rotation',
   'spatial-compass-turn': 'mental-rotation',
   'spatial-slice-view': 'mental-rotation',
-  // 14. odd-one-out
   'attention-visual-search': 'odd-one-out',
   'attention-symbol-tracker': 'odd-one-out',
   'attention-letter-cancel': 'odd-one-out',
@@ -263,7 +223,6 @@ const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
   'attention-spot-diff': 'odd-one-out',
   'attention-change-flicker': 'odd-one-out',
   'attention-number-hunt': 'odd-one-out',
-  // 15. number-line
   'math-number-line-estimation': 'number-line',
   'logic-next-sequence': 'number-line',
 };
@@ -478,10 +437,6 @@ function getStepCaption(gameId: string, archetype: PreviewArchetype, step: numbe
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Shared Mini-Glyph SVG Helpers                                              */
-/* -------------------------------------------------------------------------- */
-
 function MiniShapeSvg({
   shape,
   size,
@@ -563,7 +518,6 @@ function LBlockSvg({
   stroke: string;
   mirrored?: boolean;
 }) {
-  // Sculpted 4-cell L tetromino in 36x36 viewBox
   const cells = mirrored
     ? [
         { x: 20, y: 4 },
@@ -595,10 +549,6 @@ function LBlockSvg({
     </Svg>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 1. grid-recall (memory-grid-recall, memory, memory-nback-pulse, pair)      */
-/* -------------------------------------------------------------------------- */
 
 function GridRecallScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const scaleAnim = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] });
@@ -842,7 +792,6 @@ function GridRecallScene({ gameId, step, modal, theme, world, pulse }: SceneProp
     );
   }
 
-  // Default: memory-grid-recall
   const targetPattern = [0, 2, 4, 7];
   const recalledCount = step === 0 ? 0 : step === 1 ? 2 : step === 2 ? 3 : 4;
   return (
@@ -898,10 +847,6 @@ function GridRecallScene({ gameId, step, modal, theme, world, pulse }: SceneProp
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 2. word-connections (logic-word-connections)                               */
-/* -------------------------------------------------------------------------- */
 
 function WordConnectionsScene({ step, modal, theme, world, pulse }: SceneProps) {
   const bannerScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
@@ -1042,10 +987,6 @@ function WordConnectionsScene({ step, modal, theme, world, pulse }: SceneProps) 
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 3. prism-sort (flexibility-must-sort, flexibility-card-sort)               */
-/* -------------------------------------------------------------------------- */
-
 function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const isCardSort = gameId === 'flexibility-card-sort';
   const ruleFlipped = step >= 2;
@@ -1085,7 +1026,6 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
       </View>
 
       <View style={[styles.rowBetween, { width: '100%', maxWidth: modal ? 260 : 164 }]}>
-        {/* Left sanctuary bin */}
         <View
           style={[
             styles.sortBin,
@@ -1109,7 +1049,6 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
           </Text>
         </View>
 
-        {/* Center sliding relic */}
         <Animated.View
           style={[
             styles.sculptedCell,
@@ -1132,7 +1071,6 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
           />
         </Animated.View>
 
-        {/* Right sanctuary bin */}
         <View
           style={[
             styles.sortBin,
@@ -1159,10 +1097,6 @@ function PrismSortScene({ gameId, step, modal, theme, world, pulse }: SceneProps
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 4. brevity-trim (language-brevity-trim, language-context-fit)              */
-/* -------------------------------------------------------------------------- */
 
 function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
@@ -1231,7 +1165,6 @@ function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: ScenePro
     );
   }
 
-  // Default: language-brevity-trim
   const words = modal ? ['Please', 'return', 'back', 'home'] : ['Return', 'back', 'home'];
   const trimmed = step >= 1;
   const cleaned = step === 3;
@@ -1309,10 +1242,6 @@ function BrevityTrimScene({ gameId, step, modal, theme, world, pulse }: ScenePro
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 5. deal-hunter (math-deal-hunter, math-value-ordering)                     */
-/* -------------------------------------------------------------------------- */
 
 function DealHunterScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const stampScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
@@ -1461,10 +1390,6 @@ function DealHunterScene({ gameId, step, modal, theme, world, pulse }: SceneProp
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 6. flanker-drift (attention-flanker-arrows, sustained-vigilance)           */
-/* -------------------------------------------------------------------------- */
-
 function FlankerDriftScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1] });
 
@@ -1547,7 +1472,6 @@ function FlankerDriftScene({ gameId, step, modal, theme, world, pulse }: ScenePr
     );
   }
 
-  // attention-flanker-arrows
   const centerDir: 'left' | 'right' = step <= 1 ? 'right' : 'left';
   const flankerDir: 'left' | 'right' = centerDir === 'right' ? 'left' : 'right';
   const keyLit = step === 1 || step === 3;
@@ -1617,25 +1541,18 @@ function FlankerDriftScene({ gameId, step, modal, theme, world, pulse }: ScenePr
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 7. mirror-mosaic (spatial-mirror-mosaic, spatial-fold-match)               */
-/* -------------------------------------------------------------------------- */
-
 function MirrorMosaicScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const isFold = gameId === 'spatial-fold-match';
   const cell = modal ? 28 : 16;
   const gap = modal ? 5 : 3;
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
 
-  // 3 rows x 2 cols per side
-  const leftLit = [0, 3, 4]; // (r0,c0), (r1,c1), (r2,c0)
-  // Mirrored across vertical center axis: col 0 <-> col 1
+  const leftLit = [0, 3, 4];
   const rightMirrorLit = [1, 2, 5];
   const reflectedCount = step === 0 ? 0 : step === 1 ? 2 : 3;
 
   return (
     <View style={[styles.rowCenter, { gap: modal ? 12 : 7 }]}>
-      {/* Left half */}
       <View style={[styles.grid2x3, { width: cell * 2 + gap, gap }]}>
         {Array.from({ length: 6 }).map((_, idx) => {
           const lit = leftLit.includes(idx);
@@ -1663,7 +1580,6 @@ function MirrorMosaicScene({ gameId, step, modal, theme, world, pulse }: ScenePr
         })}
       </View>
 
-      {/* Glowing golden center mirror / fold axis */}
       <View
         style={{
           width: modal ? 4 : 3,
@@ -1674,7 +1590,6 @@ function MirrorMosaicScene({ gameId, step, modal, theme, world, pulse }: ScenePr
         }}
       />
 
-      {/* Right reflected half */}
       <View style={[styles.grid2x3, { width: cell * 2 + gap, gap }]}>
         {Array.from({ length: 6 }).map((_, idx) => {
           const mIdx = rightMirrorLit.indexOf(idx);
@@ -1729,10 +1644,6 @@ function MirrorMosaicScene({ gameId, step, modal, theme, world, pulse }: ScenePr
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 8. symbol-stream (speed-symbol-match, memory-prospective-cue)              */
-/* -------------------------------------------------------------------------- */
-
 function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const slideX = pulse.interpolate({ inputRange: [0, 1], outputRange: [modal ? 16 : 9, 0] });
 
@@ -1753,7 +1664,6 @@ function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: ScenePr
   return (
     <View style={[styles.colCenter, { gap: modal ? 12 : 6 }]}>
       <View style={[styles.rowCenter, { gap: modal ? 12 : 7 }]}>
-        {/* Ghost / Cue badge */}
         <View
           style={[
             styles.sculptedCell,
@@ -1774,7 +1684,6 @@ function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: ScenePr
           />
         </View>
 
-        {/* Active pedestal emblem */}
         <Animated.View
           style={[
             styles.sculptedCell,
@@ -1799,7 +1708,6 @@ function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: ScenePr
         </Animated.View>
       </View>
 
-      {/* Keycaps */}
       <View style={[styles.rowCenter, { gap: modal ? 10 : 6 }]}>
         {isProspective ? (
           <View
@@ -1869,10 +1777,6 @@ function SymbolStreamScene({ gameId, step, modal, theme, world, pulse }: ScenePr
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 9. fast-math (math-fast-math, math-equation-builder)                       */
-/* -------------------------------------------------------------------------- */
 
 function FastMathScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const solved = step === 1 || step === 3;
@@ -1961,10 +1865,6 @@ function FastMathScene({ gameId, step, modal, theme, world, pulse }: SceneProps)
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 10. color-stroop (flexibility-color-stroop)                                */
-/* -------------------------------------------------------------------------- */
-
 function ColorStroopScene({ step, modal, theme, pulse }: SceneProps) {
   const matchWord = step >= 2;
   const pressed = step === 1 || step === 3;
@@ -2039,10 +1939,6 @@ function ColorStroopScene({ step, modal, theme, pulse }: SceneProps) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 11. reaction-beacon (speed-order-sweep)                                    */
-/* -------------------------------------------------------------------------- */
-
 function ReactionBeaconScene({ step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
 
@@ -2096,10 +1992,6 @@ function ReactionBeaconScene({ step, modal, theme, world, pulse }: SceneProps) {
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 12. code-cracker (logic-code-cracker, deduction-table, rule-grid)          */
-/* -------------------------------------------------------------------------- */
 
 function CodeCrackerScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1] });
@@ -2221,7 +2113,6 @@ function CodeCrackerScene({ gameId, step, modal, theme, world, pulse }: ScenePro
     );
   }
 
-  // Default: logic-code-cracker
   const pegs = ['#E04D62', MIRROR_GOLD, '#149EB0', '#865CE6'];
   const filledCount = step === 0 ? 2 : step === 1 ? 4 : step === 2 ? 3 : 4;
   const exactPins = step === 0 ? 1 : step === 1 ? 3 : step === 2 ? 2 : 4;
@@ -2252,7 +2143,6 @@ function CodeCrackerScene({ gameId, step, modal, theme, world, pulse }: ScenePro
         })}
       </View>
 
-      {/* Feedback pins 2x2 */}
       <View
         style={[
           styles.grid2x2,
@@ -2291,10 +2181,6 @@ function CodeCrackerScene({ gameId, step, modal, theme, world, pulse }: ScenePro
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 13. mental-rotation (spatial-mental-rotation, spatial-grid-nav)            */
-/* -------------------------------------------------------------------------- */
-
 function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const rotAnim = pulse.interpolate({
     inputRange: [0, 1],
@@ -2304,7 +2190,7 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
   if (gameId === 'spatial-grid-nav') {
     const cell = modal ? 30 : 18;
     const gap = modal ? 5 : 3;
-    const pathCells = [6, 3, 4, 5]; // bottom-left -> mid-left -> center -> mid-right
+    const pathCells = [6, 3, 4, 5];
     const activeCell = pathCells[step % 4];
     const reachedGoal = step >= 1;
     return (
@@ -2363,12 +2249,10 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
     );
   }
 
-  // Default: spatial-mental-rotation
   const blockSize = modal ? 54 : 34;
   const matched = step === 1 || step === 3;
   return (
     <View style={[styles.rowCenter, { gap: modal ? 16 : 9 }]}>
-      {/* Reference shape */}
       <View
         style={[
           styles.sculptedCell,
@@ -2390,7 +2274,6 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
         90°
       </Text>
 
-      {/* Rotating candidate shape */}
       <View
         style={[
           styles.sculptedCell,
@@ -2438,10 +2321,6 @@ function MentalRotationScene({ gameId, step, modal, theme, world, pulse }: Scene
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 14. odd-one-out (attention-visual-search, attention-symbol-tracker)        */
-/* -------------------------------------------------------------------------- */
 
 function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
@@ -2502,7 +2381,6 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
     );
   }
 
-  // Default: attention-visual-search
   const cell = modal ? 31 : 19;
   const gap = modal ? 6 : 4;
   const outlierIdx = 5;
@@ -2568,10 +2446,6 @@ function OddOneOutScene({ gameId, step, modal, theme, world, pulse }: SceneProps
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 15. number-line (math-number-line-estimation, logic-next-sequence)         */
-/* -------------------------------------------------------------------------- */
-
 function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProps) {
   const popScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
 
@@ -2634,7 +2508,6 @@ function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProp
     );
   }
 
-  // Default: math-number-line-estimation
   const trackW = modal ? 210 : 124;
   const knobSize = modal ? 18 : 12;
   const locked = step >= 1;
@@ -2670,7 +2543,6 @@ function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProp
             justifyContent: 'center',
           }}
         >
-          {/* Active fill */}
           <View
             style={{
               width: `${targetRatio * 100}%`,
@@ -2679,7 +2551,6 @@ function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProp
               backgroundColor: locked ? theme.mint : world.accent,
             }}
           />
-          {/* Sliding pin */}
           <Animated.View
             style={{
               position: 'absolute',
@@ -2703,10 +2574,6 @@ function NumberLineScene({ gameId, step, modal, theme, world, pulse }: SceneProp
     </View>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Archetype Dispatcher & Ambient Architectural Backdrop                      */
-/* -------------------------------------------------------------------------- */
 
 function renderArchetypeScene(archetype: PreviewArchetype, props: SceneProps) {
   switch (archetype) {
@@ -2764,7 +2631,7 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
   const modal = size === 'modal';
   const archetype: PreviewArchetype = GAME_ARCHETYPE_MAP[gameId] ?? 'grid-recall';
 
-  // Still frame defaults to step 1 (clear, unmistakable mid-action showcase).
+  // INVARIANT: Keep zero timers when inactive or reduced-motion is enabled and freeze on step 1 for a mid-action still frame.
   const [animStep, setAnimStep] = useState<number>(1);
   const [prevShouldAnimate, setPrevShouldAnimate] = useState<boolean>(shouldAnimate);
   if (shouldAnimate !== prevShouldAnimate) {
@@ -2830,7 +2697,6 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
         },
       ]}
     >
-      {/* Subtle Monument Valley architectural arch watermark */}
       <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
         <Svg width="100%" height="100%" viewBox="0 0 240 120" preserveAspectRatio="none">
           <Path
@@ -2841,7 +2707,6 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
         </Svg>
       </View>
 
-      {/* Main gameplay visual scene */}
       <View style={styles.sceneWrap}>
         {renderArchetypeScene(archetype, {
           gameId,
@@ -2853,7 +2718,6 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
         })}
       </View>
 
-      {/* Modal step caption pill */}
       {modal && stepCaption && (
         <View
           style={[

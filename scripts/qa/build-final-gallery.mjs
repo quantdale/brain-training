@@ -1,5 +1,3 @@
-// Only confirmed observed-theme agreement may form a matched pair.
-// Directory/manifest capture modes identify candidate slots, never actual theme.
 import fs from 'node:fs';
 import path from 'node:path';
 import { EV, CD, normalPath, pairThemeStatus } from './theme-evidence.mjs';
@@ -68,8 +66,6 @@ for (const game of tutorials.games) {
   const record = { game: game.id, name: game.name, category: game.category, state: 'tutorial',
     profile: 'default', captureTheme: game.theme,
     after: frame(EV + '/terminal-tutorials-c8c3d46c/' + game.file, { apk: tutorials.apkSha256, source: 'd5787ec2857b0fd856d2e04ad346316d70951f6c' }) };
-  // The historical tutorial has no recorded theme. Retain the former light
-  // candidate slot for audit, without claiming any actual light-theme pairing.
   const before = game.theme === 'light' ? tutorialBefore.get(game.id) : null;
   if (!before) { tutorialAfterOnly.push({ ...record, reason: 'no separate historical tutorial in this declared capture slot; historical theme is UNKNOWN' }); continue; }
   addCandidate(tutorial, { ...record,

@@ -1,17 +1,3 @@
-/**
- * Rewards & Streak Vault — `/rewards`
- *
- * Wrapped in `<BrioScreen scene="observatory">` so the Starlight Observatory
- * (dark) / Sunlit Sanctuary (light) surrounds the vault. Showcases the
- * handcrafted `BRIO_ART.heroVictoryChest` inside a sculpted vault header with
- * a gleaming coin balance crystal and `<FloatingBob>`. Claimable rewards,
- * Streak Protection shields (Freeze / Shield / Recovery), cosmetics shop &
- * collection, and history rest inside frosted `<TactileCard>` containers with
- * physical 3D `<TactileButton>` Claim / Buy / Apply controls.
- *
- * Preserves the exact `applyOwnedStreakItem` Streak Protection Apply workflow,
- * coin purchase flow, claim flow, centered max-width `560px`, and all testIDs.
- */
 import {
   ArrowLeft,
   Award,
@@ -180,8 +166,6 @@ async function loadRewards(
   db: AppDatabase,
   now = new Date(),
 ): Promise<RewardsData> {
-  // Sync first so a quest completed by the latest persisted session appears as
-  // claimable without visiting Profile (the inbox reads persisted progress).
   const newest = await readNewestProgressionInput(db, now.getTime());
   const fingerprint = progressionInputFingerprint(newest);
   if (progressionFocusSyncDue(now.getTime(), fingerprint)) {
@@ -202,8 +186,7 @@ async function loadRewards(
           db.quests.listProgressForQuest(def.id),
         ),
       ),
-      // Distinct dates are an unbounded, indexed projection. A capped session
-      // sample made the displayed longest streak regress after long histories.
+      // INVARIANT: Query unbounded distinct activity dates so longest streak never regresses on long histories.
       db.sessions.getDistinctActivityDates(),
       collectClaimableRewards(db, now),
       loadRewardHistory(db, 8),
@@ -283,7 +266,6 @@ function unlockHint(def: CosmeticDef): string {
   }
 }
 
-/** Stable testID fragment for an inbox item (keys contain `:`/period text). */
 function inboxTestId(item: RewardInboxItem): string {
   return item.key.replace(/[^a-zA-Z0-9]+/g, "-");
 }
@@ -292,10 +274,8 @@ function createStreakPurchaseOperationId(kind: StreakItemKind): string {
   return `streak-item:${kind}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }
 
-/** How long a purchase stays armed (awaiting its confirming second tap). */
 const PURCHASE_CONFIRM_MS = 4000;
 
-/** Handle for the purchase-arm expiry timer owned by this screen. */
 type PurchaseArmTimer = ReturnType<typeof setTimeout>;
 
 const REWARDS_MAX_WIDTH = 560;
@@ -315,9 +295,7 @@ export default function RewardsScreen() {
   const [refreshKey, setRefreshKey] = useState(0);
   const { data, loaded, error } = useDbData(loadRewards, [refreshKey], EMPTY_REWARDS);
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
-  // In-flight guard: a double tap must not fire a second purchase/equip/claim
-  // while the first is still running. The economy layer is idempotent
-  // regardless; this keeps the UI from spamming duplicate celebrations.
+  // SAFETY: Serialize purchase/equip/claim actions so rapid double-taps cannot double-trigger mutations or celebrations.
   const busyRef = useRef(false);
   const streakBuyInFlightRef = useRef<Set<StreakItemKind>>(new Set());
   const streakBuyIntentRef = useRef<Map<StreakItemKind, string>>(new Map());
@@ -411,9 +389,7 @@ export default function RewardsScreen() {
     }
   };
 
-  // Destructive-action safety: a purchase spends earned currency, so the
-  // price pill requires a confirming second tap; the arm expires quickly so
-  // a stray tap can never spend coins minutes later.
+  // SAFETY: Spending coins requires a confirming second tap within PURCHASE_CONFIRM_MS.
   const [armedBuyId, setArmedBuyId] = useState<string | null>(null);
   const armTimerRef = useRef<PurchaseArmTimer | null>(null);
   const disarmBuy = useCallback(() => {
@@ -574,8 +550,6 @@ export default function RewardsScreen() {
   );
   const hasInbox = data.inbox.length > 0;
 
-  // Equipped set identity for the hero summary (names only; the collection
-  // grid below owns the objects).
   const equippedNames = COSMETIC_SLOTS.map((slot) => {
     const id = data.equippedIds[slot];
     const name = id ? COSMETIC_DEFINITIONS.find((def) => def.id === id)?.name : undefined;
@@ -583,8 +557,6 @@ export default function RewardsScreen() {
     return name ? `${label}: ${name}` : undefined;
   }).filter((name): name is string => name !== undefined);
 
-  // Use rows for enlarged text and narrow viewports. Otherwise, derive grid
-  // columns from the actual shell width with a readable minimum cell size.
   const cellWidth: ViewStyle = {
     width: columns === 1 ? "100%" : Math.floor((availableWidth - (columns - 1) * Spacing.two) / columns),
   };
@@ -692,7 +664,6 @@ export default function RewardsScreen() {
             </Pressable>
           </View>
 
-          {/* Sculpted Relic Vault Hero Header */}
           <Entrance index={0}>
             <TactileCard
               padding={0}
@@ -792,7 +763,6 @@ export default function RewardsScreen() {
                     { borderTopColor: b.border },
                   ]}>
                   <View style={[styles.summaryRow, rowCollection && styles.stack]}>
-                    {/* Gleaming Coin Balance Crystal */}
                     <View
                       style={[
                         styles.coinCrystal,
@@ -1369,7 +1339,6 @@ function Section({ title, testID, children }: { title: string; testID: string; c
   );
 }
 
-/** Short local date for history rows (display only). */
 function formatHistoryDate(at: number): string {
   const date = new Date(at);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
@@ -1377,7 +1346,6 @@ function formatHistoryDate(at: number): string {
   ).padStart(2, "0")}`;
 }
 
-/** "+10 XP" / "+25 coins" / "-150 coins" summary for one history row. */
 function formatHistoryAmount(entry: RewardHistoryEntry): string {
   if (entry.xp != null && entry.xp !== 0) {
     return `+${entry.xp} XP`;
@@ -1661,7 +1629,6 @@ const styles = StyleSheet.create({
   },
   tileGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   tileCell: { gap: Spacing.one },
-  // The tile's flex resolves width in this row; its native content owns height.
   tileWrap: { flexDirection: "row" },
   tileAction: { gap: Spacing.one },
   doneButton: { alignSelf: "center", minWidth: 140 },

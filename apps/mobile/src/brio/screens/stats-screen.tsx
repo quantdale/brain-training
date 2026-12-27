@@ -1,12 +1,3 @@
-/**
- * Brain Training — Celestial Observatory & Mind Atlas Screen.
- *
- * Monument Valley × Alto's Odyssey inspired celestial observatory combining
- * the Skill Rating hero medallion, an 8-axis glowing Celestial Astrolabe radar
- * with interactive realm spotlighting, 7-day luminous energy towers, a 12-week
- * jewel consistency mosaic, and recent expeditions — backed by the canonical
- * local SQLite journal.
- */
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import {
@@ -492,7 +483,6 @@ export default function BrioStatsScreen() {
         ]}>
         <View style={styles.column}>
           <BrioJournalReadState state={journal} testIDPrefix="progress">
-          {/* 1. Observatory Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerTitleGroup}>
               <View
@@ -523,7 +513,6 @@ export default function BrioStatsScreen() {
             <ThemeSwitchPill />
           </View>
 
-          {/* 2. Hero Skill Rating Card */}
           <TactileCard
             padding={20}
             radius={24}
@@ -638,7 +627,6 @@ export default function BrioStatsScreen() {
               </BrioPressable>
             </View>
 
-            {/* Gleaming XP Progress Strip */}
             <View style={styles.xpBlock}>
               <View style={styles.xpLabelRow}>
                 <Text
@@ -663,7 +651,6 @@ export default function BrioStatsScreen() {
               />
             </View>
 
-            {/* 3 Jewel-Toned Mini Stat Pills */}
             <View style={styles.metricRow}>
               <View
                 style={[
@@ -754,7 +741,6 @@ export default function BrioStatsScreen() {
             </View>
           </TactileCard>
 
-          {/* 3. The Star Constellation Mind Map (8-Axis Celestial Astrolabe) */}
           <TactileCard
             padding={18}
             radius={24}
@@ -787,7 +773,6 @@ export default function BrioStatsScreen() {
               </View>
             </View>
 
-            {/* Responsive Glowing Celestial Astrolabe */}
             <View style={styles.radarHost} testID="brio-mind-map-radar">
               <View
                 style={[styles.radarStage, { width: radarSize, height: radarSize }]}
@@ -850,7 +835,6 @@ export default function BrioStatsScreen() {
                     </LinearGradient>
                   </Defs>
 
-                  {/* Soft Celestial Nebula Halo */}
                   <Circle
                     cx={radarCenter}
                     cy={radarCenter}
@@ -858,7 +842,6 @@ export default function BrioStatsScreen() {
                     fill="url(#astrolabeCoreGlow)"
                   />
 
-                  {/* Outer Engraved Golden Astrolabe Bezel + Calibration Ticks */}
                   <Circle
                     cx={radarCenter}
                     cy={radarCenter}
@@ -890,7 +873,6 @@ export default function BrioStatsScreen() {
                     />
                   ))}
 
-                  {/* Concentric Astrolabe Circles & Fine Octagonal Webs */}
                   {RADAR_RINGS.map((ring) => (
                     <Circle
                       key={`c-ring-${ring}`}
@@ -915,7 +897,6 @@ export default function BrioStatsScreen() {
                     ) : null,
                   )}
 
-                  {/* 8 Radial Compass Rays */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
                     const rayAccent = t.dark ? v.world.glowHex : t.domains[v.world.key].accent;
@@ -933,7 +914,6 @@ export default function BrioStatsScreen() {
                     );
                   })}
 
-                  {/* Central Astrolabe Pivot Star */}
                   <Circle
                     cx={radarCenter}
                     cy={radarCenter}
@@ -942,7 +922,6 @@ export default function BrioStatsScreen() {
                     opacity={0.7}
                   />
 
-                  {/* Soft Outer Glow Halo of the Constellation Polygon */}
                   <Polygon
                     points={polygonPoints}
                     fill="none"
@@ -952,7 +931,6 @@ export default function BrioStatsScreen() {
                     strokeLinejoin="round"
                   />
 
-                  {/* Luminous Harmonic Constellation Polygon */}
                   <Polygon
                     points={polygonPoints}
                     fill="url(#constellationFillGrad)"
@@ -961,7 +939,6 @@ export default function BrioStatsScreen() {
                     strokeLinejoin="round"
                   />
 
-                  {/* Illuminated Star-Sparkle Vertex Dots */}
                   {radarVertices.map((v) => {
                     const isSelected = v.world.key === selectedVertex.world.key;
                     const swatch = t.domains[v.world.key];
@@ -1004,7 +981,6 @@ export default function BrioStatsScreen() {
                   })}
                 </Svg>
 
-                {/* Non-Overlapping Perimeter Interactive Domain Buttons */}
                 {radarVertices.map((v) => {
                   const isSelected = v.world.key === selectedVertex.world.key;
                   const swatch = t.domains[v.world.key];
@@ -1057,7 +1033,6 @@ export default function BrioStatsScreen() {
               </View>
             </View>
 
-            {/* Realm Inspector Card */}
             <View
               style={[
                 styles.inspectorCard,
@@ -1155,7 +1130,6 @@ export default function BrioStatsScreen() {
             </View>
           </TactileCard>
 
-          {/* 4. 7-Day Energy Towers + 12-Week Jewel Mosaic */}
           <TactileCard
             padding={20}
             radius={24}
@@ -1178,7 +1152,6 @@ export default function BrioStatsScreen() {
               </Text>
             </View>
 
-            {/* Glowing 7-Day Energy Towers */}
             <View style={styles.weekBarStrip} testID="brio-week-bars">
               {weekBars.map((day) => {
                 const fillHeight =
@@ -1261,7 +1234,6 @@ export default function BrioStatsScreen() {
 
             <View style={[styles.cardDivider, { backgroundColor: t.border }]} />
 
-            {/* 12-Week Jewel Mosaic Header + Interactive Day Readout */}
             <View style={styles.heatmapHeaderRow}>
               <Text
                 style={[
@@ -1299,7 +1271,6 @@ export default function BrioStatsScreen() {
               ) : null}
             </View>
 
-            {/* 12×7 Vibrant Jewel Consistency Mosaic */}
             <View style={styles.heatmapMatrix} testID="brio-heatmap-grid">
               {heatmapWeeks.map((week, weekIdx) => (
                 <View key={`wk-${weekIdx}`} style={styles.heatmapColumn}>
@@ -1357,7 +1328,6 @@ export default function BrioStatsScreen() {
             </View>
           </TactileCard>
 
-          {/* 5. Recent Expeditions */}
           <View style={styles.feedHeaderRow}>
             <Text
               style={[
@@ -1655,7 +1625,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
 
-  /* Header */
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1683,7 +1652,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
   },
 
-  /* Hero Celestial Index Card */
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1797,7 +1765,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Shared Card Header */
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1821,7 +1788,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Star Constellation Astrolabe */
   radarHost: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1857,7 +1823,6 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
 
-  /* Realm Inspector Card */
   inspectorCard: {
     marginTop: 14,
     borderRadius: 18,
@@ -1925,7 +1890,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
 
-  /* 7-Day Energy Towers + 12-Week Jewel Mosaic */
   weekBarStrip: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -2017,7 +1981,6 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
 
-  /* Recent Expeditions */
   feedHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2117,7 +2080,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* How Practice & Ratings Work Modal */
   infoModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(10, 14, 24, 0.56)',
