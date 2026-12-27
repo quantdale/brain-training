@@ -58,9 +58,11 @@ const RULES = [
   {
     name: 'CI / scripts',
     impact: 'CI/scripts',
-    match: ['.github/**', 'scripts/**', 'apps/mobile/scripts/**', '.nvmrc'],
+    match: ['.github/**', 'scripts/**', 'apps/mobile/scripts/**', 'apps/mobile/tests/**', '.nvmrc'],
     checks: [
       'node --check <script> / run the changed script locally where possible',
+      'npm --prefix apps/mobile test',
+      'npm --prefix apps/mobile run test:smoke',
       'node scripts/validate-workflows.mjs',
       'node scripts/certification/validate-cli-contracts.mjs',
       'Final gate: GitHub Actions workflow run',

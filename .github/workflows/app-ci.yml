@@ -115,6 +115,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Tier 1 fast unit tests
+        run: npm test
+
+      - name: Tier 2 milestone smoke tests
+        run: npm run test:smoke
+
       # Persist Expo's ESLint cache between runs so unchanged source files skip
       # re-linting while lockfile or ESLint config changes invalidate cleanly.
       - name: Restore ESLint cache

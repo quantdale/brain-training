@@ -83,12 +83,16 @@ node scripts/validate-affected.mjs --strict <paths...>
 App-level gates (from `apps/mobile/`, or via `npm --prefix apps/mobile run <script>` except `npx eslint`):
 
 ```bash
+npm test                           # Tier 1 fast inner-loop unit suite (<1s warm, pure in-memory)
+npm run test:smoke                 # Tier 2 milestone smoke suite (SQLite migrations/tx/backup)
 npm run typecheck                  # incremental tsc --noEmit
 npm run lint                       # expo lint — app source tree only
 npx eslint plugins scripts         # config plugins and mobile scripts (run from apps/mobile)
 npx expo-doctor                    # 20/21 acceptable — known upstream patch drift (advisory,
                                    # weekly); push-path gate is scripts/validate-expo-alignment.mjs
 ```
+
+Run Tier 1 (`npm test`) during iterative edit-verify loops, and Tier 2 (`npm run test:smoke`) plus full build (`npm run build:web`) for milestone sign-off.
 
 `npm run lint` is `expo lint`, which covers only the app source tree. Running `npx eslint plugins scripts` (or `npx eslint .`) from `apps/mobile/` additionally covers config plugins and mobile scripts. On Windows, avoid `npx --prefix apps/mobile eslint` from the repo root; use `node scripts/check-fast.mjs --file <path>` or `cd apps/mobile && npx eslint <path>`.
 

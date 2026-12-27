@@ -34,9 +34,13 @@ node scripts/check-fast.mjs                         # ~1.2s — 12 hermetic repo
 node scripts/check-fast.mjs --file <path>           # strict impact-map plan + targeted ESLint from apps/mobile CWD
 node scripts/check-fast.mjs --all                   # ~4.3s — 12 default checks + secret scan + CLI contracts
 node scripts/validate-affected.mjs --strict <paths...> # strict impact-map coverage check (exit 1 on unmatched)
+npm --prefix apps/mobile test                       # Tier 1 fast inner-loop suite (<1s warm, pure in-memory)
+npm --prefix apps/mobile run test:smoke             # Tier 2 milestone smoke suite (SQLite migrations/tx/backup)
 npm --prefix apps/mobile run typecheck              # incremental tsconfig.json (~4.9s warm)
 npm --prefix apps/mobile run lint                   # expo lint (app source tree)
 ```
+
+Use **Tier 1** (`npm --prefix apps/mobile test`) during routine edit-verify loops, and run **Tier 2** (`npm --prefix apps/mobile run test:smoke`) plus full build (`npm --prefix apps/mobile run build:web` / native build) for milestone sign-off.
 
 For ESLint outside `expo lint` (config plugins, mobile scripts), run from `apps/mobile` CWD — do **not** run `npx --prefix apps/mobile eslint` from the repository root on Windows (it resolves config from the wrong CWD):
 

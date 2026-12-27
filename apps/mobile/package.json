@@ -10,6 +10,9 @@
     "web": "expo start --web",
     "build:web": "expo export --platform web",
     "deploy:preview": "node ../../scripts/deploy-web-preview.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:smoke": "node scripts/run-tests.mjs --smoke",
+    "test:all": "node scripts/run-tests.mjs --all",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
   },

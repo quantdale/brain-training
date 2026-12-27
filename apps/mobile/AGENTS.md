@@ -66,9 +66,13 @@ Run from the repository root unless noted (Node 22 per `.nvmrc`):
 ```bash
 node scripts/check-fast.mjs                                # 12 hermetic repo validators (~1.2s)
 node scripts/check-fast.mjs --file <path>                  # impact plan + ESLint
+npm --prefix apps/mobile test                              # Tier 1 fast inner-loop suite (<1s warm)
+npm --prefix apps/mobile run test:smoke                    # Tier 2 milestone smoke suite (SQLite/backup)
 npm --prefix apps/mobile run typecheck                     # incremental tsc --noEmit (~4.9s warm)
 npm --prefix apps/mobile run lint                          # expo lint (app source tree)
 ```
+
+Use **Tier 1** (`npm --prefix apps/mobile test`) for iterative development loops and **Tier 2** (`npm --prefix apps/mobile run test:smoke`) plus production build (`npm --prefix apps/mobile run build:web`) for milestone sign-off.
 
 - **Windows ESLint warning:** Never run `npx --prefix apps/mobile eslint <path>` from the repository root — ESLint resolves its flat config against the root CWD and fails. Always use `node scripts/check-fast.mjs --file <path>` or run ESLint from inside `apps/mobile/`:
   ```bash
