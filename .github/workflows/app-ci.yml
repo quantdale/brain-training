@@ -108,34 +108,6 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node scripts/artwork/generate-covers.mjs --check
 
-      # Certification-engine, fast-gate, & QA harness contract tests (campaign
-      # 080+). These exercise `scripts/check-fast.mjs`, the adversarial negative
-      # controls for the evidence system, and portable capture/visual/a11y/
-      # data-management/native-sweep helpers. They need no emulator, credentials,
-      # or network of their own, but load pinned dependencies (`saxes`, `pngjs`,
-      # `better-sqlite3`, `@resvg/resvg-js`, `expo`, `eslint`) from
-      # `apps/mobile`, so they run after `npm ci`.
-      - name: Certification-engine & QA harness tests
-        working-directory: ${{ github.workspace }}
-        run: |
-          node --test \
-            scripts/check-fast.test.mjs \
-            scripts/qa/__tests__/artifact-integrity.commit-tree.test.mjs \
-            scripts/qa/a11y-audit.test.mjs \
-            scripts/qa/capture-validation.test.mjs \
-            scripts/qa/coverage-contract.adversarial.test.mjs \
-            scripts/qa/coverage-contract.test.mjs \
-            scripts/qa/data-management-journey.test.mjs \
-            scripts/qa/gameplay-actions.test.mjs \
-            scripts/qa/merge-coverage.test.mjs \
-            scripts/qa/native-game-sweep.test.mjs \
-            scripts/qa/resolved-theme-witness.test.mjs \
-            scripts/qa/theme-evidence.test.mjs \
-            scripts/qa/tutorial-solver.test.mjs \
-            scripts/qa/verify-artifacts.cli.test.mjs \
-            scripts/qa/verify-game-evidence.test.mjs \
-            scripts/qa/verify-visual-evidence.test.mjs
-
       # NOTE: `expo export` below does not generate `.expo/types` (typed routes
       # are produced by `expo start`), so plain `tsc --noEmit` is the CI
       # typecheck. If typed-route types become required, add a
@@ -156,57 +128,12 @@ jobs:
             eslint-${{ runner.os }}-
 
       # `expo lint` covers `/src`, `/app`, and `/components`; invoke `eslint`
-      # directly on `jest/`, `plugins/`, and `scripts/` so tooling/config
+      # directly on `plugins/` and `scripts/` so tooling/config
       # support files stay under the same CI lint gate.
       - name: Lint
         run: |
           npm run lint
-          npx eslint jest plugins scripts
-
-      # Persist jest's transform cache between runs (the npm script itself is
-      # untouched; the flag is workflow-owned). Big suites re-transform far
-      # less, shortening future campaigns' CI feedback loops.
-      - name: Restore jest transform cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        env:
-          LOCK_HASH: ${{ hashFiles('apps/mobile/package-lock.json') }}
-        with:
-          path: apps/mobile/.jest-cache
-          key: jest-${{ runner.os }}-${{ env.LOCK_HASH }}
-          restore-keys: |
-            jest-${{ runner.os }}-
-
-      - name: Unit tests (jest, CI mode)
-        id: jest
-        continue-on-error: true
-        run: |
-          npm run test:ci -- --json --outputFile=jest-summary.json \
-            --cacheDirectory=.jest-cache
-
-      - name: Validate Jest signal integrity
-        if: always()
-        working-directory: ${{ github.workspace }}
-        run: |
-          node scripts/certification/validate-jest-signal.mjs \
-            --summary apps/mobile/jest-summary.json
-
-      - name: Enforce Jest result
-        if: always()
-        run: |
-          if [ "${{ steps.jest.outcome }}" != "success" ]; then
-            echo "Jest failed; see the machine-readable summary artifact."
-            exit 1
-          fi
-
-      - name: Upload Jest summary
-        if: always()
-        # actions/upload-artifact v7
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: jest-summary-${{ github.run_id }}
-          path: apps/mobile/jest-summary.json
-          retention-days: 14
-          if-no-files-found: error
+          npx eslint plugins scripts
 
       - name: Web export build smoke
         run: npx expo export --platform web

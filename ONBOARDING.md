@@ -107,17 +107,16 @@ node scripts/validate-affected.mjs --strict <changed-paths...>
 
 # App-level gates
 npm --prefix apps/mobile run typecheck
-npm --prefix apps/mobile run test:ci
 npm --prefix apps/mobile run lint
 cd apps/mobile
-npx eslint jest plugins scripts   # covers test infra, config plugins, mobile scripts (run from apps/mobile CWD)
+npx eslint plugins scripts        # covers config plugins and mobile scripts (run from apps/mobile CWD)
 npx expo-doctor                   # 20/21 acceptable: known upstream patch drift (advisory,
                                   # weekly gate); the push-path gate is
                                   # scripts/validate-expo-alignment.mjs (hermetic)
 cd ../..
 ```
 
-For targeted file-level iteration (strict impact plan + Windows-safe ESLint + optional colocated Jest), run `node scripts/check-fast.mjs --file <path> [--test]`. To run all Node script tests, run `node scripts/check-fast.mjs --scripts-tests`.
+For targeted file-level iteration (strict impact plan + Windows-safe ESLint), run `node scripts/check-fast.mjs --file <path>`.
 
 A fresh machine is considered **development-ready** only when the applicable non-external gates above pass. Hardware/device/signing/account gates may remain explicitly blocked if the repository already classifies them that way.
 

@@ -31,18 +31,17 @@ All fast validators are zero-dependency Node scripts that work identically from 
 
 ```bash
 node scripts/check-fast.mjs                         # ~1.2s — 12 hermetic repo validators (CWD-independent)
-node scripts/check-fast.mjs --file <path> [--test]  # ~2.6–4.9s — strict impact-map plan + targeted ESLint from apps/mobile CWD + optional colocated Jest
+node scripts/check-fast.mjs --file <path>           # strict impact-map plan + targeted ESLint from apps/mobile CWD
 node scripts/check-fast.mjs --all                   # ~4.3s — 12 default checks + secret scan + CLI contracts
-node scripts/check-fast.mjs --scripts-tests         # all Node script test suites (scripts/**/*.test.mjs)
 node scripts/validate-affected.mjs --strict <paths...> # strict impact-map coverage check (exit 1 on unmatched)
 npm --prefix apps/mobile run typecheck              # incremental tsconfig.json (~4.9s warm)
 npm --prefix apps/mobile run lint                   # expo lint (app source tree)
 ```
 
-For ESLint outside `expo lint` (test infra, config plugins, mobile scripts), run from `apps/mobile` CWD — do **not** run `npx --prefix apps/mobile eslint` from the repository root on Windows (it resolves config from the wrong CWD):
+For ESLint outside `expo lint` (config plugins, mobile scripts), run from `apps/mobile` CWD — do **not** run `npx --prefix apps/mobile eslint` from the repository root on Windows (it resolves config from the wrong CWD):
 
 ```bash
-cd apps/mobile && npx eslint jest plugins scripts
+cd apps/mobile && npx eslint plugins scripts
 ```
 
 ## Meaning of "continue development"

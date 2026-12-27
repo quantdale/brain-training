@@ -39,7 +39,7 @@ node scripts/qa/validate-runtime-qa-contract.mjs
 ```
 
 The normal repository gates remain the source of truth for deterministic
-correctness: Jest, TypeScript, lint, registry/provenance/offline/secrets
+correctness: TypeScript, lint, registry/provenance/offline/secrets
 validators, and the Android build smoke. Runtime traces are external to Git;
 repository-side captures follow [`docs/QA_ARTIFACTS.md`](../../docs/QA_ARTIFACTS.md).
 

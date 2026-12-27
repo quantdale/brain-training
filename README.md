@@ -25,7 +25,7 @@ apps/mobile/          Expo app (30 active games across 8 domains + 20 retired to
                       - src/components/game-host/, src/workout/, src/db/ (SQLite)
 apps/mobile/plugins/  Committed Expo config plugins (backup rules, NDK pin,
                       deterministic version/build metadata)
-scripts/              Fast runner (check-fast.mjs), repo validators, registry & artwork generators, perf probes
+scripts/              Fast runner (check-fast.mjs), repo validators, registry & artwork generators
 scripts/qa/           Offline QA contracts and Android evidence utilities;
                       runtime journeys run in external Google ARTEMIS
 docs/                 PARKED.md (current operational status), PROJECT_CONSTITUTION.md,
@@ -75,9 +75,8 @@ Node 22 is pinned in `.nvmrc`. Start with the fast zero-dependency verification 
 
 ```bash
 node scripts/check-fast.mjs                         # 12 hermetic repo validators (~1.2s)
-node scripts/check-fast.mjs --file <path> [--test]  # impact-map plan + targeted ESLint + optional colocated Jest
+node scripts/check-fast.mjs --file <path>           # impact-map plan + targeted ESLint
 node scripts/check-fast.mjs --all                   # adds secret scan + CLI contract checks (~4.3s)
-node scripts/check-fast.mjs --scripts-tests         # all Node script test suites
 node scripts/validate-affected.mjs --strict <paths...>
 ```
 
@@ -85,14 +84,13 @@ App-level gates (from `apps/mobile/`, or via `npm --prefix apps/mobile run <scri
 
 ```bash
 npm run typecheck                  # incremental tsc --noEmit
-npm run test:ci                    # jest full suite (2 workers — matches CI)
 npm run lint                       # expo lint — app source tree only
-npx eslint jest plugins scripts    # test infra, config plugins, mobile scripts (run from apps/mobile)
+npx eslint plugins scripts         # config plugins and mobile scripts (run from apps/mobile)
 npx expo-doctor                    # 20/21 acceptable — known upstream patch drift (advisory,
                                    # weekly); push-path gate is scripts/validate-expo-alignment.mjs
 ```
 
-`npm run lint` is `expo lint`, which covers only the app source tree. Running `npx eslint jest plugins scripts` (or `npx eslint .`) from `apps/mobile/` additionally covers test infrastructure, config plugins, and mobile scripts. On Windows, avoid `npx --prefix apps/mobile eslint` from the repo root; use `node scripts/check-fast.mjs --file <path>` or `cd apps/mobile && npx eslint <path>`.
+`npm run lint` is `expo lint`, which covers only the app source tree. Running `npx eslint plugins scripts` (or `npx eslint .`) from `apps/mobile/` additionally covers config plugins and mobile scripts. On Windows, avoid `npx --prefix apps/mobile eslint` from the repo root; use `node scripts/check-fast.mjs --file <path>` or `cd apps/mobile && npx eslint <path>`.
 
 Individual root validators (all included in `node scripts/check-fast.mjs`):
 

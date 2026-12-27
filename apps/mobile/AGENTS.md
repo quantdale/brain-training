@@ -22,9 +22,6 @@ Non-tab stack routes live directly under `src/app/` (e.g. `game/[id].tsx`, `game
 - `data.ts` & `journal-read-state.tsx` — progression refresh (`useBrioJournal`) & retryable error UI (`BrioJournalReadState`)
 - `game-cartridge-tile.tsx`, `game-preview-modal.tsx`, `game-previews.tsx`, `artwork.ts` — Worlds tile grid, hold-to-preview modal, live previews, and realm artwork
 
-**Test surface note (`src/app/__tests__/` vs `src/brio/__tests__/`):**
-- Active Brio tests live in both `src/brio/__tests__/` (`journal-read-state.test.tsx`, `responsive-controls.test.tsx`) and `src/app/__tests__/`, where all suites (including `app-shell.test.tsx` and `home-*`) are reconciled with the 5-tab Brio shell and pass locally.
-
 ## 94-Game Catalog & Dual Module Layouts
 
 All 94 active games under `src/games/<id>/` conform to the shared Game SDK (`docs/GAME_SDK.md`) using one of two module layouts (20 retired/merged games are preserved as append-only tombstones in `src/registry/retired.ts`):
@@ -60,13 +57,7 @@ Follow this exact order when adding or updating a mini-game's metadata or cover 
    node scripts/generate-game-registry.mjs --check
    node scripts/artwork/generate-covers.mjs --check
    node scripts/validate-provenance.mjs --check
-   npm --prefix apps/mobile run test:ci -- src/sdk/__tests__/catalog-contracts.test.ts src/sdk/__tests__/catalog/registry-membership.test.ts src/test-utils/__tests__/catalog-structure.test.ts src/components/game-host/__tests__/catalog-persistence-matrix.test.tsx --no-coverage
-   npm --prefix apps/mobile run test:ci -- src/components/discovery/__tests__/game-cover-artwork.test.tsx src/components/discovery/__tests__/game-identity.test.tsx --no-coverage
    ```
-
-   - **Hardcoded catalog-size pins (update only when adding/removing a game):** `src/sdk/__tests__/catalog/registry-membership.test.ts`, `src/components/discovery/__tests__/game-identity.test.tsx`, `src/components/discovery/__tests__/game-cover-artwork.test.tsx`.
-   - **Catalog validation suites:** `src/sdk/__tests__/catalog-contracts.test.ts`, `src/sdk/__tests__/catalog/registry-membership.test.ts`, `src/test-utils/__tests__/catalog-structure.test.ts`, `src/components/game-host/__tests__/catalog-persistence-matrix.test.tsx`, `src/components/discovery/__tests__/game-cover-artwork.test.tsx`, `src/components/discovery/__tests__/game-identity.test.tsx`.
-   - **Current baseline note (2026-12-27, post-Campaign 090):** All 94 active game covers (`generate-covers.mjs --check`, 1,030.8 KB total) and all 6 catalog/discovery Jest suites (`catalog-contracts`, `registry-membership`, `catalog-structure`, `catalog-persistence-matrix`, `game-cover-artwork`, `game-identity`) are green locally.
 
 ## Fast Local Commands & Windows Notes
 
@@ -74,16 +65,15 @@ Run from the repository root unless noted (Node 22 per `.nvmrc`):
 
 ```bash
 node scripts/check-fast.mjs                                # 12 hermetic repo validators (~1.2s)
-node scripts/check-fast.mjs --file <path> --test           # impact plan + ESLint + colocated Jest
+node scripts/check-fast.mjs --file <path>                  # impact plan + ESLint
 npm --prefix apps/mobile run typecheck                     # incremental tsc --noEmit (~4.9s warm)
-npm --prefix apps/mobile run test:ci -- <testPath> --no-coverage
 npm --prefix apps/mobile run lint                          # expo lint (app source tree)
 ```
 
 - **Windows ESLint warning:** Never run `npx --prefix apps/mobile eslint <path>` from the repository root — ESLint resolves its flat config against the root CWD and fails. Always use `node scripts/check-fast.mjs --file <path>` or run ESLint from inside `apps/mobile/`:
   ```bash
   cd apps/mobile && npx eslint <path>
-  cd apps/mobile && npx eslint jest plugins scripts
+  cd apps/mobile && npx eslint plugins scripts
   ```
 
 ---

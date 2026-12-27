@@ -72,10 +72,6 @@ const REGISTRY = [
     positiveProbes: [],
   },
   {
-    script: 'scripts/certification/validate-jest-signal.mjs',
-    positiveProbes: ['--self-test'],
-  },
-  {
     script: 'scripts/certification/certify-clean-checkout.mjs',
     positiveProbes: ['--self-test'],
   },
@@ -118,9 +114,7 @@ const REGISTRY = [
   // Campaign 080: the artifact-integrity verifier drives certification
   // decisions, so its argument surface is held to the same contract as every
   // other gate. `--help` is the only cheap offline positive probe (the script's
-  // real work needs a native evidence ledger, which a fresh checkout lacks);
-  // the fail-closed exit semantics are pinned separately by
-  // scripts/qa/verify-artifacts.cli.test.mjs, which runs in App CI.
+  // real work needs a native evidence ledger, which a fresh checkout lacks).
   {
     script: 'scripts/qa/verify-artifacts.mjs',
     acceptsPositionals: true, // <ledger.json ...>
@@ -460,21 +454,21 @@ function selfTest() {
   expect(invs.length === 2 && invs[0].flags.includes(`${DASH}check-sync`) && invs[1].flags.includes(`${DASH}self-test`),
     'workflow run lines yield script + flags');
 
-  // Backslash-continued multi-line commands (e.g. app-ci.yml validate-jest-signal)
-  // must join into one logical invocation so continuation-line flags and typos are validated.
+  // Backslash-continued multi-line commands must join into one logical
+  // invocation so continuation-line flags and typos are validated.
   const typoFlag = `${DASH}summry`;
   const multiLineWorkflow = [
-    '      - name: Validate Jest signal integrity',
+    '      - name: Validate provenance',
     '        run: |',
     '          # trailing comment backslash must not swallow next line \\',
-    '          node scripts/certification/validate-jest-signal.mjs \\',
-    `            ${foo} apps/mobile/jest-summary.json \\`,
+    '          node scripts/validate-provenance.mjs \\',
+    `            ${foo} apps/mobile/summary.json \\`,
     `            ${typoFlag} extra.json`,
   ].join('\n');
   const multiInvs = extractWorkflowInvocations(multiLineWorkflow);
   expect(
     multiInvs.length === 1 &&
-      multiInvs[0].script === 'scripts/certification/validate-jest-signal.mjs' &&
+      multiInvs[0].script === 'scripts/validate-provenance.mjs' &&
       multiInvs[0].flags.includes(foo) &&
       multiInvs[0].flags.includes(typoFlag),
     'backslash-continued multi-line workflow commands join continuation flags',

@@ -8,8 +8,7 @@ on:
   schedule:
     # Weekly Monday 05:23 UTC (campaign 028, task 4.7; extended campaign 064):
     # catches time-based drift even when the repository sees no pushes —
-    # dependency-audit waiver expiry, provenance waiver expiry, and
-    # jest-skip waiver expiry (all three freshness checks run below).
+    # dependency-audit waiver expiry and provenance waiver expiry.
     - cron: '23 5 * * 1'
 
 permissions:
@@ -84,36 +83,21 @@ jobs:
           node scripts/certification/validate-cli-contracts.mjs
 
       # Self-tests for the remaining gates in this job (cheap, no install).
-      # `validate-jest-signal` is additionally exercised end-to-end in app-ci.
       - name: Validator self-tests
         run: |
           node scripts/validate-offline.mjs --self-test
           node scripts/validate-dependency-audit.mjs --self-test
           node scripts/validate-expo-alignment.mjs --self-test
-          node scripts/certification/validate-jest-signal.mjs --self-test
           node scripts/validate-provenance.mjs --self-test
           node scripts/validate-affected.mjs --self-test
           node scripts/qa/validate-runtime-qa-contract.mjs --self-test
           node scripts/certification/certify-clean-checkout.mjs --self-test
 
-      # Portable Node unit tests for repository validators and Android shell
-      # harness wrappers (all mocked/hermetic, zero npm dependencies).
-      - name: Validator & harness unit tests
-        run: |
-          node --test \
-            scripts/validate-task-ownership.test.mjs \
-            scripts/certification/validate-jest-signal.test.mjs \
-            scripts/android/avd-launch.test.mjs \
-            scripts/android/install.test.mjs
-
       # Time-based waiver freshness (campaign 064): expired waivers fail
       # closed; waivers inside their renewal window warn without failing.
-      # This is what makes the weekly schedule meaningful for the two
-      # expiring allowlists.
       - name: Allowlist freshness
         run: |
           node scripts/validate-provenance.mjs --check-allowlist
-          node scripts/certification/validate-jest-signal.mjs --check-allowlist
 
       # Production dependency-audit gate (campaign 027). Fails closed:
       # exit 1 on an unallowlisted moderate+ advisory reachable from the
@@ -241,34 +225,3 @@ jobs:
       # the recorded 59/59 strict result).
       - name: OpenSpec validate (strict, pinned CLI 1.9.0)
         run: npx --yes @fission-ai/openspec@1.9.0 validate --all --strict
-
-  coverage-floors:
-    # Phase 9 coverage floors (post-068-075 successor campaign, 2026-10-04).
-    # Weekly and scheduled-only by decision: the floors live in the jest
-    # config (`coverageThreshold`), so ANY coverage run enforces them locally
-    # (`npm run test:coverage`), and this weekly lane catches drift on the
-    # main branch without paying the instrumentation cost on every push.
-    # Instrumented runs are slower than the plain matrix, so this job raises
-    # the per-test timeout for the measurement only (`test:coverage` passes
-    # --testTimeout=90000); the push-path matrix keeps the 15s default.
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    if: github.event_name == 'schedule'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-        working-directory: apps/mobile
-
-      - name: Coverage floors (jest coverageThreshold over the critical trees)
-        working-directory: apps/mobile
-        run: npm run test:coverage

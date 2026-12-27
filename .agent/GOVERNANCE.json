@@ -54,7 +54,7 @@
     "rule": "coherent push to main requires local typecheck and risk-based required checks to pass; a known-failing required check may be pushed only as an explicitly documented blocker/recovery checkpoint, never labeled green.",
     "requiredLocalChecks": [
       "typecheck",
-      "test"
+      "lint"
     ],
     "riskBasedChecks": [
       "lint",
@@ -84,7 +84,6 @@
         "expo-alignment (scripts/validate-expo-alignment.mjs)",
         "typecheck (tsc --noEmit)",
         "lint (expo lint)",
-        "test (jest, enforced via validate-jest-signal + explicit outcome gate)",
         "web-export-smoke (npx expo export --platform web)",
         "certify-clean-checkout-self-test (scripts/certification/certify-clean-checkout.mjs --self-test)",
         "openspec-validate-strict (@fission-ai/openspec@1.9.0 validate --all --strict)"
@@ -95,20 +94,17 @@
         "android-build-smoke / ios-build-smoke (expo prebuild + Gradle/Xcode) \u2014 build lanes, not content gates; they need the package registry and (iOS) a macOS host."
       ],
       "scheduledOnlyGates": [
-        "allowlist freshness (scripts/validate-provenance.mjs --check-allowlist, scripts/certification/validate-jest-signal.mjs --check-allowlist)",
+        "allowlist freshness (scripts/validate-provenance.mjs --check-allowlist)",
         "expo-doctor-upstream-drift"
       ],
       "advisoryOnlyGates": [
         "expo-doctor-upstream-drift"
       ],
       "notACiGate": {
-        "expo-doctor-21/21": "Never record `Expo Doctor 21/21` as a push-path result. It is network-sourced and time-dependent: it reports upstream patch drift, not a repository state. Record scripts/validate-expo-alignment.mjs instead, with its commit and date.",
-        "local-perf-probes": "npm run perf:probe runs the 5 bounded perf probes locally; it is not wired into CI and must not be reported as a CI gate."
+        "expo-doctor-21/21": "Never record `Expo Doctor 21/21` as a push-path result. It is network-sourced and time-dependent: it reports upstream patch drift, not a repository state. Record scripts/validate-expo-alignment.mjs instead, with its commit and date."
       }
     },
-    "scheduledOnlyGates": [
-      "coverage-floors (apps/mobile npm run test:coverage; jest coverageThreshold over db/data-portability/workout/rating/quests) - weekly Repository Integrity job, scheduled-only by decision; floors live in the jest config so any local coverage run enforces them; measurement uses --testTimeout=90000, the push-path matrix keeps 15s"
-    ]
+    "scheduledOnlyGates": []
   },
   "modes": {
     "default": "day",

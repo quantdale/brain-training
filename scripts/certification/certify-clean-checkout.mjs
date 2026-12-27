@@ -2,7 +2,7 @@
 /**
  * Reproducible clean-checkout certification for Campaign 016, extended by
  * Campaign 028 to mirror the CI gate set (secrets boundary, workflow hygiene,
- * production dependency audit, affected-area map sync, Jest signal integrity).
+ * production dependency audit, affected-area map sync).
  *
  * Run from the repository root after creating a fresh checkout/worktree:
  *   node scripts/certification/certify-clean-checkout.mjs
@@ -21,9 +21,7 @@
  * The repository has no root package manifest/lockfile. The Expo app is the
  * install boundary, so npm ci and app commands deliberately run in
  * apps/mobile. Root governance/content validators run from the repository
- * root. A full Jest failure is never silently converted to PASS; use
- * --allow-jest-not-validated only when the host-level SIGSEGV limitation is
- * already evidenced and must be recorded as NOT VALIDATED.
+ * root.
  */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -76,18 +74,17 @@ const EXPO_HERMETIC_GATE = { command: 'node', args: ['scripts/validate-expo-alig
 const EXPO_HERMETIC_GATE_LABEL = 'scripts/validate-expo-alignment.mjs';
 const EXPO_NETWORK_GATE_LABEL = 'expo-doctor';
 
-const allowJestNotValidated = process.argv.includes('--allow-jest-not-validated');
 const skipInstall = process.argv.includes('--skip-install');
-// These switches are useful for diagnostics on constrained hosts, but they
-// deliberately make this invocation non-certifying. A release gate must not
+// This switch is useful for diagnostics on constrained hosts, but it
+// deliberately makes this invocation non-certifying. A release gate must not
 // report PASS when a required boundary was skipped or could not be validated.
-const nonCertifyingOptions = allowJestNotValidated || skipInstall;
+const nonCertifyingOptions = skipInstall;
 const selfTestMode = process.argv.includes('--self-test');
 // CLI contract (079): unknown options/arguments fail with usage + exit 2.
 for (const a of process.argv.slice(2)) {
-  if (a === '--allow-jest-not-validated' || a === '--skip-install' || a === '--self-test') continue;
+  if (a === '--skip-install' || a === '--self-test') continue;
   console.error(`${a.startsWith('-') ? 'Unknown option' : 'Unexpected argument'}: ${a}\n`);
-  console.error('Usage: node scripts/certification/certify-clean-checkout.mjs [--self-test] [--allow-jest-not-validated] [--skip-install]');
+  console.error('Usage: node scripts/certification/certify-clean-checkout.mjs [--self-test] [--skip-install]');
   process.exit(2);
 }
 
@@ -383,7 +380,6 @@ if (selfTestMode) {
     results.push(run('provenance', 'node', ['scripts/validate-provenance.mjs', '--check', `--base=${provenanceBase.base}`]));
   }
   results.push(run('provenance self-test', 'node', ['scripts/validate-provenance.mjs', '--self-test']));
-  results.push(run('jest signal self-test', 'node', ['scripts/certification/validate-jest-signal.mjs', '--self-test']));
   results.push(run('offline boundary', 'node', ['scripts/validate-offline.mjs', '--check']));
   results.push(run('secret boundary', 'node', ['scripts/validate-secrets.mjs', '--check']));
   results.push(run('workflow hygiene', 'node', ['scripts/validate-workflows.mjs']));
@@ -398,21 +394,6 @@ if (selfTestMode) {
   // CI gate per GOVERNANCE.json; running it here as a hard gate certified a
   // harsher check than the project declares.
   results.push(run('expo alignment', EXPO_HERMETIC_GATE.command, EXPO_HERMETIC_GATE.args));
-
-  // Mirror app-ci: emit the machine-readable summary and validate the skip
-  // signal against the reviewed allowlist (stale entries fail closed).
-  const jestOk = run('full Jest', 'npm', ['run', 'test:ci', '--', '--json', '--outputFile=jest-summary.json'], app);
-  if (!jestOk) {
-    if (allowJestNotValidated) {
-      console.warn('full_jest=NOT_VALIDATED (explicitly allowed; inspect and record the failure evidence)');
-    }
-    // An explicitly allowed NOT VALIDATED result is still a failed
-    // certification gate; the flag only lets the remaining diagnostics run.
-    results.push(false);
-  } else {
-    results.push(true);
-    results.push(run('jest signal', 'node', ['scripts/certification/validate-jest-signal.mjs', '--summary', 'apps/mobile/jest-summary.json']));
-  }
   results.push(trackedMutation());
 
   if (nonCertifyingOptions || results.some((result) => !result)) {

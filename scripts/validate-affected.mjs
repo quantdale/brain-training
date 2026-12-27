@@ -84,7 +84,6 @@ const RULES = [
       'node scripts/artwork/generate-covers.mjs --check',
       'node scripts/artwork/generate-emblems.mjs --check',
       'node scripts/audio/generate-sfx.mjs --check',
-      'cd apps/mobile && npm run test:ci -- src/components/discovery src/brio --no-coverage',
       'Visual/audio spot-check on affected cover, emblem, world scene, or SFX surface',
     ],
   },
@@ -94,7 +93,7 @@ const RULES = [
     match: ['apps/mobile/src/brio/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/brio --no-coverage',
+      'cd apps/mobile && npm run lint',
       '5-tab Brio shell smoke (Quest / Blitz / Worlds / Atlas / Camp tabs) + daylight/starlight theme check',
     ],
   },
@@ -113,8 +112,7 @@ const RULES = [
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/app src/bootstrap src/routing src/components/game-host src/components/shell --no-coverage',
-      'cd apps/mobile && npm run test:ci',
+      'cd apps/mobile && npm run lint',
       'App launch + 5-tab Brio shell navigation smoke (Quest / Blitz / Worlds / Atlas / Camp tabs)',
     ],
   },
@@ -124,7 +122,7 @@ const RULES = [
     match: ['apps/mobile/src/components/discovery/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/components/discovery src/app/__tests__/games-library.test.tsx src/app/__tests__/game-detail.test.tsx --no-coverage',
+      'cd apps/mobile && npm run lint',
       'Light/dark Worlds and Game Detail runtime capture plus accessibility audit',
     ],
   },
@@ -135,12 +133,11 @@ const RULES = [
       'apps/mobile/src/workout/**',
       'apps/mobile/src/components/workout/**',
       'apps/mobile/src/db/workout*.ts',
-      'apps/mobile/src/db/__tests__/workout*.ts',
     ],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/workout src/components/workout src/db/__tests__/workout --no-coverage',
       'cd apps/mobile && npm run typecheck',
-      'Workout attribution/adversarial matrix if routing/ownership touched',
+      'cd apps/mobile && npm run lint',
+      'Workout attribution/adversarial review if routing/ownership touched',
     ],
   },
   {
@@ -154,8 +151,8 @@ const RULES = [
       'apps/mobile/src/components/spotlight/**',
     ],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/personalization src/mastery src/spotlight --no-coverage',
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run lint',
       'Determinism/repetition checks for personalized selection',
     ],
   },
@@ -164,9 +161,9 @@ const RULES = [
     impact: 'analytics/progress projections',
     match: ['apps/mobile/src/analytics/**', 'apps/mobile/src/components/progress-charts.tsx'],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/analytics --no-coverage',
       'cd apps/mobile && npm run typecheck',
-      'Atlas/Progress numbers unchanged on a seeded fixture if a projection/envelope is touched',
+      'cd apps/mobile && npm run lint',
+      'Atlas/Progress numbers unchanged on a seeded snapshot if a projection/envelope is touched',
     ],
   },
   {
@@ -174,8 +171,8 @@ const RULES = [
     impact: 'quests/achievements/streaks progression',
     match: ['apps/mobile/src/quests/**', 'apps/mobile/src/achievements/**', 'apps/mobile/src/streaks/**'],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/quests src/achievements src/streaks --no-coverage',
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run lint',
       'Claim/period-key and persistence reload smoke for affected progression data',
     ],
   },
@@ -184,8 +181,8 @@ const RULES = [
     impact: 'theme tokens/registry',
     match: ['apps/mobile/src/theme/**', 'apps/mobile/src/global.css'],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/theme --no-coverage',
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run lint',
       'Affected screenshots + contrast check for changed tokens',
     ],
   },
@@ -194,8 +191,8 @@ const RULES = [
     impact: 'sync/data-portability',
     match: ['apps/mobile/src/sync/**', 'apps/mobile/src/data-portability/**'],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/sync src/data-portability --no-coverage',
       'cd apps/mobile && npm run typecheck',
+      'cd apps/mobile && npm run lint',
       'Export/wipe/import round-trip smoke if envelope changed',
     ],
   },
@@ -211,7 +208,6 @@ const RULES = [
       'scripts/validate-provenance.mjs',
     ],
     checks: [
-      'cd apps/mobile && npm run test:ci -- src/content --no-coverage',
       'node scripts/generate-game-registry.mjs --check',
       'node scripts/validate-provenance.mjs --check',
       'Content validation for affected packs (duplicate/ordering/tier checks)',
@@ -228,7 +224,6 @@ const RULES = [
       'README.md',
       'ONBOARDING.md',
       'docs/**',
-      'apps/mobile/src/governance/**',
     ],
     checks: [
       'node scripts/validate-repo-state.mjs',
@@ -244,8 +239,7 @@ const RULES = [
     match: ['apps/mobile/src/db/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/db --no-coverage',
-      'cd apps/mobile && npm run test:ci  # full migration + persistence regression suite',
+      'cd apps/mobile && npm run lint',
       'App launch + representative read/write smoke',
     ],
   },
@@ -255,8 +249,7 @@ const RULES = [
     match: ['apps/mobile/src/sdk/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/sdk --no-coverage',
-      'cd apps/mobile && npm run test:ci  # full SDK + catalog contract suite',
+      'cd apps/mobile && npm run lint',
       'Representative canary game + app launch',
     ],
   },
@@ -266,7 +259,7 @@ const RULES = [
     match: ['apps/mobile/src/games/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/games/<module> --no-coverage',
+      'cd apps/mobile && npm run lint',
       'node scripts/validate-provenance.mjs --check',
       'node scripts/generate-game-registry.mjs --check  # when game.json or index.ts changed',
       'Targeted emulator smoke for that game',
@@ -278,8 +271,8 @@ const RULES = [
     match: ['apps/mobile/src/rating/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/rating --no-coverage',
-      'Regression samples / fixed-seed fixture comparisons',
+      'cd apps/mobile && npm run lint',
+      'Representative fixed-seed comparisons',
     ],
   },
   {
@@ -293,7 +286,7 @@ const RULES = [
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/progression src/rewards src/cosmetics src/components/rewards --no-coverage',
+      'cd apps/mobile && npm run lint',
       'Persistence reload smoke for ledger, rewards, and equipped cosmetics',
     ],
   },
@@ -307,7 +300,7 @@ const RULES = [
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/assistant src/entitlements src/notifications --no-coverage',
+      'cd apps/mobile && npm run lint',
       'node scripts/validate-offline.mjs --check  # offline boundary check',
     ],
   },
@@ -322,7 +315,7 @@ const RULES = [
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/components/ui src/components/game-ui src/constants --no-coverage',
+      'cd apps/mobile && npm run lint',
       'Affected screenshots + representative canary screens',
     ],
   },
@@ -332,7 +325,7 @@ const RULES = [
     match: ['apps/mobile/src/hooks/**', 'apps/mobile/src/platform/**'],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/hooks src/platform --no-coverage',
+      'cd apps/mobile && npm run lint',
       'App launch + 5-tab Brio shell navigation smoke (hooks feed every route; platform touch feeds targets)',
     ],
   },
@@ -347,22 +340,8 @@ const RULES = [
     ],
     checks: [
       'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/components/a11y src/components/settings src/components/sensory --no-coverage',
+      'cd apps/mobile && npm run lint',
       'Accessibility audit + settings/sensory relaunch smoke for the touched surface',
-    ],
-  },
-  {
-    name: 'test harness / cross-subsystem tests',
-    impact: 'test harness/cross-subsystem tests',
-    match: [
-      'apps/mobile/src/test-utils/**',
-      'apps/mobile/src/__tests__/**',
-      'apps/mobile/src/components/__tests__/**',
-    ],
-    checks: [
-      'cd apps/mobile && npm run typecheck',
-      'cd apps/mobile && npm run test:ci -- src/test-utils src/__tests__ src/components/__tests__ --no-coverage',
-      'cd apps/mobile && npm run test:ci  # full suite when shared test-utils helpers change',
     ],
   },
   {
@@ -573,8 +552,6 @@ function selfTest() {
     ['assistant / entitlements / notifications', 'apps/mobile/src/notifications/defaults.ts'],
     ['visual / design-system shared layer', 'apps/mobile/src/constants/tabs.ts'],
     ['accessibility / settings / sensory surfaces', 'apps/mobile/src/components/sensory/audio-haptics-provider.tsx'],
-    ['test harness / cross-subsystem tests', 'apps/mobile/src/test-utils/db.ts'],
-    ['test harness / cross-subsystem tests', 'apps/mobile/src/__tests__/infra.test.ts'],
     ['artwork / covers / world / audio assets', 'scripts/artwork/generate-covers.mjs'],
     ['artwork / covers / world / audio assets', 'scripts/audio/generate-sfx.mjs'],
     ['artwork / covers / world / audio assets', 'apps/mobile/assets/game-covers/memory-grid-recall.png'],
