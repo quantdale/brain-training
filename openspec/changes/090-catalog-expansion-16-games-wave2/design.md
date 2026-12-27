@@ -1,0 +1,5 @@
+# Design — Campaign 090: 16-Game Catalog Expansion Wave 2
+
+- **Module architecture:** Every new game is a self-contained Studio module under `apps/mobile/src/games/<id>/` with `game.json`, `versions.ts`, `engine.ts`, `screen.tsx`, `index.ts`, and colocated `__tests__/engine.test.ts` + `__tests__/screen.test.tsx`.
+- **Adaptive difficulty & scoring:** Each engine wires a real 7-level staircase via `@/sdk/adaptive` (`createAdaptiveStaircase`, `stepAdaptiveStaircase`), handles all 5 `DifficultyLevel`s via `difficultyConfigFor`, uses deterministic `createRng` generation with verified unique solvability, and persists completed sessions atomically via `persistStudioGameSession(..., props.persistSession)` with live dynamic `challengeRating`.
+- **Execution plan:** 3 parallel waves respecting the 7-worker concurrency ceiling (Wave 1: 6 games; Wave 2: 5 games; Wave 3: 5 games), followed by single-orchestrator shared-file convergence (`game-identity.tsx`, `game-previews.tsx`, `scripts/artwork/*.mjs`, `registry.generated.ts`, 94 cover PNGs, 9 catalog-size test pins, `jest-skip-allowlist.json`), full verification, and live Playwright 16/16 gameplay verification.

@@ -1,0 +1,12 @@
+{
+  "id": "memory-story-facts",
+  "name": "Chronicle Recall",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Language"],
+  "description": "Study brief travel chronicle facts, then recall who carried what, visited where, or traveled when.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

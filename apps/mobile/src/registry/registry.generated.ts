@@ -10,6 +10,20 @@ import type { GameDefinition, GameScreenProps } from '@/sdk';
 
 export const registry: readonly GameDefinition[] = [
   {
+    id: "attention-change-flicker",
+    name: "Flicker Watch",
+    primaryCategory: "Attention",
+    secondaryDomains: [
+    "Memory"
+  ],
+    description: "Watch alternating mosaic frames separated by a brief blank flicker and tap the one tile that changes.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
     id: "attention-dual-signal",
     name: "Twin Beacons",
     primaryCategory: "Attention",
@@ -60,6 +74,20 @@ export const registry: readonly GameDefinition[] = [
     "Speed"
   ],
     description: "Scan the canyon tablet of confusable letters and tap every matching target glyph without touching a distractor before time runs out.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "attention-number-hunt",
+    name: "Twin Digits",
+    primaryCategory: "Attention",
+    secondaryDomains: [
+    "Speed"
+  ],
+    description: "Scan a crowded code grid to spot and tap the lone identical duplicate pair while ignoring transposed lures.",
     sdkVersion: "0.1.0",
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
@@ -192,6 +220,20 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "flexibility-go-reverse",
+    name: "Reverse Trail",
+    primaryCategory: "Flexibility",
+    secondaryDomains: [
+    "Attention"
+  ],
+    description: "Tap stepping stones from Low to High or High to Low as the direction cue reverses unpredictably between rounds.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
     id: "flexibility-mirror-keys",
     name: "Polarity Swap",
     primaryCategory: "Flexibility",
@@ -227,6 +269,20 @@ export const registry: readonly GameDefinition[] = [
     "Speed"
   ],
     description: "Judge the letter (Vowel/Consonant) in the top half or the number (Odd/Even) in the bottom half as each pair hops across the 2×2 Aurora grid.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "flexibility-odd-even-rule",
+    name: "Parity Flip",
+    primaryCategory: "Flexibility",
+    secondaryDomains: [
+    "Math"
+  ],
+    description: "Switch between judging if a number is Less/Greater than 50 or Odd/Even on shared dual-labeled paddles.",
     sdkVersion: "0.1.0",
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
@@ -302,6 +358,20 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "language-compound-forge",
+    name: "Word Forge",
+    primaryCategory: "Language",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Discover the single linking word that forms a familiar compound or phrase with every clue word.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: "1.0.0",
+    hasTutorial: true,
+  },
+  {
     id: "language-context-fit",
     name: "Context Fit",
     primaryCategory: "Language",
@@ -348,6 +418,20 @@ export const registry: readonly GameDefinition[] = [
     "Logic & Problem Solving"
   ],
     description: "Read four Cloud Pagoda word tiles and spot the single semantic intruder that does not belong with the other three.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: "1.0.0",
+    hasTutorial: true,
+  },
+  {
+    id: "language-prefix-sense",
+    name: "Affix Shift",
+    primaryCategory: "Language",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Attach the exact prefix or suffix to transform each base word into the target meaning or form.",
     sdkVersion: "0.1.0",
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
@@ -462,6 +546,20 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "logic-rank-order",
+    name: "Order Clues",
+    primaryCategory: "Logic & Problem Solving",
+    secondaryDomains: [
+    "Memory"
+  ],
+    description: "Chain comparative height, speed, or rank clues to deduce the unique order and answer the target position.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
     id: "logic-rule-grid",
     name: "Rule Grid",
     primaryCategory: "Logic & Problem Solving",
@@ -470,6 +568,20 @@ export const registry: readonly GameDefinition[] = [
     sdkVersion: "0.1.0",
     gameVersion: "1.3.0",
     generatorVersion: "2.2.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "logic-set-trio",
+    name: "Prism Trio",
+    primaryCategory: "Logic & Problem Solving",
+    secondaryDomains: [
+    "Attention"
+  ],
+    description: "Inspect two prism cards and choose the unique third card that completes a valid all-same or all-different SET.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
     contentVersion: null,
     hasTutorial: true,
   },
@@ -628,6 +740,20 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "math-median-mean",
+    name: "Balance Point",
+    primaryCategory: "Math",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Find the exact Mean, Median, or Range of numbered brass stones while dodging statistical trap lures.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
     id: "math-number-line-estimation",
     name: "Number Line",
     primaryCategory: "Math",
@@ -649,6 +775,20 @@ export const registry: readonly GameDefinition[] = [
     "Speed"
   ],
     description: "Calculate practical tips, discounts, bill splits, and totals from crisp café receipts against the clock.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "math-ratio-mix",
+    name: "Potion Ratio",
+    primaryCategory: "Math",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Scale visual potion recipes across two-part, total-batch, and three-part ratios to find the exact measure.",
     sdkVersion: "0.1.0",
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
@@ -812,6 +952,34 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "memory-spatial-order",
+    name: "Lantern Order",
+    primaryCategory: "Memory",
+    secondaryDomains: [
+    "Spatial"
+  ],
+    description: "Memorize numbered lantern positions at once, then tap them in ascending order after they mask.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "memory-story-facts",
+    name: "Chronicle Recall",
+    primaryCategory: "Memory",
+    secondaryDomains: [
+    "Language"
+  ],
+    description: "Study brief travel chronicle facts, then recall who carried what, visited where, or traveled when.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: "1.0.0",
+    hasTutorial: true,
+  },
+  {
     id: "memory-word-list",
     name: "Scroll Recall",
     primaryCategory: "Memory",
@@ -847,6 +1015,20 @@ export const registry: readonly GameDefinition[] = [
     "Math"
   ],
     description: "Count every sunlit cube in each Escher Citadel isometric stack — including hidden supporting blocks underneath — before the timer runs out.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
+    id: "spatial-compass-turn",
+    name: "Bearing Drift",
+    primaryCategory: "Spatial",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Apply chained clockwise and counterclockwise turns from a starting compass heading to pick the final bearing.",
     sdkVersion: "0.1.0",
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
@@ -948,6 +1130,20 @@ export const registry: readonly GameDefinition[] = [
     hasTutorial: true,
   },
   {
+    id: "spatial-slice-view",
+    name: "Cross Section",
+    primaryCategory: "Spatial",
+    secondaryDomains: [
+    "Logic & Problem Solving"
+  ],
+    description: "Inspect a glowing plane slicing through a 3D geometric solid and choose the exact 2D cross-section shape.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
+    hasTutorial: true,
+  },
+  {
     id: "spatial-tangram-fit",
     name: "Silhouette Fit",
     primaryCategory: "Spatial",
@@ -987,6 +1183,20 @@ export const registry: readonly GameDefinition[] = [
     gameVersion: "1.0.0",
     generatorVersion: "1.0.0",
     contentVersion: "1.0.0",
+    hasTutorial: true,
+  },
+  {
+    id: "speed-color-match-fast",
+    name: "Chroma Flash",
+    primaryCategory: "Speed",
+    secondaryDomains: [
+    "Attention"
+  ],
+    description: "Judge at sprint speed whether the glowing reef swatch matches the color label below it.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: null,
     hasTutorial: true,
   },
   {
@@ -1071,6 +1281,20 @@ export const registry: readonly GameDefinition[] = [
     contentVersion: null,
     hasTutorial: true,
   },
+  {
+    id: "speed-vowel-sprint",
+    name: "Letter Surge",
+    primaryCategory: "Speed",
+    secondaryDomains: [
+    "Language"
+  ],
+    description: "Classify surging runes as Vowel or Consonant, then tackle rapid real-word vs. pseudoword sprints.",
+    sdkVersion: "0.1.0",
+    gameVersion: "1.0.0",
+    generatorVersion: "1.0.0",
+    contentVersion: "1.0.0",
+    hasTutorial: true,
+  },
 ];
 
 /**
@@ -1088,10 +1312,12 @@ export const gameScreenLoaders: Record<
   string,
   () => Promise<{ default: ComponentType<GameScreenProps> }>
 > = {
+  'attention-change-flicker': () => import('@/games/attention-change-flicker'),
   'attention-dual-signal': () => import('@/games/attention-dual-signal'),
   'attention-flanker-arrows': () => import('@/games/attention-flanker-arrows'),
   'attention-focus-filter': () => import('@/games/attention-focus-filter'),
   'attention-letter-cancel': () => import('@/games/attention-letter-cancel'),
+  'attention-number-hunt': () => import('@/games/attention-number-hunt'),
   'attention-rapid-count': () => import('@/games/attention-rapid-count'),
   'attention-spot-diff': () => import('@/games/attention-spot-diff'),
   'attention-sustained-vigilance': () => import('@/games/attention-sustained-vigilance'),
@@ -1101,18 +1327,22 @@ export const gameScreenLoaders: Record<
   'flexibility-card-sort': () => import('@/games/flexibility-card-sort'),
   'flexibility-category-shift': () => import('@/games/flexibility-category-shift'),
   'flexibility-color-stroop': () => import('@/games/flexibility-color-stroop'),
+  'flexibility-go-reverse': () => import('@/games/flexibility-go-reverse'),
   'flexibility-mirror-keys': () => import('@/games/flexibility-mirror-keys'),
   'flexibility-must-sort': () => import('@/games/flexibility-must-sort'),
   'flexibility-number-letter': () => import('@/games/flexibility-number-letter'),
+  'flexibility-odd-even-rule': () => import('@/games/flexibility-odd-even-rule'),
   'flexibility-sign-swap': () => import('@/games/flexibility-sign-swap'),
   'flexibility-simon-arrow': () => import('@/games/flexibility-simon-arrow'),
   'flexibility-size-value': () => import('@/games/flexibility-size-value'),
   'language-analogy-bridge': () => import('@/games/language-analogy-bridge'),
   'language-brevity-trim': () => import('@/games/language-brevity-trim'),
+  'language-compound-forge': () => import('@/games/language-compound-forge'),
   'language-context-fit': () => import('@/games/language-context-fit'),
   'language-grammar-polish': () => import('@/games/language-grammar-polish'),
   'language-idiom-sense': () => import('@/games/language-idiom-sense'),
   'language-odd-word': () => import('@/games/language-odd-word'),
+  'language-prefix-sense': () => import('@/games/language-prefix-sense'),
   'language-root-craft': () => import('@/games/language-root-craft'),
   'language-synonym-snap': () => import('@/games/language-synonym-snap'),
   'logic-balance-scale': () => import('@/games/logic-balance-scale'),
@@ -1121,7 +1351,9 @@ export const gameScreenLoaders: Record<
   'logic-deduction-table': () => import('@/games/logic-deduction-table'),
   'logic-matrix-pattern': () => import('@/games/logic-matrix-pattern'),
   'logic-next-sequence': () => import('@/games/logic-next-sequence'),
+  'logic-rank-order': () => import('@/games/logic-rank-order'),
   'logic-rule-grid': () => import('@/games/logic-rule-grid'),
+  'logic-set-trio': () => import('@/games/logic-set-trio'),
   'logic-syllogism-check': () => import('@/games/logic-syllogism-check'),
   'logic-truth-knights': () => import('@/games/logic-truth-knights'),
   'logic-venn-probe': () => import('@/games/logic-venn-probe'),
@@ -1133,8 +1365,10 @@ export const gameScreenLoaders: Record<
   'math-fast-math': () => import('@/games/math-fast-math'),
   'math-fraction-compare': () => import('@/games/math-fraction-compare'),
   'math-make-sum': () => import('@/games/math-make-sum'),
+  'math-median-mean': () => import('@/games/math-median-mean'),
   'math-number-line-estimation': () => import('@/games/math-number-line-estimation'),
   'math-percent-tip': () => import('@/games/math-percent-tip'),
+  'math-ratio-mix': () => import('@/games/math-ratio-mix'),
   'math-unit-convert': () => import('@/games/math-unit-convert'),
   'math-value-ordering': () => import('@/games/math-value-ordering'),
   'memory': () => import('@/games/memory'),
@@ -1147,9 +1381,12 @@ export const gameScreenLoaders: Record<
   'memory-pair-recall': () => import('@/games/memory-pair-recall'),
   'memory-path-trace': () => import('@/games/memory-path-trace'),
   'memory-prospective-cue': () => import('@/games/memory-prospective-cue'),
+  'memory-spatial-order': () => import('@/games/memory-spatial-order'),
+  'memory-story-facts': () => import('@/games/memory-story-facts'),
   'memory-word-list': () => import('@/games/memory-word-list'),
   'spatial-angle-match': () => import('@/games/spatial-angle-match'),
   'spatial-block-count': () => import('@/games/spatial-block-count'),
+  'spatial-compass-turn': () => import('@/games/spatial-compass-turn'),
   'spatial-cube-net': () => import('@/games/spatial-cube-net'),
   'spatial-fold-match': () => import('@/games/spatial-fold-match'),
   'spatial-grid-nav': () => import('@/games/spatial-grid-nav'),
@@ -1157,13 +1394,16 @@ export const gameScreenLoaders: Record<
   'spatial-mirror-mosaic': () => import('@/games/spatial-mirror-mosaic'),
   'spatial-path-mirror': () => import('@/games/spatial-path-mirror'),
   'spatial-shadow-cast': () => import('@/games/spatial-shadow-cast'),
+  'spatial-slice-view': () => import('@/games/spatial-slice-view'),
   'spatial-tangram-fit': () => import('@/games/spatial-tangram-fit'),
   'speed-arrow-reflex': () => import('@/games/speed-arrow-reflex'),
   'speed-category-dash': () => import('@/games/speed-category-dash'),
+  'speed-color-match-fast': () => import('@/games/speed-color-match-fast'),
   'speed-high-low': () => import('@/games/speed-high-low'),
   'speed-mirror-tap': () => import('@/games/speed-mirror-tap'),
   'speed-order-sweep': () => import('@/games/speed-order-sweep'),
   'speed-pair-snap': () => import('@/games/speed-pair-snap'),
   'speed-parity-dash': () => import('@/games/speed-parity-dash'),
   'speed-symbol-match': () => import('@/games/speed-symbol-match'),
+  'speed-vowel-sprint': () => import('@/games/speed-vowel-sprint'),
 };

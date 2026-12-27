@@ -1,0 +1,14 @@
+{
+  "id": "spatial-compass-turn",
+  "name": "Bearing Drift",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": [
+    "Logic & Problem Solving"
+  ],
+  "description": "Apply chained clockwise and counterclockwise turns from a starting compass heading to pick the final bearing.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

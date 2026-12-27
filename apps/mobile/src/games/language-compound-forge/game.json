@@ -1,0 +1,12 @@
+{
+  "id": "language-compound-forge",
+  "name": "Word Forge",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Discover the single linking word that forms a familiar compound or phrase with every clue word.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

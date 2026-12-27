@@ -1,9 +1,9 @@
 {
   "schemaVersion": 4,
   "campaign": "016-release-certification-hardening",
-  "floorsNote": "Reviewed minimum suite/test counts for the full Jest run. Intentional reductions weaken the mass-test-loss guard and require an explicit reviewed change. Raised on 2026-12-27 after Campaign 089's owner-authorized 46 -> 78 catalog expansion (32 new Studio games with 64 new engine/screen Jest suites; verified at 674 total suites / 7,417 total tests).",
-  "minTotalSuites": 668,
-  "minTotalTests": 7380,
+  "floorsNote": "Reviewed minimum suite/test counts for the full Jest run. Intentional reductions weaken the mass-test-loss guard and require an explicit reviewed change. Raised on 2026-12-27 after Campaign 090's owner-authorized 78 -> 94 catalog expansion (16 new Studio games with 32 new engine/screen Jest suites; verified at 706 total suites / 7,832 total tests).",
+  "minTotalSuites": 700,
+  "minTotalTests": 7800,
   "entries": [
     {
       "file": "apps/mobile/src/data-portability/__tests__/large-backup-memory.test.ts",

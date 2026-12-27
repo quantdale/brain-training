@@ -1,7 +1,7 @@
-# Brain Training — Operational Status (VALIDATED — 2026-12-27, post-Campaign 089)
+# Brain Training — Operational Status (VALIDATED — 2026-12-27, post-Campaign 090)
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 089).**
-> Campaign `089-catalog-expansion-32-games` (owner-authorized 32-game expansion, 46 → 78 active games) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`, `lastCampaignStatus = VALIDATED`).
+> **Status: VALIDATED (2026-12-27, post-Campaign 090).**
+> Campaign `090-catalog-expansion-16-games-wave2` (owner-authorized 16-game expansion, 78 → 94 active games) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`, `lastCampaignStatus = VALIDATED`).
 > Proposed Campaign 2 (IA Consolidation, Warm Retention & Inclusivity) remains deferred awaiting explicit owner authorization.
 
 This file is the single entry point for current operational status. It supersedes earlier 2026-12-15 parking and 2026-12-08 Atelier freeze notes wherever they disagree.
@@ -19,9 +19,9 @@ This file is the single entry point for current operational status. It supersede
 | --- | --- |
 | Visual identity | Illustrated "living world" (Monument Valley × Two Dots × Alto's Odyssey DNA), Daylight + Starlight (dark) worlds, unified fortress PNG/adaptive/mipmap/splash icon set, WCAG AA ≥ 4.5:1 CTAs & dock, OS Reduce Motion support |
 | Navigation | 5-tab floating dock: **Quest · Blitz · Worlds · Atlas · Camp** (RN Fabric rounded active pill fix, inactive-tab animation pause) |
-| Catalog | **78 active games** across 8 realms (**22 classic + 56 studio**, expanded +16 in Campaign 088 and +32 in Campaign 089) + **20 append-only retired tombstones** in `src/registry/retired.ts` (7 historical + 13 Campaign 081 merges/retirements) |
+| Catalog | **94 active games** across 8 realms (**22 classic + 72 studio**, expanded +16 in Campaign 088, +32 in Campaign 089, and +16 in Campaign 090) + **20 append-only retired tombstones** in `src/registry/retired.ts` (7 historical + 13 Campaign 081 merges/retirements) |
 | Gameplay & progression | Shared `sdk/adaptive.ts` staircases across all Studio & adaptive games, live `challengeRating` persistence, Rating v2 ceiling/inactivity fixes, canonical `Skill Rating` on Atlas, free V4 Workout Shuffle, Quick (2) / Classic (4) toggle, real `computeMastery()` stars, multi-leg Quest Packs, Day-1 Golden Trio, persistent seen-items LRU (`sdk/seen-items.ts` + bootstrap storage), CVD symbols on Color Stroop |
-| Worlds | Responsive 2/3/4-column cartridge tile grid; 78 generated covers (875.8 KB); short press = play; 1-tap `44×44` info button + `accessibilityActions` + 450ms hold preview modal; wired Favorites filter |
+| Worlds | Responsive 2/3/4-column cartridge tile grid; 94 generated covers (1,030.8 KB); short press = play; 1-tap `44×44` info button + `accessibilityActions` + 450ms hold preview modal; wired Favorites filter |
 | Code location | Game-world UI under `apps/mobile/src/brio/` (internal folder name; product name **Brain Training**); artwork in `apps/mobile/assets/world/` and `apps/mobile/assets/game-covers/` |
 | Persistence | Canonical SQLite (Schema v16); Web persists snapshots to IndexedDB via `expo.web.ts` (Emscripten `sqlite3_deserialize` ABI fixed, fail-closed restore, FK parity, sync-throw cache fix) + browser Blob/file-picker backup transport |
 | Web preview | `https://brain-training-mu.vercel.app` — Vercel project `quantdales-projects/brain-training`, **Vercel Authentication (SSO) protected**, personal evaluation only (not re-deployed during parking closeout) |

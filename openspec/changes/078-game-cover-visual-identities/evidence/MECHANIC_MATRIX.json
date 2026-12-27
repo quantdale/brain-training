@@ -1,5 +1,16 @@
 [
   {
+    "id": "attention-change-flicker",
+    "name": "Flicker Watch",
+    "category": "Attention",
+    "mechanic": "Watch alternating mosaic frames separated by a brief blank flicker and tap the sole changing tile.",
+    "interaction": "Spot the flickering tile across frames A and B and tap it.",
+    "object": "Side-by-side alternating frames divided by a central blank flicker bar.",
+    "distinction": "Temporal flicker change-blindness detection, distinct from static side-by-side Twin Murals.",
+    "concept": "Two alternating geometric frames separated by a dark flicker mask highlight one changing star tile.",
+    "source": "apps/mobile/src/games/attention-change-flicker/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "attention-dual-signal",
     "name": "Twin Beacons",
     "category": "Attention",
@@ -42,6 +53,17 @@
     "distinction": "Multi-target selective letter cancellation, distinct from single-target visual search.",
     "concept": "A target letter E badge guides selective cancellation across a crowded confusable glyph grid.",
     "source": "apps/mobile/src/games/attention-letter-cancel/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "attention-number-hunt",
+    "name": "Twin Digits",
+    "category": "Attention",
+    "mechanic": "Scan a code grid to find and tap the lone identical duplicate pair while dodging transposed lures.",
+    "interaction": "Tap both identical twin code tiles to clear the board.",
+    "object": "A compact numeric code grid highlighting one diagonal matching pair.",
+    "distinction": "Unique duplicate-pair search with transposition decoys, distinct from single-target cancellation.",
+    "concept": "A six-tile code board links two identical 47 twin tokens across transposed 74 decoys.",
+    "source": "apps/mobile/src/games/attention-number-hunt/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "attention-rapid-count",
@@ -143,6 +165,17 @@
     "source": "apps/mobile/src/games/flexibility-color-stroop/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "flexibility-go-reverse",
+    "name": "Reverse Trail",
+    "category": "Flexibility",
+    "mechanic": "Tap numbered stepping stones Low-to-High or High-to-Low as the active direction cue flips unpredictably.",
+    "interaction": "Check the HIGH → LOW or LOW → HIGH cue and tap every stone in exact order.",
+    "object": "Three numbered stepping stones 18, 11, and 6 beneath a HIGH → LOW reversal cue.",
+    "distinction": "Direction-reversing sequential order inhibition, distinct from fixed ascending sweeps.",
+    "concept": "Three numbered stepping stones align above a leftward reversal arrow under a HIGH → LOW banner.",
+    "source": "apps/mobile/src/games/flexibility-go-reverse/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "flexibility-mirror-keys",
     "name": "Polarity Swap",
     "category": "Flexibility",
@@ -174,6 +207,17 @@
     "distinction": "Spatial quadrant Rogers-Monsell number-letter switching, distinct from card sorting or word-ink Stroop.",
     "concept": "A 2x2 quadrant grid shifts A6 from the top letter rule row down into the bottom number rule row.",
     "source": "apps/mobile/src/games/flexibility-number-letter/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "flexibility-odd-even-rule",
+    "name": "Parity Flip",
+    "category": "Flexibility",
+    "mechanic": "Switch between judging whether a 2-digit numeral is Less/Greater than 50 or Odd/Even on shared dual-labeled paddles.",
+    "interaction": "Read the active rule banner and tap the dual-labeled paddle matching the active rule.",
+    "object": "A dashed-frame 24 card between an ODD / EVEN banner and shared bivalent paddles.",
+    "distinction": "Monsell/Meiran bivalent numerical task switching on shared response keys.",
+    "concept": "A dashed numeral 24 sits under an ODD / EVEN banner above dual-labeled bivalent paddles.",
+    "source": "apps/mobile/src/games/flexibility-odd-even-rule/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "flexibility-sign-swap",
@@ -231,6 +275,17 @@
     "source": "apps/mobile/src/games/language-brevity-trim/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "language-compound-forge",
+    "name": "Word Forge",
+    "category": "Language",
+    "mechanic": "Find the single linking word that forms a familiar compound or phrase with all three clue words.",
+    "interaction": "Read all three clue words and select the sole linking word.",
+    "object": "Three top word plaques wired downward into a single highlighted bridge hub.",
+    "distinction": "Remote-associates compound bridging, distinct from analogies or synonym matching.",
+    "concept": "Three clue plates TOOTH, PAINT, and HAIR converge along forge rails into one linking BRUSH hub.",
+    "source": "apps/mobile/src/games/language-compound-forge/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "language-context-fit",
     "name": "Context Fit",
     "category": "Language",
@@ -273,6 +328,17 @@
     "distinction": "Four-choice semantic exclusion, distinct from 16-tile four-group Word Connections.",
     "concept": "A 2x2 lexical grid pairs OAK, PINE, and CEDAR while highlighting the outlier QUARTZ.",
     "source": "apps/mobile/src/games/language-odd-word/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "language-prefix-sense",
+    "name": "Affix Shift",
+    "category": "Language",
+    "mechanic": "Attach the exact prefix or suffix to transform a base word into the requested meaning or form.",
+    "interaction": "Read the base word and meaning goal, then pick the exact affix.",
+    "object": "A prefix keycap combining with a base word plaque above the formed word.",
+    "distinction": "Productive morphological affixation and allomorphs, distinct from classical root definitions.",
+    "concept": "An IM- prefix tile joins POSSIBLE to forge IMPOSSIBLE on a crisp morphological rail.",
+    "source": "apps/mobile/src/games/language-prefix-sense/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "language-root-craft",
@@ -363,6 +429,17 @@
     "source": "apps/mobile/src/games/logic-next-sequence/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "logic-rank-order",
+    "name": "Order Clues",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Chain comparative height, speed, and adjacency clues to deduce a unique linear ranking.",
+    "interaction": "Read every relational clue and select the item at the requested rank.",
+    "object": "Ascending ranked pillars labeled A, B, and C below a transitive clue slip.",
+    "distinction": "Transitive N!-verified linear ordering, distinct from 2D attribute tables or Latin grids.",
+    "concept": "Three stepped rank pillars A, B, and C rise in strict order beneath a C > B > A clue bar.",
+    "source": "apps/mobile/src/games/logic-rank-order/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "logic-rule-grid",
     "name": "Rule Grid",
     "category": "Logic & Problem Solving",
@@ -372,6 +449,17 @@
     "distinction": "Constraint-based symbol deduction, not memory pattern recall or entity-attribute clues.",
     "concept": "A valid 3×3 Latin grid highlights the row and column that force its central missing 3.",
     "source": "apps/mobile/src/games/logic-rule-grid/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "logic-set-trio",
+    "name": "Prism Trio",
+    "category": "Logic & Problem Solving",
+    "mechanic": "Complete a valid SET trio where each visual attribute is either all the same or all different.",
+    "interaction": "Compare the two visible prism cards and pick the unique third card.",
+    "object": "Three tall prism cards in a row with the third marked as an unknown SET completion.",
+    "distinction": "Mod-3 SET attribute-trio deduction, distinct from 3x3 Raven matrices or card sorting.",
+    "concept": "Two sculpted prism cards showing one diamond and two circles pair beside a glowing third SET slot.",
+    "source": "apps/mobile/src/games/logic-set-trio/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "logic-syllogism-check",
@@ -495,6 +583,17 @@
     "source": "apps/mobile/src/games/math-make-sum/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "math-median-mean",
+    "name": "Balance Point",
+    "category": "Math",
+    "mechanic": "Compute the exact integer Mean, Median, or Range of a set of numbered stones.",
+    "interaction": "Check the active statistical badge and tap the exact integer value.",
+    "object": "Engraved stone tiles resting above a centered triangular fulcrum under a MEDIAN pill.",
+    "distinction": "Mental statistical measures (Mean/Median/Range), distinct from arithmetic or estimation.",
+    "concept": "Four numbered brass stones balance on a fulcrum beam beneath a crisp MEDIAN target badge.",
+    "source": "apps/mobile/src/games/math-median-mean/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "math-number-line-estimation",
     "name": "Number Line",
     "category": "Math",
@@ -515,6 +614,17 @@
     "distinction": "Exact café percentage/tip/split computation, distinct from Deal Hunter A-vs-B comparison.",
     "concept": "A café receipt pairs $40 with a +15% badge above crisp $46 and $44 total choice plates.",
     "source": "apps/mobile/src/games/math-percent-tip/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "math-ratio-mix",
+    "name": "Potion Ratio",
+    "category": "Math",
+    "mechanic": "Scale two-part, total-batch, and three-part potion recipes to exact integer ingredient counts.",
+    "interaction": "Apply the recipe ratio to the target batch and pick the exact measure.",
+    "object": "Two filled proportion vials arrowing into a scaled batch vessel.",
+    "distinction": "Proportional recipe scaling, distinct from fraction comparison or unit conversion.",
+    "concept": "Two graduated potion vials in a 2-to-3 ratio point cleanly toward a scaled 15-drop batch flask.",
+    "source": "apps/mobile/src/games/math-ratio-mix/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "math-unit-convert",
@@ -649,6 +759,28 @@
     "source": "apps/mobile/src/games/memory-prospective-cue/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "memory-spatial-order",
+    "name": "Lantern Order",
+    "category": "Memory",
+    "mechanic": "Memorize simultaneous numbered lantern positions, then tap them in ascending order after they mask.",
+    "interaction": "Tap masked lanterns from 1 up to N in ascending order.",
+    "object": "A dark grid holding scattered numbered and masked lantern cells.",
+    "distinction": "Simultaneous Chimp-test spatial-order masking, distinct from sequential one-by-one flashes.",
+    "concept": "Numbered lanterns scatter across a dark courtyard grid ready to mask for 1-to-N order recall.",
+    "source": "apps/mobile/src/games/memory-spatial-order/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "memory-story-facts",
+    "name": "Chronicle Recall",
+    "category": "Memory",
+    "mechanic": "Study structured traveler facts on a chronicle card, then recall the exact bound attribute.",
+    "interaction": "Read the traveler facts, then pick the attribute bound to the asked traveler.",
+    "object": "A structured travel log card above two recall choice plates.",
+    "distinction": "Episodic source-binding fact memory across traveler attributes, distinct from bare word lists.",
+    "concept": "A structured travel chronicle links Elena, Kyoto, and Brass Compass above two recall cards.",
+    "source": "apps/mobile/src/games/memory-story-facts/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "memory-word-list",
     "name": "Scroll Recall",
     "category": "Memory",
@@ -680,6 +812,17 @@
     "distinction": "3D isometric voxel counting with hidden gravity-supported base cubes, distinct from flat rotation.",
     "concept": "A five-cube terraced isometric voxel tower renders sunlit faces beside a numeric count badge.",
     "source": "apps/mobile/src/games/spatial-block-count/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "spatial-compass-turn",
+    "name": "Bearing Drift",
+    "category": "Spatial",
+    "mechanic": "Apply chained clockwise and counterclockwise turns from a starting compass heading to find the final bearing.",
+    "interaction": "Read the starting compass needle and turn chips, then tap the final heading.",
+    "object": "A brass compass rose pointing North with a clockwise turn arc beside +90° CW and E plates.",
+    "distinction": "Pure mental compass-heading rotation, distinct from grid navigation or angle estimation.",
+    "concept": "A brass compass rose pointing North arcs clockwise beside +90° CW and East bearing plates.",
+    "source": "apps/mobile/src/games/spatial-compass-turn/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "spatial-cube-net",
@@ -759,6 +902,17 @@
     "source": "apps/mobile/src/games/spatial-shadow-cast/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
+    "id": "spatial-slice-view",
+    "name": "Cross Section",
+    "category": "Spatial",
+    "mechanic": "Inspect a golden cutting plane slicing through a 3D geometric solid and choose the exact 2D cross section.",
+    "interaction": "Visualize the 2D cut face inside the 3D solid and tap the matching silhouette.",
+    "object": "A green cylinder sliced horizontally by a golden plane pointing to a circular 2D cross section.",
+    "distinction": "3D-to-2D geometric plane slicing, distinct from orthographic shadow projection or cube nets.",
+    "concept": "A golden plane slices horizontally through a 3D cylinder to reveal a circular 2D cross section.",
+    "source": "apps/mobile/src/games/spatial-slice-view/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
     "id": "spatial-tangram-fit",
     "name": "Silhouette Fit",
     "category": "Spatial",
@@ -790,6 +944,17 @@
     "distinction": "Speeded semantic lexical sorting, distinct from non-lexical numbers or symbol emblems.",
     "concept": "A flashing HAWK word card routes rapidly into a LIVING bin opposite a TOOL bin.",
     "source": "apps/mobile/src/games/speed-category-dash/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-color-match-fast",
+    "name": "Chroma Flash",
+    "category": "Speed",
+    "mechanic": "Judge at sprint speed whether the glowing color swatch matches the neutral color label below it.",
+    "interaction": "Tap MATCH or MISMATCH as fast as you can.",
+    "object": "A bold color swatch above a neutral label card and dual sprint paddles.",
+    "distinction": "Pure non-Stroop perceptual-verbal color verification sprint, distinct from ink-conflict Stroop.",
+    "concept": "A vivid reef swatch with a corner emblem aligns above a neutral CORAL label and MATCH paddles.",
+    "source": "apps/mobile/src/games/speed-color-match-fast/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   },
   {
     "id": "speed-high-low",
@@ -856,5 +1021,16 @@
     "distinction": "Rapid 1-back emblem matching under streak pressure, rather than numeric magnitude comparison.",
     "concept": "A faded previous reef emblem feeds a bright active pedestal emblem above NO and YES choices.",
     "source": "apps/mobile/src/games/speed-symbol-match/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
+  },
+  {
+    "id": "speed-vowel-sprint",
+    "name": "Letter Surge",
+    "category": "Speed",
+    "mechanic": "Classify surging letters as Vowel or Consonant and rapid tokens as Real or Fake English words.",
+    "interaction": "Tap the matching classification paddle instantaneously.",
+    "object": "A bold lexical rune card above wide dual classification paddles.",
+    "distinction": "Orthographic vowel/consonant and Meyer-Schvaneveldt lexical decision speed sprint.",
+    "concept": "A flashing rune card displays CRISP under a REAL/FAKE banner above dual lexical sprint paddles.",
+    "source": "apps/mobile/src/games/speed-vowel-sprint/{game.json,screen.tsx,generator.ts,components/tutorial.tsx,__tests__}"
   }
 ]

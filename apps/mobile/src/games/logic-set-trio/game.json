@@ -1,0 +1,12 @@
+{
+  "id": "logic-set-trio",
+  "name": "Prism Trio",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Attention"],
+  "description": "Inspect two prism cards and choose the unique third card that completes a valid all-same or all-different SET.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

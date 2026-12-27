@@ -1,0 +1,12 @@
+{
+  "id": "speed-color-match-fast",
+  "name": "Chroma Flash",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Attention"],
+  "description": "Judge at sprint speed whether the glowing reef swatch matches the color label below it.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

@@ -703,6 +703,101 @@ function categoryDash() {
     [label(160, 56, 'HAWK', 28, INK), label(89, 153, 'LIVING', 17, PAPER), label(231, 153, 'TOOL', 17, SPEED_DARK)]);
 }
 
+function spatialOrder() {
+  const board = tile(70, 22, 180, 156, MEMORY_DARK, 16)
+    + tile(86, 36, 44, 40, MEMORY_LIGHT, 8)
+    + tile(190, 36, 44, 40, PAPER, 8)
+    + tile(138, 80, 44, 40, MEMORY, 8)
+    + tile(86, 124, 44, 40, PAPER, 8);
+  const hop = motion('M130 56 L190 56 M190 76 L160 80', MEMORY_LIGHT, 3, 'stroke-dasharray="4 4"');
+  return cover('memory', 'Numbered lanterns scatter across a dark courtyard grid ready to mask for 1-to-N order recall.',
+    'Memorize simultaneous numbered lantern positions, then tap them in ascending order after they mask.',
+    'Tap masked lanterns from 1 up to N in ascending order.', 'A dark grid holding scattered numbered and masked lantern cells.',
+    'Simultaneous Chimp-test spatial-order masking, distinct from sequential one-by-one flashes.',
+    board + hop,
+    [label(108, 56, '1', 22, MEMORY_DARK), label(212, 56, '2', 22, MEMORY_DARK), label(160, 100, '?', 22, PAPER), label(108, 144, '?', 22, MEMORY)]);
+}
+
+function storyFacts() {
+  const card = tile(36, 22, 248, 96, PAPER, 14)
+    + rect(36, 22, 248, 96, 'none', 14, `stroke="${MEMORY}" stroke-width="3.5"`)
+    + rect(52, 36, 98, 28, MEMORY_LIGHT, 7)
+    + rect(166, 36, 102, 28, MEMORY_DARK, 7)
+    + rect(52, 76, 216, 28, MEMORY_LIGHT, 7);
+  const picks = tile(46, 134, 106, 40, MEMORY, 10) + tile(168, 134, 106, 40, PAPER, 10);
+  return cover('memory', 'A structured travel chronicle links Elena, Kyoto, and Brass Compass above two recall cards.',
+    'Study structured traveler facts on a chronicle card, then recall the exact bound attribute.',
+    'Read the traveler facts, then pick the attribute bound to the asked traveler.', 'A structured travel log card above two recall choice plates.',
+    'Episodic source-binding fact memory across traveler attributes, distinct from bare word lists.',
+    card + picks,
+    [label(101, 50, 'ELENA', 15, MEMORY_DARK), label(217, 50, 'KYOTO', 15, PAPER), label(160, 90, 'COMPASS', 15, MEMORY_DARK),
+      label(99, 154, 'KYOTO', 15, PAPER), label(221, 154, 'OSLO', 15, INK)]);
+}
+
+function changeFlicker() {
+  const left = tile(24, 30, 118, 140, PAPER, 14)
+    + rect(24, 30, 118, 140, 'none', 14, `stroke="${ATTENTION_DARK}" stroke-width="3"`)
+    + symbol('circle', 58, 72, 24, ATTENTION) + symbol('diamond', 108, 72, 24, ATTENTION_DARK)
+    + symbol('square', 58, 128, 22, ATTENTION_DARK) + symbol('triangle', 108, 128, 24, ATTENTION);
+  const right = tile(178, 30, 118, 140, PAPER, 14)
+    + rect(178, 30, 118, 140, 'none', 14, `stroke="${ATTENTION}" stroke-width="3"`)
+    + symbol('circle', 212, 72, 24, ATTENTION) + symbol('diamond', 262, 72, 24, ATTENTION_DARK)
+    + symbol('square', 212, 128, 22, ATTENTION_DARK)
+    + circle(262, 128, 20, ATTENTION_LIGHT, `stroke="${ATTENTION}" stroke-width="3" stroke-dasharray="4 3"`)
+    + symbol('star', 262, 128, 22, ATTENTION_DARK);
+  const mask = tile(148, 74, 24, 52, ATTENTION_DARK, 6);
+  return cover('attention', 'Two alternating geometric frames separated by a dark flicker mask highlight one changing star tile.',
+    'Watch alternating mosaic frames separated by a brief blank flicker and tap the sole changing tile.',
+    'Spot the flickering tile across frames A and B and tap it.', 'Side-by-side alternating frames divided by a central blank flicker bar.',
+    'Temporal flicker change-blindness detection, distinct from static side-by-side Twin Murals.',
+    left + right + mask);
+}
+
+function numberHunt() {
+  const board = tile(46, 24, 228, 152, PAPER, 14)
+    + rect(46, 24, 228, 152, 'none', 14, `stroke="${ATTENTION}" stroke-width="3.5"`)
+    + tile(62, 40, 58, 52, ATTENTION, 10)
+    + tile(131, 40, 58, 52, ATTENTION_LIGHT, 10)
+    + tile(200, 40, 58, 52, ATTENTION_LIGHT, 10)
+    + tile(62, 106, 58, 52, ATTENTION_LIGHT, 10)
+    + tile(131, 106, 58, 52, ATTENTION_LIGHT, 10)
+    + tile(200, 106, 58, 52, ATTENTION, 10);
+  const link = motion('M120 66 L200 132', ATTENTION_DARK, 3.5, 'stroke-dasharray="5 4"');
+  return cover('attention', 'A six-tile code board links two identical 47 twin tokens across transposed 74 decoys.',
+    'Scan a code grid to find and tap the lone identical duplicate pair while dodging transposed lures.',
+    'Tap both identical twin code tiles to clear the board.', 'A compact numeric code grid highlighting one diagonal matching pair.',
+    'Unique duplicate-pair search with transposition decoys, distinct from single-target cancellation.',
+    board + link,
+    [label(91, 66, '47', 22, PAPER), label(160, 66, '74', 22, INK), label(229, 66, '41', 22, INK),
+      label(91, 132, '82', 22, INK), label(160, 132, '28', 22, INK), label(229, 132, '47', 22, PAPER)]);
+}
+
+function colorMatchFast() {
+  const swatch = tile(78, 18, 164, 58, SPEED, 14) + symbol('circle', 216, 47, 18, PAPER);
+  const word = tile(78, 86, 164, 44, PAPER, 12) + rect(78, 86, 164, 44, 'none', 12, `stroke="${SPEED_DARK}" stroke-width="3"`);
+  const btns = tile(36, 142, 114, 38, SPEED_LIGHT, 10) + tile(170, 142, 114, 38, SPEED_DARK, 10);
+  return cover('speed', 'A vivid reef swatch with a corner emblem aligns above a neutral CORAL label and MATCH paddles.',
+    'Judge at sprint speed whether the glowing color swatch matches the neutral color label below it.',
+    'Tap MATCH or MISMATCH as fast as you can.', 'A bold color swatch above a neutral label card and dual sprint paddles.',
+    'Pure non-Stroop perceptual-verbal color verification sprint, distinct from ink-conflict Stroop.',
+    swatch + word + btns,
+    [label(160, 108, 'CORAL', 22, INK), label(93, 161, 'NO', 17, SPEED_DARK), label(227, 161, 'MATCH', 16, PAPER)]);
+}
+
+function vowelSprint() {
+  const card = tile(66, 22, 188, 96, PAPER, 16)
+    + rect(66, 22, 188, 96, 'none', 16, `stroke="${SPEED}" stroke-width="4"`)
+    + rect(94, 32, 132, 22, SPEED_LIGHT, 7);
+  const btns = tile(32, 136, 118, 42, SPEED, 12) + tile(170, 136, 118, 42, SPEED_DARK, 12);
+  return cover('speed', 'A flashing rune card displays CRISP under a REAL/FAKE banner above dual lexical sprint paddles.',
+    'Classify surging letters as Vowel or Consonant and rapid tokens as Real or Fake English words.',
+    'Tap the matching classification paddle instantaneously.', 'A bold lexical rune card above wide dual classification paddles.',
+    'Orthographic vowel/consonant and Meyer-Schvaneveldt lexical decision speed sprint.',
+    card + btns,
+    [label(160, 43, 'LEXICAL', 13, SPEED_DARK), label(160, 86, 'CRISP', 32, INK),
+      label(91, 157, 'REAL', 18, PAPER), label(229, 157, 'FAKE', 18, PAPER)]);
+}
+
 export const SCENES = {
   memory: memory(),
   'memory-card-flip': cardFlip(),
@@ -714,11 +809,15 @@ export const SCENES = {
   'memory-pair-recall': pairRecall(),
   'memory-path-trace': pathTrace(),
   'memory-prospective-cue': cueKeeper(),
+  'memory-spatial-order': spatialOrder(),
+  'memory-story-facts': storyFacts(),
   'memory-word-list': wordList(),
+  'attention-change-flicker': changeFlicker(),
   'attention-dual-signal': dualSignal(),
   'attention-flanker-arrows': flankerArrows(),
   'attention-focus-filter': focusFilter(),
   'attention-letter-cancel': letterCancel(),
+  'attention-number-hunt': numberHunt(),
   'attention-rapid-count': rapidCount(),
   'attention-spot-diff': spotDiff(),
   'attention-sustained-vigilance': signalWatch(),
@@ -727,10 +826,12 @@ export const SCENES = {
   'attention-visual-search': visualSearch(),
   'speed-arrow-reflex': arrowReflex(),
   'speed-category-dash': categoryDash(),
+  'speed-color-match-fast': colorMatchFast(),
   'speed-high-low': highLow(),
   'speed-mirror-tap': mirrorTap(),
   'speed-order-sweep': orderSweep(),
   'speed-pair-snap': pairSnap(),
   'speed-parity-dash': parityDash(),
   'speed-symbol-match': symbolMatch(),
+  'speed-vowel-sprint': vowelSprint(),
 };

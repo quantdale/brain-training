@@ -25,14 +25,14 @@ Non-tab stack routes live directly under `src/app/` (e.g. `game/[id].tsx`, `game
 **Test surface note (`src/app/__tests__/` vs `src/brio/__tests__/`):**
 - Active Brio tests live in both `src/brio/__tests__/` (`journal-read-state.test.tsx`, `responsive-controls.test.tsx`) and `src/app/__tests__/`, where all suites (including `app-shell.test.tsx` and `home-*`) are reconciled with the 5-tab Brio shell and pass locally.
 
-## 78-Game Catalog & Dual Module Layouts
+## 94-Game Catalog & Dual Module Layouts
 
-All 78 active games under `src/games/<id>/` conform to the shared Game SDK (`docs/GAME_SDK.md`) using one of two module layouts (20 retired/merged games are preserved as append-only tombstones in `src/registry/retired.ts`):
+All 94 active games under `src/games/<id>/` conform to the shared Game SDK (`docs/GAME_SDK.md`) using one of two module layouts (20 retired/merged games are preserved as append-only tombstones in `src/registry/retired.ts`):
 
 - **22 classic games:** `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, `screen.tsx` (plus optional `content/` and `components/`).
-- **56 studio games:** `engine.ts`, `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed runs via `src/components/game-host/studio-persist.ts` (8 original studio games + 16 Campaign 088 games + 32 Campaign 089 games across all 8 cognitive realms).
+- **72 studio games:** `engine.ts`, `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed runs via `src/components/game-host/studio-persist.ts` (8 original studio games + 16 Campaign 088 games + 32 Campaign 089 games + 16 Campaign 090 games across all 8 cognitive realms).
 
-**Versioning & provenance enforcement (all 78 active games):**
+**Versioning & provenance enforcement (all 94 active games):**
 - `game.json` defines `gameVersion`, `generatorVersion`, and `contentVersion`.
 - `versions.ts` exports `SCORING_VERSION` and `versionToNumber` (delegating to `packVersion` in `@/sdk`).
 - `node scripts/validate-provenance.mjs --check` verifies packed SQLite version integers catalog-wide and enforces version bumps whenever challenge-identity files change (classic `generator.ts`, `difficulty.ts`, `scoring.ts`, `content/*`, `content-validation.ts`; studio `engine.ts`; plus any local transitive imports inside the game directory).
@@ -66,7 +66,7 @@ Follow this exact order when adding or updating a mini-game's metadata or cover 
 
    - **Hardcoded catalog-size pins (update only when adding/removing a game):** `src/sdk/__tests__/catalog/registry-membership.test.ts`, `src/components/discovery/__tests__/game-identity.test.tsx`, `src/components/discovery/__tests__/game-cover-artwork.test.tsx`.
    - **Catalog validation suites:** `src/sdk/__tests__/catalog-contracts.test.ts`, `src/sdk/__tests__/catalog/registry-membership.test.ts`, `src/test-utils/__tests__/catalog-structure.test.ts`, `src/components/game-host/__tests__/catalog-persistence-matrix.test.tsx`, `src/components/discovery/__tests__/game-cover-artwork.test.tsx`, `src/components/discovery/__tests__/game-identity.test.tsx`.
-   - **Current baseline note (2026-12-27, post-Campaign 089):** All 78 active game covers (`generate-covers.mjs --check`, 875.8 KB total) and all 6 catalog/discovery Jest suites (`catalog-contracts`, `registry-membership`, `catalog-structure`, `catalog-persistence-matrix`, `game-cover-artwork`, `game-identity`) are green locally.
+   - **Current baseline note (2026-12-27, post-Campaign 090):** All 94 active game covers (`generate-covers.mjs --check`, 1,030.8 KB total) and all 6 catalog/discovery Jest suites (`catalog-contracts`, `registry-membership`, `catalog-structure`, `catalog-persistence-matrix`, `game-cover-artwork`, `game-identity`) are green locally.
 
 ## Fast Local Commands & Windows Notes
 

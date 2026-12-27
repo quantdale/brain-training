@@ -1,0 +1,12 @@
+{
+  "id": "speed-vowel-sprint",
+  "name": "Letter Surge",
+  "primaryCategory": "Speed",
+  "secondaryDomains": ["Language"],
+  "description": "Classify surging runes as Vowel or Consonant, then tackle rapid real-word vs. pseudoword sprints.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

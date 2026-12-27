@@ -368,6 +368,39 @@ function pathMirror() {
   return left + right + axis;
 }
 
+function oddEvenRule() {
+  const banner = tile(78, 16, 164, 30, PURPLE, 10);
+  const num = tile(102, 56, 116, 70, PAPER, 14) + rect(102, 56, 116, 70, 'none', 14, `stroke="${PURPLE_EDGE}" stroke-width="3.5" stroke-dasharray="6 4"`);
+  const pads = tile(30, 138, 122, 42, LILAC, 10) + tile(168, 138, 122, 42, PURPLE_EDGE, 10);
+  return banner + num + pads;
+}
+
+function goReverse() {
+  const banner = tile(74, 16, 172, 32, PURPLE_EDGE, 10);
+  const stones = tile(38, 72, 68, 76, PURPLE, 12) + tile(126, 72, 68, 76, PAPER, 12) + tile(214, 72, 68, 76, LILAC, 12);
+  const dir = actionArrow(248, 164, 72, 164, PURPLE_EDGE, 4);
+  return banner + stones + dir;
+}
+
+function compassTurn() {
+  const dial = disc(118, 100, 62, PAPER)
+    + circle(118, 100, 56, 'none', `stroke="${GREEN_EDGE}" stroke-width="3.5"`)
+    + actionArrow(118, 100, 118, 52, GREEN, 5)
+    + action('M136 58 C164 68 168 106 146 124', GREEN_EDGE, 3.5);
+  const pills = tile(198, 44, 94, 44, MINT, 10) + tile(198, 110, 94, 44, GREEN, 10);
+  return dial + pills;
+}
+
+function sliceView() {
+  const cyl = rect(52, 46, 86, 108, GREEN, 10)
+    + `<ellipse cx="95" cy="46" rx="43" ry="14" fill="${MINT}" stroke="${GREEN_EDGE}" stroke-width="2.5"/>`
+    + `<ellipse cx="95" cy="154" rx="43" ry="14" fill="${GREEN_EDGE}"/>`;
+  const plane = path('M32 96 L158 96 L142 114 L16 114 Z', '#FCD34D', '#B45309', 2);
+  const arr = actionArrow(166, 100, 198, 100, GREEN_EDGE, 4);
+  const sec = tile(204, 54, 88, 92, PAPER, 12) + disc(248, 100, 28, GREEN);
+  return cyl + plane + arr + sec;
+}
+
 export const SCENES = {
   'spatial-block-count': {
     domain: 'spatial',
@@ -562,6 +595,46 @@ export const SCENES = {
     distinction: 'Directed polyline reflection across arbitrary axes, distinct from static tile mosaics.',
     concept: 'An emerald directed elbow trail reflects cleanly across a golden vertical mirror axis.',
     svg: pathMirror(),
+    labels: [],
+  },
+  'flexibility-odd-even-rule': {
+    domain: 'flexibility',
+    mechanic: 'Switch between judging whether a 2-digit numeral is Less/Greater than 50 or Odd/Even on shared dual-labeled paddles.',
+    interaction: 'Read the active rule banner and tap the dual-labeled paddle matching the active rule.',
+    object: 'A dashed-frame 24 card between an ODD / EVEN banner and shared bivalent paddles.',
+    distinction: 'Monsell/Meiran bivalent numerical task switching on shared response keys.',
+    concept: 'A dashed numeral 24 sits under an ODD / EVEN banner above dual-labeled bivalent paddles.',
+    svg: oddEvenRule(),
+    labels: [label(160, 31, 'ODD / EVEN', 14, PAPER), label(160, 91, '24', 34, INK), label(91, 159, '<50 · ODD', 13, PURPLE_EDGE), label(229, 159, '>50 · EVEN', 13, PAPER)],
+  },
+  'flexibility-go-reverse': {
+    domain: 'flexibility',
+    mechanic: 'Tap numbered stepping stones Low-to-High or High-to-Low as the active direction cue flips unpredictably.',
+    interaction: 'Check the HIGH → LOW or LOW → HIGH cue and tap every stone in exact order.',
+    object: 'Three numbered stepping stones 18, 11, and 6 beneath a HIGH → LOW reversal cue.',
+    distinction: 'Direction-reversing sequential order inhibition, distinct from fixed ascending sweeps.',
+    concept: 'Three numbered stepping stones align above a leftward reversal arrow under a HIGH → LOW banner.',
+    svg: goReverse(),
+    labels: [label(160, 32, 'HIGH → LOW', 14, PAPER), label(72, 110, '18', 26, PAPER), label(160, 110, '11', 26, INK), label(248, 110, '6', 26, PURPLE_EDGE)],
+  },
+  'spatial-compass-turn': {
+    domain: 'spatial',
+    mechanic: 'Apply chained clockwise and counterclockwise turns from a starting compass heading to find the final bearing.',
+    interaction: 'Read the starting compass needle and turn chips, then tap the final heading.',
+    object: 'A brass compass rose pointing North with a clockwise turn arc beside +90° CW and E plates.',
+    distinction: 'Pure mental compass-heading rotation, distinct from grid navigation or angle estimation.',
+    concept: 'A brass compass rose pointing North arcs clockwise beside +90° CW and East bearing plates.',
+    svg: compassTurn(),
+    labels: [label(245, 66, '+90° CW', 16, GREEN_EDGE), label(245, 132, 'EAST', 18, PAPER)],
+  },
+  'spatial-slice-view': {
+    domain: 'spatial',
+    mechanic: 'Inspect a golden cutting plane slicing through a 3D geometric solid and choose the exact 2D cross section.',
+    interaction: 'Visualize the 2D cut face inside the 3D solid and tap the matching silhouette.',
+    object: 'A green cylinder sliced horizontally by a golden plane pointing to a circular 2D cross section.',
+    distinction: '3D-to-2D geometric plane slicing, distinct from orthographic shadow projection or cube nets.',
+    concept: 'A golden plane slices horizontally through a 3D cylinder to reveal a circular 2D cross section.',
+    svg: sliceView(),
     labels: [],
   },
 };

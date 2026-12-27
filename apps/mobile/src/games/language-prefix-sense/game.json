@@ -1,0 +1,12 @@
+{
+  "id": "language-prefix-sense",
+  "name": "Affix Shift",
+  "primaryCategory": "Language",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Attach the exact prefix or suffix to transform each base word into the target meaning or form.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": "1.0.0",
+  "hasTutorial": true
+}

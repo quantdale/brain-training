@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-go-reverse",
+  "name": "Reverse Trail",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Attention"],
+  "description": "Tap stepping stones from Low to High or High to Low as the direction cue reverses unpredictably between rounds.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

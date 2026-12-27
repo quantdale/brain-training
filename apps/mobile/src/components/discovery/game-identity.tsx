@@ -548,6 +548,102 @@ export const GAME_IDENTITIES = {
     verb: 'Reflect',
     interaction: 'Reflect a directed constellation path across a vertical, horizontal, or diagonal mirror.',
   },
+  'memory-spatial-order': {
+    family: 'memory-recall',
+    motif: 'recall',
+    verb: 'Order',
+    interaction: 'Memorize numbered lantern positions all at once, then tap them in ascending order after they mask.',
+  },
+  'memory-story-facts': {
+    family: 'memory-recall',
+    motif: 'recall',
+    verb: 'Recall',
+    interaction: 'Study structured travel chronicle facts, then match each traveler to their city, relic, or vessel.',
+  },
+  'attention-change-flicker': {
+    family: 'attention-visual-search',
+    motif: 'search',
+    verb: 'Spot',
+    interaction: 'Watch alternating mosaic frames separated by a brief flicker mask and tap the sole changing tile.',
+  },
+  'attention-number-hunt': {
+    family: 'attention-visual-search',
+    motif: 'search',
+    verb: 'Find',
+    interaction: 'Scan a crowded code board to find and tap the lone identical duplicate pair while dodging transposed lures.',
+  },
+  'speed-color-match-fast': {
+    family: 'speed-reaction',
+    motif: 'reaction',
+    verb: 'Match',
+    interaction: 'Judge at sprint speed whether each glowing reef swatch matches the neutral color label below it.',
+  },
+  'speed-vowel-sprint': {
+    family: 'speed-reaction',
+    motif: 'reaction',
+    verb: 'Classify',
+    interaction: 'Classify surging letters as Vowel or Consonant and rapid words as real English or pseudowords.',
+  },
+  'math-ratio-mix': {
+    family: 'math-structured-input',
+    motif: 'input',
+    verb: 'Scale',
+    interaction: 'Scale two-part, total-batch, and three-part potion recipes to compute the exact ingredient drop count.',
+  },
+  'math-median-mean': {
+    family: 'math-structured-input',
+    motif: 'input',
+    verb: 'Compute',
+    interaction: 'Compute the exact Mean, Median, or Range of numbered brass stones while avoiding statistical trap lures.',
+  },
+  'language-compound-forge': {
+    family: 'language-association-context',
+    motif: 'association',
+    verb: 'Bridge',
+    interaction: 'Find the single linking word that forms a familiar compound or phrase with all three clue words.',
+  },
+  'language-prefix-sense': {
+    family: 'language-association-context',
+    motif: 'association',
+    verb: 'Transform',
+    interaction: 'Attach the exact prefix or suffix to transform each base word into the requested meaning or form.',
+  },
+  'logic-set-trio': {
+    family: 'logic-deduction',
+    motif: 'deduction',
+    verb: 'Complete',
+    interaction: 'Inspect two sculpted prism cards and choose the unique third card that completes a valid SET.',
+  },
+  'logic-rank-order': {
+    family: 'logic-deduction',
+    motif: 'deduction',
+    verb: 'Rank',
+    interaction: 'Chain comparative height, speed, and adjacency clues to deduce the unique order and target rank.',
+  },
+  'flexibility-odd-even-rule': {
+    family: 'flexibility-rule-switching',
+    motif: 'switching',
+    verb: 'Switch',
+    interaction: 'Switch between Less/Greater than 50 and Odd/Even rules on shared dual-labeled paddles.',
+  },
+  'flexibility-go-reverse': {
+    family: 'flexibility-rule-switching',
+    motif: 'switching',
+    verb: 'Reverse',
+    interaction: 'Tap stepping stones Low-to-High or High-to-Low as the active direction cue flips unpredictably.',
+  },
+  'spatial-compass-turn': {
+    family: 'spatial-transformation',
+    motif: 'transformation',
+    verb: 'Turn',
+    interaction: 'Apply chained clockwise and counterclockwise turns from a starting compass heading to find the final bearing.',
+  },
+  'spatial-slice-view': {
+    family: 'spatial-transformation',
+    motif: 'transformation',
+    verb: 'Slice',
+    interaction: 'Inspect a glowing cutting plane slicing a 3D geometric solid and choose the exact 2D cross section.',
+  },
 } as const satisfies Readonly<Record<string, GameIdentity>>;
 
 const FALLBACK_BY_CATEGORY: Readonly<Record<string, GameIdentity>> = {

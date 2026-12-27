@@ -1,0 +1,12 @@
+{
+  "id": "spatial-slice-view",
+  "name": "Cross Section",
+  "primaryCategory": "Spatial",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Inspect a glowing plane slicing through a 3D geometric solid and choose the exact 2D cross-section shape.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

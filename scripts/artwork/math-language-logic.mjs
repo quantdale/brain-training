@@ -625,6 +625,72 @@ function circuitSwitch() {
   ]);
 }
 
+function ratioMix() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const vialA = tile(46, 36, 56, 108, PAPER, 12) + rect(54, 72, 40, 64, blue, 6);
+  const vialB = tile(118, 36, 56, 108, PAPER, 12) + rect(126, 52, 40, 84, pale, 6);
+  const arr = edgedArrow(180, 90, 212, 90, deep, 4);
+  const out = tile(218, 48, 74, 84, deep, 14);
+  return scene(vialA + vialB + arr + out, [
+    label(74, 162, '2', 20, deep), label(146, 162, '3', 20, deep), label(255, 90, '15', 26, PAPER),
+  ]);
+}
+
+function medianMean() {
+  const [blue, pale, deep] = PIGMENTS.math;
+  const badge = tile(92, 18, 136, 34, deep, 10);
+  const stones = [4, 7, 10, 11].map((n, i) => tile(32 + i * 68, 72, 56, 52, i === 1 ? blue : PAPER, 10)).join('');
+  const beam = line(40, 144, 280, 144, deep, 4) + symbol('triangle', 160, 162, 24, blue);
+  return scene(badge + stones + beam, [
+    label(160, 35, 'MEDIAN', 16, PAPER),
+    label(60, 98, '4', 24, INK), label(128, 98, '7', 24, PAPER), label(196, 98, '10', 22, INK), label(264, 98, '11', 22, INK),
+  ]);
+}
+
+function compoundForge() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const clues = tile(26, 26, 82, 46, PAPER, 10) + tile(119, 26, 82, 46, PAPER, 10) + tile(212, 26, 82, 46, PAPER, 10);
+  const rails = edgedPath('M67 74 L160 116 M160 74 L160 116 M253 74 L160 116', deep, 3.5);
+  const hub = tile(94, 118, 132, 54, cyan, 14);
+  return scene(rails + clues + hub, [
+    label(67, 49, 'TOOTH', 14, INK), label(160, 49, 'PAINT', 14, INK), label(253, 49, 'HAIR', 14, INK),
+    label(160, 145, 'BRUSH', 22, PAPER),
+  ]);
+}
+
+function prefixSense() {
+  const [cyan, pale, deep] = PIGMENTS.language;
+  const pre = tile(30, 44, 84, 58, cyan, 12);
+  const base = tile(134, 44, 156, 58, PAPER, 12) + rect(134, 44, 156, 58, 'none', 12, `stroke="${deep}" stroke-width="3"`);
+  const result = tile(56, 124, 208, 48, pale, 12);
+  return scene(pre + base + result, [
+    label(72, 73, 'IM-', 22, PAPER), label(124, 73, '+', 22, deep), label(212, 73, 'POSSIBLE', 18, INK),
+    label(160, 148, 'IMPOSSIBLE', 19, deep),
+  ]);
+}
+
+function setTrio() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const c1 = tile(26, 36, 78, 124, PAPER, 12) + rect(26, 36, 78, 124, 'none', 12, `stroke="${teal}" stroke-width="3"`)
+    + symbol('diamond', 65, 98, 28, teal);
+  const c2 = tile(121, 36, 78, 124, PAPER, 12) + rect(121, 36, 78, 124, 'none', 12, `stroke="${deep}" stroke-width="3"`)
+    + symbol('circle', 160, 76, 22, deep) + symbol('circle', 160, 120, 22, deep);
+  const c3 = tile(216, 36, 78, 124, teal, 12);
+  return scene(c1 + c2 + c3, [label(255, 98, '?', 34, PAPER)]);
+}
+
+function rankOrder() {
+  const [teal, pale, deep] = PIGMENTS.logic;
+  const bars = tile(46, 114, 54, 62, pale, 10)
+    + tile(133, 76, 54, 100, teal, 10)
+    + tile(220, 36, 54, 140, deep, 10);
+  const clue = tile(36, 18, 144, 34, PAPER, 8) + rect(36, 18, 144, 34, 'none', 8, `stroke="${teal}" stroke-width="2.5"`);
+  return scene(bars + clue, [
+    label(108, 35, 'C > B > A', 16, INK),
+    label(73, 145, 'A', 22, deep), label(160, 126, 'B', 22, PAPER), label(247, 106, 'C', 22, PAPER),
+  ]);
+}
+
 export const SCENES = {
   'math-clock-delta': identity('math',
     'A crisp brass analog clock pairs with a +45m interval badge pointing to the shifted 3:45 time.',
@@ -668,6 +734,12 @@ export const SCENES = {
     'Tap ingots on the grid until their running total equals the furnace target.',
     'Target sum medallion above a numbered metallic ingot grid.',
     'Subset-sum selection on a grid rather than operator-expression assembly.', makeSum()),
+  'math-median-mean': identity('math',
+    'Four numbered brass stones balance on a fulcrum beam beneath a crisp MEDIAN target badge.',
+    'Compute the exact integer Mean, Median, or Range of a set of numbered stones.',
+    'Check the active statistical badge and tap the exact integer value.',
+    'Engraved stone tiles resting above a centered triangular fulcrum under a MEDIAN pill.',
+    'Mental statistical measures (Mean/Median/Range), distinct from arithmetic or estimation.', medianMean()),
   'math-number-line-estimation': identity('math',
     'Place a movable marker for 40 on a calibrated 0–100 ruler.',
     'Estimate a target number’s continuous position between labeled endpoints.',
@@ -680,6 +752,12 @@ export const SCENES = {
     'Compute the exact receipt total and tap the matching amount.',
     'A styled paper receipt card with percentage tag above total choice buttons.',
     'Exact café percentage/tip/split computation, distinct from Deal Hunter A-vs-B comparison.', percentTip()),
+  'math-ratio-mix': identity('math',
+    'Two graduated potion vials in a 2-to-3 ratio point cleanly toward a scaled 15-drop batch flask.',
+    'Scale two-part, total-batch, and three-part potion recipes to exact integer ingredient counts.',
+    'Apply the recipe ratio to the target batch and pick the exact measure.',
+    'Two filled proportion vials arrowing into a scaled batch vessel.',
+    'Proportional recipe scaling, distinct from fraction comparison or unit conversion.', ratioMix()),
   'math-unit-convert': identity('math',
     'A conversion arrow turns 2.5 km into 2500 m above a calibrated metric ruler bar.',
     'Convert exact measurements across length, mass, volume, time, and speed units.',
@@ -704,6 +782,12 @@ export const SCENES = {
     'Tap the unnecessary word pill to cut it and leave concise phrasing.',
     'A three-word strip with the middle word struck out above a tightened two-word rail.',
     'Edits out redundant words rather than filling a blank or reordering every chip.', brevityTrim()),
+  'language-compound-forge': identity('language',
+    'Three clue plates TOOTH, PAINT, and HAIR converge along forge rails into one linking BRUSH hub.',
+    'Find the single linking word that forms a familiar compound or phrase with all three clue words.',
+    'Read all three clue words and select the sole linking word.',
+    'Three top word plaques wired downward into a single highlighted bridge hub.',
+    'Remote-associates compound bridging, distinct from analogies or synonym matching.', compoundForge()),
   'language-context-fit': identity('language',
     'A sentence sheet says Birds build their ? while a nests word card approaches the blank.',
     'Select the one word best completing a sentence’s meaning.',
@@ -728,6 +812,12 @@ export const SCENES = {
     'Tap the word that breaks the group shared by the other three.',
     'Four word tiles in a 2x2 grid with one highlighted intruder tile.',
     'Four-choice semantic exclusion, distinct from 16-tile four-group Word Connections.', oddWord()),
+  'language-prefix-sense': identity('language',
+    'An IM- prefix tile joins POSSIBLE to forge IMPOSSIBLE on a crisp morphological rail.',
+    'Attach the exact prefix or suffix to transform a base word into the requested meaning or form.',
+    'Read the base word and meaning goal, then pick the exact affix.',
+    'A prefix keycap combining with a base word plaque above the formed word.',
+    'Productive morphological affixation and allomorphs, distinct from classical root definitions.', prefixSense()),
   'language-root-craft': identity('language',
     'A classical root plaque CHRON- branches downward into TIME and derived CLOCK plates.',
     'Decode classical Latin and Greek morphemes to match meanings and derived vocabulary.',
@@ -776,12 +866,24 @@ export const SCENES = {
     'Inspect the visible terms and tap the correct continuation.',
     'Ordered number tokens ending in a conspicuous unknown.',
     'Infers an unseen rule rather than recalling shown order or ranking magnitudes.', nextSequence()),
+  'logic-rank-order': identity('logic',
+    'Three stepped rank pillars A, B, and C rise in strict order beneath a C > B > A clue bar.',
+    'Chain comparative height, speed, and adjacency clues to deduce a unique linear ranking.',
+    'Read every relational clue and select the item at the requested rank.',
+    'Ascending ranked pillars labeled A, B, and C below a transitive clue slip.',
+    'Transitive N!-verified linear ordering, distinct from 2D attribute tables or Latin grids.', rankOrder()),
   'logic-rule-grid': identity('logic',
     'A valid 3×3 Latin grid highlights the row and column that force its central missing 3.',
     'Deduce an asked Latin-square cell; each row and column contains every symbol once, with chained unknowns on harder levels.',
     'Inspect the grid and tap the only symbol fitting the asked cell.',
     'Latin numeral board with one targeted blank and intersecting constraint bands.',
     'Constraint-based symbol deduction, not memory pattern recall or entity-attribute clues.', ruleGrid()),
+  'logic-set-trio': identity('logic',
+    'Two sculpted prism cards showing one diamond and two circles pair beside a glowing third SET slot.',
+    'Complete a valid SET trio where each visual attribute is either all the same or all different.',
+    'Compare the two visible prism cards and pick the unique third card.',
+    'Three tall prism cards in a row with the third marked as an unknown SET completion.',
+    'Mod-3 SET attribute-trio deduction, distinct from 3x3 Raven matrices or card sorting.', setTrio()),
   'logic-syllogism-check': identity('logic',
     'Two formal premise strips ALL A ARE B and ALL B ARE C sit above VALID and INVALID verdict plates.',
     'Evaluate formal categorical syllogisms to judge whether the conclusion necessarily follows.',

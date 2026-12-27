@@ -60,10 +60,10 @@ function moduleSources(gameId: string) {
 }
 
 describe('per-game module catalog', () => {
-  it('discovers all 78 game modules (guards against a vacuous scan)', () => {
-    // A floor below 78 catches a broken GAMES_ROOT or an accidentally empty
+  it('discovers all 94 game modules (guards against a vacuous scan)', () => {
+    // A floor below 94 catches a broken GAMES_ROOT or an accidentally empty
     // walk, which would make every assertion below pass for the wrong reason.
-    expect(gameIds()).toHaveLength(78);
+    expect(gameIds()).toHaveLength(94);
   });
 });
 

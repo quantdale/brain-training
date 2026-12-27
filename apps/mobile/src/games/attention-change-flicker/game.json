@@ -1,0 +1,12 @@
+{
+  "id": "attention-change-flicker",
+  "name": "Flicker Watch",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Memory"],
+  "description": "Watch alternating mosaic frames separated by a brief blank flicker and tap the one tile that changes.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

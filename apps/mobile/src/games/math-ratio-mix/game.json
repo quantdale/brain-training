@@ -1,0 +1,12 @@
+{
+  "id": "math-ratio-mix",
+  "name": "Potion Ratio",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Scale visual potion recipes across two-part, total-batch, and three-part ratios to find the exact measure.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

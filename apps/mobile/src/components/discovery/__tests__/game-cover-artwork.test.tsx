@@ -26,9 +26,9 @@ describe('registered mechanic cover contract', () => {
       cwd: root, stdio: 'pipe', timeout: 60_000,
     })).not.toThrow();
   });
-  it('maps all 78 stable IDs, without extra IDs, missing assets or duplicate image content', () => {
+  it('maps all 94 stable IDs, without extra IDs, missing assets or duplicate image content', () => {
     const ids = registry.map(game => game.id).sort();
-    expect(ids).toHaveLength(78);
+    expect(ids).toHaveLength(94);
     expect(Object.keys(GAME_COVERS).sort()).toEqual(ids);
     expect(inventory.entries.map((entry: { id: string }) => entry.id).sort()).toEqual(ids);
     const hashes = new Set<string>();
@@ -51,8 +51,9 @@ describe('registered mechanic cover contract', () => {
         expect(label.y).toBeLessThan(200);
       }
     }
-    expect(hashes.size).toBe(78);
-    expect(inventory.entries.reduce((sum: number, entry: { bytes: number }) => sum + entry.bytes, 0)).toBeLessThan(1_000_000);
+    expect(hashes.size).toBe(94);
+    // Scaled from the legacy 30-game 1 MB budget (~33 KB/cover) to 1.5 MB across 94 covers (~16 KB/cover avg).
+    expect(inventory.entries.reduce((sum: number, entry: { bytes: number }) => sum + entry.bytes, 0)).toBeLessThan(1_500_000);
   });
 
   it('uses the same local identity at all sizes, with fixed aspect ratio and decorative input semantics', async () => {

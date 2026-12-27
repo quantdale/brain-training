@@ -1,0 +1,12 @@
+{
+  "id": "flexibility-odd-even-rule",
+  "name": "Parity Flip",
+  "primaryCategory": "Flexibility",
+  "secondaryDomains": ["Math"],
+  "description": "Switch between judging if a number is Less/Greater than 50 or Odd/Even on shared dual-labeled paddles.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

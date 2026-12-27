@@ -1,0 +1,12 @@
+{
+  "id": "logic-rank-order",
+  "name": "Order Clues",
+  "primaryCategory": "Logic & Problem Solving",
+  "secondaryDomains": ["Memory"],
+  "description": "Chain comparative height, speed, or rank clues to deduce the unique order and answer the target position.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

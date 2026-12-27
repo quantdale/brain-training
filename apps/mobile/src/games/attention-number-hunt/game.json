@@ -1,0 +1,12 @@
+{
+  "id": "attention-number-hunt",
+  "name": "Twin Digits",
+  "primaryCategory": "Attention",
+  "secondaryDomains": ["Speed"],
+  "description": "Scan a crowded code grid to spot and tap the lone identical duplicate pair while ignoring transposed lures.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

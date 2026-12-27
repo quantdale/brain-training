@@ -4,6 +4,15 @@
   "height": 320,
   "entries": [
     {
+      "id": "attention-change-flicker",
+      "name": "Flicker Watch",
+      "domain": "attention",
+      "concept": "Two alternating geometric frames separated by a dark flicker mask highlight one changing star tile.",
+      "labels": [],
+      "bytes": 14663,
+      "sha256": "01732206b33ea90a8a1192c5750ae99f80fe18c2695796171e038366b4af6660"
+    },
+    {
       "id": "attention-dual-signal",
       "name": "Twin Beacons",
       "domain": "attention",
@@ -147,6 +156,58 @@
       ],
       "bytes": 12089,
       "sha256": "f3e1a54bfbcaca23ad46da2c476e5da814b81e09e8d07521b8f7a37fd48a556b"
+    },
+    {
+      "id": "attention-number-hunt",
+      "name": "Twin Digits",
+      "domain": "attention",
+      "concept": "A six-tile code board links two identical 47 twin tokens across transposed 74 decoys.",
+      "labels": [
+        {
+          "x": 91,
+          "y": 66,
+          "text": "47",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 66,
+          "text": "74",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 229,
+          "y": 66,
+          "text": "41",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 91,
+          "y": 132,
+          "text": "82",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 132,
+          "text": "28",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 229,
+          "y": 132,
+          "text": "47",
+          "size": 22,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 14129,
+      "sha256": "99b5395a8363c77458dded3e6e8735da913e58d34cd60d0d8cc6d48aa50f1b9c"
     },
     {
       "id": "attention-rapid-count",
@@ -347,6 +408,44 @@
       "sha256": "3b8adbb2c45141dc4e44625b82ffcb57983883c40aff27f63e97679fda0e593d"
     },
     {
+      "id": "flexibility-go-reverse",
+      "name": "Reverse Trail",
+      "domain": "flexibility",
+      "concept": "Three numbered stepping stones align above a leftward reversal arrow under a HIGH → LOW banner.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 32,
+          "text": "HIGH → LOW",
+          "size": 14,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 72,
+          "y": 110,
+          "text": "18",
+          "size": 26,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 110,
+          "text": "11",
+          "size": 26,
+          "color": "#111827"
+        },
+        {
+          "x": 248,
+          "y": 110,
+          "text": "6",
+          "size": 26,
+          "color": "#6D28D9"
+        }
+      ],
+      "bytes": 8047,
+      "sha256": "15f81f75293db53231bd5abc18164a183ab5b2c4937efeb69a03a5a9a73ca4ea"
+    },
+    {
       "id": "flexibility-mirror-keys",
       "name": "Polarity Swap",
       "domain": "flexibility",
@@ -438,6 +537,44 @@
       ],
       "bytes": 9773,
       "sha256": "2ecffc81845dd8bf986f54d7f18bdfef387c3eae01cf08752cf8c62194d8fd93"
+    },
+    {
+      "id": "flexibility-odd-even-rule",
+      "name": "Parity Flip",
+      "domain": "flexibility",
+      "concept": "A dashed numeral 24 sits under an ODD / EVEN banner above dual-labeled bivalent paddles.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 31,
+          "text": "ODD / EVEN",
+          "size": 14,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 91,
+          "text": "24",
+          "size": 34,
+          "color": "#111827"
+        },
+        {
+          "x": 91,
+          "y": 159,
+          "text": "<50 · ODD",
+          "size": 13,
+          "color": "#6D28D9"
+        },
+        {
+          "x": 229,
+          "y": 159,
+          "text": ">50 · EVEN",
+          "size": 13,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8301,
+      "sha256": "b5c1a785f2440edd81b84408249e953a6a96a02aa7c4a0d01f5cb12658d8c39c"
     },
     {
       "id": "flexibility-sign-swap",
@@ -609,6 +746,44 @@
       "sha256": "5ee5fd85832aef3121eb4e60e71dae0c35c2c737c299ab2ab72c9361d5e59b6e"
     },
     {
+      "id": "language-compound-forge",
+      "name": "Word Forge",
+      "domain": "language",
+      "concept": "Three clue plates TOOTH, PAINT, and HAIR converge along forge rails into one linking BRUSH hub.",
+      "labels": [
+        {
+          "x": 67,
+          "y": 49,
+          "text": "TOOTH",
+          "size": 14,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 49,
+          "text": "PAINT",
+          "size": 14,
+          "color": "#111827"
+        },
+        {
+          "x": 253,
+          "y": 49,
+          "text": "HAIR",
+          "size": 14,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 145,
+          "text": "BRUSH",
+          "size": 22,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 11677,
+      "sha256": "d92576843c2d411e22b7326f7500c8a76059c5ada0a3769901249140cc27e474"
+    },
+    {
       "id": "language-context-fit",
       "name": "Context Fit",
       "domain": "language",
@@ -731,6 +906,44 @@
       ],
       "bytes": 7812,
       "sha256": "8b64fc2e152146517f4b4e1599b043daba1185beb535c074f5629adda151a994"
+    },
+    {
+      "id": "language-prefix-sense",
+      "name": "Affix Shift",
+      "domain": "language",
+      "concept": "An IM- prefix tile joins POSSIBLE to forge IMPOSSIBLE on a crisp morphological rail.",
+      "labels": [
+        {
+          "x": 72,
+          "y": 73,
+          "text": "IM-",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 124,
+          "y": 73,
+          "text": "+",
+          "size": 22,
+          "color": "#0369A1"
+        },
+        {
+          "x": 212,
+          "y": 73,
+          "text": "POSSIBLE",
+          "size": 18,
+          "color": "#111827"
+        },
+        {
+          "x": 160,
+          "y": 148,
+          "text": "IMPOSSIBLE",
+          "size": 19,
+          "color": "#0369A1"
+        }
+      ],
+      "bytes": 6674,
+      "sha256": "c5a1421a49210b090339c7914ca79b9e4ff52b7c940af0dc0de2901a82d9ea3a"
     },
     {
       "id": "language-root-craft",
@@ -1036,6 +1249,44 @@
       "sha256": "dc8799511a6654dec9d7d628bff7cb1415f6d2428932a55627fd8a42bbfd79dd"
     },
     {
+      "id": "logic-rank-order",
+      "name": "Order Clues",
+      "domain": "logic",
+      "concept": "Three stepped rank pillars A, B, and C rise in strict order beneath a C > B > A clue bar.",
+      "labels": [
+        {
+          "x": 108,
+          "y": 35,
+          "text": "C > B > A",
+          "size": 16,
+          "color": "#111827"
+        },
+        {
+          "x": 73,
+          "y": 145,
+          "text": "A",
+          "size": 22,
+          "color": "#0F766E"
+        },
+        {
+          "x": 160,
+          "y": 126,
+          "text": "B",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 247,
+          "y": 106,
+          "text": "C",
+          "size": 22,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7822,
+      "sha256": "993143a6df42262b162df85202a4dfd7dcf37fb237372adb16743101955290fe"
+    },
+    {
       "id": "logic-rule-grid",
       "name": "Rule Grid",
       "domain": "logic",
@@ -1107,6 +1358,23 @@
       ],
       "bytes": 11354,
       "sha256": "c226499e1a3521dc46f0a18647be83960f066d06712fbc993951e54b5d0d9dd2"
+    },
+    {
+      "id": "logic-set-trio",
+      "name": "Prism Trio",
+      "domain": "logic",
+      "concept": "Two sculpted prism cards showing one diamond and two circles pair beside a glowing third SET slot.",
+      "labels": [
+        {
+          "x": 255,
+          "y": 98,
+          "text": "?",
+          "size": 34,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 9210,
+      "sha256": "2861529324a1938533b0c9eb5d1f2d874a36172059713b14d7bd95859eb86d70"
     },
     {
       "id": "logic-syllogism-check",
@@ -1583,6 +1851,51 @@
       "sha256": "d309e55413f74b3b89fd3263c44e9c2bcc8da8190d25cba94cd8846a042bb05a"
     },
     {
+      "id": "math-median-mean",
+      "name": "Balance Point",
+      "domain": "math",
+      "concept": "Four numbered brass stones balance on a fulcrum beam beneath a crisp MEDIAN target badge.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 35,
+          "text": "MEDIAN",
+          "size": 16,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 60,
+          "y": 98,
+          "text": "4",
+          "size": 24,
+          "color": "#111827"
+        },
+        {
+          "x": 128,
+          "y": 98,
+          "text": "7",
+          "size": 24,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 196,
+          "y": 98,
+          "text": "10",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 264,
+          "y": 98,
+          "text": "11",
+          "size": 22,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 7866,
+      "sha256": "4633279d2b835ffc667dda57fba7be6dde5edac453ea04f65e8f845cb70fe3a9"
+    },
+    {
       "id": "math-number-line-estimation",
       "name": "Number Line",
       "domain": "math",
@@ -1657,6 +1970,37 @@
       ],
       "bytes": 7704,
       "sha256": "a8de9fc33c40602a002f80e98bc0de4b872d6a856e712de359512dc720f074e2"
+    },
+    {
+      "id": "math-ratio-mix",
+      "name": "Potion Ratio",
+      "domain": "math",
+      "concept": "Two graduated potion vials in a 2-to-3 ratio point cleanly toward a scaled 15-drop batch flask.",
+      "labels": [
+        {
+          "x": 74,
+          "y": 162,
+          "text": "2",
+          "size": 20,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 146,
+          "y": 162,
+          "text": "3",
+          "size": 20,
+          "color": "#1D4ED8"
+        },
+        {
+          "x": 255,
+          "y": 90,
+          "text": "15",
+          "size": 26,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 8672,
+      "sha256": "756d1db4bd62279165c8b8626e7b0586011d269b00fef6cb449d4ff03f590c38"
     },
     {
       "id": "math-unit-convert",
@@ -1952,6 +2296,89 @@
       "sha256": "6b83705dbd4543f2125f4e4c4b4617d13740466f59453a73036070deaaf96db6"
     },
     {
+      "id": "memory-spatial-order",
+      "name": "Lantern Order",
+      "domain": "memory",
+      "concept": "Numbered lanterns scatter across a dark courtyard grid ready to mask for 1-to-N order recall.",
+      "labels": [
+        {
+          "x": 108,
+          "y": 56,
+          "text": "1",
+          "size": 22,
+          "color": "#A82257"
+        },
+        {
+          "x": 212,
+          "y": 56,
+          "text": "2",
+          "size": 22,
+          "color": "#A82257"
+        },
+        {
+          "x": 160,
+          "y": 100,
+          "text": "?",
+          "size": 22,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 108,
+          "y": 144,
+          "text": "?",
+          "size": 22,
+          "color": "#C82D6B"
+        }
+      ],
+      "bytes": 9243,
+      "sha256": "987fd8451d40cf382c9b89c4e720f73c5850bd87cffc986096976d1b78ec59d2"
+    },
+    {
+      "id": "memory-story-facts",
+      "name": "Chronicle Recall",
+      "domain": "memory",
+      "concept": "A structured travel chronicle links Elena, Kyoto, and Brass Compass above two recall cards.",
+      "labels": [
+        {
+          "x": 101,
+          "y": 50,
+          "text": "ELENA",
+          "size": 15,
+          "color": "#A82257"
+        },
+        {
+          "x": 217,
+          "y": 50,
+          "text": "KYOTO",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 160,
+          "y": 90,
+          "text": "COMPASS",
+          "size": 15,
+          "color": "#A82257"
+        },
+        {
+          "x": 99,
+          "y": 154,
+          "text": "KYOTO",
+          "size": 15,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 221,
+          "y": 154,
+          "text": "OSLO",
+          "size": 15,
+          "color": "#111827"
+        }
+      ],
+      "bytes": 7938,
+      "sha256": "ce53e53a4967b87c0e63878195f8eaa54e44ea876ccd7cd771c21b6173b2aa33"
+    },
+    {
       "id": "memory-word-list",
       "name": "Scroll Recall",
       "domain": "memory",
@@ -2045,6 +2472,30 @@
       "sha256": "93627874ca7a73b9806d07310002f5a103bb8990415698256789bd7db1b88fa2"
     },
     {
+      "id": "spatial-compass-turn",
+      "name": "Bearing Drift",
+      "domain": "spatial",
+      "concept": "A brass compass rose pointing North arcs clockwise beside +90° CW and East bearing plates.",
+      "labels": [
+        {
+          "x": 245,
+          "y": 66,
+          "text": "+90° CW",
+          "size": 16,
+          "color": "#166534"
+        },
+        {
+          "x": 245,
+          "y": 132,
+          "text": "EAST",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 14718,
+      "sha256": "2adffbfaf2e75f692793c558a24fd2fd0294e174a6659990ec41fde4f59f3866"
+    },
+    {
       "id": "spatial-cube-net",
       "name": "Origami Box",
       "domain": "spatial",
@@ -2116,6 +2567,15 @@
       "sha256": "3e41c392a8cb5723ef46b8371151ef61d53cd97f1352bb6c72b2cfc78c8d078a"
     },
     {
+      "id": "spatial-slice-view",
+      "name": "Cross Section",
+      "domain": "spatial",
+      "concept": "A golden plane slices horizontally through a 3D cylinder to reveal a circular 2D cross section.",
+      "labels": [],
+      "bytes": 10994,
+      "sha256": "c24452ddb4e34cdb695e344dbebe98ba1dcad59211eb316e939c1f9bd5704f6a"
+    },
+    {
       "id": "spatial-tangram-fit",
       "name": "Silhouette Fit",
       "domain": "spatial",
@@ -2178,6 +2638,37 @@
       ],
       "bytes": 8506,
       "sha256": "3c59236bfb07fbc00b11e912a82a3c553d9619562d93e6833a5b6bdb7936a0bc"
+    },
+    {
+      "id": "speed-color-match-fast",
+      "name": "Chroma Flash",
+      "domain": "speed",
+      "concept": "A vivid reef swatch with a corner emblem aligns above a neutral CORAL label and MATCH paddles.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 108,
+          "text": "CORAL",
+          "size": 22,
+          "color": "#111827"
+        },
+        {
+          "x": 93,
+          "y": 161,
+          "text": "NO",
+          "size": 17,
+          "color": "#8A5E00"
+        },
+        {
+          "x": 227,
+          "y": 161,
+          "text": "MATCH",
+          "size": 16,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7909,
+      "sha256": "012c42ece261f4352f24a269057904a886db9f5a4eb5b39cf59863646a57b0ca"
     },
     {
       "id": "speed-high-low",
@@ -2371,6 +2862,44 @@
       ],
       "bytes": 13559,
       "sha256": "df39607e306944338206fe8e55dc59d2800121caaefcca7984b07893d88a0370"
+    },
+    {
+      "id": "speed-vowel-sprint",
+      "name": "Letter Surge",
+      "domain": "speed",
+      "concept": "A flashing rune card displays CRISP under a REAL/FAKE banner above dual lexical sprint paddles.",
+      "labels": [
+        {
+          "x": 160,
+          "y": 43,
+          "text": "LEXICAL",
+          "size": 13,
+          "color": "#8A5E00"
+        },
+        {
+          "x": 160,
+          "y": 86,
+          "text": "CRISP",
+          "size": 32,
+          "color": "#111827"
+        },
+        {
+          "x": 91,
+          "y": 157,
+          "text": "REAL",
+          "size": 18,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 229,
+          "y": 157,
+          "text": "FAKE",
+          "size": 18,
+          "color": "#FFFFFF"
+        }
+      ],
+      "bytes": 7199,
+      "sha256": "786f9da9b17a065573d791b68594f9ecbe58651d233a8d664e1d5b512f426e81"
     }
   ]
 }

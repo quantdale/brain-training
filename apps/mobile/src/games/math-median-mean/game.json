@@ -1,0 +1,12 @@
+{
+  "id": "math-median-mean",
+  "name": "Balance Point",
+  "primaryCategory": "Math",
+  "secondaryDomains": ["Logic & Problem Solving"],
+  "description": "Find the exact Mean, Median, or Range of numbered brass stones while dodging statistical trap lures.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

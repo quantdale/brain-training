@@ -1,0 +1,12 @@
+{
+  "id": "memory-spatial-order",
+  "name": "Lantern Order",
+  "primaryCategory": "Memory",
+  "secondaryDomains": ["Spatial"],
+  "description": "Memorize numbered lantern positions at once, then tap them in ascending order after they mask.",
+  "sdkVersion": "0.1.0",
+  "gameVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "contentVersion": null,
+  "hasTutorial": true
+}

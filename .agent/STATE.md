@@ -1,12 +1,25 @@
 # Durable Project State
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 089).** Campaign `089-catalog-expansion-32-games` (owner-authorized 32-game catalog expansion 46 → 78) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`).
+> **Status: VALIDATED (2026-12-27, post-Campaign 090).** Campaign `090-catalog-expansion-16-games-wave2` (owner-authorized 16-game catalog expansion 78 → 94) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`).
 
 ## Authoritative campaign state
 
 **Active campaign:** none
-**Last campaign:** `089-catalog-expansion-32-games`
+**Last campaign:** `090-catalog-expansion-16-games-wave2`
 **Last campaign status:** VALIDATED
+
+## Verified Campaign 090 Expansion (94 Active Games + 20 Retired Tombstones)
+
+- **16 new Studio games added (2 per cognitive realm across all 8 realms, zero tombstone ID collisions; active catalog expanded 78 → 94):**
+  - **Memory (+2 → 13):** `memory-spatial-order` (Lantern Order), `memory-story-facts` (Chronicle Recall)
+  - **Attention (+2 → 12):** `attention-change-flicker` (Flicker Watch), `attention-number-hunt` (Twin Digits)
+  - **Speed (+2 → 10):** `speed-color-match-fast` (Chroma Flash), `speed-vowel-sprint` (Letter Surge)
+  - **Math (+2 → 13):** `math-ratio-mix` (Potion Ratio), `math-median-mean` (Balance Point)
+  - **Language (+2 → 10):** `language-compound-forge` (Word Forge), `language-prefix-sense` (Affix Shift)
+  - **Logic & Problem Solving (+2 → 13):** `logic-set-trio` (Prism Trio), `logic-rank-order` (Order Clues)
+  - **Flexibility (+2 → 11):** `flexibility-odd-even-rule` (Parity Flip), `flexibility-go-reverse` (Reverse Trail)
+  - **Spatial (+2 → 12):** `spatial-compass-turn` (Bearing Drift), `spatial-slice-view` (Cross Section)
+- **Full convergence & quality bar:** Real dynamic adaptive staircases (`@/sdk/adaptive`), live `challengeRating` persistence via `persistStudioGameSession`, interactive `<TutorialFrame>` tutorials, dev-only `<QaPanelShell>`, 32 new colocated engine/screen Jest suites (223 new module tests; +415 total assertions across full suite), 16 new `GAME_IDENTITIES` entries, 16 new Brio taglines/previews, 16 unique deterministic 512×320 SVG cover PNGs (94 covers, 1,030.8 KB total / 11.0 KB avg), regenerated `registry.generated.ts`, raised Jest signal floors (`700 suites / 7,800 tests`), and live headless Playwright verification of all 16/16 new games (`94 games`, `0` broken covers, `0` console/page errors, `0` horizontal overflow at `360×640` across 8 sampled realms, full `math-ratio-mix` play-to-Results + IndexedDB reload persistence verified).
 
 ## Verified Campaign 089 Expansion (78 Active Games + 20 Retired Tombstones)
 

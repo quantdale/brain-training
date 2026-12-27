@@ -1,0 +1,16 @@
+{
+  "id": "090-catalog-expansion-16-games-wave2",
+  "status": "VALIDATED",
+  "validationNote": "Completed and validated on 2026-12-27: added 16 new Studio games (2 per cognitive realm across all 8 realms, expanding the active catalog from 78 to 94 games) with full SDK, adaptive staircase, discovery, artwork (94 covers / 1,030.8 KB), Jest (702/706 suites, 7,827/7,832 tests), 6 coverage floors, OpenSpec strict (229/229), Web export, and live Playwright 16/16 game verification.",
+  "canonicalBranch": "main",
+  "entrypoint": "EXECUTION.md",
+  "proposal": "proposal.md",
+  "tasks": "tasks.md",
+  "specOrder": [
+    "catalog-expansion-16-games-wave2"
+  ],
+  "fullHardening": false,
+  "predecessor": "089-catalog-expansion-32-games",
+  "baselineAuditCommit": "4b8d7891",
+  "newGameModulesAllowed": true
+}
