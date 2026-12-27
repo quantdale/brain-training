@@ -8,6 +8,13 @@
 **Last campaign:** `090-catalog-expansion-16-games-wave2`
 **Last campaign status:** VALIDATED
 
+## Verified Engineering-Harness & Verification Upgrade (2026-12-27)
+
+- **Static Guardrails & Architectural DAG:** Expanded `apps/mobile/plugins/eslint-guardrails.js` and `apps/mobile/eslint.config.js` with full-`src/` `guardrails/module-boundaries` (pure domain engine isolation + Brio shell isolation), `guardrails/no-raw-timers` (monotonic `.agent/timer-budget.json`), and `guardrails/no-raw-use-effect` (monotonic `.agent/effect-budget.json`), backed by `scripts/validate-guardrail-budgets.mjs` (`--check`, `--ratchet`, `--self-test`, CI monotonic base-ref enforcement).
+- **Studio Game Runner Primitives:** Added `apps/mobile/src/components/game-host/studio-runner.ts` (`useStudioReducer`, `useStudioTutorialAutoOpen`, `useStudioFeedbackMotion`, `useStudioSessionFinalize`, `useWebKeydown`) and migrated `math-ratio-mix` and `speed-vowel-sprint` to `0` raw `useEffect`s (`-193` net boilerplate lines).
+- **100% Catalog Property-Based Testing:** Added `apps/mobile/tests/unit/all-games-property.test.ts` (determinism, pause-invariance, NaN-freedom, and `[0, 1]` scoring bounds across all **94/94 active games** + 200-trial adaptive staircase PBT) and `apps/mobile/tests/unit/domain-invariants-pbt.test.ts` (`SessionLifecycle`, `packVersion/unpackVersion`, `seen-items` LRU).
+- **Runtime Verification, Statecharts, Scoped TLA+, & Resource Budgets:** Added `scripts/qa/feature-map.json` + `scripts/qa/verify-app.mjs` (validated inside `validate-runtime-qa-contract.mjs`), `scripts/qa/export-statecharts.mjs` generating `docs/STATECHARTS.md`, scoped TLA+ specifications under `docs/formal/` (`session-lifecycle.tla`, `backup-sync.tla`, `daily-rhythm.tla`), `scripts/validate-markdown.mjs`, and `scripts/validate-budgets.mjs` (`.agent/resource-budgets.json`, checked in `check-fast.mjs` and `app-ci.yml`). Reconciled stale docs (`GOAL.md`, `KNOWN_ISSUES.md`, `GAME_SDK.md`, `VALIDATION.md`) and replaced stale `JEST_WORKER_ID` suppression in `src/sdk/perf.ts`.
+
 ## Verified Campaign 090 Expansion (94 Active Games + 20 Retired Tombstones)
 
 - **16 new Studio games added (2 per cognitive realm across all 8 realms, zero tombstone ID collisions; active catalog expanded 78 → 94):**

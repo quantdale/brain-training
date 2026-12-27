@@ -10,15 +10,12 @@ import {
 } from 'lucide-react-native';
 import {
   useCallback,
-  useEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
 } from 'react';
 import {
   Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -43,12 +40,14 @@ import {
   useGameInterval,
   useGameSession,
   useGameTimeout,
+  useStudioFeedbackMotion,
+  useStudioReducer,
+  useStudioSessionFinalize,
+  useStudioTutorialAutoOpen,
+  useWebKeydown,
   type GameHostView,
 } from '@/components/game-host';
-import {
-  persistStudioGameSession,
-  type StudioSessionPersistence,
-} from '@/components/game-host/studio-persist';
+import { type StudioSessionPersistence } from '@/components/game-host/studio-persist';
 import {
   QaPanelShell,
   StatRow,
@@ -691,26 +690,9 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
   const reducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
 
-  const [state, dispatch] = useReducer(
+  const { state, stateRef, dispatch, applyAction } = useStudioReducer(
     letterSurgeReducer,
-    undefined,
     createInitialLetterSurgeState,
-  );
-
-  const stateRef = useRef(state);
-  useEffect(() => {
-    stateRef.current = state;
-  });
-
-  const applyAction = useCallback(
-    (action: Parameters<typeof letterSurgeReducer>[1]) => {
-      const current = stateRef.current;
-      const next = letterSurgeReducer(current, action);
-      stateRef.current = next;
-      dispatch(action);
-      return next === current ? null : next;
-    },
-    [],
   );
 
   const session = useGameSession({
@@ -733,73 +715,26 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     [tutorialStore],
   );
 
-  const [cardScale] = useState(() => new Animated.Value(1));
-  const [shakeX] = useState(() => new Animated.Value(0));
-
   const currentTrial: LetterSurgeTrial | null = state.trials[state.trialIndex] ?? null;
   const inSession = state.phase === 'playing' || state.phase === 'feedback';
 
-  useEffect(() => {
-    if (state.phase !== 'playing' || reducedMotion) {
-      cardScale.setValue(1);
-      return;
-    }
-    cardScale.setValue(0.94);
-    const anim = Animated.spring(cardScale, {
-      toValue: 1,
-      stiffness: 480,
-      damping: 22,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [cardScale, reducedMotion, state.phase, state.trialIndex]);
+  const { cardScale, shakeX } = useStudioFeedbackMotion({
+    activePlaying: state.phase === 'playing',
+    roundTrigger: state.trialIndex,
+    shouldShake:
+      state.phase === 'feedback' &&
+      Boolean(state.lastFeedback) &&
+      state.lastFeedback?.kind !== 'correct',
+    shakeTrigger: state.lastFeedback,
+    reducedMotion,
+    initialScale: 0.94,
+    stiffness: 480,
+    damping: 22,
+  });
 
-  useEffect(() => {
-    if (
-      state.phase !== 'feedback' ||
-      !state.lastFeedback ||
-      state.lastFeedback.kind === 'correct' ||
-      reducedMotion
-    ) {
-      shakeX.setValue(0);
-      return;
-    }
-    const anim = Animated.sequence([
-      Animated.timing(shakeX, {
-        toValue: -7,
-        duration: 40,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: 7,
-        duration: 55,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: -4,
-        duration: 45,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: 0,
-        duration: 40,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    ]);
-    anim.start();
-    return () => anim.stop();
-  }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
-
-  useEffect(() => {
-    if (tutorial.shouldShowTutorial(GAME_ID)) {
-      dispatch({ type: 'tutorial-open' });
-    }
-  }, [tutorial]);
+  useStudioTutorialAutoOpen(tutorial, GAME_ID, () => {
+    dispatch({ type: 'tutorial-open' });
+  });
 
   useGameInterval(
     state.phase === 'playing' && !state.paused,
@@ -847,36 +782,25 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  useEffect(() => {
-    if (
-      state.phase !== 'results' ||
-      state.sessionId === null ||
-      state.startedAtMs === null ||
-      !session.claimFinalize()
-    ) {
-      return;
-    }
-
-    session.completeIfActive();
-    if (state.usedLexicalIds.length > 0) {
-      markLexicalItemsSeen(state.usedLexicalIds);
-    }
-
-    const activeDurationMs = session.elapsedMs();
-    const pausedDurationMs = session.pausedDurationMs();
-    const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
-    const sessionId = state.sessionId;
-    const finalSummary = computeSessionSummary(
-      state.stats,
-      state.config,
-      state.forcedNormalized,
-    );
-
-    dispatch({ type: 'persist-started' });
-
-    void persistStudioGameSession(
-      {
-        sessionId,
+  useStudioSessionFinalize({
+    shouldFinalize: state.phase === 'results',
+    sessionId: state.sessionId,
+    startedAtMs: state.startedAtMs,
+    session,
+    persister: props.persistSession,
+    onBeforePersist: () => {
+      if (state.usedLexicalIds.length > 0) {
+        markLexicalItemsSeen(state.usedLexicalIds);
+      }
+    },
+    buildPayload: (timing) => {
+      const finalSummary = computeSessionSummary(
+        state.stats,
+        state.config,
+        state.forcedNormalized,
+      );
+      return {
+        ...timing,
         gameId: GAME_ID,
         gameVersion: GAME_VERSION,
         generatorVersion: GENERATOR_VERSION,
@@ -912,14 +836,12 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
           usedLexicalCount: state.usedLexicalIds.length,
           forced: state.forced,
         },
-        startedAtMs,
-        completedAtMs,
-        activeDurationMs,
-        pausedDurationMs,
-      },
-      props.persistSession,
-    ).then((outcome) => {
-      if (!session.isCurrentSession(sessionId)) return;
+      };
+    },
+    onPersistStarted: () => {
+      dispatch({ type: 'persist-started' });
+    },
+    onPersistSettled: (outcome) => {
       if (outcome.ok) {
         dispatch({
           type: 'persist-succeeded',
@@ -933,22 +855,8 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
           error: outcome.error ?? 'Unable to save session',
         });
       }
-    });
-  }, [
-    props.persistSession,
-    session,
-    state.adaptiveLevel,
-    state.config,
-    state.difficulty,
-    state.forced,
-    state.forcedNormalized,
-    state.phase,
-    state.seed,
-    state.sessionId,
-    state.startedAtMs,
-    state.stats,
-    state.usedLexicalIds,
-  ]);
+    },
+  });
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -968,7 +876,7 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
         seenItemIds,
       });
     });
-  }, [applyAction, clock, session, sessionSeed]);
+  }, [applyAction, clock, session, sessionSeed, stateRef]);
 
   const handlePause = useCallback(() => {
     session.requestPause();
@@ -1000,37 +908,31 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
         next.lastFeedback?.kind === 'correct' ? 'correct' : 'wrong',
       );
     },
-    [applyAction, clock, session],
+    [applyAction, clock, session, stateRef],
   );
 
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    if (state.phase !== 'playing' || state.paused) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      let choice: SprintSide | null = null;
-      if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
-        choice = 'left';
-      } else if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') {
-        choice = 'right';
-      }
-      if (choice !== null) {
-        event.preventDefault();
-        handleSprintChoice(choice);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSprintChoice, state.paused, state.phase]);
+  useWebKeydown(state.phase === 'playing' && !state.paused, (event) => {
+    let choice: SprintSide | null = null;
+    if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
+      choice = 'left';
+    } else if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') {
+      choice = 'right';
+    }
+    if (choice !== null) {
+      event.preventDefault();
+      handleSprintChoice(choice);
+    }
+  });
 
   const handleOpenTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleCompleteTutorial = useCallback(() => {
     tutorial.complete(GAME_ID);
     dispatch({ type: 'tutorial-close' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleSkipTutorial = useCallback(() => {
     if (isDevBuild()) {
@@ -1039,7 +941,7 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
       tutorial.complete(GAME_ID);
     }
     dispatch({ type: 'tutorial-close' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleForceComplete = useCallback(
     (outcome: 'win' | 'lose') => {
@@ -1061,7 +963,7 @@ export default function LetterSurgeScreen(props: LetterSurgeScreenProps = {}) {
       }
       applyAction({ type: 'force-complete', outcome });
     },
-    [applyAction, clock, session, sessionSeed],
+    [applyAction, clock, session, sessionSeed, stateRef],
   );
 
   const view: GameHostView =

@@ -265,8 +265,40 @@ if (SELF_TEST) {
     'docs/ARTEMIS_ANDROID_QA.md',
     'docs/ANDROID_AUTOMATION.md',
     'scripts/qa/README.md',
+    'scripts/qa/feature-map.json',
+    'scripts/qa/verify-app.mjs',
+    'scripts/qa/export-statecharts.mjs',
     'scripts/qa/validate-runtime-qa-contract.mjs',
   ].forEach(requireFile);
+
+  if (exists('scripts/qa/feature-map.json')) {
+    try {
+      const featureMap = JSON.parse(read('scripts/qa/feature-map.json'));
+      if (!Array.isArray(featureMap.features) || featureMap.features.length === 0) {
+        failures.push('scripts/qa/feature-map.json must declare a non-empty features array');
+      } else {
+        const routeIndexForMap = exists('apps/mobile/src/app')
+          ? buildRouteIndex(absolute('apps/mobile/src/app'))
+          : new Map();
+        for (const feature of featureMap.features) {
+          if (!feature.id || !feature.route || !feature.webPath) {
+            failures.push(`scripts/qa/feature-map.json entry missing id/route/webPath: ${JSON.stringify(feature)}`);
+            continue;
+          }
+          if (routeIndexForMap.size > 0 && !routeIndexForMap.has(feature.route)) {
+            failures.push(`scripts/qa/feature-map.json feature '${feature.id}' references missing route '${feature.route}'`);
+          }
+          for (const gameId of feature.canaryGameIds ?? []) {
+            if (!exists(`apps/mobile/src/games/${gameId}/game.json`)) {
+              failures.push(`scripts/qa/feature-map.json feature '${feature.id}' references missing canary game '${gameId}'`);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      failures.push(`unparseable scripts/qa/feature-map.json: ${error.message}`);
+    }
+  }
 
   requireText('docs/ARTEMIS_ANDROID_QA.md', 'D:\\Tools\\artemis');
   requireText('docs/ARTEMIS_ANDROID_QA.md', 'mobile_run_task');

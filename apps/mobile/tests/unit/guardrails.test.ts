@@ -122,5 +122,43 @@ describe('ESLint deterministic guardrails', () => {
       "import { getDb } from '../../db';\nexport const fn = getDb;\n",
     );
     assert.equal(hasRule(pureLogicRelativeDb, 'guardrails/module-boundaries'), true);
+
+    const domainImportsBrio = lintSnippet(
+      'src/rating/__synthetic.ts',
+      "import { useBrioTheme } from '@/brio/theme';\nexport const t = useBrioTheme;\n",
+    );
+    assert.equal(hasRule(domainImportsBrio, 'guardrails/module-boundaries'), true);
+
+    const componentImportsShellScreen = lintSnippet(
+      'src/components/__synthetic.ts',
+      "import { BrioTodayScreen } from '@/brio/screens/today-screen';\nexport const s = BrioTodayScreen;\n",
+    );
+    assert.equal(hasRule(componentImportsShellScreen, 'guardrails/module-boundaries'), true);
+  });
+
+  it('blocks raw timers and raw useEffect in new game and Brio screen files', () => {
+    const rawTimerInNewGame = lintSnippet(
+      'src/games/math-ratio-mix/__synthetic.tsx',
+      'export function run() { return setTimeout(() => {}, 10); }\n',
+    );
+    assert.equal(hasRule(rawTimerInNewGame, 'guardrails/no-raw-timers'), true);
+
+    const rawEffectInMigratedGame = lintSnippet(
+      'src/games/math-ratio-mix/screen.tsx',
+      "import { useEffect } from 'react';\nexport function S() { useEffect(() => {}, []); return null; }\n",
+    );
+    assert.equal(hasRule(rawEffectInMigratedGame, 'guardrails/no-raw-use-effect'), true);
+
+    const rawEffectInNewBrioScreen = lintSnippet(
+      'src/brio/screens/__synthetic.tsx',
+      "import { useEffect } from 'react';\nexport function S() { useEffect(() => {}, []); return null; }\n",
+    );
+    assert.equal(hasRule(rawEffectInNewBrioScreen, 'guardrails/no-raw-use-effect'), true);
+
+    const allowedEffectInGameHost = lintSnippet(
+      'src/components/game-host/__synthetic.ts',
+      "import { useEffect } from 'react';\nexport function useH() { useEffect(() => {}, []); }\n",
+    );
+    assert.equal(hasRule(allowedEffectInGameHost, 'guardrails/no-raw-use-effect'), false);
   });
 });

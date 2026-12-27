@@ -50,6 +50,26 @@ const REGISTRY = [
     positiveProbes: ['--help', '--self-test', '--check'],
   },
   {
+    script: 'scripts/validate-guardrail-budgets.mjs',
+    positiveProbes: ['--help', '--self-test', '--check'],
+  },
+  {
+    script: 'scripts/validate-markdown.mjs',
+    positiveProbes: ['--help', '--self-test', '--check'],
+  },
+  {
+    script: 'scripts/validate-budgets.mjs',
+    positiveProbes: ['--help', '--self-test', '--check'],
+  },
+  {
+    script: 'scripts/qa/verify-app.mjs',
+    positiveProbes: ['--help', '--self-test', '--list', '--check-map'],
+  },
+  {
+    script: 'scripts/qa/export-statecharts.mjs',
+    positiveProbes: ['--help', '--self-test', '--check'],
+  },
+  {
     script: 'scripts/validate-provenance.mjs',
     positiveProbes: ['--self-test'],
   },

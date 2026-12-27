@@ -126,7 +126,7 @@ jobs:
       - name: Restore ESLint cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         env:
-          LINT_KEY: ${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/eslint.config.js', 'apps/mobile/plugins/eslint-guardrails.js', 'scripts/comment-policy.cjs', '.agent/comment-budget.json') }}
+          LINT_KEY: ${{ hashFiles('apps/mobile/package-lock.json', 'apps/mobile/eslint.config.js', 'apps/mobile/plugins/eslint-guardrails.js', 'scripts/comment-policy.cjs', '.agent/comment-budget.json', '.agent/timer-budget.json', '.agent/effect-budget.json') }}
         with:
           path: apps/mobile/.expo/cache/eslint
           key: eslint-${{ runner.os }}-${{ env.LINT_KEY }}
@@ -143,6 +143,10 @@ jobs:
 
       - name: Web export build smoke
         run: npx expo export --platform web
+
+      - name: Validate static asset and web bundle budgets
+        working-directory: ${{ github.workspace }}
+        run: node scripts/validate-budgets.mjs --check --check-dist
 
       # Keep generated app bundles runner-local, including on failure.
 

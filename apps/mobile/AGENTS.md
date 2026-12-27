@@ -59,19 +59,20 @@ Follow this exact order when adding or updating a mini-game's metadata or cover 
    node scripts/validate-provenance.mjs --check
    ```
 
-## Deterministic ESLint Guardrails & Comment Ratchet
+## Deterministic ESLint Guardrails & Monotonic Ratchets
 
-`apps/mobile/eslint.config.js` and `apps/mobile/plugins/eslint-guardrails.js` (sharing `scripts/comment-policy.cjs` with `scripts/validate-comments.mjs`) deterministically enforce the comment allowlist, escape-hatch and guardrail-suppression bans, `@typescript-eslint/no-explicit-any`, `no-console`, offline-first network bans, deterministic RNG (`createRng` across games, SDK, and core domain engines), pure game-logic wall-clock bans (`Date.now()`/`new Date()`), canonical `expo-sqlite` adapter boundaries, ADR-0008 Skia bans, alias + relative module boundaries, and zero-sleep test rules — regression-tested in `apps/mobile/tests/unit/guardrails.test.ts`. Every non-provenance file has a hard budget of `0`; only untouched provenance-protected challenge-identity files remain in `.agent/comment-budget.json`. Run `node scripts/validate-comments.mjs --ratchet` after cleaning comments during a versioned gameplay edit (see root `AGENTS.md`).
+`apps/mobile/eslint.config.js` and `apps/mobile/plugins/eslint-guardrails.js` (sharing `scripts/comment-policy.cjs` with `scripts/validate-comments.mjs`) deterministically enforce the comment allowlist, escape-hatch and guardrail-suppression bans, `@typescript-eslint/no-explicit-any`, `no-console`, offline-first network bans, deterministic RNG (`createRng` across games, SDK, and core domain engines), pure game-logic wall-clock bans (`Date.now()`/`new Date()`), canonical `expo-sqlite` adapter boundaries, ADR-0008 Skia bans, full-`src/` `guardrails/module-boundaries` DAG, `guardrails/no-raw-timers` (`.agent/timer-budget.json`), `guardrails/no-raw-use-effect` (`.agent/effect-budget.json` — use `useStudioReducer`/`useStudioSessionFinalize`/`useStudioFeedbackMotion`/`useStudioTutorialAutoOpen`/`useWebKeydown` from `@/components/game-host`), and zero-sleep test rules — regression-tested in `apps/mobile/tests/unit/guardrails.test.ts`. Run `node scripts/validate-comments.mjs --ratchet` or `node scripts/validate-guardrail-budgets.mjs --ratchet` after burning down legacy debt.
 
 ## Fast Local Commands & Windows Notes
 
 Run from the repository root unless noted (Node 22 per `.nvmrc`):
 
 ```bash
-node scripts/check-fast.mjs                                # 13 hermetic repo validators incl. validate-comments
+node scripts/check-fast.mjs                                # 17 hermetic repo validators (19 with --all)
 node scripts/check-fast.mjs --file <path>                  # impact plan + comment check + targeted ESLint
 node scripts/validate-comments.mjs --ratchet               # permanently lower .agent/comment-budget.json after cleanup
-npm --prefix apps/mobile test                              # Tier 1 fast inner-loop suite (<1s warm)
+node scripts/validate-guardrail-budgets.mjs --ratchet      # permanently lower .agent/timer-budget.json & .agent/effect-budget.json
+npm --prefix apps/mobile test                              # Tier 1 fast inner-loop suite (incl. all-94-game PBT)
 npm --prefix apps/mobile run test:smoke                    # Tier 2 milestone smoke suite (SQLite/backup)
 npm --prefix apps/mobile run typecheck                     # incremental tsc --noEmit (~4.9s warm)
 npm --prefix apps/mobile run lint                          # expo lint + local ESLint guardrails

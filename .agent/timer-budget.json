@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "note": "Monotonic raw-timer ratchet for src/games/** and src/brio/**. Every unlisted file has hard budget 0; use useGameTimeout/useGameInterval/useGameDeadlineTimeout.",
+  "files": {
+    "apps/mobile/src/brio/components.tsx": 2,
+    "apps/mobile/src/brio/game-cartridge-tile.tsx": 3,
+    "apps/mobile/src/brio/game-previews.tsx": 1,
+    "apps/mobile/src/brio/screens/blitz-screen.tsx": 2,
+    "apps/mobile/src/games/attention-sustained-vigilance/components/tutorial.tsx": 2,
+    "apps/mobile/src/games/attention-sustained-vigilance/screen.tsx": 1,
+    "apps/mobile/src/games/attention-symbol-tracker/components/tutorial.tsx": 1,
+    "apps/mobile/src/games/attention-symbol-tracker/screen.tsx": 3,
+    "apps/mobile/src/games/attention-visual-search/screen.tsx": 2,
+    "apps/mobile/src/games/flexibility-card-sort/screen.tsx": 2,
+    "apps/mobile/src/games/flexibility-color-stroop/screen.tsx": 1,
+    "apps/mobile/src/games/flexibility-must-sort/screen.tsx": 1,
+    "apps/mobile/src/games/language-brevity-trim/screen.tsx": 2,
+    "apps/mobile/src/games/logic-deduction-table/screen.tsx": 2,
+    "apps/mobile/src/games/math-fast-math/screen.tsx": 4,
+    "apps/mobile/src/games/math-value-ordering/screen.tsx": 3,
+    "apps/mobile/src/games/memory-grid-recall/components/tutorial.tsx": 2,
+    "apps/mobile/src/games/memory-grid-recall/screen.tsx": 1,
+    "apps/mobile/src/games/memory-nback-pulse/screen.tsx": 2,
+    "apps/mobile/src/games/memory-prospective-cue/screen.tsx": 1,
+    "apps/mobile/src/games/memory/components/tutorial.tsx": 1,
+    "apps/mobile/src/games/spatial-fold-match/components/tutorial.tsx": 1,
+    "apps/mobile/src/games/spatial-mirror-mosaic/screen.tsx": 1,
+    "apps/mobile/src/games/speed-order-sweep/components/round-window.tsx": 1,
+    "apps/mobile/src/games/speed-order-sweep/screen.tsx": 3
+  }
+}

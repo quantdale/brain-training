@@ -13,6 +13,9 @@ const MOBILE_LINT_EXT_RE = /\.(?:ts|tsx|js|mjs|cjs)$/;
 const DEFAULT_CHECKS = [
   { name: 'validate-provenance', args: ['scripts/validate-provenance.mjs', '--check'] },
   { name: 'validate-comments', args: ['scripts/validate-comments.mjs', '--check'] },
+  { name: 'validate-guardrail-budgets', args: ['scripts/validate-guardrail-budgets.mjs', '--check'] },
+  { name: 'validate-markdown', args: ['scripts/validate-markdown.mjs', '--check'] },
+  { name: 'validate-budgets', args: ['scripts/validate-budgets.mjs', '--check'] },
   { name: 'validate-offline', args: ['scripts/validate-offline.mjs', '--check'] },
   { name: 'generate-spec-store', args: ['scripts/generate-spec-store.mjs', '--check'] },
   { name: 'generate-emblems', args: ['scripts/artwork/generate-emblems.mjs', '--check'] },
@@ -20,6 +23,7 @@ const DEFAULT_CHECKS = [
   { name: 'generate-sfx', args: ['scripts/audio/generate-sfx.mjs', '--check'] },
   { name: 'generate-game-registry', args: ['scripts/generate-game-registry.mjs', '--check'] },
   { name: 'validate-runtime-qa-contract', args: ['scripts/qa/validate-runtime-qa-contract.mjs'] },
+  { name: 'export-statecharts', args: ['scripts/qa/export-statecharts.mjs', '--check'] },
   { name: 'validate-workflows', args: ['scripts/validate-workflows.mjs'] },
   { name: 'validate-task-ownership', args: ['scripts/validate-task-ownership.cjs'] },
   { name: 'validate-affected', args: ['scripts/validate-affected.mjs', '--check-sync'] },

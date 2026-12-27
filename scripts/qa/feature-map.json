@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "description": "Unified runtime verification Feature Map (what features exist -> how users reach them -> what proves they work). Shared by headless Web Playwright verification and Android ARTEMIS journeys.",
+  "viewports": [
+    { "name": "phone-standard", "width": 390, "height": 844 },
+    { "name": "phone-compact", "width": 360, "height": 640 }
+  ],
+  "features": [
+    {
+      "id": "tab-quest",
+      "name": "Quest (Home Dashboard)",
+      "route": "(tabs)/index",
+      "webPath": "/",
+      "deepLink": "braintraining://(tabs)",
+      "entryTestId": "tab-home",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow",
+        "primary-workout-cta-visible-above-dock"
+      ]
+    },
+    {
+      "id": "tab-blitz",
+      "name": "Blitz (Quick Play)",
+      "route": "(tabs)/flow",
+      "webPath": "/flow",
+      "deepLink": "braintraining://(tabs)/flow",
+      "entryTestId": "tab-flow",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow"
+      ]
+    },
+    {
+      "id": "tab-worlds",
+      "name": "Worlds (94-Game Catalog)",
+      "route": "(tabs)/games",
+      "webPath": "/games",
+      "deepLink": "braintraining://(tabs)/games",
+      "entryTestId": "tab-games",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow",
+        "zero-broken-cover-images",
+        "catalog-count-matches-registry"
+      ]
+    },
+    {
+      "id": "tab-atlas",
+      "name": "Atlas (Progress & Skill Rating)",
+      "route": "(tabs)/progress",
+      "webPath": "/progress",
+      "deepLink": "braintraining://(tabs)/progress",
+      "entryTestId": "tab-progress",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow",
+        "skill-rating-surface-renders"
+      ]
+    },
+    {
+      "id": "tab-camp",
+      "name": "Camp (Settings & Profile)",
+      "route": "(tabs)/profile",
+      "webPath": "/profile",
+      "deepLink": "braintraining://(tabs)/profile",
+      "entryTestId": "tab-profile",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow"
+      ]
+    },
+    {
+      "id": "game-session-lifecycle",
+      "name": "Playable Game Session (Tutorial -> Intro -> Play -> Pause -> Resume -> Results)",
+      "route": "game/[id]",
+      "webPath": "/game/math-ratio-mix",
+      "deepLink": "braintraining://game/math-ratio-mix",
+      "canaryGameIds": [
+        "math-ratio-mix",
+        "speed-vowel-sprint",
+        "flexibility-card-sort",
+        "attention-flanker-arrows"
+      ],
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow",
+        "pause-overlay-obscures-challenge",
+        "results-persist-across-reload"
+      ]
+    },
+    {
+      "id": "data-management",
+      "name": "Data Management (Local Backup & Restore)",
+      "route": "data-management",
+      "webPath": "/data-management",
+      "deepLink": "braintraining://data-management",
+      "proofs": [
+        "zero-console-errors",
+        "zero-horizontal-overflow"
+      ]
+    }
+  ]
+}

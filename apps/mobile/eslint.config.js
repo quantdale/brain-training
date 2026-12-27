@@ -147,6 +147,9 @@ module.exports = defineConfig([
     },
     rules: {
       "guardrails/no-slop-comments": "error",
+      "guardrails/module-boundaries": "error",
+      "guardrails/no-raw-timers": "error",
+      "guardrails/no-raw-use-effect": "error",
       "no-debugger": "error",
       "no-eval": "error",
       "no-implied-eval": "error",

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "note": "Deterministic static asset and web bundle ceilings (bytes). Lower ceilings as assets are optimized; CI fails on silent bloat.",
+  "assets": {
+    "gameCoversPng": {
+      "dir": "apps/mobile/assets/game-covers",
+      "ext": ".png",
+      "maxTotalBytes": 1200000,
+      "maxFileBytes": 32768
+    },
+    "worldArtwork": {
+      "dir": "apps/mobile/assets/world",
+      "ext": "*",
+      "maxTotalBytes": 9200000,
+      "maxFileBytes": 950000
+    },
+    "sfxAudio": {
+      "dir": "apps/mobile/assets/sfx",
+      "ext": ".wav",
+      "maxTotalBytes": 160000,
+      "maxFileBytes": 32768
+    },
+    "emblemArtwork": {
+      "dir": "apps/mobile/assets/artwork",
+      "ext": ".png",
+      "maxTotalBytes": 160000,
+      "maxFileBytes": 32768
+    }
+  },
+  "webDist": {
+    "dir": "apps/mobile/dist",
+    "maxJsBytes": 14000000,
+    "maxCssBytes": 250000
+  }
+}

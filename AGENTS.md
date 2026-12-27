@@ -30,13 +30,14 @@ The repository, code, and Git history outrank remembered chat context.
 All fast validators are zero-dependency Node scripts that work identically from the repository root or `apps/mobile`:
 
 ```bash
-node scripts/check-fast.mjs                         # 13 hermetic repo validators incl. validate-comments (CWD-independent)
+node scripts/check-fast.mjs                         # 17 hermetic repo validators incl. comments, budgets, markdown, statecharts
 node scripts/check-fast.mjs --file <path>           # strict impact-map plan + comment check + targeted ESLint
-node scripts/check-fast.mjs --all                   # 13 default checks + secret scan + CLI contracts
+node scripts/check-fast.mjs --all                   # 17 default checks + secret scan + CLI contracts (19 total)
 node scripts/validate-comments.mjs --check          # enforce comment allowlist + monotonic .agent/comment-budget.json
 node scripts/validate-comments.mjs --ratchet        # permanently lower .agent/comment-budget.json after cleaning comments
+node scripts/validate-guardrail-budgets.mjs --ratchet # permanently lower .agent/timer-budget.json & .agent/effect-budget.json
 node scripts/validate-affected.mjs --strict <paths...> # strict impact-map coverage check (exit 1 on unmatched)
-npm --prefix apps/mobile test                       # Tier 1 fast inner-loop suite (<1s warm, pure in-memory)
+npm --prefix apps/mobile test                       # Tier 1 fast inner-loop suite (pure in-memory, incl. all-94-game PBT)
 npm --prefix apps/mobile run test:smoke             # Tier 2 milestone smoke suite (SQLite migrations/tx/backup)
 npm --prefix apps/mobile run typecheck              # incremental tsconfig.json (~4.9s warm)
 npm --prefix apps/mobile run lint                   # expo lint + deterministic guardrails (apps/mobile/eslint.config.js)

@@ -1,6 +1,6 @@
 # Game SDK Contract — Bootstrap Requirements
 
-**Status:** implemented — see "Concrete TypeScript API" below for the live contracts (`apps/mobile/src/sdk/`), used by all 30 catalog games (22 classic + 8 studio). The "Phase 1" label is historical; rating/progression shipped outside the SDK hook seam (see "Scoring pipeline"). The requirements in this section remain binding.
+**Status:** implemented — see "Concrete TypeScript API" below for the live contracts (`apps/mobile/src/sdk/`), used by all 94 active catalog games (22 classic + 72 studio). The "Phase 1" label is historical; rating/progression shipped outside the SDK hook seam (see "Scoring pipeline"). The requirements in this section remain binding.
 
 Every production game must integrate through the shared SDK rather than reinventing cross-cutting infrastructure.
 
@@ -120,7 +120,7 @@ Games do not write this packing themselves: the per-game `versionToNumber` expor
 Catalog games under `apps/mobile/src/games/<id>/` follow one of two layouts:
 
 - **Classic layout (22 games):** `difficulty.ts`, `generator.ts`, `reducer.ts`, `scoring.ts`, `session.ts`, `types.ts`, `versions.ts`, `game.json`, `index.ts`, `screen.tsx` (plus optional `content/` and `components/`).
-- **Studio layout (8 games):** `engine.ts` (consolidates generation, difficulty, and scoring), `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed sessions through `src/components/game-host/studio-persist.ts`.
+- **Studio layout (72 games):** `engine.ts` (consolidates generation, difficulty, and scoring), `game.json`, `index.ts`, `screen.tsx`, `versions.ts`, persisting completed sessions through `src/components/game-host/studio-persist.ts` and sharing session/timer/tutorial/persistence orchestration via `useStudioGameRunner` (`src/components/game-host/studio-runner.ts`).
 
 Both layouts require `game.json` (`gameVersion`, `generatorVersion`, `contentVersion`) and `versions.ts` (`SCORING_VERSION`, `versionToNumber`). `node scripts/validate-provenance.mjs --check` validates packed SQLite versions for every game and requires a strictly increasing version bump when any challenge-identity file (classic `generator.ts`, `difficulty.ts`, `scoring.ts`, `content/*`, `content-validation.ts`; studio `engine.ts`; or any local file transitively imported by them) changes.
 

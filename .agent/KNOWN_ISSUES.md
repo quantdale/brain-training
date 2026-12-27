@@ -1,10 +1,10 @@
 # Known Issues
 
-> **FORMALLY PARKED (2026-12-21, post-Campaign 1).** Campaign `081-daily-ritual-trust-rescue` is closed in terminal `VALIDATED` state. Full parking record and resumption procedure live in [`docs/PARKED.md`](../docs/PARKED.md).
+> **Status: VALIDATED (2026-12-27, post-Campaign 090 — 94 active games + 20 retired tombstones).** Campaign `090-catalog-expansion-16-games-wave2` is closed in terminal `VALIDATED` state. Full operational status and resumption procedure live in [`docs/PARKED.md`](../docs/PARKED.md).
 
-## Open & standing operational items (2026-12-21)
+## Open & standing operational items (2026-12-27)
 
-- **Product development formally parked post-Campaign 1.** Proposed Campaign 2 (3-tab IA collapse, Warm Keepsakes / Daily Stamp Archive, coin/XP/cosmetic UI purge, unified 3 AM DB calendar rollover) is **not active** and awaits explicit owner approval.
+- **Proposed Campaign 2 awaits explicit owner approval.** Product IA changes (3-tab IA collapse, Warm Keepsakes / Daily Stamp Archive, coin/XP/cosmetic UI purge, unified 3 AM DB calendar rollover) remain deferred until explicitly activated.
 - **Unvalidated hardware & accessibility surfaces:** Native iOS (simulator and physical), physical Android ARM64, TalkBack/VoiceOver, and physical-device audio/haptics/60–120 FPS smoothness remain **NOT VALIDATED** (Campaign 1 verified Expo Web and headless Native Android AVD `change7api35` only).
 - **Deferred minor UX/QA polish items (proposed Campaign 2):**
   - Unified 3 AM rollover inside DB-level daily-calendar queries (Compassionate Rhythm UI uses 3 AM; DB queries still use midnight).

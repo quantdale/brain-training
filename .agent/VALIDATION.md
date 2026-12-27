@@ -1,6 +1,19 @@
 # Validation Ledger
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 090).** Campaign `090-catalog-expansion-16-games-wave2` is closed in terminal `VALIDATED` state (`GOVERNANCE.activeCampaign = null`).
+> **Status: VALIDATED (2026-12-27, post-Campaign 090 + Agent-Native Engineering Harness Upgrade).** Campaign `090-catalog-expansion-16-games-wave2` is closed in terminal `VALIDATED` state (`GOVERNANCE.activeCampaign = null`).
+
+## Agent-Native Harness & Verification Upgrade — 2026-12-27
+
+| Check | Result |
+| --- | --- |
+| `node scripts/check-fast.mjs --all` | **PASS** (exit 0) — **19/19 hermetic checks** (`validate-provenance` 0 drift, `validate-comments`, `validate-guardrail-budgets` timers=45 / effects=537, `validate-markdown`, `validate-budgets`, `validate-offline`, `generate-spec-store`, `generate-emblems`, `validate-repo-state`, `generate-sfx`, `generate-game-registry`, `validate-runtime-qa-contract` incl. `feature-map.json`, `export-statecharts`, `validate-workflows`, `validate-task-ownership`, `validate-affected --check-sync`, `validate-expo-alignment`, `validate-secrets`, `validate-cli-contracts`) |
+| Tier 1 unit + property-based suite (`npm --prefix apps/mobile test`) | **PASS** (exit 0) — **60 tests (12 files) in 6.29s** — includes **100% all-94-game deterministic property-based harness** (`66` standard Studio + `6` legacy Studio + `22` Classic + `200`-trial adaptive staircase PBT), `550`-trial SDK/domain PBT (`SessionLifecycle`, `packVersion/unpackVersion`, `seen-items` LRU), and expanded ESLint guardrail regression tests |
+| Tier 2 SQLite smoke suite (`npm --prefix apps/mobile run test:smoke`) | **PASS** (exit 0) — **6 tests (4 files) in 0.49s** |
+| Typecheck (`npm --prefix apps/mobile run typecheck`) | **PASS** (exit 0) — 0 errors |
+| Lint (`npm --prefix apps/mobile run lint` & `cd apps/mobile && npx eslint plugins scripts`) | **PASS** (exit 0) — 0 errors, 0 warnings across all source, plugin, and script files (enforcing `guardrails/no-slop-comments`, full-`src/` `guardrails/module-boundaries`, `guardrails/no-raw-timers`, and `guardrails/no-raw-use-effect`) |
+| Web production bundle smoke (`npm --prefix apps/mobile run build:web`) + dist budgets (`node scripts/validate-budgets.mjs --check --check-dist`) | **PASS** (exit 0) — 3,961 modules exported; JS `10,323,539 B` (`<= 14 MB`), CSS `598 B`, 94 game covers `1,030,820 B`, world artwork `9,136,390 B` |
+| OpenSpec strict validation (`npx --yes @fission-ai/openspec@1.9.0 validate --all --strict`) | **PASS** (exit 0) — **229 passed, 0 failed (229 items)** |
+| Native Android AVD / iOS runtime / TalkBack / VoiceOver / physical device | **NOT VALIDATED** in this harness pass |
 
 ## Campaign 090 Verification (16-Game Catalog Expansion Wave 2, 78 → 94 Active Games) — 2026-12-27
 

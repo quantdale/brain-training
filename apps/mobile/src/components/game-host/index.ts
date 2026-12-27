@@ -15,3 +15,17 @@ export { useGameDeadlineTimeout, useGameInterval, useGameTimeout } from './timer
 export type { TimerRegistrationToken } from './timers';
 
 export { createSessionId, randomSeed, resolveSessionSeed } from './session-identity';
+
+export {
+  useStudioFeedbackMotion,
+  useStudioReducer,
+  useStudioSessionFinalize,
+  useStudioTutorialAutoOpen,
+  useWebKeydown,
+} from './studio-runner';
+export type {
+  StudioFeedbackMotion,
+  StudioFeedbackMotionOptions,
+  StudioReducerResult,
+  StudioSessionFinalizeOptions,
+} from './studio-runner';

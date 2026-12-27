@@ -72,8 +72,11 @@ function pushRecord(record: PerfRecord): void {
 }
 
 function emitPerfRecord(record: PerfRecord): void {
-  // INVARIANT: Suppress stdout under Jest to avoid test log noise while still recording into the in-process ring buffer.
-  if (process.env.JEST_WORKER_ID !== undefined) {
+  // INVARIANT: Suppress stdout under automated test runners to avoid log noise while keeping the in-process ring buffer populated.
+  if (
+    process.env.NODE_TEST_CONTEXT !== undefined ||
+    process.env.PERF_SILENT === '1'
+  ) {
     return;
   }
   console.log(`[perf] ${JSON.stringify(record)}`);

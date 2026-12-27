@@ -1,15 +1,12 @@
 import { Check, Flame, FlaskConical, Timer, X } from 'lucide-react-native';
 import {
   useCallback,
-  useEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
 } from 'react';
 import {
   Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -27,12 +24,14 @@ import {
   useGameInterval,
   useGameSession,
   useGameTimeout,
+  useStudioFeedbackMotion,
+  useStudioReducer,
+  useStudioSessionFinalize,
+  useStudioTutorialAutoOpen,
+  useWebKeydown,
   type GameHostView,
 } from '@/components/game-host';
-import {
-  persistStudioGameSession,
-  type StudioSessionPersistence,
-} from '@/components/game-host/studio-persist';
+import { type StudioSessionPersistence } from '@/components/game-host/studio-persist';
 import {
   QaPanelShell,
   StatRow,
@@ -876,24 +875,10 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
   const reducedMotion = usePrefersReducedMotion();
   const goBack = useSafeBack('/games');
 
-  const [state, dispatch] = useReducer(
+  const { state, stateRef, dispatch, applyAction } = useStudioReducer(
     potionRatioReducer,
-    undefined,
     createInitialPotionRatioState,
   );
-
-  const stateRef = useRef(state);
-  useEffect(() => {
-    stateRef.current = state;
-  });
-
-  const applyAction = useCallback((action: Parameters<typeof potionRatioReducer>[1]) => {
-    const current = stateRef.current;
-    const next = potionRatioReducer(current, action);
-    stateRef.current = next;
-    dispatch(action);
-    return next === current ? null : next;
-  }, []);
 
   const session = useGameSession({
     gameId: GAME_ID,
@@ -912,73 +897,26 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     [tutorialStore],
   );
 
-  const [cardScale] = useState(() => new Animated.Value(1));
-  const [shakeX] = useState(() => new Animated.Value(0));
-
   const currentRound: PotionRatioRound | null = state.rounds[state.roundIndex] ?? null;
   const inSession = state.phase === 'playing' || state.phase === 'feedback';
 
-  useEffect(() => {
-    if (state.phase !== 'playing' || reducedMotion) {
-      cardScale.setValue(1);
-      return;
-    }
-    cardScale.setValue(0.96);
-    const anim = Animated.spring(cardScale, {
-      toValue: 1,
-      stiffness: 420,
-      damping: 22,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [cardScale, reducedMotion, state.phase, state.roundIndex]);
+  const { cardScale, shakeX } = useStudioFeedbackMotion({
+    activePlaying: state.phase === 'playing',
+    roundTrigger: state.roundIndex,
+    shouldShake:
+      state.phase === 'feedback' &&
+      Boolean(state.lastFeedback) &&
+      state.lastFeedback?.kind !== 'correct',
+    shakeTrigger: state.lastFeedback,
+    reducedMotion,
+    initialScale: 0.96,
+    stiffness: 420,
+    damping: 22,
+  });
 
-  useEffect(() => {
-    if (
-      state.phase !== 'feedback' ||
-      !state.lastFeedback ||
-      state.lastFeedback.kind === 'correct' ||
-      reducedMotion
-    ) {
-      shakeX.setValue(0);
-      return;
-    }
-    const anim = Animated.sequence([
-      Animated.timing(shakeX, {
-        toValue: -7,
-        duration: 45,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: 7,
-        duration: 60,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: -4,
-        duration: 50,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeX, {
-        toValue: 0,
-        duration: 45,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    ]);
-    anim.start();
-    return () => anim.stop();
-  }, [reducedMotion, shakeX, state.lastFeedback, state.phase]);
-
-  useEffect(() => {
-    if (tutorial.shouldShowTutorial(GAME_ID)) {
-      dispatch({ type: 'tutorial-open' });
-    }
-  }, [tutorial]);
+  useStudioTutorialAutoOpen(tutorial, GAME_ID, () => {
+    dispatch({ type: 'tutorial-open' });
+  });
 
   useGameInterval(
     state.phase === 'playing' && !state.paused,
@@ -1019,32 +957,20 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
     [state.config, state.forcedNormalized, state.stats],
   );
 
-  useEffect(() => {
-    if (
-      state.phase !== 'results' ||
-      state.sessionId === null ||
-      state.startedAtMs === null ||
-      !session.claimFinalize()
-    ) {
-      return;
-    }
-
-    session.completeIfActive();
-    const activeDurationMs = session.elapsedMs();
-    const pausedDurationMs = session.pausedDurationMs();
-    const { startedAtMs, completedAtMs } = session.completionWallClock(state.startedAtMs);
-    const sessionId = state.sessionId;
-    const finalSummary = computeSessionSummary(
-      state.stats,
-      state.config,
-      state.forcedNormalized,
-    );
-
-    dispatch({ type: 'persist-started' });
-
-    void persistStudioGameSession(
-      {
-        sessionId,
+  useStudioSessionFinalize({
+    shouldFinalize: state.phase === 'results',
+    sessionId: state.sessionId,
+    startedAtMs: state.startedAtMs,
+    session,
+    persister: props.persistSession,
+    buildPayload: (timing) => {
+      const finalSummary = computeSessionSummary(
+        state.stats,
+        state.config,
+        state.forcedNormalized,
+      );
+      return {
+        ...timing,
         gameId: GAME_ID,
         gameVersion: GAME_VERSION,
         generatorVersion: GENERATOR_VERSION,
@@ -1074,14 +1000,12 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
           settledAdaptiveLevel: state.difficulty === 'adaptive' ? state.staircase.level : null,
           forced: state.forced,
         },
-        startedAtMs,
-        completedAtMs,
-        activeDurationMs,
-        pausedDurationMs,
-      },
-      props.persistSession,
-    ).then((outcome) => {
-      if (!session.isCurrentSession(sessionId)) return;
+      };
+    },
+    onPersistStarted: () => {
+      dispatch({ type: 'persist-started' });
+    },
+    onPersistSettled: (outcome) => {
       if (outcome.ok) {
         dispatch({
           type: 'persist-succeeded',
@@ -1095,21 +1019,8 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
           error: outcome.error ?? 'Unable to save session',
         });
       }
-    });
-  }, [
-    props.persistSession,
-    session,
-    state.config,
-    state.difficulty,
-    state.forced,
-    state.forcedNormalized,
-    state.phase,
-    state.seed,
-    state.sessionId,
-    state.staircase.level,
-    state.startedAtMs,
-    state.stats,
-  ]);
+    },
+  });
 
   const handleStart = useCallback(() => {
     const current = stateRef.current;
@@ -1127,7 +1038,7 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
         seed,
       });
     });
-  }, [applyAction, clock, session, sessionSeed]);
+  }, [applyAction, clock, session, sessionSeed, stateRef]);
 
   const handlePause = useCallback(() => {
     session.requestPause();
@@ -1157,41 +1068,35 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
         liveAudioHaptics.feedback('wrong');
       }
     },
-    [applyAction, clock, session],
+    [applyAction, clock, session, stateRef],
   );
 
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    if (state.phase !== 'playing' || state.paused) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const idx =
-        event.key === '1'
-          ? 0
-          : event.key === '2'
-            ? 1
-            : event.key === '3'
-              ? 2
-              : event.key === '4'
-                ? 3
-                : -1;
-      if (idx >= 0) {
-        event.preventDefault();
-        handleOptionSelect(idx);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleOptionSelect, state.paused, state.phase]);
+  useWebKeydown(state.phase === 'playing' && !state.paused, (event) => {
+    const idx =
+      event.key === '1'
+        ? 0
+        : event.key === '2'
+          ? 1
+          : event.key === '3'
+            ? 2
+            : event.key === '4'
+              ? 3
+              : -1;
+    if (idx >= 0) {
+      event.preventDefault();
+      handleOptionSelect(idx);
+    }
+  });
 
   const handleOpenTutorial = useCallback(() => {
     tutorial.requestReplay(GAME_ID);
     dispatch({ type: 'tutorial-open' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleCompleteTutorial = useCallback(() => {
     tutorial.complete(GAME_ID);
     dispatch({ type: 'tutorial-close' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleSkipTutorial = useCallback(() => {
     if (isDevBuild()) {
@@ -1200,7 +1105,7 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
       tutorial.complete(GAME_ID);
     }
     dispatch({ type: 'tutorial-close' });
-  }, [tutorial]);
+  }, [dispatch, tutorial]);
 
   const handleForceComplete = useCallback(
     (outcome: 'win' | 'lose') => {
@@ -1220,7 +1125,7 @@ export default function PotionRatioScreen(props: PotionRatioScreenProps = {}) {
       }
       applyAction({ type: 'force-complete', outcome });
     },
-    [applyAction, clock, session, sessionSeed],
+    [applyAction, clock, session, sessionSeed, stateRef],
   );
 
   const view: GameHostView =

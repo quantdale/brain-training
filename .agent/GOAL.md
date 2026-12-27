@@ -2,9 +2,9 @@
 
 ## Current status — read this first
 
-> **FORMALLY PARKED (2026-12-21, post-Campaign 1).** Campaign `081-daily-ritual-trust-rescue` (Phases 1A, 1B, 1C + closeout verification) is **COMPLETE and VALIDATED**, and `GOVERNANCE.activeCampaign` is `null`. Do **not** start Campaign 2 or any successor campaign without explicit owner authorization. Read [`docs/PARKED.md`](../docs/PARKED.md) for current state, verified baseline (30 active games + 20 retired tombstones), outstanding limitations, and the resumption procedure.
+> **Status: VALIDATED (2026-12-27, post-Campaign 090).** Campaign `090-catalog-expansion-16-games-wave2` (**94 active games + 20 retired tombstones**) is **COMPLETE and VALIDATED**, and `GOVERNANCE.activeCampaign` is `null`. Do **not** start Proposed Campaign 2 without explicit owner authorization. Read [`docs/PARKED.md`](../docs/PARKED.md) for operational status, outstanding limitations, and the resumption procedure.
 
-**Active campaign:** none *(last campaign: `081-daily-ritual-trust-rescue`, status: `VALIDATED`)*. Live execution state lives in `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
+**Active campaign:** none *(last campaign: `090-catalog-expansion-16-games-wave2`, status: `VALIDATED`)*. Live execution state lives in `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
 
 ## Ultimate product goal
 

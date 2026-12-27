@@ -61,6 +61,33 @@ jobs:
           fi
           COMMENT_BUDGET_BASE_REF="$base" node scripts/validate-comments.mjs --check
 
+      - name: Validate timer and useEffect monotonic ratchets
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          node scripts/validate-guardrail-budgets.mjs --self-test
+          base="$EVENT_BEFORE"
+          if ! git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1; then
+            base="$PR_BASE_SHA"
+          fi
+          if ! git rev-parse --verify "${base}^{commit}" >/dev/null 2>&1; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          GUARDRAIL_BUDGET_BASE_REF="$base" node scripts/validate-guardrail-budgets.mjs --check
+
+      - name: Validate Markdown hygiene, static budgets, and statecharts
+        run: |
+          node scripts/validate-markdown.mjs --self-test
+          node scripts/validate-markdown.mjs --check
+          node scripts/validate-budgets.mjs --self-test
+          node scripts/validate-budgets.mjs --check
+          node scripts/qa/verify-app.mjs --self-test
+          node scripts/qa/verify-app.mjs --check-map
+          node scripts/qa/export-statecharts.mjs --self-test
+          node scripts/qa/export-statecharts.mjs --check
+
       # Shell-hygiene guard for the `yes |` SIGPIPE / `|| true` masking
       # failure class that red-flagged the Android release gate (campaign 021).
       # Self-test first so the guard itself cannot silently regress.
