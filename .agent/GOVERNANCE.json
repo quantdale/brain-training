@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "canonicalBranch": "main",
   "activeCampaign": null,
-  "lastCampaign": "090-catalog-expansion-16-games-wave2",
+  "lastCampaign": "091-adaptive-ui-refinement",
   "lastCampaignStatus": "VALIDATED",
-  "lastCampaignVerdict": "CAMPAIGN_090_VALIDATED_94_GAMES",
+  "lastCampaignVerdict": "CAMPAIGN_091_VALIDATED_WEB_NATIVE_RUNTIME_UNVERIFIED",
   "hardening": {
     "automaticFullHardening": false,
     "criticalHighRepairRequired": true

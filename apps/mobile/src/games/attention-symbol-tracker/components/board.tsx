@@ -29,6 +29,7 @@ export const Board = memo(function Board({
     <View
       style={styles.grid}
       testID={testID}
+      role="group"
       accessibilityLabel="Symbol Tracker board"
     >
       {Array.from({ length: gridSize }, (_, index) => (

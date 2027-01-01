@@ -32,15 +32,14 @@ export default function NotFoundScreen() {
           testID="not-found-message"
           style={styles.message}
         >
-          This screen does not exist. Return to Home to continue training.
+          This link doesn’t lead to a training screen.
         </ThemedText>
         <Button
-          label="Back to Home"
+          label="Back to Quest"
           variant="primary"
           size="md"
           testID="not-found-home-button"
-          accessibilityLabel="Back to Home"
-          accessibilityHint="Returns to the training Home screen"
+          accessibilityLabel="Back to Quest"
           onPress={() => router.replace('/')}
           style={styles.button}
         />

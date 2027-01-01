@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { plural } from "@/analytics/format";
 import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
+import { announce } from "@/components/a11y";
 import { ScreenShell } from "@/components/screen-shell";
 import { DEVICE_BACKUP_NOTE } from "@/components/shell/privacy";
 import { ConfirmButton } from "@/components/settings/confirm-button";
@@ -147,7 +148,8 @@ export default function DataManagementScreen() {
   const preview = previewSnapshot?.result ?? null;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [messageTarget, setMessageTarget] = useState<'export' | 'backups' | 'import' | 'wipe'>('export');
+  const [messageTarget, setMessageTarget] = useState<'export' | 'backups' | 'import' | 'wipe-export' | 'wipe'>('export');
+  const exportInFlightRef = useRef(false);
   const [wipeConfirm, setWipeConfirm] = useState("");
   const invalidatePreview = useCallback(() => {
     // SAFETY: Monotonic preview revision rejects stale async preview results even if text is edited and reverted.
@@ -165,6 +167,7 @@ export default function DataManagementScreen() {
     // SAFETY: Revoke preview and lossy-import consent synchronously on blur.
     return () => {
       invalidatePreview();
+      exportInFlightRef.current = false;
       setMessage(null);
       setWipeConfirm("");
     };
@@ -212,6 +215,7 @@ export default function DataManagementScreen() {
     retry: retryBackups,
   } = useDbData(loadSavedBackups, [refreshKey], [], {
     isEmpty: (names) => names.length === 0,
+    keepPreviousData: messageTarget === 'wipe-export' && !!message,
     label: 'data-management/backups',
   });
 
@@ -251,11 +255,17 @@ export default function DataManagementScreen() {
     [busy, refresh],
   );
 
-  const onExport = useCallback(async () => {
-    if (busy) return;
-    setMessageTarget('export');
+  const onExport = useCallback(async (target: 'export' | 'wipe-export') => {
+    if (busy || exportInFlightRef.current) return;
+    exportInFlightRef.current = true;
+    const report = (status: string) => {
+      if (!exportInFlightRef.current) return;
+      setMessage(status);
+      if (Platform.OS === 'ios') announce(status);
+    };
+    setMessageTarget(target);
     setBusy(true);
-    setMessage(null);
+    report("Creating backup…");
     setLastExportName(null);
     setExportText(null);
     try {
@@ -263,31 +273,30 @@ export default function DataManagementScreen() {
       const preferredName = backupName.trim() || defaultBackupName(new Date(), savedBackups);
       // SAFETY: Use saveNew so exports never overwrite existing backups, and share the committed filename.
       const name = await backupTransport.writeBackup(preferredName, text, { saveNew: true });
-      setExportText(text);
-      setLastExportName(name);
+      if (exportInFlightRef.current) {
+        setExportText(text);
+        setLastExportName(name);
+      }
       refresh();
+      const summary = target === 'export'
+        ? `Exported ${plural(envelope.data.gameSessions.length, "session")} and ${plural(envelope.data.currencyLedger.length, "ledger entry", "ledger entries")}. `
+        : "";
       if (isWeb) {
-        let downloaded = false;
-        try {
-          downloaded = await shareBackupFile(name);
-        } catch {
-          downloaded = false;
-        }
-        setMessage(
-          `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. ${
-            downloaded
-              ? `Downloaded ${name} and saved in this browser.`
-              : `Saved in this browser as ${name}.`
-          }`,
-        );
+        const requested = await shareBackupFile(name).catch(() => false);
+        const location = typeof indexedDB === 'undefined'
+          ? `Backup “${name}” is temporary and will be lost on reload.`
+          : `Saved “${name}” in this browser.`;
+        const download = requested
+          ? "Download requested. Check your downloads before deleting data."
+          : "Download failed. Retry from Saved Backups before deleting data.";
+        report(`${summary}${location} ${download}`);
       } else {
-        setMessage(
-          `Exported ${envelope.data.gameSessions.length} sessions and ${envelope.data.currencyLedger.length} ledger entries. Saved on this phone as ${name}.`,
-        );
+        report(`${summary}Saved “${name}” in this app. Use Share in Saved Backups to keep a copy elsewhere.`);
       }
     } catch (e) {
-      setMessage(`Export failed: ${(e as Error).message}`);
+      report(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
+      exportInFlightRef.current = false;
       setBusy(false);
     }
   }, [backupName, busy, isWeb, refresh, savedBackups]);
@@ -304,8 +313,8 @@ export default function DataManagementScreen() {
       if (isWeb) {
         setMessage(
           shared
-            ? `Downloaded backup "${name}".`
-            : `Browser downloads aren't available here. Open "Advanced: JSON text" to copy "${name}".`,
+            ? `Download requested for “${name}”. Check your downloads.`
+            : "Browser downloads aren't available here.",
         );
       } else {
         setMessage(
@@ -357,6 +366,10 @@ export default function DataManagementScreen() {
       setMessage(null);
       try {
         await backupTransport.deleteBackup(name);
+        if (name === lastExportName) {
+          setLastExportName(null);
+          setExportText(null);
+        }
         refresh();
         setMessage(`Deleted saved backup "${name}".`);
       } catch (e) {
@@ -365,7 +378,7 @@ export default function DataManagementScreen() {
         setBusy(false);
       }
     },
-    [busy, refresh],
+    [busy, lastExportName, refresh],
   );
 
   const onLoadFromFile = useCallback(async () => {
@@ -418,20 +431,8 @@ export default function DataManagementScreen() {
         const result = await previewImport(getDb(), importText, mode);
         if (revision !== previewRevisionRef.current) return;
         setPreviewSnapshot({ text: importText, mode, revision, result });
-        if (!result.valid) {
-          setMessage(
-            `Preview rejected (${result.error?.kind}): ${result.error?.message}`,
-          );
-        } else if (result.forwardCompatibility?.lossy) {
-          setMessage(
-            `Preview ${mode}: this backup was written by a NEWER version of the app. ` +
-              `${result.forwardCompatibility.summary} ` +
-              `You can cancel by clearing the backup text.`,
-          );
-        } else {
-          setMessage(
-            `Preview ${mode}: ${result.counters.sessionsAdded} sessions would be added, ${result.counters.sessionsSkipped} skipped. ${result.notes[0] ?? ""}`,
-          );
+        if (Platform.OS === 'ios') {
+          announce(result.valid ? `${mode} preview ready` : `Preview rejected: ${result.error?.message}`);
         }
       } catch (e) {
         if (revision !== previewRevisionRef.current) return;
@@ -513,8 +514,8 @@ export default function DataManagementScreen() {
               : "";
             setMessage(
               mode === "replace"
-                ? `Replace complete: current data was erased and ${result.sessionsAdded} sessions restored (${result.sessionsSkipped} skipped, ${result.ledgerAdded} ledger entries added).${suffix}`
-                : `Merge complete: ${result.sessionsAdded} sessions added, ${result.sessionsSkipped} skipped, ${result.ledgerAdded} ledger entries added.`,
+                ? `Replace complete: current data was erased and ${plural(result.sessionsAdded, 'session')} restored (${result.sessionsSkipped} skipped, ${plural(result.ledgerAdded, 'ledger entry', 'ledger entries')} added).${suffix}`
+                : `Merge complete: ${plural(result.sessionsAdded, 'session')} added, ${result.sessionsSkipped} skipped, ${plural(result.ledgerAdded, 'ledger entry', 'ledger entries')} added.`,
             );
             invalidatePreview();
             refresh();
@@ -535,7 +536,7 @@ export default function DataManagementScreen() {
     }
     setMessageTarget('wipe');
     if (wipeConfirm !== "DELETE") {
-      setMessage("Type DELETE to confirm wiping all local data.");
+      setMessage("Type DELETE to confirm deleting your training data.");
       return;
     }
     setBusy(true);
@@ -557,7 +558,7 @@ export default function DataManagementScreen() {
       setMessage(
         restoreFailed
           ? "All local training data wiped, but the default catalog could not be restored. Reopen the app to retry."
-          : "All local training data wiped. Saved backup files were kept — restore one any time.",
+          : "All local training data wiped. Saved backups were kept.",
       );
       setExportText(null);
       setLastExportName(null);
@@ -572,12 +573,16 @@ export default function DataManagementScreen() {
     }
   }, [busy, changePreferences, invalidatePreview, refresh, wipeConfirm]);
 
-  const operationMessage = (target: typeof messageTarget) => message && messageTarget === target ? (
-    <View testID="data-message" accessibilityLiveRegion="polite"
-      style={[styles.operationMessage, { borderTopColor: theme.border }]}>
-      <ThemedText type="bodySmall">{message}</ThemedText>
-    </View>
-  ) : null;
+  const operationMessage = (target: typeof messageTarget) => {
+    const status = messageTarget === target ? message : null;
+    if (!status && target !== 'export' && target !== 'wipe-export') return null;
+    return (
+      <View aria-live="polite" testID={status ? "data-message" : undefined}
+        style={status ? [styles.operationMessage, { borderTopColor: theme.border }] : undefined}>
+        {status ? <ThemedText type="bodySmall">{status}</ThemedText> : null}
+      </View>
+    );
+  };
 
   return (
     <ScreenShell>
@@ -717,19 +722,15 @@ export default function DataManagementScreen() {
           <CardHeader title="Export Backup" soft="infoSoft" ink="infoText" />
           <ThemedText type="caption" themeColor="textSecondary">
             {isWeb
-              ? "Save your full history and settings as a checked JSON file downloaded to your computer and kept in this browser. Nothing is uploaded."
-              : "Save your full history and settings as a checked JSON file. Use Share to keep a copy outside this app. Nothing is uploaded by the app."}
+              ? "Create a JSON backup of your history and settings in this browser and request a download."
+              : "Save your history and settings as a JSON file in this app."}
           </ThemedText>
           <TextField
             label="Backup name"
             value={backupName}
             onChangeText={setBackupName}
             placeholder="Optional"
-            hint={
-              isWeb
-                ? "Leave blank for an automatic name. Downloaded as JSON and saved in this browser."
-                : "Leave blank for an automatic name. Saved in this app's backups folder on your phone."
-            }
+            hint="Leave blank for an automatic name."
             onClear={() => setBackupName("")}
             testID="data-export-name"
           />
@@ -739,15 +740,15 @@ export default function DataManagementScreen() {
               variant="primary"
               size="md"
               fullWidth={false}
-              loading={busy}
+              disabled={busy}
               testID="data-export-button"
               accessibilityLabel="Export backup to JSON"
               accessibilityHint={
                 isWeb
-                  ? "Downloads a backup JSON file and saves a copy in this browser"
-                  : "Saves a backup file on this phone"
+                  ? "Creates a backup in this browser and requests a download"
+                  : "Saves a backup file in this app"
               }
-              onPress={() => void onExport()}
+              onPress={() => void onExport('export')}
             />
             {lastExportName && !busy ? (
               <Button
@@ -796,11 +797,11 @@ export default function DataManagementScreen() {
           />
           <ThemedText type="caption" themeColor="textSecondary">
             {isWeb
-              ? "Plain JSON backups saved in this browser. They survive reloads and are NOT removed by deleting your training data below. Download a copy to keep outside this browser."
-              : "Plain JSON files in this app's backups folder on your phone. They survive restarts and are NOT removed by deleting your training data below. For real safety keep a copy outside the device (Share)."}
+              ? "These backups are not encrypted. Download a copy before clearing browser data."
+              : "These backups are not encrypted. Use Share to keep a copy outside the app."}
           </ThemedText>
           {operationMessage('backups')}
-          {backupsStatus === 'loading' ? (
+          {backupsStatus === 'loading' && savedBackups.length === 0 ? (
             <View
               testID="data-saved-backups-loading"
               accessible
@@ -974,8 +975,7 @@ export default function DataManagementScreen() {
             ink="xpText"
           />
           <ThemedText type="caption" themeColor="textSecondary">
-            Paste a previously exported backup JSON (or load a saved backup or
-            file below), then preview — previews never write data.
+            Load a backup or paste JSON under Advanced. Previewing won’t change your data.
           </ThemedText>
           <Card variant="outlined" padding="sm" testID="data-import-modes">
             <ListRow
@@ -1023,7 +1023,7 @@ export default function DataManagementScreen() {
               onPress={() => void onPreview("replace")}
             />
           </View>
-          {!showAdvancedJson && importText.trim().length > 0 ? (
+          {!preview && !showAdvancedJson && importText.trim().length > 0 ? (
             <ThemedText
               type="caption"
               themeColor="textSecondary"
@@ -1039,6 +1039,7 @@ export default function DataManagementScreen() {
             fullWidth={false}
             testID="data-advanced-json-toggle"
             accessibilityLabel="Advanced: JSON text"
+            aria-expanded={showAdvancedJson}
             accessibilityState={{ expanded: showAdvancedJson }}
             onPress={() => setShowAdvancedJson((shown) => !shown)}
           />
@@ -1069,7 +1070,7 @@ export default function DataManagementScreen() {
               variant="outlined"
               padding="sm"
               testID="data-preview-output"
-              accessibilityLiveRegion="polite"
+              aria-live="polite"
             >
               <ThemedText type="body">
                 Preview ({preview.mode}):{" "}
@@ -1077,14 +1078,12 @@ export default function DataManagementScreen() {
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
                 {preview.valid
-                  ? `Would add ${preview.counters.sessionsAdded} sessions and ${preview.counters.ledgerAdded} ledger entries${preview.mode === "replace" ? " after erasing current data" : ""}.`
+                  ? `Would ${preview.mode === 'replace' ? 'restore' : 'add'} ${plural(preview.counters.sessionsAdded, 'session')} and ${plural(preview.counters.ledgerAdded, 'ledger entry', 'ledger entries')}. ${plural(preview.counters.sessionsSkipped, 'session')} skipped.`
                   : preview.error?.message}
               </ThemedText>
-              {preview.mode === "replace" && (
+              {preview.valid && preview.mode === "replace" && (
                 <ThemedText type="caption" themeColor="warningText">
-                  {isWeb
-                    ? "Replace erases everything currently in this browser before restoring the backup."
-                    : "Replace erases everything currently on this phone before restoring the backup."}
+                  Replace erases your current training data and settings before restoring this backup.
                 </ThemedText>
               )}
               {preview.valid && preview.forwardCompatibility?.lossy && (
@@ -1095,8 +1094,7 @@ export default function DataManagementScreen() {
                     testID="data-preview-lossy-warning"
                     accessibilityLiveRegion="polite"
                   >
-                    {preview.forwardCompatibility.summary} Clear the backup text
-                    above to cancel.
+                    This backup is from a newer version. {preview.forwardCompatibility.summary} Clear the JSON text under Advanced to cancel.
                   </ThemedText>
                   <Button
                     label={
@@ -1176,14 +1174,13 @@ export default function DataManagementScreen() {
       <Entrance index={6}>
         <Card testID="data-wipe-card" style={styles.card}>
           <CardHeader
-            title="Delete All Local Data"
+            title="Delete training data"
             soft="dangerSoft"
             ink="dangerText"
           />
           <ThemedText type="caption" themeColor="textSecondary">
-            {isWeb
-              ? "Permanently deletes every session, rating, coin ledger entry, quest, achievement and setting in this browser. There is no account or sync copy of your live data to fall back on. Export a backup first — you cannot undo this unless you have one."
-              : "Permanently deletes every session, rating, coin ledger entry, quest, achievement and setting on this phone. There is no account or sync copy of your live data to fall back on. Export a backup first — you cannot undo this unless you have one."}
+            Permanently deletes your history, progress and settings {isWeb ? "in this browser" : "on this device"}.
+            {" "}Only a backup can restore them. This does not delete saved backups.
           </ThemedText>
           <View style={styles.row}>
             <Button
@@ -1194,38 +1191,32 @@ export default function DataManagementScreen() {
               testID="data-wipe-export-first"
               accessibilityLabel="Export a backup before deleting anything"
               disabled={busy}
-              onPress={() => void onExport()}
+              onPress={() => void onExport('wipe-export')}
             />
           </View>
+          {operationMessage('wipe-export')}
           <TextField
-            label="Confirmation"
+            label="Type DELETE to confirm"
             value={wipeConfirm}
             onChangeText={(text) => setWipeConfirm(text.toUpperCase())}
-            placeholder="Type DELETE to confirm"
-            hint="Typing DELETE enables the wipe button below."
             testID="data-wipe-confirm"
-            accessibilityLabel="Wipe confirmation input"
           />
           <Button
-            label="Wipe Local Data"
+            label="Delete training data"
             variant="danger"
             size="md"
             fullWidth={false}
             testID="data-wipe-button"
-            accessibilityLabel="Wipe all local data"
+            accessibilityLabel="Delete training data"
             accessibilityHint={
               wipeConfirm === "DELETE"
-                ? "Permanently deletes all local training data."
+                ? "Permanently deletes history, progress and settings. Keeps saved backups."
                 : "Type DELETE above to enable."
             }
             disabled={busy || wipeConfirm !== "DELETE"}
             onPress={() => void onWipe()}
           />
           {operationMessage('wipe')}
-          <ThemedText type="caption" themeColor="textSecondary">
-            Saved backup files are kept by the wipe — restore one from Saved
-            Backups if you change your mind.
-          </ThemedText>
         </Card>
       </Entrance>
 
@@ -1233,8 +1224,8 @@ export default function DataManagementScreen() {
         <ThemedText type="label">Where your data lives</ThemedText>
             <ThemedText type="caption" themeColor="textSecondary">
               {isWeb
-                ? "Your training history lives in this browser, with no account copy. Files you export save as a browser download. Clearing site data in your browser will erase local history and browser-saved backups."
-                : `Your training history lives in this app on this device, with no account copy. Files you export leave through the share sheet. ${DEVICE_BACKUP_NOTE}`}
+                ? "There’s no account copy. Clearing site data erases your training history and browser backups, not downloaded files."
+                : `There’s no account copy. ${DEVICE_BACKUP_NOTE}`}
             </ThemedText>
       </Card>
 

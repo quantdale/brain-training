@@ -1,6 +1,16 @@
 # Validation Ledger
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 090 + Agent-Native Engineering Harness Upgrade).** Campaign `090-catalog-expansion-16-games-wave2` is closed in terminal `VALIDATED` state (`GOVERNANCE.activeCampaign = null`).
+> **Status: VALIDATED (2027-01-01, post-Campaign 091).** No active campaign. This is not native device or store qualification.
+
+## Campaign 091 — Adaptive UI refinement (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| Local verification | Typecheck, Expo lint, 60 unit/property tests (including all 94 games), six SQLite smoke tests, strict impact mapping, 19 fast checks and OpenSpec strict validation (231 items) passed. |
+| Production exports | Expo Web (10,320,497 bytes JS, 598 bytes CSS) and Android/iOS Hermes bundles exported to isolated session directories. The original web output directory was locked on Windows. No deployment. |
+| Chromium walkthrough | Inspected before/after screens, both themes, 320×568, 360×640, 390×844 and 768×1024. Tested the five tabs, Quest selection and exit, pack cancellation, Blitz, discovery and favorites, practice, pause/resume, saved results/history, settings, recovery and backup feedback. See the [audit map](../openspec/changes/091-adaptive-ui-refinement/audit-map.md). |
+| Accessibility | axe-core 4.12.1 WCAG 2 A/AA scans found zero violations on the five tabs, game detail, Symbol Tracker demo and data management. Incomplete contrast and bypass checks remain; not a conformance claim. Narrow Atlas radar labels remain deferred. |
+| Boundaries | Android gameplay smoke NOT VALIDATED: no attached ADB target or ARTEMIS controller available in session. No native app build/run, TalkBack, VoiceOver, hardware feedback, frame-rate or hosted CI claims. Previewed merge/replace and malformed input in disposable browser state; did not apply a destructive restore or wipe. |
 
 ## Agent-Native Harness & Verification Upgrade — 2026-12-27
 

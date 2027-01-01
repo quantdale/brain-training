@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Sparkles,
   Timer,
-  Trophy,
   X,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +30,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y/touch-target';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { enqueuePreferenceWrite } from '@/components/settings/profile-preferences';
 import { getDb } from '@/db';
@@ -116,7 +116,6 @@ interface ModeMeta {
   readonly id: BlitzMode;
   readonly label: string;
   readonly shortRule: string;
-  readonly summary: string;
   readonly accent: string;
   readonly lip: string;
   readonly soft: string;
@@ -128,8 +127,7 @@ const MODES: readonly ModeMeta[] = [
   {
     id: 'sprint',
     label: '60s Blitz',
-    shortRule: '60s · ×5 combo',
-    summary: '60 seconds across 5 realms with up to 5× combo flame.',
+    shortRule: 'Up to 5× points',
     accent: ARCADE.coral,
     lip: ARCADE.coralLip,
     soft: ARCADE.coralSoft,
@@ -139,8 +137,7 @@ const MODES: readonly ModeMeta[] = [
   {
     id: 'endless',
     label: 'Endless Run',
-    shortRule: '3 lives · surge',
-    summary: 'Three crystal hearts. Keep solving as long as you stay sharp.',
+    shortRule: '3 lives',
     accent: ARCADE.teal,
     lip: ARCADE.tealLip,
     soft: ARCADE.tealSoft,
@@ -150,8 +147,7 @@ const MODES: readonly ModeMeta[] = [
   {
     id: 'zen',
     label: 'Zen Practice',
-    shortRule: 'No timer · flow',
-    summary: 'No timer or lives. Warm up calmly across all five realms.',
+    shortRule: 'No timer',
     accent: ARCADE.violet,
     lip: ARCADE.violetLip,
     soft: ARCADE.violetSoft,
@@ -553,6 +549,19 @@ function generatePuzzleForChannel(channel: ChannelId, streak: number): ActivePuz
   }
 }
 
+function spokenModeName(mode: ModeMeta): string {
+  return mode.id === 'sprint' ? `${SPRINT_DURATION_MS / 1000}-second Blitz` : mode.label;
+}
+
+function oddShapeLabel(spec: OddShapeTileSpec, index: number): string {
+  const fill = spec.hollow ? 'Hollow' : 'Solid';
+  const shape = spec.shape === 'triangle'
+    ? `triangle pointing ${spec.rotation === 180 ? 'down' : 'up'}`
+    : spec.shape;
+  const dot = spec.innerDot ? 'center dot' : 'no dot';
+  return `${fill} ${shape}, ${dot}, tile ${index + 1}`;
+}
+
 function ShapeGlyph({
   spec,
   color,
@@ -821,19 +830,20 @@ export default function BrioBlitzScreen() {
   }, [paused, phase, pulseAnim, puzzle.kind, reducedMotion, reflexStage]);
 
   const triggerHaptic = useCallback(
-    (kind: 'tap' | 'correct' | 'wrong' | 'milestone') => {
+    async (kind: 'tap' | 'correct' | 'wrong' | 'milestone') => {
       if (!hapticsEnabled || Platform.OS === 'web') return;
       try {
         if (kind === 'tap') {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         } else if (kind === 'correct') {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         } else if (kind === 'wrong') {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         } else {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
-      } catch {
+      } catch (error) {
+        if (__DEV__) console.warn('[brain-training] Haptic feedback unavailable', error);
       }
     },
     [hapticsEnabled],
@@ -1835,55 +1845,41 @@ export default function BrioBlitzScreen() {
           ]}
           showsVerticalScrollIndicator={false}>
           <View style={styles.topBar}>
-            <View style={styles.headerTitleCol}>
-              <View style={styles.arenaEyebrowPill}>
-                <Sparkles size={11} color={ARCADE.tealText} strokeWidth={2.4} />
-                <Text
-                  style={[
-                    styles.arenaEyebrowText,
-                    { color: ARCADE.tealText, fontFamily: BrioFonts.display },
-                  ]}>
-                  5-REALM ARENA
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.heading,
-                  { color: ARCADE.ink, fontFamily: BrioFonts.display },
-                ]}>
-                Blitz Arcade
-              </Text>
-            </View>
+            <Text
+              accessibilityRole="header"
+              style={[styles.heading, { color: ARCADE.ink, fontFamily: BrioFonts.display }]}>
+              Blitz Arcade
+            </Text>
             <ThemeSwitchPill />
           </View>
 
           <View style={styles.cartridgeRow}>
             {MODES.map((m) => {
               const active = mode === m.id;
-              const bestVal =
-                m.id === 'sprint'
-                  ? sprintBestScore
-                  : m.id === 'endless'
-                    ? endlessBestScore
-                    : null;
 
               return (
                 <View key={m.id} style={styles.cartridgeSlot}>
                   <BrioPressable
                     testID={`brio-blitz-mode-${m.id}`}
-                    accessibilityLabel={m.label}
+                    accessibilityLabel={`${spokenModeName(m)}, ${m.shortRule}`}
+                    accessibilityState={{ selected: active }}
                     onPress={() => setMode(m.id)}
                     style={[
                       styles.cartridgeCard,
                       {
                         backgroundColor: active ? ARCADE.glassActive : ARCADE.glass,
-                        borderColor: active ? m.border : ARCADE.rim,
+                        borderColor: active ? m.text : ARCADE.rim,
                         borderBottomColor: active ? m.lip : ARCADE.lip,
                         boxShadow: active
                           ? `0 10px 24px ${hexAlpha(m.accent, 0.34)}`
                           : '0 8px 20px rgba(4, 7, 22, 0.34)',
                       },
                     ]}>
+                    {active ? (
+                      <View style={styles.selectedMark}>
+                        <Check size={16} color={m.text} strokeWidth={3} />
+                      </View>
+                    ) : null}
                     <View
                       style={[
                         styles.cartridgeNotch,
@@ -1924,9 +1920,6 @@ export default function BrioBlitzScreen() {
                     </View>
 
                     <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.85}
                       style={[
                         styles.cartridgeTitle,
                         { color: ARCADE.ink, fontFamily: BrioFonts.display },
@@ -1935,186 +1928,70 @@ export default function BrioBlitzScreen() {
                     </Text>
 
                     <Text
-                      numberOfLines={1}
                       style={[
                         styles.cartridgeRule,
                         {
-                          color: active ? m.text : ARCADE.inkMuted,
+                          color: active ? m.text : ARCADE.inkSecondary,
                           fontFamily: BrioFonts.sans,
                         },
                       ]}>
                       {m.shortRule}
                     </Text>
-
-                    <View
-                      style={[
-                        styles.cartridgeBadge,
-                        bestVal !== null
-                          ? {
-                              backgroundColor: active
-                                ? ARCADE.amberSoft
-                                : 'rgba(10, 15, 38, 0.72)',
-                              borderColor: active ? ARCADE.amberBorder : ARCADE.rim,
-                            }
-                          : {
-                              backgroundColor: 'rgba(10, 15, 38, 0.72)',
-                              borderColor: ARCADE.rim,
-                            },
-                      ]}>
-                      {bestVal !== null ? (
-                        <>
-                          <Trophy
-                            size={10}
-                            color={active ? ARCADE.amberText : ARCADE.inkSecondary}
-                            strokeWidth={2.4}
-                          />
-                          <Text
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.78}
-                            style={[
-                              styles.cartridgeBadgeText,
-                              {
-                                color: active ? ARCADE.amberText : ARCADE.inkSecondary,
-                                fontFamily: BrioFonts.mono,
-                              },
-                            ]}>
-                            Best: {bestVal.toLocaleString()}
-                          </Text>
-                        </>
-                      ) : (
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.cartridgeBadgeText,
-                            {
-                              color: active ? ARCADE.violetText : ARCADE.inkSecondary,
-                              fontFamily: BrioFonts.sans,
-                            },
-                          ]}>
-                          Unranked
-                        </Text>
-                      )}
-                    </View>
                   </BrioPressable>
                 </View>
               );
             })}
           </View>
 
-          <View
-            style={[
-              styles.telemetryCard,
-              {
-                borderColor: activeModeMeta.border,
-              },
-            ]}>
-            <View style={styles.telemetryHeaderRow}>
-              <Text
-                style={[
-                  styles.telemetryModeTitle,
-                  { color: activeModeMeta.text, fontFamily: BrioFonts.display },
-                ]}>
-                {activeModeMeta.label}
+          <TactileButton
+            testID="brio-blitz-start"
+            label="Enter the Arena"
+            accessibilityLabel={`Enter the Arena, ${spokenModeName(activeModeMeta)}`}
+            tone="custom"
+            fillColor={activeModeMeta.accent}
+            lipColor={activeModeMeta.lip}
+            inkColor="#FFFFFF"
+            leftIcon={<Play size={18} color="#FFFFFF" fill="#FFFFFF" />}
+            onPress={() => startRun(mode)}
+          />
+
+          <View style={[styles.telemetryCard, { borderColor: activeModeMeta.border }]}>
+            {mode === 'zen' ? (
+              <Text style={[styles.zenRule, { fontFamily: BrioFonts.sans }]}>
+                Unranked · Unlimited lives
               </Text>
-              <Text
-                style={[
-                  styles.telemetrySummary,
-                  { color: ARCADE.inkSecondary, fontFamily: BrioFonts.sans },
-                ]}>
-                {activeModeMeta.summary}
-              </Text>
-            </View>
-
-            <View style={styles.telemetryStatsRow}>
-              {mode === 'zen' ? (
-                <>
-                  <View style={styles.telemetryStatPill}>
-                    <Text
-                      style={[
-                        styles.telemetryStatLabel,
-                        { color: ARCADE.inkMuted, fontFamily: BrioFonts.sans },
-                      ]}>
-                      MODE
-                    </Text>
-                    <Text
-                      style={[
-                        styles.telemetryStatValue,
-                        { color: ARCADE.ink, fontFamily: BrioFonts.display },
-                      ]}>
-                      Practice
-                    </Text>
-                  </View>
-
-                  <View style={styles.telemetryStatPill}>
-                    <Text
-                      style={[
-                        styles.telemetryStatLabel,
-                        { color: ARCADE.inkMuted, fontFamily: BrioFonts.sans },
-                      ]}>
-                      RECORDS
-                    </Text>
-                    <Text
-                      style={[
-                        styles.telemetryStatValue,
-                        { color: ARCADE.violetText, fontFamily: BrioFonts.display },
-                      ]}>
-                      Unranked
-                    </Text>
-                  </View>
-                </>
-              ) : (
-                <>
-                  <View style={styles.telemetryStatPill}>
-                    <Text
-                      style={[
-                        styles.telemetryStatLabel,
-                        { color: ARCADE.inkMuted, fontFamily: BrioFonts.sans },
-                      ]}>
-                      BEST SCORE
-                    </Text>
-                    <AnimatedScore
-                      value={displayedBestScore}
-                      style={[styles.telemetryStatValue, { color: ARCADE.ink }]}
-                    />
-                  </View>
-
-                  <View style={styles.telemetryStatPill}>
-                    <Text
-                      style={[
-                        styles.telemetryStatLabel,
-                        { color: ARCADE.inkMuted, fontFamily: BrioFonts.sans },
-                      ]}>
-                      BEST STREAK
-                    </Text>
-                    <AnimatedScore
-                      value={displayedBestStreak}
-                      style={[styles.telemetryStatValue, { color: ARCADE.amberText }]}
-                    />
-                  </View>
-                </>
-              )}
-            </View>
+            ) : (
+              <>
+                <View style={styles.telemetryStat}>
+                  <Text style={[styles.telemetryStatLabel, { fontFamily: BrioFonts.sans }]}>
+                    Best score
+                  </Text>
+                  <AnimatedScore
+                    value={displayedBestScore}
+                    style={[styles.telemetryStatValue, { color: ARCADE.ink }]}
+                  />
+                </View>
+                <View style={styles.telemetryStat}>
+                  <Text style={[styles.telemetryStatLabel, { fontFamily: BrioFonts.sans }]}>
+                    Best streak
+                  </Text>
+                  <AnimatedScore
+                    value={displayedBestStreak}
+                    style={[styles.telemetryStatValue, { color: ARCADE.amberText }]}
+                  />
+                </View>
+              </>
+            )}
           </View>
 
           <View style={styles.realmsCard}>
-            <View style={styles.realmsHeader}>
-              <Text
-                style={[
-                  styles.realmsHeading,
-                  { color: ARCADE.inkSecondary, fontFamily: BrioFonts.display },
-                ]}>
-                5-DISCIPLINE CIRCUIT
-              </Text>
-              <Text
-                style={[
-                  styles.realmsCount,
-                  { color: ARCADE.tealText, fontFamily: BrioFonts.mono },
-                ]}>
-                5 REALMS
-              </Text>
-            </View>
-
+            <Text
+              style={[
+                styles.realmsHeading,
+                { color: ARCADE.inkSecondary, fontFamily: BrioFonts.display },
+              ]}>
+              Five-realm circuit
+            </Text>
             <View style={styles.realmsStrip}>
               {CHANNELS.map((ch) => (
                 <View key={ch.id} style={styles.realmMedallionCol}>
@@ -2134,9 +2011,6 @@ export default function BrioBlitzScreen() {
                     />
                   </View>
                   <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.82}
                     style={[
                       styles.realmShortLabel,
                       { color: ARCADE.ink, fontFamily: BrioFonts.sans },
@@ -2147,24 +2021,12 @@ export default function BrioBlitzScreen() {
               ))}
             </View>
           </View>
-
-          <TactileButton
-            testID="brio-blitz-start"
-            label="Enter the Arena"
-            sublabel={`${activeModeMeta.label} · ${activeModeMeta.shortRule}`}
-            tone="custom"
-            fillColor={ARCADE.coral}
-            lipColor={ARCADE.coralLip}
-            inkColor="#FFFFFF"
-            leftIcon={<Play size={18} color="#FFFFFF" fill="#FFFFFF" />}
-            onPress={() => startRun(mode)}
-          />
         </ScrollView>
       )}
 
       <Modal
         visible={phase === 'playing'}
-        animationType="fade"
+        animationType={reducedMotion ? 'none' : 'fade'}
         presentationStyle="fullScreen"
         statusBarTranslucent
         onRequestClose={handleRequestExit}>
@@ -2183,7 +2045,10 @@ export default function BrioBlitzScreen() {
 
             <ConfettiBurst trigger={milestoneBurst} count={18} radius={96} />
 
-            <View style={styles.hudGlassCard}>
+            <View
+              aria-hidden={paused}
+              importantForAccessibility={paused ? 'no-hide-descendants' : 'auto'}
+              style={paused ? styles.hidden : styles.hudGlassCard}>
               <View style={styles.hudTopRow}>
                 <BrioPressable
                   testID="brio-blitz-exit"
@@ -2335,7 +2200,10 @@ export default function BrioBlitzScreen() {
               />
             </View>
 
-            <View style={styles.stageBody}>
+            <View
+              style={paused ? styles.hidden : styles.stageBody}
+              aria-hidden={paused}
+              importantForAccessibility={paused ? 'no-hide-descendants' : 'auto'}>
               {scorePopup ? (
                 <Animated.View
                   style={[
@@ -2770,7 +2638,7 @@ export default function BrioBlitzScreen() {
                             key={idx}
                             testID={`brio-blitz-shape-${idx}`}
                             accessibilityRole="button"
-                            accessibilityLabel={`Shape ${idx + 1}`}
+                            accessibilityLabel={oddShapeLabel(spec, idx)}
                             onPressIn={() =>
                               handlePuzzlePressIn(`odd-${puzzle.id}-${idx}`, () =>
                                 handleOddShapeTap(idx),
@@ -2806,7 +2674,7 @@ export default function BrioBlitzScreen() {
               </Animated.View>
             </View>
 
-            {mode === 'zen' && solvedCount > 0 ? (
+            {!paused && mode === 'zen' && solvedCount > 0 ? (
               <View style={styles.zenFinishWrap}>
                 <BrioPressable
                   testID="brio-blitz-zen-finish"
@@ -2825,12 +2693,12 @@ export default function BrioBlitzScreen() {
             ) : null}
 
             {paused ? (
-              <View
+              <ScrollView
                 testID="brio-blitz-pause-overlay"
-                style={[
+                style={styles.pauseScreen}
+                contentContainerStyle={[
                   styles.pauseOverlay,
                   {
-                    backgroundColor: ARCADE.bgFallback,
                     paddingTop: Math.max(24, insets.top + 16),
                     paddingBottom: Math.max(24, insets.bottom + 16),
                   },
@@ -2903,7 +2771,7 @@ export default function BrioBlitzScreen() {
                     </BrioPressable>
                   </View>
                 </View>
-              </View>
+              </ScrollView>
             ) : null}
           </View>
         ) : null}
@@ -2914,7 +2782,7 @@ export default function BrioBlitzScreen() {
 
 const styles = StyleSheet.create({
   lobbyContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
     paddingTop: 12,
     gap: 16,
   },
@@ -2923,27 +2791,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerTitleCol: {
-    gap: 5,
-  },
-  arenaEyebrowPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 99,
-    backgroundColor: ARCADE.glass,
-    borderWidth: 1,
-    borderColor: ARCADE.tealBorder,
-  },
-  arenaEyebrowText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
   heading: {
+    flexShrink: 1,
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: -0.6,
@@ -2954,7 +2803,7 @@ const styles = StyleSheet.create({
 
   cartridgeRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   cartridgeSlot: {
     flex: 1,
@@ -2966,9 +2815,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     paddingTop: 10,
     paddingBottom: 11,
-    paddingHorizontal: 8,
+    paddingHorizontal: 2,
     alignItems: 'center',
     gap: 7,
+  },
+  selectedMark: {
+    position: 'absolute',
+    top: 7,
+    right: 6,
   },
   cartridgeNotch: {
     width: 34,
@@ -2991,69 +2845,42 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   cartridgeRule: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
   },
-  cartridgeBadge: {
-    width: '100%',
+
+  telemetryCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    borderRadius: 9,
-    borderWidth: 1,
-    marginTop: 2,
-  },
-  cartridgeBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-
-  telemetryCard: {
-    backgroundColor: ARCADE.glass,
+    minHeight: 76,
+    backgroundColor: ARCADE.glassStrong,
     borderRadius: 20,
     borderWidth: 1,
     borderBottomWidth: 3,
     borderBottomColor: ARCADE.lip,
-    padding: 15,
-    gap: 12,
+    padding: 12,
+    gap: 10,
     boxShadow: '0 10px 24px rgba(4, 7, 22, 0.36)',
   },
-  telemetryHeaderRow: {
-    gap: 4,
+  zenRule: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: ARCADE.violetText,
+    textAlign: 'center',
   },
-  telemetryModeTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    letterSpacing: 0.2,
-  },
-  telemetrySummary: {
-    fontSize: 13,
-    fontWeight: '400',
-    lineHeight: 18,
-  },
-  telemetryStatsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  telemetryStatPill: {
+  telemetryStat: {
     flex: 1,
-    backgroundColor: 'rgba(10, 15, 38, 0.72)',
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: ARCADE.rim,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    alignItems: 'center',
     gap: 3,
   },
   telemetryStatLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.9,
+    fontSize: 13,
+    fontWeight: '600',
+    color: ARCADE.inkSecondary,
+    textAlign: 'center',
   },
   telemetryStatValue: {
     fontSize: 21,
@@ -3070,30 +2897,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: ARCADE.lip,
     paddingVertical: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     gap: 12,
     boxShadow: '0 10px 24px rgba(4, 7, 22, 0.34)',
   },
-  realmsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   realmsHeading: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  realmsCount: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   realmsStrip: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 4,
   },
   realmMedallionCol: {
     flex: 1,
@@ -3101,8 +2918,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   realmArtRing: {
-    width: 48,
-    height: 48,
+    width: '100%',
+    maxWidth: 48,
+    aspectRatio: 1,
     borderRadius: 24,
     borderWidth: 2,
     padding: 2,
@@ -3131,10 +2949,10 @@ const styles = StyleSheet.create({
     borderColor: ARCADE.rim,
     borderBottomWidth: 3,
     borderBottomColor: ARCADE.lip,
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 11,
-    gap: 10,
+    paddingHorizontal: 6,
+    paddingTop: 7,
+    paddingBottom: 10,
+    gap: 7,
     boxShadow: '0 10px 24px rgba(4, 7, 22, 0.42)',
   },
   hudTopRow: {
@@ -3144,8 +2962,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   hudIconBtn: {
-    width: 38,
-    height: 38,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     borderRadius: 13,
     backgroundColor: 'rgba(10, 16, 40, 0.78)',
     borderWidth: 1,
@@ -3195,8 +3013,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
+    gap: 4,
+    paddingHorizontal: 4,
     minHeight: 36,
     borderRadius: 12,
     backgroundColor: 'rgba(10, 16, 40, 0.78)',
@@ -3274,9 +3092,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pauseOverlay: {
+  hidden: {
+    display: 'none',
+  },
+  pauseScreen: {
     ...StyleSheet.absoluteFill,
+    backgroundColor: ARCADE.bgFallback,
     zIndex: 50,
+  },
+  pauseOverlay: {
+    flexGrow: 1,
     paddingHorizontal: 22,
     alignItems: 'center',
     justifyContent: 'center',

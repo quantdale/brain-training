@@ -36,7 +36,7 @@ const NavTrigger = forwardRef<
       {...rest}
       testID={testID}
       accessibilityRole="tab"
-      accessibilityState={{ selected: !!isFocused }}
+      aria-selected={!!isFocused}
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.tabItem,
@@ -85,6 +85,8 @@ function GameWebFloatingDock({ children }: TabListProps) {
   return (
     <View style={[styles.dockWrap, { pointerEvents: 'box-none' }]}>
       <View
+        accessibilityRole="tablist"
+        accessibilityLabel="Main navigation"
         style={[
           styles.dockPill,
           {

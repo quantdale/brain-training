@@ -316,9 +316,9 @@ export default function ResultsScreen() {
               message="This result link is invalid or the session is no longer on this device."
               testID="results-invalid-id"
               action={{
-                label: "Back to Home",
+                label: "Back to Quest",
                 onPress: () => router.replace("/"),
-                accessibilityLabel: "Back to Home",
+                accessibilityLabel: "Back to Quest",
               }}
             />
           ) : !loaded ? (
@@ -669,7 +669,7 @@ export default function ResultsScreen() {
                       <TactileButton
                         tone="mint"
                         label="Finish workout"
-                        sublabel="Back to Today"
+                        sublabel="Back to Quest"
                         rightIcon={<ArrowRight size={18} color="#FFFFFF" strokeWidth={2.5} />}
                         testID="results-finish-workout"
                         onPress={finishWorkout}
@@ -972,9 +972,9 @@ export default function ResultsScreen() {
               message="This result link is invalid or the session is no longer on this device."
               testID="results-invalid-id"
               action={{
-                label: "Back to Home",
+                label: "Back to Quest",
                 onPress: () => router.replace("/"),
-                accessibilityLabel: "Back to Home",
+                accessibilityLabel: "Back to Quest",
               }}
             />
           ) : (

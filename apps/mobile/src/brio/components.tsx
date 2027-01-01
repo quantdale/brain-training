@@ -26,6 +26,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y/touch-target';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import {
   enqueuePreferenceWrite,
@@ -55,21 +56,22 @@ export function useSafeIsFocused(): boolean {
 
 export type WorldScene = 'world' | 'arcade' | 'observatory' | 'realm';
 
-function fireHaptic(kind: 'light' | 'medium' | 'selection' | 'success', enabled: boolean) {
+async function fireHaptic(kind: 'light' | 'medium' | 'selection' | 'success', enabled: boolean) {
   if (!enabled || Platform.OS === 'web') return;
   try {
     if (kind === 'selection') {
-      void Haptics.selectionAsync().catch(() => {});
+      await Haptics.selectionAsync();
     } else if (kind === 'success') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } else {
-      void Haptics.impactAsync(
+      await Haptics.impactAsync(
         kind === 'medium'
           ? Haptics.ImpactFeedbackStyle.Medium
           : Haptics.ImpactFeedbackStyle.Light,
-      ).catch(() => {});
+      );
     }
-  } catch {
+  } catch (error) {
+    if (__DEV__) console.warn('[brain-training] Haptic feedback unavailable', error);
   }
 }
 
@@ -532,6 +534,7 @@ export function BrioPressable({
   disabled = false,
   hitSlop,
   style,
+  containerStyle,
   testID,
   accessibilityLabel,
   accessibilityState,
@@ -542,6 +545,7 @@ export function BrioPressable({
   disabled?: boolean;
   hitSlop?: PressableProps['hitSlop'];
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityState?: PressableProps['accessibilityState'];
@@ -555,9 +559,11 @@ export function BrioPressable({
       testID={testID}
       disabled={disabled}
       hitSlop={hitSlop}
+      style={containerStyle}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, ...accessibilityState }}
+      aria-pressed={accessibilityState?.selected}
       onPress={() => {
         if (disabled) return;
         if (haptic !== 'none') fireHaptic(haptic, haptics);
@@ -890,7 +896,6 @@ export function ThemeSwitchPill() {
     <BrioPressable
       onPress={toggle}
       haptic="selection"
-      hitSlop={6}
       accessibilityLabel={t.dark ? 'Switch to Daylight world' : 'Switch to Starlight world'}
       style={[
         styles.themePill,
@@ -1014,8 +1019,8 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   themePill: {
-    width: 38,
-    height: 38,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     borderRadius: 13,
     borderWidth: 1,
     borderBottomWidth: 2.5,

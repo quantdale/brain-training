@@ -24,7 +24,7 @@ import type { MasterySummary } from '@/mastery/engine';
 import type { GameDefinition } from '@/sdk';
 import { getBrioWorldByCategory } from './artwork';
 import { TactileButton } from './components';
-import { GamePreviewStage } from './game-previews';
+import { GamePreviewStage, hasPreviewScene } from './game-previews';
 import {
   BrioFonts,
   domainKeyForCategory,
@@ -68,11 +68,12 @@ export interface GamePreviewModalProps {
   readonly onDetails: (gameId: string) => void;
 }
 
-function fireLightHaptic(enabled: boolean): void {
+async function fireLightHaptic(enabled: boolean) {
   if (!enabled || Platform.OS === 'web') return;
   try {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-  } catch {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch (error) {
+    if (__DEV__) console.warn('[brain-training] Haptic feedback unavailable', error);
   }
 }
 
@@ -246,7 +247,7 @@ export function GamePreviewModal({
   }, [activeGameId, haptics, runOpenAnimation]);
 
   useEffect(() => {
-    if (!activeGameId || reduced) {
+    if (!activeGameId || reduced || !hasPreviewScene(activeGameId)) {
       liveDotPulse.setValue(0.6);
       return;
     }
@@ -480,7 +481,7 @@ export function GamePreviewModal({
               {
                 pointerEvents: 'auto',
                 width: modalWidth,
-                maxHeight: Math.max(360, windowHeight - 44),
+                maxHeight: windowHeight - 44,
                 backgroundColor: t.cardGlassStrong,
                 borderColor: cardBorderColor,
                 borderBottomColor: cardBottomLipColor,
@@ -550,7 +551,7 @@ export function GamePreviewModal({
                   />
                 </View>
 
-                <View
+                {!reduced && hasPreviewScene(renderedGame.id) && <View
                   style={[
                     styles.liveBadge,
                     {
@@ -594,7 +595,7 @@ export function GamePreviewModal({
                     ]}>
                     LIVE PREVIEW
                   </Text>
-                </View>
+                </View>}
 
                 <Pressable
                   testID="game-preview-close"
@@ -853,13 +854,6 @@ export function GamePreviewModal({
                     />
                   </Pressable>
 
-                  <Text
-                    style={[
-                      styles.microCaption,
-                      { color: t.inkMuted, fontFamily: BrioFonts.sans },
-                    ]}>
-                    Tap outside to return to Worlds
-                  </Text>
                 </View>
               </View>
             </ScrollView>
@@ -954,9 +948,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: MIN_TOUCH_TARGET / 2,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1088,10 +1082,5 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: SEMIBOLD_WEIGHT,
     letterSpacing: -0.05,
-  },
-  microCaption: {
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 1,
   },
 });

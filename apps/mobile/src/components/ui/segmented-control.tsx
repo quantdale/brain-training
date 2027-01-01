@@ -98,6 +98,7 @@ export function SegmentedControl({ options, value, onChange, testID, compact = f
             key={option.value}
             testID={option.testID ?? (testID ? `${testID}-option-${option.value}` : undefined)}
             accessibilityRole="tab"
+            aria-selected={selected}
             accessibilityState={{ selected }}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}

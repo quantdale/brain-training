@@ -552,8 +552,6 @@ function PotionRecipeCard({
                   },
                 ]}>
                 <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
                   style={[
                     styles.shortcutText,
                     { color: t.ink, fontFamily: BrioFonts.monoBold },
@@ -1545,13 +1543,14 @@ const styles = StyleSheet.create({
   },
   shortcutPill: {
     flex: 1,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 999,
+    borderRadius: 12,
     borderWidth: 1.25,
     alignItems: 'center',
   },
   shortcutText: {
+    textAlign: 'center',
     fontSize: 11.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],

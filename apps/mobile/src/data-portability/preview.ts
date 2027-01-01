@@ -14,12 +14,12 @@ import type { ImportMode } from './types';
 function parseProfileSettingsJson(text: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(text);
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
   } catch {
+    return {};
   }
-  return {};
 }
 
 function formatStreakInventoryConflict(conflict: StreakInventoryConflict): string {
@@ -135,9 +135,9 @@ export async function previewImport(
   let streakInventoryConflicts: StreakInventoryConflict[] | undefined;
   if (mode === 'replace') {
     notes.push(
-      `Replace will overwrite ALL local data with the backup (${plural(meta.counts.gameSessions, 'session')}, ` +
-        `${meta.counts.currencyLedger} ledger entries, ${meta.counts.questProgress} quest-progress rows, etc.). ` +
-        `This is destructive and cannot be undone except by restoring another backup.`,
+      `Backup includes ${plural(meta.counts.gameSessions, 'session')}, ` +
+        `${plural(meta.counts.currencyLedger, 'ledger entry', 'ledger entries')} and ${plural(meta.counts.questProgress, 'quest record')}. ` +
+        `Replacing local app data cannot be undone except by restoring another backup.`,
     );
   } else {
     notes.push(

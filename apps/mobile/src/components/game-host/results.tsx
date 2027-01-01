@@ -309,7 +309,8 @@ export function GameResults({
           input.sessions >= 1 &&
           normalizedResult >= input.bestNormalized - 1e-6;
         setDbProgress({ isPersonalBest: isPb, masteryStep });
-      } catch {
+      } catch (error) {
+        if (__DEV__ && !cancelled) console.warn('[results] Could not load mastery', error);
       }
     })();
     return () => {
@@ -913,7 +914,7 @@ export function GameResults({
             testID={testId(gameId, 'finish-workout')}
             style={styles.fullRowButton}
             label="Finish workout"
-            sublabel="Back to Today"
+            sublabel="Back to Quest"
             tone="mint"
             rightIcon={<ArrowRight size={18} color={mintOn} strokeWidth={2.5} />}
             // INVARIANT: Next Game pushes prior legs onto the stack, so Finish must clear the stack back to Today rather than calling generic back.

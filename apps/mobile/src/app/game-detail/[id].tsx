@@ -16,7 +16,7 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { getBrioWorldByCategory } from "@/brio/artwork";
 import { BrioScreen, TactileButton, TactileCard } from "@/brio/components";
@@ -100,6 +100,7 @@ function lookupRetiredGame(gameId: string | null) {
 export default function GameDetailScreen() {
   const theme = useTheme();
   const t = useBrioTheme();
+  const compact = useWindowDimensions().height <= 740;
   const { id, difficulty: rawDifficulty } = useLocalSearchParams<{
     id: string;
     difficulty?: string | string[];
@@ -339,7 +340,7 @@ export default function GameDetailScreen() {
     ? `${Math.round(data.aggregate.bestNormalized * 100)}%`
     : "—";
   const sessionsLabel = data.aggregate ? String(data.aggregate.count) : "0";
-  const accuracyLabel = data.aggregate
+  const averageLabel = data.aggregate
     ? `${Math.round(data.aggregate.avgNormalized * 100)}%`
     : "—";
 
@@ -357,6 +358,7 @@ export default function GameDetailScreen() {
             testID="game-detail-mastery"
             style={[
               styles.chapterBanner,
+              compact && styles.compactChapterBanner,
               {
                 backgroundColor: t.dark ? world.darkBg : world.pastelBg,
                 borderColor: hexAlpha(world.accent, t.dark ? 0.45 : 0.34),
@@ -397,6 +399,7 @@ export default function GameDetailScreen() {
                 accessibilityLabel={
                   currentFavorite ? "Remove from favorites" : "Add to favorites"
                 }
+                aria-pressed={currentFavorite}
                 accessibilityState={{ selected: currentFavorite }}
                 disabled={!loaded || favoriteOverride?.gameId === routeGameId}
                 onPress={onToggleFavorite}
@@ -459,6 +462,8 @@ export default function GameDetailScreen() {
                     borderColor: "rgba(255, 214, 130, 0.38)",
                   },
                 ]}
+                accessible
+                accessibilityRole="image"
                 accessibilityLabel={`Mastery ${summary.rank} of ${starSlots} stars`}>
                 {Array.from({ length: starSlots }, (_, i) => {
                   const earned = i < summary.rank;
@@ -477,10 +482,10 @@ export default function GameDetailScreen() {
           </View>
 
           <TactileCard
-            padding={20}
+            padding={compact ? 14 : 20}
             radius={24}
             backgroundColor={t.cardGlassStrong}
-            style={styles.heroCard}>
+            style={compact ? styles.compactHeroCard : styles.heroCard}>
             <View style={styles.identityRow} testID="game-detail-identity">
               {game.primaryCategory !== game.name ? (
                 <View
@@ -554,18 +559,16 @@ export default function GameDetailScreen() {
               style={styles.bentoStrip}
               testID={showPlayedRecords ? "game-detail-records" : undefined}>
               <TactileCard
-                padding={12}
+                padding={compact ? 8 : 12}
                 radius={16}
                 backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-best" : undefined}>
-                <View
-                  style={[
-                    styles.bentoIconWrap,
-                    { backgroundColor: t.amberSoft },
-                  ]}>
-                  <Trophy size={15} color={t.amberText} strokeWidth={2.2} />
-                </View>
+                {!compact && (
+                  <View style={[styles.bentoIconWrap, { backgroundColor: t.amberSoft }]}>
+                    <Trophy size={15} color={t.amberText} strokeWidth={2.2} />
+                  </View>
+                )}
                 <Text
                   numberOfLines={1}
                   style={[
@@ -575,28 +578,25 @@ export default function GameDetailScreen() {
                   {bestLabel}
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.bentoLabel,
                     { color: t.inkMuted, fontFamily: BrioFonts.display },
                   ]}>
-                  Personal Best
+                  Best
                 </Text>
               </TactileCard>
 
               <TactileCard
-                padding={12}
+                padding={compact ? 8 : 12}
                 radius={16}
                 backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-sessions" : undefined}>
-                <View
-                  style={[
-                    styles.bentoIconWrap,
-                    { backgroundColor: domainSwatch.soft },
-                  ]}>
-                  <Flame size={15} color={domainSwatch.softText} strokeWidth={2.2} />
-                </View>
+                {!compact && (
+                  <View style={[styles.bentoIconWrap, { backgroundColor: domainSwatch.soft }]}>
+                    <Flame size={15} color={domainSwatch.softText} strokeWidth={2.2} />
+                  </View>
+                )}
                 <Text
                   numberOfLines={1}
                   style={[
@@ -616,25 +616,23 @@ export default function GameDetailScreen() {
               </TactileCard>
 
               <TactileCard
-                padding={12}
+                padding={compact ? 8 : 12}
                 radius={16}
                 backgroundColor={t.surfaceAlt}
                 style={styles.bentoTile}
                 testID={hasAggregateStats ? "game-detail-stat-average" : undefined}>
-                <View
-                  style={[
-                    styles.bentoIconWrap,
-                    { backgroundColor: t.mintSoft },
-                  ]}>
-                  <Target size={15} color={t.mintText} strokeWidth={2.2} />
-                </View>
+                {!compact && (
+                  <View style={[styles.bentoIconWrap, { backgroundColor: t.mintSoft }]}>
+                    <Target size={15} color={t.mintText} strokeWidth={2.2} />
+                  </View>
+                )}
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.bentoValue,
                     { color: t.ink, fontFamily: BrioFonts.mono },
                   ]}>
-                  {accuracyLabel}
+                  {averageLabel}
                 </Text>
                 <Text
                   numberOfLines={1}
@@ -642,7 +640,7 @@ export default function GameDetailScreen() {
                     styles.bentoLabel,
                     { color: t.inkMuted, fontFamily: BrioFonts.display },
                   ]}>
-                  Accuracy
+                  Average
                 </Text>
               </TactileCard>
             </View>
@@ -857,6 +855,7 @@ export default function GameDetailScreen() {
               variant="ghost"
               size="sm"
               fullWidth={false}
+              aria-expanded={showInformation}
               accessibilityState={{ expanded: showInformation }}
               onPress={() => setShowInformation((value) => !value)}
             />
@@ -1013,7 +1012,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   chapterBanner: {
-    height: 232,
+    minHeight: 232,
     borderRadius: 26,
     borderWidth: 1,
     borderBottomWidth: 3,
@@ -1021,6 +1020,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     overflow: "hidden",
     position: "relative",
+  },
+  compactChapterBanner: {
+    minHeight: 128,
+    gap: 12,
   },
   chapterArt: {
     ...StyleSheet.absoluteFill,
@@ -1032,7 +1035,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 74,
+    height: "32%",
     backgroundColor: "rgba(10, 14, 34, 0.24)",
   },
   chapterBottomScrim: {
@@ -1040,7 +1043,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 82,
+    height: "36%",
     backgroundColor: "rgba(10, 14, 34, 0.42)",
   },
   heroTopBar: {
@@ -1098,6 +1101,9 @@ const styles = StyleSheet.create({
   heroCard: {
     gap: 14,
   },
+  compactHeroCard: {
+    gap: 8,
+  },
   identityRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1152,6 +1158,7 @@ const styles = StyleSheet.create({
   },
   bentoTile: {
     flex: 1,
+    paddingHorizontal: 6,
     alignItems: "center",
     gap: 6,
   },

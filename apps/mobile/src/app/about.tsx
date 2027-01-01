@@ -7,7 +7,7 @@ import {
   Lock,
   ShieldCheck,
 } from "lucide-react-native";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { BRIO_ART } from "@/brio/artwork";
 import {
@@ -23,8 +23,10 @@ import { useSafeBack } from "@/components/ui";
 const SECTIONS = [
   {
     key: "local",
-    title: "Your data stays here",
-    body: `Your training history is stored on this device. There is no account, and the app sends nothing over the internet. ${DEVICE_BACKUP_NOTE}`,
+    title: "Local storage",
+    body: Platform.OS === "web"
+      ? "Your history stays in this browser. Clearing site data removes it and any browser backups."
+      : `Your history stays on this device. ${DEVICE_BACKUP_NOTE}`,
     tone: "mint" as const,
   },
   {
@@ -35,8 +37,8 @@ const SECTIONS = [
   },
   {
     key: "control",
-    title: "You're in control",
-    body: "Export or permanently delete everything from Backups & data in Camp.",
+    title: "Backups & deletion",
+    body: "In Camp, open Backups & data to export or delete your history, progress and settings. Deleting training data keeps saved backups. Delete those separately.",
     tone: "amber" as const,
   },
   {
@@ -174,7 +176,7 @@ export default function AboutScreen() {
                   styles.offlineBadgeText,
                   { color: t.mintText, fontFamily: BrioFonts.display },
                 ]}>
-                Offline-first · On-device only
+                Works offline · No account
               </Text>
             </View>
           </TactileCard>
@@ -233,7 +235,7 @@ export default function AboutScreen() {
                   styles.versionText,
                   { color: t.inkMuted, fontFamily: BrioFonts.mono },
                 ]}>
-                Brain Training · Version {version}
+                Version {version}
               </Text>
             </View>
           </View>
@@ -325,6 +327,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   offlineBadgeText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.15,

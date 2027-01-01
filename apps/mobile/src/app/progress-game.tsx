@@ -13,6 +13,7 @@ import {
   summarizePointTrend,
   trendImproved,
   type TimeWindowKey,
+  WINDOW_DAYS,
   WINDOW_LABELS,
   WINDOW_ORDER,
 } from '@/analytics';
@@ -197,25 +198,6 @@ export default function ProgressGameScreen() {
         />
       ) : null}
 
-      <View style={styles.scope}>
-        <SegmentedControl
-          compact
-          testID="progress-game-window"
-          value={windowKey}
-          onChange={(next) => setWindowKey(next as TimeWindowKey)}
-          options={WINDOW_ORDER.map((k) => ({
-            value: k,
-            label: WINDOW_LABELS[k],
-            testID: `progress-game-window-${k}`,
-          }))}
-        />
-        <ThemedText type="caption" themeColor="textSecondary" testID="progress-game-window-scope">
-          {windowKey === 'all'
-            ? 'Recent comparison uses the last 90 days vs all time.'
-            : `Recent comparison uses the last ${WINDOW_LABELS[windowKey]} vs all time.`}
-        </ThemedText>
-      </View>
-
       <Entrance index={0}>
         <Card
           style={styles.evidenceCard}
@@ -230,7 +212,7 @@ export default function ProgressGameScreen() {
           </View>
           <View style={styles.heroMetric}>
             <ThemedText type="eyebrow" themeColor="textSecondary">
-              Best performance
+              All-time best performance
             </ThemedText>
             <ThemedText type="numeralXl" style={{ color: accentTextColor }}>
               {formatPercent(insight.bestNormalized)}
@@ -264,13 +246,13 @@ export default function ProgressGameScreen() {
               color={accentTextColor}
             />
             <Record
-              label="Avg performance"
+              label="Avg performance (all time)"
               value={formatPercent(insight.avgNormalized)}
               color={accentTextColor}
             />
             {insight.recentFormNormalized !== null ? (
               <Record
-                label={`Last ${insight.recentFormCount} avg`}
+                label={`Avg performance (last ${insight.recentFormCount})`}
                 value={formatPercent(insight.recentFormNormalized)}
                 color={accentTextColor}
               />
@@ -280,18 +262,29 @@ export default function ProgressGameScreen() {
       </Entrance>
 
       <Card style={styles.evidenceCard} testID="progress-game-rvl">
-        <ThemedText type="headline">Recent vs lifetime</ThemedText>
-        {windowKey === 'all' ? (
-          <ThemedText type="caption" themeColor="textSecondary">
-            All uses a 90-day recent comparison.
-          </ThemedText>
-        ) : null}
+        <ThemedText type="headline">Recent vs all-time averages</ThemedText>
+        <SegmentedControl
+          compact
+          testID="progress-game-window"
+          value={windowKey}
+          onChange={(next) => setWindowKey(next as TimeWindowKey)}
+          options={WINDOW_ORDER.map((k) => ({
+            value: k,
+            label: WINDOW_LABELS[k],
+            testID: `progress-game-window-${k}`,
+          }))}
+        />
+        <ThemedText type="caption" themeColor="textSecondary" testID="progress-game-window-scope">
+          {windowKey === 'all'
+            ? `Recent: last ${WINDOW_DAYS[rvlWindow]} days · All time: ${plural(rvl.lifetimeCount, 'session')}`
+            : `Last ${WINDOW_DAYS[rvlWindow]} days: ${plural(rvl.recentCount, 'session')} · All time: ${plural(rvl.lifetimeCount, 'session')}`}
+        </ThemedText>
         <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
           <Record
-            label={`Avg (${WINDOW_LABELS[rvlWindow]})`}
+            label={`Performance (${WINDOW_LABELS[rvlWindow]})`}
             value={rvl.recentAvgNormalized === null ? '—' : formatPercent(rvl.recentAvgNormalized)}
           />
-          <Record label="Avg (all)" value={formatPercent(rvl.lifetimeAvgNormalized)} />
+          <Record label="Performance (all time)" value={formatPercent(rvl.lifetimeAvgNormalized)} />
           <Record
             label="Change"
             value={
@@ -304,10 +297,10 @@ export default function ProgressGameScreen() {
         {rvl.lifetimeAvgAccuracy !== null ? (
           <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
             <Record
-              label={`Acc (${WINDOW_LABELS[rvlWindow]})`}
+              label={`Accuracy (${WINDOW_LABELS[rvlWindow]})`}
               value={rvl.recentAvgAccuracy === null ? '—' : formatPercent(rvl.recentAvgAccuracy)}
             />
-            <Record label="Acc (all)" value={formatPercent(rvl.lifetimeAvgAccuracy)} />
+            <Record label="Accuracy (all time)" value={formatPercent(rvl.lifetimeAvgAccuracy)} />
             <Record
               label="Change"
               value={
@@ -321,10 +314,10 @@ export default function ProgressGameScreen() {
         {rvl.lifetimeAvgReactionMs !== null ? (
           <View style={[styles.summaryRow, stackedRecords && styles.recordsStacked]}>
             <Record
-              label={`React (${WINDOW_LABELS[rvlWindow]})`}
+              label={`Reaction time (${WINDOW_LABELS[rvlWindow]})`}
               value={rvl.recentAvgReactionMs === null ? '—' : formatMs(rvl.recentAvgReactionMs)}
             />
-            <Record label="React (all)" value={formatMs(rvl.lifetimeAvgReactionMs)} />
+            <Record label="Reaction time (all time)" value={formatMs(rvl.lifetimeAvgReactionMs)} />
             <Record
               label="Change (lower is better)"
               value={
@@ -341,7 +334,7 @@ export default function ProgressGameScreen() {
               label={`Difficulty (${WINDOW_LABELS[rvlWindow]})`}
               value={rvl.recentAvgDifficulty === null ? '—' : formatPercent(rvl.recentAvgDifficulty)}
             />
-            <Record label="Difficulty (all)" value={formatPercent(rvl.lifetimeAvgDifficulty)} />
+            <Record label="Difficulty (all time)" value={formatPercent(rvl.lifetimeAvgDifficulty)} />
             <Record
               label="Change"
               value={
@@ -355,7 +348,7 @@ export default function ProgressGameScreen() {
       </Card>
 
       <Card style={styles.evidenceCard} testID="progress-game-trend-summary">
-        <ThemedText type="headline">All-time series</ThemedText>
+        <ThemedText type="headline">All-time performance</ThemedText>
         <View style={[styles.recordGrid, stackedRecords && styles.recordsStacked]}>
           <Record label="Sessions" value={String(normalizedSummary.count)} />
           <Record
@@ -667,7 +660,6 @@ const styles = StyleSheet.create({
   },
   recordStacked: { width: '100%' },
   recordsStacked: { flexDirection: 'column' },
-  scope: { gap: Spacing.one },
   summaryRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -34,9 +34,8 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">How to play</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Some symbols flash with a highlight — remember them by what they
-            are. The board then scrambles and decoys appear: tap the symbols
-            you were told to track. More symbols to track as you improve.
+            Remember the highlighted symbols. In the game, follow them as they move,
+            then tap them in their new positions. Practice first with a still board.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-next')}
@@ -60,8 +59,7 @@ export function Tutorial({ onComplete, onSkip }: TutorialProps) {
         <View style={styles.body}>
           <ThemedText type="headline">You’ve got it</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Ready to play for real — the board hides during pauses, so keep your
-            phone close.
+            Tap a symbol again to deselect it. Choose Check answer when you’re ready.
           </ThemedText>
           <GameButton
             testID={testId(GAME_ID, 'tutorial-done')}
@@ -178,7 +176,10 @@ function DemoBoard({ onDone, onSkip }: DemoBoardProps) {
           testID={testId(GAME_ID, 'tutorial-demo-retry')}
           label="Clear and retry"
           variant="secondary"
-          onPress={() => setSelections([])}
+          onPress={() => {
+            setSelections([]);
+            setStudying(true);
+          }}
         />
       ) : null}
       {onSkip !== undefined ? (

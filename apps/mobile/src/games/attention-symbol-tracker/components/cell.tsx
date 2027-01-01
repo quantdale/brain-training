@@ -62,22 +62,28 @@ export const Cell = memo(function Cell({
   const borderWidth =
     visual === 'error' || visual === 'correct' || visual === 'missed' ? 3 : 1.5;
   const borderStyle = visual === 'missed' ? 'dashed' : 'solid';
+  const selected = visual === 'selected' || visual === 'correct' || visual === 'error';
   const accessibilityLabel = empty
-    ? 'Empty slot'
+    ? undefined
     : visual === 'error'
       ? `Wrong pick: ${symbol.label}`
       : visual === 'correct'
         ? `Correct: ${symbol.label}`
         : visual === 'missed'
           ? `Missed target: ${symbol.label}`
-          : symbol.label;
+          : visual === 'target'
+            ? `Highlighted: ${symbol.label}`
+            : symbol.label;
 
   return (
     <Pressable
       testID={testId(GAME_ID, 'cell', String(index))}
-      accessibilityRole={empty ? 'text' : 'button'}
+      accessible={!empty}
+      aria-hidden={empty}
+      accessibilityRole={empty ? undefined : 'button'}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || empty, selected: visual === 'selected' }}
+      aria-pressed={empty || disabled ? undefined : selected}
+      accessibilityState={{ disabled: disabled || empty, selected }}
       disabled={disabled || empty}
       onPress={onPressCell ? (event) => onPressCell(index, event) : undefined}
       style={({ pressed }) => [

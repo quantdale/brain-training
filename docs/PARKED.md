@@ -1,7 +1,7 @@
-# Brain Training — Operational Status (VALIDATED — 2026-12-27, post-Campaign 090)
+# Brain Training — Operational Status (VALIDATED — 2027-01-01, post-Campaign 091)
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 090).**
-> Campaign `090-catalog-expansion-16-games-wave2` (owner-authorized 16-game expansion, 78 → 94 active games) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`, `lastCampaignStatus = VALIDATED`).
+> **Status: VALIDATED (2027-01-01, post-Campaign 091).**
+> Campaign `091-adaptive-ui-refinement` is complete (`GOVERNANCE.activeCampaign = null`). [Verification](../.agent/VALIDATION.md) covers local checks, responsive Expo Web journeys and native bundle exports, not native runtime qualification.
 > Proposed Campaign 2 (IA Consolidation, Warm Retention & Inclusivity) remains deferred awaiting explicit owner authorization.
 
 This file is the single entry point for current operational status. It supersedes earlier 2026-12-15 parking and 2026-12-08 Atelier freeze notes wherever they disagree.

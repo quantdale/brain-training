@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y/touch-target';
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import {
   getGameDefinition,
@@ -168,27 +169,16 @@ export default function BrioGamesScreen() {
   }, []);
 
   const handleRandomInDomain = useCallback(() => {
-    const favoritePool = favoritesOnly
-      ? allGames.filter((g) => favoriteSet.has(g.id))
-      : [];
-    const pool =
-      favoritePool.length > 0
-        ? favoritePool
-        : selectedWorld
-          ? allGames.filter((g) => g.primaryCategory === selectedWorld.category)
-          : allGames;
-    if (pool.length === 0) return;
+    if (!filteredGames.length) return;
     const lastPlayed = journal.data.recentGameIds[0];
-    const candidates =
-      pool.length > 1 && lastPlayed
-        ? pool.filter((g) => g.id !== lastPlayed)
-        : pool;
-    const source = candidates.length > 0 ? candidates : pool;
+    const source = filteredGames.length > 1 && lastPlayed
+      ? filteredGames.filter((game) => game.id !== lastPlayed)
+      : filteredGames;
     const picked = source[Math.floor(Math.random() * source.length)];
     if (picked) {
       launchGame(picked.id);
     }
-  }, [allGames, favoriteSet, favoritesOnly, journal.data.recentGameIds, launchGame, selectedWorld]);
+  }, [filteredGames, journal.data.recentGameIds, launchGame]);
 
   const handleLaunchCollection = useCallback(
     (collection: BrioCollection) => {
@@ -282,9 +272,30 @@ export default function BrioGamesScreen() {
                   styles.headerSubtitle,
                   { color: t.inkSecondary, fontFamily: BrioFonts.semibold },
                 ]}>
-                {BRIO_WORLDS.length} realms · {allGames.length} games
+                {windowWidth >= 350 ? `${BRIO_WORLDS.length} realms · ` : ''}{allGames.length} games
               </Text>
             </View>
+            <TactileButton
+              testID="games-surprise-me-btn"
+              compact
+              disabled={filteredGames.length === 0}
+              tone={selectedWorld ? 'custom' : 'primary'}
+              fillColor={selectedWorld?.accent}
+              lipColor={selectedWorld?.lip}
+              inkColor="#FFFFFF"
+              label="Surprise Me"
+              leftIcon={windowWidth >= 360 ? (
+                <Compass size={15} color={filteredGames.length ? '#FFFFFF' : t.disabledInk} strokeWidth={2.3} />
+              ) : undefined}
+              accessibilityLabel={
+                hasQuery || favoritesOnly
+                  ? 'Surprise me with a matching game'
+                  : selectedWorld
+                    ? `Surprise me with a random ${selectedWorld.realmTitle} game`
+                    : 'Surprise me with a random game'
+              }
+              onPress={handleRandomInDomain}
+            />
             <ThemeSwitchPill />
           </View>
 
@@ -300,9 +311,11 @@ export default function BrioGamesScreen() {
                   borderBottomColor: searchFocused
                     ? (selectedWorld?.lip ?? t.primaryLip)
                     : t.cardLip,
-                  boxShadow: t.dark
-                    ? '0 6px 16px rgba(4, 7, 22, 0.34)'
-                    : '0 4px 14px rgba(56, 40, 24, 0.08)',
+                  boxShadow: searchFocused
+                    ? `0 0 0 2px ${t.dark ? t.primarySoftText : t.primary}`
+                    : t.dark
+                      ? '0 6px 16px rgba(4, 7, 22, 0.34)'
+                      : '0 4px 14px rgba(56, 40, 24, 0.08)',
                 },
               ]}>
               <Search
@@ -321,7 +334,7 @@ export default function BrioGamesScreen() {
                 onChangeText={setQuery}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
-                placeholder="Search games or realms…"
+                placeholder="Search games or realms"
                 placeholderTextColor={t.inkMuted}
                 returnKeyType="search"
                 autoCorrect={false}
@@ -333,64 +346,37 @@ export default function BrioGamesScreen() {
                   { color: t.ink, fontFamily: BrioFonts.sans },
                 ]}
               />
-              {hasQuery ? (
+              {query.length > 0 ? (
                 <Pressable
                   testID="games-search-clear"
                   accessibilityRole="button"
                   accessibilityLabel="Clear search"
-                  hitSlop={8}
-                  onPress={() => setQuery('')}
+                  onPress={() => {
+                    setQuery('');
+                    searchInputRef.current?.focus();
+                  }}
                   style={({ pressed }) => [
                     styles.clearSearchBtn,
-                    { backgroundColor: t.surfaceAlt },
                     pressed && styles.pressedFade,
                   ]}>
-                  <X size={13} color={t.inkSecondary} strokeWidth={2.3} />
+                  <X size={18} color={t.inkSecondary} strokeWidth={2.3} />
                 </Pressable>
               ) : null}
             </View>
-
-            <TactileButton
-              testID="games-surprise-me-btn"
-              compact
-              tone={selectedWorld ? 'custom' : 'primary'}
-              fillColor={selectedWorld?.accent}
-              lipColor={selectedWorld?.lip}
-              inkColor="#FFFFFF"
-              label="Surprise Me"
-              leftIcon={<Compass size={15} color="#FFFFFF" strokeWidth={2.3} />}
-              accessibilityLabel={
-                selectedWorld
-                  ? `Surprise me with a random ${selectedWorld.realmTitle} game`
-                  : 'Surprise me with a random game'
-              }
-              onPress={handleRandomInDomain}
-              style={styles.surpriseBtn}
-            />
           </View>
 
           <View style={styles.sectionHeaderRow}>
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: t.inkSecondary, fontFamily: BrioFonts.display },
-              ]}>
-              REALM PORTALS
-            </Text>
-
             <View style={styles.filterChipsRow}>
               <BrioPressable
+                containerStyle={styles.filterSlot}
                 testID="games-favorites-filter"
                 accessibilityLabel={
                   favoriteCount > 0 ? `Favorites, ${favoriteCount} saved` : 'Favorites'
                 }
                 accessibilityState={{ selected: favoritesOnly }}
                 onPress={() => {
-                  setFavoritesOnly((prev) => {
-                    const next = !prev;
-                    if (next) setSelectedCategory(null);
-                    return next;
-                  });
+                  setSelectedCategory(null);
+                  setFavoritesOnly(!favoritesOnly);
                 }}
                 style={[
                   styles.allRealmsPill,
@@ -428,6 +414,7 @@ export default function BrioGamesScreen() {
               </BrioPressable>
 
               <BrioPressable
+                containerStyle={styles.filterSlot}
                 testID="games-world-reset-all"
                 accessibilityLabel="All Realms"
                 accessibilityState={{ selected: allRealmsSelected }}
@@ -471,7 +458,7 @@ export default function BrioGamesScreen() {
             </View>
           </View>
 
-          <ScrollView
+          {!hasQuery && !favoritesOnly && <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             snapToInterval={REALM_SNAP_INTERVAL}
@@ -490,6 +477,7 @@ export default function BrioGamesScreen() {
                   style={isSelected ? styles.realmCardElevated : undefined}>
                   <BrioPressable
                     testID={`world-card-${world.key}`}
+                    accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={`${world.realmTitle}, ${world.name}, ${gameCount} ${gameCount === 1 ? 'game' : 'games'}${rating !== undefined ? `, rating ${rating.toLocaleString()}` : ''}`}
                     onPress={() => {
                       setFavoritesOnly(false);
@@ -604,9 +592,9 @@ export default function BrioGamesScreen() {
                 </View>
               );
             })}
-          </ScrollView>
+          </ScrollView>}
 
-          {selectedWorld && selectedSwatch ? (
+          {hasQuery && selectedWorld && selectedSwatch ? (
             <View style={styles.spotlightSection}>
               <TactileCard
                 testID={`world-spotlight-${selectedWorld.key}`}
@@ -688,7 +676,7 @@ export default function BrioGamesScreen() {
                 </View>
               </TactileCard>
             </View>
-          ) : !hasQuery && !favoritesOnly ? (
+          ) : !hasQuery && allRealmsSelected ? (
             <View style={styles.collectionsSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text
@@ -696,7 +684,7 @@ export default function BrioGamesScreen() {
                     styles.sectionLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.display },
                   ]}>
-                  CURATED QUEST PACKS
+                  QUEST PACKS
                 </Text>
               </View>
 
@@ -856,7 +844,7 @@ export default function BrioGamesScreen() {
           ) : null}
 
           <View style={[styles.sectionHeaderRow, styles.gamesListHeader]}>
-            <View style={styles.gamesHeaderLeft}>
+            <View style={styles.gamesHeaderLeft} accessibilityLiveRegion="polite">
               <Text
                 style={[
                   styles.sectionLabel,
@@ -864,11 +852,11 @@ export default function BrioGamesScreen() {
                 ]}>
                 {favoritesOnly
                   ? 'FAVORITE GAMES'
-                  : selectedWorld
-                    ? `${selectedWorld.realmTitle.toUpperCase()} GAMES`
-                    : hasQuery
-                      ? 'MATCHING GAMES'
-                      : 'GAME CARTRIDGES'}
+                  : hasQuery
+                    ? 'MATCHING GAMES'
+                    : selectedWorld
+                      ? `${selectedWorld.name.toUpperCase()} GAMES`
+                      : 'ALL GAMES'}
               </Text>
               <View
                 style={[
@@ -1005,8 +993,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 2,
     paddingBottom: 14,
+    gap: 8,
+    flexWrap: 'wrap',
   },
   headerTitleCol: {
+    flex: 1,
+    minWidth: 96,
     gap: 2,
   },
   headerTitle: {
@@ -1025,7 +1017,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 20,
-    marginBottom: 20,
+    marginBottom: 10,
   },
   searchBar: {
     flex: 1,
@@ -1033,28 +1025,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 43,
-    paddingHorizontal: 12,
+    minHeight: MIN_TOUCH_TARGET + 4,
+    paddingLeft: 14,
+    paddingRight: 4,
     borderRadius: 15,
     borderWidth: 1,
     borderBottomWidth: 3,
   },
   searchInput: {
     flex: 1,
+    ...Platform.select({ web: { outlineWidth: 0, outlineStyle: 'solid' as const } }),
     minWidth: 0,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '400',
     paddingVertical: 8,
+    minHeight: MIN_TOUCH_TARGET,
   },
   clearSearchBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  surpriseBtn: {
-    flexShrink: 0,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1065,8 +1056,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 10,
   },
+  filterSlot: {
+    flex: 1,
+    minWidth: 120,
+  },
   filterChipsRow: {
+    maxWidth: 400,
+    width: '100%',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
@@ -1076,17 +1074,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1.0,
   },
   allRealmsPill: {
+    flexGrow: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 15,
     borderWidth: 1,
     borderBottomWidth: 3,
   },
   allRealmsText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.1,
   },
@@ -1304,7 +1305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gamesListHeader: {
-    marginTop: 18,
+    marginTop: 8,
     flexWrap: 'wrap',
     gap: 8,
   },

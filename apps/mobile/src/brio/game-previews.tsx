@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { GameCoverArtwork } from '@/components/discovery/game-cover-artwork';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 
 import { getBrioWorldByCategory, type BrioWorldMeta } from './artwork';
@@ -130,99 +131,35 @@ type PreviewArchetype =
   | 'odd-one-out'
   | 'number-line';
 
-const GAME_ARCHETYPE_MAP: Readonly<Record<string, PreviewArchetype>> = {
+const GAME_ARCHETYPE_MAP: Readonly<Partial<Record<string, PreviewArchetype>>> = {
   'memory-grid-recall': 'grid-recall',
   memory: 'grid-recall',
   'memory-nback-pulse': 'grid-recall',
   'memory-pair-recall': 'grid-recall',
-  'memory-card-flip': 'grid-recall',
-  'memory-digit-span': 'fast-math',
-  'memory-word-list': 'word-connections',
-  'memory-missing-item': 'odd-one-out',
-  'memory-color-chord': 'grid-recall',
-  'memory-path-trace': 'grid-recall',
-  'memory-spatial-order': 'grid-recall',
-  'memory-story-facts': 'word-connections',
   'logic-word-connections': 'word-connections',
-  'language-odd-word': 'word-connections',
-  'language-root-craft': 'word-connections',
-  'language-compound-forge': 'word-connections',
-  'speed-category-dash': 'word-connections',
   'flexibility-must-sort': 'prism-sort',
   'flexibility-card-sort': 'prism-sort',
-  'flexibility-number-letter': 'prism-sort',
-  'flexibility-simon-arrow': 'flanker-drift',
-  'flexibility-size-value': 'color-stroop',
-  'flexibility-sign-swap': 'fast-math',
-  'flexibility-mirror-keys': 'flanker-drift',
-  'flexibility-category-shift': 'prism-sort',
-  'flexibility-odd-even-rule': 'prism-sort',
-  'flexibility-go-reverse': 'reaction-beacon',
   'language-brevity-trim': 'brevity-trim',
   'language-context-fit': 'brevity-trim',
-  'language-synonym-snap': 'brevity-trim',
-  'language-analogy-bridge': 'word-connections',
-  'language-grammar-polish': 'brevity-trim',
-  'language-idiom-sense': 'brevity-trim',
-  'language-prefix-sense': 'brevity-trim',
   'math-deal-hunter': 'deal-hunter',
   'math-value-ordering': 'deal-hunter',
-  'math-fraction-compare': 'deal-hunter',
-  'math-percent-tip': 'deal-hunter',
-  'math-unit-convert': 'deal-hunter',
-  'math-ratio-mix': 'deal-hunter',
   'attention-flanker-arrows': 'flanker-drift',
   'attention-sustained-vigilance': 'flanker-drift',
-  'attention-dual-signal': 'deal-hunter',
-  'attention-focus-filter': 'flanker-drift',
-  'speed-arrow-reflex': 'flanker-drift',
   'spatial-mirror-mosaic': 'mirror-mosaic',
   'spatial-fold-match': 'mirror-mosaic',
-  'spatial-cube-net': 'mirror-mosaic',
-  'spatial-path-mirror': 'mirror-mosaic',
   'speed-symbol-match': 'symbol-stream',
-  'speed-parity-dash': 'symbol-stream',
-  'speed-pair-snap': 'symbol-stream',
-  'speed-high-low': 'symbol-stream',
-  'speed-color-match-fast': 'symbol-stream',
-  'speed-vowel-sprint': 'symbol-stream',
   'memory-prospective-cue': 'symbol-stream',
   'math-fast-math': 'fast-math',
   'math-equation-builder': 'fast-math',
-  'math-make-sum': 'fast-math',
-  'math-clock-delta': 'fast-math',
-  'math-factor-craft': 'fast-math',
-  'math-median-mean': 'fast-math',
   'flexibility-color-stroop': 'color-stroop',
   'speed-order-sweep': 'reaction-beacon',
-  'speed-mirror-tap': 'reaction-beacon',
-  'attention-trail-connect': 'reaction-beacon',
   'logic-code-cracker': 'code-cracker',
   'logic-deduction-table': 'code-cracker',
   'logic-rule-grid': 'code-cracker',
-  'logic-balance-scale': 'code-cracker',
-  'logic-truth-knights': 'code-cracker',
-  'logic-venn-probe': 'code-cracker',
-  'logic-syllogism-check': 'code-cracker',
-  'logic-matrix-pattern': 'code-cracker',
-  'logic-circuit-switch': 'code-cracker',
-  'logic-set-trio': 'code-cracker',
-  'logic-rank-order': 'code-cracker',
   'spatial-mental-rotation': 'mental-rotation',
   'spatial-grid-nav': 'mental-rotation',
-  'spatial-block-count': 'mental-rotation',
-  'spatial-tangram-fit': 'mental-rotation',
-  'spatial-shadow-cast': 'mental-rotation',
-  'spatial-angle-match': 'mental-rotation',
-  'spatial-compass-turn': 'mental-rotation',
-  'spatial-slice-view': 'mental-rotation',
   'attention-visual-search': 'odd-one-out',
   'attention-symbol-tracker': 'odd-one-out',
-  'attention-letter-cancel': 'odd-one-out',
-  'attention-rapid-count': 'odd-one-out',
-  'attention-spot-diff': 'odd-one-out',
-  'attention-change-flicker': 'odd-one-out',
-  'attention-number-hunt': 'odd-one-out',
   'math-number-line-estimation': 'number-line',
   'logic-next-sequence': 'number-line',
 };
@@ -236,7 +173,7 @@ interface SceneProps {
   pulse: Animated.Value;
 }
 
-function getStepCaption(gameId: string, archetype: PreviewArchetype, step: number): string {
+function getStepCaption(gameId: string, archetype: PreviewArchetype | undefined, step: number) {
   const s = step % 4;
   switch (gameId) {
     case 'memory':
@@ -2610,6 +2547,10 @@ function renderArchetypeScene(archetype: PreviewArchetype, props: SceneProps) {
   }
 }
 
+export function hasPreviewScene(gameId: string): boolean {
+  return Boolean(GAME_ARCHETYPE_MAP[gameId]);
+}
+
 export interface GamePreviewStageProps {
   gameId: string;
   category: string;
@@ -2626,10 +2567,9 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
   const theme = useBrioTheme();
   const world = useMemo(() => getBrioWorldByCategory(category), [category]);
   const { reduceAnimations: reduceMotion } = useReducedMotionSetting();
-  const shouldAnimate = active && !reduceMotion;
-
   const modal = size === 'modal';
-  const archetype: PreviewArchetype = GAME_ARCHETYPE_MAP[gameId] ?? 'grid-recall';
+  const archetype = GAME_ARCHETYPE_MAP[gameId];
+  const shouldAnimate = Boolean(archetype) && active && !reduceMotion;
 
   // INVARIANT: Keep zero timers when inactive or reduced-motion is enabled and freeze on step 1 for a mid-action still frame.
   const [animStep, setAnimStep] = useState<number>(1);
@@ -2679,7 +2619,7 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
   const stageBg = theme.dark ? world.darkBg : world.pastelBg;
   const stageBorder = hexAlpha(world.accent, theme.dark ? 0.34 : 0.24);
   const archTint = hexAlpha(world.accent, theme.dark ? 0.14 : 0.1);
-  const stepCaption = modal ? getStepCaption(gameId, archetype, step) : null;
+  const stepCaption = modal && shouldAnimate ? getStepCaption(gameId, archetype, step) : null;
 
   return (
     <View
@@ -2692,7 +2632,7 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
           borderColor: stageBorder,
           paddingHorizontal: modal ? 18 : 10,
           paddingTop: modal ? 16 : 8,
-          paddingBottom: modal ? 36 : 8,
+          paddingBottom: stepCaption ? 36 : modal ? 16 : 8,
           pointerEvents: 'none',
         },
       ]}
@@ -2708,14 +2648,18 @@ export const GamePreviewStage = React.memo(function GamePreviewStage({
       </View>
 
       <View style={styles.sceneWrap}>
-        {renderArchetypeScene(archetype, {
+        {archetype ? renderArchetypeScene(archetype, {
           gameId,
           step,
           modal,
           theme,
           world,
           pulse,
-        })}
+        }) : (
+          <View style={styles.coverFrame}>
+            <GameCoverArtwork gameId={gameId} height={122} />
+          </View>
+        )}
       </View>
 
       {modal && stepCaption && (
@@ -2751,6 +2695,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  coverFrame: {
+    width: '100%',
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   sceneWrap: {
     width: '100%',

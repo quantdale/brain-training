@@ -2,9 +2,9 @@
 
 ## Current status — read this first
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 090).** Campaign `090-catalog-expansion-16-games-wave2` (**94 active games + 20 retired tombstones**) is **COMPLETE and VALIDATED**, and `GOVERNANCE.activeCampaign` is `null`. Do **not** start Proposed Campaign 2 without explicit owner authorization. Read [`docs/PARKED.md`](../docs/PARKED.md) for operational status, outstanding limitations, and the resumption procedure.
+> **Status: VALIDATED (2027-01-01, post-Campaign 091).** Campaign `091-adaptive-ui-refinement` (**94 active games + 20 retired tombstones**) is **COMPLETE and VALIDATED**, and `GOVERNANCE.activeCampaign` is `null`. Do **not** start Proposed Campaign 2 without explicit owner authorization. Read [`docs/PARKED.md`](../docs/PARKED.md) for operational status, outstanding limitations, and the resumption procedure.
 
-**Active campaign:** none *(last campaign: `090-catalog-expansion-16-games-wave2`, status: `VALIDATED`)*. Live execution state lives in `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
+**Active campaign:** none *(last campaign: `091-adaptive-ui-refinement`, status: `VALIDATED`)*. Live execution state lives in `.agent/GOVERNANCE.json`, `.agent/CURRENT_CAMPAIGN.md`, and `.agent/STATE.md`.
 
 ## Ultimate product goal
 

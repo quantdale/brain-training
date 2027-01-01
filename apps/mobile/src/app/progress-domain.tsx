@@ -161,10 +161,11 @@ export default function ProgressDomainScreen() {
   const chartPoints = windowHistoryPoints.length >= 2 ? windowHistoryPoints : historyPoints;
   const chartValues = chartPoints.map((p) => p.value);
   const chartLabels = sparsePointLabels(chartPoints);
-  const chartCaption =
-    windowHistoryPoints.length >= 2
-      ? `${plural(windowHistoryPoints.length, 'update')} in ${WINDOW_LABELS[windowKey]}`
-      : `${plural(historyPoints.length, 'update')} all-time`;
+  const chartRange =
+    windowKey === 'all' || windowHistoryPoints.length < 2
+      ? 'All time'
+      : `Last ${WINDOW_DAYS[windowKey]} days`;
+  const chartCaption = `${chartRange} · ${plural(chartPoints.length, 'update')}`;
 
   const calendarDays =
     windowKey === 'all' ? 84 : Math.min(WINDOW_DAYS[windowKey] ?? 84, 84);
@@ -203,11 +204,11 @@ export default function ProgressDomainScreen() {
         </ThemedText>
         <Button
           variant="ghost"
-          label="Back to Progress"
+          label="Back to Atlas"
           testID="progress-domain-back-link"
           onPress={() => router.replace('/progress')}
           style={styles.textLinkRow}
-          accessibilityLabel="Back to Progress"
+          accessibilityLabel="Back to Atlas"
         />
       </ScreenShell>
     );
@@ -309,14 +310,14 @@ export default function ProgressDomainScreen() {
               </View>
               <ThemedText type="caption" themeColor="textSecondary">
                 Last trained {formatDaysSinceProse(insight?.daysSinceUpdate ?? null)} ·{' '}
-                {plural(insight?.sessions ?? 0, 'session')}
+                {plural(insight?.sessions ?? 0, 'session')} total
               </ThemedText>
               {insight?.bestRating !== null ? (
                 <ThemedText
                   type="caption"
                   themeColor="textSecondary"
                   testID="progress-domain-best">
-                  Personal best {insight.bestRating}
+                  All-time best rating {insight.bestRating}
                   {insight.bestRatingAt !== null ? ` · ${formatDayLabel(insight.bestRatingAt)}` : ''}
                 </ThemedText>
               ) : null}
@@ -330,7 +331,7 @@ export default function ProgressDomainScreen() {
                   value={windowAvg === null ? '—' : formatPercent(windowAvg)}
                 />
                 <ReportRow
-                  label="Best session performance"
+                  label="All-time best performance"
                   value={lifetimeBest === null ? '—' : formatPercent(lifetimeBest)}
                   divider={false}
                 />
@@ -377,7 +378,10 @@ export default function ProgressDomainScreen() {
                       ) : null}
                     </View>
                     <View>
-                      <ReportRow label="Updates in series" value={String(trendSummary.count)} />
+                      <ReportRow
+                        label={`Updates · ${chartRange}`}
+                        value={String(trendSummary.count)}
+                      />
                       <ReportRow
                         label="Consistency"
                         value={
@@ -471,7 +475,7 @@ export default function ProgressDomainScreen() {
                 <View style={styles.cardHeader}>
                   <DomainHeading label="Activity" family={family} />
                   <ThemedText type="caption" themeColor="textSecondary">
-                    {plural(calendar.activeDays, 'active day')} ·{' '}
+                    {calendar.activeDays} of {calendar.days.length} days active ·{' '}
                     {plural(calendar.totalSessions, 'session')}
                   </ThemedText>
                 </View>
@@ -483,7 +487,7 @@ export default function ProgressDomainScreen() {
               </Card>
 
               <Card style={styles.evidenceCard} testID="progress-domain-games">
-                <DomainHeading label="Games" family={family} />
+                <DomainHeading label="Games · All time" family={family} />
                 {byGame.length > 0 ? (
                   <View style={styles.rows}>
                     {byGame.map(([gameId, count]) => {

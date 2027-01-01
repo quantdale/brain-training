@@ -50,6 +50,7 @@ function GameFloatingDock({ state, descriptors, navigation }: DockTabBarProps) {
         },
       ]}>
       <View
+        accessibilityRole="tablist"
         style={[
           styles.dockPill,
           {

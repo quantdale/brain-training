@@ -9,7 +9,7 @@ import {
   useState,
   type ComponentType,
 } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getBrioWorldByCategory } from '@/brio/artwork';
@@ -332,14 +332,13 @@ export default function ContinuousWorkoutScreen() {
       if (isQuestPack) {
         return buildFallbackSummary(targetInstance, inSessionRecords);
       }
+      let dbSummary: WorkoutCompletionSummary | null;
       try {
-        const dbSummary = await getDb().workouts.getWorkoutSummary(targetInstance.date);
-        if (dbSummary) {
-          return dbSummary;
-        }
+        dbSummary = await getDb().workouts.getWorkoutSummary(targetInstance.date);
       } catch {
+        dbSummary = null;
       }
-      return buildFallbackSummary(targetInstance, inSessionRecords);
+      return dbSummary ?? buildFallbackSummary(targetInstance, inSessionRecords);
     },
     [isQuestPack],
   );
@@ -882,7 +881,7 @@ export default function ContinuousWorkoutScreen() {
             />
             <Button
               testID="workout-recovery-home"
-              label="Back to Today"
+              label="Back to Quest"
               variant="secondary"
               size="md"
               onPress={handleDirectExit}
@@ -902,11 +901,11 @@ export default function ContinuousWorkoutScreen() {
           <Card variant="raised" padding="lg" style={styles.recoveryCard}>
             <ThemedText type="headline">Workout not found</ThemedText>
             <ThemedText type="bodySmall" themeColor="textSecondary">
-              This workout could not be loaded. Return to Today to start or resume your workout.
+              Return to Quest to start or resume your workout.
             </ThemedText>
             <Button
               testID="workout-recovery-home"
-              label="Back to Today"
+              label="Back to Quest"
               size="lg"
               onPress={handleDirectExit}
             />
@@ -1104,7 +1103,7 @@ export default function ContinuousWorkoutScreen() {
                 onPress={handleSkipUnavailableLeg}
               />
               <Button
-                label="Back to Today"
+                label="Back to Quest"
                 variant="secondary"
                 size="md"
                 onPress={handleDirectExit}
@@ -1115,29 +1114,35 @@ export default function ContinuousWorkoutScreen() {
       )}
 
       {exitConfirmOpen ? (
-        <View
-          style={[styles.exitOverlay, { backgroundColor: theme.scrim }]}
-          testID="workout-exit-confirm">
-          <Card variant="raised" padding="lg" style={styles.recoveryCard}>
-            <ThemedText type="headline">Leave workout?</ThemedText>
-            <ThemedText type="bodySmall" themeColor="textSecondary">
-              Completed legs are saved. You can resume right where you left off.
-            </ThemedText>
-            <Button
-              testID="workout-exit-cancel"
-              label="Keep playing"
-              size="lg"
-              onPress={() => setExitConfirmOpen(false)}
-            />
-            <Button
-              testID="workout-exit-confirm-button"
-              label="Exit to Today"
-              variant="secondary"
-              size="md"
-              onPress={handleDirectExit}
-            />
-          </Card>
-        </View>
+        <Modal transparent onRequestClose={() => setExitConfirmOpen(false)}>
+          <SafeAreaView style={[styles.safe, { backgroundColor: theme.scrim }]}>
+            <ScrollView contentContainerStyle={styles.exitOverlay} testID="workout-exit-confirm">
+              <Card variant="raised" padding="lg" style={[styles.recoveryCard, styles.exitCard, { backgroundColor: bt.surface }]}>
+                <ThemedText type="headline" accessibilityRole="header">
+                  {isQuestPack ? 'Leave Quest Pack?' : 'Leave workout?'}
+                </ThemedText>
+                <ThemedText type="bodySmall" themeColor="textSecondary">
+                  {isQuestPack
+                    ? 'Completed games are saved, but the pack starts over next time.'
+                    : 'Completed games are saved. When you resume, the current game starts over.'}
+                </ThemedText>
+                <Button
+                  testID="workout-exit-cancel"
+                  label="Keep playing"
+                  size="lg"
+                  onPress={() => setExitConfirmOpen(false)}
+                />
+                <Button
+                  testID="workout-exit-confirm-button"
+                  label="Exit to Quest"
+                  variant="secondary"
+                  size="lg"
+                  onPress={handleDirectExit}
+                />
+              </Card>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
       ) : null}
       </View>
     </BrioScreen>
@@ -1164,14 +1169,14 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
   },
   exitOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
+    flexGrow: 1,
     justifyContent: 'center',
+    alignItems: 'center',
     padding: Spacing.four,
-    zIndex: 20,
+  },
+  exitCard: {
+    width: '100%',
+    maxWidth: 440,
   },
   recoveryCard: {
     gap: Spacing.three,

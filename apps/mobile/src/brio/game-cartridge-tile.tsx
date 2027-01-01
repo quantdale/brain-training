@@ -15,12 +15,13 @@ import {
 import Svg, { Path } from 'react-native-svg';
 
 import { MIN_TOUCH_TARGET } from '@/components/a11y';
+import { GameCoverArtwork } from '@/components/discovery/game-cover-artwork';
 import { getGameIdentity } from '@/components/discovery/game-identity';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import type { GameDefinition } from '@/registry/registry';
 import { getBrioWorldByCategory } from './artwork';
 import type { TileOriginRect } from './game-preview-modal';
-import { GamePreviewStage, getShortGameTagline } from './game-previews';
+import { GamePreviewStage, getShortGameTagline, hasPreviewScene } from './game-previews';
 import {
   BrioFonts,
   domainKeyForCategory,
@@ -313,7 +314,7 @@ export function GameCartridgeTile({
     [game.id, onLaunch, openPreviewNow],
   );
 
-  const previewActive = (hovered || charging) && !isPreviewOpen;
+  const previewActive = (hovered || charging) && !isPreviewOpen && !reduced && hasPreviewScene(game.id);
   const accentBorder = t.dark ? world.glowHex : world.accent;
   const chargeWidth = chargeProgress.interpolate({
     inputRange: [0, 1],
@@ -397,12 +398,16 @@ export function GameCartridgeTile({
             />
 
             <View style={[styles.stageCanvas, { pointerEvents: 'none' }]}>
-              <GamePreviewStage
-                gameId={game.id}
-                category={game.primaryCategory}
-                active={previewActive}
-                size="tile"
-              />
+              {previewActive ? (
+                <GamePreviewStage
+                  gameId={game.id}
+                  category={game.primaryCategory}
+                  active
+                  size="tile"
+                />
+              ) : (
+                <GameCoverArtwork gameId={game.id} height={76} testID={`game-cover-${game.id}`} />
+              )}
             </View>
 
             <View style={[styles.stageBadgesRow, { pointerEvents: 'none' }]}>
@@ -452,7 +457,7 @@ export function GameCartridgeTile({
                     PREVIEW…
                   </Text>
                 </View>
-              ) : hovered ? (
+              ) : previewActive ? (
                 <View
                   testID={`game-tile-hover-live-${game.id}`}
                   style={[
@@ -503,7 +508,6 @@ export function GameCartridgeTile({
 
           <View style={styles.tileBody}>
             <Text
-              numberOfLines={1}
               style={[
                 styles.gameTitle,
                 { color: t.ink, fontFamily: BrioFonts.display },
@@ -511,7 +515,6 @@ export function GameCartridgeTile({
               {game.name}
             </Text>
             <Text
-              numberOfLines={2}
               style={[
                 styles.gameTagline,
                 { color: t.inkSecondary, fontFamily: BrioFonts.sans },
@@ -553,7 +556,6 @@ export function GameCartridgeTile({
                   },
                 ]}>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.verbText,
                     { color: swatch.softText, fontFamily: BrioFonts.semibold },
@@ -631,6 +633,7 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -3 }],
   },
   pressableRoot: {
+    flexGrow: 1,
     width: '100%',
     ...(Platform.OS === 'web'
       ? ({
@@ -642,6 +645,7 @@ const styles = StyleSheet.create({
       : null),
   },
   tileSurface: {
+    flexGrow: 1,
     width: '100%',
     borderRadius: 20,
     borderWidth: 1,
@@ -664,10 +668,8 @@ const styles = StyleSheet.create({
   stageCanvas: {
     width: '100%',
     height: '100%',
-    paddingTop: 22,
-    paddingHorizontal: 8,
-    paddingBottom: 6,
-    alignItems: 'center',
+    paddingTop: 26,
+    alignItems: 'stretch',
     justifyContent: 'center',
   },
   stageBadgesRow: {
@@ -688,7 +690,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2.5,
     borderRadius: 999,
     borderWidth: 1,
-    maxWidth: '64%',
+    maxWidth: '100%',
   },
   realmDot: {
     width: 5.5,
@@ -730,6 +732,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tileBody: {
+    flexGrow: 1,
     paddingHorizontal: 11,
     paddingTop: 9,
     paddingBottom: 10,
@@ -749,10 +752,12 @@ const styles = StyleSheet.create({
   },
   tileFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 6,
-    marginTop: 4,
+    marginTop: 'auto',
+    paddingTop: 4,
   },
   masteryRow: {
     flexDirection: 'row',

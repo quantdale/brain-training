@@ -1,0 +1,13 @@
+{
+  "id": "091-adaptive-ui-refinement",
+  "status": "VALIDATED",
+  "validationNote": "2027-01-01: responsive Expo Web journeys and automated checks; Android and iOS bundles exported, native runtime not validated.",
+  "canonicalBranch": "main",
+  "entrypoint": "EXECUTION.md",
+  "proposal": "proposal.md",
+  "tasks": "tasks.md",
+  "predecessor": "090-catalog-expansion-16-games-wave2",
+  "baselineAuditCommit": "2d02444e",
+  "fullHardening": false,
+  "specOrder": ["adaptive-ui-refinement"]
+}

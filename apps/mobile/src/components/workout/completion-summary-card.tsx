@@ -719,7 +719,7 @@ export function WorkoutCompletionCard({
               <View style={styles.doneRow}>
                 <TactileButton
                   testID="workout-summary-done"
-                  label="Back to Today"
+                  label="Back to Quest"
                   tone="mint"
                   rightIcon={
                     <ArrowRight size={19} color={mintOn} strokeWidth={2.6} />

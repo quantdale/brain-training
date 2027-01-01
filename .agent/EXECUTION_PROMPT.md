@@ -1,11 +1,6 @@
-# Execution Prompt — Campaign 090 (VALIDATED)
+# Campaign 091 — Adaptive UI refinement
 
 **Status:** VALIDATED
-**Change:** `090-catalog-expansion-16-games-wave2`
-**Planned-From:** `4b8d7891`
-**Planned-At:** 2026-12-27
-**Target-Branch:** main
+**Change:** `091-adaptive-ui-refinement`
 
-## Scope
-
-Completed and closed in terminal `VALIDATED` state on 2026-12-27. All 16 new Studio games (78 → 94 active catalog) are implemented, wired, verified across static/Jest/coverage/OpenSpec/Web-export/Playwright gates, and converged cleanly on `main`.
+Closed 2027-01-01. No active work. See the validation ledger for remaining limitations; await owner authorization before starting another campaign.

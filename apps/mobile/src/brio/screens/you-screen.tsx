@@ -16,7 +16,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Image,
@@ -86,13 +86,15 @@ interface EvaluatedMilestone {
   readonly status: string;
 }
 
-function BrioToggle({
+function SettingSwitchRow({
+  children,
   value,
   onToggle,
   accessibilityLabel,
   testID,
   disabled = false,
 }: {
+  children: ReactNode;
   value: boolean;
   onToggle: (next: boolean) => void;
   accessibilityLabel: string;
@@ -127,24 +129,27 @@ function BrioToggle({
       onPress={() => onToggle(!value)}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
+      aria-checked={value}
       accessibilityState={{ checked: value, disabled }}
       testID={testID}
-      hitSlop={10}
-      style={[
-        styles.toggleTrack,
+      style={({ pressed }) => [
+        styles.settingsRow,
         {
-          backgroundColor: value ? t.primary : t.track,
-          borderColor: value ? t.primaryLip : t.border,
+          borderBottomColor: t.border,
+          backgroundColor: pressed ? t.surfaceAlt : 'transparent',
         },
       ]}>
-      <Animated.View
+      {children}
+      <View
         style={[
-          styles.toggleThumb,
+          styles.toggleTrack,
           {
-            transform: [{ translateX }],
+            backgroundColor: value ? t.primary : t.track,
+            borderColor: value ? t.primaryLip : t.border,
           },
-        ]}
-      />
+        ]}>
+        <Animated.View style={[styles.toggleThumb, { transform: [{ translateX }] }]} />
+      </View>
     </Pressable>
   );
 }
@@ -632,7 +637,6 @@ export default function BrioYouScreen() {
                     </View>
 
                     <Text
-                      numberOfLines={1}
                       style={[
                         styles.milestoneTitle,
                         {
@@ -650,7 +654,6 @@ export default function BrioYouScreen() {
                         height={6}
                       />
                       <Text
-                        numberOfLines={1}
                         style={[
                           styles.milestoneStatus,
                           {
@@ -716,7 +719,6 @@ export default function BrioYouScreen() {
 
               <View style={styles.rewardsCopy}>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.rewardsTitle,
                     { color: t.ink, fontFamily: BrioFonts.display },
@@ -724,7 +726,6 @@ export default function BrioYouScreen() {
                   Rewards &amp; Streak Vault
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.rewardsSubtitle,
                     {
@@ -809,6 +810,8 @@ export default function BrioYouScreen() {
                     borderColor: t.border,
                   },
                 ]}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="World Sky"
                 testID="brio-appearance-picker">
                 {APPEARANCE_SEGMENTS.map((seg) => {
                   const active = activeThemeChoice === seg.id;
@@ -825,7 +828,8 @@ export default function BrioYouScreen() {
                       disabled={preferencesUnavailable}
                       onPress={() => selectAppearance(seg.id)}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: active, disabled: preferencesUnavailable }}
+                      aria-checked={active}
+                      accessibilityState={{ checked: active, disabled: preferencesUnavailable }}
                       accessibilityLabel={`${seg.label} appearance`}
                       testID={`brio-appearance-${seg.id}`}
                       style={[
@@ -858,7 +862,6 @@ export default function BrioYouScreen() {
                         />
                       )}
                       <Text
-                        numberOfLines={1}
                         style={[
                           styles.segmentLabel,
                           {
@@ -875,11 +878,12 @@ export default function BrioYouScreen() {
               </View>
             </View>
 
-            <View
-              style={[
-                styles.settingsRow,
-                { borderBottomColor: t.border },
-              ]}>
+            <SettingSwitchRow
+              value={settings.sfx}
+              onToggle={toggleSound}
+              accessibilityLabel="Sound Effects"
+              testID="settings-sfx"
+              disabled={preferencesUnavailable}>
               <View
                 style={[
                   styles.settingsIconBadge,
@@ -898,20 +902,14 @@ export default function BrioYouScreen() {
                 ]}>
                 Sound Effects
               </Text>
-              <BrioToggle
-                value={settings.sfx}
-                onToggle={toggleSound}
-                accessibilityLabel="Sound Effects"
-                testID="settings-sfx"
-                disabled={preferencesUnavailable}
-              />
-            </View>
+            </SettingSwitchRow>
 
-            <View
-              style={[
-                styles.settingsRow,
-                { borderBottomColor: t.border },
-              ]}>
+            <SettingSwitchRow
+              value={settings.haptics}
+              onToggle={toggleHaptics}
+              accessibilityLabel="Haptic Feedback"
+              testID="settings-haptics"
+              disabled={preferencesUnavailable}>
               <View
                 style={[
                   styles.settingsIconBadge,
@@ -930,20 +928,18 @@ export default function BrioYouScreen() {
                 ]}>
                 Haptic Feedback
               </Text>
-              <BrioToggle
-                value={settings.haptics}
-                onToggle={toggleHaptics}
-                accessibilityLabel="Haptic Feedback"
-                testID="settings-haptics"
-                disabled={preferencesUnavailable}
-              />
-            </View>
+            </SettingSwitchRow>
 
-            <View
-              style={[
-                styles.settingsRow,
-                { borderBottomColor: t.border },
-              ]}>
+            <SettingSwitchRow
+              value={reduceMotionEnabled}
+              onToggle={toggleReduceMotion}
+              accessibilityLabel={
+                isReduceMotionOsDefault && reduceMotionEnabled
+                  ? 'Reduce Motion, following system setting'
+                  : 'Reduce Motion'
+              }
+              testID="settings-reduceAnimations"
+              disabled={preferencesUnavailable}>
               <View
                 style={[
                   styles.settingsIconBadge,
@@ -973,18 +969,7 @@ export default function BrioYouScreen() {
                   </Text>
                 ) : null}
               </View>
-              <BrioToggle
-                value={reduceMotionEnabled}
-                onToggle={toggleReduceMotion}
-                accessibilityLabel={
-                  isReduceMotionOsDefault && reduceMotionEnabled
-                    ? 'Reduce Motion, following system setting'
-                    : 'Reduce Motion'
-                }
-                testID="settings-reduceAnimations"
-                disabled={preferencesUnavailable}
-              />
-            </View>
+            </SettingSwitchRow>
 
             <Pressable
               onPress={() => navigateTo('/data-management')}
@@ -1063,6 +1048,7 @@ export default function BrioYouScreen() {
         onRequestClose={closeMilestone}>
         <View
           style={[styles.modalRoot, { backgroundColor: t.canvas }]}
+          onAccessibilityEscape={closeMilestone}
           testID="brio-trophy-modal">
           <WorldBackdrop
             scene="observatory"
@@ -1092,7 +1078,7 @@ export default function BrioYouScreen() {
                 </BrioPressable>
               </View>
 
-              <View style={styles.modalStage}>
+              <ScrollView style={styles.flex1} contentContainerStyle={styles.modalStage}>
                 <FloatingBob amplitude={4} duration={3400}>
                   <View
                     style={[
@@ -1197,7 +1183,7 @@ export default function BrioYouScreen() {
                     height={8}
                   />
                 </TactileCard>
-              </View>
+              </ScrollView>
 
               <View
                 style={[
@@ -1239,6 +1225,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: 26,
     fontWeight: DISPLAY_WEIGHT,
     letterSpacing: -0.5,
@@ -1442,7 +1429,7 @@ const styles = StyleSheet.create({
   rewardsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 10,
   },
   rewardsChestAnchor: {
     position: 'relative',
@@ -1464,7 +1451,7 @@ const styles = StyleSheet.create({
     top: -6,
     right: -6,
     minWidth: 22,
-    height: 22,
+    minHeight: 22,
     paddingHorizontal: 5,
     borderRadius: 11,
     borderWidth: 2,
@@ -1518,15 +1505,18 @@ const styles = StyleSheet.create({
   segmentPill: {
     flex: 1,
     flexDirection: 'row',
-    minHeight: 36,
+    flexWrap: 'wrap',
+    minHeight: 44,
     borderRadius: 10,
     alignItems: 'center',
+    alignContent: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 6,
+    gap: 3,
+    paddingVertical: 4,
   },
   segmentLabel: {
     fontSize: 13,
+    textAlign: 'center',
   },
   settingsRow: {
     flexDirection: 'row',
@@ -1599,7 +1589,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalStage: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1659,6 +1650,8 @@ const styles = StyleSheet.create({
   },
   modalProgressHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'space-between',
   },

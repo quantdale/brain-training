@@ -40,6 +40,8 @@ export function TutorialFrame({
 }: TutorialFrameProps) {
   const t = useBrioTheme();
   const { height } = useWindowDimensions();
+  const compact = scrollable && height <= 740;
+  const reservedHeight = feedback?.actionLabel && feedback.onAction ? 200 : 112;
   const isCorrect = feedback?.status === 'correct';
   const feedbackAccent = isCorrect ? t.mint : t.coral;
   const feedbackBg = isCorrect ? t.mintSoft : t.coralSoft;
@@ -111,9 +113,9 @@ export function TutorialFrame({
       {scrollable ? (
         <ScrollView
           testID={testId(gameId, 'tutorial-scroll')}
-          style={{ height: Math.min(600, Math.max(120, height - 112)) }}
+          style={{ flexGrow: 0, maxHeight: Math.min(600, Math.max(120, height - reservedHeight)) }}
           nestedScrollEnabled
-          contentContainerStyle={styles.body}
+          contentContainerStyle={[styles.body, compact && styles.compactBody]}
           keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
@@ -127,6 +129,7 @@ export function TutorialFrame({
           accessibilityLiveRegion="polite"
           style={[
             styles.feedbackDrawer,
+            compact && styles.compactFeedback,
             {
               backgroundColor: feedbackBg,
               borderTopColor: hexAlpha(feedbackAccent, t.dark ? 0.42 : 0.32),
@@ -163,6 +166,7 @@ export function TutorialFrame({
           </View>
           {feedback.actionLabel && feedback.onAction ? (
             <TactileButton
+              compact={compact}
               label={feedback.actionLabel}
               onPress={feedback.onAction}
               tone={isCorrect ? 'mint' : 'coral'}
@@ -192,7 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 6,
     borderBottomWidth: 1,
   },
   headerLeading: {
@@ -209,12 +213,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   skipButton: {
-    minHeight: MIN_TOUCH_TARGET - 8,
+    minHeight: MIN_TOUCH_TARGET,
     minWidth: MIN_TOUCH_TARGET,
     paddingHorizontal: 14,
     alignItems: 'center',
@@ -231,11 +236,20 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: Spacing.three,
   },
+  compactBody: {
+    paddingHorizontal: Spacing.twoHalf,
+    paddingVertical: Spacing.two,
+    gap: Spacing.two,
+  },
   feedbackDrawer: {
     borderTopWidth: 1,
     paddingHorizontal: 18,
     paddingVertical: 16,
     gap: 14,
+  },
+  compactFeedback: {
+    paddingVertical: Spacing.two,
+    gap: Spacing.two,
   },
   feedbackHeader: {
     flexDirection: 'row',

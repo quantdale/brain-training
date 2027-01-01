@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "lifecycleStatus": "VALIDATED",
-  "change": "090-catalog-expansion-16-games-wave2",
-  "description": "Campaign 090 — 16-Game Catalog Expansion Wave 2 (78 -> 94 active games) completed and validated on 2026-12-27; terminal VALIDATED state with no active parallel coder packets.",
+  "change": "091-adaptive-ui-refinement",
+  "description": "Campaign 091 UI work integrated; no active parallel coder packets.",
   "orchestratorOnlySurfaces": [
     "openspec/**",
     ".agent/**",

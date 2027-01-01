@@ -33,7 +33,8 @@ export function DifficultySelector({ gameId, selected, onSelect }: DifficultySel
             key={level}
             testID={testId(gameId, 'difficulty', level)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: isSelected }}
+            aria-checked={isSelected}
+            accessibilityState={{ checked: isSelected }}
             accessibilityHint={
               isSelected ? `Selected difficulty: ${label}` : `Set difficulty to ${label}`
             }

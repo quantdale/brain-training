@@ -39,10 +39,16 @@ import { THEME_SETTINGS_KEY, resolveThemeMode } from "@/theme/registry";
 import { Colors } from "@/theme/tokens";
 import { ToastHost, showToast } from "@/components/ui/toast";
 
-try {
-  void SplashScreen.preventAutoHideAsync?.()?.catch(() => {});
-} catch {
+async function updateSplash(visible: boolean) {
+  try {
+    if (visible) await SplashScreen.preventAutoHideAsync?.();
+    else await SplashScreen.hideAsync?.();
+  } catch (error) {
+    if (__DEV__) console.warn("[startup] Splash screen unavailable", error);
+  }
 }
+
+void updateSplash(true);
 
 // SAFETY: Uses dependency-free RecoveryScreen so provider-level crashes still render a recovery surface.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -50,7 +56,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     <RecoveryScreen
       testIDPrefix="root-error-boundary"
       title="Something went wrong"
-      message="An unexpected error interrupted this screen. Try again to reload — your saved progress is safe on this device."
+      message="This screen couldn’t load."
       steps={[
         "Tap Try Again below to reload this screen.",
         "If the issue persists, close and reopen the app.",
@@ -245,10 +251,7 @@ export default function RootLayout() {
     if (shellState.kind === "loading" || !fontsReady) {
       return;
     }
-    try {
-      void SplashScreen.hideAsync?.()?.catch(() => {});
-    } catch {
-    }
+    void updateSplash(false);
   }, [fontsReady, shellState.kind]);
 
   if (shellState.kind === "recovery") {

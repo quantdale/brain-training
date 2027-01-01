@@ -109,17 +109,20 @@ export default function ProgressDetailScreen() {
           testID="progress-detail-error"
           action={{ label: 'Try again', onPress: retry }}
         />
+      ) : data.recent.length === 0 && data.history.length === 0 && data.aggregates.length === 0 ? (
+        <Card style={styles.evidenceCard} testID="progress-detail-empty">
+          <ThemedText type="headline">No sessions yet</ThemedText>
+          <ThemedText type="bodySmall" themeColor="textSecondary">
+            Finish a game to see your results, ratings and records here.
+          </ThemedText>
+          <Button
+            label="Browse games"
+            testID="progress-detail-browse-empty"
+            onPress={() => router.replace('/games')}
+          />
+        </Card>
       ) : (
         <>
-          {data.recent.length === 0 && data.history.length === 0 && data.aggregates.length === 0 ? (
-            <Button
-              variant="secondary"
-              label="Browse games"
-              testID="progress-detail-browse-empty"
-              onPress={() => router.replace('/games')}
-            />
-          ) : null}
-
           <ThemedText type="caption" themeColor="textSecondary" testID="progress-detail-scope">
             Latest {plural(data.recent.length, 'session')} and{' '}
             {plural(data.history.length, 'rating update')} (up to {ANALYTICS_WINDOW}).
@@ -134,7 +137,7 @@ export default function ProgressDetailScreen() {
                 testID="progress-detail-pb">
                 <View style={styles.cardHeader} testID="progress-detail-pb-header">
                   <ThemedText type="eyebrow" themeColor="textSecondary">
-                    Best session performance
+                    Best recent performance
                   </ThemedText>
                   <Badge label={plural(data.recent.length, 'session')} tone="info" size="sm" />
                 </View>
@@ -186,7 +189,7 @@ export default function ProgressDetailScreen() {
 
           <Entrance index={2}>
             <Card style={styles.evidenceCard} testID="progress-detail-games">
-              <ThemedText type="headline">Game records</ThemedText>
+              <ThemedText type="headline">All-time game records</ThemedText>
               {data.aggregates.length > 0 ? (
                 <View style={styles.rows}>
                   {data.aggregates.map((a, index) => (

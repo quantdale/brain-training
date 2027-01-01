@@ -10,6 +10,7 @@ import {
   loadProgressSnapshot,
   monthlyActivity,
   weekdayDistribution,
+  type ActivityCalendar,
   type CalendarDay,
   type ProgressSnapshot,
 } from '@/analytics';
@@ -88,8 +89,6 @@ export default function ProgressActivityScreen() {
   const weekdays = useMemo(() => weekdayDistribution(calendar), [calendar]);
   const months = useMemo(() => monthlyActivity(calendar), [calendar]);
 
-  const maxCount = calendar.busiest?.count ?? 0;
-
   return (
     <ScreenShell>
       <BackLink testID="progress-activity-back" onPress={goBack} />
@@ -115,7 +114,7 @@ export default function ProgressActivityScreen() {
         <StateCard
           variant="empty"
           title="No activity in this view"
-          message="No completed sessions in the last 182 days. Play a game to add a training day."
+          message={`No completed sessions in the last ${CALENDAR_DAYS} days. Play a game to add a training day.`}
           testID="progress-activity-empty"
           action={{ label: 'Browse games', onPress: () => router.replace('/games') }}
         />
@@ -144,12 +143,8 @@ export default function ProgressActivityScreen() {
 
           <Entrance index={1}>
             <Card style={styles.evidenceCard} testID="progress-activity-heatmap">
-              <ThemedText type="headline">Training days</ThemedText>
-              <FullEmeraldHeatmap
-                days={calendar.days}
-                maxCount={maxCount}
-                testID="progress-activity-calendar"
-              />
+              <ThemedText type="headline">Last {calendar.days.length} days</ThemedText>
+              <FullEmeraldHeatmap calendar={calendar} testID="progress-activity-calendar" />
             </Card>
           </Entrance>
 
@@ -230,23 +225,20 @@ export default function ProgressActivityScreen() {
 }
 
 function FullEmeraldHeatmap({
-  days,
-  maxCount,
+  calendar,
   testID,
 }: {
-  days: readonly CalendarDay[];
-  maxCount: number;
+  calendar: ActivityCalendar;
   testID: string;
 }) {
   const theme = useTheme();
-  const totalSessions = days.reduce((sum, day) => sum + day.count, 0);
-  const activeDays = days.filter((day) => day.count > 0).length;
+  const { days, activeDays, totalSessions } = calendar;
+  const maxCount = calendar.busiest?.count ?? 0;
   const summary = `${activeDays} of ${days.length} days active, ${plural(totalSessions, 'session')}`;
 
-  const recentDays = days.slice(-84);
   const columns: CalendarDay[][] = [];
-  for (let i = 0; i < recentDays.length; i += 7) {
-    columns.push(recentDays.slice(i, i + 7));
+  for (let i = 0; i < days.length; i += 7) {
+    columns.push(days.slice(i, i + 7));
   }
 
   return (
@@ -257,9 +249,7 @@ function FullEmeraldHeatmap({
       accessibilityLabel={summary}
       style={styles.heatmapGrid}>
       {columns.map((col, colIndex) => (
-        <View
-          key={colIndex}
-          style={columns.length >= 10 ? styles.heatmapCol : styles.heatmapColCompact}>
+        <View key={colIndex} style={styles.heatmapCol}>
           {col.map((day) => {
             const intensity = maxCount > 0 ? day.count / maxCount : 0;
             return (
@@ -310,10 +300,6 @@ const styles = StyleSheet.create({
   },
   heatmapCol: {
     flex: 1,
-    gap: Spacing.half,
-  },
-  heatmapColCompact: {
-    width: 22,
     gap: Spacing.half,
   },
   heatmapSquare: {

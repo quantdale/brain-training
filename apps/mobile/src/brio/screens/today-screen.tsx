@@ -47,6 +47,7 @@ import {
   useBrioHapticsEnabled,
   useBrioTheme,
 } from '@/brio/theme';
+import { MIN_TOUCH_TARGET } from '@/components/a11y/touch-target';
 import { useReducedMotionSetting } from '@/components/sensory/reduced-motion-setting';
 import { showToast } from '@/components/ui/toast';
 import { getPlayableGames, resolveGameMetadata } from '@/registry/registry';
@@ -287,7 +288,8 @@ export default function BrioTodayScreen() {
   const ctaSublabel = isCompleted
     ? 'View summary'
     : activeStop?.name;
-  const ctaIconColor = !inst ? t.disabledInk : '#FFFFFF';
+  const launchDisabled = !inst || rerolling || resizing;
+  const ctaIconColor = launchDisabled ? t.disabledInk : '#FFFFFF';
 
   const spotlightGame = useMemo<GameDefinition | null>(() => {
     if (playableGames.length === 0) return null;
@@ -364,7 +366,6 @@ export default function BrioTodayScreen() {
                 </View>
                 <View style={styles.brandTextCol}>
                   <Text
-                    numberOfLines={1}
                     style={[
                       styles.wordmark,
                       { color: t.ink, fontFamily: BrioFonts.display },
@@ -575,7 +576,6 @@ export default function BrioTodayScreen() {
                     DAILY QUEST
                   </Text>
                   <Text
-                    numberOfLines={1}
                     style={[
                       styles.questHeadline,
                       { color: t.ink, fontFamily: BrioFonts.display },
@@ -588,8 +588,8 @@ export default function BrioTodayScreen() {
                   <Pressable
                     testID="home-reroll-button"
                     disabled={rerolling || resizing}
-                    hitSlop={8}
                     accessibilityRole="button"
+                    accessibilityState={{ busy: rerolling, disabled: rerolling || resizing }}
                     onPress={handleReroll}
                     accessibilityLabel="Shuffle today's daily quest"
                     style={({ pressed }) => [
@@ -614,7 +614,7 @@ export default function BrioTodayScreen() {
                           fontFamily: BrioFonts.sans,
                         },
                       ]}>
-                      Shuffle
+                      {rerolling ? 'Shuffling…' : 'Shuffle'}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -633,7 +633,7 @@ export default function BrioTodayScreen() {
                   {(
                     [
                       { id: 'short' as const, label: 'Quick (2)' },
-                      { id: 'standard' as const, label: 'Classic (4)' },
+                      { id: 'standard' as const, label: stops.length === 3 ? 'Starter (3)' : 'Classic (4)' },
                     ] as const
                   ).map((option) => {
                     const active = w.ritualLength === option.id;
@@ -642,12 +642,12 @@ export default function BrioTodayScreen() {
                         key={option.id}
                         testID={`home-ritual-length-${option.id}`}
                         disabled={resizing || rerolling}
-                        hitSlop={6}
                         accessibilityRole="button"
                         accessibilityState={{
                           selected: active,
                           disabled: resizing || rerolling,
                         }}
+                        aria-pressed={active}
                         accessibilityLabel={`${option.label} daily quest`}
                         onPress={() => void handleSelectRitualLength(option.id)}
                         style={[
@@ -692,7 +692,7 @@ export default function BrioTodayScreen() {
                   label={ctaLabel}
                   sublabel={ctaSublabel}
                   tone={isCompleted ? 'mint' : 'primary'}
-                  disabled={!inst}
+                  disabled={launchDisabled}
                   onPress={handleLaunchWorkout}
                   leftIcon={
                     isCompleted ? (
@@ -875,10 +875,10 @@ export default function BrioTodayScreen() {
                     const isLocked = !isCompleted && idx > currentIndex;
                     const isRetiredUnavailable = stop.retired && !done && !skipped;
                     const isLeft = idx % 2 === 0;
-                    const stopDisabled = !inst || isLocked || stop.retired;
+                    const stopDisabled = launchDisabled || isLocked || stop.retired;
                     const handleStopPress = () => {
                       if (stopDisabled) return;
-                      if (isCurrent || isCompleted) {
+                      if (isCurrent) {
                         handleLaunchWorkout();
                         return;
                       }
@@ -1052,11 +1052,11 @@ export default function BrioTodayScreen() {
                     const stopStatusLabel = done
                       ? stop.retired
                         ? ', completed, retired game'
-                        : ', completed'
+                        : ', completed, view game details'
                       : skipped
                         ? stop.retired
                           ? ', skipped, retired game'
-                          : ', skipped'
+                          : ', skipped, view game details'
                         : isRetiredUnavailable
                           ? ', retired game, unavailable'
                           : isCurrent
@@ -1521,7 +1521,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   hudPill: {
-    height: 36,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: 9,
     borderRadius: 13,
     borderWidth: 1,
@@ -1572,7 +1572,7 @@ const styles = StyleSheet.create({
   questHeaderTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   relicMedallion: {
     width: 42,
@@ -1599,6 +1599,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   shufflePill: {
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1624,7 +1625,7 @@ const styles = StyleSheet.create({
   },
   ritualLengthSegment: {
     flex: 1,
-    minHeight: 34,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: 9,
     borderWidth: 1,
     alignItems: 'center',

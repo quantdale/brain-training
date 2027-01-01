@@ -35,6 +35,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
+import { MIN_TOUCH_TARGET } from '@/components/a11y';
 import {
   computeComposite,
   levelForXp,
@@ -309,19 +310,11 @@ export default function BrioStatsScreen() {
   );
   const selectedSwatch = t.domains[selectedVertex.world.key];
 
-  const playableByCategory = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const game of getPlayableGames()) {
-      const cat = String(game.primaryCategory);
-      const list = map.get(cat);
-      if (list) {
-        list.push(game.id);
-      } else {
-        map.set(cat, [game.id]);
-      }
-    }
-    return map;
-  }, []);
+  const realmGames = useMemo(
+    () => getPlayableGames().filter((game) => game.primaryCategory === selectedVertex.world.category),
+    [selectedVertex.world.category],
+  );
+  const suggestedGame = realmGames.find((game) => game.id !== d.recentGameIds[0]) ?? realmGames[0];
 
   const { weekBars, weekTotal, weekMax, heatmapWeeks, heatmapCells, practiced12w } = useMemo(() => {
     const activeSet = new Set(d.dates);
@@ -430,12 +423,9 @@ export default function BrioStatsScreen() {
     setSelectedCellKey(cellKey);
   };
 
-  const handleExploreSelectedRealm = () => {
-    const games = playableByCategory.get(selectedVertex.world.category);
-    if (games && games.length > 0) {
-      const lastPlayed = d.recentGameIds[0];
-      const chosen = games.find((id) => id !== lastPlayed) ?? games[0];
-      router.push(`/game/${encodeURIComponent(chosen)}`);
+  const handlePlaySuggestedGame = () => {
+    if (suggestedGame) {
+      router.push(`/game/${encodeURIComponent(suggestedGame.id)}`);
       return;
     }
     router.replace('/games');
@@ -521,7 +511,15 @@ export default function BrioStatsScreen() {
             testID="brio-hero-index-card">
             <View style={styles.heroTopRow}>
               <View style={styles.heroScoreCol}>
-                <View style={styles.eyebrowRow}>
+                <Pressable
+                  onPress={() => {
+                    fireSelectionHaptic();
+                    setRatingInfoVisible(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Skill Rating: how practice and ratings work"
+                  testID="brio-rating-info-btn"
+                  style={({ pressed }) => [styles.eyebrowRow, pressed && styles.pressedFade]}>
                   <Sparkles
                     size={12}
                     color={t.dark ? '#FFD166' : t.amber}
@@ -537,26 +535,14 @@ export default function BrioStatsScreen() {
                     ]}>
                     Skill Rating
                   </Text>
-                  <Pressable
-                    onPress={() => {
-                      fireSelectionHaptic();
-                      setRatingInfoVisible(true);
-                    }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="How Practice and Ratings Work"
-                    testID="brio-rating-info-btn"
-                    style={({ pressed }) => [
+                  <View
+                    style={[
                       styles.ratingInfoPill,
-                      {
-                        backgroundColor: t.surfaceAlt,
-                        borderColor: t.border,
-                      },
-                      pressed && styles.pressedFade,
+                      { backgroundColor: t.surfaceAlt, borderColor: t.border },
                     ]}>
-                    <Info size={12} color={t.inkSecondary} strokeWidth={2.2} />
-                  </Pressable>
-                </View>
+                    <Info size={14} color={t.inkSecondary} strokeWidth={2.2} />
+                  </View>
+                </Pressable>
 
                 <View style={styles.heroScoreLine} testID="brio-index-value">
                   {skillRating !== null ? (
@@ -672,7 +658,6 @@ export default function BrioStatsScreen() {
                   {d.totalSessions.toLocaleString()}
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.metricLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
@@ -701,7 +686,6 @@ export default function BrioStatsScreen() {
                   {activeDays.toLocaleString()}
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.metricLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
@@ -730,7 +714,6 @@ export default function BrioStatsScreen() {
                   {bestStreak}d
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={[
                     styles.metricLabel,
                     { color: t.inkSecondary, fontFamily: BrioFonts.sans },
@@ -1064,7 +1047,6 @@ export default function BrioStatsScreen() {
                 <View style={styles.inspectorInfo}>
                   <View style={styles.inspectorTitleRow}>
                     <Text
-                      numberOfLines={1}
                       style={[
                         styles.inspectorRealmTitle,
                         { color: t.ink, fontFamily: BrioFonts.display },
@@ -1082,7 +1064,6 @@ export default function BrioStatsScreen() {
                         },
                       ]}>
                       <Text
-                        numberOfLines={1}
                         style={[
                           styles.inspectorDomainText,
                           { color: selectedSwatch.softText, fontFamily: BrioFonts.semibold },
@@ -1116,16 +1097,15 @@ export default function BrioStatsScreen() {
               </View>
 
               <TactileButton
-                label="Explore Realm"
+                label={suggestedGame ? `Play ${suggestedGame.name}` : 'Browse games'}
                 compact
                 tone="custom"
                 fillColor={selectedSwatch.accent}
                 lipColor={selectedSwatch.lip}
                 inkColor={selectedSwatch.onAccent}
                 rightIcon={<ArrowUpRight size={15} color={selectedSwatch.onAccent} strokeWidth={2.4} />}
-                onPress={handleExploreSelectedRealm}
+                onPress={handlePlaySuggestedGame}
                 testID={`brio-train-domain-${selectedVertex.world.key}`}
-                accessibilityLabel={`Explore ${selectedVertex.world.realmTitle}`}
               />
             </View>
           </TactileCard>
@@ -1664,11 +1644,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   eyebrowRow: {
+    minHeight: MIN_TOUCH_TARGET,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   heroEyebrow: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.3,
@@ -1709,7 +1692,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   detailsTactileBtn: {
-    minHeight: 40,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -1761,6 +1744,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   metricLabel: {
+    textAlign: 'center',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -1854,22 +1838,24 @@ const styles = StyleSheet.create({
   },
   inspectorTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    columnGap: 8,
+    rowGap: 5,
   },
   inspectorRealmTitle: {
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.25,
-    flexShrink: 1,
+    maxWidth: '100%',
   },
   inspectorDomainPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
-    flexShrink: 0,
+    maxWidth: '100%',
   },
   inspectorDomainText: {
     fontSize: 11,
@@ -1877,6 +1863,7 @@ const styles = StyleSheet.create({
   },
   inspectorMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     gap: 5,
   },
@@ -1935,6 +1922,7 @@ const styles = StyleSheet.create({
   },
   heatmapHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,

@@ -1,12 +1,16 @@
 # Durable Project State
 
-> **Status: VALIDATED (2026-12-27, post-Campaign 090).** Campaign `090-catalog-expansion-16-games-wave2` (owner-authorized 16-game catalog expansion 78 → 94) is **COMPLETE and VALIDATED** (`GOVERNANCE.activeCampaign = null`).
+> **Status: VALIDATED (2027-01-01, post-Campaign 091).** The UI refinement is complete for local checks and Expo Web. Native runtime qualification remains outstanding.
 
 ## Authoritative campaign state
 
 **Active campaign:** none
-**Last campaign:** `090-catalog-expansion-16-games-wave2`
+**Last campaign:** `091-adaptive-ui-refinement`
 **Last campaign status:** VALIDATED
+
+## Campaign 091 — Adaptive UI refinement (2027-01-01)
+
+The five tabs, 94 games, artwork, scoring, progression, routes, schema and backup format remain in place. Worlds now filters random selection and shows game-specific cover art when a matching animation is unavailable. Compact controls, practice feedback, paused and exit states, history labels and local backup messages were verified in Chromium. See [validation](VALIDATION.md) and the [audit map](../openspec/changes/091-adaptive-ui-refinement/audit-map.md). Proposed Campaign 2 remains deferred.
 
 ## Verified Engineering-Harness & Verification Upgrade (2026-12-27)
 
